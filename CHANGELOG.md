@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Primera tasa SWE reportable (n=62, 2026-11-28)**: 8/62 = **12.9 %** extremo a extremo [6.7 – 23.4] Wilson, 22.9 % sobre evaluables [12.1 – 39.0], IC por clusters [4.2 – 17.5], 0 errores de infraestructura. Muestra aleatoria reproducible (`swebench/data/sample62.txt`, semilla 20261128). Ya no es preliminar (n ≥ 30) y el intervalo es la mitad de ancho que con n=10. Tabla en `BENCHMARKS.md`.
+- **`DOCS/AVANCES_2026-11-28.md`**: resumen de la sesión y lista explícita de pendientes (comparar dos modelos con el mismo n, 27 parches vacíos, `-c 16384` vs `18432`, seccomp/Landlock, Windows/macOS, Ollama, carga concurrente).
 - **El gateway anuncia el contexto real del upstream**: al arrancar consulta `{llama_cpp}/props` y usa `n_ctx` en lugar del `max_tokens` del YAML (que decía 32768 mientras llama.cpp corría a 16384). Lo registra en el log.
 - **Timeout configurable en los tests de modelo** (`LAI_TEST_TIMEOUT`, por defecto 180 s): el valor fijo de 30 s hacía fallar los tests de integración cuando la GPU estaba ocupada.
 - **Correlación intra-repositorio en la estimación SWE**: ICC (ANOVA de una vía), efecto de diseño `1+(m̄−1)·ICC`, n efectivo y **bootstrap remuestreando repositorios** (10 000 iteraciones, semilla fija). El IC por clusters es más ancho que Wilson cuando las instancias se agrupan por repo, y es el que debe citarse. Implementado en `swebench/estimate.py` y `lai_rust/src/estimate.rs`; 8 tests nuevos en cada uno.

@@ -376,6 +376,47 @@ los tokens/s. `-ngl 99 -c 16384` es la configuración más rápida (72 t/s) pero
 puede ser demasiado estrecha; `-ngl 50 -c 18432` deja más margen. La elección
 depende de la tarea, y por eso `start-llama.sh` permite fijar ambas.
 
+### Corrida con muestra aleatoria de 62 instancias (2026-11-28)
+
+Primera corrida que cumple el umbral de la Regla 12 (`n ≥ 30`) y con **muestra
+aleatoria reproducible** (`swebench/data/sample62.txt`, semilla `20261128`), en
+lugar de 10 instancias elegidas a mano.
+
+Contexto: Qwen3-8B-Q4_K_M, llama.cpp build 12567, `-ngl 99 -c 16384`, red
+`none`, timeout 1800 s, `lai auto --profile full`, 30 iteraciones.
+
+| Métrica | Valor | IC 95 % |
+|---|---:|---|
+| Instancias intentadas | 62 | — |
+| Parches evaluables | 35 | — |
+| Parches vacíos | 27 | — |
+| Resueltas | 8 | — |
+| **Tasa extremo a extremo** | **12.9 %** | **6.7 % – 23.4 %** (Wilson) |
+| Tasa sobre evaluables | 22.9 % | 12.1 % – 39.0 % |
+| Errores de infraestructura | 0 | — |
+| ICC intra-repositorio | 0.000 | — |
+| Efecto de diseño | 1.00 | — |
+| IC 95 % por bootstrap de clusters | — | **4.2 % – 17.5 %** |
+
+> ✔ **n=62 ≥ 30: tasa reportable** (no preliminar). El intervalo de clusters
+> (4.2 %–17.5 %) es el que debe citarse: es más conservador que Wilson.
+
+Por repositorio: django 5/33, pydata 1/3, scikit-learn 1/3, sympy 1/10,
+astropy 0/2, matplotlib 0/3, pylint-dev 0/3, pytest-dev 0/2, sphinx-doc 0/3.
+
+**Extrapolación declarada** a las 500 de Verified: ≈ **65 resueltas** [33 – 117].
+No es una medición: asume que la muestra representa el dataset.
+
+**Qué cambia respecto a las corridas de n=10.** El valor central (12.9 %) cae
+dentro de los intervalos anteriores (5.7–51.0 y 1.8–40.4), pero ahora el
+intervalo es **la mitad de ancho**. Eso es exactamente lo que se buscaba: no un
+número nuevo, sino un número con el que se puede discutir.
+
+**Comparación con corridas anteriores:** `swebench/compare.py` **se niega** a
+compararlas (muestras distintas), que es el comportamiento correcto según la
+Regla 12. Para comparar dos modelos hace falta repetir estas **mismas 62**
+instancias con el otro modelo.
+
 ### Cómo leer esto honestamente
 
 1. **El harness está validado** (5/5 con parche oracle) y **no hubo errores de
