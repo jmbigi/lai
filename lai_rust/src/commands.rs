@@ -1038,7 +1038,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     // twice more before accepting it as a final answer. Without this, small
     // local models often "describe" the code instead of writing it.
     let mut nudges: u32 = 0;
-    const MAX_NUDGES: u32 = 2;
+    // 3 en lugar de 2: en la corrida n=62 del 2026-11-28, 9 instancias
+    // terminaron sin ninguna edición tras solo lecturas.
+    const MAX_NUDGES: u32 = 3;
     /// Marca que el agente usa para declarar la tarea terminada en el perfil
     /// bash (mini-SWE-agent). Se detecta en la salida de la herramienta.
     const SUBMIT_SENTINEL: &str = "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT";
@@ -1073,8 +1075,39 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     let mut cache_hits: u64 = 0;
     let mut escalation_sent = false;
     let escalation_at = (max_iterations / 2).max(1);
+    // Segunda escalada, más dura: al 75 % del presupuesto sin ninguna edición.
+    // En la corrida n=62 del 2026-11-28 hubo sesiones que gastaron las 30
+    // iteraciones leyendo y terminaron sin parche; una sola no basta.
+    let mut final_escalation_sent = false;
+    let final_escalation_at = (max_iterations * 3 / 4).max(escalation_at + 1);
 
     'agent: for iteration in 1..=max_iterations {
+        if !final_escalation_sent && edits_made == 0 && iteration > final_escalation_at {
+            final_escalation_sent = true;
+            let remaining = max_iterations.saturating_sub(iteration) + 1;
+            println!(
+                "⏳ Última llamada: {} iteraciones sin editar, quedan {}",
+                iteration - 1,
+                remaining
+            );
+            messages.push(crate::llm::Message {
+                role: "user".into(),
+                content: format!(
+                    "FINAL WARNING: {remaining} turn(s) left and nothing has been edited. \
+                     A session that only reads is a failed session.\n\n\
+                     Make ONE edit now, even if imperfect:\n\
+                     1. Pick the file you believe contains the bug (you already read it).\n\
+                     2. Call `edit` with a short old_string copied from what you read and a \
+                     new_string that changes the logic.\n\
+                     3. Then run the failing test.\n\n\
+                     Do not read more files. Do not explain. Edit."
+                ),
+                tool_calls: None,
+                tool_call_id: None,
+                name: None,
+            });
+        }
+
         if !escalation_sent && edits_made == 0 && iteration > escalation_at {
             escalation_sent = true;
             let remaining = max_iterations.saturating_sub(iteration) + 1;
@@ -1195,13 +1228,15 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                         );
                         // Restate the task: with small context windows the
                         // original request is the first thing to be evicted.
+                        let remaining = max_iterations.saturating_sub(iteration);
                         messages.push(crate::llm::Message {
                             role: "user".into(),
                             content: format!(
-                                "You stopped without using a tool, but the task is not done yet.\n\n\
+                                "You stopped without editing any file, but the task is not done yet.\n\
+Iterations left: {remaining}.\n\n\
 TASK:\n{task}\n\n\
-Call a tool now. If you already know the fix, call write_file (or apply_patch) with the \
-complete corrected file content. Do not reply with analysis or questions — act."
+Call a tool now. If you already know the fix, call `edit` with the exact old_string and the \
+new_string, or `apply_patch`. Do not reply with analysis or questions — act."
                             ),
                             tool_calls: None,
                             tool_call_id: None,

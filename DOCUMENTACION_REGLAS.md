@@ -126,6 +126,29 @@ Todo decisión técnica, de arquitectura o de producto debe evaluarse bajo este 
       de lai (Regla 6 y Regla 11), o elegir el mejor de varios intentos sin
       declarar cuántos intentos se hicieron (pass@k vs pass@1).
 
+13. **Registro histórico obligatorio de capacidad SWE (Regla de trazabilidad).**
+    Toda corrida SWE de un modelo local se inscribe en el registro del proyecto;
+    una cifra que no está en el registro no existe para el proyecto.
+    - **Fuente única de verdad:** `swebench/data/registry.jsonl`. La tabla de
+      `DOCS/REGISTRO_SWE.md` se **genera** desde ahí (`--doc`); no se edita a mano.
+    - **Una fila por corrida**, identificada por `run_id` e inmutable: reemplazarla
+      exige `--force` y deja copia en `swebench/data/archive/`.
+    - **Contexto obligatorio por fila:** modelo, cuantización, ventana de
+      contexto, `-ngl`, hardware, build de llama.cpp, perfil del agente,
+      `max-iterations`, red, `timeout`, muestra y fecha. Lo desconocido se guarda
+      como `null`, **nunca** como 0 ni como suposición.
+    - **Progreso calculado, no recordado:** `--progress <modelo>` muestra la
+      evolución cronológica y el delta en puntos porcentuales frente a la corrida
+      anterior. Los deltas solo se interpretan si muestran y harness coinciden
+      (Regla 12); `swebench/compare.py` lo verifica.
+    - **Inventario de modelos:** todo modelo local disponible se documenta en
+      `DOCS/MODELOS_LOCALES.md` con su estado (`medido` / `no medido`). Un modelo
+      sin corrida registrada se declara explícitamente como no medido.
+    - **Automatismo:** `swebench/run_pilot.sh` registra la corrida al terminar;
+      `make swe-register RUN_ID=…` y `make swe-registry` son las vías manuales.
+    - **Prohibido:** publicar una tasa SWE que no esté en el registro, o
+      presentar como «progreso» una diferencia entre corridas no comparables.
+
 ---
 
 ## 2. Definiciones para evitar ambigüedades
@@ -169,6 +192,7 @@ Si el conflicto persiste, detenerse y preguntar al operador humano.
 | 10. Documentación obligatoria de cambios | 🆕 Nueva | Regla agregada 2026-11-23. Requiere documento de cambios propuestos, estado antes/después por cada cambio, y trazabilidad para trabajo en equipo. |
 | 11. Baja gama: medir antes de recomendar | 🆕 Nueva | Regla agregada 2026-11-26. Exige medir una variable a la vez, calcular el techo de ancho de banda, aplicar la compuerta de contexto completo y marcar las cifras externas como no reproducidas. Guía: `DOCS/INFERENCIA_LOCAL_BAJA_GAMA.md`. |
 | 12. Estimación SWE de modelos locales | 🆕 Nueva | Regla agregada 2026-11-28. Toda cifra SWE debe ser una estimación medida con denominador, intervalo de Wilson 95 %, tamaño de muestra y contexto de corrida; `n < 30` se etiqueta PRELIMINAR; cero resueltas se publica como cota superior (regla de tres). Herramienta: `swebench/estimate.py`; CLI: `lai swe-estimate`. |
+| 13. Registro histórico SWE | 🆕 Nueva | Regla agregada 2026-11-29. Toda corrida SWE se inscribe en `swebench/data/registry.jsonl`; `DOCS/REGISTRO_SWE.md` se genera desde ahí. Fila inmutable por `run_id`, contexto completo obligatorio, `null` para lo desconocido, progreso con deltas solo si las corridas son comparables. Herramienta: `swebench/registry.py`; `make swe-register` / `make swe-registry`. |
 
 ---
 

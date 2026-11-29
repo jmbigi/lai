@@ -4,6 +4,14 @@
 
 # DOCUMENTACIÓN FINAL - Gateway Local, Harness y Estado del Proyecto
 
+> ⚠ **Documento histórico (sin vigencia desde 2026-11-28).**
+> Se conserva como registro de decisiones de esa fecha. Para el estado actual
+> consulta `ESTADO_ACTUAL.md`, `BENCHMARKS.md` (cifras medidas y Regla 12) y
+> `DOCS/AVANCES_2026-11-28.md`. Las cifras de rendimiento o de herramientas de
+> este archivo pueden estar desactualizadas y **no deben citarse como resultado
+> actual de lai**.
+
+
 ## 1. GATEWAY LOCAL
 
 ### Archivo

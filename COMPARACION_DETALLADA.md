@@ -1,5 +1,13 @@
 # lai vs OpenCode vs Kimicode vs Other Harnesses — Detailed Comparison
 
+> ⚠ **Documento histórico (sin vigencia desde 2026-11-28).**
+> Se conserva como registro de decisiones de esa fecha. Para el estado actual
+> consulta `ESTADO_ACTUAL.md`, `BENCHMARKS.md` (cifras medidas y Regla 12) y
+> `DOCS/AVANCES_2026-11-28.md`. Las cifras de rendimiento o de herramientas de
+> este archivo pueden estar desactualizadas y **no deben citarse como resultado
+> actual de lai**.
+
+
 **Date:** 2026-11-22  
 **Scope:** lai (Rust/Python) vs OpenCode vs Kimicode vs Cursor/Cline/Aider/Continue/Cody/Tabby
 

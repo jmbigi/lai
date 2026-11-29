@@ -1,0 +1,47 @@
+# Registro SWE de modelos locales
+
+> Generado por `python swebench/registry.py --doc`. **No editar a mano**:
+> el origen es `swebench/data/registry.jsonl` (Regla 13).
+
+Corridas registradas: **3**. Modelos: **1** (`qwen3-8b`).
+
+## Tabla histórica
+
+| Fecha | Modelo | Config | n | Resueltas | Tasa e2e | IC 95 % | Estado |
+|---|---|---|---:|---:|---:|---|---|
+| 2026-11-27 | `qwen3-8b` | ctx 18432, ngl 50, full, Q4_K_M | 10 | 2 | 20.0 % | [5.7 % – 51.0 %] | ⚠ preliminar |
+| 2026-11-28 | `qwen3-8b` | ctx 16384, ngl 99, full, Q4_K_M | 10 | 1 | 10.0 % | [1.8 % – 40.4 %] | ⚠ preliminar |
+| 2026-11-28 | `qwen3-8b` | ctx 16384, ngl 99, full, Q4_K_M | 62 | 8 | 12.9 % | [6.7 % – 23.4 %] | ✔ reportable |
+
+## Progreso — `qwen3-8b`
+
+```
+Progreso de `qwen3-8b` (3 corrida(s) registrada(s))
+
+  2026-11-27  qwen3-8b-final                   2/10 = 20.0 % [5.7 % – 51.0 %]  ctx 18432, ngl 50, full, Q4_K_M
+  2026-11-28  qwen3-8b-20261128-local          1/10 = 10.0 % [1.8 % – 40.4 %]  (-10.0 pp)  ctx 16384, ngl 99, full, Q4_K_M
+  2026-11-28  qwen3-8b-n62-ctx16384            8/62 = 12.9 % [6.7 % – 23.4 %]  (+2.9 pp)  ctx 16384, ngl 99, full, Q4_K_M
+
+Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
+```
+
+## Cómo añadir una corrida
+
+```bash
+python swebench/registry.py --register <run_id> \
+  --context 16384 --ngl 99 --hardware 'RTX 3070 Laptop 8GB' \
+  --llama-build b12567 --profile full --max-iterations 30 \
+  --sample swebench/data/sample62.txt
+python swebench/registry.py --doc > DOCS/REGISTRO_SWE.md
+```
+
+## Reglas del registro
+
+- Cada `run_id` aparece **una sola vez**; reemplazarlo exige `--force`
+  y deja copia en `swebench/data/archive/`.
+- Lo desconocido se guarda como `null`, nunca como 0.
+- Las tasas se publican con intervalo de Wilson 95 % y, si hay varios
+  repositorios, con el intervalo por clusters.
+- `n < 30` se marca **preliminar** y no sirve para comparar modelos.
+- Comparar dos filas exige la misma muestra y el mismo harness
+  (`swebench/compare.py` lo verifica).

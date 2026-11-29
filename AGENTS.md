@@ -76,6 +76,7 @@ lai_rust/
 6. **Regla 11**: For low-end CPU teams, measure one variable at a time and never present external figures as lai results. See `DOCS/INFERENCIA_LOCAL_BAJA_GAMA.md`.
 7. **Regla 10**: Every change must have a before/after record in a change document (see `DOCS/CAMBIOS_2026-11-26.md`).
 8. **Regla 12**: Any SWE-bench capability claim must be a measured estimate with an explicit denominator, Wilson 95% interval, sample size and run context. `n < 30` is PRELIMINAR; zero resolved is published as an upper bound (≈ 3/n), never as 0 %. Tool: `swebench/estimate.py` / `lai swe-estimate`.
+9. **Regla 13**: Every SWE run must be registered in `swebench/data/registry.jsonl`; `DOCS/REGISTRO_SWE.md` is generated from it (`--doc`), never hand-edited. One immutable row per `run_id`, full run context, `null` for unknown values. Local model inventory lives in `DOCS/MODELOS_LOCALES.md`. Tool: `swebench/registry.py`, `make swe-register` / `make swe-registry`.
 
 ## Development Workflow (Rust)
 

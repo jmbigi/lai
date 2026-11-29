@@ -122,8 +122,8 @@ fixable = ["F401", "F541", "F841"]
 # El harness SWE-bench son scripts de línea de comandos: `print` es la salida,
 # los imports diferidos evitan coste de arranque y los umbrales numéricos son
 # parte del protocolo del benchmark.
-"swebench/*" = ["T201", "PLW2901", "PLR2004", "PLC0415", "PLW1510", "SIM105", "SIM102", "SIM114", "SIM117", "SIM113", "PLR0912", "PLR0915", "PLR0913", "PLR0911", "TRY003", "ERA001"]
-"swebench/**" = ["T201", "PLW2901", "PLR2004", "PLC0415", "PLW1510", "SIM105", "SIM102", "SIM114", "SIM117", "SIM113", "PLR0912", "PLR0915", "PLR0913", "PLR0911", "TRY003", "ERA001"]
+"swebench/*" = ["T201", "PLW2901", "PLR2004", "PLC0415", "PLW1510", "SIM105", "SIM102", "SIM114", "SIM117", "SIM113", "PLR0912", "PLR0915", "PLR0913", "PLR0911", "TRY003", "ERA001", "ARG002", "S101", "PLR2004"]
+"swebench/**" = ["T201", "PLW2901", "PLR2004", "PLC0415", "PLW1510", "SIM105", "SIM102", "SIM114", "SIM117", "SIM113", "PLR0912", "PLR0915", "PLR0913", "PLR0911", "TRY003", "ERA001", "ARG002", "S101", "PLR2004"]
 "fib.py" = ["PLR2004", "W292"]
 
 [tool.ruff.format]

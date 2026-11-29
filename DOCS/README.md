@@ -30,6 +30,9 @@ This directory contains technical documentation for lai.
 | [CAMBIOS_2026-11-28_MUESTRA62.md](CAMBIOS_2026-11-28_MUESTRA62.md) | Before/after record: reproducible 62-instance sample, ICC and cluster bootstrap (Regla 10) |
 | [CAMBIOS_2026-11-28_GATEWAY.md](CAMBIOS_2026-11-28_GATEWAY.md) | Before/after record: gateway reports real upstream context, gateway/serve tests enabled (Regla 10) |
 | [AVANCES_2026-11-28.md](AVANCES_2026-11-28.md) | Session summary: what was done, evidence, and explicit pending items |
+| [REGISTRO_SWE.md](REGISTRO_SWE.md) | **Generated** historical SWE ledger for local models (Regla 13) |
+| [MODELOS_LOCALES.md](MODELOS_LOCALES.md) | Local model inventory: which are measured and which are not (Regla 13) |
+| [CAMBIOS_2026-11-29_REGISTRO.md](CAMBIOS_2026-11-29_REGISTRO.md) | Before/after record: Regla 13 and the historical SWE registry (Regla 10) |
 
 ## External References
 

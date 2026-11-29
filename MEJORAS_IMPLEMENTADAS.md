@@ -1,5 +1,13 @@
 # Mejoras Implementadas - Gateway IA Local v3.1
 
+> ⚠ **Documento histórico (sin vigencia desde 2026-11-28).**
+> Se conserva como registro de decisiones de esa fecha. Para el estado actual
+> consulta `ESTADO_ACTUAL.md`, `BENCHMARKS.md` (cifras medidas y Regla 12) y
+> `DOCS/AVANCES_2026-11-28.md`. Las cifras de rendimiento o de herramientas de
+> este archivo pueden estar desactualizadas y **no deben citarse como resultado
+> actual de lai**.
+
+
 ## Resumen de Cambios
 
 Este documento detalla todas las mejoras implementadas en el Gateway IA Local para lograr la configuración más óptima para el equipo (RTX 3070 8GB + Qwen3-8B).

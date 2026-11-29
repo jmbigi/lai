@@ -190,6 +190,110 @@ fn indentation_agnostic_span(content: &str, old: &str) -> Option<String> {
     matches.pop()
 }
 
+/// Similitud de Jaro-Winkler entre dos cadenas (0.0 – 1.0).
+///
+/// Se usa como último recurso cuando `old_string` no coincide ni exacta ni
+/// ignorando indentación: los modelos pequeños suelen cambiar un espacio
+/// interno, una coma o una comilla. Técnica descrita por Warp para su
+/// herramienta de edición.
+fn jaro_winkler(a: &str, b: &str) -> f64 {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    if a.is_empty() && b.is_empty() {
+        return 1.0;
+    }
+    if a.is_empty() || b.is_empty() {
+        return 0.0;
+    }
+    let window = (a.len().max(b.len()) / 2).saturating_sub(1);
+    let mut b_matched = vec![false; b.len()];
+    let mut matches = 0usize;
+    let mut transpositions = 0usize;
+    let mut b_index_last = 0usize;
+
+    for (i, ca) in a.iter().enumerate() {
+        let start = i.saturating_sub(window);
+        let end = (i + window + 1).min(b.len());
+        for j in start..end {
+            if !b_matched[j] && b[j] == *ca {
+                b_matched[j] = true;
+                matches += 1;
+                if j < b_index_last {
+                    transpositions += 1;
+                }
+                b_index_last = j;
+                break;
+            }
+        }
+    }
+    if matches == 0 {
+        return 0.0;
+    }
+    let m = matches as f64;
+    let jaro = (m / a.len() as f64 + m / b.len() as f64 + (m - transpositions as f64) / m) / 3.0;
+    // Bonificación de prefijo común (hasta 4 caracteres).
+    let prefix = a
+        .iter()
+        .zip(b.iter())
+        .take(4)
+        .take_while(|(x, y)| x == y)
+        .count() as f64;
+    jaro + prefix * 0.1 * (1.0 - jaro)
+}
+
+/// Busca una ventana de líneas parecida a `old` (Jaro-Winkler ≥ `threshold`).
+///
+/// Devuelve el texto real del archivo solo si la mejor coincidencia es única y
+/// supera el umbral. Es el último recurso de `edit`: nunca se aplica sobre una
+/// coincidencia ambigua ni sobre una similitud baja.
+fn fuzzy_span(content: &str, old: &str, threshold: f64) -> Option<String> {
+    let old_lines: Vec<&str> = old.lines().collect();
+    if old_lines.is_empty() {
+        return None;
+    }
+    let content_lines: Vec<&str> = content.split_inclusive('\n').collect();
+    if content_lines.len() < old_lines.len() {
+        return None;
+    }
+    let mut best: Option<(f64, String)> = None;
+    let mut runner_up = 0.0f64;
+
+    for start in 0..=(content_lines.len() - old_lines.len()) {
+        let window = &content_lines[start..start + old_lines.len()];
+        let mut span = String::new();
+        for (index, line) in window.iter().enumerate() {
+            let is_last = index + 1 == window.len();
+            if is_last && !old.ends_with('\n') {
+                span.push_str(line.trim_end_matches('\n').trim_end_matches('\r'));
+            } else {
+                span.push_str(line);
+            }
+        }
+        let score = jaro_winkler(&span, old);
+        if score >= threshold {
+            match &best {
+                Some((best_score, _)) if score > *best_score => {
+                    runner_up = *best_score;
+                    best = Some((score, span));
+                }
+                Some((best_score, _)) => {
+                    runner_up = runner_up.max(score.min(*best_score));
+                }
+                None => best = Some((score, span)),
+            }
+        } else {
+            runner_up = runner_up.max(score);
+        }
+    }
+
+    match best {
+        // Exigir unicidad: la segunda mejor candidata debe quedar claramente por
+        // debajo, o el reemplazo podría ir al sitio equivocado.
+        Some((score, span)) if runner_up < threshold || score - runner_up >= 0.02 => Some(span),
+        _ => None,
+    }
+}
+
 /// Reaplica la indentación de `template` a las líneas de `new` cuando ambas
 /// tienen el mismo número de líneas. Conservador: no toca líneas vacías ni
 /// líneas que ya empiezan con la indentación esperada.
@@ -320,6 +424,34 @@ fn run_with_timeout(mut command: Command, timeout: Duration) -> Result<std::proc
 ///
 /// Large files are the main way a local model blows its context window, so the
 /// default is capped and the header tells the model exactly which lines it saw.
+/// Resuelve una ruta de entrada de forma tolerante.
+///
+/// Si la ruta no existe y es relativa, prueba también `/<ruta>`. En entornos de
+/// contenedor (SWE-bench: el repo está en `/testbed`) los modelos escriben
+/// `testbed/...` en lugar de `/testbed/...`, y antes eso producía
+/// «la ruta no existe» y el agente se quedaba sin avanzar. Medido en la corrida
+/// n=62 del 2026-11-28: 9 errores de este tipo.
+///
+/// Devuelve la ruta utilizable y, si se cambió, una nota para el modelo.
+fn resolve_input_path(path: &str) -> (String, Option<String>) {
+    if path.is_empty() || path == "." || Path::new(path).exists() {
+        return (path.to_string(), None);
+    }
+    if Path::new(path).is_absolute() {
+        return (path.to_string(), None);
+    }
+    let rooted = format!("/{path}");
+    if Path::new(&rooted).exists() {
+        return (
+            rooted.clone(),
+            Some(format!(
+                "nota: '{path}' no existe pero '{rooted}' sí; se usó '{rooted}'"
+            )),
+        );
+    }
+    (path.to_string(), None)
+}
+
 fn read_file_tool(args: &HashMap<String, Value>) -> Result<String> {
     const DEFAULT_LINES: usize = 400;
     const MAX_LINES: usize = 2_000;
@@ -337,6 +469,8 @@ fn read_file_tool(args: &HashMap<String, Value>) -> Result<String> {
             ));
         }
     }
+    let (path, path_note) = resolve_input_path(path);
+    let path = path.as_str();
     let bytes = fs::read(path).map_err(|e| anyhow::anyhow!("read_file {path}: {e}"))?;
     if bytes.iter().take(8192).any(|b| *b == 0) {
         return Err(anyhow::anyhow!(
@@ -380,6 +514,9 @@ fn read_file_tool(args: &HashMap<String, Value>) -> Result<String> {
     }
     let end = end.max(start).min(total);
     let mut out = format!("{path}: lines {start}-{end} of {total}\n");
+    if let Some(note) = &path_note {
+        out.push_str(&format!("({note})\n"));
+    }
     out.push_str(&lines[start - 1..end].join("\n"));
     if end < total {
         out.push_str(&format!(
@@ -398,7 +535,8 @@ fn grep_tool(args: &HashMap<String, Value>) -> Result<String> {
     if pattern.is_empty() {
         return Err(anyhow::anyhow!("grep requires a non-empty 'pattern'"));
     }
-    let path = arg_str(args, "path", ".");
+    let (path, path_note) = resolve_input_path(arg_str(args, "path", "."));
+    let path = path.as_str();
     if let Some(reason) = sensitive_read_violation(path) {
         return Err(anyhow::anyhow!(
             "grep rechazado: '{path}' parece una ruta de credenciales ({reason})."
@@ -494,17 +632,22 @@ fn grep_tool(args: &HashMap<String, Value>) -> Result<String> {
         }
     }
 
-    if matches.is_empty() {
-        Ok(format!("No matches for {pattern:?} in {path}"))
+    let mut out = if matches.is_empty() {
+        format!("No matches for {pattern:?} in {path}")
     } else {
-        Ok(matches.join("\n"))
+        matches.join("\n")
+    };
+    if let Some(note) = &path_note {
+        out.push_str(&format!("\n({note})"));
     }
+    Ok(out)
 }
 
 /// Find files by glob without panicking on an invalid pattern.
 fn find_files_tool(args: &HashMap<String, Value>) -> Result<String> {
     let pattern = arg_str(args, "pattern", "*");
-    let path = arg_str(args, "path", ".");
+    let (path, path_note) = resolve_input_path(arg_str(args, "path", "."));
+    let path = path.as_str();
     if !Path::new(path).exists() {
         return Err(anyhow::anyhow!(
             "find_files: la ruta '{path}' no existe. Usa una ruta real del proyecto              (por ejemplo '.') o list_dir para ver qué hay."
@@ -534,6 +677,9 @@ fn find_files_tool(args: &HashMap<String, Value>) -> Result<String> {
                 break;
             }
         }
+    }
+    if let Some(note) = &path_note {
+        eprintln!("find_files: {note}");
     }
     Ok(serde_json::to_string(&matches)?)
 }
@@ -814,6 +960,23 @@ fn edit_file_tool(args: &HashMap<String, Value>) -> Result<String> {
         ));
     }
     if old == new {
+        // Distinguir dos casos cambia el comportamiento del agente. Si el texto
+        // YA está en el archivo, el cambio está aplicado: hay que verificar y
+        // terminar, no reescribir. Medido en la corrida n=62 del 2026-11-28:
+        // 75 llamadas repetidas con old_string == new_string, la causa número
+        // uno de parches vacíos.
+        let already_present = fs::read_to_string(path)
+            .map(|content| content.contains(old))
+            .unwrap_or(false);
+        if already_present {
+            return Err(anyhow::anyhow!(concat!(
+                "edit: el archivo YA contiene exactamente ese texto, así que el cambio ",
+                "está aplicado y no hay nada que editar. No repitas esta llamada. ",
+                "Verifica con la herramienta correspondiente (run_tests, `pytest -q`, ",
+                "`cargo test`, `python -m py_compile`) y, si pasa, responde con un ",
+                "resumen y sin más tool calls."
+            )));
+        }
         return Err(anyhow::anyhow!(concat!(
             "edit: 'old_string' y 'new_string' son idénticos, así que el archivo no cambiaría. ",
             "Reescribe SOLO las líneas del arreglo: cambia el valor, la condición o la ",
@@ -831,7 +994,7 @@ fn edit_file_tool(args: &HashMap<String, Value>) -> Result<String> {
     // un modelo pequeño que copia mal la indentación no queda bloqueado.
     let mut effective_old: String = old.to_string();
     let occurrences = if content.matches(old).count() == 0 {
-        match indentation_agnostic_span(&content, old) {
+        match indentation_agnostic_span(&content, old).or_else(|| fuzzy_span(&content, old, 0.92)) {
             Some(span) => {
                 effective_old = span;
                 content.matches(effective_old.as_str()).count()
@@ -907,7 +1070,8 @@ fn edit_file_tool(args: &HashMap<String, Value>) -> Result<String> {
 }
 
 fn list_dir_tool(args: &HashMap<String, Value>) -> Result<String> {
-    let path = arg_str(args, "path", ".");
+    let (path, _note) = resolve_input_path(arg_str(args, "path", "."));
+    let path = path.as_str();
     let mut entries: Vec<String> = fs::read_dir(path)
         .map_err(|e| anyhow::anyhow!("list_dir {path}: {e}"))?
         .filter_map(|e| e.ok())
@@ -2034,7 +2198,8 @@ mod tests {
         .unwrap_err()
         .to_string();
 
-        assert!(err.contains("idénticos"), "{err}");
+        // El texto existe en el archivo: se informa de que ya está aplicado.
+        assert!(err.contains("YA contiene"), "{err}");
     }
 
     #[test]
@@ -2844,5 +3009,95 @@ async def go():\n\
         )
         .unwrap();
         assert!(out.contains("WS_OK"), "{out}");
+    }
+
+    #[test]
+    fn edit_identical_strings_reports_already_applied() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(&path, "def f():\n    return 2\n").unwrap();
+
+        let err = edit_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "old_string": "return 2",
+            "new_string": "return 2"
+        })))
+        .unwrap_err()
+        .to_string();
+
+        // El texto ya está: el mensaje debe decir que verifique y termine, no
+        // pedirle que reescriba (causa nº1 de parches vacíos en n=62).
+        assert!(err.contains("YA contiene"), "{err}");
+        assert!(err.contains("Verifica"), "{err}");
+    }
+
+    #[test]
+    fn edit_identical_strings_absent_still_asks_to_rewrite() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(&path, "def f():\n    return 1\n").unwrap();
+
+        let err = edit_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "old_string": "return 3",
+            "new_string": "return 3"
+        })))
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("idénticos"), "{err}");
+    }
+
+    #[test]
+    fn jaro_winkler_matches_known_values() {
+        assert!((jaro_winkler("abc", "abc") - 1.0).abs() < 1e-9);
+        assert!(jaro_winkler("abc", "xyz") < 0.1);
+        assert!(jaro_winkler("martha", "marhta") > 0.95);
+        assert!(jaro_winkler("", "") == 1.0);
+        assert!(jaro_winkler("a", "") == 0.0);
+    }
+
+    #[test]
+    fn edit_uses_fuzzy_fallback_for_a_near_miss() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(&path, "def f():\n    return valor + 1\n").unwrap();
+
+        // Una diferencia interna (coma/espacio) que no es de indentación.
+        let out = edit_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "old_string": "def f():\n    return valor  + 1",
+            "new_string": "def f():\n    return valor + 2"
+        })))
+        .unwrap();
+        assert!(out.contains("Edited"), "{out}");
+        assert!(fs::read_to_string(&path).unwrap().contains("valor + 2"));
+    }
+
+    #[test]
+    fn fuzzy_span_rejects_low_similarity() {
+        let content = "alpha beta\ngamma delta\n";
+        assert!(fuzzy_span(content, "totalmente distinto", 0.92).is_none());
+    }
+
+    #[test]
+    fn resolve_input_path_falls_back_to_filesystem_root() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("marker.txt");
+        fs::write(&file, "x").unwrap();
+        // Ruta relativa que no existe desde el CWD pero sí desde la raíz.
+        let relative = file.to_string_lossy().trim_start_matches('/').to_string();
+        let (resolved, note) = resolve_input_path(&relative);
+        assert_eq!(resolved, file.to_string_lossy());
+        assert!(note.is_some(), "debe avisar del cambio de ruta");
+    }
+
+    #[test]
+    fn resolve_input_path_keeps_existing_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.txt");
+        fs::write(&file, "x").unwrap();
+        let (resolved, note) = resolve_input_path(&file.to_string_lossy());
+        assert_eq!(resolved, file.to_string_lossy());
+        assert!(note.is_none());
     }
 }

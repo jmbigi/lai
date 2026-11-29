@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Regla 13: registro histórico obligatorio de SWE** (`DOCUMENTACION_REGLAS.md`): toda corrida se inscribe en `swebench/data/registry.jsonl`; `DOCS/REGISTRO_SWE.md` se genera desde ahí y no se edita a mano. Fila inmutable por `run_id`, contexto completo, `null` para lo desconocido, progreso con deltas solo si las corridas son comparables.
+- **`swebench/registry.py`**: `--register` (con contexto, hardware, build, muestra), `--table`, `--progress <modelo>`, `--doc`, `--json`; `--force` reemplaza dejando copia en `data/archive/`. 14 tests.
+- **`DOCS/REGISTRO_SWE.md`** (generado) y **`DOCS/MODELOS_LOCALES.md`** (inventario: qué modelos hay, cuáles medidos y cuáles no).
+- **`make swe-register` / `make swe-registry`** y registro automático al final de `swebench/run_pilot.sh`.
+- **`scripts/gateway_load_test.py`**: prueba de carga del gateway (p50/p95, throughput, tasa de error).
 - **Primera tasa SWE reportable (n=62, 2026-11-28)**: 8/62 = **12.9 %** extremo a extremo [6.7 – 23.4] Wilson, 22.9 % sobre evaluables [12.1 – 39.0], IC por clusters [4.2 – 17.5], 0 errores de infraestructura. Muestra aleatoria reproducible (`swebench/data/sample62.txt`, semilla 20261128). Ya no es preliminar (n ≥ 30) y el intervalo es la mitad de ancho que con n=10. Tabla en `BENCHMARKS.md`.
 - **`DOCS/AVANCES_2026-11-28.md`**: resumen de la sesión y lista explícita de pendientes (comparar dos modelos con el mismo n, 27 parches vacíos, `-c 16384` vs `18432`, seccomp/Landlock, Windows/macOS, Ollama, carga concurrente).
 - **El gateway anuncia el contexto real del upstream**: al arrancar consulta `{llama_cpp}/props` y usa `n_ctx` en lugar del `max_tokens` del YAML (que decía 32768 mientras llama.cpp corría a 16384). Lo registra en el log.

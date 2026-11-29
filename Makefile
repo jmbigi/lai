@@ -1,4 +1,4 @@
-.PHONY: help check lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check gateway-check sandbox-check swe-estimate
+.PHONY: help check lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check gateway-check sandbox-check swe-estimate swe-register swe-registry
 
 # Default target
 help:
@@ -15,6 +15,8 @@ help:
 	@echo "  gateway-check Build the Go gateway"
 	@echo "  sandbox-check Verify bubblewrap isolation (if installed)"
 	@echo "  swe-estimate Estimate SWE capability from the latest report (Regla 12)"
+	@echo "  swe-register Register a run in the historical ledger (Regla 13)"
+	@echo "  swe-registry Show the historical SWE table and progress"
 	@echo "  clean        Remove build artifacts and caches"
 
 # Quality checks
@@ -68,6 +70,27 @@ swe-estimate:
 	else \
 		python3 swebench/estimate.py --model qwen3-8b; \
 	fi
+
+# Inscribe una corrida en el registro histórico (Regla 13).
+# Uso: make swe-register RUN_ID=qwen3-8b-n62-ctx16384 CTX=16384 NGL=99
+swe-register:
+	@if [ -z "$(RUN_ID)" ]; then \
+		echo "Uso: make swe-register RUN_ID=<run_id> [CTX=16384] [NGL=99] [HW='RTX 3070']"; \
+		exit 1; \
+	fi
+	python3 swebench/registry.py --register "$(RUN_ID)" \
+		$(if $(CTX),--context $(CTX),) $(if $(NGL),--ngl $(NGL),) \
+		$(if $(HW),--hardware "$(HW)",) $(if $(PROFILE),--profile $(PROFILE),) \
+		$(if $(ITER),--max-iterations $(ITER),) $(if $(QUANT),--quantization $(QUANT),) \
+		$(if $(SAMPLE),--sample $(SAMPLE),)
+	python3 swebench/registry.py --doc > DOCS/REGISTRO_SWE.md
+	@echo "Registro actualizado: DOCS/REGISTRO_SWE.md"
+
+# Muestra el registro histórico y el progreso por modelo.
+swe-registry:
+	python3 swebench/registry.py --table
+	@echo ""
+	python3 swebench/registry.py --progress qwen3-8b || true
 
 # Verifica que el sandbox aísla de verdad (solo si bubblewrap está instalado).
 sandbox-check:

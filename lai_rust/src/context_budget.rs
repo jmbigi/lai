@@ -67,10 +67,30 @@ fn total_chars(messages: &[Message]) -> usize {
 
 /// Sustituye un resultado de herramienta por un marcador de una línea.
 fn elide(content: &str) -> String {
+    // Antes se sustituía por un marcador de una línea. El modelo, sin nada que
+    // leer, volvía a pedir el mismo archivo y gastaba turnos: en la corrida
+    // n=62 del 2026-11-28 hubo hasta 16 condensaciones por instancia y muchas
+    // sesiones terminaron sin editar. Ahora se conserva un extracto (cabeza y
+    // cola) para que el contenido siga siendo utilizable.
+    const KEEP_CHARS: usize = 1_200;
+    let total = content.chars().count();
+    if total <= KEEP_CHARS {
+        return content.to_string();
+    }
+    let head: String = content.chars().take(KEEP_CHARS / 2).collect();
+    let tail: String = content
+        .chars()
+        .rev()
+        .take(KEEP_CHARS / 2)
+        .collect::<String>()
+        .chars()
+        .rev()
+        .collect();
     format!(
-        "[salida de herramienta elidida para ahorrar contexto: {} caracteres. \
-         Repite la lectura con read_file (start_line/end_line) o grep si la necesitas.]",
-        content.chars().count()
+        "{head}\n\n[... salida elidida: {} caracteres omitidos de una lectura \
+         anterior; el extracto de arriba y el de abajo son reales. Pide un rango \
+         concreto con read_file (start_line/end_line) si necesitas el resto ...]\n\n{tail}",
+        total - KEEP_CHARS
     )
 }
 

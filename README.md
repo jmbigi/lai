@@ -103,6 +103,10 @@ cargo test --test swe_bench
 | `plan` | Planificador DAG (requiere modelo local) |
 | `bench` / `bench-swe` | Benchmarks de capacidad y estilo SWE-bench |
 | `swe-estimate` | Estimación de capacidad SWE (Wilson 95 %, tamaño de muestra) desde un `report.json` |
+
+Registro histórico del SWE de modelos locales: [`DOCS/REGISTRO_SWE.md`](DOCS/REGISTRO_SWE.md)
+(generado desde `swebench/data/registry.jsonl`, Regla 13) e inventario en
+[`DOCS/MODELOS_LOCALES.md`](DOCS/MODELOS_LOCALES.md).
 | `init` / `doctor` | Asistente de instalación y diagnóstico |
 | `tui` | Interfaz de terminal |
 | `mcp` | Servidor MCP (stdio o `127.0.0.1`) |

@@ -88,8 +88,16 @@ echo "== Estimación SWE (Regla 12: Wilson 95 %, tamaño de muestra) =="
 EST_RC=$?
 
 echo
-if [ "$EVAL_RC" -ne 0 ] || [ "$SUM_RC" -ne 0 ] || [ "$EST_RC" -ne 0 ]; then
-  echo "Aviso: evaluación rc=$EVAL_RC, resumen rc=$SUM_RC, estimación rc=$EST_RC. Revisa los logs." >&2
+echo "== Registro histórico (Regla 13) =="
+"$PYTHON" swebench/registry.py --register "$RUN_ID" \
+  --context "${CONTEXT_WINDOW:-}" --profile "${PROFILE:-full}" \
+  --max-iterations "${MAX_ITER:-}" --sample "${SAMPLE:-}" \
+  --notes "run_pilot.sh"
+REG_RC=$?
+
+echo
+if [ "$EVAL_RC" -ne 0 ] || [ "$SUM_RC" -ne 0 ] || [ "$EST_RC" -ne 0 ] || [ "$REG_RC" -ne 0 ]; then
+  echo "Aviso: evaluación rc=$EVAL_RC, resumen rc=$SUM_RC, estimación rc=$EST_RC, registro rc=$REG_RC. Revisa los logs." >&2
   exit 1
 fi
 echo "Listo. Informe: swebench/data/evaluation/$RUN_ID/report.md"

@@ -4,6 +4,14 @@
 
 # ANÁLISIS EXHAUSTIVO - Intentos de Generación de chess.py
 
+> ⚠ **Documento histórico (sin vigencia desde 2026-11-28).**
+> Se conserva como registro de decisiones de esa fecha. Para el estado actual
+> consulta `ESTADO_ACTUAL.md`, `BENCHMARKS.md` (cifras medidas y Regla 12) y
+> `DOCS/AVANCES_2026-11-28.md`. Las cifras de rendimiento o de herramientas de
+> este archivo pueden estar desactualizadas y **no deben citarse como resultado
+> actual de lai**.
+
+
 ## 1. OBJETIVO
 Generar `chess.py` (juego de ajedrez completo en Python, un solo archivo) usando OpenCode con modelo local a través del gateway local con compresión de contexto, siguiendo las reglas del README.md (código generado por LLMs locales, Regla 4).
 

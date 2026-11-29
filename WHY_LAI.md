@@ -1,5 +1,13 @@
 # Why lai? — The Superior Agent/Tool Framework for 2026
 
+> ⚠ **Documento histórico (sin vigencia desde 2026-11-28).**
+> Se conserva como registro de decisiones de esa fecha. Para el estado actual
+> consulta `ESTADO_ACTUAL.md`, `BENCHMARKS.md` (cifras medidas y Regla 12) y
+> `DOCS/AVANCES_2026-11-28.md`. Las cifras de rendimiento o de herramientas de
+> este archivo pueden estar desactualizadas y **no deben citarse como resultado
+> actual de lai**.
+
+
 > **lai is not "another AI coding assistant."**  
 > It is the **only agent/tool framework** that guarantees **complete sovereignty**, **integrated quality engineering**, and **zero cost** — by design, not configuration.
 

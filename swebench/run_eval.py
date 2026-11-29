@@ -652,11 +652,23 @@ def main() -> int:
             print("Usa --skip-preflight para saltarte estas comprobaciones.", file=sys.stderr)
             return 2
 
+    # Copia de seguridad antes de reescribir: un relanzamiento con --force puede
+    # producir un parche vacío (servidor caído, timeout) y borrar el anterior.
+    # Sin esto se pierde trabajo ya medido y el archivo deja de ser reproducible.
+    if pending and pred_path.exists():
+        archive = DATA_DIR / "archive"
+        archive.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        backup = archive / f"{model_slug}-{stamp}.jsonl"
+        backup.write_bytes(pred_path.read_bytes())
+        print(f"   copia previa: {backup.relative_to(ROOT)}")
+
     ran = 0
     infra_failed = False
     for instance in pending:
         iid = instance["instance_id"]
         print(f"🤖 {iid}  ({args.model})")
+        previous = done.get(iid)
         if args.force:
             done.pop(iid, None)
 
@@ -712,6 +724,18 @@ def main() -> int:
                 "at": datetime.now(timezone.utc).isoformat(),
                 "log": result["log"],
             }
+
+        # Aviso explícito si se pierde un parche que antes existía.
+        if (
+            previous
+            and (previous.get("model_patch") or "").strip()
+            and not (result["patch"] or "").strip()
+        ):
+            print(
+                "   ⚠ esta corrida no produjo parche y la anterior sí; "
+                "el anterior queda en la copia de seguridad de data/archive/",
+                file=sys.stderr,
+            )
 
         with pred_path.open("w", encoding="utf-8", newline="\n") as fh:
             for row in done.values():
