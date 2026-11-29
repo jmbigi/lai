@@ -601,6 +601,43 @@ def run_instance(
 # ---------------------------------------------------------------------------
 
 
+def backfill_empty_reasons(model: str) -> dict[str, int]:
+    """Rellena `empty_reason` en el meta leyendo los logs ya guardados.
+
+    Las corridas anteriores a la clasificación automática no tienen el campo.
+    Como el log completo está en disco, se puede reconstruir sin volver a
+    ejecutar el agente. Devuelve el conteo por motivo.
+    """
+    model_slug = slug(model)
+    meta_path = PREDICTIONS / f"{model_slug}.meta.json"
+    if not meta_path.exists():
+        print(f"No existe {meta_path}", file=sys.stderr)
+        return {}
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    counts: dict[str, int] = {}
+    updated = 0
+    for row in meta.values():
+        if not isinstance(row, dict):
+            continue
+        if row.get("status") not in ("no_patch", "timeout"):
+            continue
+        if row.get("empty_reason"):
+            counts[row["empty_reason"]] = counts.get(row["empty_reason"], 0) + 1
+            continue
+        log = DATA_DIR / (row.get("log") or "")
+        if not log.exists():
+            continue
+        reason = classify_empty_reason(log.read_text(encoding="utf-8", errors="replace"))
+        row["empty_reason"] = reason
+        counts[reason] = counts.get(reason, 0) + 1
+        updated += 1
+    meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"empty_reason rellenado en {updated} instancias de {model}")
+    for reason, count in sorted(counts.items(), key=lambda item: -item[1]):
+        print(f"  {count:>3}  {reason}")
+    return counts
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, default=0, help="Máximo de instancias nuevas")
@@ -626,11 +663,20 @@ def main() -> int:
     parser.add_argument("--skip-preflight", action="store_true", help="No comprobar Docker/Ollama/imágenes")
     parser.add_argument("--keep-going", action="store_true", help="Continuar tras un error de infraestructura")
     parser.add_argument("--force", action="store_true", help="Repetir aunque ya haya predicción")
+    parser.add_argument(
+        "--backfill-reasons",
+        action="store_true",
+        help="Solo rellenar empty_reason en el meta desde los logs ya guardados",
+    )
     args = parser.parse_args()
 
     if not LAI_BIN.exists():
         print(f"Falta {LAI_BIN}. Ejecuta antes build_lai_for_swebench.sh", file=sys.stderr)
         return 2
+    if args.backfill_reasons:
+        backfill_empty_reasons(args.model)
+        return 0
+
     if not INSTANCES.exists():
         print(f"Falta {INSTANCES}. Ejecuta antes fetch_dataset.py --force", file=sys.stderr)
         return 2

@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Corrida limpia n=62 con el binario final (2026-11-29)**: 45 parches (antes 35), 17 vacíos (antes 27), **7 resueltas (antes 8)**. `compare.py`: −1.6 pp, p = 0.688. Resultado negativo publicado: los arreglos del harness aumentan la producción de parches pero **no** la resolución.
+- **`classify_empty_reason()` + `--backfill-reasons`**: clasifica automáticamente por qué una instancia quedó sin parche (edit_not_found, repeat_identical, already_applied, loop_stopped, truncated, finished_without_edit…) y rellena el meta desde los logs ya guardados. El registro agrega los motivos en `DOCS/REGISTRO_SWE.md`. 10 tests de clasificación + 6 de agregación.
+- **Diagnóstico de los 17 vacíos restantes**: 16 son el modelo formulando mal el `edit`; solo 1 es «terminó sin editar». El cuello de botella es capacidad del modelo, no herramienta.
 - **Arreglos del harness tras analizar los 27 parches vacíos (2026-11-29)**: `edit` distingue «ya aplicado» de «idénticos»; detección de repeticiones con JSON canónico (orden de claves); pista con la región más parecida y sus líneas cuando `edit` falla; condensación de contexto que conserva 1 200 caracteres en lugar de una línea; resolución tolerante de rutas `testbed/...`; doble escalada (50 % y 75 %) y 3 nudges. Resultado medido en las mismas 62 instancias: **parches vacíos 27 → 19**, resueltas 8 → 8 (`compare.py`: +0.0 pp, p=1.000). Demuestra que el resto del gap es capacidad del modelo, no herramienta.
 - **`run_eval.py --force` ya no borra parches en silencio**: copia de seguridad en `data/archive/` y aviso cuando una corrida pierde un parche previo.
 - **DOCS/CAMBIOS_2026-11-29_HARNESS.md** (Regla 10).

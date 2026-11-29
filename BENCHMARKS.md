@@ -417,37 +417,43 @@ compararlas (muestras distintas), que es el comportamiento correcto según la
 Regla 12. Para comparar dos modelos hace falta repetir estas **mismas 62**
 instancias con el otro modelo.
 
-### Efecto de los arreglos del harness (2026-11-29) — **medición provisional**
+### Efecto de los arreglos del harness (2026-11-29) — corrida limpia
 
-> ⚠ **No es una comparación limpia.** La corrida `qwen3-8b-n62-fixes` reutiliza
-> parches de corridas anteriores y solo regeneró 4 de las 27 instancias vacías con
-> el binario final. La tabla siguiente es un **estado acumulado**, no el efecto
-> aislado de los arreglos. La corrida limpia es `qwen3-8b-n62-clean`.
+Corrida **limpia** de las 62 instancias con el binario final
+(`qwen3-8b-n62-clean`), frente a la corrida previa al análisis de los parches
+vacíos (`qwen3-8b-n62-ctx16384`).
 
-Tras analizar los 27 parches vacíos se corrigieron seis fallos del harness
-(detalle en `DOCS/CAMBIOS_2026-11-29_HARNESS.md`): `edit` con
-`old_string == new_string`, detección de repeticiones no canónica, falta de
-pista cuando `edit` falla, condensación sin extracto, rutas `testbed/...` y
-doble escalada.
-
-| Métrica | Antes | Después |
+| Métrica | Antes | Después (limpia) |
 |---|---:|---:|
-| Parches vacíos | **27 (43.5 %)** | **19 (30.6 %)** |
-| Parches producidos | 35 | **43** |
-| Resueltas | 8 | **8** |
-| Tasa e2e | 12.9 % [6.7 – 23.4] | 12.9 % [6.7 – 23.4] |
-| Tasa sobre evaluables | 22.9 % | 18.6 % |
-| `compare.py` | — | **+0.0 pp, p = 1.000** |
+| Parches vacíos | **27 (43.5 %)** | **17 (27.4 %)** |
+| Parches producidos | 35 | **45** |
+| Resueltas | 8 | **7** |
+| Tasa extremo a extremo | 12.9 % [6.7 – 23.4] | **11.3 % [5.6 – 21.5]** |
+| Tasa sobre evaluables | 22.9 % | **15.6 %** |
+| `compare.py` (A − B) | — | **−1.6 pp, p = 0.688** |
 
-**Lo observado (provisional):** 8 instancias que antes quedaban vacías pasaron a
-producir parche y **ninguna resolvió**. Apunta a que parte del «parche vacío» era
-fallo del harness y el resto es **capacidad del modelo**, pero la cifra exacta
-requiere la corrida limpia.
+**Conclusión honesta: los arreglos del harness aumentaron la producción de
+parches (+29 %) pero NO mejoraron la resolución (−1.6 pp, no significativo).**
+El agente ahora edita más, pero con la misma probabilidad de acertar. Más
+parches no es mejor: es más ruido para el evaluador y ninguna ganancia real.
 
-Techo esperado si los 19 vacíos restantes se resolvieran como los evaluables
-(8/43 = 18.6 %): ≈ 11.5/62 ≈ 18.5 %. Es aritmética, **no** una medición.
+**Motivos de los 17 vacíos restantes** (clasificación automática):
 
-### Cómo leer esto honestamente
+| Motivo | Casos |
+|---|---:|
+| `tool_edit_not_found` | 6 |
+| `tool_repeat_identical` | 5 |
+| `tool_already_applied` | 4 |
+| `truncated_output` | 1 |
+| `finished_without_edit` | 1 |
+
+Solo **1 de 17** es «el modelo terminó sin editar». Los otros 16 son el modelo
+**formulando mal el `edit`** (`old_string` que no existe o idéntico a
+`new_string`). Eso ya no es un fallo del harness: es la capacidad del modelo
+para copiar texto exacto y expresar un cambio. Es el cuello de botella real de
+un 8B en SWE-bench.
+
+### Cómo leer esto honestamente### Cómo leer esto honestamente
 
 1. **El harness está validado** (5/5 con parche oracle) y **no hubo errores de
    infraestructura** en esta corrida: el 2/10 mide al agente + modelo, no al

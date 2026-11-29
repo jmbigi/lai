@@ -188,8 +188,8 @@ Datos comprobados en este equipo (Linux, Rust estable), no extrapolados:
 
 | Comprobación | Resultado |
 |---|---|
-| `cargo test` (suite completa) | **261 tests** (212 lib + 42 integración), 0 fallos |
-| `pytest tests swebench` | 187 passed (harness solo) · 294 con llama.cpp+gateway+serve |
+| `cargo test` (suite completa) | **263 tests** (214 lib + 42 integración), 0 fallos |
+| `pytest tests swebench` | 203 passed (harness solo) |
 | `ruff check .` | All checks passed, sin avisos de configuración |
 | `cargo clippy --all-targets -- -D warnings` | sin avisos |
 | `cargo fmt --check` | limpio |
@@ -204,8 +204,8 @@ Datos comprobados en este equipo (Linux, Rust estable), no extrapolados:
 | Caché de prompt | `cache_prompt: true`; **medido: 98.8 % del prompt reutilizado en el turno 2** |
 | llama.cpp local | Arranca con `./scripts/start-llama.sh` (sin variables); 72 t/s generación |
 | Gateway | Activo en :8081; anuncia el `n_ctx` real del upstream |
-| SWE-bench (n=62) | **8/62 = 12.9 %** [6.7 – 23.4] · clusters [4.2 – 17.5] · 0 errores infra |
-| Registro histórico SWE | `swebench/data/registry.jsonl` (4 corridas) → `DOCS/REGISTRO_SWE.md` |
+| SWE-bench (n=62, limpia) | **7/62 = 11.3 %** [5.6 – 21.5] · 45 parches, 17 vacíos · 0 errores infra |
+| Registro histórico SWE | `swebench/data/registry.jsonl` (5 corridas) → `DOCS/REGISTRO_SWE.md` |
 | Artefactos de build versionados | **0** (se retiraron 345 archivos / 82 MB de `lai_rust/target/`) |
 
 Pendientes abiertos: medir el sandbox con modelos reales (los benchmarks se

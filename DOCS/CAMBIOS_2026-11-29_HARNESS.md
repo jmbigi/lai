@@ -76,46 +76,54 @@ archivo de predicciones quedó con 0 parches.
 reescribir, y aviso explícito cuando una corrida pierde un parche que antes
 existía.
 
-## 8. Resultado **provisional** (corrida mixta, no limpia)
+## 8. Resultado de la corrida limpia (`qwen3-8b-n62-clean`)
 
-> ⚠ **Corrección de honestidad (Regla 6).** Al auditar los metadatos se comprobó
-> que la corrida `qwen3-8b-n62-fixes` **no** es una re-ejecución limpia: reutiliza
-> parches válidos de corridas anteriores y solo regeneró **4** de las 27
-> instancias vacías con el binario final. Los otros parches nuevos venían de
-> binarios intermedios. Por tanto la tabla siguiente **no es una comparación de
-> una variable**; es un estado acumulado. La medición válida es la corrida
-> limpia `qwen3-8b-n62-clean` (en curso al escribir esto).
+Corrida completa de las 62 instancias con el binario final, sin reutilizar
+parches:
 
-| Métrica | Antes (`-n62-ctx16384`) | Después (`-n62-fixes`) |
+| Métrica | Antes (`-ctx16384`) | Después (`-clean`) |
 |---|---:|---:|
-| Parches vacíos | **27 (43.5 %)** | **19 (30.6 %)** |
-| Parches producidos | 35 | **43** |
-| Resueltas | 8 | **8** |
-| Tasa extremo a extremo | 12.9 % [6.7 – 23.4] | 12.9 % [6.7 – 23.4] |
-| Tasa sobre evaluables | 22.9 % | 18.6 % |
-| Diferencia (compare.py) | — | **+0.0 pp, p = 1.000** |
+| Parches vacíos | **27 (43.5 %)** | **17 (27.4 %)** |
+| Parches producidos | 35 | **45** |
+| Resueltas | 8 | **7** |
+| Tasa e2e | 12.9 % [6.7 – 23.4] | **11.3 % [5.6 – 21.5]** |
+| Tasa sobre evaluables | 22.9 % | **15.6 %** |
+| `compare.py` | — | **−1.6 pp, p = 0.688** |
 
-**Lectura (provisional):** se observaron 8 parches que antes eran vacíos y
-**ninguno resolvió**. Eso apunta a que una parte del «parche vacío» era fallo del
-harness y el resto es capacidad del modelo. Pero al ser una corrida mixta, la
-cifra exacta de cuántos vacíos elimina el harness queda pendiente de la corrida
-limpia.
+**Los arreglos no mejoraron la resolución.** Produjeron un 29 % más de parches y
+una resolución estadísticamente indistinguible (de hecho, una menos). Es un
+resultado negativo y se publica como tal (Regla 6).
 
-Si los 19 vacíos restantes se resolvieran a la misma tasa que los evaluables
-(8/43 = 18.6 %), el techo esperado sería ≈ 11.5/62 ≈ 18.5 %. Eso es una
-**estimación aritmética, no una medición**.
+**Motivos de los 17 vacíos restantes** (clasificación automática):
+
+| Motivo | Casos |
+|---|---:|
+| `tool_edit_not_found` | 6 |
+| `tool_repeat_identical` | 5 |
+| `tool_already_applied` | 4 |
+| `truncated_output` | 1 |
+| `finished_without_edit` | 1 |
+
+Solo 1 de 17 es «terminó sin editar». Los otros 16 son el modelo formulando mal
+el `edit`. Eso es capacidad, no herramienta.
+
+**Consecuencia para el proyecto:** seguir puliendo el harness ya no mueve la
+aguja. Las vías que quedan son (a) un modelo mayor, (b) un formato de edición
+que el 8B maneje mejor (p. ej. `apply_patch` con diff completo en lugar de
+`old_string` exacto), o (c) más intentos por instancia (pass@k declarado).
 
 ## 9. Verificación
 
 | Comprobación | Resultado |
 |---|---|
-| `cargo test` | ✅ 261 tests |
+| `cargo test` | ✅ 263 tests |
 | `cargo fmt` / `clippy -D warnings` | ✅ |
-| `pytest swebench` | ✅ 187 tests |
+| `pytest swebench` | ✅ 203 tests |
 | `ruff check .` / `check_docs.py` | ✅ |
 | Dedup canónico activo en logs | ✅ `repeated call #4, #5, #6` |
-| Evaluación de las 62 con los arreglos | ✅ 8/62, 0 errores de infra |
-| `compare.py` antes/después | ✅ +0.0 pp, p=1.000 |
+| Corrida limpia de las 62 | ✅ 45 parches, 17 vacíos, 0 errores de infra |
+| `compare.py` antes/después | ✅ −1.6 pp, p = 0.688 (no significativa) |
+| Clasificación automática de vacíos | ✅ 17/17 clasificados |
 
 ## 10. Lo que NO se ha probado (Regla 6)
 
@@ -124,7 +132,7 @@ Si los 19 vacíos restantes se resolvieran a la misma tasa que los evaluables
 - **Efecto de la pista de región.** Se implementó y se probó con tests, pero en
   los logs revisados la similitud era < 55 % y no se mostró; no hay medición de
   cuántas instancias se desbloquean por ella.
-- **Corrida limpia con el binario final.** Lanzada como `qwen3-8b-n62-clean`
-  sobre las 62 instancias con `--force`; sus resultados se registrarán aparte
-  (Regla 13). La corrida `-n62-fixes` queda documentada como **mixta** y no debe
-  citarse como comparación de una variable.
+- **Formato de edición alternativo.** No se probó `apply_patch` con diff
+  completo como formato principal; los logs sugieren que el 8B falla más al
+  copiar `old_string` exacto que al generar un diff.
+- **pass@k.** Todas las cifras siguen siendo pass@1.
