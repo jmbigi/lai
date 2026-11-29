@@ -300,3 +300,50 @@ class PendingSelectionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestClassifyEmptyReason:
+    """Clasificación del motivo de un parche vacío (Regla 13)."""
+
+    def test_identical_strings(self):
+        out = "✗ Error: edit: 'old_string' y 'new_string' son idénticos, así que el archivo"
+        assert run_eval.classify_empty_reason(out) == "tool_repeat_identical"
+
+    def test_already_applied(self):
+        out = "✗ Error: edit: el archivo YA contiene exactamente ese texto"
+        assert run_eval.classify_empty_reason(out) == "tool_already_applied"
+
+    def test_edit_not_found(self):
+        out = "✗ Error: edit: el texto no aparece en 'a.py', ni siquiera ignorando"
+        assert run_eval.classify_empty_reason(out) == "tool_edit_not_found"
+
+    def test_patch_rejected(self):
+        out = "Patch did NOT apply (nothing was written)."
+        assert run_eval.classify_empty_reason(out) == "tool_patch_rejected"
+
+    def test_manifest_guard(self):
+        out = "✗ Error: write_file rechazado: 'Cargo.toml' es un manifiesto del proyecto"
+        assert run_eval.classify_empty_reason(out) == "tool_manifest_guard"
+
+    def test_loop_stopped(self):
+        out = "⛔ El modelo repite la misma llamada sin avanzar: se detiene el bucle."
+        assert run_eval.classify_empty_reason(out) == "loop_stopped"
+
+    def test_finished_without_edit(self):
+        out = "✅ Task completed (no tool calls requested)"
+        assert run_eval.classify_empty_reason(out) == "finished_without_edit"
+
+    def test_no_tool_calls_at_all(self):
+        out = "--- Iteration 1 of 30 ---\nSome prose only."
+        assert run_eval.classify_empty_reason(out) == "no_tool_calls"
+
+    def test_unclassified_is_explicit(self):
+        assert run_eval.classify_empty_reason("algo raro sin marcas") == "unclassified"
+
+    def test_priority_order_is_deterministic(self):
+        # Si aparecen dos firmas, gana la primera de la lista.
+        out = (
+            "✗ Error: edit: 'old_string' y 'new_string' son idénticos\n"
+            "✗ Error: edit: el texto no aparece en 'a.py'"
+        )
+        assert run_eval.classify_empty_reason(out) == "tool_repeat_identical"

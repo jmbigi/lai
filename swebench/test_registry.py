@@ -192,3 +192,52 @@ class TestCli:
         assert registry.main(["--json"]) == 0
         payload = json.loads(capsys.readouterr().out)
         assert payload[0]["run_id"] == "run-a"
+
+
+class TestEmptyReasons:
+    def test_aggregates_reasons_from_meta(self, temp_registry):
+        preds = temp_registry / "predictions"
+        preds.mkdir(parents=True, exist_ok=True)
+        meta = {
+            "a": {"status": "no_patch", "empty_reason": "tool_repeat_identical"},
+            "b": {"status": "no_patch", "empty_reason": "tool_repeat_identical"},
+            "c": {"status": "no_patch", "empty_reason": "finished_without_edit"},
+            "d": {"status": "patched"},
+        }
+        (preds / "qwen3-8b.meta.json").write_text(json.dumps(meta), encoding="utf-8")
+
+        counts = registry.aggregate_empty_reasons("qwen3-8b")
+        assert counts == {"tool_repeat_identical": 2, "finished_without_edit": 1}
+
+    def test_returns_none_without_meta(self, temp_registry):
+        assert registry.aggregate_empty_reasons("no-existe") is None
+
+    def test_returns_none_without_classified_reasons(self, temp_registry):
+        preds = temp_registry / "predictions"
+        preds.mkdir(parents=True, exist_ok=True)
+        (preds / "m.meta.json").write_text(json.dumps({"a": {"status": "patched"}}), encoding="utf-8")
+        assert registry.aggregate_empty_reasons("m") is None
+
+    def test_returns_none_for_missing_model(self, temp_registry):
+        assert registry.aggregate_empty_reasons(None) is None
+
+    def test_entry_includes_reasons(self, temp_registry, tmp_path):
+        preds = temp_registry / "predictions"
+        preds.mkdir(parents=True, exist_ok=True)
+        (preds / "qwen3-8b.meta.json").write_text(
+            json.dumps({"a": {"empty_reason": "loop_stopped"}}), encoding="utf-8"
+        )
+        report = write_report(tmp_path, "run-a", make_report())
+        entry = registry.register("run-a", report_path=str(report))
+        assert entry["empty_reasons"] == {"loop_stopped": 1}
+
+    def test_document_has_reason_table(self, temp_registry, tmp_path):
+        preds = temp_registry / "predictions"
+        preds.mkdir(parents=True, exist_ok=True)
+        (preds / "qwen3-8b.meta.json").write_text(
+            json.dumps({"a": {"empty_reason": "tool_edit_not_found"}}), encoding="utf-8"
+        )
+        registry.register("run-a", report_path=str(write_report(tmp_path, "a", make_report())))
+        doc = registry.render_markdown_document(registry.load_entries())
+        assert "## Motivos de parche vacío" in doc
+        assert "`tool_edit_not_found`" in doc

@@ -82,6 +82,31 @@ def save_entries(entries: list[dict]) -> None:
     tmp.replace(REGISTRY)
 
 
+def aggregate_empty_reasons(model: str | None) -> dict[str, int] | None:
+    """Cuenta los motivos de parche vacío registrados en el meta del modelo.
+
+    Lee `swebench/data/predictions/<modelo>.meta.json`. Devuelve `None` si no
+    existe o no hay motivos clasificados: no se inventa un cero.
+    """
+    if not model:
+        return None
+    meta_path = DATA_DIR / "predictions" / f"{model}.meta.json"
+    if not meta_path.exists():
+        return None
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return None
+    counts: dict[str, int] = {}
+    for row in meta.values():
+        if not isinstance(row, dict):
+            continue
+        reason = row.get("empty_reason")
+        if reason:
+            counts[reason] = counts.get(reason, 0) + 1
+    return counts or None
+
+
 def build_entry(
     run_id: str,
     report: dict,
@@ -117,6 +142,7 @@ def build_entry(
         "icc": est.get("icc"),
         "design_effect": est.get("design_effect"),
         "preliminary": est["preliminary"],
+        "empty_reasons": aggregate_empty_reasons(est["model"]),
         "config": resolved_config,
         "notes": notes or "",
         "source_report": source_report,
@@ -270,6 +296,26 @@ def render_markdown_document(entries: list[dict]) -> str:
         out.append(render_progress(entries, model))
         out.append("```")
         out.append("")
+    reasons: dict[str, int] = {}
+    for entry in entries:
+        for reason, count in (entry.get("empty_reasons") or {}).items():
+            reasons[reason] = reasons.get(reason, 0) + count
+    if reasons:
+        out.append("## Motivos de parche vacío (acumulado)")
+        out.append("")
+        out.append("| Motivo | Casos |")
+        out.append("|---|---:|")
+        for reason, count in sorted(reasons.items(), key=lambda item: -item[1]):
+            out.append(f"| `{reason}` | {count} |")
+        out.append("")
+        out.append(
+            "Clasificado automáticamente de la salida del agente "
+            "(`run_eval.classify_empty_reason`). Un parche vacío por fallo de "
+            "herramienta es arreglable; uno por `finished_without_edit` es "
+            "capacidad del modelo."
+        )
+        out.append("")
+
     out.append("## Cómo añadir una corrida")
     out.append("")
     out.append("```bash")

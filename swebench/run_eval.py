@@ -427,6 +427,37 @@ def classify_result(stdout: str, stderr: str, rc: int) -> tuple[str, str]:
     return "patched", ""
 
 
+# Firmas de fallo que explican por qué el agente terminó sin parche. El orden
+# importa: la primera que coincida gana. Sirven para clasificar sin abrir logs a
+# mano (Regla 13: registrar toda la información de la corrida).
+EMPTY_REASONS: list[tuple[str, str]] = [
+    ("tool_repeat_identical", "edit: 'old_string' y 'new_string' son idénticos"),
+    ("tool_already_applied", "YA contiene exactamente ese texto"),
+    ("tool_edit_not_found", "el texto no aparece en"),
+    ("tool_patch_rejected", "Patch did NOT apply"),
+    ("tool_manifest_guard", "es un manifiesto del proyecto"),
+    ("tool_path_missing", "no existe. Usa una ruta real"),
+    ("loop_stopped", "repite la misma llamada sin avanzar"),
+    ("truncated_output", "se truncó al agotar max_tokens"),
+    ("finished_without_edit", "Task completed (no tool calls requested)"),
+]
+
+
+def classify_empty_reason(stdout: str) -> str:
+    """Devuelve una etiqueta estable con el motivo dominante de un parche vacío.
+
+    Función pura: recibe la salida del agente y devuelve una de las claves de
+    ``EMPTY_REASONS``, ``"no_tool_calls"`` si no hubo ninguna llamada, o
+    ``"unclassified"``. No inventa: si no reconoce el patrón lo dice.
+    """
+    for label, marker in EMPTY_REASONS:
+        if marker in stdout:
+            return label
+    if "Iteration" in stdout and "→" not in stdout:
+        return "no_tool_calls"
+    return "unclassified"
+
+
 def run_instance(
     instance: dict,
     model: str,
@@ -559,6 +590,9 @@ def run_instance(
         "infra_error": infra_error,
         "context_length": context,
         "log": str(log_path.relative_to(DATA_DIR)),
+        # Salida completa del agente: permite clasificar el motivo del parche
+        # vacío sin releer el log desde disco.
+        "stdout": stdout,
     }
 
 
@@ -724,6 +758,9 @@ def main() -> int:
                 "at": datetime.now(timezone.utc).isoformat(),
                 "log": result["log"],
             }
+            # Motivo del parche vacío, clasificado de la salida del agente.
+            if result["status"] in ("no_patch", "timeout"):
+                meta[iid]["empty_reason"] = classify_empty_reason(result.get("stdout", ""))
 
         # Aviso explícito si se pierde un parche que antes existía.
         if (
