@@ -417,6 +417,31 @@ compararlas (muestras distintas), que es el comportamiento correcto según la
 Regla 12. Para comparar dos modelos hace falta repetir estas **mismas 62**
 instancias con el otro modelo.
 
+### Efecto de los arreglos del harness (2026-11-29, mismas 62 instancias)
+
+Tras analizar los 27 parches vacíos se corrigieron seis fallos del harness
+(detalle en `DOCS/CAMBIOS_2026-11-29_HARNESS.md`): `edit` con
+`old_string == new_string`, detección de repeticiones no canónica, falta de
+pista cuando `edit` falla, condensación sin extracto, rutas `testbed/...` y
+doble escalada.
+
+| Métrica | Antes | Después |
+|---|---:|---:|
+| Parches vacíos | **27 (43.5 %)** | **19 (30.6 %)** |
+| Parches producidos | 35 | **43** |
+| Resueltas | 8 | **8** |
+| Tasa e2e | 12.9 % [6.7 – 23.4] | 12.9 % [6.7 – 23.4] |
+| Tasa sobre evaluables | 22.9 % | 18.6 % |
+| `compare.py` | — | **+0.0 pp, p = 1.000** |
+
+**Lo importante de este experimento:** 8 parches vacíos se convirtieron en
+parches reales y **ninguno resolvió**. Es decir, una parte del «parche vacío» era
+un fallo del harness (ahora arreglado y medido) y **el resto del gap es
+capacidad del modelo**. La tasa de resolución no se movió.
+
+Techo esperado si los 19 vacíos restantes se resolvieran como los evaluables
+(8/43 = 18.6 %): ≈ 11.5/62 ≈ 18.5 %. Es aritmética, **no** una medición.
+
 ### Cómo leer esto honestamente
 
 1. **El harness está validado** (5/5 con parche oracle) y **no hubo errores de

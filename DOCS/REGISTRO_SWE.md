@@ -3,7 +3,7 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **3**. Modelos: **1** (`qwen3-8b`).
+Corridas registradas: **4**. Modelos: **1** (`qwen3-8b`).
 
 ## Tabla histórica
 
@@ -12,15 +12,17 @@ Corridas registradas: **3**. Modelos: **1** (`qwen3-8b`).
 | 2026-11-27 | `qwen3-8b` | ctx 18432, ngl 50, full, Q4_K_M | 10 | 2 | 20.0 % | [5.7 % – 51.0 %] | ⚠ preliminar |
 | 2026-11-28 | `qwen3-8b` | ctx 16384, ngl 99, full, Q4_K_M | 10 | 1 | 10.0 % | [1.8 % – 40.4 %] | ⚠ preliminar |
 | 2026-11-28 | `qwen3-8b` | ctx 16384, ngl 99, full, Q4_K_M | 62 | 8 | 12.9 % | [6.7 % – 23.4 %] | ✔ reportable |
+| 2026-11-29 | `qwen3-8b` | ctx 16384, ngl 99, full, Q4_K_M | 62 | 8 | 12.9 % | [6.7 % – 23.4 %] | ✔ reportable |
 
 ## Progreso — `qwen3-8b`
 
 ```
-Progreso de `qwen3-8b` (3 corrida(s) registrada(s))
+Progreso de `qwen3-8b` (4 corrida(s) registrada(s))
 
   2026-11-27  qwen3-8b-final                   2/10 = 20.0 % [5.7 % – 51.0 %]  ctx 18432, ngl 50, full, Q4_K_M
   2026-11-28  qwen3-8b-20261128-local          1/10 = 10.0 % [1.8 % – 40.4 %]  (-10.0 pp)  ctx 16384, ngl 99, full, Q4_K_M
   2026-11-28  qwen3-8b-n62-ctx16384            8/62 = 12.9 % [6.7 % – 23.4 %]  (+2.9 pp)  ctx 16384, ngl 99, full, Q4_K_M
+  2026-11-29  qwen3-8b-n62-fixes               8/62 = 12.9 % [6.7 % – 23.4 %]  (+0.0 pp)  ctx 16384, ngl 99, full, Q4_K_M
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```

@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Arreglos del harness tras analizar los 27 parches vacíos (2026-11-29)**: `edit` distingue «ya aplicado» de «idénticos»; detección de repeticiones con JSON canónico (orden de claves); pista con la región más parecida y sus líneas cuando `edit` falla; condensación de contexto que conserva 1 200 caracteres en lugar de una línea; resolución tolerante de rutas `testbed/...`; doble escalada (50 % y 75 %) y 3 nudges. Resultado medido en las mismas 62 instancias: **parches vacíos 27 → 19**, resueltas 8 → 8 (`compare.py`: +0.0 pp, p=1.000). Demuestra que el resto del gap es capacidad del modelo, no herramienta.
+- **`run_eval.py --force` ya no borra parches en silencio**: copia de seguridad en `data/archive/` y aviso cuando una corrida pierde un parche previo.
+- **DOCS/CAMBIOS_2026-11-29_HARNESS.md** (Regla 10).
 - **Regla 13: registro histórico obligatorio de SWE** (`DOCUMENTACION_REGLAS.md`): toda corrida se inscribe en `swebench/data/registry.jsonl`; `DOCS/REGISTRO_SWE.md` se genera desde ahí y no se edita a mano. Fila inmutable por `run_id`, contexto completo, `null` para lo desconocido, progreso con deltas solo si las corridas son comparables.
 - **`swebench/registry.py`**: `--register` (con contexto, hardware, build, muestra), `--table`, `--progress <modelo>`, `--doc`, `--json`; `--force` reemplaza dejando copia en `data/archive/`. 14 tests.
 - **`DOCS/REGISTRO_SWE.md`** (generado) y **`DOCS/MODELOS_LOCALES.md`** (inventario: qué modelos hay, cuáles medidos y cuáles no).

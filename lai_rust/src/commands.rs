@@ -781,6 +781,35 @@ fn strip_think_tags(content: &str) -> String {
     r.trim().to_string()
 }
 
+/// Serializa un `Value` con las claves de objeto ordenadas.
+///
+/// Se usa para comparar llamadas de herramienta: `{"a":1,"b":2}` y
+/// `{"b":2,"a":1}` son la misma petición y deben contar como repetición.
+fn canonical_json(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::Object(map) => {
+            let mut keys: Vec<&String> = map.keys().collect();
+            keys.sort();
+            let inner: Vec<String> = keys
+                .into_iter()
+                .map(|key| {
+                    format!(
+                        "{}:{}",
+                        serde_json::to_string(key).unwrap_or_default(),
+                        canonical_json(&map[key])
+                    )
+                })
+                .collect();
+            format!("{{{}}}", inner.join(","))
+        }
+        serde_json::Value::Array(items) => {
+            let inner: Vec<String> = items.iter().map(canonical_json).collect();
+            format!("[{}]", inner.join(","))
+        }
+        other => serde_json::to_string(other).unwrap_or_default(),
+    }
+}
+
 /// Pregunta a llama.cpp la ventana de contexto real (`/props`).
 ///
 /// Devuelve `None` si el servidor no es local (Regla 4), no responde o no
@@ -1291,10 +1320,19 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
                     // La misma llamada, con los mismos argumentos, ya falló
                     // varias veces: no la ejecutamos otra vez, se le dice al
                     // modelo que cambie de estrategia.
+                    // La firma debe ser canónica: el mismo objeto JSON con las
+                    // claves en otro orden es la MISMA llamada. Antes no lo era
+                    // y por eso el mismo `edit` repetido 5 veces no se detectaba
+                    // (observado en astropy-14096 el 2026-11-29).
                     let signature = format!(
                         "{}:{}",
                         name_str,
-                        serde_json::to_string(&arguments).unwrap_or_default()
+                        canonical_json(&serde_json::Value::Object(
+                            arguments
+                                .iter()
+                                .map(|(k, v)| (k.clone(), v.clone()))
+                                .collect()
+                        ))
                     );
                     let seen = repeated_calls.entry(signature).or_insert(0);
                     *seen += 1;
@@ -3169,5 +3207,29 @@ mod truncation_tests {
         assert!(truncated.contains("characters omitted from read_file output"));
         assert!(truncated.starts_with("aaaa"));
         assert!(truncated.ends_with("aaaa"));
+    }
+
+    #[test]
+    fn canonical_json_ignores_key_order() {
+        let a: serde_json::Value =
+            serde_json::from_str(r#"{"path":"a.py","old_string":"x","new_string":"y"}"#).unwrap();
+        let b: serde_json::Value =
+            serde_json::from_str(r#"{"new_string":"y","path":"a.py","old_string":"x"}"#).unwrap();
+        assert_eq!(canonical_json(&a), canonical_json(&b));
+    }
+
+    #[test]
+    fn canonical_json_keeps_different_values_apart() {
+        let a: serde_json::Value = serde_json::from_str(r#"{"path":"a.py"}"#).unwrap();
+        let b: serde_json::Value = serde_json::from_str(r#"{"path":"b.py"}"#).unwrap();
+        assert_ne!(canonical_json(&a), canonical_json(&b));
+    }
+
+    #[test]
+    fn canonical_json_handles_arrays_and_scalars() {
+        let a: serde_json::Value = serde_json::from_str(r#"{"items":[1,{"b":2,"a":1}]}"#).unwrap();
+        let b: serde_json::Value = serde_json::from_str(r#"{"items":[1,{"a":1,"b":2}]}"#).unwrap();
+        assert_eq!(canonical_json(&a), canonical_json(&b));
+        assert_eq!(canonical_json(&serde_json::json!(5)), "5");
     }
 }

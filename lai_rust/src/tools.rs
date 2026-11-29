@@ -241,6 +241,51 @@ fn jaro_winkler(a: &str, b: &str) -> f64 {
     jaro + prefix * 0.1 * (1.0 - jaro)
 }
 
+/// Describe la región del archivo más parecida a `old`, con números de línea.
+///
+/// Se añade al error de `edit` para que el modelo pueda copiar el texto exacto
+/// en lugar de reintentar a ciegas. Devuelve cadena vacía si no hay nada
+/// remotamente parecido (no se inventa una pista).
+fn closest_region_hint(content: &str, old: &str) -> String {
+    let old_lines: Vec<&str> = old.lines().collect();
+    if old_lines.is_empty() {
+        return String::new();
+    }
+    let lines: Vec<&str> = content.split_inclusive('\n').collect();
+    if lines.len() < old_lines.len() {
+        return String::new();
+    }
+    let mut best: Option<(f64, usize)> = None;
+    for start in 0..=(lines.len() - old_lines.len()) {
+        let window = &lines[start..start + old_lines.len()];
+        let span: String = window.iter().copied().collect();
+        let score = jaro_winkler(&span, old);
+        if best.map(|(s, _)| score > s).unwrap_or(true) {
+            best = Some((score, start));
+        }
+    }
+    let Some((score, start)) = best else {
+        return String::new();
+    };
+    // Umbral deliberadamente bajo: el objetivo es que el modelo vea texto real
+    // del archivo, aunque su old_string esté muy desviado. Se indica la
+    // similitud para que sepa cuánto se fía de la pista.
+    if score < 0.55 {
+        return String::new();
+    }
+    let end = (start + old_lines.len()).min(lines.len());
+    let excerpt: String = lines[start..end].iter().copied().collect();
+    format!(
+        "\n\nEl fragmento más parecido del archivo está en las líneas {}-{} \
+         (similitud {:.0} %). Cópialo EXACTAMENTE de ahí, incluida la indentación:\n\
+         -----\n{}\n-----",
+        start + 1,
+        end,
+        score * 100.0,
+        excerpt.trim_end_matches('\n')
+    )
+}
+
 /// Busca una ventana de líneas parecida a `old` (Jaro-Winkler ≥ `threshold`).
 ///
 /// Devuelve el texto real del archivo solo si la mejor coincidencia es única y
@@ -1005,9 +1050,13 @@ fn edit_file_tool(args: &HashMap<String, Value>) -> Result<String> {
         content.matches(old).count()
     };
     if occurrences == 0 {
+        // Devolver la región más parecida con sus números de línea. Sin esto el
+        // modelo repite el mismo `edit` fallido (medido: 5 veces seguidas en
+        // astropy-14096 el 2026-11-29) porque no sabe cómo es el texto real.
         return Err(anyhow::anyhow!(
             "edit: el texto no aparece en '{path}', ni siquiera ignorando la \
-             indentación. Cópialo exactamente de read_file o usa apply_patch."
+             indentación.{}",
+            closest_region_hint(&content, old)
         ));
     }
     if occurrences > 1 && !replace_all {
@@ -3099,5 +3148,50 @@ async def go():\n\
         let (resolved, note) = resolve_input_path(&file.to_string_lossy());
         assert_eq!(resolved, file.to_string_lossy());
         assert!(note.is_none());
+    }
+
+    #[test]
+    fn edit_failure_includes_the_closest_region() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(
+            &path,
+            "def f(attr):\n    if attr == 'prop':\n        raise AttributeError('nope')\n    return 1\n",
+        )
+        .unwrap();
+
+        let err = edit_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "old_string": "if attr == 'prop':\n    raise AttributeError(f\"{attr} has no prop\")",
+            "new_string": "if attr == 'prop':\n    return 0"
+        })))
+        .unwrap_err()
+        .to_string();
+
+        // El error debe mostrar el texto real con sus líneas.
+        assert!(err.contains("más parecido"), "{err}");
+        assert!(err.contains("AttributeError('nope')"), "{err}");
+        assert!(err.contains("líneas"), "{err}");
+    }
+
+    #[test]
+    fn edit_failure_without_similarity_does_not_invent_a_hint() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(&path, "alpha\nbeta\n").unwrap();
+
+        let err = edit_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "old_string": "zzzzzzzzzzzzzzzzzzzz",
+            "new_string": "yyyyyyyyyyyyyyyyyyyy"
+        })))
+        .unwrap_err()
+        .to_string();
+        assert!(!err.contains("más parecido"), "{err}");
+    }
+
+    #[test]
+    fn canonical_hint_handles_short_files() {
+        assert_eq!(closest_region_hint("a\n", "b\nc\nd"), String::new());
     }
 }
