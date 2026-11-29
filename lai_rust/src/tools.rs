@@ -1022,13 +1022,24 @@ fn edit_file_tool(args: &HashMap<String, Value>) -> Result<String> {
                 "resumen y sin más tool calls."
             )));
         }
-        return Err(anyhow::anyhow!(concat!(
-            "edit: 'old_string' y 'new_string' son idénticos, así que el archivo no cambiaría. ",
-            "Reescribe SOLO las líneas del arreglo: cambia el valor, la condición o la ",
-            "llamada concreta que causa el bug y deja el resto del fragmento igual. ",
-            "Si aún no sabes qué línea cambiar, lee el rango exacto con read_file ",
-            "(start_line/end_line) antes de editar."
-        )));
+        // Tercer caso: son idénticos y el texto NO está en el archivo. El modelo
+        // está confundido sobre el contenido real. Se le da la región más
+        // parecida para que pueda copiar texto verdadero y cambiar algo.
+        let hint = fs::read_to_string(path)
+            .map(|content| closest_region_hint(&content, old))
+            .unwrap_or_default();
+        return Err(anyhow::anyhow!(
+            "edit: 'old_string' y 'new_string' son idénticos, así que el archivo no \
+             cambiaría. Reescribe SOLO las líneas del arreglo: cambia el valor, la \
+             condición o la llamada concreta que causa el bug y deja el resto igual.{}",
+            if hint.is_empty() {
+                "\n\nSi no sabes qué línea cambiar, lee el rango exacto con read_file \
+                 (start_line/end_line) antes de volver a editar."
+                    .to_string()
+            } else {
+                hint
+            }
+        ));
     }
 
     let content = fs::read_to_string(path).map_err(|e| anyhow::anyhow!("edit {path}: {e}"))?;
@@ -3193,5 +3204,47 @@ async def go():\n\
     #[test]
     fn canonical_hint_handles_short_files() {
         assert_eq!(closest_region_hint("a\n", "b\nc\nd"), String::new());
+    }
+
+    #[test]
+    fn edit_identical_strings_absent_includes_the_closest_region() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(
+            &path,
+            "def f(attr):\n    if attr == 'prop':\n        raise AttributeError('nope')\n",
+        )
+        .unwrap();
+
+        // old == new y el texto no está: el mensaje debe orientar con texto real.
+        let err = edit_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "old_string": "if attr == 'prop':\n    raise AttributeError(f\"{attr} prop\")",
+            "new_string": "if attr == 'prop':\n    raise AttributeError(f\"{attr} prop\")"
+        })))
+        .unwrap_err()
+        .to_string();
+
+        assert!(err.contains("idénticos"), "{err}");
+        assert!(err.contains("más parecido"), "{err}");
+        assert!(err.contains("AttributeError('nope')"), "{err}");
+    }
+
+    #[test]
+    fn edit_identical_strings_absent_without_similarity_stays_generic() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(&path, "alpha\nbeta\n").unwrap();
+
+        let err = edit_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "old_string": "zzzzzzzzzzzzzzzzzzzzzzzz",
+            "new_string": "zzzzzzzzzzzzzzzzzzzzzzzz"
+        })))
+        .unwrap_err()
+        .to_string();
+
+        assert!(err.contains("idénticos"), "{err}");
+        assert!(err.contains("read_file"), "{err}");
     }
 }

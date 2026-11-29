@@ -76,7 +76,15 @@ archivo de predicciones quedó con 0 parches.
 reescribir, y aviso explícito cuando una corrida pierde un parche que antes
 existía.
 
-## 8. Resultado medido (mismas 62 instancias)
+## 8. Resultado **provisional** (corrida mixta, no limpia)
+
+> ⚠ **Corrección de honestidad (Regla 6).** Al auditar los metadatos se comprobó
+> que la corrida `qwen3-8b-n62-fixes` **no** es una re-ejecución limpia: reutiliza
+> parches válidos de corridas anteriores y solo regeneró **4** de las 27
+> instancias vacías con el binario final. Los otros parches nuevos venían de
+> binarios intermedios. Por tanto la tabla siguiente **no es una comparación de
+> una variable**; es un estado acumulado. La medición válida es la corrida
+> limpia `qwen3-8b-n62-clean` (en curso al escribir esto).
 
 | Métrica | Antes (`-n62-ctx16384`) | Después (`-n62-fixes`) |
 |---|---:|---:|
@@ -87,10 +95,11 @@ existía.
 | Tasa sobre evaluables | 22.9 % | 18.6 % |
 | Diferencia (compare.py) | — | **+0.0 pp, p = 1.000** |
 
-**Lectura honesta:** el arreglo eliminó **8 de los 27** parches vacíos, pero
-**ninguno de esos 8 parches resolvió** la instancia. La tasa de resolución no
-cambió. Conclusión: el «parche vacío» era en parte un fallo del harness, y el
-resto del gap es **capacidad del modelo**, no herramienta.
+**Lectura (provisional):** se observaron 8 parches que antes eran vacíos y
+**ninguno resolvió**. Eso apunta a que una parte del «parche vacío» era fallo del
+harness y el resto es capacidad del modelo. Pero al ser una corrida mixta, la
+cifra exacta de cuántos vacíos elimina el harness queda pendiente de la corrida
+limpia.
 
 Si los 19 vacíos restantes se resolvieran a la misma tasa que los evaluables
 (8/43 = 18.6 %), el techo esperado sería ≈ 11.5/62 ≈ 18.5 %. Eso es una
@@ -115,7 +124,7 @@ Si los 19 vacíos restantes se resolvieran a la misma tasa que los evaluables
 - **Efecto de la pista de región.** Se implementó y se probó con tests, pero en
   los logs revisados la similitud era < 55 % y no se mostró; no hay medición de
   cuántas instancias se desbloquean por ella.
-- **Corrida completa con todos los arreglos.** La corrida `-n62-fixes` reutiliza
-  los parches válidos anteriores y regenera los 27 vacíos; no es una corrida
-  limpia desde cero con el binario final (el umbral de la pista bajó a 0.55
-  después).
+- **Corrida limpia con el binario final.** Lanzada como `qwen3-8b-n62-clean`
+  sobre las 62 instancias con `--force`; sus resultados se registrarán aparte
+  (Regla 13). La corrida `-n62-fixes` queda documentada como **mixta** y no debe
+  citarse como comparación de una variable.

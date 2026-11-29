@@ -417,7 +417,12 @@ compararlas (muestras distintas), que es el comportamiento correcto según la
 Regla 12. Para comparar dos modelos hace falta repetir estas **mismas 62**
 instancias con el otro modelo.
 
-### Efecto de los arreglos del harness (2026-11-29, mismas 62 instancias)
+### Efecto de los arreglos del harness (2026-11-29) — **medición provisional**
+
+> ⚠ **No es una comparación limpia.** La corrida `qwen3-8b-n62-fixes` reutiliza
+> parches de corridas anteriores y solo regeneró 4 de las 27 instancias vacías con
+> el binario final. La tabla siguiente es un **estado acumulado**, no el efecto
+> aislado de los arreglos. La corrida limpia es `qwen3-8b-n62-clean`.
 
 Tras analizar los 27 parches vacíos se corrigieron seis fallos del harness
 (detalle en `DOCS/CAMBIOS_2026-11-29_HARNESS.md`): `edit` con
@@ -434,10 +439,10 @@ doble escalada.
 | Tasa sobre evaluables | 22.9 % | 18.6 % |
 | `compare.py` | — | **+0.0 pp, p = 1.000** |
 
-**Lo importante de este experimento:** 8 parches vacíos se convirtieron en
-parches reales y **ninguno resolvió**. Es decir, una parte del «parche vacío» era
-un fallo del harness (ahora arreglado y medido) y **el resto del gap es
-capacidad del modelo**. La tasa de resolución no se movió.
+**Lo observado (provisional):** 8 instancias que antes quedaban vacías pasaron a
+producir parche y **ninguna resolvió**. Apunta a que parte del «parche vacío» era
+fallo del harness y el resto es **capacidad del modelo**, pero la cifra exacta
+requiere la corrida limpia.
 
 Techo esperado si los 19 vacíos restantes se resolvieran como los evaluables
 (8/43 = 18.6 %): ≈ 11.5/62 ≈ 18.5 %. Es aritmética, **no** una medición.
