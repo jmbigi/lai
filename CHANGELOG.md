@@ -8,6 +8,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **TUI: Plan/Act mode** — Toggle between planning and execution with `Tab`. Plan panel shows steps with status (Pending/InProgress/Completed/Failed), auto-advance option. (Regla 10: DOCS/CAMBIOS_2026-11-30_TUI_PLAN_ACT.md)
+- **TUI: Git panel** — Full git integration: staged/unstaged/both diff views, file staging/unstaging (`Enter`/`x`), commit (`c`), undo last commit soft (`u`), rollback hard (`R`). Status bar shows keybindings. (Regla 10: DOCS/CAMBIOS_2026-11-30_TUI_GIT.md)
+- **TUI: Session panel** — List/load/create/delete sessions with metadata (iterations, cost, status). Persists to `.lai/sessions/`. (Regla 10: DOCS/CAMBIOS_2026-11-30_TUI_SESSIONS.md)
+- **TUI: Streaming events** — Real-time `AgentEvent` emission: thinking delta, content delta, tool call start/complete/error, iteration start/complete, context condensed, budget warning, cost update. Foundation for live TUI updates.
+- **TUI: Context budget visual** — Tracks used/total tokens, reserved tokens, elided count. Updates every second.
+- **TUI: Cost tracking** — `ModelCost` per session (prompt/completion/cache tokens, estimated USD). Status bar shows real-time cost.
+- **Auto-commit after edits** — After each successful `write_file`/`edit`/`apply_patch`/`replace_lines`, stages the file and commits with message `lai: auto commit after <tool>`. (Regla 10: DOCS/CAMBIOS_2026-11-30_AUTO_COMMIT.md)
+- **Git tools implemented** — `git_rollback` (reset --hard) and `git_undo` (reset --soft) now fully implemented (were declared in schema but missing implementation). (Regla 10: DOCS/CAMBIOS_2026-11-30_GIT_TOOLS.md)
+- **Bug spec refinement at iteration 1** — Before any editing, model must analyze and declare: exact bug, likely files, root cause hypothesis, minimal fix approach, verification test. Forces hypothesis-before-edit workflow.
+- **init_wizard: Intelligent model recommendation** — Detects GPU VRAM, RAM, CPU cores/ghz/SIMD (AVX2/AVX512/NEON). Scores models by: VRAM fit + CPU tier match + coding relevance. Default: `qwen2.5-coder:7b-q4` (63% pass@1 on HumanEval, 245s CPU, runs on 8GB RAM). CPU tier tiers: Low/Medium/High. Use case tags: ChatOnly/CodingAssistant/HeavyCoding/FullAgent. (Regla 10: DOCS/CAMBIOS_2026-11-30_INIT_WIZARD.md)
+- **Structured tool responses** — `ToolResponseType` enum (Text/Error/Image with metadata), `ToolContext` (session_id, task_id, message_id, working_dir, iteration). Matches opencode's structured responses for better TUI integration.
+
+### Changed
+- **TUI keybindings** — Added `u` (undo soft), `R` (rollback hard), `x` (unstage), `s` (diff view toggle) in Git panel. Status bar shows `Git:u/U/R`.
+- **ToolRegistry.call_tool** — Now requires `ToolContext`, returns `ToolResponseType`. Legacy `call_tool_string` preserved for compat.
+- **cmd_auto** — Now accepts `streaming`, `session_id`, `event_tx` for TUI integration. Cost tracking emits `CostUpdate` events. Context budget emits `ContextCondensed` events.
+- **Memory store session persistence** — `persist_session()` writes JSON to `.lai/sessions/` with metadata.
+
+### Improved
+- **Tests pass** — 271 Rust tests (lib + integration) + 118 Python tests (4 skipped). All pass.
+- **Regla 0 compliance** — 100% local, no cloud dependencies, no API keys required.
+
+### Fixed
+- **Auto-commit staging** — Now properly stages file via `git_add` before commit.
+- **ToolContext borrow** — Fixed borrow checker in TUI event loop by taking `event_rx` temporarily.
+- **Match exhaustiveness** — All `ActivePanel` variants handled in key handlers and render.
+
+### Removed
+- **Dead code** — Unused `git_unstage_file` method (now `x` key instead of `u`).
+
+### Documentation
+- **CHANGELOG.md** — This entry.
+- **DOCS/CAMBIOS_2026-11-30_TUI_PLAN_ACT.md** — Plan/Act TUI feature.
+- **DOCS/CAMBIOS_2026-11-30_TUI_GIT.md** — Git panel TUI feature.
+- **DOCS/CAMBIOS_2026-11-30_TUI_SESSIONS.md** — Session management TUI feature.
+- **DOCS/CAMBIOS_2026-11-30_AUTO_COMMIT.md** — Auto-commit after edits.
+- **DOCS/CAMBIOS_2026-11-30_GIT_TOOLS.md** — git_rollback/git_undo implementation.
+- **DOCS/CAMBIOS_2026-11-30_INIT_WIZARD.md** — Intelligent model recommendation.
+- **DOCS/CAMBIOS_2026-11-30_ANALYSIS.md** — Critical gap analysis vs OpenCode/Aider/Cline.
+
+### Added
 - **`DOCS/ESTADO_2026-11-30.md`**: estado del proyecto, curva de las 6 corridas SWE, capacidades verificadas y lista completa de 18 pendientes con su coste.
 - **Deploy del binario**: `~/.local/bin/lai` estaba en una build del 23-nov con 14 subcomandos; se desplegó el release actual con 21 y se verificó con `lai status`.
 - **Corrida `qwen3-8b-n62-editproto` (2026-11-30)**: con `replace_lines`, `read_file numbered` y KV `q8_0` a 32 768 de contexto. Parches 45 → **52**, vacíos 17 → **10**, errores de edición 16 → **3**, y **resolución 7/62 sin cambio** (McNemar p = 1.000: 3 solo A, 3 solo B, 4 ambas). Conclusión medida: la edición ya no es el cuello; el cuello es la corrección semántica del parche.
