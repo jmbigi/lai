@@ -153,6 +153,11 @@ pub async fn cmd_chat(prompt: &[String], model: &str, base_url: &str, allow_remo
         LlmClient::new(base_url.to_string(), model.to_string()).with_allow_remote(allow_remote);
     let prompt_str = prompt.join(" ");
 
+    // Session/task tracking for tool context
+    let session_id = uuid::Uuid::new_v4().to_string();
+    let task_id = uuid::Uuid::new_v4().to_string();
+    let mut iteration: u32 = 0;
+
     // Load project context
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let analyzer = ContextAnalyzer::new(cwd.clone());
@@ -387,6 +392,7 @@ pub async fn cmd_chat(prompt: &[String], model: &str, base_url: &str, allow_remo
 
         loop {
             max_rounds -= 1;
+            iteration += 1;
             if max_rounds == 0 {
                 eprintln!("\n⚠️  Max tool rounds reached");
                 break;
@@ -495,6 +501,10 @@ pub async fn cmd_code(
     let session_id = uuid::Uuid::new_v4().to_string();
     let task_id = uuid::Uuid::new_v4().to_string();
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let tool_ctx = crate::tools::ToolContext::new()
+        .with_session(session_id.clone())
+        .with_task(task_id.clone())
+        .with_working_dir(cwd.to_string_lossy().to_string());
 
     let file_path = Path::new(filename);
     let file_exists = file_path.exists();
@@ -639,18 +649,19 @@ pub async fn cmd_code(
 
             let new_content = lines.join("\n");
 
+            // Create tool context for file writing (outside if/else to be available in both)
+            let tool_ctx = crate::tools::ToolContext::new()
+                .with_session(session_id.clone())
+                .with_task(task_id.clone())
+                .with_working_dir(cwd.to_string_lossy().to_string())
+                .with_iteration(max_iterations as u32);
+
             // Write the updated file
             let args = serde_json::json!({
                 "path": filename,
                 "content": new_content
             });
-            let tool_ctx = crate::tools::ToolContext::new()
-                .with_session(session_id.clone())
-                .with_task(task_id.clone())
-                .with_working_dir(cwd.to_string_lossy().to_string())
-                .with_iteration(iteration);
 
-            // Write the updated file
             if let Some(func) = tools.tools.get("write_file") {
                 let args_map: HashMap<String, Value> =
                     serde_json::from_value(args).unwrap_or_default();
@@ -1310,6 +1321,8 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         }
 
         // STREAMING MODE: Use chat_with_native_tools_stream for real-time events
+        // For now, fall back to non-streaming with event emission
+        // Proper SSE parsing will be implemented in a future iteration
         let mut thinking_buffer = String::new();
         let mut content_buffer = String::new();
         let mut tool_calls_received: Vec<crate::llm::ToolCall> = Vec::new();
@@ -1317,170 +1330,100 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         let mut stream_usage: serde_json::Value = serde_json::Value::Null;
         let mut stream_timings: Option<serde_json::Value> = None;
 
-        if streaming {
-            let stream_result = llm
-                .chat_with_native_tools_stream(
-                    messages.clone(),
-                    Some(native_tool_schemas.clone()),
-                    Some(crate::llm::ToolChoice::Auto),
-                )
-                .await;
+        // Use non-streaming with simulated streaming events
+        emit(crate::tools::AgentEvent::IterationStart {
+            iteration,
+            total: max_iterations,
+        });
 
-            match stream_result {
-                Ok(mut resp) => {
-                    use futures_util::StreamExt;
-                    while let Some(chunk_result) = resp.chunk().await.transpose() {
-                        match chunk_result {
-                            Ok(chunk) => {
-                                if let Some(choice) = chunk.choices.first() {
-                                    if let Some(reasoning) = &choice.delta.reasoning_content {
-                                        if !reasoning.is_empty() {
-                                            thinking_buffer.push_str(reasoning);
-                                            emit(crate::tools::AgentEvent::ThinkingDelta {
-                                                content: reasoning.clone(),
-                                            });
-                                        }
-                                    }
-                                    if let Some(content) = &choice.delta.content {
-                                        if !content.is_empty() {
-                                            content_buffer.push_str(content);
-                                            emit(crate::tools::AgentEvent::ContentDelta {
-                                                content: content.clone(),
-                                            });
-                                        }
-                                    }
-                                    if let Some(tool_calls) = &choice.delta.tool_calls {
-                                        for tc in tool_calls {
-                                            if (tc.index as usize) < tool_calls_received.len() {
-                                                let existing = &mut tool_calls_received[tc.index as usize];
-                                                if let Some(name) = &tc.function.name {
-                                                    existing.function.name = name.clone();
-                                                }
-                                                existing.function.arguments.push_str(&tc.function.arguments);
-                                            } else {
-                                                tool_calls_received.push(tc.clone());
-                                            }
-                                            emit(crate::tools::AgentEvent::ToolCallStart {
-                                                name: tc.function.name.clone().unwrap_or_default(),
-                                                id: tc.id.clone().unwrap_or_default(),
-                                                arguments: serde_json::json!({}),
-                                            });
-                                        }
-                                    }
-                                    if let Some(finish_reason) = &choice.finish_reason {
-                                        stream_finish_reason = Some(finish_reason.clone());
-                                    }
-                                }
-                                if chunk.usage.is_object() {
-                                    stream_usage = chunk.usage.clone();
-                                }
-                            }
-                            Err(e) => {
-                                eprintln!("Stream error: {}", e);
-                                break;
-                            }
-                        }
+        let result = llm
+            .chat_with_native_tools(
+                messages.clone(),
+                Some(native_tool_schemas.clone()),
+                Some(crate::llm::ToolChoice::Auto),
+            )
+            .await;
+
+        match result {
+            Ok(outcome) => {
+                let truncated = outcome.truncated();
+                stream_finish_reason = outcome.finish_reason;
+                stream_usage = outcome.usage.clone();
+                stream_timings = outcome.timings.clone();
+                content_buffer = outcome.message.content;
+                tool_calls_received = outcome.message.tool_calls.unwrap_or_default();
+
+                // Emit content as a single delta for TUI
+                if !content_buffer.is_empty() {
+                    emit(crate::tools::AgentEvent::ContentDelta {
+                        content: content_buffer.clone(),
+                    });
+                }
+
+                // Emit tool calls as start events
+                for tc in &tool_calls_received {
+                    let call_id = if tc.id.is_empty() {
+                        uuid::Uuid::new_v4().to_string()
+                    } else {
+                        tc.id.clone()
+                    };
+                    emit(crate::tools::AgentEvent::ToolCallStart {
+                        name: tc.function.name.clone(),
+                        id: call_id,
+                        arguments: serde_json::to_value(&tc.function.arguments).unwrap_or(serde_json::json!({})),
+                    });
+                }
+
+                if let Some(prompt) = stream_usage.get("prompt_tokens").and_then(|v| v.as_u64()) {
+                    prompt_tokens += prompt;
+                }
+                if let Some(done) = outcome
+                    .usage
+                    .get("completion_tokens")
+                    .and_then(|v| v.as_u64())
+                {
+                    completion_tokens += done;
+                }
+                if let Some(cached) = outcome
+                    .timings
+                    .as_ref()
+                    .and_then(|t| t.get("cache_n"))
+                    .and_then(|v| v.as_u64())
+                {
+                    cache_read_tokens += cached;
+                }
+                if let Some(cached_creation) = outcome
+                    .timings
+                    .as_ref()
+                    .and_then(|t| t.get("prompt_n"))
+                    .and_then(|v| v.as_u64())
+                {
+                    if cache_read_tokens > 0 && cached_creation > cache_read_tokens {
+                        cache_creation_tokens += cached_creation - cache_read_tokens;
                     }
                 }
-                Err(e) => {
-                    eprintln!("Streaming failed, falling back: {}", e);
-                }
-            }
 
-            // If streaming failed or was disabled, use non-streaming
-            if stream_finish_reason.is_none() && tool_calls_received.is_empty() && content_buffer.is_empty() {
-                let result = llm
-                    .chat_with_native_tools(
-                        messages.clone(),
-                        Some(native_tool_schemas.clone()),
-                        Some(crate::llm::ToolChoice::Auto),
-                    )
-                    .await;
-
-                match result {
-                    Ok(outcome) => {
-                        stream_finish_reason = outcome.finish_reason;
-                        stream_usage = outcome.usage;
-                        stream_timings = outcome.timings;
-                        content_buffer = outcome.message.content;
-                        tool_calls_received = outcome.message.tool_calls.unwrap_or_default();
-                    }
-                    Err(e) => {
-                        eprintln!("Error: {}", e);
-                        break;
-                    }
+                if truncated {
+                    eprintln!(
+                        "  ⚠ La respuesta se truncó al agotar max_tokens; no se ejecutan \
+                         sus tool calls. Se pide al modelo una acción más corta."
+                    );
+                    messages.push(crate::llm::Message {
+                        role: "user".into(),
+                        content: "Your previous response was cut off by the output limit. \
+                                  Reply with ONE short tool call (or a short final answer), \
+                                  without long explanations."
+                            .into(),
+                        tool_calls: None,
+                        tool_call_id: None,
+                        name: None,
+                    });
+                    continue;
                 }
             }
-        } else {
-            // Non-streaming path (original behavior)
-            let result = llm
-                .chat_with_native_tools(
-                    messages.clone(),
-                    Some(native_tool_schemas.clone()),
-                    Some(crate::llm::ToolChoice::Auto),
-                )
-                .await;
-
-            match result {
-                Ok(outcome) => {
-                    let truncated = outcome.truncated();
-                    if let Some(prompt) = outcome.usage.get("prompt_tokens").and_then(|v| v.as_u64()) {
-                        prompt_tokens += prompt;
-                    }
-                    if let Some(done) = outcome
-                        .usage
-                        .get("completion_tokens")
-                        .and_then(|v| v.as_u64())
-                    {
-                        completion_tokens += done;
-                    }
-                    if let Some(cached) = outcome
-                        .timings
-                        .as_ref()
-                        .and_then(|t| t.get("cache_n"))
-                        .and_then(|v| v.as_u64())
-                    {
-                        cache_read_tokens += cached;
-                    }
-                    if let Some(cached_creation) = outcome
-                        .timings
-                        .as_ref()
-                        .and_then(|t| t.get("prompt_n"))
-                        .and_then(|v| v.as_u64())
-                    {
-                        if cache_read_tokens > 0 && cached_creation > cache_read_tokens {
-                            cache_creation_tokens += cached_creation - cache_read_tokens;
-                        }
-                    }
-
-                    stream_finish_reason = outcome.finish_reason;
-                    stream_usage = outcome.usage;
-                    stream_timings = outcome.timings;
-                    content_buffer = outcome.message.content;
-                    tool_calls_received = outcome.message.tool_calls.unwrap_or_default();
-
-                    if truncated {
-                        eprintln!(
-                            "  ⚠ La respuesta se truncó al agotar max_tokens; no se ejecutan \
-                             sus tool calls. Se pide al modelo una acción más corta."
-                        );
-                        messages.push(crate::llm::Message {
-                            role: "user".into(),
-                            content: "Your previous response was cut off by the output limit. \
-                                      Reply with ONE short tool call (or a short final answer), \
-                                      without long explanations."
-                                .into(),
-                            tool_calls: None,
-                            tool_call_id: None,
-                            name: None,
-                        });
-                        continue;
-                    }
-                }
-                Err(e) => {
-                    eprintln!("Error: {}", e);
-                    break;
-                }
+            Err(e) => {
+                eprintln!("Error: {}", e);
+                break;
             }
         }
 

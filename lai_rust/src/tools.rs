@@ -1951,6 +1951,11 @@ impl ToolRegistry {
             let path = arg_str(&args, "path", ".");
             run_git(path, &["diff"]).map(|s| ToolResponseType::Text { content: s, metadata: None })
         });
+        self.register_tool("git_rollback", |args, _ctx| async move {
+            let path = arg_str(&args, "path", ".");
+            let target = arg_str(&args, "target", "HEAD~1");
+            run_git(path, &["reset", "--hard", target]).map(|s| ToolResponseType::Text { content: s, metadata: None })
+        });
     }
     /// Call a tool with context and return structured response
     pub async fn call_tool(&self, name: &str, args: HashMap<String, Value>, ctx: ToolContext) -> Result<ToolResponseType> {
@@ -2086,6 +2091,11 @@ impl ToolRegistry {
                 name: "git_diff".into(),
                 description: "Git diff".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}),
+            },
+            ToolSchema {
+                name: "git_rollback".into(),
+                description: "Git reset --hard to a target (default HEAD~1). Use with caution: discards uncommitted changes.".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"target":{"type":"string","default":"HEAD~1"}},"required":["path"]}),
             },
         ]
     }
@@ -2638,15 +2648,21 @@ async def go():\n\
     async fn bash_tool_runs_a_command() {
         let registry = ToolRegistry::new();
         let func = registry.tools.get("bash").unwrap();
-        let out = func(args(json!({"command": "echo hola"}))).await.unwrap();
-        assert!(out.contains("hola"), "{out}");
+        let ctx = ToolContext::new();
+        let out = func(args(json!({"command": "echo hola"})), ctx).await.unwrap();
+        let content = match out {
+            ToolResponseType::Text { content, .. } => content,
+            _ => panic!("expected Text"),
+        };
+        assert!(content.contains("hola"), "{content}");
     }
 
     #[tokio::test]
     async fn run_command_requires_a_command() {
         let registry = ToolRegistry::new();
         let func = registry.tools.get("run_command").unwrap();
-        let err = func(args(json!({"timeout": 1}))).await.unwrap_err();
+        let ctx = ToolContext::new();
+        let err = func(args(json!({"timeout": 1})), ctx).await.unwrap_err();
         assert!(err.to_string().contains("command"), "{err}");
     }
 
@@ -2654,8 +2670,9 @@ async def go():\n\
     async fn run_command_honours_the_timeout() {
         let registry = ToolRegistry::new();
         let func = registry.tools.get("run_command").unwrap();
+        let ctx = ToolContext::new();
         let started = Instant::now();
-        let err = func(args(json!({"command": "sleep 5", "timeout": 1})))
+        let err = func(args(json!({"command": "sleep 5", "timeout": 1})), ctx)
             .await
             .unwrap_err();
 
@@ -2671,7 +2688,8 @@ async def go():\n\
     async fn run_python_requires_code() {
         let registry = ToolRegistry::new();
         let func = registry.tools.get("run_python").unwrap();
-        let err = func(args(json!({"timeout": 1}))).await.unwrap_err();
+        let ctx = ToolContext::new();
+        let err = func(args(json!({"timeout": 1})), ctx).await.unwrap_err();
         assert!(err.to_string().contains("code"), "{err}");
     }
 

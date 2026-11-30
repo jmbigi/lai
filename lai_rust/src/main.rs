@@ -244,6 +244,9 @@ async fn main() -> anyhow::Result<()> {
                 allow_remote: cli.allow_remote,
                 profile: &profile,
                 verify,
+                streaming: false,
+                session_id: None,
+                event_tx: None,
             })
             .await;
         }

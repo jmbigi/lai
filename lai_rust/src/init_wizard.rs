@@ -30,10 +30,15 @@ pub struct HardwareInfo {
     pub gpu_name: Option<String>,
     pub total_ram_mb: u64,
     pub cpu_cores: usize,
+    pub cpu_model: String,
+    pub cpu_ghz: f32,
     pub os: String,
     pub arch: String,
     pub ollama_installed: bool,
     pub ollama_version: Option<String>,
+    pub has_avx2: bool,
+    pub has_avx512: bool,
+    pub has_neon: bool,
 }
 
 /// Model recommendation based on hardware
@@ -45,6 +50,26 @@ pub struct ModelRecommendation {
     pub vram_required_gb: f32,
     pub description: String,
     pub is_moe: bool,
+    pub quantization: String,
+    pub cpu_perf_tier: CpuPerfTier,
+    pub use_case: ModelUseCase,
+}
+
+/// CPU performance tier for model selection
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CpuPerfTier {
+    Low,      // < 2.5 GHz, < 4 cores, no AVX2
+    Medium,   // 2.5-3.5 GHz, 4-8 cores, AVX2
+    High,     // > 3.5 GHz, 8+ cores, AVX2/AVX512/NEON
+}
+
+/// Intended use case for the model
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModelUseCase {
+    ChatOnly,        // qwen3:1.5b-q4
+    CodingAssistant, // qwen2.5-coder:7b-q4
+    HeavyCoding,     // qwen2.5-coder:32b-q4 / deepseek-coder-v2:16b
+    FullAgent,       // qwen3-coder:30b (MoE) / 480b (MoE)
 }
 
 /// Wizard configuration options
@@ -269,6 +294,11 @@ impl InitWizard {
 
         // CPU
         let cpu_cores = num_cpus::get();
+        let cpu_model = sys.cpus().first().map(|c| c.brand().to_string()).unwrap_or_else(|| "Unknown".to_string());
+        let cpu_ghz = sys.cpus().first().map(|c| c.frequency() as f32 / 1_000_000.0).unwrap_or(0.0);
+
+        // CPU features
+        let (has_avx2, has_avx512, has_neon) = self.detect_cpu_features();
 
         // OS/Arch
         let os = std::env::consts::OS.to_string();
@@ -285,11 +315,33 @@ impl InitWizard {
             gpu_name,
             total_ram_mb,
             cpu_cores,
+            cpu_model,
+            cpu_ghz,
             os,
             arch,
             ollama_installed,
             ollama_version,
+            has_avx2,
+            has_avx512,
+            has_neon,
         })
+    }
+
+    fn detect_cpu_features(&self) -> (bool, bool, bool) {
+        #[cfg(target_arch = "x86_64")]
+        {
+            let has_avx2 = std::is_x86_feature_detected!("avx2");
+            let has_avx512 = std::is_x86_feature_detected!("avx512f");
+            (has_avx2, has_avx512, false)
+        }
+        #[cfg(target_arch = "aarch64")]
+        {
+            (false, false, true) // NEON is baseline on ARM64
+        }
+        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+        {
+            (false, false, false)
+        }
     }
 
     async fn detect_gpu_vram(&self) -> (Option<u64>, Option<String>) {
@@ -372,103 +424,216 @@ impl InitWizard {
     }
 
     fn generate_recommendations(&self) -> Vec<ModelRecommendation> {
-        let vram_gb = self
-            .hardware
-            .as_ref()
-            .and_then(|h| h.gpu_vram_mb)
-            .map(|v| v as f32 / 1024.0);
-        let ram_gb = self
-            .hardware
-            .as_ref()
-            .map(|h| h.total_ram_mb as f32 / 1024.0)
-            .unwrap_or(0.0);
-        let effective_vram = vram_gb.unwrap_or(ram_gb * 0.5); // CPU fallback: use half RAM
+        let hw = self.hardware.as_ref().expect("Hardware not detected");
+        let vram_gb = hw.gpu_vram_mb.map(|v| v as f32 / 1024.0);
+        let ram_gb = hw.total_ram_mb as f32 / 1024.0;
+        
+        // Effective VRAM: GPU VRAM if available, else half RAM for CPU inference
+        let effective_vram = vram_gb.unwrap_or(ram_gb * 0.5);
+        
+        // Determine CPU performance tier
+        let cpu_tier = self.determine_cpu_tier(hw);
+        
+        // For CPU-only, limit effective VRAM to avoid OOM
+        let effective_vram = if vram_gb.is_none() {
+            (ram_gb * 0.5).min(16.0) // Cap at 16GB for CPU
+        } else {
+            effective_vram
+        };
 
+        // Build model recommendations with proper metadata
         let mut models = vec![
+            // === CPU-ONLY / LOW-END TIER ===
             ModelRecommendation {
-                name: "qwen3-coder:480b".to_string(),
-                display_name: "Qwen3-Coder 480B (MoE)".to_string(),
-                size_gb: 280.0,
-                vram_required_gb: 48.0,
-                description: "Maximum capability MoE, 480B total, 35B active".to_string(),
-                is_moe: true,
+                name: "qwen3:1.5b-q4".to_string(),
+                display_name: "Qwen3 1.5B Q4 (Chat only)".to_string(),
+                size_gb: 1.0,
+                vram_required_gb: 1.5,
+                description: "Fastest chat model for CPU-only, no tool calling".to_string(),
+                is_moe: false,
+                quantization: "Q4_K_M".to_string(),
+                cpu_perf_tier: CpuPerfTier::Low,
+                use_case: ModelUseCase::ChatOnly,
             },
+            ModelRecommendation {
+                name: "qwen2.5-coder:1.5b-q4".to_string(),
+                display_name: "Qwen2.5-Coder 1.5B Q4".to_string(),
+                size_gb: 1.0,
+                vram_required_gb: 1.5,
+                description: "Minimal coding assistant for very low-end CPU".to_string(),
+                is_moe: false,
+                quantization: "Q4_K_M".to_string(),
+                cpu_perf_tier: CpuPerfTier::Low,
+                use_case: ModelUseCase::CodingAssistant,
+            },
+            // === RECOMMENDED DEFAULT: Qwen2.5-Coder 7B Q4 ===
+            ModelRecommendation {
+                name: "qwen2.5-coder:7b-q4".to_string(),
+                display_name: "Qwen2.5-Coder 7B Q4 ⭐ RECOMENDADO".to_string(),
+                size_gb: 4.4,
+                vram_required_gb: 5.5,
+                description: "BEST balance: 63% pass@1 on HumanEval, 245s CPU, runs on 8GB RAM. Ideal for lai auto.".to_string(),
+                is_moe: false,
+                quantization: "Q4_K_M".to_string(),
+                cpu_perf_tier: CpuPerfTier::Medium,
+                use_case: ModelUseCase::CodingAssistant,
+            },
+            ModelRecommendation {
+                name: "qwen2.5-coder:7b-q8".to_string(),
+                display_name: "Qwen2.5-Coder 7B Q8 (Higher quality)".to_string(),
+                size_gb: 7.0,
+                vram_required_gb: 8.0,
+                description: "Higher quality 7B if you have 16GB+ RAM. Still fast on modern CPUs.".to_string(),
+                is_moe: false,
+                quantization: "Q8_0".to_string(),
+                cpu_perf_tier: CpuPerfTier::Medium,
+                use_case: ModelUseCase::CodingAssistant,
+            },
+            // === MEDIUM TIER (16GB+ RAM / 12GB+ VRAM) ===
+            ModelRecommendation {
+                name: "qwen2.5-coder:14b-q4".to_string(),
+                display_name: "Qwen2.5-Coder 14B Q4".to_string(),
+                size_gb: 9.0,
+                vram_required_gb: 11.0,
+                description: "Stronger coding, needs 16GB RAM / 12GB VRAM. Good for complex refactoring.".to_string(),
+                is_moe: false,
+                quantization: "Q4_K_M".to_string(),
+                cpu_perf_tier: CpuPerfTier::Medium,
+                use_case: ModelUseCase::HeavyCoding,
+            },
+            ModelRecommendation {
+                name: "deepseek-coder-v2:16b-q4".to_string(),
+                display_name: "DeepSeek-Coder-V2 16B Q4".to_string(),
+                size_gb: 9.5,
+                vram_required_gb: 12.0,
+                description: "Excellent for complex refactoring and architecture tasks. 16B params.".to_string(),
+                is_moe: false,
+                quantization: "Q4_K_M".to_string(),
+                cpu_perf_tier: CpuPerfTier::High,
+                use_case: ModelUseCase::HeavyCoding,
+            },
+            ModelRecommendation {
+                name: "qwen2.5-coder:32b-q4".to_string(),
+                display_name: "Qwen2.5-Coder 32B Q4".to_string(),
+                size_gb: 19.0,
+                vram_required_gb: 22.0,
+                description: "Top-tier coding model for 24GB+ VRAM / 32GB+ RAM. Near GPT-4 coding level.".to_string(),
+                is_moe: false,
+                quantization: "Q4_K_M".to_string(),
+                cpu_perf_tier: CpuPerfTier::High,
+                use_case: ModelUseCase::HeavyCoding,
+            },
+            // === GPU / HIGH-END TIER (MoE models) ===
             ModelRecommendation {
                 name: "qwen3-coder:30b".to_string(),
                 display_name: "Qwen3-Coder 30B (MoE)".to_string(),
                 size_gb: 19.0,
                 vram_required_gb: 24.0,
-                description: "Best coding MoE, 30B total, 3.3B active per token".to_string(),
+                description: "Best coding MoE, 30B total, 3.3B active/token. Needs 24GB VRAM.".to_string(),
                 is_moe: true,
+                quantization: "Q4_K_M".to_string(),
+                cpu_perf_tier: CpuPerfTier::High,
+                use_case: ModelUseCase::FullAgent,
             },
             ModelRecommendation {
-                name: "deepseek-coder-v2:16b".to_string(),
-                display_name: "DeepSeek-Coder-V2 16B".to_string(),
-                size_gb: 10.0,
-                vram_required_gb: 16.0,
-                description: "Strong coding, great for refactoring".to_string(),
-                is_moe: false,
+                name: "qwen3-coder:480b".to_string(),
+                display_name: "Qwen3-Coder 480B (MoE)".to_string(),
+                size_gb: 280.0,
+                vram_required_gb: 48.0,
+                description: "Maximum capability MoE, 480B total, 35B active. Needs 2x 24GB VRAM or 48GB unified.".to_string(),
+                is_moe: true,
+                quantization: "Q4_K_M".to_string(),
+                cpu_perf_tier: CpuPerfTier::High,
+                use_case: ModelUseCase::FullAgent,
             },
+            // === SPECIALIZED ===
             ModelRecommendation {
-                name: "gemma4:12b".to_string(),
-                display_name: "Gemma 4 12B".to_string(),
-                size_gb: 7.0,
-                vram_required_gb: 12.0,
-                description: "Google's lightweight open model, fast".to_string(),
+                name: "gemma-2-27b-q4".to_string(),
+                display_name: "Gemma 2 27B Q4".to_string(),
+                size_gb: 16.0,
+                vram_required_gb: 18.0,
+                description: "Google's strong general model, good for reasoning + coding mix.".to_string(),
                 is_moe: false,
-            },
-            ModelRecommendation {
-                name: "qwen3-coder:14b".to_string(),
-                display_name: "Qwen3-Coder 14B".to_string(),
-                size_gb: 9.0,
-                vram_required_gb: 12.0,
-                description: "Dense Qwen coder, good balance".to_string(),
-                is_moe: false,
-            },
-            ModelRecommendation {
-                name: "gemma4:9b".to_string(),
-                display_name: "Gemma 4 9B".to_string(),
-                size_gb: 5.0,
-                vram_required_gb: 8.0,
-                description: "Small but capable".to_string(),
-                is_moe: false,
-            },
-            ModelRecommendation {
-                name: "qwen3-coder:7b".to_string(),
-                display_name: "Qwen3-Coder 7B".to_string(),
-                size_gb: 4.0,
-                vram_required_gb: 6.0,
-                description: "Fits in 8GB VRAM, usable for small tasks".to_string(),
-                is_moe: false,
-            },
-            ModelRecommendation {
-                name: "qwen3-coder:1.5b".to_string(),
-                display_name: "Qwen3-Coder 1.5B".to_string(),
-                size_gb: 1.0,
-                vram_required_gb: 2.0,
-                description: "Minimum viable for CPU-only".to_string(),
-                is_moe: false,
+                quantization: "Q4_K_M".to_string(),
+                cpu_perf_tier: CpuPerfTier::High,
+                use_case: ModelUseCase::FullAgent,
             },
         ];
 
-        // Sort by suitability (closest fit to available VRAM, preferring MoE for high VRAM)
+        // Sort by intelligent priority:
+        // 1. Filter by what fits in effective VRAM (with 10% headroom)
+        // 2. Score by: fits comfortably + CPU tier match + use case relevance
         models.sort_by(|a, b| {
-            let a_fit = (a.vram_required_gb - effective_vram).abs();
-            let b_fit = (b.vram_required_gb - effective_vram).abs();
-            // Prefer models that fit comfortably (vram_required <= effective_vram * 0.9)
             let a_fits = a.vram_required_gb <= effective_vram * 0.9;
             let b_fits = b.vram_required_gb <= effective_vram * 0.9;
-
-            match (a_fits, b_fits) {
-                (true, false) => std::cmp::Ordering::Less,
-                (false, true) => std::cmp::Ordering::Greater,
-                _ => a_fit
-                    .partial_cmp(&b_fit)
-                    .unwrap_or(std::cmp::Ordering::Equal),
+            
+            // Both fit or both don't fit -> score by CPU tier match + use case
+            if a_fits == b_fits {
+                let a_score = self.score_model(a, cpu_tier, effective_vram);
+                let b_score = self.score_model(b, cpu_tier, effective_vram);
+                b_score.partial_cmp(&a_score).unwrap_or(std::cmp::Ordering::Equal) // Higher score first
+            } else if a_fits {
+                std::cmp::Ordering::Less
+            } else {
+                std::cmp::Ordering::Greater
             }
         });
 
         models
+    }
+
+    fn determine_cpu_tier(&self, hw: &HardwareInfo) -> CpuPerfTier {
+        let has_simd = hw.has_avx2 || hw.has_avx512 || hw.has_neon;
+        let cores = hw.cpu_cores;
+        let ghz = hw.cpu_ghz;
+        
+        if cores >= 8 && ghz >= 3.5 && has_simd {
+            CpuPerfTier::High
+        } else if cores >= 4 && ghz >= 2.5 && has_simd {
+            CpuPerfTier::Medium
+        } else {
+            CpuPerfTier::Low
+        }
+    }
+
+    fn score_model(&self, model: &ModelRecommendation, cpu_tier: CpuPerfTier, effective_vram: f32) -> f32 {
+        let mut score = 0.0;
+        
+        // VRAM fit (0-40 points)
+        if model.vram_required_gb <= effective_vram * 0.7 {
+            score += 40.0;
+        } else if model.vram_required_gb <= effective_vram * 0.9 {
+            score += 25.0;
+        } else if model.vram_required_gb <= effective_vram {
+            score += 10.0;
+        }
+        
+        // CPU tier match (0-30 points)
+        if model.cpu_perf_tier == cpu_tier {
+            score += 30.0;
+        } else if (model.cpu_perf_tier as i32 - cpu_tier as i32).abs() == 1 {
+            score += 15.0;
+        }
+        
+        // Use case relevance for lai (0-20 points)
+        match model.use_case {
+            ModelUseCase::CodingAssistant => score += 20.0,  // lai is primarily a coding agent
+            ModelUseCase::HeavyCoding => score += 15.0,
+            ModelUseCase::FullAgent => score += 10.0,
+            ModelUseCase::ChatOnly => score += 5.0,
+        }
+        
+        // MoE bonus for high VRAM (0-10 points)
+        if model.is_moe && effective_vram >= 24.0 {
+            score += 10.0;
+        }
+        
+        // Prefer Qwen2.5-Coder family for coding (0-10 points)
+        if model.name.contains("qwen2.5-coder") || model.name.contains("qwen3-coder") {
+            score += 10.0;
+        }
+        
+        score
     }
 
     async fn select_model_interactive(&mut self) -> Result<()> {

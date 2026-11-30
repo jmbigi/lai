@@ -540,11 +540,15 @@ impl TuiApp {
         let mut last_git_check = Instant::now();
 
         loop {
-            // Process streaming events from agent
-            if let Some(rx) = &mut self.event_rx {
+            // Process streaming events from agent - collect events first, then handle
+            let mut events = Vec::new();
+            if let Some(rx) = self.event_rx.as_mut() {
                 while let Ok(event) = rx.try_recv() {
-                    self.handle_agent_event(event);
+                    events.push(event);
                 }
+            }
+            for event in events {
+                self.handle_agent_event(event);
             }
 
             // Draw
@@ -623,6 +627,12 @@ impl TuiApp {
                     duration_ms: None,
                 });
             }
+            ToolCallDelta { id, arguments_delta } => {
+                if let Some(tc) = self.streaming.active_tool_calls.get_mut(&id) {
+                    tc.arguments.push_str(&arguments_delta);
+                    tc.status = ToolCallStreamStatus::Streaming;
+                }
+            }
             ToolCallComplete { name, id, result } => {
                 if let Some(tc) = self.streaming.active_tool_calls.get_mut(&id) {
                     tc.status = ToolCallStreamStatus::Completed;
@@ -672,7 +682,7 @@ impl TuiApp {
                 }
             }
             CostUpdate { cost } => {
-                self.cost_tracker = cost;
+                self.cost_tracker = cost.clone();
                 if let Some(meta) = &mut self.session_meta {
                     meta.total_cost_usd = cost.total_cost_usd;
                 }
@@ -1030,10 +1040,10 @@ impl TuiApp {
     // Git panel handlers
     fn handle_git_key(&mut self, key: KeyEvent) -> Result<bool> {
         match key.code {
-            KeyCode::Up => self.git_prev(),
-            KeyCode::Down => self.git_next(),
-            KeyCode::Left => self.git_diff_prev(),
-            KeyCode::Right => self.git_diff_next(),
+            KeyCode::Up => { self.git_prev()?; Ok(false) }
+            KeyCode::Down => { self.git_next()?; Ok(false) }
+            KeyCode::Left => { self.git_diff_prev()?; Ok(false) }
+            KeyCode::Right => { self.git_diff_next()?; Ok(false) }
             KeyCode::Char('s') => {
                 self.git_panel.diff_view = match self.git_panel.diff_view {
                     GitDiffView::Unstaged => GitDiffView::Staged,
@@ -1041,52 +1051,59 @@ impl TuiApp {
                     GitDiffView::Both => GitDiffView::Unstaged,
                 };
                 self.git_panel.diff_scroll = 0;
+                Ok(false)
             }
             KeyCode::Char('d') => {
                 self.git_panel.show_staged = !self.git_panel.show_staged;
+                Ok(false)
             }
-            KeyCode::Enter => self.git_stage_file(),
-            KeyCode::Char('u') => self.git_unstage_file(),
-            KeyCode::Char('c') => self.git_commit(),
-            KeyCode::PageUp => self.git_page_up(),
-            KeyCode::PageDown => self.git_page_down(),
-            _ => {}
+            KeyCode::Enter => { self.git_stage_file()?; Ok(false) }
+            KeyCode::Char('u') => { self.git_unstage_file()?; Ok(false) }
+            KeyCode::Char('c') => { self.git_commit()?; Ok(false) }
+            KeyCode::PageUp => { self.git_page_up()?; Ok(false) }
+            KeyCode::PageDown => { self.git_page_down()?; Ok(false) }
+            _ => Ok(false),
         }
-        Ok(false)
     }
 
-    fn git_prev(&mut self) {
+    fn git_prev(&mut self) -> Result<bool> {
         let i = self.git_panel.list_state.selected().unwrap_or(0);
         if i > 0 {
             self.git_panel.list_state.select(Some(i - 1));
             self.git_panel.diff_scroll = 0;
         }
+        Ok(false)
     }
 
-    fn git_next(&mut self) {
+    fn git_next(&mut self) -> Result<bool> {
         let i = self.git_panel.list_state.selected().unwrap_or(0);
         if i + 1 < self.git_panel.statuses.len() {
             self.git_panel.list_state.select(Some(i + 1));
             self.git_panel.diff_scroll = 0;
         }
+        Ok(false)
     }
 
-    fn git_diff_prev(&mut self) {
+    fn git_diff_prev(&mut self) -> Result<bool> {
         if self.git_panel.diff_scroll > 0 {
             self.git_panel.diff_scroll -= 1;
         }
+        Ok(false)
     }
 
-    fn git_diff_next(&mut self) {
+    fn git_diff_next(&mut self) -> Result<bool> {
         self.git_panel.diff_scroll += 1;
+        Ok(false)
     }
 
-    fn git_page_up(&mut self) {
+    fn git_page_up(&mut self) -> Result<bool> {
         self.git_panel.diff_scroll = self.git_panel.diff_scroll.saturating_sub(20);
+        Ok(false)
     }
 
-    fn git_page_down(&mut self) {
+    fn git_page_down(&mut self) -> Result<bool> {
         self.git_panel.diff_scroll += 20;
+        Ok(false)
     }
 
     fn git_stage_file(&mut self) -> Result<()> {
@@ -1200,38 +1217,42 @@ impl TuiApp {
     // Sessions panel handlers
     fn handle_sessions_key(&mut self, key: KeyEvent) -> Result<bool> {
         match key.code {
-            KeyCode::Up => self.sessions_prev(),
-            KeyCode::Down => self.sessions_next(),
-            KeyCode::Enter => self.sessions_load(),
-            KeyCode::Char('d') => self.sessions_delete(),
-            KeyCode::Char('n') => self.sessions_new(),
-            KeyCode::PageUp => self.sessions_page_up(),
-            KeyCode::PageDown => self.sessions_page_down(),
+            KeyCode::Up => { self.sessions_prev()?; }
+            KeyCode::Down => { self.sessions_next()?; }
+            KeyCode::Enter => { self.sessions_load()?; }
+            KeyCode::Char('d') => { self.sessions_delete()?; }
+            KeyCode::Char('n') => { self.sessions_new()?; }
+            KeyCode::PageUp => { self.sessions_page_up()?; }
+            KeyCode::PageDown => { self.sessions_page_down()?; }
             _ => {}
         }
         Ok(false)
     }
 
-    fn sessions_prev(&mut self) {
+    fn sessions_prev(&mut self) -> Result<bool> {
         let i = self.session_panel.list_state.selected().unwrap_or(0);
         if i > 0 {
             self.session_panel.list_state.select(Some(i - 1));
         }
+        Ok(false)
     }
 
-    fn sessions_next(&mut self) {
+    fn sessions_next(&mut self) -> Result<bool> {
         let i = self.session_panel.list_state.selected().unwrap_or(0);
         if i + 1 < self.session_panel.sessions.len() {
             self.session_panel.list_state.select(Some(i + 1));
         }
+        Ok(false)
     }
 
-    fn sessions_page_up(&mut self) {
+    fn sessions_page_up(&mut self) -> Result<bool> {
         self.session_panel.scroll_offset = self.session_panel.scroll_offset.saturating_sub(10);
+        Ok(false)
     }
 
-    fn sessions_page_down(&mut self) {
+    fn sessions_page_down(&mut self) -> Result<bool> {
         self.session_panel.scroll_offset += 10;
+        Ok(false)
     }
 
     fn sessions_load(&mut self) -> Result<()> {
@@ -1254,7 +1275,7 @@ impl TuiApp {
         Ok(())
     }
 
-    fn sessions_new(&mut self) {
+    fn sessions_new(&mut self) -> Result<()> {
         // Start a new session
         self.session_meta = Some(SessionMeta {
             id: Uuid::new_v4().to_string(),
@@ -1268,6 +1289,7 @@ impl TuiApp {
             status: SessionStatus::Active,
         });
         self.active_panel = ActivePanel::Chat;
+        Ok(())
     }
 
     fn send_chat_message(&mut self) -> Result<()> {
@@ -1281,6 +1303,7 @@ impl TuiApp {
             content: msg.clone(),
             tool_calls: None,
             timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+            is_streaming: false,
         });
 
         self.chat_panel.input_buffer.clear();
@@ -1293,6 +1316,7 @@ impl TuiApp {
             content: format!("Echo: {}", msg),
             tool_calls: None,
             timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+            is_streaming: false,
         });
 
         Ok(())
@@ -1793,10 +1817,11 @@ impl TuiApp {
 
     fn get_git_diff(&self, path: &Path, view: GitDiffView) -> String {
         use std::process::Command;
+        let path_str = path.to_string_lossy().to_string();
         let args = match view {
-            GitDiffView::Unstaged => vec!["diff", "--", &path.to_string_lossy()],
-            GitDiffView::Staged => vec!["diff", "--cached", "--", &path.to_string_lossy()],
-            GitDiffView::Both => vec!["diff", "HEAD", "--", &path.to_string_lossy()],
+            GitDiffView::Unstaged => vec!["diff", "--", &path_str],
+            GitDiffView::Staged => vec!["diff", "--cached", "--", &path_str],
+            GitDiffView::Both => vec!["diff", "HEAD", "--", &path_str],
         };
         Command::new("git")
             .args(args)
@@ -1930,7 +1955,7 @@ impl TuiApp {
                     Style::default().fg(Color::White)
                 };
 
-                let task_preview = if session.task.len() > 50 {
+                let task_preview: String = if session.task.len() > 50 {
                     format!("{}...", &session.task[..50])
                 } else {
                     session.task.clone()
@@ -1939,7 +1964,7 @@ impl TuiApp {
                 let lines = vec![
                     Line::from(vec![
                         Span::styled(format!("{} ", status_icon), Style::default().fg(Color::Cyan)),
-                        Span::styled(&task_preview, style),
+                        Span::styled(task_preview, style),
                     ]),
                     Line::from(vec![
                         Span::styled("  ", Style::default()),
@@ -1948,7 +1973,7 @@ impl TuiApp {
                                 &session.id[..8], 
                                 session.iterations, 
                                 session.total_cost_usd,
-                                session.updated_at[..16].replace('T', ' ')
+                                session.updated_at[..16].replace("T", " ")
                             ),
                             Style::default().fg(Color::Gray),
                         ),
@@ -2228,6 +2253,8 @@ pub fn log_tool_call(
         arguments: arguments.to_string(),
         result,
         success,
+        timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+        duration_ms: None,
     });
     if tool_log.calls.len() > 1000 {
         tool_log.calls.drain(0..500);
@@ -2246,6 +2273,7 @@ pub fn log_chat_message(
         content: content.to_string(),
         tool_calls,
         timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+        is_streaming: false,
     });
     if chat.messages.len() > 500 {
         chat.messages.drain(0..250);
