@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **`DOCS/ESTADO_2026-11-30.md`**: estado del proyecto, curva de las 6 corridas SWE, capacidades verificadas y lista completa de 18 pendientes con su coste.
+- **Deploy del binario**: `~/.local/bin/lai` estaba en una build del 23-nov con 14 subcomandos; se desplegó el release actual con 21 y se verificó con `lai status`.
 - **Corrida `qwen3-8b-n62-editproto` (2026-11-30)**: con `replace_lines`, `read_file numbered` y KV `q8_0` a 32 768 de contexto. Parches 45 → **52**, vacíos 17 → **10**, errores de edición 16 → **3**, y **resolución 7/62 sin cambio** (McNemar p = 1.000: 3 solo A, 3 solo B, 4 ambas). Conclusión medida: la edición ya no es el cuello; el cuello es la corrección semántica del parche.
 - **Protocolo de edición determinista**: `read_file` acepta `numbered: true` y se añade `replace_lines` (rango 1-based inclusivo, inserción con `end_line = start_line-1`, borrado con contenido vacío, error explícito si el rango se sale, guarda de manifiestos, devuelve el resultado numerado). El prompt del agente lo usa como vía principal. Ataca los 16 de 17 parches vacíos que eran `edit` mal formulado. 8 tests.
 - **McNemar en `compare.py`**: comparación pareada sobre instancias compartidas (exacto binomial con <25 pares, chi-cuadrado con corrección por encima). 6 tests.
