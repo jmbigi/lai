@@ -162,14 +162,14 @@ The `auto` command implements advanced agent patterns:
 - **Best-version fallback**: Returns highest-scored version if not converged
 - **Cost tracking**: Token usage, estimated cloud-equivalent savings
 
-## Tool Registry — Rust (16 tools)
+## Tool Registry — Rust (17 tools)
 
 > **Vigencia (2026-11-28).** Esta lista es del CLI **Rust** (`lai_rust/`), la
 > implementación principal. El CLI Python legado (`lai_tools.py`) conserva su
 > propio registro, más amplio; no asumir paridad entre ambos.
 
 Core: `read_file`, `write_file`, `edit`, `list_dir`, `run_command`, `bash`,
-`grep`, `find_files`, `repo_map`, `run_python`, `apply_patch`, `todo`,
+`grep`, `find_files`, `repo_map`, `run_python`, `apply_patch`, `replace_lines`, `todo`,
 `git_add`, `git_commit`, `git_status`, `git_diff`.
 
 `run_command`, `bash` y `run_python` aceptan `"sandbox": true` para ejecutar en
@@ -230,6 +230,7 @@ Environment variables:
 - `LAI_ALLOW_COMMANDS` - Comma-separated extra allowed commands
 - `LAI_PROTECTED_PATHS` - Comma-separated extra protected paths
 - `LAI_CACHE_PROMPT` - `0` disables prompt/KV cache reuse (default: enabled)
+- `LAI_KV_CACHE_TYPE` - `q8_0`/`q4_0` to quantize the KV cache (measured: doubles usable context)
 - `LAI_DEBUG_TIMINGS` - `1` prints llama.cpp prompt/cache/generation timings
 - `LAI_MODEL_TESTS` - `1` enables the slow real-model integration test (~8 min)
 

@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Protocolo de edición determinista**: `read_file` acepta `numbered: true` y se añade `replace_lines` (rango 1-based inclusivo, inserción con `end_line = start_line-1`, borrado con contenido vacío, error explícito si el rango se sale, guarda de manifiestos, devuelve el resultado numerado). El prompt del agente lo usa como vía principal. Ataca los 16 de 17 parches vacíos que eran `edit` mal formulado. 8 tests.
+- **McNemar en `compare.py`**: comparación pareada sobre instancias compartidas (exacto binomial con <25 pares, chi-cuadrado con corrección por encima). 6 tests.
+- **`LAI_KV_CACHE_TYPE` + `scripts/bench-llama-config.sh`**: medido en este equipo que `q8_0`/`q4_0` en la caché KV duplican el contexto que cabe (16 384 → 32 768) con ~2 % menos de velocidad; `q4_0` deja ~1 GB de VRAM libre. La calidad **no** se midió.
+- **`DOCS/REVISION_EXTERNA_2026-11-30.md`**: separa lo verificable de lo no verificable de una revisión externa; no se incorporan nombres de modelos ni cifras sin medición propia (Reglas 6 y 7).
 - **Corrida limpia n=62 con el binario final (2026-11-29)**: 45 parches (antes 35), 17 vacíos (antes 27), **7 resueltas (antes 8)**. `compare.py`: −1.6 pp, p = 0.688. Resultado negativo publicado: los arreglos del harness aumentan la producción de parches pero **no** la resolución.
 - **`classify_empty_reason()` + `--backfill-reasons`**: clasifica automáticamente por qué una instancia quedó sin parche (edit_not_found, repeat_identical, already_applied, loop_stopped, truncated, finished_without_edit…) y rellena el meta desde los logs ya guardados. El registro agrega los motivos en `DOCS/REGISTRO_SWE.md`. 10 tests de clasificación + 6 de agregación.
 - **Diagnóstico de los 17 vacíos restantes**: 16 son el modelo formulando mal el `edit`; solo 1 es «terminó sin editar». El cuello de botella es capacidad del modelo, no herramienta.

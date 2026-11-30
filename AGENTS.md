@@ -36,7 +36,7 @@ lai_rust/
     ├── main.rs              # clap CLI: 21 subcommands (chat, code, auto, verify, repair, plan, bench, init, doctor, tui, mcp…)
     ├── commands.rs          # implementations of the CLI subcommands
     ├── llm.rs               # HTTP client for llama.cpp / Ollama; Rule 4 local-only guard
-    ├── tools.rs             # ToolRegistry (16 tools) + JSON schemas + perfiles (full/bash)
+    ├── tools.rs             # ToolRegistry (17 tools) + JSON schemas + perfiles (full/bash)
     ├── context_budget.rs    # presupuesto de contexto: elide salidas antiguas
     ├── context.rs           # project understanding (structure, docs, patterns, objectives)
     ├── planner.rs           # DAG planner + SPEC.md generation
@@ -171,6 +171,9 @@ cargo install --path .
   `finish_reason == "length"` (they may be truncated).
 - `cache_prompt: true` is sent on every request (disable with
   `LAI_CACHE_PROMPT=0`); `LAI_DEBUG_TIMINGS=1` prints llama.cpp timings.
+- Editing: `read_file` with `numbered: true` then `replace_lines` (deterministic
+  line range) is the primary path; `edit` needs exact text. `LAI_KV_CACHE_TYPE=q8_0`
+  or `q4_0` quantizes the KV cache (measured: doubles context at ~same speed).
 - `auto` reads the real context window from `/props` when
   `LAI_CONTEXT_WINDOW` is unset.
 - `LAI_MODEL_TESTS=1` runs the slow real-model integration test (~8 min).

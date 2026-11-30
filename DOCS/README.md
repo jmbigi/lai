@@ -34,6 +34,7 @@ This directory contains technical documentation for lai.
 | [MODELOS_LOCALES.md](MODELOS_LOCALES.md) | Local model inventory: which are measured and which are not (Regla 13) |
 | [CAMBIOS_2026-11-29_REGISTRO.md](CAMBIOS_2026-11-29_REGISTRO.md) | Before/after record: Regla 13 and the historical SWE registry (Regla 10) |
 | [CAMBIOS_2026-11-29_HARNESS.md](CAMBIOS_2026-11-29_HARNESS.md) | Before/after record: harness fixes after analysing the 27 empty patches (Regla 10) |
+| [REVISION_EXTERNA_2026-11-30.md](REVISION_EXTERNA_2026-11-30.md) | What an external review got right, what is unverifiable, and what was measured (Reglas 6/7) |
 
 ## External References
 
