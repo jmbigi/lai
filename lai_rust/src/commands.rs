@@ -935,6 +935,177 @@ pub struct AutoOptions<'a> {
     pub session_id: Option<String>,
     /// Event sender for real-time updates (TUI, logging, etc.)
     pub event_tx: Option<tokio::sync::mpsc::UnboundedSender<crate::tools::AgentEvent>>,
+    /// Enable structured planning mode (generate SPEC.md + Plan DAG, execute steps)
+    pub structured_planning: bool,
+}
+
+/// Execute structured plan: generate SPEC.md + Plan DAG, then execute steps sequentially
+async fn execute_structured_plan(
+    task: &str,
+    model: &str,
+    base_url: &str,
+    allow_remote: bool,
+    max_iterations: u32,
+    session_id: &str,
+    task_id: &str,
+    emit: &dyn Fn(crate::tools::AgentEvent),
+    verify: bool,
+) -> Result<crate::change_engine::ExecutionResult, String> {
+    use crate::planner::{create_plan_from_task, Planner, Plan, PlanStep, PlanStatus, VerificationLevel, VerificationScope};
+    use crate::change_engine::{ChangeEngine, ChangeEngineConfig, ExecutionState, FileChange, ChangeType};
+    use crate::verification_engine::VerificationEngine;
+    use std::path::PathBuf;
+
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let working_dir = cwd.clone();
+
+    // Step 1: Create planner and generate SPEC.md + Plan
+    let planner = Planner::new(base_url, model);
+    emit(crate::tools::AgentEvent::IterationStart {
+        iteration: 0,
+        total: max_iterations,
+    });
+
+    println!("📋 Generating SPEC.md and Plan DAG for: {}", task);
+
+    let (spec, plan) = create_plan_from_task(task, base_url, model, &working_dir)
+        .await
+        .map_err(|e| format!("Planning failed: {}", e))?;
+
+    println!("✅ SPEC.md generated: {}", spec.id);
+    println!("✅ Plan generated: {} steps", plan.steps.len());
+
+    // Step 2: Initialize ChangeEngine for controlled execution
+    let change_engine = ChangeEngine::new(working_dir.clone(), ChangeEngineConfig::default())
+        .map_err(|e| format!("ChangeEngine init failed: {}", e))?;
+
+    // Step 3: Initialize VerificationEngine
+    let verification_engine = VerificationEngine::new(&working_dir);
+
+    // Step 4: Execute plan steps in topological order
+    let mut completed_steps = Vec::new();
+    let mut failed_step: Option<String> = None;
+
+    // Get topological order
+    let ordered_steps = planner.topological_order(&plan);
+
+    // Create tool registry
+    let tools = crate::tools::ToolRegistry::new();
+
+    let mut iteration = 1;
+    for step in ordered_steps {
+        if iteration > max_iterations {
+            println!("⚠ Max iterations reached ({})", max_iterations);
+            break;
+        }
+
+        println!("\n--- Executing Step {}/{}: {} ---", iteration, max_iterations, step.name);
+        println!("   Description: {}", step.description);
+        println!("   Tool: {:?}", step.tool);
+
+        emit(crate::tools::AgentEvent::IterationStart {
+            iteration,
+            total: max_iterations,
+        });
+
+        // Update plan step status to InProgress
+        // (Note: plan is immutable after creation, so we track locally)
+
+        // Execute step using the appropriate tool
+        let tool_ctx = crate::tools::ToolContext::new()
+            .with_session(session_id.to_string())
+            .with_task(task_id.to_string())
+            .with_working_dir(working_dir.to_string_lossy().to_string())
+            .with_iteration(iteration);
+
+        let step_result = if let Some(tool_name) = &step.tool {
+            // Convert step.arguments Value to HashMap
+            let args: std::collections::HashMap<String, serde_json::Value> = 
+                match serde_json::from_value(step.arguments.clone()) {
+                    Ok(args) => args,
+                    Err(e) => {
+                        println!("   ✗ Failed to parse step arguments: {}", e);
+                        return Err(format!("Invalid step arguments: {}", e));
+                    }
+                };
+            match tools.call_tool(tool_name, args, tool_ctx).await {
+                Ok(result) => {
+                    println!("   ✓ Tool {} completed", tool_name);
+                    Ok(result)
+                }
+                Err(e) => {
+                    println!("   ✗ Tool {} failed: {}", tool_name, e);
+                    Err(e)
+                }
+            }
+        } else {
+            println!("   ⚠ Step has no tool assigned, skipping");
+            Ok(crate::tools::ToolResponseType::Text {
+                content: "No tool assigned".to_string(),
+                metadata: None,
+            })
+        };
+
+        // Verify if needed
+        if verify && step_result.is_ok() {
+            println!("   🔍 Running verification (Syntax + Lint + TypeCheck + UnitTests)...");
+            let scope = VerificationScope {
+                in_scope: vec![
+                    VerificationLevel::Syntax,
+                    VerificationLevel::Lint,
+                    VerificationLevel::TypeCheck,
+                    VerificationLevel::UnitTests,
+                ],
+                out_of_scope: vec![
+                    VerificationLevel::IntegrationTests,
+                    VerificationLevel::RegressionTests,
+                    VerificationLevel::SecurityScan,
+                    VerificationLevel::Performance,
+                ],
+                rationale: "Default verification for each plan step".to_string(),
+            };
+            let verdict = verification_engine
+                .verify(&task_id, Some(spec.id.clone()), scope)
+                .await
+                .map_err(|e| format!("Verification failed: {}", e))?;
+            println!("   Verification: {:?}", verdict);
+        }
+
+        // Create checkpoint after successful step
+        if step_result.is_ok() {
+            let _ = change_engine.create_checkpoint(&plan.id, &format!("After step: {}", step.name));
+            completed_steps.push(step.id.clone());
+        } else {
+            failed_step = Some(step.id.clone());
+            println!("   ❌ Step failed, stopping plan execution");
+            break;
+        }
+
+        iteration += 1;
+    }
+
+    // Determine final state
+    let final_state = if failed_step.is_some() {
+        ExecutionState::Failed
+    } else if completed_steps.len() == plan.steps.len() {
+        ExecutionState::Completed
+    } else {
+        ExecutionState::Aborted
+    };
+
+    Ok(crate::change_engine::ExecutionResult {
+        success: failed_step.is_none(),
+        final_state,
+        completed_steps,
+        failed_step,
+        error: None,
+        duration: std::time::Duration::from_secs(0),
+    })
+}
+
+/// Helper function for closure type
+fn emit_event(emit: &dyn Fn(crate::tools::AgentEvent), event: crate::tools::AgentEvent) {
+    emit(event);
 }
 
 pub async fn cmd_auto(opts: AutoOptions<'_>) {
@@ -950,6 +1121,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         streaming,
         session_id,
         event_tx,
+        structured_planning,
     } = opts;
     println!("🤖 Auto mode: {}", task);
     println!("   Max iterations: {}", max_iterations);
@@ -958,6 +1130,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     }
     println!("   Model: {}", model);
     println!("   Base URL: {}", base_url);
+    println!("   Structured planning: {}", structured_planning);
 
     let tool_profile = match crate::tools::ToolProfile::from_str(profile) {
         Some(profile) => profile,
@@ -985,6 +1158,30 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         iteration: 0,
         total: max_iterations,
     });
+
+    // Structured planning: generate SPEC.md + Plan DAG, then execute steps
+    if structured_planning {
+        println!("📋 Structured planning enabled: generating SPEC.md and Plan DAG...");
+        match execute_structured_plan(
+            &task,
+            &model,
+            &base_url,
+            allow_remote,
+            max_iterations,
+            &session_id,
+            &task_id,
+            &emit,
+            verify,
+        ).await {
+            Ok(result) => {
+                println!("✅ Structured plan execution completed: {:?}", result.final_state);
+                return;
+            }
+            Err(e) => {
+                eprintln!("❌ Structured planning failed: {}. Falling back to classic auto mode.", e);
+            }
+        }
+    }
 
     println!("🤖 Auto mode: {}", task);
     println!("   Max iterations: {}", max_iterations);

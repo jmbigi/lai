@@ -74,6 +74,11 @@ enum Commands {
             help = "After the run, verify syntax and unit tests and print a bounded verdict"
         )]
         verify: bool,
+        #[arg(
+            long,
+            help = "Enable structured planning: generate SPEC.md + Plan DAG, execute steps sequentially"
+        )]
+        structured_planning: bool,
     },
     /// Run RepoMap indexer
     RepoMap {
@@ -234,6 +239,7 @@ async fn main() -> anyhow::Result<()> {
             output,
             profile,
             verify,
+            structured_planning,
         }) => {
             commands::cmd_auto(commands::AutoOptions {
                 task: &task,
@@ -247,6 +253,7 @@ async fn main() -> anyhow::Result<()> {
                 streaming: false,
                 session_id: None,
                 event_tx: None,
+                structured_planning,
             })
             .await;
         }
