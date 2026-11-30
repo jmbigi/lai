@@ -562,7 +562,18 @@ fn read_file_tool(args: &HashMap<String, Value>) -> Result<String> {
     if let Some(note) = &path_note {
         out.push_str(&format!("({note})\n"));
     }
-    out.push_str(&lines[start - 1..end].join("\n"));
+    // Con números de línea el modelo puede razonar por rangos y usar
+    // `replace_lines`, que no exige copiar texto exacto. Sin ellos solo puede
+    // copiar fragmentos, y ahí falla (16 de 17 parches vacíos el 2026-11-29).
+    if arg_bool(args, "numbered", false) {
+        for (offset, line) in lines[start - 1..end].iter().enumerate() {
+            out.push_str(&format!("{:>6}\t{}\n", start + offset, line));
+        }
+        out.truncate(out.trim_end().len());
+        out.push('\n');
+    } else {
+        out.push_str(&lines[start - 1..end].join("\n"));
+    }
     if end < total {
         out.push_str(&format!(
             "\n... ({} more lines; use start_line/end_line to read them)",
@@ -978,6 +989,135 @@ fn write_file_tool(args: &HashMap<String, Value>) -> Result<String> {
 
     fs::write(target, content)?;
     Ok(format!("Written to {} ({} chars)", path, content.len()))
+}
+
+/// Reemplaza un rango de líneas por contenido nuevo.
+///
+/// Protocolo de edición **determinista**: el modelo indica qué líneas cambiar
+/// (que ya vio numeradas con `read_file` + `numbered: true`) y el sistema
+/// aplica el reemplazo sin exigir que copie texto exacto. Es la respuesta a los
+/// 16 de 17 parches vacíos del 2026-11-29, todos por `old_string` mal formado.
+///
+/// Reglas:
+/// - `start_line`/`end_line` son 1-based e inclusivos.
+/// - `end_line` puede ser igual a `start_line - 1` para **insertar** sin borrar.
+/// - Un rango fuera del archivo es un error explícito, nunca un ajuste silencioso.
+/// - Devuelve el fragmento resultante para que el modelo verifique.
+fn replace_lines_tool(args: &HashMap<String, Value>) -> Result<String> {
+    let path = arg_str(args, "path", "");
+    if path.is_empty() {
+        return Err(anyhow::anyhow!("replace_lines requiere 'path'"));
+    }
+    let (path, path_note) = resolve_input_path(path);
+    let path = path.as_str();
+    let new_content = args
+        .get("new_content")
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| anyhow::anyhow!("replace_lines requiere 'new_content'"))?;
+    let start_line = args
+        .get("start_line")
+        .and_then(|v| v.as_u64())
+        .ok_or_else(|| anyhow::anyhow!("replace_lines requiere 'start_line' (1-based)"))?
+        as usize;
+    let end_line = args
+        .get("end_line")
+        .and_then(|v| v.as_u64())
+        .ok_or_else(|| anyhow::anyhow!("replace_lines requiere 'end_line' (inclusive)"))?
+        as usize;
+
+    if start_line == 0 {
+        return Err(anyhow::anyhow!(
+            "replace_lines: 'start_line' es 1-based, no puede ser 0"
+        ));
+    }
+    // Inserción pura: end_line = start_line - 1.
+    let is_insertion = end_line + 1 == start_line;
+    if !is_insertion && end_line < start_line {
+        return Err(anyhow::anyhow!(
+            "replace_lines: 'end_line' ({end_line}) es menor que 'start_line' \
+             ({start_line}). Para insertar antes de la línea {start_line}, usa \
+             end_line = {}.",
+            start_line - 1
+        ));
+    }
+
+    let original =
+        fs::read_to_string(path).map_err(|e| anyhow::anyhow!("replace_lines {path}: {e}"))?;
+    let mut lines: Vec<String> = original.lines().map(|l| l.to_string()).collect();
+    let total = lines.len();
+
+    if start_line > total + 1 {
+        return Err(anyhow::anyhow!(
+            "replace_lines: 'start_line' {start_line} está más allá del final del \
+             archivo ({total} líneas). Lee el archivo con read_file (numbered: true) \
+             para ver los números reales."
+        ));
+    }
+    if !is_insertion && end_line > total {
+        return Err(anyhow::anyhow!(
+            "replace_lines: 'end_line' {end_line} excede el archivo ({total} líneas)."
+        ));
+    }
+
+    let replacement: Vec<String> = if new_content.is_empty() {
+        Vec::new()
+    } else {
+        new_content.lines().map(|l| l.to_string()).collect()
+    };
+
+    // Guarda de manifiestos: reemplazar casi todo un manifiesto es destructivo.
+    if is_manifest_file(Path::new(path))
+        && !arg_bool(args, "allow_manifest_overwrite", false)
+        && total > 0
+    {
+        let removed = if is_insertion {
+            0
+        } else {
+            end_line - start_line + 1
+        };
+        if removed * 100 >= total * 75 {
+            return Err(anyhow::anyhow!(
+                "replace_lines rechazado: reemplazaría {removed} de {total} líneas del \
+                 manifiesto '{path}'. Cambia solo el rango necesario o repite con \
+                 \"allow_manifest_overwrite\": true."
+            ));
+        }
+    }
+
+    let before = lines.len();
+    let from = start_line - 1;
+    let to = if is_insertion { from } else { end_line };
+    lines.splice(from..to, replacement.iter().cloned());
+    let after = lines.len();
+
+    let mut updated = lines.join("\n");
+    if original.ends_with('\n') {
+        updated.push('\n');
+    }
+    fs::write(path, &updated)?;
+
+    // Devolver el resultado real para que el modelo lo verifique sin releer todo.
+    let show_from = from + 1;
+    let show_to = (from + replacement.len()).max(show_from).min(lines.len());
+    let target = if is_insertion {
+        format!("insertar en línea {start_line}")
+    } else {
+        format!("líneas {start_line}-{end_line}")
+    };
+    let mut out = format!(
+        "replace_lines {path}: {target} → {} líneas nuevas (archivo {before} → {after}).\n",
+        replacement.len()
+    );
+    if !replacement.is_empty() && show_to >= show_from {
+        out.push_str("Resultado:\n");
+        for (offset, line) in lines[show_from - 1..show_to].iter().enumerate() {
+            out.push_str(&format!("{:>6}\t{}\n", show_from + offset, line));
+        }
+    }
+    if let Some(note) = &path_note {
+        out.push_str(&format!("({note})\n"));
+    }
+    Ok(out.trim_end().to_string())
 }
 
 /// Edita un archivo reemplazando un fragmento exacto por otro.
@@ -1628,6 +1768,10 @@ impl ToolRegistry {
         self.register_tool("read_file", |args| async move { read_file_tool(&args) });
         self.register_tool("write_file", |args| async move { write_file_tool(&args) });
         self.register_tool("edit", |args| async move { edit_file_tool(&args) });
+        self.register_tool(
+            "replace_lines",
+            |args| async move { replace_lines_tool(&args) },
+        );
         self.register_tool("list_dir", |args| async move { list_dir_tool(&args) });
         self.register_tool("run_command", |args| async move { run_shell_tool(&args) });
         // Perfil mínimo (inspirado en mini-SWE-agent): una sola herramienta de
@@ -1738,8 +1882,8 @@ impl ToolRegistry {
         vec![
             ToolSchema {
                 name: "read_file".into(),
-                description: "Read a file or a 1-based line range. Large files are capped at 400 lines by default; use start_line/end_line/max_lines for precise reads. Refuses to read credential files (~/.ssh, ~/.aws, *.pem, id_rsa, ...) unless allow_sensitive_read is true.".into(),
-                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"start_line":{"type":"integer","description":"First line, 1-based (default 1)"},"end_line":{"type":"integer","description":"Last line, inclusive"},"max_lines":{"type":"integer","description":"Maximum lines to return (default 400, max 2000)"},"allow_sensitive_read":{"type":"boolean","description":"Permit reading a credential-like path"}},"required":["path"]}),
+                description: "Read a file or a 1-based line range. Large files are capped at 400 lines by default; use start_line/end_line/max_lines for precise reads. Set numbered=true to prefix line numbers, which is what replace_lines needs. Refuses to read credential files (~/.ssh, ~/.aws, *.pem, id_rsa, ...) unless allow_sensitive_read is true.".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"start_line":{"type":"integer","description":"First line, 1-based (default 1)"},"end_line":{"type":"integer","description":"Last line, inclusive"},"max_lines":{"type":"integer","description":"Maximum lines to return (default 400, max 2000)"},"numbered":{"type":"boolean","description":"Prefix each line with its 1-based number (needed before replace_lines)"},"allow_sensitive_read":{"type":"boolean","description":"Permit reading a credential-like path"}},"required":["path"]}),
             },
             ToolSchema {
                 name: "write_file".into(),
@@ -1748,8 +1892,13 @@ impl ToolRegistry {
             },
             ToolSchema {
                 name: "edit".into(),
-                description: "Edit an existing file by replacing an exact fragment. Args: path, old_string (copied exactly from read_file), new_string. Fails if old_string is missing or appears more than once (use replace_all or more context). Refuses to shrink a 40+ line file below 25% of its length unless allow_shrink is true, and refuses to replace a whole project manifest unless allow_manifest_overwrite is true. PREFERRED over write_file for existing files.".into(),
+                description: "Edit an existing file by replacing an exact fragment. Args: path, old_string (copied exactly from read_file), new_string. Fails if old_string is missing or appears more than once (use replace_all or more context). Refuses to shrink a 40+ line file below 25% of its length unless allow_shrink is true, and refuses to replace a whole project manifest unless allow_manifest_overwrite is true. If you cannot reproduce the exact text, use replace_lines instead.".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"old_string":{"type":"string"},"new_string":{"type":"string"},"replace_all":{"type":"boolean","description":"Replace every occurrence (default false)"},"allow_shrink":{"type":"boolean","description":"Permit a replacement that removes most of the file"},"allow_manifest_overwrite":{"type":"boolean","description":"Permit replacing a whole project manifest (Cargo.toml, package.json, ...)"}},"required":["path","old_string","new_string"]}),
+            },
+            ToolSchema {
+                name: "replace_lines".into(),
+                description: "Replace a 1-based inclusive line range with new content. Deterministic: no need to reproduce existing text. Use end_line = start_line - 1 to insert without deleting. Read the file first with read_file (numbered: true) to get the real line numbers. Returns the resulting lines so you can verify.".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"start_line":{"type":"integer","description":"First line to replace (1-based)"},"end_line":{"type":"integer","description":"Last line to replace, inclusive; start_line-1 inserts"},"new_content":{"type":"string","description":"Replacement text (empty string deletes the range)"},"allow_manifest_overwrite":{"type":"boolean","description":"Permit replacing most of a project manifest"}},"required":["path","start_line","end_line","new_content"]}),
             },
             ToolSchema {
                 name: "list_dir".into(),
@@ -3246,5 +3395,144 @@ async def go():\n\
 
         assert!(err.contains("idénticos"), "{err}");
         assert!(err.contains("read_file"), "{err}");
+    }
+
+    #[test]
+    fn replace_lines_replaces_a_range() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(&path, "a\nb\nc\nd\n").unwrap();
+
+        let out = replace_lines_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "start_line": 2,
+            "end_line": 3,
+            "new_content": "B\nC"
+        })))
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(&path).unwrap(), "a\nB\nC\nd\n");
+        assert!(out.contains("líneas 2-3"), "{out}");
+    }
+
+    #[test]
+    fn replace_lines_inserts_without_deleting() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(&path, "a\nb\n").unwrap();
+
+        replace_lines_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "start_line": 2,
+            "end_line": 1,
+            "new_content": "insertado"
+        })))
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(&path).unwrap(), "a\ninsertado\nb\n");
+    }
+
+    #[test]
+    fn replace_lines_deletes_when_content_is_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(&path, "a\nb\nc\n").unwrap();
+
+        replace_lines_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "start_line": 2,
+            "end_line": 2,
+            "new_content": ""
+        })))
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(&path).unwrap(), "a\nc\n");
+    }
+
+    #[test]
+    fn replace_lines_rejects_out_of_range_explicitly() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(&path, "a\nb\n").unwrap();
+
+        let err = replace_lines_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "start_line": 99,
+            "end_line": 100,
+            "new_content": "x"
+        })))
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("más allá del final"), "{err}");
+        // Nada se escribió.
+        assert_eq!(fs::read_to_string(&path).unwrap(), "a\nb\n");
+    }
+
+    #[test]
+    fn replace_lines_rejects_inverted_range_with_hint() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(&path, "a\nb\n").unwrap();
+
+        let err = replace_lines_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "start_line": 2,
+            "end_line": 0,
+            "new_content": "x"
+        })))
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("end_line"), "{err}");
+    }
+
+    #[test]
+    fn replace_lines_requires_all_arguments() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.py");
+        fs::write(&path, "x\n").unwrap();
+        for missing in ["path", "start_line", "end_line", "new_content"] {
+            let mut value = json!({
+                "path": path.to_string_lossy(),
+                "start_line": 1,
+                "end_line": 1,
+                "new_content": "y"
+            });
+            value.as_object_mut().unwrap().remove(missing);
+            let err = replace_lines_tool(&args(value)).unwrap_err().to_string();
+            assert!(err.contains(missing), "{missing}: {err}");
+        }
+    }
+
+    #[test]
+    fn replace_lines_guards_manifests() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Cargo.toml");
+        fs::write(&path, "[package]\nname = \"a\"\nversion = \"1\"\n").unwrap();
+
+        let err = replace_lines_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "start_line": 1,
+            "end_line": 3,
+            "new_content": "[package]\nname = \"b\""
+        })))
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("manifiesto"), "{err}");
+    }
+
+    #[test]
+    fn read_file_numbered_prefixes_lines() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(&path, "uno\ndos\ntres\n").unwrap();
+
+        let out = read_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "numbered": true
+        })))
+        .unwrap();
+
+        assert!(out.contains("1\tuno"), "{out}");
+        assert!(out.contains("3\ttres"), "{out}");
     }
 }

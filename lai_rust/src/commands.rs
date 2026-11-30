@@ -958,6 +958,13 @@ You can call multiple tools in one response by including multiple JSON blocks. A
 For work with 3+ steps, call `todo` with action=set to record a short plan, then
 mark items done as you finish them. Keep it under 6 items.
 
+EDITING RULES (important):
+- To change an existing file, first read it with `read_file` and `numbered: true`.
+- Then use `replace_lines` with the exact 1-based `start_line`/`end_line`. This is
+  the most reliable way to edit: you do not need to reproduce existing text.
+- Use `edit` (old_string/new_string) only when you can copy the old text exactly.
+- Use `write_file` only for new files or a full rewrite.
+
 Workflow for fixing a bug:
 1. Read the failing code and the test that fails.
 2. Reproduce the failure before changing anything.
@@ -1126,7 +1133,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                      A session that only reads is a failed session.\n\n\
                      Make ONE edit now, even if imperfect:\n\
                      1. Pick the file you believe contains the bug (you already read it).\n\
-                     2. Call `edit` with a short old_string copied from what you read and a \
+                     2. Call `replace_lines` with the line range you read (start_line/end_line)\n\
+                     and the new content. No need to copy existing text.\n\
+                     Alternatively call `edit` with a short old_string and a \
                      new_string that changes the logic.\n\
                      3. Then run the failing test.\n\n\
                      Do not read more files. Do not explain. Edit."
@@ -1149,7 +1158,8 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 content: format!(
                     "You have {remaining} turn(s) left and you have not modified any file yet.\n\n\
                      Stop exploring. Apply the fix NOW with a tool call:\n\
-                     - Use `edit` with the exact fragment you already read (path, old_string, new_string), or\n\
+                     - Use `replace_lines` with the line range you already read (path, start_line, end_line, new_content), or\n\
+                     - use `edit` with an exact fragment, or\n\
                      - use `write_file` if the file must be replaced entirely.\n\n\
                      If you are missing a piece of information, read only that specific range \
                      (read_file with start_line/end_line) in the same turn and then edit."

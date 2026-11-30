@@ -10,7 +10,8 @@
 #   LAI_MODEL_ALIAS, LAI_LOG_DIR, LLAMA_SERVER, LAI_LLAMA_EXTRA_ARGS,
 #   LAI_LLAMA_PARALLEL (slots for prompt-cache reuse, default 1),
 #   LAI_CACHE_REUSE (min chunk to reuse after a divergence, default 256),
-#   LAI_MODELS_DIR (extra model directory, default: $HOME/models)
+#   LAI_MODELS_DIR (extra model directory, default: $HOME/models),
+#   LAI_KV_CACHE_TYPE (q8_0/q4_0 to quantize the KV cache, default: model default)
 #
 #   LAI_NGL=auto omits -ngl so llama.cpp fits layers and context to free VRAM
 #   (recommended on 8 GB GPUs; -ngl 99 fails there).
@@ -41,6 +42,7 @@ NGL="${LAI_NGL:-auto}"
 ALIAS="${LAI_MODEL_ALIAS:-qwen3-8b}"
 PARALLEL="${LAI_LLAMA_PARALLEL:-1}"
 CACHE_REUSE="${LAI_CACHE_REUSE:-256}"
+KV_TYPE="${LAI_KV_CACHE_TYPE:-}"
 LOG_DIR="${LAI_LOG_DIR:-$REPO_ROOT/logs}"
 PID_FILE="$LOG_DIR/llama.pid"
 LOG_FILE="$LOG_DIR/llama.log"
@@ -212,6 +214,16 @@ if supports "--cache-reuse"; then
 fi
 if supports "--parallel"; then
     AGENT_ARGS+=(-np "$PARALLEL")
+fi
+if [[ -n "$KV_TYPE" ]]; then
+    if supports "--cache-type-k"; then
+        # Caché KV cuantizada: libera VRAM que puede dedicarse a contexto.
+        # Hay que medir el efecto real; no se asume ganancia de calidad.
+        AGENT_ARGS+=(-ctk "$KV_TYPE" -ctv "$KV_TYPE")
+        echo "  kv cache: $KV_TYPE"
+    else
+        echo "  aviso: este llama-server no soporta -ctk/-ctv; se ignora LAI_KV_CACHE_TYPE" >&2
+    fi
 fi
 
 # Configuración de GPU/contexto.

@@ -221,3 +221,80 @@ class TestCli:
         assert compare.main(["--a", str(pa), "--b", str(pb), "--json"]) == 0
         payload = json.loads(capsys.readouterr().out)
         assert payload["comparable"] is True
+
+
+class TestMcNemar:
+    def _report_with(self, model, resolved_ids, all_ids):
+        rows = [
+            {
+                "instance_id": iid,
+                "model": model,
+                "resolved": iid in resolved_ids,
+                "scored": True,
+                "status": "evaluated",
+            }
+            for iid in all_ids
+        ]
+        return {
+            "run": {"run_id": model, "model": model, "network": "none", "timeout_s": 1800},
+            "summary": {
+                "instances": len(rows),
+                "scored": len(rows),
+                "resolved": len(resolved_ids),
+                "empty_patch": 0,
+                "infra_errors": 0,
+            },
+            "instances": rows,
+        }
+
+    def test_counts_discordant_pairs(self):
+        ids = [f"r__{i}" for i in range(10)]
+        a = self._report_with("a", {ids[0], ids[1], ids[2]}, ids)
+        b = self._report_with("b", {ids[1], ids[2], ids[3], ids[4]}, ids)
+
+        result = compare.mcnemar(a, b)
+        assert result["shared"] == 10
+        assert result["a_only"] == 1   # ids[0]
+        assert result["b_only"] == 2   # ids[3], ids[4]
+        assert result["both"] == 2     # ids[1], ids[2]
+        assert result["neither"] == 5
+
+    def test_no_discordant_pairs_gives_p_one(self):
+        ids = [f"r__{i}" for i in range(5)]
+        a = self._report_with("a", set(ids[:2]), ids)
+        b = self._report_with("b", set(ids[:2]), ids)
+        result = compare.mcnemar(a, b)
+        assert result["a_only"] == 0
+        assert result["b_only"] == 0
+        assert result["p_value"] == 1.0
+
+    def test_large_asymmetry_is_significant(self):
+        ids = [f"r__{i}" for i in range(40)]
+        # A resuelve 12 que B no; B no resuelve ninguna que A no.
+        a = self._report_with("a", set(ids[:12]), ids)
+        b = self._report_with("b", set(), ids)
+        result = compare.mcnemar(a, b)
+        assert result["a_only"] == 12
+        assert result["b_only"] == 0
+        assert result["p_value"] < 0.05
+
+    def test_uses_exact_test_with_few_pairs(self):
+        ids = [f"r__{i}" for i in range(6)]
+        a = self._report_with("a", {ids[0], ids[1]}, ids)
+        b = self._report_with("b", set(), ids)
+        result = compare.mcnemar(a, b)
+        assert result["method"] == "exacto binomial"
+        assert result["p_exact"] is not None
+
+    def test_no_shared_instances_returns_none(self):
+        a = self._report_with("a", set(), ["x__1"])
+        b = self._report_with("b", set(), ["y__1"])
+        assert compare.mcnemar(a, b) is None
+
+    def test_comparison_includes_mcnemar(self):
+        ids = [f"r__{i}" for i in range(8)]
+        a = self._report_with("a", set(ids[:3]), ids)
+        b = self._report_with("b", set(ids[:1]), ids)
+        result = compare.build_comparison("a", a, "b", b)
+        assert "mcnemar" in result
+        assert result["mcnemar"]["a_only"] == 2

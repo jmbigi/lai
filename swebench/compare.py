@@ -123,6 +123,68 @@ def cluster_robust_se(a: dict, b: dict) -> float:
     return math.sqrt(variance) if variance > 0 else 0.0
 
 
+def mcnemar(a: dict, b: dict) -> dict | None:
+    """Test de McNemar para dos modelos sobre las MISMAS instancias.
+
+    Compara los pares discordantes: instancias que A resuelve y B no (`b_only`)
+    frente a las que B resuelve y A no (`a_only`). Es el test correcto para
+    datos pareados; una diferencia de proporciones sin parear ignora que ambas
+    corridas comparten instancias.
+
+    Usa la corrección de continuidad de Edwards y, con pocos pares, el test
+    exacto binomial (que es el que corresponde con n pequeño).
+    """
+    a_map = {
+        i.get("instance_id"): bool(i.get("resolved")) for i in a.get("instances") or []
+    }
+    b_map = {
+        i.get("instance_id"): bool(i.get("resolved")) for i in b.get("instances") or []
+    }
+    shared = set(a_map) & set(b_map)
+    if not shared:
+        return None
+
+    a_only = sum(1 for iid in shared if a_map[iid] and not b_map[iid])
+    b_only = sum(1 for iid in shared if b_map[iid] and not a_map[iid])
+    both = sum(1 for iid in shared if a_map[iid] and b_map[iid])
+    neither = len(shared) - a_only - b_only - both
+    discordant = a_only + b_only
+
+    if discordant == 0:
+        return {
+            "shared": len(shared),
+            "a_only": 0,
+            "b_only": 0,
+            "both": both,
+            "neither": neither,
+            "p_value": 1.0,
+            "method": "ninguno discordante",
+        }
+
+    # Exacto binomial bilateral con p=0.5 sobre los discordantes.
+    k = min(a_only, b_only)
+    tail = sum(math.comb(discordant, i) for i in range(0, k + 1)) / (2**discordant)
+    p_exact = min(1.0, 2 * tail)
+
+    # Chi-cuadrado de McNemar con corrección de continuidad (aproximación).
+    chi2 = (abs(a_only - b_only) - 1) ** 2 / discordant
+    p_chi2 = math.erfc(math.sqrt(chi2 / 2))
+
+    # Con pocos discordantes el exacto es el fiable.
+    method = "exacto binomial" if discordant < 25 else "chi-cuadrado con corrección"
+    return {
+        "shared": len(shared),
+        "a_only": a_only,
+        "b_only": b_only,
+        "both": both,
+        "neither": neither,
+        "p_value": p_exact if discordant < 25 else p_chi2,
+        "p_exact": p_exact,
+        "p_chi2": p_chi2,
+        "method": method,
+    }
+
+
 def build_comparison(
     a_id: str, a: dict, b_id: str, b: dict, allow_harness_diff: bool = False
 ) -> dict:
@@ -172,6 +234,9 @@ def build_comparison(
 
     diff = est_a["end_to_end_rate"] - est_b["end_to_end_rate"]
     se = cluster_robust_se(a, b)
+    paired = mcnemar(a, b)
+    if paired is not None:
+        result["mcnemar"] = paired
     z = diff / se if se > 0 else 0.0
     # Dos colas, aproximación normal.
     p_value = math.erfc(abs(z) / math.sqrt(2)) if se > 0 else 1.0
@@ -232,6 +297,23 @@ def render_text(result: dict) -> str:
         else "NO significativa al 5 %"
     )
     lines.append(f"  → {verdict}")
+    paired = result.get("mcnemar")
+    if paired:
+        lines.append("")
+        lines.append("Prueba pareada (McNemar) sobre las instancias compartidas:")
+        lines.append(
+            f"  compartidas: {paired['shared']}  ·  solo A: {paired['a_only']}  ·  "
+            f"solo B: {paired['b_only']}  ·  ambas: {paired['both']}"
+        )
+        lines.append(
+            f"  p = {paired['p_value']:.3f} ({paired['method']}) → "
+            + ("significativa al 5 %" if paired["p_value"] < 0.05 else "NO significativa al 5 %")
+        )
+        if paired["both"] == paired["shared"] or paired["a_only"] + paired["b_only"] == 0:
+            lines.append(
+                "  ⚠ sin pares discordantes: las dos corridas resuelven exactamente "
+                "las mismas instancias, así que no hay evidencia de diferencia."
+            )
     lines.append("")
     lines.append(result["note"])
     return "\n".join(lines)
