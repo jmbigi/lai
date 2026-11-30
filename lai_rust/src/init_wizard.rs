@@ -1147,6 +1147,17 @@ _Añade aquí notas específicas del proyecto, decisiones de arquitectura, TODOs
                     .unwrap_or(false);
                 let marker = if fits { "✓" } else { "⚠" };
                 let moe = if m.is_moe { " [MoE]" } else { "" };
+                let tier_str = match m.cpu_perf_tier {
+                    CpuPerfTier::Low => "LOW",
+                    CpuPerfTier::Medium => "MED",
+                    CpuPerfTier::High => "HIGH",
+                };
+                let use_case_str = match m.use_case {
+                    ModelUseCase::ChatOnly => "CHAT",
+                    ModelUseCase::CodingAssistant => "CODE",
+                    ModelUseCase::HeavyCoding => "HEAVY",
+                    ModelUseCase::FullAgent => "AGENT",
+                };
                 ListItem::new(Line::from(vec![
                     Span::styled(
                         format!("{} {}. ", marker, i + 1),
@@ -1157,7 +1168,7 @@ _Añade aquí notas específicas del proyecto, decisiones de arquitectura, TODOs
                         Style::default().add_modifier(Modifier::BOLD),
                     ),
                     Span::styled(
-                        format!("{} ~{}GB", moe, m.size_gb),
+                        format!("{} {}/{} ~{}GB", moe, tier_str, use_case_str, m.size_gb),
                         Style::default().fg(Color::Yellow),
                     ),
                 ]))

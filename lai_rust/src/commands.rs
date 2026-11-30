@@ -1625,8 +1625,22 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
             let tool_result = match tool_result {
                 Ok(r) => {
                     println!("  ✓ Done");
-                    if matches!(name_str, "write_file" | "apply_patch" | "edit") {
+                    if matches!(name_str, "write_file" | "apply_patch" | "edit" | "replace_lines") {
                         edits_made += 1;
+                        
+                        // Auto-commit after successful edits
+                        let commit_args: HashMap<String, Value> = serde_json::from_value(serde_json::json!({
+                            "path": ".",
+                            "message": format!("lai: auto commit after {}", name_str)
+                        })).unwrap_or_default();
+                        if let Some(commit_func) = tools.tools.get("git_commit") {
+                            let commit_ctx = crate::tools::ToolContext::new()
+                                .with_session(session_id.clone())
+                                .with_task(task_id.clone())
+                                .with_working_dir(cwd.to_string_lossy().to_string())
+                                .with_iteration(iteration);
+                            let _ = commit_func(commit_args, commit_ctx).await;
+                        }
                     }
                     emit(crate::tools::AgentEvent::ToolCallComplete {
                         name: name_str.to_string(),

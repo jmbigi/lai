@@ -1956,6 +1956,10 @@ impl ToolRegistry {
             let target = arg_str(&args, "target", "HEAD~1");
             run_git(path, &["reset", "--hard", target]).map(|s| ToolResponseType::Text { content: s, metadata: None })
         });
+        self.register_tool("git_undo", |args, _ctx| async move {
+            let path = arg_str(&args, "path", ".");
+            run_git(path, &["reset", "HEAD~1"]).map(|s| ToolResponseType::Text { content: s, metadata: None })
+        });
     }
     /// Call a tool with context and return structured response
     pub async fn call_tool(&self, name: &str, args: HashMap<String, Value>, ctx: ToolContext) -> Result<ToolResponseType> {
@@ -2096,6 +2100,11 @@ impl ToolRegistry {
                 name: "git_rollback".into(),
                 description: "Git reset --hard to a target (default HEAD~1). Use with caution: discards uncommitted changes.".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"target":{"type":"string","default":"HEAD~1"}},"required":["path"]}),
+            },
+            ToolSchema {
+                name: "git_undo".into(),
+                description: "Git reset HEAD~1 (soft) — undo last commit but keep changes unstaged. Safer than rollback.".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}),
             },
         ]
     }

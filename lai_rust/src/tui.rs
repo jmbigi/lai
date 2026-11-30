@@ -1058,7 +1058,8 @@ impl TuiApp {
                 Ok(false)
             }
             KeyCode::Enter => { self.git_stage_file()?; Ok(false) }
-            KeyCode::Char('u') => { self.git_unstage_file()?; Ok(false) }
+            KeyCode::Char('u') => { self.git_undo_file()?; Ok(false) }
+            KeyCode::Char('U') => { self.git_rollback_file()?; Ok(false) }
             KeyCode::Char('c') => { self.git_commit()?; Ok(false) }
             KeyCode::PageUp => { self.git_page_up()?; Ok(false) }
             KeyCode::PageDown => { self.git_page_down()?; Ok(false) }
@@ -1127,6 +1128,28 @@ impl TuiApp {
                 .status()?;
             self.load_git_status().ok();
         }
+        Ok(())
+    }
+
+    fn git_undo_file(&mut self) -> Result<()> {
+        // git reset HEAD~1 (soft) — undo last commit but keep changes unstaged
+        use std::process::Command;
+        Command::new("git")
+            .args(["reset", "--soft", "HEAD~1"])
+            .current_dir(&self.project_root)
+            .status()?;
+        self.load_git_status().ok();
+        Ok(())
+    }
+
+    fn git_rollback_file(&mut self) -> Result<()> {
+        // git reset --hard HEAD~1 — discard last commit AND changes
+        use std::process::Command;
+        Command::new("git")
+            .args(["reset", "--hard", "HEAD~1"])
+            .current_dir(&self.project_root)
+            .status()?;
+        self.load_git_status().ok();
         Ok(())
     }
 
@@ -2014,7 +2037,7 @@ impl TuiApp {
         };
 
         let shortcuts =
-            "Ctrl+1:Archivos  Ctrl+2:Chat  Ctrl+3:Diff  Ctrl+4:Tools  Ctrl+5:Git  Ctrl+6:Plan  Ctrl+7:Sesiones  Tab:Plan/Act  Ctrl+H:Ayuda  Ctrl+C:Salir";
+            "Ctrl+1:Archivos  Ctrl+2:Chat  Ctrl+3:Diff  Ctrl+4:Tools  Ctrl+5:Git  Ctrl+6:Plan  Ctrl+7:Sesiones  Tab:Plan/Act  Ctrl+H:Ayuda  Ctrl+C:Salir  Git:u/U/R";
 
         let status = Paragraph::new(format!(" lai | Panel: {}{mode_indicator} | {}", panel_name, shortcuts))
             .style(Style::default().fg(Color::White).bg(Color::Blue))
@@ -2099,6 +2122,8 @@ impl TuiApp {
             Line::from("  s         Cambiar vista (Unstaged/Staged/Both)"),
             Line::from("  Enter     Stage archivo"),
             Line::from("  u         Unstage archivo"),
+            Line::from("  U         Undo último commit (soft reset HEAD~1)"),
+            Line::from("  R         Rollback último commit (hard reset HEAD~1)"),
             Line::from("  c         Commit"),
             Line::from(""),
             Line::from(vec![Span::styled(
