@@ -1242,6 +1242,38 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             total: max_iterations,
         });
 
+        // Iteration 1: Bug specification refinement (hypothesis from external review)
+        // Before editing, ask the model to refine/clarify the bug specification
+        if iteration == 1 {
+            println!("🔍 Refining bug specification before editing...");
+            emit(crate::tools::AgentEvent::BudgetWarning {
+                remaining_turns: max_iterations,
+            });
+            messages.push(crate::llm::Message {
+                role: "user".into(),
+                content: format!(
+                    "Before you start editing, analyze and refine the bug specification:\n\n\
+                     1. What is the EXACT bug? (symptom, expected vs actual behavior)\n\
+                     2. What file(s) likely contain the bug? (based on your reading)\n\
+                     3. What is the ROOT CAUSE hypothesis? (not just symptom)\n\
+                     4. What would a MINIMAL fix look like?\n\
+                     5. What test would verify the fix?\n\n\
+                     Respond with your analysis in this format:\n\
+                     BUG: <one line summary>\n\
+                     FILES: <likely files>\n\
+                     ROOT_CAUSE: <hypothesis>\n\
+                     FIX_APPROACH: <minimal change description>\n\
+                     VERIFICATION: <test to run>\n\n\
+                     Then proceed to read the relevant files and implement the fix.\n\n\
+                     TASK:\n{}",
+                    task
+                ),
+                tool_calls: None,
+                tool_call_id: None,
+                name: None,
+            });
+        }
+
         if !final_escalation_sent && edits_made == 0 && iteration > final_escalation_at {
             final_escalation_sent = true;
             let remaining = max_iterations.saturating_sub(iteration) + 1;
