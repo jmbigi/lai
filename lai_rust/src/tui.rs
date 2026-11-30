@@ -1060,6 +1060,7 @@ impl TuiApp {
             KeyCode::Enter => { self.git_stage_file()?; Ok(false) }
             KeyCode::Char('u') => { self.git_undo_file()?; Ok(false) }
             KeyCode::Char('U') => { self.git_rollback_file()?; Ok(false) }
+            KeyCode::Char('x') => { self.git_unstage_file()?; Ok(false) }
             KeyCode::Char('c') => { self.git_commit()?; Ok(false) }
             KeyCode::PageUp => { self.git_page_up()?; Ok(false) }
             KeyCode::PageDown => { self.git_page_down()?; Ok(false) }
@@ -2121,8 +2122,8 @@ impl TuiApp {
             Line::from("  ↑/↓       Navegar archivos"),
             Line::from("  s         Cambiar vista (Unstaged/Staged/Both)"),
             Line::from("  Enter     Stage archivo"),
-            Line::from("  u         Unstage archivo"),
-            Line::from("  U         Undo último commit (soft reset HEAD~1)"),
+            Line::from("  x         Unstage archivo"),
+            Line::from("  u         Undo último commit (soft reset HEAD~1)"),
             Line::from("  R         Rollback último commit (hard reset HEAD~1)"),
             Line::from("  c         Commit"),
             Line::from(""),

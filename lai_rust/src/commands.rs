@@ -1515,10 +1515,13 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-            let mut arguments = call["arguments"]
+            let mut arguments: HashMap<String, Value> = call["arguments"]
                 .as_object()
                 .map(|obj| obj.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
                 .unwrap_or_default();
+
+            // Extract file path for auto-commit staging BEFORE arguments is moved
+            let file_path: String = arguments.get("path").and_then(|v| v.as_str()).unwrap_or(".").to_string();
 
             arguments = normalize_tool_arguments(name_str, arguments);
 
@@ -1627,6 +1630,24 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
                     println!("  ✓ Done");
                     if matches!(name_str, "write_file" | "apply_patch" | "edit" | "replace_lines") {
                         edits_made += 1;
+                        
+                        // Auto-commit after successful edits: stage the file and commit
+                        // Use file_path extracted before arguments was moved
+                        
+                        // Stage the file
+                        if let Some(add_func) = tools.tools.get("git_add") {
+                            let add_args = serde_json::json!({
+                                "path": ".",
+                                "files": file_path
+                            });
+                            let add_args_map: HashMap<String, Value> = serde_json::from_value(add_args).unwrap_or_default();
+                            let add_ctx = crate::tools::ToolContext::new()
+                                .with_session(session_id.clone())
+                                .with_task(task_id.clone())
+                                .with_working_dir(cwd.to_string_lossy().to_string())
+                                .with_iteration(iteration);
+                            let _ = add_func(add_args_map, add_ctx).await;
+                        }
                         
                         // Auto-commit after successful edits
                         let commit_args: HashMap<String, Value> = serde_json::from_value(serde_json::json!({
