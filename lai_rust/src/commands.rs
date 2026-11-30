@@ -1,14 +1,20 @@
 //! commands.rs - CLI command implementations with quality cycles
 
 use crate::context::{format_context_for_llm, ContextAnalyzer};
-use crate::llm::{LlmClient, Message};
+use crate::context_budget::{budget_chars_from_window, condense, CondenseStats};
+use crate::llm::{LlmClient, Message, ToolSchema as LlmToolSchema, ToolChoice};
 use crate::services::Services;
-use crate::tools::ToolRegistry;
+use crate::tools::{ToolRegistry, ToolContext, ToolResponseType, ModelCost, AgentEvent};
+use crate::tui::persist_session;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Instant;
+use tokio::sync::mpsc;
+use uuid::Uuid;
 
 /// Helper macro for creating HashMaps with serde_json::Value
 macro_rules! hashmap {
@@ -223,6 +229,12 @@ pub async fn cmd_chat(prompt: &[String], model: &str, base_url: &str, allow_remo
                         }
 
                         // Execute tool calls
+                        let tool_ctx = crate::tools::ToolContext::new()
+                            .with_session(session_id.clone())
+                            .with_task(task_id.clone())
+                            .with_working_dir(cwd.to_string_lossy().to_string())
+                            .with_iteration(iteration);
+
                         for call in tool_calls {
                             let name = call.function.name;
                             let arguments: HashMap<String, serde_json::Value> =
@@ -230,18 +242,31 @@ pub async fn cmd_chat(prompt: &[String], model: &str, base_url: &str, allow_remo
 
                             // Execute tool
                             let tool_result = if let Some(func) = tools.tools.get(&name) {
-                                match func(arguments).await {
+                                match func(arguments, tool_ctx.clone()).await {
                                     Ok(r) => r,
-                                    Err(e) => format!("Error executing {}: {}", name, e),
+                                    Err(e) => crate::tools::ToolResponseType::Error {
+                                        content: format!("Error executing {}: {}", name, e),
+                                        metadata: None,
+                                        code: Some("EXECUTION_ERROR".into()),
+                                    },
                                 }
                             } else {
-                                format!("Unknown tool: {}", name)
+                                crate::tools::ToolResponseType::Error {
+                                    content: format!("Unknown tool: {}", name),
+                                    metadata: None,
+                                    code: Some("TOOL_NOT_FOUND".into()),
+                                }
                             };
 
                             // Add tool result to messages
+                            let result_str = match &tool_result {
+                                crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
+                                crate::tools::ToolResponseType::Error { content, .. } => content.clone(),
+                                crate::tools::ToolResponseType::Image { content, .. } => content.clone(),
+                            };
                             messages.push(Message {
                                 role: "tool".into(),
-                                content: tool_result,
+                                content: result_str,
                                 tool_call_id: Some(call.id),
                                 name: Some(name),
                                 tool_calls: None,
@@ -393,6 +418,12 @@ pub async fn cmd_chat(prompt: &[String], model: &str, base_url: &str, allow_remo
                         }
 
                         // Execute tool calls
+                        let tool_ctx = crate::tools::ToolContext::new()
+                            .with_session(session_id.clone())
+                            .with_task(task_id.clone())
+                            .with_working_dir(cwd.to_string_lossy().to_string())
+                            .with_iteration(iteration);
+
                         for call in tool_calls {
                             let name = call.function.name;
                             let arguments: HashMap<String, serde_json::Value> =
@@ -400,18 +431,31 @@ pub async fn cmd_chat(prompt: &[String], model: &str, base_url: &str, allow_remo
 
                             // Execute tool
                             let tool_result = if let Some(func) = tools.tools.get(&name) {
-                                match func(arguments).await {
+                                match func(arguments, tool_ctx.clone()).await {
                                     Ok(r) => r,
-                                    Err(e) => format!("Error executing {}: {}", name, e),
+                                    Err(e) => crate::tools::ToolResponseType::Error {
+                                        content: format!("Error executing {}: {}", name, e),
+                                        metadata: None,
+                                        code: Some("EXECUTION_ERROR".into()),
+                                    },
                                 }
                             } else {
-                                format!("Unknown tool: {}", name)
+                                crate::tools::ToolResponseType::Error {
+                                    content: format!("Unknown tool: {}", name),
+                                    metadata: None,
+                                    code: Some("TOOL_NOT_FOUND".into()),
+                                }
                             };
 
                             // Add tool result to messages
+                            let result_str = match &tool_result {
+                                crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
+                                crate::tools::ToolResponseType::Error { content, .. } => content.clone(),
+                                crate::tools::ToolResponseType::Image { content, .. } => content.clone(),
+                            };
                             messages.push(Message {
                                 role: "tool".into(),
-                                content: tool_result,
+                                content: result_str,
                                 tool_call_id: Some(call.id),
                                 name: Some(name),
                                 tool_calls: None,
@@ -447,6 +491,10 @@ pub async fn cmd_code(
         LlmClient::new(base_url.to_string(), model.to_string()).with_allow_remote(allow_remote);
     let tools = ToolRegistry::new();
     let max_iterations: i32 = 3;
+
+    let session_id = uuid::Uuid::new_v4().to_string();
+    let task_id = uuid::Uuid::new_v4().to_string();
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
 
     let file_path = Path::new(filename);
     let file_exists = file_path.exists();
@@ -596,12 +644,24 @@ pub async fn cmd_code(
                 "path": filename,
                 "content": new_content
             });
+            let tool_ctx = crate::tools::ToolContext::new()
+                .with_session(session_id.clone())
+                .with_task(task_id.clone())
+                .with_working_dir(cwd.to_string_lossy().to_string())
+                .with_iteration(iteration);
+
+            // Write the updated file
             if let Some(func) = tools.tools.get("write_file") {
                 let args_map: HashMap<String, Value> =
                     serde_json::from_value(args).unwrap_or_default();
-                match func(args_map).await {
+                match func(args_map, tool_ctx.clone()).await {
                     Ok(result) => {
-                        println!("{}", result);
+                        let result_str = match &result {
+                            crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
+                            crate::tools::ToolResponseType::Error { content, .. } => content.clone(),
+                            crate::tools::ToolResponseType::Image { content, .. } => content.clone(),
+                        };
+                        println!("{}", result_str);
                     }
                     Err(e) => {
                         eprintln!("Error writing file: {}", e);
@@ -619,9 +679,14 @@ pub async fn cmd_code(
             if let Some(func) = tools.tools.get("write_file") {
                 let args_map: HashMap<String, Value> =
                     serde_json::from_value(args).unwrap_or_default();
-                match func(args_map).await {
+                match func(args_map, tool_ctx).await {
                     Ok(result) => {
-                        println!("{}", result);
+                        let result_str = match &result {
+                            crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
+                            crate::tools::ToolResponseType::Error { content, .. } => content.clone(),
+                            crate::tools::ToolResponseType::Image { content, .. } => content.clone(),
+                        };
+                        println!("{}", result_str);
                     }
                     Err(e) => {
                         eprintln!("Error writing file: {}", e);
@@ -853,6 +918,12 @@ pub struct AutoOptions<'a> {
     pub allow_remote: bool,
     pub profile: &'a str,
     pub verify: bool,
+    /// Enable streaming mode (real-time events for TUI)
+    pub streaming: bool,
+    /// Session ID for persistence/resume
+    pub session_id: Option<String>,
+    /// Event sender for real-time updates (TUI, logging, etc.)
+    pub event_tx: Option<tokio::sync::mpsc::UnboundedSender<crate::tools::AgentEvent>>,
 }
 
 pub async fn cmd_auto(opts: AutoOptions<'_>) {
@@ -865,6 +936,9 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         allow_remote,
         profile,
         verify,
+        streaming,
+        session_id,
+        event_tx,
     } = opts;
     println!("🤖 Auto mode: {}", task);
     println!("   Max iterations: {}", max_iterations);
@@ -885,6 +959,30 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         }
     };
     println!("   Tool profile: {:?}", tool_profile);
+
+    let session_id = session_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let task_id = uuid::Uuid::new_v4().to_string();
+
+    // Emit event helper for TUI/logging
+    let emit = |event: crate::tools::AgentEvent| {
+        if let Some(tx) = &event_tx {
+            let _ = tx.send(event);
+        }
+    };
+
+    emit(crate::tools::AgentEvent::IterationStart {
+        iteration: 0,
+        total: max_iterations,
+    });
+
+    println!("🤖 Auto mode: {}", task);
+    println!("   Max iterations: {}", max_iterations);
+    println!("   Session: {}", &session_id[..8]);
+    if let Some(out) = output {
+        println!("   Output dir: {}", out);
+    }
+    println!("   Model: {}", model);
+    println!("   Base URL: {}", base_url);
 
     // Load project context
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
@@ -1108,7 +1206,10 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     // Consumo acumulado del modelo (Regla 11: medir, no suponer).
     let mut prompt_tokens: u64 = 0;
     let mut completion_tokens: u64 = 0;
+    let mut cache_read_tokens: u64 = 0;
+    let mut cache_creation_tokens: u64 = 0;
     let mut cache_hits: u64 = 0;
+    let mut cost = crate::tools::ModelCost::default();
     let mut escalation_sent = false;
     let escalation_at = (max_iterations / 2).max(1);
     // Segunda escalada, más dura: al 75 % del presupuesto sin ninguna edición.
@@ -1118,6 +1219,18 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     let final_escalation_at = (max_iterations * 3 / 4).max(escalation_at + 1);
 
     'agent: for iteration in 1..=max_iterations {
+        // Update tool context for this iteration
+        let tool_ctx = crate::tools::ToolContext::new()
+            .with_session(session_id.clone())
+            .with_task(task_id.clone())
+            .with_working_dir(cwd.to_string_lossy().to_string())
+            .with_iteration(iteration);
+
+        emit(crate::tools::AgentEvent::IterationStart {
+            iteration,
+            total: max_iterations,
+        });
+
         if !final_escalation_sent && edits_made == 0 && iteration > final_escalation_at {
             final_escalation_sent = true;
             let remaining = max_iterations.saturating_sub(iteration) + 1;
@@ -1126,6 +1239,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 iteration - 1,
                 remaining
             );
+            emit(crate::tools::AgentEvent::BudgetWarning {
+                remaining_turns: remaining,
+            });
             messages.push(crate::llm::Message {
                 role: "user".into(),
                 content: format!(
@@ -1153,6 +1269,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 "⏳ Sin cambios tras {} iteraciones: pidiendo al modelo que aplique el arreglo",
                 iteration - 1
             );
+            emit(crate::tools::AgentEvent::BudgetWarning {
+                remaining_turns: remaining,
+            });
             messages.push(crate::llm::Message {
                 role: "user".into(),
                 content: format!(
@@ -1183,296 +1302,472 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 "  🧹 Contexto condensado: {} → {} caracteres ({} salidas elididas, ventana {} tokens)",
                 condensed.chars_before, condensed.chars_after, condensed.elided, context_window
             );
+            emit(crate::tools::AgentEvent::ContextCondensed {
+                before: condensed.chars_before,
+                after: condensed.chars_after,
+                elided: condensed.elided,
+            });
         }
 
-        // Prefer native function calling; models without tool support answer in
-        // plain text and we fall back to the JSON-block protocol below.
-        let result = llm
-            .chat_with_native_tools(
-                messages.clone(),
-                Some(native_tool_schemas.clone()),
-                Some(crate::llm::ToolChoice::Auto),
-            )
-            .await;
+        // STREAMING MODE: Use chat_with_native_tools_stream for real-time events
+        let mut thinking_buffer = String::new();
+        let mut content_buffer = String::new();
+        let mut tool_calls_received: Vec<crate::llm::ToolCall> = Vec::new();
+        let mut stream_finish_reason: Option<String> = None;
+        let mut stream_usage: serde_json::Value = serde_json::Value::Null;
+        let mut stream_timings: Option<serde_json::Value> = None;
 
-        match result {
-            Ok(outcome) => {
-                let truncated = outcome.truncated();
-                if let Some(prompt) = outcome.usage.get("prompt_tokens").and_then(|v| v.as_u64()) {
-                    prompt_tokens += prompt;
-                }
-                if let Some(done) = outcome
-                    .usage
-                    .get("completion_tokens")
-                    .and_then(|v| v.as_u64())
-                {
-                    completion_tokens += done;
-                }
-                if let Some(cached) = outcome
-                    .timings
-                    .as_ref()
-                    .and_then(|t| t.get("cache_n"))
-                    .and_then(|v| v.as_u64())
-                {
-                    cache_hits += cached;
-                }
-                let msg = outcome.message;
-                // Una respuesta truncada por `max_tokens` puede contener una
-                // tool call a medias; ejecutarla aplicaría un parche corrupto.
-                if truncated {
-                    eprintln!(
-                        "  ⚠ La respuesta se truncó al agotar max_tokens; no se ejecutan \
-                         sus tool calls. Se pide al modelo una acción más corta."
-                    );
-                    messages.push(crate::llm::Message {
-                        role: "user".into(),
-                        content: "Your previous response was cut off by the output limit. \
-                                  Reply with ONE short tool call (or a short final answer), \
-                                  without long explanations."
-                            .into(),
-                        tool_calls: None,
-                        tool_call_id: None,
-                        name: None,
-                    });
-                    continue;
-                }
-                let content = strip_think_tags(&msg.content);
-                if !content.is_empty() {
-                    println!("{}", content);
-                }
-                messages.push(msg.clone());
+        if streaming {
+            let stream_result = llm
+                .chat_with_native_tools_stream(
+                    messages.clone(),
+                    Some(native_tool_schemas.clone()),
+                    Some(crate::llm::ToolChoice::Auto),
+                )
+                .await;
 
-                // Native tool calls take precedence; fall back to JSON code
-                // blocks and then to XML-style calls (some local models switch
-                // format mid-run).
-                let mut tool_calls = parse_native_tool_calls(&msg.tool_calls);
-                if tool_calls.is_empty() {
-                    tool_calls = parse_simulated_tool_calls(&msg.content);
+            match stream_result {
+                Ok(mut resp) => {
+                    use futures_util::StreamExt;
+                    while let Some(chunk_result) = resp.chunk().await.transpose() {
+                        match chunk_result {
+                            Ok(chunk) => {
+                                if let Some(choice) = chunk.choices.first() {
+                                    if let Some(reasoning) = &choice.delta.reasoning_content {
+                                        if !reasoning.is_empty() {
+                                            thinking_buffer.push_str(reasoning);
+                                            emit(crate::tools::AgentEvent::ThinkingDelta {
+                                                content: reasoning.clone(),
+                                            });
+                                        }
+                                    }
+                                    if let Some(content) = &choice.delta.content {
+                                        if !content.is_empty() {
+                                            content_buffer.push_str(content);
+                                            emit(crate::tools::AgentEvent::ContentDelta {
+                                                content: content.clone(),
+                                            });
+                                        }
+                                    }
+                                    if let Some(tool_calls) = &choice.delta.tool_calls {
+                                        for tc in tool_calls {
+                                            if (tc.index as usize) < tool_calls_received.len() {
+                                                let existing = &mut tool_calls_received[tc.index as usize];
+                                                if let Some(name) = &tc.function.name {
+                                                    existing.function.name = name.clone();
+                                                }
+                                                existing.function.arguments.push_str(&tc.function.arguments);
+                                            } else {
+                                                tool_calls_received.push(tc.clone());
+                                            }
+                                            emit(crate::tools::AgentEvent::ToolCallStart {
+                                                name: tc.function.name.clone().unwrap_or_default(),
+                                                id: tc.id.clone().unwrap_or_default(),
+                                                arguments: serde_json::json!({}),
+                                            });
+                                        }
+                                    }
+                                    if let Some(finish_reason) = &choice.finish_reason {
+                                        stream_finish_reason = Some(finish_reason.clone());
+                                    }
+                                }
+                                if chunk.usage.is_object() {
+                                    stream_usage = chunk.usage.clone();
+                                }
+                            }
+                            Err(e) => {
+                                eprintln!("Stream error: {}", e);
+                                break;
+                            }
+                        }
+                    }
                 }
-                if tool_calls.is_empty() {
-                    tool_calls = parse_xml_tool_calls(&msg.content);
+                Err(e) => {
+                    eprintln!("Streaming failed, falling back: {}", e);
                 }
+            }
 
-                if tool_calls.is_empty() {
-                    // Si el modelo ya trabajó y ahora responde en prosa, lo más
-                    // probable es que sea su respuesta final: no se le empuja a
-                    // repetir trabajo. Solo se insiste cuando aún no ha usado
-                    // ninguna herramienta (el caso de "describir en vez de actuar").
-                    let has_worked = edits_made > 0;
-                    if !has_worked && nudges < MAX_NUDGES && iteration < max_iterations {
-                        nudges += 1;
-                        println!(
-                            "↻ No tool call emitted; asking the model to act ({}/{})",
-                            nudges, MAX_NUDGES
+            // If streaming failed or was disabled, use non-streaming
+            if stream_finish_reason.is_none() && tool_calls_received.is_empty() && content_buffer.is_empty() {
+                let result = llm
+                    .chat_with_native_tools(
+                        messages.clone(),
+                        Some(native_tool_schemas.clone()),
+                        Some(crate::llm::ToolChoice::Auto),
+                    )
+                    .await;
+
+                match result {
+                    Ok(outcome) => {
+                        stream_finish_reason = outcome.finish_reason;
+                        stream_usage = outcome.usage;
+                        stream_timings = outcome.timings;
+                        content_buffer = outcome.message.content;
+                        tool_calls_received = outcome.message.tool_calls.unwrap_or_default();
+                    }
+                    Err(e) => {
+                        eprintln!("Error: {}", e);
+                        break;
+                    }
+                }
+            }
+        } else {
+            // Non-streaming path (original behavior)
+            let result = llm
+                .chat_with_native_tools(
+                    messages.clone(),
+                    Some(native_tool_schemas.clone()),
+                    Some(crate::llm::ToolChoice::Auto),
+                )
+                .await;
+
+            match result {
+                Ok(outcome) => {
+                    let truncated = outcome.truncated();
+                    if let Some(prompt) = outcome.usage.get("prompt_tokens").and_then(|v| v.as_u64()) {
+                        prompt_tokens += prompt;
+                    }
+                    if let Some(done) = outcome
+                        .usage
+                        .get("completion_tokens")
+                        .and_then(|v| v.as_u64())
+                    {
+                        completion_tokens += done;
+                    }
+                    if let Some(cached) = outcome
+                        .timings
+                        .as_ref()
+                        .and_then(|t| t.get("cache_n"))
+                        .and_then(|v| v.as_u64())
+                    {
+                        cache_read_tokens += cached;
+                    }
+                    if let Some(cached_creation) = outcome
+                        .timings
+                        .as_ref()
+                        .and_then(|t| t.get("prompt_n"))
+                        .and_then(|v| v.as_u64())
+                    {
+                        if cache_read_tokens > 0 && cached_creation > cache_read_tokens {
+                            cache_creation_tokens += cached_creation - cache_read_tokens;
+                        }
+                    }
+
+                    stream_finish_reason = outcome.finish_reason;
+                    stream_usage = outcome.usage;
+                    stream_timings = outcome.timings;
+                    content_buffer = outcome.message.content;
+                    tool_calls_received = outcome.message.tool_calls.unwrap_or_default();
+
+                    if truncated {
+                        eprintln!(
+                            "  ⚠ La respuesta se truncó al agotar max_tokens; no se ejecutan \
+                             sus tool calls. Se pide al modelo una acción más corta."
                         );
-                        // Restate the task: with small context windows the
-                        // original request is the first thing to be evicted.
-                        let remaining = max_iterations.saturating_sub(iteration);
                         messages.push(crate::llm::Message {
                             role: "user".into(),
-                            content: format!(
-                                "You stopped without editing any file, but the task is not done yet.\n\
-Iterations left: {remaining}.\n\n\
-TASK:\n{task}\n\n\
-Call a tool now. If you already know the fix, call `edit` with the exact old_string and the \
-new_string, or `apply_patch`. Do not reply with analysis or questions — act."
-                            ),
+                            content: "Your previous response was cut off by the output limit. \
+                                      Reply with ONE short tool call (or a short final answer), \
+                                      without long explanations."
+                                .into(),
                             tool_calls: None,
                             tool_call_id: None,
                             name: None,
                         });
                         continue;
                     }
-                    println!("✅ Task completed (no tool calls requested)");
+                }
+                Err(e) => {
+                    eprintln!("Error: {}", e);
                     break;
                 }
-
-                println!("🔧 Executing {} tool call(s)...", tool_calls.len());
-
-                for call in tool_calls {
-                    let name = &call["tool"];
-                    let name_str = name.as_str().unwrap_or("");
-                    // Native tool calls carry an id that must be echoed back.
-                    let call_id = call
-                        .get("id")
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string());
-                    let mut arguments = call["arguments"]
-                        .as_object()
-                        .map(|obj| obj.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
-                        .unwrap_or_default();
-
-                    // Fix common model mistakes
-                    arguments = normalize_tool_arguments(name_str, arguments);
-
-                    // Check for normalization errors (e.g., shell command passed to run_python)
-                    if let Some(error) = arguments.get("_error") {
-                        let error_msg = error.as_str().unwrap_or("Unknown error");
-                        println!("  ✗ Validation Error: {}", error_msg);
-                        let tool_result = error_msg.to_string();
-
-                        messages.push(crate::llm::Message {
-                            role: "tool".into(),
-                            content: tool_result,
-                            tool_call_id: call_id.clone(),
-                            name: Some(name_str.to_string()),
-                            tool_calls: None,
-                        });
-                        continue;
-                    }
-
-                    println!(
-                        "  → {} ({})",
-                        name_str,
-                        serde_json::to_string(&arguments).unwrap_or_default()
-                    );
-
-                    // La misma llamada, con los mismos argumentos, ya falló
-                    // varias veces: no la ejecutamos otra vez, se le dice al
-                    // modelo que cambie de estrategia.
-                    // La firma debe ser canónica: el mismo objeto JSON con las
-                    // claves en otro orden es la MISMA llamada. Antes no lo era
-                    // y por eso el mismo `edit` repetido 5 veces no se detectaba
-                    // (observado en astropy-14096 el 2026-11-29).
-                    let signature = format!(
-                        "{}:{}",
-                        name_str,
-                        canonical_json(&serde_json::Value::Object(
-                            arguments
-                                .iter()
-                                .map(|(k, v)| (k.clone(), v.clone()))
-                                .collect()
-                        ))
-                    );
-                    let seen = repeated_calls.entry(signature).or_insert(0);
-                    *seen += 1;
-                    if *seen > MAX_IDENTICAL_CALLS {
-                        let warning = format!(
-                            "You have already called {} with these exact arguments {} times \
-                             without making progress. Do NOT repeat it. Read the file again \
-                             with read_file (using start_line/end_line) to see its real content, \
-                             then change your approach or explain why you are blocked.",
-                            name_str, *seen
-                        );
-                        println!("  ⚠ repeated call #{}, skipping execution", *seen);
-                        // Tras varias repeticiones el modelo no está leyendo la
-                        // advertencia: seguir girando solo quema tiempo. Medido
-                        // el 2026-11-27 en pytest-10081: 9 repeticiones del
-                        // mismo read_file y parche vacío al final.
-                        if *seen > MAX_IDENTICAL_CALLS + 3 {
-                            println!(
-                                "⛔ El modelo repite la misma llamada sin avanzar: se detiene el bucle."
-                            );
-                            break 'agent;
-                        }
-                        messages.push(crate::llm::Message {
-                            role: "tool".into(),
-                            content: warning,
-                            tool_call_id: call_id.clone(),
-                            name: Some(name_str.to_string()),
-                            tool_calls: None,
-                        });
-                        continue;
-                    }
-
-                    // Las escrituras pasan por el PolicyEngine (frontera del
-                    // workspace, .git, credenciales y fuentes de lai). Los
-                    // comandos solo pasan si LAI_COMMAND_ALLOWLIST=1: la
-                    // allowlist por defecto es más restrictiva que lo que
-                    // necesita un agente de código y bloquearía `cd`, `sed`,
-                    // `make`, etc.
-                    let check_commands = crate::policy::command_allowlist_from_env();
-                    let result = if matches!(
-                        name_str,
-                        "write_file"
-                            | "apply_patch"
-                            | "edit"
-                            | "git_add"
-                            | "git_commit"
-                            | "git_rollback"
-                    ) || (check_commands
-                        && matches!(name_str, "run_command" | "bash" | "run_python"))
-                    {
-                        tools.call_tool(name_str, arguments).await
-                    } else if let Some(func) = tools.tools.get(name_str) {
-                        func(arguments).await
-                    } else {
-                        Err(anyhow::anyhow!("Unknown tool: {}", name_str))
-                    };
-
-                    let tool_result = match result {
-                        Ok(r) => {
-                            println!("  ✓ Done");
-                            if matches!(name_str, "write_file" | "apply_patch" | "edit") {
-                                edits_made += 1;
-                            }
-                            r
-                        }
-                        Err(e) => {
-                            println!("  ✗ Error: {}", e);
-                            format!("Error executing {}: {}", name_str, e)
-                        }
-                    };
-
-                    // Bound the tool output: reading a large file can otherwise
-                    // blow the model's context window and evict the task itself.
-                    let tool_result = truncate_tool_output(name_str, &tool_result);
-
-                    messages.push(crate::llm::Message {
-                        role: "tool".into(),
-                        content: tool_result.clone(),
-                        tool_call_id: call_id,
-                        name: Some(name_str.to_string()),
-                        tool_calls: None,
-                    });
-
-                    // Sentinel de entrega (técnica de mini-SWE-agent): en el
-                    // perfil bash el modelo no puede "terminar" sin llamar a
-                    // una herramienta. Si emite este comando, la tarea se da
-                    // por entregada y el bucle se detiene.
-                    if matches!(name_str, "bash" | "run_command")
-                        && tool_result.contains(SUBMIT_SENTINEL)
-                    {
-                        println!("✅ Tarea entregada por el agente (submit).");
-                        break 'agent;
-                    }
-                }
-            }
-            Err(e) => {
-                eprintln!("Error: {}", e);
-                break;
             }
         }
+
+        // Process usage and cost tracking
+        if let Some(prompt) = stream_usage.get("prompt_tokens").and_then(|v| v.as_u64()) {
+            prompt_tokens += prompt;
+        }
+        if let Some(done) = stream_usage.get("completion_tokens").and_then(|v| v.as_u64()) {
+            completion_tokens += done;
+        }
+        if let Some(cached) = stream_usage.get("cache_creation_tokens").and_then(|v| v.as_u64()) {
+            cache_creation_tokens += cached;
+        }
+        if let Some(cached_read) = stream_usage.get("cache_read_tokens").and_then(|v| v.as_u64()) {
+            cache_read_tokens += cached_read;
+        }
+
+        cost = crate::tools::ModelCost {
+            input_tokens: prompt_tokens,
+            output_tokens: completion_tokens,
+            cache_creation_tokens,
+            cache_read_tokens,
+            total_cost_usd: (prompt_tokens as f64 * 0.15 + completion_tokens as f64 * 0.60) / 1_000_000.0,
+        };
+        emit(crate::tools::AgentEvent::CostUpdate { cost: cost.clone() });
+
+        let msg = crate::llm::Message {
+            role: "assistant".into(),
+            content: content_buffer.clone(),
+            tool_calls: if tool_calls_received.is_empty() { None } else { Some(tool_calls_received.clone()) },
+            tool_call_id: None,
+            name: None,
+        };
+
+        let content = strip_think_tags(&msg.content);
+        if !content.is_empty() {
+            println!("{}", content);
+        }
+        messages.push(msg.clone());
+
+        // Parse tool calls (native first, then fallbacks)
+        let mut tool_calls = parse_native_tool_calls(&msg.tool_calls);
+        if tool_calls.is_empty() {
+            tool_calls = parse_simulated_tool_calls(&msg.content);
+        }
+        if tool_calls.is_empty() {
+            tool_calls = parse_xml_tool_calls(&msg.content);
+        }
+
+        if tool_calls.is_empty() {
+            let has_worked = edits_made > 0;
+            if !has_worked && nudges < MAX_NUDGES && iteration < max_iterations {
+                nudges += 1;
+                println!(
+                    "↻ No tool call emitted; asking the model to act ({}/{})",
+                    nudges, MAX_NUDGES
+                );
+                let remaining = max_iterations.saturating_sub(iteration);
+                messages.push(crate::llm::Message {
+                    role: "user".into(),
+                    content: format!(
+                        "You stopped without editing any file, but the task is not done yet.\n\
+Iterations left: {remaining}.\n\n\
+TASK:\n{task}\n\n\
+Call a tool now. If you already know the fix, call `edit` with the exact old_string and the \
+new_string, or `apply_patch`. Do not reply with analysis or questions — act."
+                    ),
+                    tool_calls: None,
+                    tool_call_id: None,
+                    name: None,
+                });
+                continue;
+            }
+            println!("✅ Task completed (no tool calls requested)");
+            emit(crate::tools::AgentEvent::TaskComplete {
+                success: true,
+                summary: "Task completed without tool calls".into(),
+            });
+            break;
+        }
+
+        println!("🔧 Executing {} tool call(s)...", tool_calls.len());
+
+        for call in tool_calls {
+            let name = &call["tool"];
+            let name_str = name.as_str().unwrap_or("");
+            let call_id = call
+                .get("id")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+            let mut arguments = call["arguments"]
+                .as_object()
+                .map(|obj| obj.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+                .unwrap_or_default();
+
+            arguments = normalize_tool_arguments(name_str, arguments);
+
+            if let Some(error) = arguments.get("_error") {
+                let error_msg = error.as_str().unwrap_or("Unknown error");
+                println!("  ✗ Validation Error: {}", error_msg);
+                let tool_result = crate::tools::ToolResponseType::Error {
+                    content: error_msg.to_string(),
+                    metadata: None,
+                    code: Some("VALIDATION_ERROR".into()),
+                };
+                emit(crate::tools::AgentEvent::ToolCallError {
+                    name: name_str.to_string(),
+                    id: call_id.clone(),
+                    error: error_msg.to_string(),
+                });
+
+                messages.push(crate::llm::Message {
+                    role: "tool".into(),
+                    content: error_msg.to_string(),
+                    tool_call_id: Some(call_id.clone()),
+                    name: Some(name_str.to_string()),
+                    tool_calls: None,
+                });
+                continue;
+            }
+
+            println!(
+                "  → {} ({})",
+                name_str,
+                serde_json::to_string(&arguments).unwrap_or_default()
+            );
+            emit(crate::tools::AgentEvent::ToolCallStart {
+                name: name_str.to_string(),
+                id: call_id.clone(),
+                arguments: serde_json::to_value(&arguments).unwrap_or(serde_json::json!({})),
+            });
+
+            let signature = format!(
+                "{}:{}",
+                name_str,
+                canonical_json(&serde_json::Value::Object(
+                    arguments
+                        .iter()
+                        .map(|(k, v)| (k.clone(), v.clone()))
+                        .collect()
+                ))
+            );
+            let seen = repeated_calls.entry(signature).or_insert(0);
+            *seen += 1;
+            if *seen > MAX_IDENTICAL_CALLS {
+                let warning = format!(
+                    "You have already called {} with these exact arguments {} times \
+                     without making progress. Do NOT repeat it. Read the file again \
+                     with read_file (using start_line/end_line) to see its real content, \
+                     then change your approach or explain why you are blocked.",
+                    name_str, *seen
+                );
+                println!("  ⚠ repeated call #{}, skipping execution", *seen);
+                emit(crate::tools::AgentEvent::ToolCallError {
+                    name: name_str.to_string(),
+                    id: call_id.clone(),
+                    error: warning.clone(),
+                });
+                if *seen > MAX_IDENTICAL_CALLS + 3 {
+                    println!(
+                        "⛔ El modelo repite la misma llamada sin avanzar: se detiene el bucle."
+                    );
+                    break 'agent;
+                }
+                messages.push(crate::llm::Message {
+                    role: "tool".into(),
+                    content: warning,
+                    tool_call_id: Some(call_id.clone()),
+                    name: Some(name_str.to_string()),
+                    tool_calls: None,
+                });
+                continue;
+            }
+
+            let check_commands = crate::policy::command_allowlist_from_env();
+            let tool_result = if matches!(
+                name_str,
+                "write_file"
+                    | "apply_patch"
+                    | "edit"
+                    | "git_add"
+                    | "git_commit"
+                    | "git_rollback"
+            ) || (check_commands
+                && matches!(name_str, "run_command" | "bash" | "run_python"))
+            {
+                tools.call_tool(name_str, arguments, tool_ctx.clone()).await
+            } else if let Some(func) = tools.tools.get(name_str) {
+                func(arguments, tool_ctx.clone()).await
+            } else {
+                Ok(crate::tools::ToolResponseType::Error {
+                    content: format!("Unknown tool: {}", name_str),
+                    metadata: None,
+                    code: Some("TOOL_NOT_FOUND".into()),
+                })
+            };
+
+            let tool_result = match tool_result {
+                Ok(r) => {
+                    println!("  ✓ Done");
+                    if matches!(name_str, "write_file" | "apply_patch" | "edit") {
+                        edits_made += 1;
+                    }
+                    emit(crate::tools::AgentEvent::ToolCallComplete {
+                        name: name_str.to_string(),
+                        id: call_id.clone(),
+                        result: r.clone(),
+                    });
+                    r
+                }
+                Err(e) => {
+                    println!("  ✗ Error: {}", e);
+                    let err_resp = crate::tools::ToolResponseType::Error {
+                        content: format!("Error executing {}: {}", name_str, e),
+                        metadata: None,
+                        code: Some("EXECUTION_ERROR".into()),
+                    };
+                    emit(crate::tools::AgentEvent::ToolCallError {
+                        name: name_str.to_string(),
+                        id: call_id.clone(),
+                        error: e.to_string(),
+                    });
+                    err_resp
+                }
+            };
+
+            let tool_result_str = match &tool_result {
+                crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
+                crate::tools::ToolResponseType::Error { content, .. } => content.clone(),
+                crate::tools::ToolResponseType::Image { content, .. } => content.clone(),
+            };
+            let tool_result_str = truncate_tool_output(name_str, &tool_result_str);
+
+            messages.push(crate::llm::Message {
+                role: "tool".into(),
+                content: tool_result_str.clone(),
+                tool_call_id: Some(call_id.clone()),
+                name: Some(name_str.to_string()),
+                tool_calls: None,
+            });
+
+            if matches!(name_str, "bash" | "run_command")
+                && tool_result_str.contains(SUBMIT_SENTINEL)
+            {
+                println!("✅ Tarea entregada por el agente (submit).");
+                emit(crate::tools::AgentEvent::TaskComplete {
+                    success: true,
+                    summary: "Agent submitted final output".into(),
+                });
+                break 'agent;
+            }
+        }
+
+        emit(crate::tools::AgentEvent::IterationComplete {
+            iteration,
+            edits_made,
+        });
     }
 
-    // Verificación acotada opcional: `auto` no puede declarar éxito por sí
-    // mismo. Con `--verify` se ejecutan sintaxis y tests unitarios y se emite
-    // un veredicto explícito; el código de salida es 2 si no pasa.
     if verify {
         run_bounded_verification().await;
     }
 
-    // Resumen de consumo: útil para comparar corridas y para comprobar si
-    // `cache_prompt` está reutilizando el prefijo (Regla 11).
     if prompt_tokens > 0 || completion_tokens > 0 {
         println!(
             "📊 Consumo: prompt {} tokens, completion {} tokens{}",
             prompt_tokens,
             completion_tokens,
-            if cache_hits > 0 {
-                format!(", {cache_hits} reutilizados del KV cache")
+            if cache_read_tokens > 0 {
+                format!(", {cache_read_tokens} reutilizados del KV cache")
             } else {
                 String::new()
             }
         );
+        println!("   Estimated cost: ${:.6}", cost.total_cost_usd);
     }
 
-    // `--output` escribía solo un mensaje por pantalla. Ahora deja un registro
-    // legible de la sesión: qué leyó el agente, qué ejecutó y con qué resultado.
     if let Some(dir) = output {
         if let Err(e) = write_auto_transcript(Path::new(dir), task, model, &messages) {
             eprintln!("Aviso: no se pudo escribir el registro en '{}': {e}", dir);
         }
+    }
+
+    // Persist session to memory store
+    if let Err(e) = persist_session(&session_id, &task, &messages, &cost).await {
+        eprintln!("Warning: failed to persist session: {}", e);
     }
 }
 

@@ -1,6 +1,7 @@
 use crate::policy::{PolicyConfig, PolicyEngine};
 use crate::repomap::{extract_symbols, is_skipped_dir};
 use anyhow::Result;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
@@ -10,15 +11,100 @@ use std::pin::Pin;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex as SyncMutex};
 use std::time::{Duration, Instant};
+use uuid::Uuid;
 use walkdir::WalkDir;
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+
+/// Tool response types matching opencode's structured responses
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ToolResponseType {
+    Text { content: String, metadata: Option<Value> },
+    Error { content: String, metadata: Option<Value>, code: Option<String> },
+    Image { content: String, mime_type: String },
+}
+
+/// Context passed to tools for session/task tracking (like opencode's SessionIDContextKey)
+#[derive(Debug, Clone, Default)]
+pub struct ToolContext {
+    pub session_id: Option<String>,
+    pub task_id: Option<String>,
+    pub message_id: Option<String>,
+    pub working_dir: Option<String>,
+    pub iteration: Option<u32>,
+}
+
+impl ToolContext {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn with_session(mut self, session_id: String) -> Self {
+        self.session_id = Some(session_id);
+        self
+    }
+    pub fn with_task(mut self, task_id: String) -> Self {
+        self.task_id = Some(task_id);
+        self
+    }
+    pub fn with_message(mut self, message_id: String) -> Self {
+        self.message_id = Some(message_id);
+        self
+    }
+    pub fn with_working_dir(mut self, working_dir: String) -> Self {
+        self.working_dir = Some(working_dir);
+        self
+    }
+    pub fn with_iteration(mut self, iteration: u32) -> Self {
+        self.iteration = Some(iteration);
+        self
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ToolSchema {
     pub name: String,
     pub description: String,
     pub parameters: Value,
 }
-type BoxedToolFuture = Pin<Box<dyn Future<Output = Result<String>> + Send>>;
-type ToolFunc = Arc<dyn Fn(HashMap<String, Value>) -> BoxedToolFuture + Send + Sync>;
+
+type BoxedToolFuture = Pin<Box<dyn Future<Output = Result<ToolResponseType>> + Send>>;
+type ToolFunc = Arc<dyn Fn(HashMap<String, Value>, ToolContext) -> BoxedToolFuture + Send + Sync>;
+
+/// Cost tracking per model (like opencode's TrackUsage)
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ModelCost {
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub cache_creation_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub total_cost_usd: f64,
+}
+
+impl ModelCost {
+    pub fn add(&mut self, other: &ModelCost) {
+        self.input_tokens += other.input_tokens;
+        self.output_tokens += other.output_tokens;
+        self.cache_creation_tokens += other.cache_creation_tokens;
+        self.cache_read_tokens += other.cache_read_tokens;
+        self.total_cost_usd += other.total_cost_usd;
+    }
+}
+
+/// Streaming events for real-time TUI updates
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum AgentEvent {
+    IterationStart { iteration: u32, total: u32 },
+    ThinkingDelta { content: String },
+    ContentDelta { content: String },
+    ToolCallStart { name: String, id: String, arguments: Value },
+    ToolCallDelta { id: String, arguments_delta: String },
+    ToolCallComplete { name: String, id: String, result: ToolResponseType },
+    ToolCallError { name: String, id: String, error: String },
+    IterationComplete { iteration: u32, edits_made: u32 },
+    ContextCondensed { before: usize, after: usize, elided: usize },
+    BudgetWarning { remaining_turns: u32 },
+    TaskComplete { success: bool, summary: String },
+    CostUpdate { cost: ModelCost },
+}
 
 /// Directories that are never useful for code search and can be huge.
 /// (Implementación compartida con `repomap`.)
@@ -1754,33 +1840,51 @@ impl ToolRegistry {
     }
     fn register_tool<F, Fut>(&mut self, name: &str, func: F)
     where
-        F: Fn(HashMap<String, Value>) -> Fut + Send + Sync + 'static,
-        Fut: std::future::Future<Output = Result<String>> + Send + 'static,
+        F: Fn(HashMap<String, Value>, ToolContext) -> Fut + Send + Sync + 'static,
+        Fut: std::future::Future<Output = Result<ToolResponseType>> + Send + 'static,
     {
         let func = Arc::new(func);
-        let wrapped: ToolFunc = Arc::new(move |args: HashMap<String, Value>| {
+        let wrapped: ToolFunc = Arc::new(move |args: HashMap<String, Value>, ctx: ToolContext| {
             let func = Arc::clone(&func);
-            Box::pin(async move { func(args).await })
+            Box::pin(async move { func(args, ctx).await })
         });
         self.tools.insert(name.to_string(), wrapped);
     }
     fn register_core_tools(&mut self) {
-        self.register_tool("read_file", |args| async move { read_file_tool(&args) });
-        self.register_tool("write_file", |args| async move { write_file_tool(&args) });
-        self.register_tool("edit", |args| async move { edit_file_tool(&args) });
+        self.register_tool("read_file", |args, _ctx| async move { 
+            read_file_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        });
+        self.register_tool("write_file", |args, _ctx| async move { 
+            write_file_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        });
+        self.register_tool("edit", |args, _ctx| async move { 
+            edit_file_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        });
         self.register_tool(
             "replace_lines",
-            |args| async move { replace_lines_tool(&args) },
+            |args, _ctx| async move { 
+                replace_lines_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+            },
         );
-        self.register_tool("list_dir", |args| async move { list_dir_tool(&args) });
-        self.register_tool("run_command", |args| async move { run_shell_tool(&args) });
+        self.register_tool("list_dir", |args, _ctx| async move { 
+            list_dir_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        });
+        self.register_tool("run_command", |args, _ctx| async move { 
+            run_shell_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        });
         // Perfil mínimo (inspirado en mini-SWE-agent): una sola herramienta de
         // shell reduce el prompt de 13 esquemas a 1, que es lo que más pesa en
         // modelos de 8k-32k tokens.
-        self.register_tool("bash", |args| async move { run_shell_tool(&args) });
-        self.register_tool("grep", |args| async move { grep_tool(&args) });
-        self.register_tool("find_files", |args| async move { find_files_tool(&args) });
-        self.register_tool("repo_map", |args| async move {
+        self.register_tool("bash", |args, _ctx| async move { 
+            run_shell_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        });
+        self.register_tool("grep", |args, _ctx| async move { 
+            grep_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        });
+        self.register_tool("find_files", |args, _ctx| async move { 
+            find_files_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        });
+        self.register_tool("repo_map", |args, _ctx| async move {
             let path = args.get("path").and_then(|v| v.as_str()).unwrap_or(".");
             let max_chars = args
                 .get("max_chars")
@@ -1811,57 +1915,75 @@ impl ToolRegistry {
                         let bl = block.len();
                         if used + bl > max_chars {
                             blocks.push("... (truncated)".into());
-                            return Ok(blocks.join("\n\n"));
+                            return Ok(ToolResponseType::Text { content: blocks.join("\n\n"), metadata: None });
                         }
                         blocks.push(block);
                         used += bl;
                     }
                 }
             }
-            Ok(if blocks.is_empty() {
-                "(no symbols found)".into()
-            } else {
-                blocks.join("\n\n")
-            })
+            Ok(ToolResponseType::Text { content: if blocks.is_empty() { "(no symbols found)".into() } else { blocks.join("\n\n") }, metadata: None })
         });
-        self.register_tool("run_python", |args| async move { run_python_tool(&args) });
-        self.register_tool("todo", |args| async move { todo_tool(&args) });
-        self.register_tool("apply_patch", |args| async move { apply_patch_tool(&args) });
-        self.register_tool("git_add", |args| async move {
+        self.register_tool("run_python", |args, _ctx| async move { 
+            run_python_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        });
+        self.register_tool("todo", |args, _ctx| async move { 
+            todo_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        });
+        self.register_tool("apply_patch", |args, _ctx| async move { 
+            apply_patch_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        });
+        self.register_tool("git_add", |args, _ctx| async move {
             let path = arg_str(&args, "path", ".");
             let files = arg_str(&args, "files", ".");
-            run_git(path, &["add", files])
+            run_git(path, &["add", files]).map(|s| ToolResponseType::Text { content: s, metadata: None })
         });
-        self.register_tool("git_commit", |args| async move {
+        self.register_tool("git_commit", |args, _ctx| async move {
             let path = arg_str(&args, "path", ".");
             let message = arg_str(&args, "message", "Auto commit");
-            run_git(path, &["commit", "-m", message])
+            run_git(path, &["commit", "-m", message]).map(|s| ToolResponseType::Text { content: s, metadata: None })
         });
-        self.register_tool("git_status", |args| async move {
+        self.register_tool("git_status", |args, _ctx| async move {
             let path = arg_str(&args, "path", ".");
-            run_git(path, &["status"])
+            run_git(path, &["status"]).map(|s| ToolResponseType::Text { content: s, metadata: None })
         });
-        self.register_tool("git_diff", |args| async move {
+        self.register_tool("git_diff", |args, _ctx| async move {
             let path = arg_str(&args, "path", ".");
-            run_git(path, &["diff"])
+            run_git(path, &["diff"]).map(|s| ToolResponseType::Text { content: s, metadata: None })
         });
     }
-    pub async fn call_tool(&self, name: &str, args: HashMap<String, Value>) -> Result<String> {
+    /// Call a tool with context and return structured response
+    pub async fn call_tool(&self, name: &str, args: HashMap<String, Value>, ctx: ToolContext) -> Result<ToolResponseType> {
         let decision = {
             let mut policy = self.policy_engine.lock().unwrap();
             policy.check_tool(name, &args)
         };
         if !decision.allowed {
-            return Err(anyhow::anyhow!(
-                "PolicyEngine blocked tool '{}': {}",
-                name,
-                decision.reason
-            ));
+            return Ok(ToolResponseType::Error {
+                content: format!("PolicyEngine blocked tool '{}': {}", name, decision.reason),
+                metadata: None,
+                code: Some("POLICY_DENIED".into()),
+            });
         }
         if let Some(func) = self.tools.get(name) {
-            func(args).await
+            func(args, ctx).await
         } else {
-            Err(anyhow::anyhow!("Tool not found: {}", name))
+            Ok(ToolResponseType::Error {
+                content: format!("Tool not found: {}", name),
+                metadata: None,
+                code: Some("TOOL_NOT_FOUND".into()),
+            })
+        }
+    }
+
+    /// Legacy compatibility: call tool and return string
+    pub async fn call_tool_string(&self, name: &str, args: HashMap<String, Value>) -> Result<String> {
+        let ctx = ToolContext::new();
+        let result = self.call_tool(name, args, ctx).await?;
+        match result {
+            ToolResponseType::Text { content, .. } => Ok(content),
+            ToolResponseType::Error { content, .. } => Err(anyhow::anyhow!(content)),
+            ToolResponseType::Image { content, .. } => Ok(content),
         }
     }
     /// Perfil de herramientas expuesto al modelo.
