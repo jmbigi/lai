@@ -843,18 +843,18 @@ impl TuiApp {
 
     fn handle_file_tree_key(&mut self, key: KeyEvent) -> Result<bool> {
         match key.code {
-            KeyCode::Up => self.file_tree_prev(),
-            KeyCode::Down => self.file_tree_next(),
-            KeyCode::Left => self.file_tree_collapse(),
-            KeyCode::Right => self.file_tree_expand(),
-            KeyCode::Enter => self.file_tree_open(),
+            KeyCode::Up => Ok(self.file_tree_prev()?),
+            KeyCode::Down => Ok(self.file_tree_next()?),
+            KeyCode::Left => Ok(self.file_tree_collapse()?),
+            KeyCode::Right => Ok(self.file_tree_expand()?),
+            KeyCode::Enter => Ok(self.file_tree_open()?),
             KeyCode::Char('/') => {
                 self.file_tree.filter.clear();
                 // Would enter filter mode
+                Ok(false)
             }
-            _ => {}
+            _ => Ok(false),
         }
-        Ok(false)
     }
 
     fn handle_chat_key(&mut self, key: KeyEvent) -> Result<bool> {
@@ -865,73 +865,77 @@ impl TuiApp {
                         self.send_chat_message()?;
                     }
                     self.chat_panel.input_mode = false;
+                    Ok(false)
                 }
                 KeyCode::Esc => {
                     self.chat_panel.input_mode = false;
+                    Ok(false)
                 }
                 KeyCode::Backspace => {
                     self.chat_panel.input_buffer.pop();
+                    Ok(false)
                 }
                 KeyCode::Char(c) => {
                     self.chat_panel.input_buffer.push(c);
+                    Ok(false)
                 }
-                _ => {}
+                _ => Ok(false),
             }
         } else {
             match key.code {
                 KeyCode::Char('i') => {
                     self.chat_panel.input_mode = true;
+                    Ok(false)
                 }
                 KeyCode::Up => self.chat_scroll_up(),
                 KeyCode::Down => self.chat_scroll_down(),
                 KeyCode::PageUp => self.chat_page_up(),
                 KeyCode::PageDown => self.chat_page_down(),
-                _ => {}
+                _ => Ok(false),
             }
         }
-        Ok(false)
     }
 
     fn handle_diff_key(&mut self, key: KeyEvent) -> Result<bool> {
         match key.code {
-            KeyCode::Up => self.diff_prev(),
-            KeyCode::Down => self.diff_next(),
-            KeyCode::Left => self.diff_prev_file(),
-            KeyCode::Right => self.diff_next_file(),
-            KeyCode::PageUp => self.diff_page_up(),
-            KeyCode::PageDown => self.diff_page_down(),
-            _ => {}
+            KeyCode::Up => Ok(self.diff_prev()?),
+            KeyCode::Down => Ok(self.diff_next()?),
+            KeyCode::Left => Ok(self.diff_prev_file()?),
+            KeyCode::Right => Ok(self.diff_next_file()?),
+            KeyCode::PageUp => Ok(self.diff_page_up()?),
+            KeyCode::PageDown => Ok(self.diff_page_down()?),
+            _ => Ok(false),
         }
-        Ok(false)
     }
 
     fn handle_tool_log_key(&mut self, key: KeyEvent) -> Result<bool> {
         match key.code {
-            KeyCode::Up => self.tool_log_prev(),
-            KeyCode::Down => self.tool_log_next(),
-            KeyCode::PageUp => self.tool_log_page_up(),
-            KeyCode::PageDown => self.tool_log_page_down(),
-            _ => {}
+            KeyCode::Up => Ok(self.tool_log_prev()?),
+            KeyCode::Down => Ok(self.tool_log_next()?),
+            KeyCode::PageUp => Ok(self.tool_log_page_up()?),
+            KeyCode::PageDown => Ok(self.tool_log_page_down()?),
+            _ => Ok(false),
         }
-        Ok(false)
     }
 
     // Navigation helpers
-    fn file_tree_prev(&mut self) {
+    fn file_tree_prev(&mut self) -> Result<bool> {
         let i = self.file_tree.list_state.selected().unwrap_or(0);
         if i > 0 {
             self.file_tree.list_state.select(Some(i - 1));
         }
+        Ok(false)
     }
 
-    fn file_tree_next(&mut self) {
+    fn file_tree_next(&mut self) -> Result<bool> {
         let i = self.file_tree.list_state.selected().unwrap_or(0);
         if i + 1 < self.file_tree.flat_nodes.len() {
             self.file_tree.list_state.select(Some(i + 1));
         }
+        Ok(false)
     }
 
-    fn file_tree_collapse(&mut self) {
+    fn file_tree_collapse(&mut self) -> Result<bool> {
         if let Some(i) = self.file_tree.list_state.selected() {
             if let Some((node, _)) = self.file_tree.flat_nodes.get_mut(i) {
                 if node.is_dir && node.expanded {
@@ -940,9 +944,10 @@ impl TuiApp {
                 }
             }
         }
+        Ok(false)
     }
 
-    fn file_tree_expand(&mut self) {
+    fn file_tree_expand(&mut self) -> Result<bool> {
         if let Some(i) = self.file_tree.list_state.selected() {
             if let Some((node, _)) = self.file_tree.flat_nodes.get_mut(i) {
                 if node.is_dir && !node.expanded {
@@ -951,9 +956,10 @@ impl TuiApp {
                 }
             }
         }
+        Ok(false)
     }
 
-    fn file_tree_open(&mut self) {
+    fn file_tree_open(&mut self) -> Result<bool> {
         if let Some(i) = self.file_tree.list_state.selected() {
             if let Some((node, _)) = self.file_tree.flat_nodes.get(i) {
                 if !node.is_dir {
@@ -963,78 +969,93 @@ impl TuiApp {
                 }
             }
         }
+        Ok(false)
     }
 
-    fn chat_scroll_up(&mut self) {
+    fn chat_scroll_up(&mut self) -> Result<bool> {
         if self.chat_panel.scroll_offset > 0 {
             self.chat_panel.scroll_offset -= 1;
         }
+        Ok(false)
     }
 
-    fn chat_scroll_down(&mut self) {
+    fn chat_scroll_down(&mut self) -> Result<bool> {
         self.chat_panel.scroll_offset += 1;
+        Ok(false)
     }
 
-    fn chat_page_up(&mut self) {
+    fn chat_page_up(&mut self) -> Result<bool> {
         self.chat_panel.scroll_offset = self.chat_panel.scroll_offset.saturating_sub(10);
+        Ok(false)
     }
 
-    fn chat_page_down(&mut self) {
+    fn chat_page_down(&mut self) -> Result<bool> {
         self.chat_panel.scroll_offset += 10;
+        Ok(false)
     }
 
-    fn diff_prev(&mut self) {
+    fn diff_prev(&mut self) -> Result<bool> {
         if self.diff_viewer.scroll_offset > 0 {
             self.diff_viewer.scroll_offset -= 1;
         }
+        Ok(false)
     }
 
-    fn diff_next(&mut self) {
+    fn diff_next(&mut self) -> Result<bool> {
         self.diff_viewer.scroll_offset += 1;
+        Ok(false)
     }
 
-    fn diff_prev_file(&mut self) {
+    fn diff_prev_file(&mut self) -> Result<bool> {
         if self.diff_viewer.selected_diff > 0 {
             self.diff_viewer.selected_diff -= 1;
             self.diff_viewer.scroll_offset = 0;
         }
+        Ok(false)
     }
 
-    fn diff_next_file(&mut self) {
+    fn diff_next_file(&mut self) -> Result<bool> {
         if self.diff_viewer.selected_diff + 1 < self.diff_viewer.diffs.len() {
             self.diff_viewer.selected_diff += 1;
             self.diff_viewer.scroll_offset = 0;
         }
+        Ok(false)
     }
 
-    fn diff_page_up(&mut self) {
+    fn diff_page_up(&mut self) -> Result<bool> {
         self.diff_viewer.scroll_offset = self.diff_viewer.scroll_offset.saturating_sub(20);
+        Ok(false)
     }
 
-    fn diff_page_down(&mut self) {
+    fn diff_page_down(&mut self) -> Result<bool> {
         self.diff_viewer.scroll_offset += 20;
+        Ok(false)
     }
 
-    fn tool_log_prev(&mut self) {
+    fn tool_log_prev(&mut self) -> Result<bool> {
         let i = self.tool_log.list_state.selected().unwrap_or(0);
         if i > 0 {
             self.tool_log.list_state.select(Some(i - 1));
         }
+        Ok(false)
     }
 
-    fn tool_log_next(&mut self) {
+    fn tool_log_next(&mut self) -> Result<bool> {
         let i = self.tool_log.list_state.selected().unwrap_or(0);
         if i + 1 < self.tool_log.calls.len() {
             self.tool_log.list_state.select(Some(i + 1));
         }
+        Ok(false)
     }
 
-    fn tool_log_page_up(&mut self) {
+    fn tool_log_page_up(&mut self) -> Result<bool> {
         self.tool_log.scroll_offset = self.tool_log.scroll_offset.saturating_sub(10);
+        Ok(false)
     }
 
-    fn tool_log_page_down(&mut self) {
+    fn tool_log_page_down(&mut self) -> Result<bool> {
         self.tool_log.scroll_offset += 10;
+        Ok(false)
     }
 
     // Git panel handlers
@@ -1168,44 +1189,58 @@ impl TuiApp {
     // Plan panel handlers
     fn handle_plan_key(&mut self, key: KeyEvent) -> Result<bool> {
         match key.code {
-            KeyCode::Up => self.plan_prev(),
-            KeyCode::Down => self.plan_next(),
-            KeyCode::Enter => self.plan_toggle_step(),
+            KeyCode::Up => Ok(self.plan_prev()?),
+            KeyCode::Down => Ok(self.plan_next()?),
+            KeyCode::Enter => {
+                self.plan_toggle_step();
+                Ok(false)
+            }
             KeyCode::Char('a') => {
                 self.agent_mode = AgentMode::Act;
+                Ok(false)
             }
             KeyCode::Char('p') => {
                 self.agent_mode = AgentMode::Plan;
+                Ok(false)
             }
-            KeyCode::Char('n') => self.plan_new_step(),
-            KeyCode::Char('d') => self.plan_delete_step(),
-            KeyCode::PageUp => self.plan_page_up(),
-            KeyCode::PageDown => self.plan_page_down(),
-            _ => {}
+            KeyCode::Char('n') => {
+                self.plan_new_step();
+                Ok(false)
+            }
+            KeyCode::Char('d') => {
+                self.plan_delete_step();
+                Ok(false)
+            }
+            KeyCode::PageUp => Ok(self.plan_page_up()?),
+            KeyCode::PageDown => Ok(self.plan_page_down()?),
+            _ => Ok(false),
         }
-        Ok(false)
     }
 
-    fn plan_prev(&mut self) {
+    fn plan_prev(&mut self) -> Result<bool> {
         let i = self.plan_panel.list_state.selected().unwrap_or(0);
         if i > 0 {
             self.plan_panel.list_state.select(Some(i - 1));
         }
+        Ok(false)
     }
 
-    fn plan_next(&mut self) {
+    fn plan_next(&mut self) -> Result<bool> {
         let i = self.plan_panel.list_state.selected().unwrap_or(0);
         if i + 1 < self.plan_panel.steps.len() {
             self.plan_panel.list_state.select(Some(i + 1));
         }
+        Ok(false)
     }
 
-    fn plan_page_up(&mut self) {
+    fn plan_page_up(&mut self) -> Result<bool> {
         self.plan_panel.scroll_offset = self.plan_panel.scroll_offset.saturating_sub(10);
+        Ok(false)
     }
 
-    fn plan_page_down(&mut self) {
+    fn plan_page_down(&mut self) -> Result<bool> {
         self.plan_panel.scroll_offset += 10;
+        Ok(false)
     }
 
     fn plan_toggle_step(&mut self) {

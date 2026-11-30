@@ -2,6 +2,7 @@
 ///
 /// Provides integration with LangGraph for stateful graph-based orchestration,
 /// enabling complex workflows with checkpoints, retries, and human-in-the-loop.
+/// Supports sub-agent spawning and integration with lai's ToolRegistry.
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -11,6 +12,8 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 use uuid::Uuid;
+
+use crate::tools::{ToolRegistry, ToolContext, ToolResponseType};
 
 /// LangGraph node types
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -701,6 +704,104 @@ pub trait NodeHandler: Send + Sync {
         node: &LangGraphNode,
         state: &mut LangGraphState,
     ) -> Result<String, LangGraphError>;
+}
+
+/// Node handler that uses lai's ToolRegistry for actual tool execution
+pub struct LaiToolNodeHandler {
+    tool_registry: Arc<ToolRegistry>,
+}
+
+impl LaiToolNodeHandler {
+    pub fn new(tool_registry: Arc<ToolRegistry>) -> Self {
+        Self { tool_registry }
+    }
+}
+
+/// Find next sequential node in a graph
+fn find_next_node_in_graph(graph: &LangGraphDefinition, current_id: &str) -> Option<String> {
+    for edge in &graph.edges {
+        if edge.from == current_id && edge.edge_type == LangGraphEdgeType::Sequential {
+            return Some(edge.to.clone());
+        }
+    }
+    None
+}
+
+#[async_trait]
+impl NodeHandler for LaiToolNodeHandler {
+    async fn execute(
+        &self,
+        node: &LangGraphNode,
+        state: &mut LangGraphState,
+    ) -> Result<String, LangGraphError> {
+        let tool_name = node
+            .config
+            .get("tool")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| LangGraphError::HandlerError("Tool name not specified in node config".to_string()))?;
+
+        let args: HashMap<String, serde_json::Value> = node
+            .config
+            .get("arguments")
+            .cloned()
+            .and_then(|v| serde_json::from_value(v).ok())
+            .unwrap_or_default();
+
+        // Create tool context
+        let tool_ctx = ToolContext::new()
+            .with_session(
+                state
+                    .variables
+                    .get("session_id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("langgraph")
+                    .to_string(),
+            )
+            .with_task(
+                state
+                    .variables
+                    .get("task_id")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("langgraph")
+                    .to_string(),
+            )
+            .with_working_dir(
+                state
+                    .variables
+                    .get("working_dir")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or(".")
+                    .to_string(),
+            )
+            .with_iteration(
+                state
+                    .variables
+                    .get("iteration")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0) as u32,
+            );
+
+        // Execute tool via lai's ToolRegistry
+        let result = self
+            .tool_registry
+            .call_tool(tool_name, args, tool_ctx)
+            .await
+            .map_err(|e| LangGraphError::HandlerError(e.to_string()))?;
+
+        // Store result in state
+        let result_text = match &result {
+            ToolResponseType::Text { content, .. } => content.clone(),
+            ToolResponseType::Error { content, .. } => content.clone(),
+            ToolResponseType::Image { content, .. } => content.clone(),
+        };
+        state
+            .tool_results
+            .insert(tool_name.to_string(), serde_json::json!(result_text));
+
+        // Find next node - we need access to the graph
+        // For now, return a placeholder; the adapter will handle next node resolution
+        Ok("__NEXT__".to_string())
+    }
 }
 
 /// LangGraph errors
