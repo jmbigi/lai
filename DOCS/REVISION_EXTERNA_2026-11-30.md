@@ -117,11 +117,31 @@ de tasas como si fuera una diferencia de capacidad.
 
 ---
 
+## 4.4 Resultado de la corrida con el nuevo protocolo
+
+Corrida `qwen3-8b-n62-editproto` (62 instancias, `replace_lines`, KV `q8_0`,
+contexto 32 768):
+
+| Métrica | `-clean` | `-editproto` |
+|---|---:|---:|
+| Parches vacíos | 17 | **10** |
+| Parches producidos | 45 | **52** |
+| Errores de edición | 16 | **3** |
+| Resueltas | 7 | **7** |
+| McNemar | — | **p = 1.000** |
+
+**El diagnóstico de la revisión era correcto y ahora está medido:** al corregir
+la edición, el fallo de herramienta desaparece (16 → 3), pero **la resolución no
+cambia**. El cuello pasa a ser la **corrección semántica** del parche.
+
+Esto cierra la prioridad nº1 como *resuelta y sin efecto sobre la tasa*: era
+necesaria (sin ella no se puede medir lo demás) pero no suficiente.
+
 ## 5. Priorización revisada (solo lo ejecutable en 8 GB)
 
 | Prioridad | Intervención | Estado |
 |---:|---|---|
-| 1 | Edición determinista (`replace_lines`) | ✅ implementado y probado |
+| 1 | Edición determinista (`replace_lines`) | ✅ implementado, medido: errores 16→3, resolución sin cambio |
 | 2 | Comparación pareada (McNemar) | ✅ implementado |
 | 3 | KV `q8_0` + contexto real | ✅ medido (VRAM/velocidad); calidad en curso |
 | 4 | Refinar el enunciado del bug antes de editar | ❌ no implementado (idea aceptada, cifras ajenas no) |
@@ -133,8 +153,8 @@ de tasas como si fuera una diferencia de capacidad.
 ## 6. Lo que NO se ha probado (Regla 6)
 
 - **Calidad con KV cuantizada.** Solo VRAM y velocidad.
-- **Efecto de `replace_lines` en la tasa de resolución.** Corrida en curso;
-  hasta que termine no hay cifra. Lo verificado es que elimina una clase de
-  error de herramienta.
+- **Efecto de `replace_lines` en la tasa de resolución.** ✅ Medido: 7/62 antes
+  y después (McNemar p = 1.000). Elimina errores de herramienta, no mejora la
+  resolución.
 - **Cualquier modelo citado en la revisión.** Ninguno está descargado.
 - **Perplejidad.** No se mide en este proyecto.

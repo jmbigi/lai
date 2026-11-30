@@ -453,6 +453,35 @@ Solo **1 de 17** es «el modelo terminó sin editar». Los otros 16 son el model
 para copiar texto exacto y expresar un cambio. Es el cuello de botella real de
 un 8B en SWE-bench.
 
+### Protocolo de edición determinista (2026-11-30) — el cuello cambia de sitio
+
+Cambio aplicado: `read_file` con `numbered: true` y nueva herramienta
+`replace_lines` (reemplazo por rango de líneas, sin copiar texto existente).
+Caché KV `q8_0` con 32 768 de contexto (antes f16 con 16 384).
+
+| Métrica | `-clean` (antes) | `-editproto` (después) |
+|---|---:|---:|
+| Parches vacíos | 17 (27.4 %) | **10 (16.1 %)** |
+| Parches producidos | 45 | **52** |
+| Errores de edición (`tool_*`) | 16 | **3** |
+| Resueltas | 7 | **7** |
+| Tasa e2e | 11.3 % [5.6 – 21.5] | **11.3 % [5.6 – 21.5]** |
+| McNemar | — | **p = 1.000** (solo A 3, solo B 3, ambas 4) |
+
+**Lo que demuestra:** el protocolo de edición **eliminó el fallo de herramienta**
+—de 16 errores de `edit` a 3— y subió los parches un 16 %. Los parches vacíos
+restantes ya no son de formato: 2 rutas inexistentes, 2 «terminó sin editar»,
+1 truncado, 1 patch rechazado, 1 bucle y solo 3 de edición.
+
+**Lo que NO demuestra:** que eso resuelva más problemas. La tasa no se movió y
+McNemar lo confirma con los pares: 3 instancias que gana, 3 que pierde, 4 que
+ambos resuelven. Es un intercambio, no una mejora.
+
+**Conclusión medida:** el cuello de botella **ya no es la interacción con las
+herramientas**; ahora es la **corrección semántica del parche**. El modelo edita
+donde toca, pero con la lógica equivocada. Es exactamente el punto donde una
+arquitectura mejor deja de ayudar y hace falta capacidad del modelo.
+
 ### Cómo leer esto honestamente### Cómo leer esto honestamente
 
 1. **El harness está validado** (5/5 con parche oracle) y **no hubo errores de

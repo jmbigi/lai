@@ -188,24 +188,25 @@ Datos comprobados en este equipo (Linux, Rust estable), no extrapolados:
 
 | Comprobación | Resultado |
 |---|---|
-| `cargo test` (suite completa) | **263 tests** (214 lib + 42 integración), 0 fallos |
-| `pytest tests swebench` | 203 passed (harness solo) |
+| `cargo test` (suite completa) | **271 tests** (222 lib + 42 integración), 0 fallos |
+| `pytest tests swebench` | 209 passed (harness solo) |
 | `ruff check .` | All checks passed, sin avisos de configuración |
 | `cargo clippy --all-targets -- -D warnings` | sin avisos |
 | `cargo fmt --check` | limpio |
 | `cargo build --release` | OK (~60 s) |
 | `make rust-check` (fmt + clippy + tests) | ✅ |
 | `make gateway-check` (`go build`) | ✅ |
-| Herramientas del `ToolRegistry` | **16** (`edit`, `bash`, `todo`) |
+| Herramientas del `ToolRegistry` | **17** (`edit`, `replace_lines`, `bash`, `todo`) |
 | Sandbox | **opt-in** (`sandbox: true`) y obligatorio con `--sandbox`; fail-closed; red opcional; entorno limpio y `/run` oculto |
 | Guarda de manifiestos | `write_file`, `edit`, `apply_patch` y redirecciones obvias en `bash` |
 | Allowlist de comandos | opt-in con `LAI_COMMAND_ALLOWLIST=1` |
 | Credenciales | `read_file`/`grep` rechazan `~/.ssh`, `~/.aws`, `id_rsa`, `*.pem`… |
 | Caché de prompt | `cache_prompt: true`; **medido: 98.8 % del prompt reutilizado en el turno 2** |
+| KV cache | `q8_0`/`q4_0`: **medido 32k de contexto a ~72 t/s** (f16 solo 16k) |
 | llama.cpp local | Arranca con `./scripts/start-llama.sh` (sin variables); 72 t/s generación |
 | Gateway | Activo en :8081; anuncia el `n_ctx` real del upstream |
-| SWE-bench (n=62, limpia) | **7/62 = 11.3 %** [5.6 – 21.5] · 45 parches, 17 vacíos · 0 errores infra |
-| Registro histórico SWE | `swebench/data/registry.jsonl` (5 corridas) → `DOCS/REGISTRO_SWE.md` |
+| SWE-bench (n=62, editproto) | **7/62 = 11.3 %** [5.6 – 21.5] · 52 parches, 10 vacíos, 3 errores de edición |
+| Registro histórico SWE | `swebench/data/registry.jsonl` (6 corridas) → `DOCS/REGISTRO_SWE.md` |
 | Artefactos de build versionados | **0** (se retiraron 345 archivos / 82 MB de `lai_rust/target/`) |
 
 Pendientes abiertos: medir el sandbox con modelos reales (los benchmarks se
