@@ -34,6 +34,9 @@ logs/
 # Local model sessions
 sessions/
 
+# Harness comparison: copias de trabajo por corrida (se regeneran)
+benchmarks/harness_compare/runs/
+
 # Compiled binaries
 gateway-go/gateway
 gateway-go/*.exe

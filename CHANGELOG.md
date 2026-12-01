@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Bug spec refinement at iteration 1** — Before any editing, model must analyze and declare: exact bug, likely files, root cause hypothesis, minimal fix approach, verification test. Forces hypothesis-before-edit workflow.
 - **init_wizard: Intelligent model recommendation** — Detects GPU VRAM, RAM, CPU cores/ghz/SIMD (AVX2/AVX512/NEON). Scores models by: VRAM fit + CPU tier match + coding relevance. Default: `qwen2.5-coder:7b-q4` (63% pass@1 on HumanEval, 245s CPU, runs on 8GB RAM). CPU tier tiers: Low/Medium/High. Use case tags: ChatOnly/CodingAssistant/HeavyCoding/FullAgent. (Regla 10: DOCS/CAMBIOS_2026-11-30_INIT_WIZARD.md)
 - **Structured tool responses** — `ToolResponseType` enum (Text/Error/Image with metadata), `ToolContext` (session_id, task_id, message_id, working_dir, iteration). Matches opencode's structured responses for better TUI integration.
+- **Benchmark de harness lai vs OpenCode (experimental)** — `benchmarks/harness_compare/`: 6 tareas deterministas con tests que fallan antes de la corrida, runner que mide resolución/tiempo/pasos/tokens, y `audit_runs.py`, que reproduce los tool calls de cada log sobre el fixture y comprueba que el resultado coincide con lo que quedó en disco. `fixtures/SHA256SUMS` + `precheck.py` impiden medir con un fixture alterado. Resultado: n = 12 por harness, PRELIMINAR (Reglas 10/12). (Regla 10: DOCS/CAMBIOS_2026-12-01_BENCHMARK_HARNESS_CLOUD.md)
 
 ### Changed
 - **TUI keybindings** — Added `u` (undo soft), `R` (rollback hard), `x` (unstage), `s` (diff view toggle) in Git panel. Status bar shows `Git:u/U/R`.
@@ -40,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 - **CHANGELOG.md** — This entry.
+- **DOCS/CAMBIOS_2026-12-01_BENCHMARK_HARNESS_CLOUD.md** — Benchmark experimental de harness: cómo se ejecutó lai con `--allow-remote` (excepción explícita a la Regla 4), resultados, coste en tokens, auditoría de integridad 24/24 y limitaciones. Incluye tres defectos detectados y **no corregidos**: el bucle `auto` acepta un archivo con error de sintaxis sin ejecutar tests, el preámbulo de refinamiento de bug se dispara en tareas que no son bugs, y `Estimated cost` usa precios fijos.
 - **DOCS/CAMBIOS_2026-11-30_TUI_PLAN_ACT.md** — Plan/Act TUI feature.
 - **DOCS/CAMBIOS_2026-11-30_TUI_GIT.md** — Git panel TUI feature.
 - **DOCS/CAMBIOS_2026-11-30_TUI_SESSIONS.md** — Session management TUI feature.
