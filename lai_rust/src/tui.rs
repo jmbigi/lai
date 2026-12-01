@@ -5,7 +5,7 @@
 
 use anyhow::Result;
 use crossterm::{
-    event::{self, Event, KeyCode, KeyEvent, KeyModifiers},
+    event::{self, Event, KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind, MouseButton},
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
@@ -248,6 +248,12 @@ pub struct TuiApp {
     pub project_root: PathBuf,
     pub sessions: Vec<SessionMeta>,
     pub layout_ratios: [u16; 3], // [tree, main, right]
+
+    // Mouse drag state for resizable layouts
+    pub dragging_divider: Option<usize>, // Which divider is being dragged (0 = tree/main, 1 = main/right)
+    pub drag_start_x: u16,
+    pub drag_start_ratios: [u16; 3],
+
     pub last_tick: Instant,
 }
 
@@ -396,6 +402,9 @@ impl TuiApp {
             project_root,
             sessions: Vec::new(),
             layout_ratios: [20, 55, 25],
+            dragging_divider: None,
+            drag_start_x: 0,
+            drag_start_ratios: [20, 55, 25],
             last_tick: Instant::now(),
         }
     }
@@ -427,17 +436,13 @@ impl TuiApp {
     fn setup_terminal(&mut self) -> Result<()> {
         enable_raw_mode()?;
         let mut stdout = io::stdout();
-        if let Err(error) = execute!(stdout, EnterAlternateScreen) {
-            // No dejar la terminal en modo raw si la entrada en pantalla
-            // alternativa falla a mitad.
-            let _ = disable_raw_mode();
-            return Err(error.into());
-        }
+        execute!(stdout, EnterAlternateScreen, crossterm::event::EnableMouseCapture)?;
         let backend = CrosstermBackend::new(stdout);
         let terminal = match Terminal::new(backend) {
             Ok(terminal) => terminal,
             Err(error) => {
                 let _ = disable_raw_mode();
+                let _ = execute!(io::stdout(), crossterm::event::DisableMouseCapture);
                 return Err(error.into());
             }
         };
@@ -448,7 +453,7 @@ impl TuiApp {
     fn restore_terminal(&mut self) -> Result<()> {
         if let Some(mut terminal) = self.terminal.take() {
             disable_raw_mode()?;
-            execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
+            execute!(terminal.backend_mut(), LeaveAlternateScreen, crossterm::event::DisableMouseCapture)?;
             terminal.show_cursor()?;
         }
         Ok(())
@@ -563,6 +568,10 @@ impl TuiApp {
                 if let Event::Key(key) = event::read()? {
                     if self.handle_key(key)? {
                         break; // Exit requested
+                    }
+                } else if let Event::Mouse(mouse) = event::read()? {
+                    if self.handle_mouse(mouse)? {
+                        // Mouse event handled
                     }
                 }
             }
@@ -1351,6 +1360,83 @@ impl TuiApp {
         Ok(())
     }
 
+    // Mouse event handling for resizable layouts
+    fn handle_mouse(&mut self, mouse: MouseEvent) -> Result<bool> {
+        use crossterm::event::{MouseEventKind, MouseButton};
+
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                // Check if clicking on a divider
+                let area = self.terminal.as_ref().and_then(|t| t.size().ok()).unwrap_or_default();
+                let main_chunks = Layout::default()
+                    .direction(Direction::Horizontal)
+                    .constraints([
+                        Constraint::Percentage(self.layout_ratios[0]),
+                        Constraint::Percentage(self.layout_ratios[1]),
+                        Constraint::Percentage(self.layout_ratios[2]),
+                    ])
+                    .split(Rect { x: 0, y: 0, width: area.width, height: area.height });
+
+                // Divider 0: between tree (0) and main (1)
+                let divider0_x = main_chunks[0].width;
+                // Divider 1: between main (1) and right (2)
+                let divider1_x = main_chunks[0].width + main_chunks[1].width;
+
+                const DRAG_THRESHOLD: u16 = 3; // pixels from divider edge
+
+                if mouse.column.abs_diff(divider0_x) <= DRAG_THRESHOLD {
+                    self.dragging_divider = Some(0);
+                    self.drag_start_x = mouse.column;
+                    self.drag_start_ratios = self.layout_ratios;
+                    return Ok(false);
+                } else if mouse.column.abs_diff(divider1_x) <= DRAG_THRESHOLD {
+                    self.dragging_divider = Some(1);
+                    self.drag_start_x = mouse.column;
+                    self.drag_start_ratios = self.layout_ratios;
+                    return Ok(false);
+                }
+            }
+            MouseEventKind::Drag(MouseButton::Left) => {
+                if let Some(divider_idx) = self.dragging_divider {
+                    let delta = mouse.column as i32 - self.drag_start_x as i32;
+                    self.update_layout_ratios(delta, divider_idx);
+                    return Ok(false);
+                }
+            }
+            MouseEventKind::Up(MouseButton::Left) => {
+                if self.dragging_divider.is_some() {
+                    self.dragging_divider = None;
+                    return Ok(false);
+                }
+            }
+            _ => {}
+        }
+        Ok(false)
+    }
+
+    fn update_layout_ratios(&mut self, delta: i32, divider_idx: usize) {
+        let min_ratio = 5; // Minimum 5% for any panel
+        let max_ratio = 90; // Maximum 90% for any panel
+
+        if divider_idx == 0 {
+            // Dragging divider between tree (0) and main (1)
+            let new_tree = (self.drag_start_ratios[0] as i32 + delta).clamp(min_ratio, max_ratio);
+            let new_main = 100 - new_tree - self.drag_start_ratios[2] as i32;
+            if new_main >= min_ratio && new_main <= max_ratio {
+                self.layout_ratios[0] = new_tree as u16;
+                self.layout_ratios[1] = new_main as u16;
+            }
+        } else if divider_idx == 1 {
+            // Dragging divider between main (1) and right (2)
+            let new_main = (self.drag_start_ratios[1] as i32 + delta).clamp(min_ratio, max_ratio);
+            let new_right = 100 - self.drag_start_ratios[0] as i32 - new_main;
+            if new_right >= min_ratio && new_right <= max_ratio {
+                self.layout_ratios[1] = new_main as u16;
+                self.layout_ratios[2] = new_right as u16;
+            }
+        }
+    }
+
     fn send_chat_message(&mut self) -> Result<()> {
         let msg = self.chat_panel.input_buffer.trim().to_string();
         if msg.is_empty() {
@@ -1392,12 +1478,13 @@ impl TuiApp {
         }
 
         // Main layout: 3 columns (file tree | chat/diff | tool log)
+        // Use dynamic layout_ratios for resizable panels
         let main_chunks = Layout::default()
             .direction(Direction::Horizontal)
             .constraints([
-                Constraint::Percentage(20), // File tree
-                Constraint::Percentage(55), // Chat or Diff
-                Constraint::Percentage(25), // Tool log
+                Constraint::Percentage(self.layout_ratios[0]), // File tree
+                Constraint::Percentage(self.layout_ratios[1]), // Chat or Diff
+                Constraint::Percentage(self.layout_ratios[2]), // Tool log
             ])
             .split(area);
 
