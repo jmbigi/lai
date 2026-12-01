@@ -5,7 +5,7 @@
 
 use anyhow::Result;
 use crossterm::{
-    event::{self, Event, KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind, MouseButton},
+    event::{self, Event, KeyCode, KeyEvent, KeyModifiers},
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
@@ -248,12 +248,6 @@ pub struct TuiApp {
     pub project_root: PathBuf,
     pub sessions: Vec<SessionMeta>,
     pub layout_ratios: [u16; 3], // [tree, main, right]
-
-    // Mouse drag state for resizable layouts
-    pub dragging_divider: Option<usize>, // Which divider is being dragged (0 = tree/main, 1 = main/right)
-    pub drag_start_x: u16,
-    pub drag_start_ratios: [u16; 3],
-
     pub last_tick: Instant,
 }
 
@@ -402,9 +396,6 @@ impl TuiApp {
             project_root,
             sessions: Vec::new(),
             layout_ratios: [20, 55, 25],
-            dragging_divider: None,
-            drag_start_x: 0,
-            drag_start_ratios: [20, 55, 25],
             last_tick: Instant::now(),
         }
     }
@@ -436,13 +427,17 @@ impl TuiApp {
     fn setup_terminal(&mut self) -> Result<()> {
         enable_raw_mode()?;
         let mut stdout = io::stdout();
-        execute!(stdout, EnterAlternateScreen, crossterm::event::EnableMouseCapture)?;
+        if let Err(error) = execute!(stdout, EnterAlternateScreen) {
+            // No dejar la terminal en modo raw si la entrada en pantalla
+            // alternativa falla a mitad.
+            let _ = disable_raw_mode();
+            return Err(error.into());
+        }
         let backend = CrosstermBackend::new(stdout);
         let terminal = match Terminal::new(backend) {
             Ok(terminal) => terminal,
             Err(error) => {
                 let _ = disable_raw_mode();
-                let _ = execute!(io::stdout(), crossterm::event::DisableMouseCapture);
                 return Err(error.into());
             }
         };
@@ -453,7 +448,7 @@ impl TuiApp {
     fn restore_terminal(&mut self) -> Result<()> {
         if let Some(mut terminal) = self.terminal.take() {
             disable_raw_mode()?;
-            execute!(terminal.backend_mut(), LeaveAlternateScreen, crossterm::event::DisableMouseCapture)?;
+            execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
             terminal.show_cursor()?;
         }
         Ok(())
@@ -568,10 +563,6 @@ impl TuiApp {
                 if let Event::Key(key) = event::read()? {
                     if self.handle_key(key)? {
                         break; // Exit requested
-                    }
-                } else if let Event::Mouse(mouse) = event::read()? {
-                    if self.handle_mouse(mouse)? {
-                        // Mouse event handled
                     }
                 }
             }
@@ -852,18 +843,18 @@ impl TuiApp {
 
     fn handle_file_tree_key(&mut self, key: KeyEvent) -> Result<bool> {
         match key.code {
-            KeyCode::Up => Ok(self.file_tree_prev()?),
-            KeyCode::Down => Ok(self.file_tree_next()?),
-            KeyCode::Left => Ok(self.file_tree_collapse()?),
-            KeyCode::Right => Ok(self.file_tree_expand()?),
-            KeyCode::Enter => Ok(self.file_tree_open()?),
+            KeyCode::Up => self.file_tree_prev(),
+            KeyCode::Down => self.file_tree_next(),
+            KeyCode::Left => self.file_tree_collapse(),
+            KeyCode::Right => self.file_tree_expand(),
+            KeyCode::Enter => self.file_tree_open(),
             KeyCode::Char('/') => {
                 self.file_tree.filter.clear();
                 // Would enter filter mode
-                Ok(false)
             }
-            _ => Ok(false),
+            _ => {}
         }
+        Ok(false)
     }
 
     fn handle_chat_key(&mut self, key: KeyEvent) -> Result<bool> {
@@ -874,77 +865,73 @@ impl TuiApp {
                         self.send_chat_message()?;
                     }
                     self.chat_panel.input_mode = false;
-                    Ok(false)
                 }
                 KeyCode::Esc => {
                     self.chat_panel.input_mode = false;
-                    Ok(false)
                 }
                 KeyCode::Backspace => {
                     self.chat_panel.input_buffer.pop();
-                    Ok(false)
                 }
                 KeyCode::Char(c) => {
                     self.chat_panel.input_buffer.push(c);
-                    Ok(false)
                 }
-                _ => Ok(false),
+                _ => {}
             }
         } else {
             match key.code {
                 KeyCode::Char('i') => {
                     self.chat_panel.input_mode = true;
-                    Ok(false)
                 }
                 KeyCode::Up => self.chat_scroll_up(),
                 KeyCode::Down => self.chat_scroll_down(),
                 KeyCode::PageUp => self.chat_page_up(),
                 KeyCode::PageDown => self.chat_page_down(),
-                _ => Ok(false),
+                _ => {}
             }
         }
+        Ok(false)
     }
 
     fn handle_diff_key(&mut self, key: KeyEvent) -> Result<bool> {
         match key.code {
-            KeyCode::Up => Ok(self.diff_prev()?),
-            KeyCode::Down => Ok(self.diff_next()?),
-            KeyCode::Left => Ok(self.diff_prev_file()?),
-            KeyCode::Right => Ok(self.diff_next_file()?),
-            KeyCode::PageUp => Ok(self.diff_page_up()?),
-            KeyCode::PageDown => Ok(self.diff_page_down()?),
-            _ => Ok(false),
+            KeyCode::Up => self.diff_prev(),
+            KeyCode::Down => self.diff_next(),
+            KeyCode::Left => self.diff_prev_file(),
+            KeyCode::Right => self.diff_next_file(),
+            KeyCode::PageUp => self.diff_page_up(),
+            KeyCode::PageDown => self.diff_page_down(),
+            _ => {}
         }
+        Ok(false)
     }
 
     fn handle_tool_log_key(&mut self, key: KeyEvent) -> Result<bool> {
         match key.code {
-            KeyCode::Up => Ok(self.tool_log_prev()?),
-            KeyCode::Down => Ok(self.tool_log_next()?),
-            KeyCode::PageUp => Ok(self.tool_log_page_up()?),
-            KeyCode::PageDown => Ok(self.tool_log_page_down()?),
-            _ => Ok(false),
+            KeyCode::Up => self.tool_log_prev(),
+            KeyCode::Down => self.tool_log_next(),
+            KeyCode::PageUp => self.tool_log_page_up(),
+            KeyCode::PageDown => self.tool_log_page_down(),
+            _ => {}
         }
+        Ok(false)
     }
 
     // Navigation helpers
-    fn file_tree_prev(&mut self) -> Result<bool> {
+    fn file_tree_prev(&mut self) {
         let i = self.file_tree.list_state.selected().unwrap_or(0);
         if i > 0 {
             self.file_tree.list_state.select(Some(i - 1));
         }
-        Ok(false)
     }
 
-    fn file_tree_next(&mut self) -> Result<bool> {
+    fn file_tree_next(&mut self) {
         let i = self.file_tree.list_state.selected().unwrap_or(0);
         if i + 1 < self.file_tree.flat_nodes.len() {
             self.file_tree.list_state.select(Some(i + 1));
         }
-        Ok(false)
     }
 
-    fn file_tree_collapse(&mut self) -> Result<bool> {
+    fn file_tree_collapse(&mut self) {
         if let Some(i) = self.file_tree.list_state.selected() {
             if let Some((node, _)) = self.file_tree.flat_nodes.get_mut(i) {
                 if node.is_dir && node.expanded {
@@ -953,10 +940,9 @@ impl TuiApp {
                 }
             }
         }
-        Ok(false)
     }
 
-    fn file_tree_expand(&mut self) -> Result<bool> {
+    fn file_tree_expand(&mut self) {
         if let Some(i) = self.file_tree.list_state.selected() {
             if let Some((node, _)) = self.file_tree.flat_nodes.get_mut(i) {
                 if node.is_dir && !node.expanded {
@@ -965,10 +951,9 @@ impl TuiApp {
                 }
             }
         }
-        Ok(false)
     }
 
-    fn file_tree_open(&mut self) -> Result<bool> {
+    fn file_tree_open(&mut self) {
         if let Some(i) = self.file_tree.list_state.selected() {
             if let Some((node, _)) = self.file_tree.flat_nodes.get(i) {
                 if !node.is_dir {
@@ -978,93 +963,78 @@ impl TuiApp {
                 }
             }
         }
-        Ok(false)
     }
 
-    fn chat_scroll_up(&mut self) -> Result<bool> {
+    fn chat_scroll_up(&mut self) {
         if self.chat_panel.scroll_offset > 0 {
             self.chat_panel.scroll_offset -= 1;
         }
-        Ok(false)
     }
 
-    fn chat_scroll_down(&mut self) -> Result<bool> {
+    fn chat_scroll_down(&mut self) {
         self.chat_panel.scroll_offset += 1;
-        Ok(false)
     }
 
-    fn chat_page_up(&mut self) -> Result<bool> {
+    fn chat_page_up(&mut self) {
         self.chat_panel.scroll_offset = self.chat_panel.scroll_offset.saturating_sub(10);
-        Ok(false)
     }
 
-    fn chat_page_down(&mut self) -> Result<bool> {
+    fn chat_page_down(&mut self) {
         self.chat_panel.scroll_offset += 10;
-        Ok(false)
     }
 
-    fn diff_prev(&mut self) -> Result<bool> {
+    fn diff_prev(&mut self) {
         if self.diff_viewer.scroll_offset > 0 {
             self.diff_viewer.scroll_offset -= 1;
         }
-        Ok(false)
     }
 
-    fn diff_next(&mut self) -> Result<bool> {
+    fn diff_next(&mut self) {
         self.diff_viewer.scroll_offset += 1;
-        Ok(false)
     }
 
-    fn diff_prev_file(&mut self) -> Result<bool> {
+    fn diff_prev_file(&mut self) {
         if self.diff_viewer.selected_diff > 0 {
             self.diff_viewer.selected_diff -= 1;
             self.diff_viewer.scroll_offset = 0;
         }
-        Ok(false)
     }
 
-    fn diff_next_file(&mut self) -> Result<bool> {
+    fn diff_next_file(&mut self) {
         if self.diff_viewer.selected_diff + 1 < self.diff_viewer.diffs.len() {
             self.diff_viewer.selected_diff += 1;
             self.diff_viewer.scroll_offset = 0;
         }
-        Ok(false)
     }
 
-    fn diff_page_up(&mut self) -> Result<bool> {
+    fn diff_page_up(&mut self) {
         self.diff_viewer.scroll_offset = self.diff_viewer.scroll_offset.saturating_sub(20);
-        Ok(false)
     }
 
-    fn diff_page_down(&mut self) -> Result<bool> {
+    fn diff_page_down(&mut self) {
         self.diff_viewer.scroll_offset += 20;
-        Ok(false)
     }
 
-    fn tool_log_prev(&mut self) -> Result<bool> {
+    fn tool_log_prev(&mut self) {
         let i = self.tool_log.list_state.selected().unwrap_or(0);
         if i > 0 {
             self.tool_log.list_state.select(Some(i - 1));
         }
-        Ok(false)
     }
 
-    fn tool_log_next(&mut self) -> Result<bool> {
+    fn tool_log_next(&mut self) {
         let i = self.tool_log.list_state.selected().unwrap_or(0);
         if i + 1 < self.tool_log.calls.len() {
             self.tool_log.list_state.select(Some(i + 1));
         }
-        Ok(false)
     }
 
-    fn tool_log_page_up(&mut self) -> Result<bool> {
+    fn tool_log_page_up(&mut self) {
         self.tool_log.scroll_offset = self.tool_log.scroll_offset.saturating_sub(10);
-        Ok(false)
     }
 
-    fn tool_log_page_down(&mut self) -> Result<bool> {
+    fn tool_log_page_down(&mut self) {
         self.tool_log.scroll_offset += 10;
-        Ok(false)
     }
 
     // Git panel handlers
@@ -1198,58 +1168,44 @@ impl TuiApp {
     // Plan panel handlers
     fn handle_plan_key(&mut self, key: KeyEvent) -> Result<bool> {
         match key.code {
-            KeyCode::Up => Ok(self.plan_prev()?),
-            KeyCode::Down => Ok(self.plan_next()?),
-            KeyCode::Enter => {
-                self.plan_toggle_step();
-                Ok(false)
-            }
+            KeyCode::Up => self.plan_prev(),
+            KeyCode::Down => self.plan_next(),
+            KeyCode::Enter => self.plan_toggle_step(),
             KeyCode::Char('a') => {
                 self.agent_mode = AgentMode::Act;
-                Ok(false)
             }
             KeyCode::Char('p') => {
                 self.agent_mode = AgentMode::Plan;
-                Ok(false)
             }
-            KeyCode::Char('n') => {
-                self.plan_new_step();
-                Ok(false)
-            }
-            KeyCode::Char('d') => {
-                self.plan_delete_step();
-                Ok(false)
-            }
-            KeyCode::PageUp => Ok(self.plan_page_up()?),
-            KeyCode::PageDown => Ok(self.plan_page_down()?),
-            _ => Ok(false),
+            KeyCode::Char('n') => self.plan_new_step(),
+            KeyCode::Char('d') => self.plan_delete_step(),
+            KeyCode::PageUp => self.plan_page_up(),
+            KeyCode::PageDown => self.plan_page_down(),
+            _ => {}
         }
+        Ok(false)
     }
 
-    fn plan_prev(&mut self) -> Result<bool> {
+    fn plan_prev(&mut self) {
         let i = self.plan_panel.list_state.selected().unwrap_or(0);
         if i > 0 {
             self.plan_panel.list_state.select(Some(i - 1));
         }
-        Ok(false)
     }
 
-    fn plan_next(&mut self) -> Result<bool> {
+    fn plan_next(&mut self) {
         let i = self.plan_panel.list_state.selected().unwrap_or(0);
         if i + 1 < self.plan_panel.steps.len() {
             self.plan_panel.list_state.select(Some(i + 1));
         }
-        Ok(false)
     }
 
-    fn plan_page_up(&mut self) -> Result<bool> {
+    fn plan_page_up(&mut self) {
         self.plan_panel.scroll_offset = self.plan_panel.scroll_offset.saturating_sub(10);
-        Ok(false)
     }
 
-    fn plan_page_down(&mut self) -> Result<bool> {
+    fn plan_page_down(&mut self) {
         self.plan_panel.scroll_offset += 10;
-        Ok(false)
     }
 
     fn plan_toggle_step(&mut self) {
@@ -1360,81 +1316,17 @@ impl TuiApp {
         Ok(())
     }
 
-    // Mouse event handling for resizable layouts
-    fn handle_mouse(&mut self, mouse: MouseEvent) -> Result<bool> {
-        use crossterm::event::{MouseEventKind, MouseButton};
-
-        match mouse.kind {
-            MouseEventKind::Down(MouseButton::Left) => {
-                // Check if clicking on a divider
-                let area = self.terminal.as_ref().and_then(|t| t.size().ok()).unwrap_or_default();
-                let main_chunks = Layout::default()
-                    .direction(Direction::Horizontal)
-                    .constraints([
-                        Constraint::Percentage(self.layout_ratios[0]),
-                        Constraint::Percentage(self.layout_ratios[1]),
-                        Constraint::Percentage(self.layout_ratios[2]),
-                    ])
-                    .split(Rect { x: 0, y: 0, width: area.width, height: area.height });
-
-                // Divider 0: between tree (0) and main (1)
-                let divider0_x = main_chunks[0].width;
-                // Divider 1: between main (1) and right (2)
-                let divider1_x = main_chunks[0].width + main_chunks[1].width;
-
-                const DRAG_THRESHOLD: u16 = 3; // pixels from divider edge
-
-                if mouse.column.abs_diff(divider0_x) <= DRAG_THRESHOLD {
-                    self.dragging_divider = Some(0);
-                    self.drag_start_x = mouse.column;
-                    self.drag_start_ratios = self.layout_ratios;
-                    return Ok(false);
-                } else if mouse.column.abs_diff(divider1_x) <= DRAG_THRESHOLD {
-                    self.dragging_divider = Some(1);
-                    self.drag_start_x = mouse.column;
-                    self.drag_start_ratios = self.layout_ratios;
-                    return Ok(false);
-                }
-            }
-            MouseEventKind::Drag(MouseButton::Left) => {
-                if let Some(divider_idx) = self.dragging_divider {
-                    let delta = mouse.column as i32 - self.drag_start_x as i32;
-                    self.update_layout_ratios(delta, divider_idx);
-                    return Ok(false);
-                }
-            }
-            MouseEventKind::Up(MouseButton::Left) => {
-                if self.dragging_divider.is_some() {
-                    self.dragging_divider = None;
-                    return Ok(false);
-                }
-            }
-            _ => {}
-        }
+    fn sessions_go_top(&mut self) -> Result<bool> {
+        self.session_panel.list_state.select(Some(0));
         Ok(false)
     }
 
-    fn update_layout_ratios(&mut self, delta: i32, divider_idx: usize) {
-        let min_ratio = 5; // Minimum 5% for any panel
-        let max_ratio = 90; // Maximum 90% for any panel
-
-        if divider_idx == 0 {
-            // Dragging divider between tree (0) and main (1)
-            let new_tree = (self.drag_start_ratios[0] as i32 + delta).clamp(min_ratio, max_ratio);
-            let new_main = 100 - new_tree - self.drag_start_ratios[2] as i32;
-            if new_main >= min_ratio && new_main <= max_ratio {
-                self.layout_ratios[0] = new_tree as u16;
-                self.layout_ratios[1] = new_main as u16;
-            }
-        } else if divider_idx == 1 {
-            // Dragging divider between main (1) and right (2)
-            let new_main = (self.drag_start_ratios[1] as i32 + delta).clamp(min_ratio, max_ratio);
-            let new_right = 100 - self.drag_start_ratios[0] as i32 - new_main;
-            if new_right >= min_ratio && new_right <= max_ratio {
-                self.layout_ratios[1] = new_main as u16;
-                self.layout_ratios[2] = new_right as u16;
-            }
+    fn sessions_go_bottom(&mut self) -> Result<bool> {
+        let len = self.session_panel.sessions.len();
+        if len > 0 {
+            self.session_panel.list_state.select(Some(len - 1));
         }
+        Ok(false)
     }
 
     fn send_chat_message(&mut self) -> Result<()> {
@@ -1478,13 +1370,12 @@ impl TuiApp {
         }
 
         // Main layout: 3 columns (file tree | chat/diff | tool log)
-        // Use dynamic layout_ratios for resizable panels
         let main_chunks = Layout::default()
             .direction(Direction::Horizontal)
             .constraints([
-                Constraint::Percentage(self.layout_ratios[0]), // File tree
-                Constraint::Percentage(self.layout_ratios[1]), // Chat or Diff
-                Constraint::Percentage(self.layout_ratios[2]), // Tool log
+                Constraint::Percentage(20), // File tree
+                Constraint::Percentage(55), // Chat or Diff
+                Constraint::Percentage(25), // Tool log
             ])
             .split(area);
 
