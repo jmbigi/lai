@@ -92,6 +92,33 @@ opción realista eran los modelos `:free`. Dos candidatos fallaron:
 **Modelo finalmente usado en ambos harness: `nvidia/nemotron-3.5-lightning:free`**
 (ctx 1 M declarado, `tools=true`, coste 0).
 
+### 1.4 Comprobación posterior: la lentitud de `ultra-550b` era transitoria
+
+Al día siguiente se volvió a probar `nvidia/nemotron-3-ultra-550b-a55b:free`,
+que en la primera pasada había agotado el tiempo:
+
+| Harness | Corrida 1 | Corrida 2 |
+|---|---:|---:|
+| lai | 56,3 s ✅ | 5,6 s ✅ / 9,0 s ✅ |
+| OpenCode | > 300 s (timeout) | **6,5 s ✅** |
+
+Dos conclusiones:
+
+1. **La cola del tier gratuito es transitoria.** El mismo modelo y el mismo
+   harness pasaron de >300 s a 6 s. Cualquier comparación de tiempo con
+   `:free` mide la cola del proveedor, no el harness. Es la razón por la que
+   §4.2 no da valor a las diferencias de tiempo.
+2. **No hay ningún mecanismo de lai que haga «funcionar» un modelo que OpenCode
+   no puede usar.** Con la cola despejada, OpenCode lo resuelve igual de rápido
+   (6,5 s frente a 5,6 s). La diferencia observada era latencia, no capacidad.
+   Además el gateway de lai es **solo local** (`gateway-go/config.yaml`:
+   `127.0.0.1:8081` → ollama/llama_cpp) y no participa cuando se apunta a un
+   endpoint cloud.
+
+Una sola medición con `:free` no es evidencia de nada: hace falta repetir y
+mirar la dispersión, no el número aislado.
+
+
 ## 2. Diseño del benchmark
 
 ### 2.1 Igualdad de condiciones
