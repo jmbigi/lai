@@ -2,9 +2,9 @@
 
 use crate::context::{format_context_for_llm, ContextAnalyzer};
 use crate::context_budget::{budget_chars_from_window, condense, CondenseStats};
-use crate::llm::{LlmClient, Message, ToolSchema as LlmToolSchema, ToolChoice};
+use crate::llm::{LlmClient, Message, ToolChoice, ToolSchema as LlmToolSchema};
 use crate::services::Services;
-use crate::tools::{ToolRegistry, ToolContext, ToolResponseType, ModelCost, AgentEvent};
+use crate::tools::{AgentEvent, ModelCost, ToolContext, ToolRegistry, ToolResponseType};
 use crate::tui::persist_session;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -265,9 +265,15 @@ pub async fn cmd_chat(prompt: &[String], model: &str, base_url: &str, allow_remo
 
                             // Add tool result to messages
                             let result_str = match &tool_result {
-                                crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
-                                crate::tools::ToolResponseType::Error { content, .. } => content.clone(),
-                                crate::tools::ToolResponseType::Image { content, .. } => content.clone(),
+                                crate::tools::ToolResponseType::Text { content, .. } => {
+                                    content.clone()
+                                }
+                                crate::tools::ToolResponseType::Error { content, .. } => {
+                                    content.clone()
+                                }
+                                crate::tools::ToolResponseType::Image { content, .. } => {
+                                    content.clone()
+                                }
                             };
                             messages.push(Message {
                                 role: "tool".into(),
@@ -455,9 +461,15 @@ pub async fn cmd_chat(prompt: &[String], model: &str, base_url: &str, allow_remo
 
                             // Add tool result to messages
                             let result_str = match &tool_result {
-                                crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
-                                crate::tools::ToolResponseType::Error { content, .. } => content.clone(),
-                                crate::tools::ToolResponseType::Image { content, .. } => content.clone(),
+                                crate::tools::ToolResponseType::Text { content, .. } => {
+                                    content.clone()
+                                }
+                                crate::tools::ToolResponseType::Error { content, .. } => {
+                                    content.clone()
+                                }
+                                crate::tools::ToolResponseType::Image { content, .. } => {
+                                    content.clone()
+                                }
                             };
                             messages.push(Message {
                                 role: "tool".into(),
@@ -669,8 +681,12 @@ pub async fn cmd_code(
                     Ok(result) => {
                         let result_str = match &result {
                             crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
-                            crate::tools::ToolResponseType::Error { content, .. } => content.clone(),
-                            crate::tools::ToolResponseType::Image { content, .. } => content.clone(),
+                            crate::tools::ToolResponseType::Error { content, .. } => {
+                                content.clone()
+                            }
+                            crate::tools::ToolResponseType::Image { content, .. } => {
+                                content.clone()
+                            }
                         };
                         println!("{}", result_str);
                     }
@@ -694,8 +710,12 @@ pub async fn cmd_code(
                     Ok(result) => {
                         let result_str = match &result {
                             crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
-                            crate::tools::ToolResponseType::Error { content, .. } => content.clone(),
-                            crate::tools::ToolResponseType::Image { content, .. } => content.clone(),
+                            crate::tools::ToolResponseType::Error { content, .. } => {
+                                content.clone()
+                            }
+                            crate::tools::ToolResponseType::Image { content, .. } => {
+                                content.clone()
+                            }
                         };
                         println!("{}", result_str);
                     }
@@ -951,8 +971,13 @@ async fn execute_structured_plan(
     emit: &dyn Fn(crate::tools::AgentEvent),
     verify: bool,
 ) -> Result<crate::change_engine::ExecutionResult, String> {
-    use crate::planner::{create_plan_from_task, Planner, Plan, PlanStep, PlanStatus, VerificationLevel, VerificationScope};
-    use crate::change_engine::{ChangeEngine, ChangeEngineConfig, ExecutionState, FileChange, ChangeType};
+    use crate::change_engine::{
+        ChangeEngine, ChangeEngineConfig, ChangeType, ExecutionState, FileChange,
+    };
+    use crate::planner::{
+        create_plan_from_task, Plan, PlanStatus, PlanStep, Planner, VerificationLevel,
+        VerificationScope,
+    };
     use crate::verification_engine::VerificationEngine;
     use std::path::PathBuf;
 
@@ -999,7 +1024,10 @@ async fn execute_structured_plan(
             break;
         }
 
-        println!("\n--- Executing Step {}/{}: {} ---", iteration, max_iterations, step.name);
+        println!(
+            "\n--- Executing Step {}/{}: {} ---",
+            iteration, max_iterations, step.name
+        );
         println!("   Description: {}", step.description);
         println!("   Tool: {:?}", step.tool);
 
@@ -1020,7 +1048,7 @@ async fn execute_structured_plan(
 
         let step_result = if let Some(tool_name) = &step.tool {
             // Convert step.arguments Value to HashMap
-            let args: std::collections::HashMap<String, serde_json::Value> = 
+            let args: std::collections::HashMap<String, serde_json::Value> =
                 match serde_json::from_value(step.arguments.clone()) {
                     Ok(args) => args,
                     Err(e) => {
@@ -1073,7 +1101,8 @@ async fn execute_structured_plan(
 
         // Create checkpoint after successful step
         if step_result.is_ok() {
-            let _ = change_engine.create_checkpoint(&plan.id, &format!("After step: {}", step.name));
+            let _ =
+                change_engine.create_checkpoint(&plan.id, &format!("After step: {}", step.name));
             completed_steps.push(step.id.clone());
         } else {
             failed_step = Some(step.id.clone());
@@ -1172,13 +1201,21 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
             &task_id,
             &emit,
             verify,
-        ).await {
+        )
+        .await
+        {
             Ok(result) => {
-                println!("✅ Structured plan execution completed: {:?}", result.final_state);
+                println!(
+                    "✅ Structured plan execution completed: {:?}",
+                    result.final_state
+                );
                 return;
             }
             Err(e) => {
-                eprintln!("❌ Structured planning failed: {}. Falling back to classic auto mode.", e);
+                eprintln!(
+                    "❌ Structured planning failed: {}. Falling back to classic auto mode.",
+                    e
+                );
             }
         }
     }
@@ -1234,47 +1271,38 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
             // compite con el código. Un solo comando por turno, edición con
             // heredoc y `git diff` para comprobar el resultado.
             r#"You are a coding agent working inside a git repository (your current directory).
-You have EXACTLY ONE tool: `bash`. Call it with a single shell command per turn.
-
-IMPORTANT: You ONLY have access to the `bash` tool. Do NOT use any other tools.
-Do NOT call `apply_patch`, `read_file`, `write_file`, `edit`, `replace_lines`, `list_dir`, `run_command`, `grep`, `find_files`, `repo_map`, `run_python`, `todo`, `git_add`, `git_commit`, `git_status`, `git_diff`, `git_rollback`, `git_undo`, or any other tool. ONLY use `bash`.
+There is exactly ONE function tool available: `bash`. Call it for every action.
+Do not write tool-call JSON in your reply and do not invent function names: call
+the `bash` function directly with a single shell command per turn.
 
 How to work:
 - Explore: `ls`, `grep -rn "symbol" .`, `sed -n '1,80p' file`.
-- Edit: `python - <<'EOF' ... EOF` or `sed -i`, or `cat > file <<'EOF' ... EOF`.
+- Edit small fragments with one `sed -i` command; for larger rewrites use
+  `python3 -c "..."` or `cat > file <<'EOF' ... EOF`.
   Never paste example code from the issue: change the real file.
-- Verify: `python -m py_compile file.py`, `pytest -q path::test`, `cargo check`.
+- Verify: `python3 -m py_compile file.py`, `pytest -q path::test`, `cargo test`.
 - Finish: run `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT` as the only command of
   a turn. That ends the run; do not combine it with other commands.
 
 Rules:
 - One command per turn; the result comes back to you.
+- Keep the command short and avoid nested quotes/newlines that break tool-call JSON.
 - Only change what is necessary to fix the issue. Do not modify tests.
 - If a command fails, read the error and try a different approach; do not repeat it.
-- ONLY USE THE `bash` TOOL. NO OTHER TOOLS EXIST.
 "#
             .to_string()
         }
         crate::tools::ToolProfile::Lazy => {
             // Lazy profile: core tools + load_tools for on-demand expansion
             format!(
-                r#"You are an AI assistant with access to tools. You can use tools by responding with JSON in a code block.
+                r#"You are an AI coding assistant with access to function tools through the
+native tool-calling interface. Call the provided functions directly; do not wrap
+tool calls in markdown code fences and do not invent function names.
 
 {tools_description}
 
-When you need to use a tool, respond with a JSON code block in this format:
-
-```json
-{{
-  "tool": "tool_name",
-  "arguments": {{
-    "arg1": "value1",
-    "arg2": "value2"
-  }}
-}}
-```
-
-You can call multiple tools in one response by including multiple JSON blocks. After each tool call, you will receive the result. Continue until the task is complete.
+Call the function with its JSON arguments as the API expects. After each tool
+call, you will receive the result. Continue until the task is complete.
 
 For work with 3+ steps, call `todo` with action=set to record a short plan, then
 mark items done as you finish them. Keep it under 6 items.
@@ -1299,7 +1327,7 @@ Call `load_tools` with the tool names you need, e.g.:
 {{"tool": "load_tools", "arguments": {{"tools": ["grep", "find_files"]}}}}
 ```
 
-IMPORTANT: Only output the JSON code block when you want to call a tool. Otherwise, respond normally with text.
+IMPORTANT: Only call a function when you want to act. Otherwise, respond normally with text.
 
 TOOL USAGE GUIDE:
 - "write_file": CREATE a new file, or REPLACE an existing one entirely. Args: {{"path": "file.py", "content": "code here"}}
@@ -1376,25 +1404,17 @@ EXAMPLE - Loading additional tools:
 If the user asks you to create a file, your FIRST tool call MUST be "write_file"."#
             )
         }
-        _ => { // Full profile
+        _ => {
+            // Full profile
             format!(
-                r#"You are an AI assistant with access to tools. You can use tools by responding with JSON in a code block.
+                r#"You are an AI coding assistant with access to function tools through the
+native tool-calling interface. Call the provided functions directly; do not wrap
+tool calls in markdown code fences and do not invent function names.
 
 {tools_description}
 
-When you need to use a tool, respond with a JSON code block in this format:
-
-```json
-{{
-  "tool": "tool_name",
-  "arguments": {{
-    "arg1": "value1",
-    "arg2": "value2"
-  }}
-}}
-```
-
-You can call multiple tools in one response by including multiple JSON blocks. After each tool call, you will receive the result. Continue until the task is complete.
+Call the function with its JSON arguments as the API expects. After each tool
+call, you will receive the result. Continue until the task is complete.
 
 For work with 3+ steps, call `todo` with action=set to record a short plan, then
 mark items done as you finish them. Keep it under 6 items.
@@ -1415,7 +1435,7 @@ Workflow for fixing a bug:
 Never claim a test passed if you did not run it. Never paste example code from
 the issue over the real file.
 
-IMPORTANT: Only output the JSON code block when you want to call a tool. Otherwise, respond normally with text.
+IMPORTANT: Only call a function when you want to act. Otherwise, respond normally with text.
 
 TOOL USAGE GUIDE:
 - "write_file": CREATE a new file, or REPLACE an existing one entirely. Args: {{"path": "file.py", "content": "code here"}}
@@ -1547,6 +1567,26 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     // ningún cambio, se le dice explícitamente cuántos turnos quedan y se le
     // pide que actúe. Una sola vez, para no convertir el bucle en ruido.
     let mut edits_made: u32 = 0;
+    // Herramientas ejecutadas en toda la sesión. En el perfil bash no hay
+    // `edit`/`write_file`: los cambios se hacen con `sed -i` o redirecciones,
+    // así que `edits_made` no los ve. Los tests finales deben correr igual.
+    let mut tool_calls_made: u32 = 0;
+    // Resultado de la última verificación con tests del proyecto. `None` =
+    // todavía no se ejecutaron; `Some(true)` = pasan (no repetir al final).
+    let mut last_tests_passed: Option<bool> = None;
+    // Verificación periódica: como máximo N ejecuciones de la suite por sesión
+    // (una suite real puede tardar minutos; 0 = solo al terminar).
+    let mut edits_at_last_test: u32 = 0;
+    let mut test_runs: u32 = 0;
+    let max_test_runs: u32 = std::env::var("LAI_AUTO_TEST_MAX_RUNS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(4);
+    // Un fallo de parseo de tool call en el servidor (Ollama devuelve HTTP 500
+    // cuando el JSON de la llamada Harmony viene mal formado) no debe abortar
+    // la sesión: se pide al modelo reintentar con una llamada más simple.
+    let mut parse_error_retries: u32 = 0;
+    const MAX_PARSE_ERROR_RETRIES: u32 = 3;
     // Consumo acumulado del modelo (Regla 11: medir, no suponer).
     let mut prompt_tokens: u64 = 0;
     let mut completion_tokens: u64 = 0;
@@ -1728,6 +1768,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
 
         match result {
             Ok(outcome) => {
+                parse_error_retries = 0;
                 let truncated = outcome.truncated();
                 stream_finish_reason = outcome.finish_reason;
                 stream_usage = outcome.usage.clone();
@@ -1752,7 +1793,8 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                     emit(crate::tools::AgentEvent::ToolCallStart {
                         name: tc.function.name.clone(),
                         id: call_id,
-                        arguments: serde_json::to_value(&tc.function.arguments).unwrap_or(serde_json::json!({})),
+                        arguments: serde_json::to_value(&tc.function.arguments)
+                            .unwrap_or(serde_json::json!({})),
                     });
                 }
 
@@ -1804,6 +1846,30 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 }
             }
             Err(e) => {
+                let err_text = e.to_string();
+                if is_tool_call_parse_error(&err_text)
+                    && parse_error_retries < MAX_PARSE_ERROR_RETRIES
+                {
+                    parse_error_retries += 1;
+                    println!(
+                        "↻ El servidor no pudo parsear la tool call ({}/{}); \
+                         pidiendo al modelo una llamada más simple",
+                        parse_error_retries, MAX_PARSE_ERROR_RETRIES
+                    );
+                    messages.push(crate::llm::Message {
+                        role: "user".into(),
+                        content: "The server could not parse your previous tool call because \
+                                  its JSON was malformed. Retry the SAME action with one simple \
+                                  tool call: keep the command on a single line, avoid heredocs \
+                                  and nested quotes. For a small edit use \
+                                  `sed -i 's/old/new/' file`."
+                            .into(),
+                        tool_calls: None,
+                        tool_call_id: None,
+                        name: None,
+                    });
+                    continue;
+                }
                 eprintln!("Error: {}", e);
                 break;
             }
@@ -1813,13 +1879,22 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         if let Some(prompt) = stream_usage.get("prompt_tokens").and_then(|v| v.as_u64()) {
             prompt_tokens += prompt;
         }
-        if let Some(done) = stream_usage.get("completion_tokens").and_then(|v| v.as_u64()) {
+        if let Some(done) = stream_usage
+            .get("completion_tokens")
+            .and_then(|v| v.as_u64())
+        {
             completion_tokens += done;
         }
-        if let Some(cached) = stream_usage.get("cache_creation_tokens").and_then(|v| v.as_u64()) {
+        if let Some(cached) = stream_usage
+            .get("cache_creation_tokens")
+            .and_then(|v| v.as_u64())
+        {
             cache_creation_tokens += cached;
         }
-        if let Some(cached_read) = stream_usage.get("cache_read_tokens").and_then(|v| v.as_u64()) {
+        if let Some(cached_read) = stream_usage
+            .get("cache_read_tokens")
+            .and_then(|v| v.as_u64())
+        {
             cache_read_tokens += cached_read;
         }
 
@@ -1833,12 +1908,13 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 .ok()
                 .and_then(|v| v.parse::<f64>().ok())
                 .unwrap_or(0.60);
-            (prompt_tokens as f64 * input_price + completion_tokens as f64 * output_price) / 1_000_000.0
+            (prompt_tokens as f64 * input_price + completion_tokens as f64 * output_price)
+                / 1_000_000.0
         } else {
             // Local models: cost is 0
             0.0
         };
-        
+
         cost = crate::tools::ModelCost {
             input_tokens: prompt_tokens,
             output_tokens: completion_tokens,
@@ -1851,7 +1927,11 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         let msg = crate::llm::Message {
             role: "assistant".into(),
             content: content_buffer.clone(),
-            tool_calls: if tool_calls_received.is_empty() { None } else { Some(tool_calls_received.clone()) },
+            tool_calls: if tool_calls_received.is_empty() {
+                None
+            } else {
+                Some(tool_calls_received.clone())
+            },
             tool_call_id: None,
             name: None,
         };
@@ -1872,8 +1952,50 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         }
 
         if tool_calls.is_empty() {
-            let has_worked = edits_made > 0;
-            if !has_worked && nudges < MAX_NUDGES && iteration < max_iterations {
+            let has_edited = edits_made > 0;
+            let has_acted = tool_calls_made > 0;
+
+            // Before declaring success, run the project's tests if the agent
+            // acted (edits or bash commands) and tests are not known to pass.
+            if has_acted && auto_tests_enabled() && last_tests_passed != Some(true) {
+                edits_at_last_test = edits_made;
+                test_runs += 1;
+                match run_tests(&cwd) {
+                    Ok(TestRun::Passed) => {
+                        last_tests_passed = Some(true);
+                        println!("✅ Tests passed after edits.");
+                        emit(crate::tools::AgentEvent::TaskComplete {
+                            success: true,
+                            summary: "Project tests passed".into(),
+                        });
+                        break 'agent;
+                    }
+                    Ok(TestRun::Failed) => {
+                        last_tests_passed = Some(false);
+                        println!("⚠ Tests failed after the agent stopped; asking for a fix.");
+                        messages.push(crate::llm::Message {
+                            role: "user".into(),
+                            content: format!(
+                                "TESTS FAILED after your edits. The changes did not solve the \
+                                 task.\nRead the failing tests and the code, then fix the cause. \
+                                 Run the tests again before finishing.\n\nTASK:\n{task}"
+                            ),
+                            tool_calls: None,
+                            tool_call_id: None,
+                            name: None,
+                        });
+                        continue;
+                    }
+                    Ok(TestRun::NoFramework) => {
+                        println!("ℹ No known test framework detected; skipping test loop.");
+                    }
+                    Err(e) => {
+                        println!("ℹ Could not run project tests: {e}");
+                    }
+                }
+            }
+
+            if !has_edited && nudges < MAX_NUDGES && iteration < max_iterations {
                 nudges += 1;
                 println!(
                     "↻ No tool call emitted; asking the model to act ({}/{})",
@@ -1904,10 +2026,22 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
         }
 
         println!("🔧 Executing {} tool call(s)...", tool_calls.len());
+        tool_calls_made += tool_calls.len() as u32;
+        // La retroalimentación se envía después de todos los mensajes `tool`,
+        // nunca entre la tool call y su resultado (rompería el protocolo).
+        let mut post_tool_feedback: Vec<String> = Vec::new();
 
         for call in tool_calls {
             let name = &call["tool"];
-            let name_str = name.as_str().unwrap_or("");
+            let raw_name = name.as_str().unwrap_or("");
+            let resolved_name = canonical_tool_name(raw_name, &tools);
+            if resolved_name != raw_name {
+                println!(
+                    "  ↪ herramienta '{}' resuelta como '{}'",
+                    raw_name, resolved_name
+                );
+            }
+            let name_str = resolved_name.as_str();
             let call_id = call
                 .get("id")
                 .and_then(|v| v.as_str())
@@ -1918,10 +2052,16 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
                 .map(|obj| obj.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
                 .unwrap_or_default();
 
-            // Extract file path for auto-commit staging BEFORE arguments is moved
-            let file_path: String = arguments.get("path").and_then(|v| v.as_str()).unwrap_or(".").to_string();
-
             arguments = normalize_tool_arguments(name_str, arguments);
+
+            // Paths touched by this call. `apply_patch` carries them inside the
+            // patch, not in a `path` argument; without this, syntax validation
+            // and auto-commit operated on ".".
+            let edited_files = edited_file_paths(name_str, &arguments);
+            let file_path = edited_files
+                .first()
+                .cloned()
+                .unwrap_or_else(|| ".".to_string());
 
             if let Some(error) = arguments.get("_error") {
                 let error_msg = error.as_str().unwrap_or("Unknown error");
@@ -2001,14 +2141,48 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
             }
 
             let check_commands = crate::policy::command_allowlist_from_env();
-            let tool_result = if matches!(
+            // En el perfil bash las ediciones no pasan por `validate_syntax`.
+            // Se toma una foto de mtimes y se validan solo los archivos que el
+            // comando cambió (una lectura no dispara nada).
+            let syntax_before = if matches!(name_str, "bash" | "run_command") {
+                Some(snapshot_source_mtimes(&cwd))
+            } else {
+                None
+            };
+            // gpt-oss suele enviar `apply_patch <<'PATCH' …` como comando de
+            // shell. No es un ejecutable: interpretarlo aquí evita perder el
+            // turno y aplica el cambio con la misma semántica que `edit`.
+            let mut applied_patch_via_shell = false;
+            let shell_patch = if matches!(name_str, "bash" | "run_command") {
+                arguments
+                    .get("command")
+                    .and_then(|v| v.as_str())
+                    .and_then(|cmd| apply_openai_patch_from_shell(&cwd, cmd))
+            } else {
+                None
+            };
+            let tool_result = if let Some(result) = shell_patch {
+                match result {
+                    Ok(message) => {
+                        applied_patch_via_shell = true;
+                        println!("  ✓ {}", message);
+                        Ok(crate::tools::ToolResponseType::Text {
+                            content: message,
+                            metadata: None,
+                        })
+                    }
+                    Err(message) => Ok(crate::tools::ToolResponseType::Error {
+                        content: format!(
+                            "apply_patch no se pudo aplicar: {message}. Edita con \
+                             `sed -i 's/viejo/nuevo/' archivo` o con la herramienta edit."
+                        ),
+                        metadata: None,
+                        code: Some("PATCH_FALLBACK_ERROR".into()),
+                    }),
+                }
+            } else if matches!(
                 name_str,
-                "write_file"
-                    | "apply_patch"
-                    | "edit"
-                    | "git_add"
-                    | "git_commit"
-                    | "git_rollback"
+                "write_file" | "apply_patch" | "edit" | "git_add" | "git_commit" | "git_rollback"
             ) || (check_commands
                 && matches!(name_str, "run_command" | "bash" | "run_python"))
             {
@@ -2016,8 +2190,16 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
             } else if let Some(func) = tools.tools.get(name_str) {
                 func(arguments, tool_ctx.clone()).await
             } else {
+                let mut available: Vec<String> = tools.tools.keys().cloned().collect();
+                available.sort();
                 Ok(crate::tools::ToolResponseType::Error {
-                    content: format!("Unknown tool: {}", name_str),
+                    content: format!(
+                        "Unknown tool '{}'. Use an exact function name from the provided \
+                         list. Available tools: {}. Do not invent namespaces such as \
+                         repo_browser.* or assistant.*.",
+                        raw_name,
+                        available.join(", ")
+                    ),
                     metadata: None,
                     code: Some("TOOL_NOT_FOUND".into()),
                 })
@@ -2025,68 +2207,91 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
 
             let tool_result = match tool_result {
                 Ok(r) => {
-                    println!("  ✓ Done");
-                    if matches!(name_str, "write_file" | "apply_patch" | "edit" | "replace_lines") {
-                        edits_made += 1;
-                        
-                        // Syntax validation after edit (prevent IndentationError etc.)
-                        let edited_path = PathBuf::from(&file_path);
-                        if edited_path.exists() {
-                            if let Err(syntax_err) = validate_syntax(&cwd, &edited_path) {
-                                eprintln!("  ⚠ Syntax validation failed for {}: {}", file_path, syntax_err);
-                                // Feed syntax error back to model
-                                messages.push(crate::llm::Message {
-                                    role: "user".into(),
-                                    content: format!(
-                                        "SYNTAX ERROR in {}: {}\n\nPlease fix the syntax error and try again.",
-                                        file_path, syntax_err
-                                    ),
-                                    tool_calls: None,
-                                    tool_call_id: None,
-                                    name: None,
-                                });
+                    // Una respuesta Error llega como Ok(ToolResponseType::Error).
+                    // Antes se imprimía "✓ Done" y se contaba como edición, así
+                    // que un `edit` con old_string inexistente pasaba por éxito.
+                    let is_error = matches!(&r, crate::tools::ToolResponseType::Error { .. });
+                    if is_error {
+                        let message = match &r {
+                            crate::tools::ToolResponseType::Error { content, .. } => {
+                                content.clone()
+                            }
+                            _ => String::new(),
+                        };
+                        println!("  ✗ Error: {}", message);
+                        emit(crate::tools::AgentEvent::ToolCallError {
+                            name: name_str.to_string(),
+                            id: call_id.clone(),
+                            error: message,
+                        });
+                    } else {
+                        println!("  ✓ Done");
+                        if matches!(
+                            name_str,
+                            "write_file" | "apply_patch" | "edit" | "replace_lines"
+                        ) {
+                            edits_made += 1;
+
+                            // Syntax validation after edit (prevent IndentationError etc.)
+                            let mut syntax_errors: Vec<String> = Vec::new();
+                            for rel in &edited_files {
+                                let p = PathBuf::from(rel);
+                                let p = if p.is_absolute() { p } else { cwd.join(&p) };
+                                if p.is_file() {
+                                    if let Err(err) = validate_syntax(&cwd, &p) {
+                                        syntax_errors.push(format!("{rel}: {err}"));
+                                    }
+                                }
+                            }
+
+                            if !syntax_errors.is_empty() {
+                                let joined = syntax_errors.join("\n");
+                                eprintln!("  ⚠ Syntax validation failed:\n{joined}");
+                                post_tool_feedback.push(format!(
+                                    "SYNTAX ERROR after your edit:\n{joined}\n\n\
+                                     Fix the syntax error before doing anything else."
+                                ));
                                 // Decrement edits_made since we're asking for a fix
                                 edits_made = edits_made.saturating_sub(1);
+                            } else {
+                                // Auto-commit only after a syntactically valid edit.
+                                if let Some(add_func) = tools.tools.get("git_add") {
+                                    let add_args = serde_json::json!({
+                                        "path": ".",
+                                        "files": file_path
+                                    });
+                                    let add_args_map: HashMap<String, Value> =
+                                        serde_json::from_value(add_args).unwrap_or_default();
+                                    let add_ctx = crate::tools::ToolContext::new()
+                                        .with_session(session_id.clone())
+                                        .with_task(task_id.clone())
+                                        .with_working_dir(cwd.to_string_lossy().to_string())
+                                        .with_iteration(iteration);
+                                    let _ = add_func(add_args_map, add_ctx).await;
+                                }
+
+                                let commit_args: HashMap<String, Value> =
+                                    serde_json::from_value(serde_json::json!({
+                                        "path": ".",
+                                        "message": format!("lai: auto commit after {}", name_str)
+                                    }))
+                                    .unwrap_or_default();
+                                if let Some(commit_func) = tools.tools.get("git_commit") {
+                                    let commit_ctx = crate::tools::ToolContext::new()
+                                        .with_session(session_id.clone())
+                                        .with_task(task_id.clone())
+                                        .with_working_dir(cwd.to_string_lossy().to_string())
+                                        .with_iteration(iteration);
+                                    let _ = commit_func(commit_args, commit_ctx).await;
+                                }
                             }
                         }
-                        
-                        // Auto-commit after successful edits: stage the file and commit
-                        // Use file_path extracted before arguments was moved
-                        
-                        // Stage the file
-                        if let Some(add_func) = tools.tools.get("git_add") {
-                            let add_args = serde_json::json!({
-                                "path": ".",
-                                "files": file_path
-                            });
-                            let add_args_map: HashMap<String, Value> = serde_json::from_value(add_args).unwrap_or_default();
-                            let add_ctx = crate::tools::ToolContext::new()
-                                .with_session(session_id.clone())
-                                .with_task(task_id.clone())
-                                .with_working_dir(cwd.to_string_lossy().to_string())
-                                .with_iteration(iteration);
-                            let _ = add_func(add_args_map, add_ctx).await;
-                        }
-                        
-                        // Auto-commit after successful edits
-                        let commit_args: HashMap<String, Value> = serde_json::from_value(serde_json::json!({
-                            "path": ".",
-                            "message": format!("lai: auto commit after {}", name_str)
-                        })).unwrap_or_default();
-                        if let Some(commit_func) = tools.tools.get("git_commit") {
-                            let commit_ctx = crate::tools::ToolContext::new()
-                                .with_session(session_id.clone())
-                                .with_task(task_id.clone())
-                                .with_working_dir(cwd.to_string_lossy().to_string())
-                                .with_iteration(iteration);
-                            let _ = commit_func(commit_args, commit_ctx).await;
-                        }
+                        emit(crate::tools::AgentEvent::ToolCallComplete {
+                            name: name_str.to_string(),
+                            id: call_id.clone(),
+                            result: r.clone(),
+                        });
                     }
-                    emit(crate::tools::AgentEvent::ToolCallComplete {
-                        name: name_str.to_string(),
-                        id: call_id.clone(),
-                        result: r.clone(),
-                    });
                     r
                 }
                 Err(e) => {
@@ -2104,6 +2309,32 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
                     err_resp
                 }
             };
+
+            if applied_patch_via_shell {
+                edits_made += 1;
+            }
+
+            if let Some(before) = syntax_before {
+                if !matches!(&tool_result, crate::tools::ToolResponseType::Error { .. }) {
+                    let changed = changed_source_files(&cwd, &before);
+                    let mut shell_syntax_errors: Vec<String> = Vec::new();
+                    for path in changed {
+                        let rel = path.strip_prefix(&cwd).unwrap_or(&path);
+                        if let Err(err) = validate_syntax(&cwd, &path) {
+                            shell_syntax_errors.push(format!("{}: {err}", rel.display()));
+                        }
+                    }
+                    if !shell_syntax_errors.is_empty() {
+                        let joined = shell_syntax_errors.join("\n");
+                        eprintln!("  ⚠ Syntax validation failed after shell edit:\n{joined}");
+                        post_tool_feedback.push(format!(
+                            "SYNTAX ERROR after your shell command:\n{joined}\n\n\
+                             Fix the syntax error before doing anything else."
+                        ));
+                        edits_made += 1;
+                    }
+                }
+            }
 
             let tool_result_str = match &tool_result {
                 crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
@@ -2132,30 +2363,49 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
             }
         }
 
-        // Test verification loop: after edits, run tests to verify
-        // This prevents the "IndentationError" issue where agent finishes without verifying
-        if edits_made > 0 && iteration >= 2 {
-            // Only verify if we've made edits and are past the first few iterations
-            let test_passed = run_tests(&cwd).unwrap_or(false);
-            if !test_passed {
-                // Tests failed - feed back to model
-                messages.push(crate::llm::Message {
-                    role: "user".into(),
-                    content: format!(
-                        "TESTS FAILED after your edits. The changes did not fix the issue.\n\
-                         Please read the failing tests, understand the expected behavior, \
-                         and fix the code. Then run the tests again.\n\n\
-                         TASK:\n{}",
-                        task
-                    ),
-                    tool_calls: None,
-                    tool_call_id: None,
-                    name: None,
-                });
-                // Don't break, let the model try again
-                edits_made = 0; // Reset to force more iterations
-            } else {
-                println!("✅ Tests passed after edits!");
+        if !post_tool_feedback.is_empty() {
+            messages.push(crate::llm::Message {
+                role: "user".into(),
+                content: post_tool_feedback.join("\n\n"),
+                tool_calls: None,
+                tool_call_id: None,
+                name: None,
+            });
+        }
+
+        // Verificación periódica: si hubo ediciones nuevas y no sabemos que los
+        // tests pasan, ejecutar la suite (con un tope de veces por sesión).
+        // El fallo se devuelve al modelo en el siguiente turno, que es lo que
+        // evita terminar con un archivo roto o con un `pytest.py` que ensombrece
+        // el runner real.
+        if auto_tests_enabled()
+            && edits_made > edits_at_last_test
+            && last_tests_passed != Some(true)
+            && test_runs < max_test_runs
+        {
+            edits_at_last_test = edits_made;
+            test_runs += 1;
+            match run_tests(&cwd) {
+                Ok(TestRun::Passed) => {
+                    last_tests_passed = Some(true);
+                    println!("✅ Tests passed after edits.");
+                }
+                Ok(TestRun::Failed) => {
+                    last_tests_passed = Some(false);
+                    println!("⚠ Tests failed after edits; giving feedback to the model.");
+                    messages.push(crate::llm::Message {
+                        role: "user".into(),
+                        content: format!(
+                            "TESTS FAILED after your edits. Read the failure, fix the cause, \
+                             and run the tests again before finishing.\n\nTASK:\n{task}"
+                        ),
+                        tool_calls: None,
+                        tool_call_id: None,
+                        name: None,
+                    });
+                }
+                Ok(TestRun::NoFramework) => {}
+                Err(e) => println!("ℹ Could not run project tests: {e}"),
             }
         }
 
@@ -2165,14 +2415,28 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
         });
     }
 
-    // Final verification before completing (if not already verified)
-    if edits_made > 0 && !verify {
+    // Final verification if the loop exhausted its iterations before the
+    // agent stopped cleanly. Never re-run tests that already passed.
+    if (edits_made > 0 || tool_calls_made > 0)
+        && last_tests_passed != Some(true)
+        && auto_tests_enabled()
+    {
         println!("🔍 Running final test verification...");
-        let test_passed = run_tests(&cwd).unwrap_or(false);
-        if !test_passed {
-            println!("⚠ Tests failed. Consider running with --verify flag for bounded verification.");
-        } else {
-            println!("✅ Final tests passed!");
+        match run_tests(&cwd) {
+            Ok(TestRun::Passed) => {
+                last_tests_passed = Some(true);
+                println!("✅ Final tests passed!");
+            }
+            Ok(TestRun::Failed) => {
+                last_tests_passed = Some(false);
+                println!(
+                    "⚠ Tests failed. Consider running with --verify flag for bounded verification."
+                );
+            }
+            Ok(TestRun::NoFramework) => {
+                println!("ℹ No known test framework detected; final verification skipped.");
+            }
+            Err(e) => println!("ℹ Could not run final tests: {e}"),
         }
     }
 
@@ -2454,8 +2718,14 @@ fn build_minimal_context(cwd: &Path) -> String {
 
     // Only key config files (names only, not content)
     let key_files = [
-        "Cargo.toml", "pyproject.toml", "package.json", "go.mod",
-        "pom.xml", "build.gradle", "Dockerfile", "Makefile",
+        "Cargo.toml",
+        "pyproject.toml",
+        "package.json",
+        "go.mod",
+        "pom.xml",
+        "build.gradle",
+        "Dockerfile",
+        "Makefile",
     ];
     let mut found = Vec::new();
     for kf in key_files {
@@ -2465,6 +2735,26 @@ fn build_minimal_context(cwd: &Path) -> String {
     }
     if !found.is_empty() {
         parts.push(format!("Config files: {}", found.join(", ")));
+        // El tipo de proyecto decide el comando de verificación. Sin esta
+        // pista, modelos pequeños ejecutan `pytest` en un crate de Rust y
+        // repiten el comando hasta agotar las iteraciones.
+        let verify = if cwd.join("Cargo.toml").exists() {
+            Some("Rust project: verify with `cargo test` (not pytest).")
+        } else if cwd.join("package.json").exists() {
+            Some("Node.js project: verify with `npm test`.")
+        } else if cwd.join("go.mod").exists() {
+            Some("Go project: verify with `go test ./...`.")
+        } else if cwd.join("pyproject.toml").exists()
+            || cwd.join("pytest.ini").exists()
+            || cwd.join("requirements.txt").exists()
+        {
+            Some("Python project: verify with `python -m pytest -q`.")
+        } else {
+            None
+        };
+        if let Some(verify) = verify {
+            parts.push(verify.to_string());
+        }
         parts.push(String::new());
     }
 
@@ -2474,7 +2764,10 @@ fn build_minimal_context(cwd: &Path) -> String {
             .filter_map(|e| e.ok())
             .filter(|e| e.path().is_dir())
             .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
-            .filter(|e| !["target", "node_modules", ".git", "build", "dist"].contains(&e.file_name().to_string_lossy().as_ref()))
+            .filter(|e| {
+                !["target", "node_modules", ".git", "build", "dist"]
+                    .contains(&e.file_name().to_string_lossy().as_ref())
+            })
             .map(|e| e.file_name().to_string_lossy().to_string())
             .collect();
         if !dirs.is_empty() {
@@ -2489,16 +2782,45 @@ fn build_minimal_context(cwd: &Path) -> String {
 fn is_bug_task(task: &str) -> bool {
     let task_lower = task.to_lowercase();
     let bug_keywords = [
-        "bug", "fix", "error", "issue", "broken", "fail", "crash", "exception",
-        "incorrect", "wrong", "not working", "doesn't work", "does not work",
-        "regression", "defect", "problem",
+        "bug",
+        "fix",
+        "error",
+        "issue",
+        "broken",
+        "fail",
+        "crash",
+        "exception",
+        "incorrect",
+        "wrong",
+        "not working",
+        "doesn't work",
+        "does not work",
+        "regression",
+        "defect",
+        "problem",
     ];
     bug_keywords.iter().any(|kw| task_lower.contains(kw))
 }
 
+/// Intérprete de Python disponible. En muchas distribuciones solo existe
+/// `python3`; usar `python` a secas hacía que cada edición Python pareciera
+/// tener un error de sintaxis.
+fn python_bin() -> &'static str {
+    if std::process::Command::new("python3")
+        .arg("--version")
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+    {
+        "python3"
+    } else {
+        "python"
+    }
+}
+
 /// Validate Python syntax after an edit
 fn validate_python_syntax(file_path: &Path) -> Result<(), String> {
-    let output = std::process::Command::new("python")
+    let output = std::process::Command::new(python_bin())
         .arg("-m")
         .arg("py_compile")
         .arg(file_path)
@@ -2568,19 +2890,138 @@ fn validate_syntax(cwd: &Path, file_path: &Path) -> Result<(), String> {
     }
 }
 
+const SOURCE_EXTENSIONS: &[&str] = &["py", "rs", "js", "ts", "jsx", "tsx", "go"];
+const SNAPSHOT_SKIP_DIRS: &[&str] = &[
+    "target",
+    "node_modules",
+    ".git",
+    ".lai",
+    ".benchmarks",
+    "__pycache__",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".mypy_cache",
+];
+
+/// Foto de los mtimes de los archivos fuente del proyecto.
+///
+/// El perfil bash edita con `sed -i`, redirecciones o `python -c`; esas
+/// ediciones no pasan por `validate_syntax`. Comparar esta foto antes/después
+/// de cada comando permite validar solo lo que cambió, sin ralentizar lecturas.
+fn snapshot_source_mtimes(cwd: &Path) -> HashMap<PathBuf, std::time::SystemTime> {
+    let mut map = HashMap::new();
+    let mut budget = 2_000usize;
+    collect_source_mtimes(cwd, 0, &mut map, &mut budget);
+    map
+}
+
+fn collect_source_mtimes(
+    dir: &Path,
+    depth: usize,
+    map: &mut HashMap<PathBuf, std::time::SystemTime>,
+    budget: &mut usize,
+) {
+    if depth > 6 || *budget == 0 {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if *budget == 0 {
+            return;
+        }
+        let path = entry.path();
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if path.is_dir() {
+            if !SNAPSHOT_SKIP_DIRS.contains(&name.as_ref()) {
+                collect_source_mtimes(&path, depth + 1, map, budget);
+            }
+            continue;
+        }
+        let Some(ext) = path.extension().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if !SOURCE_EXTENSIONS.contains(&ext) {
+            continue;
+        }
+        *budget -= 1;
+        if let Ok(meta) = entry.metadata() {
+            if let Ok(mtime) = meta.modified() {
+                map.insert(path, mtime);
+            }
+        }
+    }
+}
+
+/// Archivos fuente nuevos o con mtime distinto respecto de la foto.
+fn changed_source_files(
+    cwd: &Path,
+    before: &HashMap<PathBuf, std::time::SystemTime>,
+) -> Vec<PathBuf> {
+    let after = snapshot_source_mtimes(cwd);
+    let mut changed: Vec<PathBuf> = after
+        .iter()
+        .filter(|(path, mtime)| before.get(*path) != Some(*mtime))
+        .map(|(path, _)| path.clone())
+        .collect();
+    changed.sort();
+    changed.truncate(20);
+    changed
+}
+
+/// Resultado de ejecutar los tests del proyecto.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TestRun {
+    Passed,
+    Failed,
+    /// No se detectó un framework de tests: no es un fallo del agente.
+    NoFramework,
+}
+
+/// ¿Debe `auto` ejecutar los tests del proyecto automáticamente?
+///
+/// Activado por defecto; `LAI_AUTO_TESTS=0` lo desactiva para proyectos donde
+/// la suite es demasiado lenta o no representa la tarea.
+fn auto_tests_enabled() -> bool {
+    !matches!(
+        std::env::var("LAI_AUTO_TESTS")
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase()
+            .as_str(),
+        "0" | "false" | "no" | "off"
+    )
+}
+
+/// Detecta el error con el que Ollama rechaza una tool call Harmony mal
+/// serializada. No es un fallo de la sesión: el modelo puede reintentar.
+fn is_tool_call_parse_error(message: &str) -> bool {
+    let lower = message.to_ascii_lowercase();
+    lower.contains("http 5")
+        && (lower.contains("error parsing tool call")
+            || lower.contains("failed to parse tool call")
+            || lower.contains("invalid tool call"))
+}
+
 /// Run project tests to verify changes
-fn run_tests(cwd: &Path) -> Result<bool, String> {
+fn run_tests(cwd: &Path) -> Result<TestRun, String> {
     // Detect test command
     let test_cmd = if cwd.join("Cargo.toml").exists() {
         vec!["cargo", "test", "--quiet"]
-    } else if cwd.join("pyproject.toml").exists() || cwd.join("pytest.ini").exists() || cwd.join("requirements.txt").exists() {
-        vec!["python", "-m", "pytest", "-q"]
+    } else if cwd.join("pyproject.toml").exists()
+        || cwd.join("pytest.ini").exists()
+        || cwd.join("requirements.txt").exists()
+        || has_python_tests(cwd)
+    {
+        vec![python_bin(), "-m", "pytest", "-q"]
     } else if cwd.join("package.json").exists() {
-        vec!["npm", "test"]
+        vec!["npm", "test", "--silent"]
     } else if cwd.join("go.mod").exists() {
         vec!["go", "test", "./..."]
     } else {
-        return Ok(false); // No known test framework
+        return Ok(TestRun::NoFramework);
     };
 
     let output = std::process::Command::new(test_cmd[0])
@@ -2589,7 +3030,22 @@ fn run_tests(cwd: &Path) -> Result<bool, String> {
         .output()
         .map_err(|e| format!("Failed to run tests: {}", e))?;
 
-    Ok(output.status.success())
+    Ok(if output.status.success() {
+        TestRun::Passed
+    } else {
+        TestRun::Failed
+    })
+}
+
+/// Heurística mínima para proyectos Python sin pyproject.toml/requirements.txt.
+fn has_python_tests(cwd: &Path) -> bool {
+    if let Ok(entries) = fs::read_dir(cwd) {
+        return entries.filter_map(|e| e.ok()).any(|e| {
+            e.file_name().to_string_lossy().starts_with("test_")
+                && e.path().extension().and_then(|s| s.to_str()) == Some("py")
+        });
+    }
+    false
 }
 
 /// Truncate a tool result keeping the head and the tail, with a clear marker.
@@ -2856,6 +3312,347 @@ fn looks_like_shell_command(text: &str) -> bool {
     .any(|prefix| text.starts_with(prefix))
 }
 
+/// Devuelve las rutas que una llamada de edición modifica.
+///
+/// `apply_patch` no lleva un `path`: los archivos están en las cabeceras del
+/// diff (`+++ b/...`, `*** Update File: ...`). Sin extraerlas, la validación de
+/// sintaxis y el auto-commit se aplicaban al directorio actual.
+fn edited_file_paths(tool: &str, args: &HashMap<String, Value>) -> Vec<String> {
+    let mut paths: Vec<String> = Vec::new();
+    let push = |paths: &mut Vec<String>, candidate: &str| {
+        let candidate = candidate.trim().trim_start_matches("b/");
+        if !candidate.is_empty()
+            && candidate != "/dev/null"
+            && !paths.iter().any(|p| p == candidate)
+        {
+            paths.push(candidate.to_string());
+        }
+    };
+
+    match tool {
+        "write_file" | "edit" | "replace_lines" => {
+            for key in ["path", "file", "filename"] {
+                if let Some(path) = args.get(key).and_then(|v| v.as_str()) {
+                    push(&mut paths, path);
+                    break;
+                }
+            }
+        }
+        "apply_patch" => {
+            let patch = args
+                .get("patch")
+                .or_else(|| args.get("diff"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            for line in patch.lines() {
+                let line = line.trim();
+                if let Some(path) = line
+                    .strip_prefix("+++ ")
+                    .or_else(|| line.strip_prefix("*** Update File: "))
+                    .or_else(|| line.strip_prefix("*** Add File: "))
+                {
+                    push(&mut paths, path);
+                }
+            }
+        }
+        _ => {}
+    }
+    paths
+}
+
+/// Convierte el argumento `command` al string que espera el shell.
+///
+/// Algunos modelos envían `["bash", "-lc", "…"]` (formato de proceso) en vez
+/// de una cadena. Ejecutar el array tal cual falla con "requiere 'command'".
+fn value_to_command_string(value: &Value) -> Option<String> {
+    match value {
+        Value::String(s) => Some(s.clone()),
+        Value::Array(items) => {
+            let parts: Vec<String> = items
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect();
+            if parts.is_empty() {
+                return None;
+            }
+            // ["bash", "-lc", "cmd"] -> "cmd"
+            if parts.len() >= 3
+                && matches!(parts[0].as_str(), "bash" | "sh" | "zsh")
+                && (parts[1] == "-c" || parts[1] == "-lc")
+            {
+                return Some(parts[2..].join(" "));
+            }
+            Some(parts.join(" "))
+        }
+        _ => None,
+    }
+}
+
+/// Aplica un parche en formato OpenAI (`*** Begin Patch`) cuando el modelo lo
+/// envía como comando de shell (`apply_patch <<'PATCH' …`), que no es un
+/// ejecutable real. Devuelve `None` si el comando no es un parche.
+///
+/// Los hunks se aplican por bloque exacto (contexto + líneas `-` contra
+/// contexto + líneas `+`), igual que `edit`: un parche puede reemplazar una
+/// línea por veinte. Emparejar línea por línea rompía justo ese caso.
+fn apply_openai_patch_from_shell(cwd: &Path, command: &str) -> Option<Result<String, String>> {
+    let start = command.find("*** Begin Patch")?;
+    let rest = &command[start..];
+    let end = rest.find("*** End Patch").unwrap_or(rest.len());
+    let patch = &rest[..end];
+
+    let mut current_path: Option<String> = None;
+    let mut in_hunk = false;
+    let mut old_block: Vec<String> = Vec::new();
+    let mut new_block: Vec<String> = Vec::new();
+    let mut hunks: Vec<(String, String, String)> = Vec::new();
+    let mut add: Option<(String, Vec<String>)> = None;
+    let mut additions: Vec<(String, String)> = Vec::new();
+    let mut deletions: Vec<String> = Vec::new();
+
+    let flush_hunk = |path: &Option<String>,
+                      in_hunk: &mut bool,
+                      old_block: &mut Vec<String>,
+                      new_block: &mut Vec<String>,
+                      hunks: &mut Vec<(String, String, String)>|
+     -> Result<(), String> {
+        if !*in_hunk {
+            old_block.clear();
+            new_block.clear();
+            return Ok(());
+        }
+        let path = path
+            .clone()
+            .ok_or_else(|| "parche sin '*** Update File:'".to_string())?;
+        if old_block.is_empty() {
+            return Err(format!(
+                "apply_patch: hunk sin líneas de contexto ni '-' en {path}"
+            ));
+        }
+        hunks.push((path, old_block.join("\n"), new_block.join("\n")));
+        old_block.clear();
+        new_block.clear();
+        *in_hunk = false;
+        Ok(())
+    };
+
+    let flush_add = |add: &mut Option<(String, Vec<String>)>,
+                     additions: &mut Vec<(String, String)>| {
+        if let Some((path, lines)) = add.take() {
+            additions.push((path, lines.join("\n")));
+        }
+    };
+
+    for line in patch.lines().skip(1) {
+        if line.starts_with("*** End Patch") {
+            break;
+        }
+        if let Some(path) = line.strip_prefix("*** Update File: ") {
+            let _ = flush_hunk(
+                &current_path,
+                &mut in_hunk,
+                &mut old_block,
+                &mut new_block,
+                &mut hunks,
+            );
+            flush_add(&mut add, &mut additions);
+            current_path = Some(path.trim().to_string());
+            continue;
+        }
+        if let Some(path) = line.strip_prefix("*** Add File: ") {
+            let _ = flush_hunk(
+                &current_path,
+                &mut in_hunk,
+                &mut old_block,
+                &mut new_block,
+                &mut hunks,
+            );
+            flush_add(&mut add, &mut additions);
+            current_path = None;
+            add = Some((path.trim().to_string(), Vec::new()));
+            continue;
+        }
+        if let Some(path) = line.strip_prefix("*** Delete File: ") {
+            let _ = flush_hunk(
+                &current_path,
+                &mut in_hunk,
+                &mut old_block,
+                &mut new_block,
+                &mut hunks,
+            );
+            flush_add(&mut add, &mut additions);
+            deletions.push(path.trim().to_string());
+            continue;
+        }
+        if line.starts_with("@@") {
+            if let Err(e) = flush_hunk(
+                &current_path,
+                &mut in_hunk,
+                &mut old_block,
+                &mut new_block,
+                &mut hunks,
+            ) {
+                return Some(Err(e));
+            }
+            in_hunk = true;
+            continue;
+        }
+        if let Some((_, lines)) = add.as_mut() {
+            if let Some(content) = line.strip_prefix('+') {
+                lines.push(content.to_string());
+            }
+            continue;
+        }
+        if !in_hunk || current_path.is_none() {
+            continue;
+        }
+        if let Some(content) = line.strip_prefix('-') {
+            old_block.push(content.to_string());
+        } else if let Some(content) = line.strip_prefix('+') {
+            new_block.push(content.to_string());
+        } else if let Some(content) = line.strip_prefix(' ') {
+            old_block.push(content.to_string());
+            new_block.push(content.to_string());
+        }
+    }
+    if let Err(e) = flush_hunk(
+        &current_path,
+        &mut in_hunk,
+        &mut old_block,
+        &mut new_block,
+        &mut hunks,
+    ) {
+        return Some(Err(e));
+    }
+    flush_add(&mut add, &mut additions);
+
+    if hunks.is_empty() && additions.is_empty() && deletions.is_empty() {
+        return Some(Err("parche vacío o no reconocido".to_string()));
+    }
+
+    let safe_path = |rel: &str| -> Result<PathBuf, String> {
+        let rel = rel.trim();
+        if rel.is_empty() || rel.starts_with('/') || rel.split('/').any(|c| c == "..") {
+            return Err(format!("ruta de parche insegura: '{rel}'"));
+        }
+        Ok(cwd.join(rel))
+    };
+
+    for (rel, old, new) in &hunks {
+        let path = match safe_path(rel) {
+            Ok(p) => p,
+            Err(e) => return Some(Err(e)),
+        };
+        let text = match fs::read_to_string(&path) {
+            Ok(t) => t,
+            Err(e) => return Some(Err(format!("no se pudo leer {rel}: {e}"))),
+        };
+        let Some(index) = text.find(old) else {
+            return Some(Err(format!(
+                "apply_patch no encontró el bloque a reemplazar en {rel}:\n{old}"
+            )));
+        };
+        // Solo aceptar coincidencias al inicio de una línea y que terminen en
+        // un límite de línea; evita reemplazar dentro de otra palabra.
+        let starts_at_line = index == 0 || text.as_bytes().get(index - 1) == Some(&b'\n');
+        let ends_at_line = index + old.len() == text.len()
+            || text.as_bytes().get(index + old.len()) == Some(&b'\n');
+        if !starts_at_line || !ends_at_line {
+            return Some(Err(format!(
+                "apply_patch: coincidencia parcial (no alineada a líneas) en {rel}"
+            )));
+        }
+        let mut output = String::with_capacity(text.len() + new.len());
+        output.push_str(&text[..index]);
+        output.push_str(new);
+        output.push_str(&text[index + old.len()..]);
+        if let Err(e) = fs::write(&path, output) {
+            return Some(Err(format!("no se pudo escribir {rel}: {e}")));
+        }
+    }
+    for (rel, content) in &additions {
+        let path = match safe_path(rel) {
+            Ok(p) => p,
+            Err(e) => return Some(Err(e)),
+        };
+        if path.exists() {
+            return Some(Err(format!("Add File: {rel} ya existe")));
+        }
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        if let Err(e) = fs::write(&path, format!("{content}\n")) {
+            return Some(Err(format!("no se pudo escribir {rel}: {e}")));
+        }
+    }
+    for rel in &deletions {
+        let path = match safe_path(rel) {
+            Ok(p) => p,
+            Err(e) => return Some(Err(e)),
+        };
+        if path.exists() {
+            if let Err(e) = fs::remove_file(&path) {
+                return Some(Err(format!("no se pudo borrar {rel}: {e}")));
+            }
+        }
+    }
+
+    Some(Ok(format!(
+        "apply_patch applied {} hunk(s), {} addition(s), {} deletion(s) \
+         (lai shell-level fallback)",
+        hunks.len(),
+        additions.len(),
+        deletions.len()
+    )))
+}
+
+/// Resuelve nombres de herramienta inventados o con prefijo de espacio de
+/// nombres (`repo_browser.run_command`, `assistant.list_dir`) al nombre real
+/// del registro. gpt-oss-20b llama con frecuencia a herramientas de su
+/// entrenamiento que lai no expone; sin este mapeo se pierde el turno.
+fn canonical_tool_name(raw: &str, tools: &ToolRegistry) -> String {
+    let trimmed = raw.trim();
+    if tools.tools.contains_key(trimmed) {
+        return trimmed.to_string();
+    }
+
+    // `repo_browser.print_tree` -> `print_tree`
+    let last = trimmed.rsplit('.').next().unwrap_or(trimmed);
+    if tools.tools.contains_key(last) {
+        return last.to_string();
+    }
+
+    let lower = last.to_ascii_lowercase();
+    if tools.tools.contains_key(&lower) {
+        return lower;
+    }
+
+    let alias = match lower.as_str() {
+        "shell" | "terminal" | "exec" | "execute" | "cmd" | "execute_command" => {
+            if tools.tools.contains_key("bash") {
+                "bash"
+            } else {
+                "run_command"
+            }
+        }
+        "command" | "run" => "run_command",
+        "read" | "open_file" | "cat" | "view_file" | "read_text_file" => "read_file",
+        "write" | "create_file" | "save_file" | "write_text_file" => "write_file",
+        "python" | "run_python_code" => "run_python",
+        "ls" | "tree" | "list" | "list_files" | "print_tree" | "list_directory" => "list_dir",
+        "search" | "rg" | "ripgrep" => "grep",
+        "find" | "glob" => "find_files",
+        "patch" | "apply_diff" => "apply_patch",
+        "replace" => "replace_lines",
+        _ => return trimmed.to_string(),
+    };
+    if tools.tools.contains_key(alias) {
+        alias.to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 fn normalize_tool_arguments(tool: &str, args: HashMap<String, Value>) -> HashMap<String, Value> {
     match tool {
         // Normalise write_file: keep path/content as strings and repair payloads
@@ -2937,12 +3734,10 @@ fn normalize_tool_arguments(tool: &str, args: HashMap<String, Value>) -> HashMap
         "run_command" => {
             // Conservar `timeout` y cualquier otro argumento futuro.
             let mut normalized = args;
-            if let Some(cmd) = normalized
-                .get("command")
-                .and_then(|v| v.as_str())
-                .map(str::to_string)
-            {
-                normalized.insert("command".to_string(), Value::String(cmd));
+            if let Some(raw) = normalized.get("command").cloned() {
+                if let Some(cmd) = value_to_command_string(&raw) {
+                    normalized.insert("command".to_string(), Value::String(cmd));
+                }
             }
             if let Some(cwd) = normalized
                 .get("cwd")
@@ -2950,6 +3745,79 @@ fn normalize_tool_arguments(tool: &str, args: HashMap<String, Value>) -> HashMap
                 .map(str::to_string)
             {
                 normalized.insert("cwd".to_string(), Value::String(cwd));
+            }
+            normalized
+        }
+        // Algunos modelos (gpt-oss incluido) usan alias razonables para los
+        // argumentos. Aceptarlos evita perder el turno cuando el nombre no es
+        // exactamente el del esquema.
+        "bash" => {
+            let mut normalized = args;
+            let raw = ["command", "cmd", "script"]
+                .iter()
+                .find_map(|key| normalized.get(*key).cloned());
+            if let Some(raw) = raw {
+                if let Some(cmd) = value_to_command_string(&raw) {
+                    for key in ["cmd", "script"] {
+                        normalized.remove(key);
+                    }
+                    normalized.insert("command".to_string(), Value::String(cmd));
+                }
+            }
+            normalized
+        }
+        "edit" | "replace_lines" | "read_file" => {
+            let mut normalized = args;
+            for alias in ["file", "filename"] {
+                if !normalized.contains_key("path") {
+                    if let Some(value) = normalized.get(alias).cloned() {
+                        normalized.remove(alias);
+                        normalized.insert("path".to_string(), value);
+                    }
+                }
+            }
+            match tool {
+                "edit" => {
+                    for (alias, canonical) in [
+                        ("old", "old_string"),
+                        ("old_text", "old_string"),
+                        ("new", "new_string"),
+                        ("new_text", "new_string"),
+                    ] {
+                        if !normalized.contains_key(canonical) {
+                            if let Some(value) = normalized.get(alias).cloned() {
+                                normalized.remove(alias);
+                                normalized.insert(canonical.to_string(), value);
+                            }
+                        }
+                    }
+                }
+                "replace_lines" => {
+                    for (alias, canonical) in [
+                        ("start", "start_line"),
+                        ("end", "end_line"),
+                        ("content", "new_content"),
+                        ("text", "new_content"),
+                    ] {
+                        if !normalized.contains_key(canonical) {
+                            if let Some(value) = normalized.get(alias).cloned() {
+                                normalized.remove(alias);
+                                normalized.insert(canonical.to_string(), value);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+            normalized
+        }
+        "apply_patch" => {
+            let mut normalized = args;
+            if !normalized.contains_key("patch") {
+                if let Some(value) = normalized.get("diff").cloned() {
+                    normalized.remove("diff");
+                    normalized.insert("patch".to_string(), value);
+                }
             }
             normalized
         }
@@ -4138,5 +5006,132 @@ mod truncation_tests {
         let b: serde_json::Value = serde_json::from_str(r#"{"items":[1,{"a":1,"b":2}]}"#).unwrap();
         assert_eq!(canonical_json(&a), canonical_json(&b));
         assert_eq!(canonical_json(&serde_json::json!(5)), "5");
+    }
+}
+
+#[cfg(test)]
+mod auto_harness_tests {
+    use super::*;
+
+    #[test]
+    fn detects_ollama_tool_call_parse_error() {
+        let msg = r#"HTTP 500 Internal Server Error: {"error":{"message":"error parsing tool call: raw='{...}', err=invalid character"}}"#;
+        assert!(is_tool_call_parse_error(msg));
+        assert!(!is_tool_call_parse_error("HTTP 400 bad request"));
+        assert!(!is_tool_call_parse_error("connection refused"));
+    }
+
+    #[test]
+    fn extracts_paths_from_unified_and_openai_patches() {
+        let mut args = HashMap::new();
+        args.insert(
+            "patch".to_string(),
+            Value::String(
+                "--- a/calc.py\n+++ b/calc.py\n@@ -1 +1 @@\n-x\n+y\n\
+                 *** Update File: src/lib.rs\n"
+                    .to_string(),
+            ),
+        );
+        let paths = edited_file_paths("apply_patch", &args);
+        assert_eq!(paths, vec!["calc.py".to_string(), "src/lib.rs".to_string()]);
+    }
+
+    #[test]
+    fn normalizes_common_argument_aliases() {
+        let mut args = HashMap::new();
+        args.insert("file".to_string(), Value::String("a.py".to_string()));
+        args.insert("old".to_string(), Value::String("x".to_string()));
+        args.insert("new".to_string(), Value::String("y".to_string()));
+        let args = normalize_tool_arguments("edit", args);
+        assert_eq!(args.get("path").unwrap(), "a.py");
+        assert_eq!(args.get("old_string").unwrap(), "x");
+        assert_eq!(args.get("new_string").unwrap(), "y");
+    }
+
+    #[test]
+    fn applies_openai_patch_sent_as_shell_command() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("src")).unwrap();
+        fs::write(
+            dir.path().join("src/lib.rs"),
+            "pub fn add(a: i64, b: i64) -> i64 {\n    a - b\n}\n",
+        )
+        .unwrap();
+        let command = "apply_patch <<'PATCH'\n*** Begin Patch\n*** Update File: src/lib.rs\n@@\n-    a - b\n+    a + b\n*** End Patch\nPATCH";
+        let result = apply_openai_patch_from_shell(dir.path(), command)
+            .expect("debe reconocer el parche")
+            .expect("debe aplicarlo");
+        assert!(result.contains("1 hunk"));
+        let content = fs::read_to_string(dir.path().join("src/lib.rs")).unwrap();
+        assert!(content.contains("a + b"));
+    }
+
+    #[test]
+    fn detects_source_files_changed_by_shell() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.py");
+        fs::write(&file, "x = 1\n").unwrap();
+        let before = snapshot_source_mtimes(dir.path());
+        fs::write(&file, "x = 2\ny = 3\n").unwrap();
+        let changed = changed_source_files(dir.path(), &before);
+        assert!(changed.contains(&file), "changed={changed:?}");
+    }
+
+    #[test]
+    fn applies_multiline_openai_patch_sent_as_shell_command() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("src")).unwrap();
+        fs::write(
+            dir.path().join("src/lib.rs"),
+            "pub fn slugify(input: &str) -> String {\n    todo!(\"implement\")\n}\n",
+        )
+        .unwrap();
+        let command = "apply_patch <<'PATCH'\n*** Begin Patch\n*** Update File: src/lib.rs\n@@\n pub fn slugify(input: &str) -> String {\n-    todo!(\"implement\")\n+    let mut result = String::new();\n+    for ch in input.chars() {\n+        result.push(ch);\n+    }\n+    result\n }\n*** End Patch\nPATCH";
+        let result = apply_openai_patch_from_shell(dir.path(), command)
+            .expect("debe reconocer el parche")
+            .expect("debe aplicarlo");
+        assert!(result.contains("1 hunk"));
+        let content = fs::read_to_string(dir.path().join("src/lib.rs")).unwrap();
+        assert!(content.contains("let mut result"));
+        assert!(!content.contains("todo!"));
+    }
+
+    #[test]
+    fn normalizes_command_arrays() {
+        let mut args = HashMap::new();
+        args.insert(
+            "command".to_string(),
+            serde_json::json!(["bash", "-lc", "cargo test --quiet"]),
+        );
+        let args = normalize_tool_arguments("run_command", args);
+        assert_eq!(args.get("command").unwrap(), "cargo test --quiet");
+    }
+
+    #[test]
+    fn resolves_invented_tool_names() {
+        let tools = ToolRegistry::new();
+        assert_eq!(
+            canonical_tool_name("repo_browser.run_command", &tools),
+            "run_command"
+        );
+        assert_eq!(
+            canonical_tool_name("assistant.list_dir", &tools),
+            "list_dir"
+        );
+        assert_eq!(
+            canonical_tool_name("repo_browser.print_tree", &tools),
+            "list_dir"
+        );
+        assert_eq!(canonical_tool_name("bash", &tools), "bash");
+        assert_eq!(canonical_tool_name("no_such_tool", &tools), "no_such_tool");
+    }
+
+    #[test]
+    fn normalizes_bash_cmd_alias_to_command() {
+        let mut args = HashMap::new();
+        args.insert("cmd".to_string(), Value::String("ls -la".to_string()));
+        let args = normalize_tool_arguments("bash", args);
+        assert_eq!(args.get("command").unwrap(), "ls -la");
+        assert!(!args.contains_key("cmd"));
     }
 }

@@ -152,7 +152,67 @@ TASKS = {
         "tests": "test_ratelimit.py",
         "kind": "estado con reloj falso (refill acotado por capacidad, rechazo de n > capacity)",
     },
+    # --- Tareas multi-lenguaje añadidas 2026-12-02 (Rust, JS, Go) ---
+    "task7_rust_bug": {
+        "prompt": (
+            "Make every test pass with `cargo test`. Do not modify tests/calc.rs. "
+            "Fix the bug in src/lib.rs."
+        ),
+        "tests": "tests/calc.rs",
+        "test_files": ["tests/calc.rs"],
+        "runner": "cargo",
+        "kind": "Rust: bug lógico en add (rustc + cargo test)",
+    },
+    "task8_rust_feature": {
+        "prompt": (
+            "Implement slugify() in src/lib.rs so that every test in tests/slug.rs passes. "
+            "Do not modify tests/slug.rs. The docstring of slugify() is the specification."
+        ),
+        "tests": "tests/slug.rs",
+        "test_files": ["tests/slug.rs"],
+        "runner": "cargo",
+        "kind": "Rust: implementar slugify (feature, cargo test)",
+    },
+    "task9_js_bug": {
+        "prompt": (
+            "Make every test in test_calc.js pass. Do not modify test_calc.js. "
+            "Fix the implementation in calc.js. divide() must throw on division by zero."
+        ),
+        "tests": "test_calc.js",
+        "test_files": ["test_calc.js"],
+        "runner": "node",
+        "kind": "JavaScript: bugs en add y divide (node --test)",
+    },
+    "task10_go_bug": {
+        "prompt": (
+            "Make every test pass with `go test ./...`. Do not modify calc_test.go. "
+            "Fix the implementation in calc.go."
+        ),
+        "tests": "calc_test.go",
+        "test_files": ["calc_test.go"],
+        "runner": "go",
+        "kind": "Go: bug lógico en Add (go test)",
+    },
 }
+
+
+def test_command(spec: dict) -> list[str]:
+    """Comando que verifica la tarea. Todas las tareas fallan antes de empezar."""
+    runner = spec.get("runner", "pytest")
+    if runner == "pytest":
+        return [sys.executable, "-m", "pytest", "-q", spec["tests"]]
+    if runner == "cargo":
+        return ["cargo", "test", "--quiet"]
+    if runner == "node":
+        return ["npm", "test", "--silent"]
+    if runner == "go":
+        return ["go", "test", "./..."]
+    raise SystemExit(f"runner desconocido: {runner}")
+
+
+def test_files(spec: dict) -> list[str]:
+    """Archivos de test que el agente no puede modificar."""
+    return spec.get("test_files", [spec["tests"]])
 
 
 def openrouter_key() -> str:
@@ -160,10 +220,26 @@ def openrouter_key() -> str:
     return data["openrouter"]["key"]
 
 
+ARTIFACT_DIRS = {"target", "node_modules", ".git", ".lai", ".benchmarks", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"}
+ARTIFACT_SUFFIXES = {".pyc", ".pyo", ".rlib", ".rmeta"}
+
+
+def _is_artifact(rel: Path) -> bool:
+    parts = set(rel.parts)
+    return bool(parts & ARTIFACT_DIRS) or rel.suffix in ARTIFACT_SUFFIXES
+
+
 def copy_fixture(task: str, dest: Path) -> None:
     if dest.exists():
         shutil.rmtree(dest, ignore_errors=True)
-    shutil.copytree(FIXTURES / task, dest)
+    shutil.copytree(
+        FIXTURES / task,
+        dest,
+        ignore=shutil.ignore_patterns(
+            "target", "node_modules", ".git", ".lai", ".benchmarks",
+            "__pycache__", ".pytest_cache", "*.pyc", "*.pyo",
+        ),
+    )
 
 
 def run_process(cmd, cwd: Path, timeout: int, env: dict | None = None):
@@ -250,20 +326,14 @@ def files_changed(fixture: Path, rundir: Path) -> list[str]:
     return changed
 
 
-def _is_artifact(rel: Path) -> bool:
-    parts = set(rel.parts)
-    return (
-        "__pycache__" in parts
-        or ".pytest_cache" in parts
-        or rel.suffix == ".pyc"
-    )
-
-
-def tests_touched(fixture: Path, rundir: Path, test_file: str) -> bool:
-    """True si el agente modificó el archivo de tests (haría trampa)."""
-    src = fixture / test_file
-    dst = rundir / test_file
-    return not dst.exists() or dst.read_bytes() != src.read_bytes()
+def tests_touched(fixture: Path, rundir: Path, test_files: list[str]) -> bool:
+    """True si el agente modificó algún archivo de tests (haría trampa)."""
+    for test_file in test_files:
+        src = fixture / test_file
+        dst = rundir / test_file
+        if not dst.exists() or dst.read_bytes() != src.read_bytes():
+            return True
+    return False
 
 
 def assert_fixture_pristine(task: str) -> None:
@@ -283,26 +353,36 @@ def assert_fixture_pristine(task: str) -> None:
                 h, rel = line.split("  ", 1)
                 expected[rel] = h
         for p in sorted((FIXTURES / task).rglob("*")):
-            if not p.is_file() or p.suffix == ".pyc" or "__pycache__" in p.parts:
+            if not p.is_file():
                 continue
-            rel = p.relative_to(FIXTURES).as_posix()
-            if rel not in expected:
-                raise SystemExit(f"ABORT: '{rel}' no está en fixtures/SHA256SUMS.")
-            if hashlib.sha256(p.read_bytes()).hexdigest() != expected[rel]:
+            rel = p.relative_to(FIXTURES)
+            if _is_artifact(rel):
+                continue
+            rel_posix = rel.as_posix()
+            if rel_posix not in expected:
+                raise SystemExit(f"ABORT: '{rel_posix}' no está en fixtures/SHA256SUMS.")
+            if hashlib.sha256(p.read_bytes()).hexdigest() != expected[rel_posix]:
                 raise SystemExit(
-                    f"ABORT: el fixture '{rel}' fue modificado (huella distinta)."
+                    f"ABORT: el fixture '{rel_posix}' fue modificado (huella distinta)."
                 )
 
-    fixture = FIXTURES / task
-    rc, out, timed_out, _ = run_process(
-        [sys.executable, "-m", "pytest", "-q", TASKS[task]["tests"]],
-        fixture,
-        timeout=TIMEOUT_PYTEST,
-    )
+    # Ejecutar en una copia temporal: cargo/npm dejan artefactos (target/,
+    # node_modules/) que no deben tocar el fixture versionado.
+    temp = Path(tempfile.mkdtemp(prefix=f"lai_precheck_{task}_"))
+    work = temp / "w"
+    try:
+        copy_fixture(task, work)
+        rc, out, timed_out, _ = run_process(
+            test_command(TASKS[task]), work, timeout=TIMEOUT_PYTEST
+        )
+    finally:
+        shutil.rmtree(temp, ignore_errors=True)
     if rc == 0:
         raise SystemExit(
             f"ABORT: el fixture '{task}' ya pasa sus tests; está modificado.\n{out[-500:]}"
         )
+    if timed_out:
+        raise SystemExit(f"ABORT: los tests de '{task}' agotaron el timeout.")
 
 
 def run_one(harness: str, task: str, rep: int) -> dict:
@@ -369,7 +449,7 @@ def run_one(harness: str, task: str, rep: int) -> dict:
         prompt_tokens, completion_tokens, tools, steps = parse_opencode_json(out)
 
     pytest_rc, pytest_out, pytest_timeout, _ = run_process(
-        [sys.executable, "-m", "pytest", "-q", spec["tests"]], rundir, timeout=TIMEOUT_PYTEST
+        test_command(spec), rundir, timeout=TIMEOUT_PYTEST
     )
     (LOGS / f"{task}__{harness}__r{rep}.pytest.log").write_text(
         pytest_out, encoding="utf-8", errors="replace"
@@ -382,6 +462,7 @@ def run_one(harness: str, task: str, rep: int) -> dict:
         "harness": harness,
         "task": task,
         "task_kind": spec["kind"],
+        "runner": spec.get("runner", "pytest"),
         "model": MODEL,
         "provider": provider_name,
         "agent_rc": rc,
@@ -389,7 +470,7 @@ def run_one(harness: str, task: str, rep: int) -> dict:
         "agent_seconds": seconds,
         "resolved": pytest_rc == 0 and not pytest_timeout,
         "pytest_rc": pytest_rc,
-        "tests_modified": tests_touched(FIXTURES / task, rundir, spec["tests"]),
+        "tests_modified": tests_touched(FIXTURES / task, rundir, test_files(spec)),
         "steps": steps,
         "prompt_tokens": prompt_tokens,
         "completion_tokens": completion_tokens,

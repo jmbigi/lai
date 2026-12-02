@@ -48,6 +48,10 @@ TIER = {
     "task4_bug_hidden": "difícil",
     "task5_algo": "difícil",
     "task6_state": "difícil",
+    "task7_rust_bug": "fácil",
+    "task8_rust_feature": "difícil",
+    "task9_js_bug": "fácil",
+    "task10_go_bug": "fácil",
 }
 
 

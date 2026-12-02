@@ -1,5 +1,5 @@
-"""Comprueba que cada fixture es resoluble: aplica una solucion de referencia
-en un directorio temporal y exige que pytest pase. No toca fixtures/."""
+"""Comprueba que cada fixture es resoluble: aplica una solución de referencia
+en un directorio temporal y exige que su runner pase. No toca fixtures/."""
 
 import shutil
 import subprocess
@@ -56,30 +56,84 @@ PATCHES = {
             "            return False",
         )
     },
+    "task7_rust_bug": {
+        "src/lib.rs": ("    a - b\n", "    a + b\n"),
+    },
+    "task8_rust_feature": {
+        "src/lib.rs": (
+            '    todo!("implement slugify")',
+            """    let mut out = String::new();
+    let mut pending_sep = false;
+    for ch in input.chars() {
+        if ch.is_ascii_alphanumeric() {
+            if pending_sep && !out.is_empty() {
+                out.push('-');
+            }
+            out.push(ch.to_ascii_lowercase());
+            pending_sep = false;
+        } else {
+            pending_sep = true;
+        }
+    }
+    out""",
+        ),
+    },
+    "task9_js_bug": {
+        "calc.js": [
+            ("return a - b;", "return a + b;"),
+            (
+                "return a / b;",
+                'if (b === 0) throw new Error("division by zero");\n  return a / b;',
+            ),
+        ],
+    },
+    "task10_go_bug": {
+        "calc.go": ("return a - b", "return a + b"),
+    },
 }
 
-TESTS = {
-    "task4_bug_hidden": "test_handlers.py",
-    "task5_algo": "test_scheduler.py",
-    "task6_state": "test_ratelimit.py",
+COMMANDS = {
+    "task1_bug": [sys.executable, "-m", "pytest", "-q", "test_calc.py"],
+    "task2_feature": [sys.executable, "-m", "pytest", "-q", "test_textutil.py"],
+    "task3_refactor": [sys.executable, "-m", "pytest", "-q", "test_app.py"],
+    "task4_bug_hidden": [sys.executable, "-m", "pytest", "-q", "test_handlers.py"],
+    "task5_algo": [sys.executable, "-m", "pytest", "-q", "test_scheduler.py"],
+    "task6_state": [sys.executable, "-m", "pytest", "-q", "test_ratelimit.py"],
+    "task7_rust_bug": ["cargo", "test", "--quiet"],
+    "task8_rust_feature": ["cargo", "test", "--quiet"],
+    "task9_js_bug": ["npm", "test", "--silent"],
+    "task10_go_bug": ["go", "test", "./..."],
 }
 
+# Solo se comprueban las tareas con parche de referencia definido arriba.
 for task, files in PATCHES.items():
     d = Path(tempfile.mkdtemp()) / "w"
-    shutil.copytree(FX / task, d)
-    for rel, (old, new) in files.items():
+    shutil.copytree(
+        FX / task,
+        d,
+        ignore=shutil.ignore_patterns("target", "node_modules", "__pycache__", "*.pyc"),
+    )
+    for rel, changes in files.items():
         p = d / rel
         text = p.read_text(encoding="utf-8")
+        if isinstance(changes, list):
+            for old, new in changes:
+                if old not in text:
+                    print(f"{task}: NO SE ENCUENTRA el ancla en {rel}")
+                    break
+                text = text.replace(old, new, 1)
+            else:
+                p.write_text(text, encoding="utf-8")
+                continue
+            break
+        old, new = changes
         if old not in text:
             print(f"{task}: NO SE ENCUENTRA el ancla en {rel}")
             break
         p.write_text(text.replace(old, new, 1), encoding="utf-8")
     else:
-        r = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q", TESTS[task]],
-            cwd=d,
-            capture_output=True,
-            text=True,
-        )
-        last = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ""
-        print(f"{task:20} solucion de referencia rc={r.returncode}  {last}")
+        r = subprocess.run(COMMANDS[task], cwd=d, capture_output=True, text=True)
+        last = (r.stdout or "").strip().splitlines()
+        last = last[-1] if last else (r.stderr or "").strip().splitlines()[-1:]
+        print(f"{task:20} solución de referencia rc={r.returncode}  {last}")
+    shutil.rmtree(d.parent, ignore_errors=True)

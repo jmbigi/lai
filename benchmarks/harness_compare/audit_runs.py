@@ -37,6 +37,22 @@ OC_OPS = {"write", "edit", "patch"}
 
 LAI_CALL_RE = re.compile(r"^\s*→\s+(\w+)\s+\((.*)\)\s*$")
 
+ARTIFACT_PARTS = {
+    "target",
+    "node_modules",
+    ".pytest_cache",
+    "__pycache__",
+    ".lai",
+    ".benchmarks",
+    ".git",
+}
+ARTIFACT_SUFFIXES = (".pyc", ".rlib", ".rmeta")
+
+
+def is_artifact(rel: str) -> bool:
+    parts = set(rel.split("/"))
+    return bool(parts & ARTIFACT_PARTS) or rel.endswith(ARTIFACT_SUFFIXES)
+
 
 def seed_from_fixture(task: str) -> dict[str, str]:
     """Estado inicial = contenido exacto del fixture."""
@@ -44,9 +60,10 @@ def seed_from_fixture(task: str) -> dict[str, str]:
     files: dict[str, str] = {}
     for src in base.rglob("*"):
         if src.is_file():
-            files[src.relative_to(base).as_posix()] = src.read_text(
-                encoding="utf-8", errors="replace"
-            )
+            rel = src.relative_to(base).as_posix()
+            if is_artifact(rel):
+                continue
+            files[rel] = src.read_text(encoding="utf-8", errors="replace")
     return files
 
 
@@ -197,7 +214,7 @@ def main() -> int:
             if not disk.is_file():
                 continue
             rel = disk.relative_to(rundir).as_posix()
-            if rel.startswith((".pytest_cache/", "__pycache__/", ".lai/")) or rel.endswith(".pyc"):
+            if is_artifact(rel):
                 continue
             if rel in explained:
                 continue
