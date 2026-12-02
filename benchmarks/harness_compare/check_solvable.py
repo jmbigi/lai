@@ -7,7 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-FX = Path(r"C:\DESA\lai\benchmarks\harness_compare\fixtures")
+FX = Path(__file__).resolve().parent / "fixtures"
 
 PATCHES = {
     "task4_bug_hidden": {

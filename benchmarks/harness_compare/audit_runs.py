@@ -24,7 +24,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 FIXTURES = ROOT / "fixtures"
 RESULTS = ROOT / "results.jsonl"
-RUNS = Path(r"C:\Users\Geoblast\AppData\Local\Temp\lai_harness_compare\runs")
+import os
+import tempfile
+RUNS = Path(
+    os.environ.get("LAI_BENCH_RUNS")
+    or (Path(tempfile.gettempdir()) / "lai_harness_compare" / "runs")
+)
 
 # Herramientas que escriben y sabemos reproducir.
 LAI_OPS = {"write_file", "replace_lines", "edit", "create_file"}

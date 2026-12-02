@@ -1192,13 +1192,18 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     println!("   Model: {}", model);
     println!("   Base URL: {}", base_url);
 
-    // Load project context
+    // Load project context (lazy: minimal initial, expand on demand)
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let analyzer = ContextAnalyzer::new(cwd.clone());
-    let project_context = analyzer
-        .analyze()
-        .map(|ctx| format_context_for_llm(&ctx))
-        .unwrap_or_else(|_| analyze_project_context(&cwd));
+    let use_lazy_context = std::env::var("LAI_LAZY_CONTEXT").unwrap_or("1".to_string()) != "0";
+    let project_context = if use_lazy_context {
+        build_minimal_context(&cwd)
+    } else {
+        let analyzer = ContextAnalyzer::new(cwd.clone());
+        analyzer
+            .analyze()
+            .map(|ctx| format_context_for_llm(&ctx))
+            .unwrap_or_else(|_| analyze_project_context(&cwd))
+    };
     let project_context = truncate_project_context(&project_context);
 
     let tools = ToolRegistry::new();
@@ -1219,6 +1224,9 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
             },
         })
         .collect();
+
+    // Detect if this is a bug-fix task (for conditional bug preamble)
+    let is_bug_task = is_bug_task(&task);
 
     let system_prompt = if tool_profile == crate::tools::ToolProfile::BashOnly {
         // Prompt corto a propósito: en 8k-32k tokens cada línea del prompt
@@ -1439,9 +1447,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             total: max_iterations,
         });
 
-        // Iteration 1: Bug specification refinement (hypothesis from external review)
+        // Iteration 1: Conditional bug specification refinement (only for bug tasks)
         // Before editing, ask the model to refine/clarify the bug specification
-        if iteration == 1 {
+        if iteration == 1 && is_bug_task {
             println!("🔍 Refining bug specification before editing...");
             emit(crate::tools::AgentEvent::BudgetWarning {
                 remaining_turns: max_iterations,
@@ -1462,6 +1470,23 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                      FIX_APPROACH: <minimal change description>\n\
                      VERIFICATION: <test to run>\n\n\
                      Then proceed to read the relevant files and implement the fix.\n\n\
+                     TASK:\n{}",
+                    task
+                ),
+                tool_calls: None,
+                tool_call_id: None,
+                name: None,
+            });
+        } else if iteration == 1 {
+            // For non-bug tasks (features, refactors), give a focused directive
+            println!("🚀 Starting task (non-bug)...");
+            emit(crate::tools::AgentEvent::BudgetWarning {
+                remaining_turns: max_iterations,
+            });
+            messages.push(crate::llm::Message {
+                role: "user".into(),
+                content: format!(
+                    "Start working on this task now. Read relevant files first, then implement the change.\n\n\
                      TASK:\n{}",
                     task
                 ),
@@ -1670,12 +1695,28 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             cache_read_tokens += cached_read;
         }
 
+        let total_cost_usd = if allow_remote {
+            // For remote endpoints, use configurable pricing (default: OpenAI-like)
+            let input_price = std::env::var("LAI_COST_INPUT_PER_M")
+                .ok()
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(0.15);
+            let output_price = std::env::var("LAI_COST_OUTPUT_PER_M")
+                .ok()
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(0.60);
+            (prompt_tokens as f64 * input_price + completion_tokens as f64 * output_price) / 1_000_000.0
+        } else {
+            // Local models: cost is 0
+            0.0
+        };
+        
         cost = crate::tools::ModelCost {
             input_tokens: prompt_tokens,
             output_tokens: completion_tokens,
             cache_creation_tokens,
             cache_read_tokens,
-            total_cost_usd: (prompt_tokens as f64 * 0.15 + completion_tokens as f64 * 0.60) / 1_000_000.0,
+            total_cost_usd,
         };
         emit(crate::tools::AgentEvent::CostUpdate { cost: cost.clone() });
 
@@ -1860,6 +1901,27 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
                     if matches!(name_str, "write_file" | "apply_patch" | "edit" | "replace_lines") {
                         edits_made += 1;
                         
+                        // Syntax validation after edit (prevent IndentationError etc.)
+                        let edited_path = PathBuf::from(&file_path);
+                        if edited_path.exists() {
+                            if let Err(syntax_err) = validate_syntax(&cwd, &edited_path) {
+                                eprintln!("  ⚠ Syntax validation failed for {}: {}", file_path, syntax_err);
+                                // Feed syntax error back to model
+                                messages.push(crate::llm::Message {
+                                    role: "user".into(),
+                                    content: format!(
+                                        "SYNTAX ERROR in {}: {}\n\nPlease fix the syntax error and try again.",
+                                        file_path, syntax_err
+                                    ),
+                                    tool_calls: None,
+                                    tool_call_id: None,
+                                    name: None,
+                                });
+                                // Decrement edits_made since we're asking for a fix
+                                edits_made = edits_made.saturating_sub(1);
+                            }
+                        }
+                        
                         // Auto-commit after successful edits: stage the file and commit
                         // Use file_path extracted before arguments was moved
                         
@@ -1942,10 +2004,48 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
             }
         }
 
+        // Test verification loop: after edits, run tests to verify
+        // This prevents the "IndentationError" issue where agent finishes without verifying
+        if edits_made > 0 && iteration >= 2 {
+            // Only verify if we've made edits and are past the first few iterations
+            let test_passed = run_tests(&cwd).unwrap_or(false);
+            if !test_passed {
+                // Tests failed - feed back to model
+                messages.push(crate::llm::Message {
+                    role: "user".into(),
+                    content: format!(
+                        "TESTS FAILED after your edits. The changes did not fix the issue.\n\
+                         Please read the failing tests, understand the expected behavior, \
+                         and fix the code. Then run the tests again.\n\n\
+                         TASK:\n{}",
+                        task
+                    ),
+                    tool_calls: None,
+                    tool_call_id: None,
+                    name: None,
+                });
+                // Don't break, let the model try again
+                edits_made = 0; // Reset to force more iterations
+            } else {
+                println!("✅ Tests passed after edits!");
+            }
+        }
+
         emit(crate::tools::AgentEvent::IterationComplete {
             iteration,
             edits_made,
         });
+    }
+
+    // Final verification before completing (if not already verified)
+    if edits_made > 0 && !verify {
+        println!("🔍 Running final test verification...");
+        let test_passed = run_tests(&cwd).unwrap_or(false);
+        if !test_passed {
+            println!("⚠ Tests failed. Consider running with --verify flag for bounded verification.");
+        } else {
+            println!("✅ Final tests passed!");
+        }
     }
 
     if verify {
@@ -2176,6 +2276,9 @@ const MAX_TOOL_OUTPUT_CHARS: usize = 6_000;
 /// this preamble can consume most of the window before the user's task arrives.
 const MAX_PROJECT_CONTEXT_CHARS: usize = 8_000;
 
+/// Maximum context budget for lazy loading (chars) - smaller initial context
+const LAZY_CONTEXT_INITIAL_CHARS: usize = 3_000;
+
 fn truncate_project_context(context: &str) -> String {
     if context.chars().count() <= MAX_PROJECT_CONTEXT_CHARS {
         return context.to_string();
@@ -2195,6 +2298,170 @@ fn truncate_project_context(context: &str) -> String {
         "{head}\n\n[... {omitted} characters of project context omitted to protect the \
          model context window ...]\n\n{tail}"
     )
+}
+
+/// Build a minimal initial project context (lazy loading)
+fn build_minimal_context(cwd: &Path) -> String {
+    let mut parts = Vec::new();
+    parts.push(format!(
+        "=== PROJECT: {} ===",
+        cwd.file_name().unwrap_or_default().to_string_lossy()
+    ));
+    parts.push(format!("Path: {}", cwd.display()));
+    parts.push(String::new());
+
+    // Only README summary (first 1000 chars)
+    for readme in ["README.md", "README.txt", "readme.md"] {
+        let path = cwd.join(readme);
+        if let Ok(content) = fs::read_to_string(&path) {
+            let summary: String = content.lines().take(30).collect::<Vec<_>>().join("\n");
+            if !summary.is_empty() {
+                parts.push("=== README (summary) ===".to_string());
+                parts.push(summary.chars().take(1000).collect());
+                parts.push(String::new());
+            }
+            break;
+        }
+    }
+
+    // Only key config files (names only, not content)
+    let key_files = [
+        "Cargo.toml", "pyproject.toml", "package.json", "go.mod",
+        "pom.xml", "build.gradle", "Dockerfile", "Makefile",
+    ];
+    let mut found = Vec::new();
+    for kf in key_files {
+        if cwd.join(kf).exists() {
+            found.push(kf);
+        }
+    }
+    if !found.is_empty() {
+        parts.push(format!("Config files: {}", found.join(", ")));
+        parts.push(String::new());
+    }
+
+    // Top-level structure only (dir names)
+    if let Ok(entries) = fs::read_dir(cwd) {
+        let dirs: Vec<String> = entries
+            .filter_map(|e| e.ok())
+            .filter(|e| e.path().is_dir())
+            .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
+            .filter(|e| !["target", "node_modules", ".git", "build", "dist"].contains(&e.file_name().to_string_lossy().as_ref()))
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        if !dirs.is_empty() {
+            parts.push(format!("Directories: {}", dirs.join(", ")));
+        }
+    }
+
+    parts.join("\n")
+}
+
+/// Detect if a task is a bug-fix task (for conditional bug preamble)
+fn is_bug_task(task: &str) -> bool {
+    let task_lower = task.to_lowercase();
+    let bug_keywords = [
+        "bug", "fix", "error", "issue", "broken", "fail", "crash", "exception",
+        "incorrect", "wrong", "not working", "doesn't work", "does not work",
+        "regression", "defect", "problem",
+    ];
+    bug_keywords.iter().any(|kw| task_lower.contains(kw))
+}
+
+/// Validate Python syntax after an edit
+fn validate_python_syntax(file_path: &Path) -> Result<(), String> {
+    let output = std::process::Command::new("python")
+        .arg("-m")
+        .arg("py_compile")
+        .arg(file_path)
+        .output()
+        .map_err(|e| format!("Failed to run python -m py_compile: {}", e))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(stderr.to_string());
+    }
+    Ok(())
+}
+
+/// Validate Rust syntax after an edit (cargo check)
+fn validate_rust_syntax(cwd: &Path, file_path: &Path) -> Result<(), String> {
+    let output = std::process::Command::new("cargo")
+        .arg("check")
+        .arg("--message-format=short")
+        .current_dir(cwd)
+        .output()
+        .map_err(|e| format!("Failed to run cargo check: {}", e))?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        // Only return error if it's related to the edited file
+        if stderr.contains(&file_path.to_string_lossy().to_string()) {
+            return Err(stderr.to_string());
+        }
+    }
+    Ok(())
+}
+
+/// Validate syntax based on file extension
+fn validate_syntax(cwd: &Path, file_path: &Path) -> Result<(), String> {
+    if let Some(ext) = file_path.extension().and_then(|s| s.to_str()) {
+        match ext {
+            "py" => validate_python_syntax(file_path),
+            "rs" => validate_rust_syntax(cwd, file_path),
+            "js" | "ts" | "jsx" | "tsx" => {
+                // Quick check with node --check (for JS/TS)
+                let output = std::process::Command::new("node")
+                    .arg("--check")
+                    .arg(file_path)
+                    .output()
+                    .map_err(|e| format!("Failed to run node --check: {}", e))?;
+                if !output.status.success() {
+                    let stderr = String::from_utf8_lossy(&output.stderr);
+                    return Err(stderr.to_string());
+                }
+                Ok(())
+            }
+            "go" => {
+                let output = std::process::Command::new("go")
+                    .arg("build")
+                    .arg(file_path)
+                    .current_dir(cwd)
+                    .output()
+                    .map_err(|e| format!("Failed to run go build: {}", e))?;
+                if !output.status.success() {
+                    let stderr = String::from_utf8_lossy(&output.stderr);
+                    return Err(stderr.to_string());
+                }
+                Ok(())
+            }
+            _ => Ok(()), // No validator for other extensions
+        }
+    } else {
+        Ok(())
+    }
+}
+
+/// Run project tests to verify changes
+fn run_tests(cwd: &Path) -> Result<bool, String> {
+    // Detect test command
+    let test_cmd = if cwd.join("Cargo.toml").exists() {
+        vec!["cargo", "test", "--quiet"]
+    } else if cwd.join("pyproject.toml").exists() || cwd.join("pytest.ini").exists() || cwd.join("requirements.txt").exists() {
+        vec!["python", "-m", "pytest", "-q"]
+    } else if cwd.join("package.json").exists() {
+        vec!["npm", "test"]
+    } else if cwd.join("go.mod").exists() {
+        vec!["go", "test", "./..."]
+    } else {
+        return Ok(false); // No known test framework
+    };
+
+    let output = std::process::Command::new(test_cmd[0])
+        .args(&test_cmd[1..])
+        .current_dir(cwd)
+        .output()
+        .map_err(|e| format!("Failed to run tests: {}", e))?;
+
+    Ok(output.status.success())
 }
 
 /// Truncate a tool result keeping the head and the tail, with a clear marker.
