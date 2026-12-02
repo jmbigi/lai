@@ -18,9 +18,19 @@ use walkdir::WalkDir;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ToolResponseType {
-    Text { content: String, metadata: Option<Value> },
-    Error { content: String, metadata: Option<Value>, code: Option<String> },
-    Image { content: String, mime_type: String },
+    Text {
+        content: String,
+        metadata: Option<Value>,
+    },
+    Error {
+        content: String,
+        metadata: Option<Value>,
+        code: Option<String>,
+    },
+    Image {
+        content: String,
+        mime_type: String,
+    },
 }
 
 /// Context passed to tools for session/task tracking (like opencode's SessionIDContextKey)
@@ -92,18 +102,54 @@ impl ModelCost {
 /// Streaming events for real-time TUI updates
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AgentEvent {
-    IterationStart { iteration: u32, total: u32 },
-    ThinkingDelta { content: String },
-    ContentDelta { content: String },
-    ToolCallStart { name: String, id: String, arguments: Value },
-    ToolCallDelta { id: String, arguments_delta: String },
-    ToolCallComplete { name: String, id: String, result: ToolResponseType },
-    ToolCallError { name: String, id: String, error: String },
-    IterationComplete { iteration: u32, edits_made: u32 },
-    ContextCondensed { before: usize, after: usize, elided: usize },
-    BudgetWarning { remaining_turns: u32 },
-    TaskComplete { success: bool, summary: String },
-    CostUpdate { cost: ModelCost },
+    IterationStart {
+        iteration: u32,
+        total: u32,
+    },
+    ThinkingDelta {
+        content: String,
+    },
+    ContentDelta {
+        content: String,
+    },
+    ToolCallStart {
+        name: String,
+        id: String,
+        arguments: Value,
+    },
+    ToolCallDelta {
+        id: String,
+        arguments_delta: String,
+    },
+    ToolCallComplete {
+        name: String,
+        id: String,
+        result: ToolResponseType,
+    },
+    ToolCallError {
+        name: String,
+        id: String,
+        error: String,
+    },
+    IterationComplete {
+        iteration: u32,
+        edits_made: u32,
+    },
+    ContextCondensed {
+        before: usize,
+        after: usize,
+        elided: usize,
+    },
+    BudgetWarning {
+        remaining_turns: u32,
+    },
+    TaskComplete {
+        success: bool,
+        summary: String,
+    },
+    CostUpdate {
+        cost: ModelCost,
+    },
 }
 
 /// Directories that are never useful for code search and can be huge.
@@ -1854,38 +1900,62 @@ impl ToolRegistry {
         self.tools.insert(name.to_string(), wrapped);
     }
     fn register_core_tools(&mut self) {
-        self.register_tool("read_file", |args, _ctx| async move { 
-            read_file_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        self.register_tool("read_file", |args, _ctx| async move {
+            read_file_tool(&args).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
-        self.register_tool("write_file", |args, _ctx| async move { 
-            write_file_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        self.register_tool("write_file", |args, _ctx| async move {
+            write_file_tool(&args).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
-        self.register_tool("edit", |args, _ctx| async move { 
-            edit_file_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        self.register_tool("edit", |args, _ctx| async move {
+            edit_file_tool(&args).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
-        self.register_tool(
-            "replace_lines",
-            |args, _ctx| async move { 
-                replace_lines_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
-            },
-        );
-        self.register_tool("list_dir", |args, _ctx| async move { 
-            list_dir_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        self.register_tool("replace_lines", |args, _ctx| async move {
+            replace_lines_tool(&args).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
-        self.register_tool("run_command", |args, _ctx| async move { 
-            run_shell_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        self.register_tool("list_dir", |args, _ctx| async move {
+            list_dir_tool(&args).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
+        });
+        self.register_tool("run_command", |args, _ctx| async move {
+            run_shell_tool(&args).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
         // Perfil mínimo (inspirado en mini-SWE-agent): una sola herramienta de
         // shell reduce el prompt de 13 esquemas a 1, que es lo que más pesa en
         // modelos de 8k-32k tokens.
-        self.register_tool("bash", |args, _ctx| async move { 
-            run_shell_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        self.register_tool("bash", |args, _ctx| async move {
+            run_shell_tool(&args).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
-        self.register_tool("grep", |args, _ctx| async move { 
-            grep_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        self.register_tool("grep", |args, _ctx| async move {
+            grep_tool(&args).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
-        self.register_tool("find_files", |args, _ctx| async move { 
-            find_files_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        self.register_tool("find_files", |args, _ctx| async move {
+            find_files_tool(&args).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
         self.register_tool("repo_map", |args, _ctx| async move {
             let path = args.get("path").and_then(|v| v.as_str()).unwrap_or(".");
@@ -1918,73 +1988,125 @@ impl ToolRegistry {
                         let bl = block.len();
                         if used + bl > max_chars {
                             blocks.push("... (truncated)".into());
-                            return Ok(ToolResponseType::Text { content: blocks.join("\n\n"), metadata: None });
+                            return Ok(ToolResponseType::Text {
+                                content: blocks.join("\n\n"),
+                                metadata: None,
+                            });
                         }
                         blocks.push(block);
                         used += bl;
                     }
                 }
             }
-            Ok(ToolResponseType::Text { content: if blocks.is_empty() { "(no symbols found)".into() } else { blocks.join("\n\n") }, metadata: None })
+            Ok(ToolResponseType::Text {
+                content: if blocks.is_empty() {
+                    "(no symbols found)".into()
+                } else {
+                    blocks.join("\n\n")
+                },
+                metadata: None,
+            })
         });
-        self.register_tool("run_python", |args, _ctx| async move { 
-            run_python_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        self.register_tool("run_python", |args, _ctx| async move {
+            run_python_tool(&args).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
-        self.register_tool("todo", |args, _ctx| async move { 
-            todo_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        self.register_tool("todo", |args, _ctx| async move {
+            todo_tool(&args).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
-        self.register_tool("apply_patch", |args, _ctx| async move { 
-            apply_patch_tool(&args).map(|s| ToolResponseType::Text { content: s, metadata: None }) 
+        self.register_tool("apply_patch", |args, _ctx| async move {
+            apply_patch_tool(&args).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
         self.register_tool("git_add", |args, _ctx| async move {
             let path = arg_str(&args, "path", ".");
             let files = arg_str(&args, "files", ".");
-            run_git(path, &["add", files]).map(|s| ToolResponseType::Text { content: s, metadata: None })
+            run_git(path, &["add", files]).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
         self.register_tool("git_commit", |args, _ctx| async move {
             let path = arg_str(&args, "path", ".");
             let message = arg_str(&args, "message", "Auto commit");
-            run_git(path, &["commit", "-m", message]).map(|s| ToolResponseType::Text { content: s, metadata: None })
+            run_git(path, &["commit", "-m", message]).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
         self.register_tool("git_status", |args, _ctx| async move {
             let path = arg_str(&args, "path", ".");
-            run_git(path, &["status"]).map(|s| ToolResponseType::Text { content: s, metadata: None })
+            run_git(path, &["status"]).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
         self.register_tool("git_diff", |args, _ctx| async move {
             let path = arg_str(&args, "path", ".");
-            run_git(path, &["diff"]).map(|s| ToolResponseType::Text { content: s, metadata: None })
+            run_git(path, &["diff"]).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
         self.register_tool("git_rollback", |args, _ctx| async move {
             let path = arg_str(&args, "path", ".");
             let target = arg_str(&args, "target", "HEAD~1");
-            run_git(path, &["reset", "--hard", target]).map(|s| ToolResponseType::Text { content: s, metadata: None })
+            run_git(path, &["reset", "--hard", target]).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
         self.register_tool("git_undo", |args, _ctx| async move {
             let path = arg_str(&args, "path", ".");
-            run_git(path, &["reset", "HEAD~1"]).map(|s| ToolResponseType::Text { content: s, metadata: None })
+            run_git(path, &["reset", "HEAD~1"]).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
         });
         // Lazy loading: load additional tool schemas on demand
         self.register_tool("load_tools", |args, _ctx| async move {
-            let tools: Vec<String> = args.get("tools")
+            let tools: Vec<String> = args
+                .get("tools")
                 .and_then(|v| v.as_array())
-                .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                        .collect()
+                })
                 .unwrap_or_default();
-            
+
             let registry = ToolRegistry::new();
             let all_lazy = registry.get_lazy_tools();
-            let loaded: Vec<ToolSchema> = all_lazy.into_iter()
+            let loaded: Vec<ToolSchema> = all_lazy
+                .into_iter()
                 .filter(|t| tools.contains(&t.name))
                 .collect();
-            
+
             let schemas_json = serde_json::to_value(&loaded).unwrap_or(serde_json::Value::Null);
-            Ok(ToolResponseType::Text { 
-                content: format!("Loaded {} tool(s):\n{}", loaded.len(), serde_json::to_string_pretty(&schemas_json).unwrap_or_default()), 
-                metadata: None 
+            Ok(ToolResponseType::Text {
+                content: format!(
+                    "Loaded {} tool(s):\n{}",
+                    loaded.len(),
+                    serde_json::to_string_pretty(&schemas_json).unwrap_or_default()
+                ),
+                metadata: None,
             })
         });
     }
     /// Call a tool with context and return structured response
-    pub async fn call_tool(&self, name: &str, args: HashMap<String, Value>, ctx: ToolContext) -> Result<ToolResponseType> {
+    pub async fn call_tool(
+        &self,
+        name: &str,
+        args: HashMap<String, Value>,
+        ctx: ToolContext,
+    ) -> Result<ToolResponseType> {
         let decision = {
             let mut policy = self.policy_engine.lock().unwrap();
             policy.check_tool(name, &args)
@@ -2008,7 +2130,11 @@ impl ToolRegistry {
     }
 
     /// Legacy compatibility: call tool and return string
-    pub async fn call_tool_string(&self, name: &str, args: HashMap<String, Value>) -> Result<String> {
+    pub async fn call_tool_string(
+        &self,
+        name: &str,
+        args: HashMap<String, Value>,
+    ) -> Result<String> {
         let ctx = ToolContext::new();
         let result = self.call_tool(name, args, ctx).await?;
         match result {
@@ -2029,10 +2155,22 @@ impl ToolRegistry {
         match profile {
             ToolProfile::Full => all,
             ToolProfile::BashOnly => all.into_iter().filter(|tool| tool.name == "bash").collect(),
-            ToolProfile::Lazy => all.into_iter()
-                .filter(|tool| matches!(tool.name.as_str(), 
-                    "read_file" | "write_file" | "edit" | "replace_lines" | "list_dir" | "bash" | "run_command" | "todo" | "load_tools"
-                ))
+            ToolProfile::Lazy => all
+                .into_iter()
+                .filter(|tool| {
+                    matches!(
+                        tool.name.as_str(),
+                        "read_file"
+                            | "write_file"
+                            | "edit"
+                            | "replace_lines"
+                            | "list_dir"
+                            | "bash"
+                            | "run_command"
+                            | "todo"
+                            | "load_tools"
+                    )
+                })
                 .collect(),
         }
     }
@@ -2041,10 +2179,22 @@ impl ToolRegistry {
     pub fn get_lazy_tools(&self) -> Vec<ToolSchema> {
         let all = self.get_tools_schema();
         all.into_iter()
-            .filter(|tool| matches!(tool.name.as_str(),
-                "grep" | "find_files" | "repo_map" | "run_python" | "apply_patch" | 
-                "git_add" | "git_commit" | "git_status" | "git_diff" | "git_rollback" | "git_undo"
-            ))
+            .filter(|tool| {
+                matches!(
+                    tool.name.as_str(),
+                    "grep"
+                        | "find_files"
+                        | "repo_map"
+                        | "run_python"
+                        | "apply_patch"
+                        | "git_add"
+                        | "git_commit"
+                        | "git_status"
+                        | "git_diff"
+                        | "git_rollback"
+                        | "git_undo"
+                )
+            })
             .collect()
     }
 
@@ -2702,7 +2852,9 @@ async def go():\n\
         let registry = ToolRegistry::new();
         let func = registry.tools.get("bash").unwrap();
         let ctx = ToolContext::new();
-        let out = func(args(json!({"command": "echo hola"})), ctx).await.unwrap();
+        let out = func(args(json!({"command": "echo hola"})), ctx)
+            .await
+            .unwrap();
         let content = match out {
             ToolResponseType::Text { content, .. } => content,
             _ => panic!("expected Text"),

@@ -14,7 +14,7 @@ use ratatui::{
     layout::{Alignment, Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span, Text},
-    widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Wrap, Tabs, Gauge},
+    widgets::{Block, Borders, Gauge, List, ListItem, ListState, Paragraph, Tabs, Wrap},
     Terminal,
 };
 use std::collections::HashMap;
@@ -266,7 +266,7 @@ pub enum ActivePanel {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LayoutMode {
     #[default]
-    ThreePane,    // Tree | Main | Right
+    ThreePane, // Tree | Main | Right
     TwoPaneMain,  // Tree | Main (wide)
     TwoPaneRight, // Main | Right (wide)
     FullMain,     // Main only
@@ -610,16 +610,29 @@ impl TuiApp {
                     }
                 }
             }
-            ToolCallStart { name, id, arguments } => {
-                self.streaming.active_tool_calls.insert(id.clone(), StreamingToolCall {
-                    id: id.clone(),
-                    name,
-                    arguments: serde_json::to_string(&arguments).unwrap_or_default(),
-                    status: ToolCallStreamStatus::Starting,
-                });
+            ToolCallStart {
+                name,
+                id,
+                arguments,
+            } => {
+                self.streaming.active_tool_calls.insert(
+                    id.clone(),
+                    StreamingToolCall {
+                        id: id.clone(),
+                        name,
+                        arguments: serde_json::to_string(&arguments).unwrap_or_default(),
+                        status: ToolCallStreamStatus::Starting,
+                    },
+                );
                 // Add to tool log
                 self.tool_log.calls.push(ToolCallDisplay {
-                    name: self.streaming.active_tool_calls.get(&id).unwrap().name.clone(),
+                    name: self
+                        .streaming
+                        .active_tool_calls
+                        .get(&id)
+                        .unwrap()
+                        .name
+                        .clone(),
                     arguments: serde_json::to_string(&arguments).unwrap_or_default(),
                     result: None,
                     success: false,
@@ -627,7 +640,10 @@ impl TuiApp {
                     duration_ms: None,
                 });
             }
-            ToolCallDelta { id, arguments_delta } => {
+            ToolCallDelta {
+                id,
+                arguments_delta,
+            } => {
                 if let Some(tc) = self.streaming.active_tool_calls.get_mut(&id) {
                     tc.arguments.push_str(&arguments_delta);
                     tc.status = ToolCallStreamStatus::Streaming;
@@ -638,7 +654,13 @@ impl TuiApp {
                     tc.status = ToolCallStreamStatus::Completed;
                 }
                 // Update tool log
-                if let Some(call) = self.tool_log.calls.iter_mut().rev().find(|c| c.name == name && c.result.is_none()) {
+                if let Some(call) = self
+                    .tool_log
+                    .calls
+                    .iter_mut()
+                    .rev()
+                    .find(|c| c.name == name && c.result.is_none())
+                {
                     call.result = Some(match &result {
                         crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
                         crate::tools::ToolResponseType::Error { content, .. } => content.clone(),
@@ -652,19 +674,32 @@ impl TuiApp {
                 if let Some(tc) = self.streaming.active_tool_calls.get_mut(&id) {
                     tc.status = ToolCallStreamStatus::Failed;
                 }
-                if let Some(call) = self.tool_log.calls.iter_mut().rev().find(|c| c.name == name && c.result.is_none()) {
+                if let Some(call) = self
+                    .tool_log
+                    .calls
+                    .iter_mut()
+                    .rev()
+                    .find(|c| c.name == name && c.result.is_none())
+                {
                     call.result = Some(error.clone());
                     call.success = false;
                 }
             }
-            IterationComplete { iteration, edits_made } => {
+            IterationComplete {
+                iteration,
+                edits_made,
+            } => {
                 if let Some(meta) = &mut self.session_meta {
                     meta.iterations = iteration;
                     meta.edits_made = edits_made;
                     meta.updated_at = chrono::Local::now().to_rfc3339();
                 }
             }
-            ContextCondensed { before, after, elided } => {
+            ContextCondensed {
+                before,
+                after,
+                elided,
+            } => {
                 self.context_budget.elided_count = elided;
             }
             BudgetWarning { remaining_turns } => {
@@ -677,7 +712,11 @@ impl TuiApp {
                 self.streaming.active_tool_calls.clear();
                 self.chat_panel.streaming_message_idx = None;
                 if let Some(meta) = &mut self.session_meta {
-                    meta.status = if success { crate::tui::SessionStatus::Completed } else { crate::tui::SessionStatus::Failed };
+                    meta.status = if success {
+                        crate::tui::SessionStatus::Completed
+                    } else {
+                        crate::tui::SessionStatus::Failed
+                    };
                     meta.updated_at = chrono::Local::now().to_rfc3339();
                 }
             }
@@ -693,7 +732,10 @@ impl TuiApp {
     fn update_streaming_state(&mut self) {
         // Clean up completed tool calls from streaming state
         self.streaming.active_tool_calls.retain(|_, tc| {
-            !matches!(tc.status, ToolCallStreamStatus::Completed | ToolCallStreamStatus::Failed)
+            !matches!(
+                tc.status,
+                ToolCallStreamStatus::Completed | ToolCallStreamStatus::Failed
+            )
         });
     }
 
@@ -703,7 +745,10 @@ impl TuiApp {
             if let Ok(total) = window.parse::<usize>() {
                 self.context_budget.total_tokens = total;
                 // Estimate used from message history
-                let used: usize = self.chat_panel.messages.iter()
+                let used: usize = self
+                    .chat_panel
+                    .messages
+                    .iter()
                     .map(|m| m.content.len() / 4) // rough token estimate
                     .sum();
                 self.context_budget.used_tokens = used.min(total);
@@ -726,7 +771,9 @@ impl TuiApp {
         let mut statuses = Vec::new();
 
         for line in stdout.lines() {
-            if line.len() < 3 { continue; }
+            if line.len() < 3 {
+                continue;
+            }
             let staged_char = line.chars().nth(0).unwrap_or(' ');
             let unstaged_char = line.chars().nth(1).unwrap_or(' ');
             let path_str = &line[3..];
@@ -1040,10 +1087,22 @@ impl TuiApp {
     // Git panel handlers
     fn handle_git_key(&mut self, key: KeyEvent) -> Result<bool> {
         match key.code {
-            KeyCode::Up => { self.git_prev()?; Ok(false) }
-            KeyCode::Down => { self.git_next()?; Ok(false) }
-            KeyCode::Left => { self.git_diff_prev()?; Ok(false) }
-            KeyCode::Right => { self.git_diff_next()?; Ok(false) }
+            KeyCode::Up => {
+                self.git_prev()?;
+                Ok(false)
+            }
+            KeyCode::Down => {
+                self.git_next()?;
+                Ok(false)
+            }
+            KeyCode::Left => {
+                self.git_diff_prev()?;
+                Ok(false)
+            }
+            KeyCode::Right => {
+                self.git_diff_next()?;
+                Ok(false)
+            }
             KeyCode::Char('s') => {
                 self.git_panel.diff_view = match self.git_panel.diff_view {
                     GitDiffView::Unstaged => GitDiffView::Staged,
@@ -1057,13 +1116,34 @@ impl TuiApp {
                 self.git_panel.show_staged = !self.git_panel.show_staged;
                 Ok(false)
             }
-            KeyCode::Enter => { self.git_stage_file()?; Ok(false) }
-            KeyCode::Char('u') => { self.git_undo_file()?; Ok(false) }
-            KeyCode::Char('U') => { self.git_rollback_file()?; Ok(false) }
-            KeyCode::Char('x') => { self.git_unstage_file()?; Ok(false) }
-            KeyCode::Char('c') => { self.git_commit()?; Ok(false) }
-            KeyCode::PageUp => { self.git_page_up()?; Ok(false) }
-            KeyCode::PageDown => { self.git_page_down()?; Ok(false) }
+            KeyCode::Enter => {
+                self.git_stage_file()?;
+                Ok(false)
+            }
+            KeyCode::Char('u') => {
+                self.git_undo_file()?;
+                Ok(false)
+            }
+            KeyCode::Char('U') => {
+                self.git_rollback_file()?;
+                Ok(false)
+            }
+            KeyCode::Char('x') => {
+                self.git_unstage_file()?;
+                Ok(false)
+            }
+            KeyCode::Char('c') => {
+                self.git_commit()?;
+                Ok(false)
+            }
+            KeyCode::PageUp => {
+                self.git_page_up()?;
+                Ok(false)
+            }
+            KeyCode::PageDown => {
+                self.git_page_down()?;
+                Ok(false)
+            }
             _ => Ok(false),
         }
     }
@@ -1231,7 +1311,11 @@ impl TuiApp {
 
     fn plan_delete_step(&mut self) {
         if !self.plan_panel.steps.is_empty() {
-            self.plan_panel.steps.remove(self.plan_panel.selected_step.min(self.plan_panel.steps.len() - 1));
+            self.plan_panel.steps.remove(
+                self.plan_panel
+                    .selected_step
+                    .min(self.plan_panel.steps.len() - 1),
+            );
             if self.plan_panel.selected_step > 0 {
                 self.plan_panel.selected_step -= 1;
             }
@@ -1241,13 +1325,27 @@ impl TuiApp {
     // Sessions panel handlers
     fn handle_sessions_key(&mut self, key: KeyEvent) -> Result<bool> {
         match key.code {
-            KeyCode::Up => { self.sessions_prev()?; }
-            KeyCode::Down => { self.sessions_next()?; }
-            KeyCode::Enter => { self.sessions_load()?; }
-            KeyCode::Char('d') => { self.sessions_delete()?; }
-            KeyCode::Char('n') => { self.sessions_new()?; }
-            KeyCode::PageUp => { self.sessions_page_up()?; }
-            KeyCode::PageDown => { self.sessions_page_down()?; }
+            KeyCode::Up => {
+                self.sessions_prev()?;
+            }
+            KeyCode::Down => {
+                self.sessions_next()?;
+            }
+            KeyCode::Enter => {
+                self.sessions_load()?;
+            }
+            KeyCode::Char('d') => {
+                self.sessions_delete()?;
+            }
+            KeyCode::Char('n') => {
+                self.sessions_new()?;
+            }
+            KeyCode::PageUp => {
+                self.sessions_page_up()?;
+            }
+            KeyCode::PageDown => {
+                self.sessions_page_down()?;
+            }
             _ => {}
         }
         Ok(false)
@@ -1280,7 +1378,11 @@ impl TuiApp {
     }
 
     fn sessions_load(&mut self) -> Result<()> {
-        if let Some(session) = self.session_panel.sessions.get(self.session_panel.selected_session) {
+        if let Some(session) = self
+            .session_panel
+            .sessions
+            .get(self.session_panel.selected_session)
+        {
             // Load session - in real implementation, this would restore the session state
             self.session_meta = Some(session.clone());
             // Switch to chat panel to continue
@@ -1290,7 +1392,11 @@ impl TuiApp {
     }
 
     fn sessions_delete(&mut self) -> Result<()> {
-        if let Some(session) = self.session_panel.sessions.get(self.session_panel.selected_session) {
+        if let Some(session) = self
+            .session_panel
+            .sessions
+            .get(self.session_panel.selected_session)
+        {
             let sessions_dir = self.project_root.join(".lai").join("sessions");
             let path = sessions_dir.join(format!("{}.json", session.id));
             std::fs::remove_file(path).ok();
@@ -1724,16 +1830,14 @@ impl TuiApp {
 
     fn render_git(&mut self, f: &mut ratatui::Frame, area: Rect) {
         if self.git_panel.statuses.is_empty() {
-            let empty = Paragraph::new(
-                "No hay cambios en Git\n\nRepositorio limpio",
-            )
-            .style(Style::default().fg(Color::Gray))
-            .alignment(Alignment::Center)
-            .block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .title("📦 Git Status"),
-            );
+            let empty = Paragraph::new("No hay cambios en Git\n\nRepositorio limpio")
+                .style(Style::default().fg(Color::Gray))
+                .alignment(Alignment::Center)
+                .block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .title("📦 Git Status"),
+                );
             f.render_widget(empty, area);
             return;
         }
@@ -1748,20 +1852,24 @@ impl TuiApp {
             .split(area);
 
         // Header tabs
-        let tab_titles = vec![
-            " Unstaged ",
-            " Staged ",
-            " Both ",
-        ];
+        let tab_titles = vec![" Unstaged ", " Staged ", " Both "];
         let tabs = Tabs::new(tab_titles)
-            .block(Block::default().borders(Borders::ALL).title("📦 Git [ACTIVO]"))
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title("📦 Git [ACTIVO]"),
+            )
             .select(match self.git_panel.diff_view {
                 GitDiffView::Unstaged => 0,
                 GitDiffView::Staged => 1,
                 GitDiffView::Both => 2,
             })
             .style(Style::default().fg(Color::White))
-            .highlight_style(Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD))
+            .highlight_style(
+                Style::default()
+                    .fg(Color::Yellow)
+                    .add_modifier(Modifier::BOLD),
+            )
             .divider(" | ");
         f.render_widget(tabs, chunks[0]);
 
@@ -1794,12 +1902,17 @@ impl TuiApp {
                     GitStatus::Unmodified => " ",
                 };
 
-                let path_str = status.path.strip_prefix(&self.project_root)
+                let path_str = status
+                    .path
+                    .strip_prefix(&self.project_root)
                     .unwrap_or(&status.path)
                     .to_string_lossy();
 
                 let style = if is_selected {
-                    Style::default().bg(Color::Blue).fg(Color::White).add_modifier(Modifier::BOLD)
+                    Style::default()
+                        .bg(Color::Blue)
+                        .fg(Color::White)
+                        .add_modifier(Modifier::BOLD)
                 } else {
                     Style::default().fg(Color::White)
                 };
@@ -1807,11 +1920,19 @@ impl TuiApp {
                 ListItem::new(Line::from(vec![
                     Span::styled(
                         format!(" {} ", staged_icon),
-                        Style::default().fg(if status.staged != GitStatus::Unmodified { Color::Green } else { Color::Gray }),
+                        Style::default().fg(if status.staged != GitStatus::Unmodified {
+                            Color::Green
+                        } else {
+                            Color::Gray
+                        }),
                     ),
                     Span::styled(
                         format!("{} ", unstaged_icon),
-                        Style::default().fg(if status.unstaged != GitStatus::Unmodified { Color::Red } else { Color::Gray }),
+                        Style::default().fg(if status.unstaged != GitStatus::Unmodified {
+                            Color::Red
+                        } else {
+                            Color::Gray
+                        }),
                     ),
                     Span::styled(path_str, style),
                 ]))
@@ -1876,7 +1997,7 @@ impl TuiApp {
 
         if self.plan_panel.steps.is_empty() {
             let empty = Paragraph::new(
-                "Plan vacío\n\nPresiona 'n' para añadir paso\nPresiona 'a' para modo Act"
+                "Plan vacío\n\nPresiona 'n' para añadir paso\nPresiona 'a' para modo Act",
             )
             .style(Style::default().fg(Color::Gray))
             .alignment(Alignment::Center)
@@ -1912,13 +2033,19 @@ impl TuiApp {
                 };
 
                 let style = if is_selected {
-                    Style::default().bg(Color::Blue).fg(Color::White).add_modifier(Modifier::BOLD)
+                    Style::default()
+                        .bg(Color::Blue)
+                        .fg(Color::White)
+                        .add_modifier(Modifier::BOLD)
                 } else {
                     Style::default().fg(Color::White)
                 };
 
                 let mut lines = vec![Line::from(vec![
-                    Span::styled(format!(" {} ", status_icon), Style::default().fg(status_color)),
+                    Span::styled(
+                        format!(" {} ", status_icon),
+                        Style::default().fg(status_color),
+                    ),
                     Span::styled(&step.description, style),
                 ])];
 
@@ -1933,7 +2060,11 @@ impl TuiApp {
                     lines.push(Line::from(vec![
                         Span::styled("  → ", Style::default().fg(Color::Gray)),
                         Span::styled(
-                            if result.len() > 60 { format!("{}...", &result[..60]) } else { result.clone() },
+                            if result.len() > 60 {
+                                format!("{}...", &result[..60])
+                            } else {
+                                result.clone()
+                            },
                             Style::default().fg(Color::White),
                         ),
                     ]));
@@ -1947,7 +2078,10 @@ impl TuiApp {
             .block(
                 Block::default()
                     .borders(Borders::ALL)
-                    .title(format!("{} [ACTIVO]  (a:Act p:Plan n:Nuevo d:Del Enter:Toggle)", mode_indicator))
+                    .title(format!(
+                        "{} [ACTIVO]  (a:Act p:Plan n:Nuevo d:Del Enter:Toggle)",
+                        mode_indicator
+                    ))
                     .border_style(Style::default().fg(Color::Cyan)),
             )
             .highlight_style(Style::default().bg(Color::Blue).fg(Color::White))
@@ -1958,16 +2092,15 @@ impl TuiApp {
 
     fn render_sessions(&mut self, f: &mut ratatui::Frame, area: Rect) {
         if self.session_panel.sessions.is_empty() {
-            let empty = Paragraph::new(
-                "No hay sesiones guardadas\n\nPresiona 'n' para nueva sesión"
-            )
-            .style(Style::default().fg(Color::Gray))
-            .alignment(Alignment::Center)
-            .block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .title("📚 Sesiones [ACTIVO]"),
-            );
+            let empty =
+                Paragraph::new("No hay sesiones guardadas\n\nPresiona 'n' para nueva sesión")
+                    .style(Style::default().fg(Color::Gray))
+                    .alignment(Alignment::Center)
+                    .block(
+                        Block::default()
+                            .borders(Borders::ALL)
+                            .title("📚 Sesiones [ACTIVO]"),
+                    );
             f.render_widget(empty, area);
             return;
         }
@@ -1987,7 +2120,10 @@ impl TuiApp {
                 };
 
                 let style = if is_selected {
-                    Style::default().bg(Color::Blue).fg(Color::White).add_modifier(Modifier::BOLD)
+                    Style::default()
+                        .bg(Color::Blue)
+                        .fg(Color::White)
+                        .add_modifier(Modifier::BOLD)
                 } else {
                     Style::default().fg(Color::White)
                 };
@@ -2000,15 +2136,19 @@ impl TuiApp {
 
                 let lines = vec![
                     Line::from(vec![
-                        Span::styled(format!("{} ", status_icon), Style::default().fg(Color::Cyan)),
+                        Span::styled(
+                            format!("{} ", status_icon),
+                            Style::default().fg(Color::Cyan),
+                        ),
                         Span::styled(task_preview, style),
                     ]),
                     Line::from(vec![
                         Span::styled("  ", Style::default()),
                         Span::styled(
-                            format!("{} | {} iters | ${:.4} | {}", 
-                                &session.id[..8], 
-                                session.iterations, 
+                            format!(
+                                "{} | {} iters | ${:.4} | {}",
+                                &session.id[..8],
+                                session.iterations,
                                 session.total_cost_usd,
                                 session.updated_at[..16].replace("T", " ")
                             ),
@@ -2053,9 +2193,12 @@ impl TuiApp {
         let shortcuts =
             "Ctrl+1:Archivos  Ctrl+2:Chat  Ctrl+3:Diff  Ctrl+4:Tools  Ctrl+5:Git  Ctrl+6:Plan  Ctrl+7:Sesiones  Tab:Plan/Act  Ctrl+H:Ayuda  Ctrl+C:Salir  Git:u/U/R";
 
-        let status = Paragraph::new(format!(" lai | Panel: {}{mode_indicator} | {}", panel_name, shortcuts))
-            .style(Style::default().fg(Color::White).bg(Color::Blue))
-            .alignment(Alignment::Center);
+        let status = Paragraph::new(format!(
+            " lai | Panel: {}{mode_indicator} | {}",
+            panel_name, shortcuts
+        ))
+        .style(Style::default().fg(Color::White).bg(Color::Blue))
+        .alignment(Alignment::Center);
         f.render_widget(status, area);
     }
 
@@ -2191,7 +2334,10 @@ fn parse_git_status_char(c: char) -> GitStatus {
 fn is_binary_file(path: &Path) -> bool {
     use std::fs::File;
     use std::io::Read;
-    let mut file = match File::open(path) { Ok(f) => f, Err(_) => return false };
+    let mut file = match File::open(path) {
+        Ok(f) => f,
+        Err(_) => return false,
+    };
     let mut buffer = [0u8; 8192];
     let n = file.read(&mut buffer).unwrap_or(0);
     buffer[..n].contains(&0)

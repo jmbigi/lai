@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
-use crate::tools::{ToolRegistry, ToolContext, ToolResponseType};
+use crate::tools::{ToolContext, ToolRegistry, ToolResponseType};
 
 /// LangGraph node types
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -738,7 +738,9 @@ impl NodeHandler for LaiToolNodeHandler {
             .config
             .get("tool")
             .and_then(|v| v.as_str())
-            .ok_or_else(|| LangGraphError::HandlerError("Tool name not specified in node config".to_string()))?;
+            .ok_or_else(|| {
+                LangGraphError::HandlerError("Tool name not specified in node config".to_string())
+            })?;
 
         let args: HashMap<String, serde_json::Value> = node
             .config

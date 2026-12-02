@@ -395,9 +395,18 @@ impl McpServer {
         let tool_ctx = crate::tools::ToolContext::new()
             .with_session("mcp".to_string())
             .with_task("mcp".to_string())
-            .with_working_dir(std::env::current_dir().unwrap_or_default().to_string_lossy().to_string())
+            .with_working_dir(
+                std::env::current_dir()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string(),
+            )
             .with_iteration(0);
-        match self.tool_registry.call_tool(tool_name, args_map, tool_ctx).await {
+        match self
+            .tool_registry
+            .call_tool(tool_name, args_map, tool_ctx)
+            .await
+        {
             Ok(result) => JsonRpcResponse {
                 jsonrpc: "2.0".to_string(),
                 id: request.id,

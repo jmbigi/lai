@@ -58,9 +58,9 @@ pub struct ModelRecommendation {
 /// CPU performance tier for model selection
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CpuPerfTier {
-    Low,      // < 2.5 GHz, < 4 cores, no AVX2
-    Medium,   // 2.5-3.5 GHz, 4-8 cores, AVX2
-    High,     // > 3.5 GHz, 8+ cores, AVX2/AVX512/NEON
+    Low,    // < 2.5 GHz, < 4 cores, no AVX2
+    Medium, // 2.5-3.5 GHz, 4-8 cores, AVX2
+    High,   // > 3.5 GHz, 8+ cores, AVX2/AVX512/NEON
 }
 
 /// Intended use case for the model
@@ -294,8 +294,16 @@ impl InitWizard {
 
         // CPU
         let cpu_cores = num_cpus::get();
-        let cpu_model = sys.cpus().first().map(|c| c.brand().to_string()).unwrap_or_else(|| "Unknown".to_string());
-        let cpu_ghz = sys.cpus().first().map(|c| c.frequency() as f32 / 1_000_000.0).unwrap_or(0.0);
+        let cpu_model = sys
+            .cpus()
+            .first()
+            .map(|c| c.brand().to_string())
+            .unwrap_or_else(|| "Unknown".to_string());
+        let cpu_ghz = sys
+            .cpus()
+            .first()
+            .map(|c| c.frequency() as f32 / 1_000_000.0)
+            .unwrap_or(0.0);
 
         // CPU features
         let (has_avx2, has_avx512, has_neon) = self.detect_cpu_features();
@@ -427,13 +435,13 @@ impl InitWizard {
         let hw = self.hardware.as_ref().expect("Hardware not detected");
         let vram_gb = hw.gpu_vram_mb.map(|v| v as f32 / 1024.0);
         let ram_gb = hw.total_ram_mb as f32 / 1024.0;
-        
+
         // Effective VRAM: GPU VRAM if available, else half RAM for CPU inference
         let effective_vram = vram_gb.unwrap_or(ram_gb * 0.5);
-        
+
         // Determine CPU performance tier
         let cpu_tier = self.determine_cpu_tier(hw);
-        
+
         // For CPU-only, limit effective VRAM to avoid OOM
         let effective_vram = if vram_gb.is_none() {
             (ram_gb * 0.5).min(16.0) // Cap at 16GB for CPU
@@ -566,12 +574,14 @@ impl InitWizard {
         models.sort_by(|a, b| {
             let a_fits = a.vram_required_gb <= effective_vram * 0.9;
             let b_fits = b.vram_required_gb <= effective_vram * 0.9;
-            
+
             // Both fit or both don't fit -> score by CPU tier match + use case
             if a_fits == b_fits {
                 let a_score = self.score_model(a, cpu_tier, effective_vram);
                 let b_score = self.score_model(b, cpu_tier, effective_vram);
-                b_score.partial_cmp(&a_score).unwrap_or(std::cmp::Ordering::Equal) // Higher score first
+                b_score
+                    .partial_cmp(&a_score)
+                    .unwrap_or(std::cmp::Ordering::Equal) // Higher score first
             } else if a_fits {
                 std::cmp::Ordering::Less
             } else {
@@ -586,7 +596,7 @@ impl InitWizard {
         let has_simd = hw.has_avx2 || hw.has_avx512 || hw.has_neon;
         let cores = hw.cpu_cores;
         let ghz = hw.cpu_ghz;
-        
+
         if cores >= 8 && ghz >= 3.5 && has_simd {
             CpuPerfTier::High
         } else if cores >= 4 && ghz >= 2.5 && has_simd {
@@ -596,9 +606,14 @@ impl InitWizard {
         }
     }
 
-    fn score_model(&self, model: &ModelRecommendation, cpu_tier: CpuPerfTier, effective_vram: f32) -> f32 {
+    fn score_model(
+        &self,
+        model: &ModelRecommendation,
+        cpu_tier: CpuPerfTier,
+        effective_vram: f32,
+    ) -> f32 {
         let mut score = 0.0;
-        
+
         // VRAM fit (0-40 points)
         if model.vram_required_gb <= effective_vram * 0.7 {
             score += 40.0;
@@ -607,32 +622,32 @@ impl InitWizard {
         } else if model.vram_required_gb <= effective_vram {
             score += 10.0;
         }
-        
+
         // CPU tier match (0-30 points)
         if model.cpu_perf_tier == cpu_tier {
             score += 30.0;
         } else if (model.cpu_perf_tier as i32 - cpu_tier as i32).abs() == 1 {
             score += 15.0;
         }
-        
+
         // Use case relevance for lai (0-20 points)
         match model.use_case {
-            ModelUseCase::CodingAssistant => score += 20.0,  // lai is primarily a coding agent
+            ModelUseCase::CodingAssistant => score += 20.0, // lai is primarily a coding agent
             ModelUseCase::HeavyCoding => score += 15.0,
             ModelUseCase::FullAgent => score += 10.0,
             ModelUseCase::ChatOnly => score += 5.0,
         }
-        
+
         // MoE bonus for high VRAM (0-10 points)
         if model.is_moe && effective_vram >= 24.0 {
             score += 10.0;
         }
-        
+
         // Prefer Qwen2.5-Coder family for coding (0-10 points)
         if model.name.contains("qwen2.5-coder") || model.name.contains("qwen3-coder") {
             score += 10.0;
         }
-        
+
         score
     }
 
