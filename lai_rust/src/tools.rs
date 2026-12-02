@@ -519,7 +519,10 @@ fn kill_process_tree(child: &mut std::process::Child) {
 /// el bucle del agente espera para siempre. El esquema de las herramientas ya
 /// anunciaba `timeout`, pero se ignoraba. Los pipes se leen en hilos separados
 /// para que un proceso que escribe mucho no bloquee el `wait`.
-fn run_with_timeout(mut command: Command, timeout: Duration) -> Result<std::process::Output> {
+pub(crate) fn run_with_timeout(
+    mut command: Command,
+    timeout: Duration,
+) -> Result<std::process::Output> {
     use std::io::Read;
 
     // En Unix, `sh -c "sleep 5"` crea un hijo; matar solo al shell deja vivo

@@ -129,6 +129,24 @@ class ContainerBaseUrlTests(unittest.TestCase):
                 run_eval.container_base_url_warning("http://127.0.0.1:11434/v1", "host")
             )
 
+class BuildTaskProfileTests(unittest.TestCase):
+    def _instance(self):
+        return {
+            "problem_statement": "Fix the thing",
+            "FAIL_TO_PASS": ["tests/test_x.py::test_y"],
+        }
+
+    def test_bash_profile_does_not_ask_for_edit_tool(self):
+        task = run_eval.build_task(self._instance(), "bash")
+        self.assertIn("`bash` tool", task)
+        self.assertIn("sed -i", task)
+        self.assertNotIn("Use `edit` (exact fragment", task)
+
+    def test_full_profile_keeps_edit_instructions(self):
+        task = run_eval.build_task(self._instance(), "full")
+        self.assertIn("Use `edit` (exact fragment", task)
+        self.assertNotIn("sed -i", task)
+
 class ExtractPatchTests(unittest.TestCase):
     def test_extracts_between_markers(self):
         stdout = f"noise\n{B}\ndiff --git a/x b/x\n+hello\n{E}\nmore"
@@ -151,6 +169,26 @@ class ExtractPatchTests(unittest.TestCase):
         stdout = f"{B}\nfirst\n{E}\n{B}\nsecond\n{E}"
         self.assertEqual(run_eval.extract_patch(stdout), "first")
 
+
+class StripLaiArtifactsTests(unittest.TestCase):
+    def test_removes_lai_state_but_keeps_source(self):
+        patch = (
+            "diff --git a/.lai/sessions/x.json b/.lai/sessions/x.json\n"
+            "new file mode 100644\n+state\n"
+            "diff --git a/src/app.py b/src/app.py\n"
+            "--- a/src/app.py\n+++ b/src/app.py\n@@ -1 +1 @@\n-old\n+new\n"
+        )
+        cleaned = run_eval.strip_lai_artifacts(patch)
+        self.assertNotIn(".lai", cleaned)
+        self.assertIn("src/app.py", cleaned)
+
+    def test_keeps_normal_patch_unchanged(self):
+        patch = "diff --git a/src/app.py b/src/app.py\n+new\n"
+        self.assertEqual(run_eval.strip_lai_artifacts(patch), patch.strip())
+
+    def test_all_artifacts_becomes_empty(self):
+        patch = "diff --git a/.lai/memory.db b/.lai/memory.db\n+state\n"
+        self.assertEqual(run_eval.strip_lai_artifacts(patch), "")
 
 class ClassifyResultTests(unittest.TestCase):
     def test_timeout_wins(self):
@@ -302,7 +340,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class TestClassifyEmptyReason:
+class TestClassifyEmptyReason(unittest.TestCase):
     """Clasificación del motivo de un parche vacío (Regla 13)."""
 
     def test_identical_strings(self):
@@ -336,6 +374,18 @@ class TestClassifyEmptyReason:
     def test_no_tool_calls_at_all(self):
         out = "--- Iteration 1 of 30 ---\nSome prose only."
         assert run_eval.classify_empty_reason(out) == "no_tool_calls"
+
+    def test_explored_without_edit(self):
+        out = "⏳ Sin cambios tras 5 iteraciones: pidiendo al modelo que aplique el arreglo"
+        assert run_eval.classify_empty_reason(out) == "explored_without_edit"
+
+    def test_final_warning_is_explored_without_edit(self):
+        out = "FINAL WARNING: 3 turn(s) left and nothing has been edited."
+        assert run_eval.classify_empty_reason(out) == "explored_without_edit"
+
+    def test_no_source_change_after_final_tests(self):
+        out = "⚠ Tests failed. Consider running with --verify flag"
+        assert run_eval.classify_empty_reason(out) == "no_source_change"
 
     def test_unclassified_is_explicit(self):
         assert run_eval.classify_empty_reason("algo raro sin marcas") == "unclassified"

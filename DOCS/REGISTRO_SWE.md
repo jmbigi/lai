@@ -3,7 +3,7 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **6**. Modelos: **1** (`qwen3-8b`).
+Corridas registradas: **7**. Modelos: **2** (`gpt-oss:20b`, `qwen3-8b`).
 
 ## Tabla histórica
 
@@ -15,6 +15,17 @@ Corridas registradas: **6**. Modelos: **1** (`qwen3-8b`).
 | 2026-11-29 | `qwen3-8b` | ctx 16384, ngl 99, full, Q4_K_M | 62 | 8 | 12.9 % | [6.7 % – 23.4 %] | ✔ reportable |
 | 2026-11-29 | `qwen3-8b` | ctx 16384, ngl 99, full, Q4_K_M | 62 | 7 | 11.3 % | [5.6 % – 21.5 %] | ✔ reportable |
 | 2026-11-30 | `qwen3-8b` | ctx 32768, ngl 99, full, Q4_K_M | 62 | 7 | 11.3 % | [5.6 % – 21.5 %] | ✔ reportable |
+| 2026-12-02 | `gpt-oss:20b` | ctx 32768, bash | 10 | 1 | 10.0 % | [1.8 % – 40.4 %] | ⚠ preliminar |
+
+## Progreso — `gpt-oss:20b`
+
+```
+Progreso de `gpt-oss:20b` (1 corrida(s) registrada(s))
+
+  2026-12-02  gptoss-20b-pilot10               1/10 = 10.0 % [1.8 % – 40.4 %]  ctx 32768, bash
+
+Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
+```
 
 ## Progreso — `qwen3-8b`
 

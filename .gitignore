@@ -31,8 +31,9 @@ logs/
 /tmp/gateway.log
 /tmp/llama.log
 
-# Local model sessions
+# Local model sessions and lai state (sessions, memory, checkpoints)
 sessions/
+.lai/
 
 # Harness comparison: copias de trabajo por corrida (se regeneran)
 benchmarks/harness_compare/runs/

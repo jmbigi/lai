@@ -1,6 +1,14 @@
-# Estado del proyecto lai - 2026-12-02 (v2 - corregida)
+# Estado del proyecto lai - 2026-12-02 (v3 - actualizada tras robustez gpt-oss)
 
 Registro según **Regla 10**. Continúa `DOCS/CAMBIOS_2026-12-02_MEJORAS_HARNESS.md`.
+
+> **Actualización 2026-12-02 (post-robustez):** la sección 4 original medía
+> gpt-oss-20b antes de corregir el parseo de tool calls, los nombres inventados
+> y el bucle de tests. Tras esos cambios, el mismo modelo y hardware resolvió
+> **6/10 tareas locales** (PRELIMINAR, n=10). Ver
+> `DOCS/CAMBIOS_2026-12-02_GPTOSS_ROBUSTEZ.md` para el antes/después y las
+> condiciones. Las tablas de la sección 4 se mantienen como histórico y se
+> añade la medición nueva al final de esa sección.
 
 > **Nota:** Este documento reemplaza la versión anterior que contenía **errores factuales graves** en las especificaciones de gpt-oss-20b y en el diagnóstico de su fallo con function calling. Ver sección "Correcciones y lecciones aprendidas" al final.
 
@@ -16,7 +24,7 @@ Registro según **Regla 10**. Continúa `DOCS/CAMBIOS_2026-12-02_MEJORAS_HARNESS
 | Resolución cloud (nemotron) | ✅ 94% | ✅ 63% |
 | Estabilidad | ✅ Robusta | ⚠️ Inestable local |
 
-**gpt-oss-20b**: Descargado (12.1 GB MXFP4), pero **no recomendado para agentes en 8GB VRAM** por offloading severo + serialización JSON irregular. Ver sección detallada.
+**gpt-oss-20b**: Tras las mejoras de robustez del bucle `auto`, es **usable en 8 GB VRAM con offloading** para tareas acotadas: 6/10 en la tanda local preliminar (4/4 en Rust/JS/Go y 2/6 en Python). En SWE-bench Verified resolvió **1/10 (PRELIMINAR)**; el cuello es que explora y no edita, no el protocolo. No se presenta como comparación justa de capacidad: el modelo no cabe en VRAM y la latencia es alta. Ver sección 4.
 
 ---
 
@@ -78,9 +86,9 @@ Ya soportaba: `-ngl 99 -c 8192 -b 2048 -ctk q4_0 -ctv q4_0 --cache-reuse 256`
 
 | Aspecto | Detalle |
 |---|---|
-| **Arquitectura** | MoE — **21B parámetros totales, 3.6B activos** (4 expertos × ~0.9B de 32 expertos totales, 24 capas) |
+| **Arquitectura** | MoE — **20.9B parámetros totales, 3.6B activos** (4 expertos × ~0.9B de 32 expertos totales, 24 capas) |
 | **Cuantización nativa** | MXFP4 (4-bit microscaled) |
-| **Tamaño pesos** | **~12.1 GB** en disco; ~13 GB con KV cache |
+| **Tamaño** | **13 GB** en Ollama (12.1 GB de pesos MXFP4); KV cache adicional según contexto |
 | **Licencia** | Apache 2.0 |
 | **Entrenamiento** | SFT + RL (estilo o1) sobre formato **Harmony** |
 | **Contexto** | 131k tokens (128k efectivo) |
@@ -96,26 +104,46 @@ El fallo **no es que "el modelo no sepa function calling"**. Fue entrenado en fo
 
 ### Benchmark real en lai (RTX 3070 8GB, ollama)
 
+**Antes de las mejoras de robustez (histórico, 2026-12-02 temprano):**
+
 | Config | task1_bug | Tools usados | Tiempo | Éxito |
 |--------|-----------|--------------|--------|-------|
 | gpt-oss-20b + Full | ❌ | Inventa `apply_patch`, `repo_browser.*` | ~60s | ❌ |
 | gpt-oss-20b + Lazy | ❌ | Inventa `repo_browser.*` | ~30s | ❌ |
 | gpt-oss-20b + Bash | ❌ | Inventa `apply_patch` (JSON roto) | ~60s | ❌ |
 
-**Comparación con qwen3:8b (mismo hardware):**
+**Después de las mejoras (2026-12-02 19:42–20:30 UTC, perfil bash, n=1/tarea):**
 
-| Modelo | Bash profile | Tiempo | Éxito |
-|--------|-------------|--------|-------|
-| qwen3:8b | ✅ task1_bug ✓ | 208s | ✅ |
-| gpt-oss-20b | ❌ | 60s | ❌ |
+| Tanda | Resueltas | IC95 % Wilson | Tiempo medio |
+|---|---|---|---|
+| Python task1–6 | 2/6 (33 %) | 10–70 % | 191 s |
+| Rust/JS/Go task7–10 | 4/4 (100 %) | 51–100 % | 72 s |
+| **Total** | **6/10 (60 %)** | **31–83 %** | **143 s** |
+
+Las tareas Rust (`task7_rust_bug`, `task8_rust_feature`), JavaScript
+(`task9_js_bug`) y Go (`task10_go_bug`) pasaron con `cargo test`,
+`node --test` y `go test ./...`. En Python pasaron `task1_bug` y
+`task2_feature`; las cuatro restantes fallaron porque el modelo exploró y no
+editó tras agotar iteraciones, no por errores de parseo o de protocolo.
+
+**Comparación con qwen3:8b (mismo hardware, solo como referencia de latencia):**
+
+| Modelo | Perfil | task1_bug | Tiempo | Nota |
+|--------|--------|-----------|--------|------|
+| qwen3:8b | bash | ✅ | 208 s | cabe 100 % en VRAM |
+| gpt-oss-20b | bash | ✅ | 110 s | offloading severo; n=1 |
+
+La comparación **no mide capacidad**: qwen3:8b cabe en 8 GB y gpt-oss:20b no.
+Mide que gpt-oss ya es usable bajo offloading, no que sea mejor modelo.
 
 ### Veredicto para lai
 
 | Escenario | Recomendación |
 |-----------|---------------|
-| **8GB VRAM + agentes** | ❌ No usar gpt-oss-20b (offloading rompe timeouts) |
-| **16GB+ VRAM + agentes** | ⚠️ Viable con parser JSON tolerante / GBNF grammar |
-| **Chat/reasoning puro** | ✅ Excelente en cualquier VRAM que quepa |
+| **8GB VRAM + agentes acotados** | ⚠️ Viable con `--profile bash`, `--max-iterations 8` y tareas pequeñas; 6/10 preliminar. No usar para tareas SWE largas. |
+| **8GB VRAM + tareas largas/SWE** | ❌ Evitarlo: la latencia y el límite de contexto efectivo lo hacen impráctico. |
+| **16GB+ VRAM + agentes** | ✅ Viable; conviene repetir la medición sin offloading antes de comparar capacidad. |
+| **Chat/reasoning puro** | ✅ Excelente en cualquier VRAM que quepa. |
 
 ### Modelos recomendados para lai local (8GB VRAM)
 
@@ -132,7 +160,8 @@ El fallo **no es que "el modelo no sepa function calling"**. Fue entrenado en fo
 | # | Tarea | Estado |
 |---|-------|--------|
 | 1 | Benchmark n=30 (Regla 12) con qwen3:8b | ⏳ Background |
-| 2 | Benchmark n=30 con gpt-oss-20b (requiere 16GB+ VRAM) | ⏳ Pendiente hardware |
+| 2 | Benchmark n=30 con gpt-oss-20b (requiere 16GB+ VRAM) | ⏳ Pendiente hardware; piloto local 6/10 ya medido |
+| 2b | SWE-bench piloto con gpt-oss-20b (10 instancias) | ✅ 1/10 (10 %, PRELIMINAR); registrado en `DOCS/REGISTRO_SWE.md` |
 | 3 | Auto-load tools en Lazy profile (detección intención) | 📋 Diseño |
 | 4 | Optimizar OpenCode local (timeouts/retry) | 📋 Backlog |
 
@@ -175,7 +204,8 @@ Este documento (v2) reemplaza la versión anterior con especificaciones corregid
 | `benchmarks/harness_compare/check_solvable.py` | Fix path hardcoded |
 | `benchmarks/harness_compare/audit_runs.py` | Fix path hardcoded |
 | `DOCS/CAMBIOS_2026-12-02_MEJORAS_HARNESS.md` | Registro Regla 10 (v1) |
-| `DOCS/ESTADO_2026-12-02_LAI_VS_OPENCODE.md` | **Este documento (v2 corregida)** |
+| `DOCS/ESTADO_2026-12-02_LAI_VS_OPENCODE.md` | **Este documento (v3 actualizada)** |
+| `DOCS/CAMBIOS_2026-12-02_GPTOSS_ROBUSTEZ.md` | Antes/después de las mejoras y medición 6/10 |
 
 ---
 

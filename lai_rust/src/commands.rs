@@ -1554,6 +1554,12 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     };
     println!("   Context window: {context_window} tokens");
 
+    // Los mensajes de escalada deben ofrecer solo herramientas que existan en
+    // el perfil activo. En `bash` no hay `edit`/`replace_lines`/`write_file`:
+    // pedirlas hace que el modelo invente llamadas y queme los turnos.
+    let bash_only = tool_profile == crate::tools::ToolProfile::BashOnly;
+    let edit_how = escalation_edit_instructions(bash_only);
+
     // Detección de bucles: un modelo pequeño puede repetir la misma llamada
     // idéntica indefinidamente. Medido en el piloto del 2026-11-26: cuatro
     // iteraciones con el mismo apply_patch, quemando 1500 s sin avanzar.
@@ -1682,10 +1688,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                      A session that only reads is a failed session.\n\n\
                      Make ONE edit now, even if imperfect:\n\
                      1. Pick the file you believe contains the bug (you already read it).\n\
-                     2. Call `replace_lines` with the line range you read (start_line/end_line)\n\
-                     and the new content. No need to copy existing text.\n\
-                     Alternatively call `edit` with a short old_string and a \
-                     new_string that changes the logic.\n\
+                     2. {edit_how}\n\
                      3. Then run the failing test.\n\n\
                      Do not read more files. Do not explain. Edit."
                 ),
@@ -1709,12 +1712,10 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 role: "user".into(),
                 content: format!(
                     "You have {remaining} turn(s) left and you have not modified any file yet.\n\n\
-                     Stop exploring. Apply the fix NOW with a tool call:\n\
-                     - Use `replace_lines` with the line range you already read (path, start_line, end_line, new_content), or\n\
-                     - use `edit` with an exact fragment, or\n\
-                     - use `write_file` if the file must be replaced entirely.\n\n\
+                     Stop exploring. Apply the fix NOW with a tool call.\n\
+                     {edit_how}\n\n\
                      If you are missing a piece of information, read only that specific range \
-                     (read_file with start_line/end_line) in the same turn and then edit."
+                     and then edit in the same turn."
                 ),
                 tool_calls: None,
                 tool_call_id: None,
@@ -2008,8 +2009,8 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                         "You stopped without editing any file, but the task is not done yet.\n\
 Iterations left: {remaining}.\n\n\
 TASK:\n{task}\n\n\
-Call a tool now. If you already know the fix, call `edit` with the exact old_string and the \
-new_string, or `apply_patch`. Do not reply with analysis or questions — act."
+Call a tool now. If you already know the fix: {edit_how}\n\
+Do not reply with analysis or questions — act."
                     ),
                     tool_calls: None,
                     tool_call_id: None,
@@ -2066,11 +2067,6 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
             if let Some(error) = arguments.get("_error") {
                 let error_msg = error.as_str().unwrap_or("Unknown error");
                 println!("  ✗ Validation Error: {}", error_msg);
-                let tool_result = crate::tools::ToolResponseType::Error {
-                    content: error_msg.to_string(),
-                    metadata: None,
-                    code: Some("VALIDATION_ERROR".into()),
-                };
                 emit(crate::tools::AgentEvent::ToolCallError {
                     name: name_str.to_string(),
                     id: call_id.clone(),
@@ -2424,11 +2420,9 @@ new_string, or `apply_patch`. Do not reply with analysis or questions — act."
         println!("🔍 Running final test verification...");
         match run_tests(&cwd) {
             Ok(TestRun::Passed) => {
-                last_tests_passed = Some(true);
                 println!("✅ Final tests passed!");
             }
             Ok(TestRun::Failed) => {
-                last_tests_passed = Some(false);
                 println!(
                     "⚠ Tests failed. Consider running with --verify flag for bounded verification."
                 );
@@ -3024,11 +3018,20 @@ fn run_tests(cwd: &Path) -> Result<TestRun, String> {
         return Ok(TestRun::NoFramework);
     };
 
-    let output = std::process::Command::new(test_cmd[0])
-        .args(&test_cmd[1..])
-        .current_dir(cwd)
-        .output()
-        .map_err(|e| format!("Failed to run tests: {}", e))?;
+    // `Command::output()` no tiene timeout: la suite completa de un repo
+    // grande (matplotlib, django) puede tardar más que la sesión entera. Se
+    // limita y se mata el árbol de procesos; configurable con
+    // LAI_AUTO_TEST_TIMEOUT (segundos, 300 por defecto).
+    let timeout_secs = std::env::var("LAI_AUTO_TEST_TIMEOUT")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(300)
+        .clamp(1, 3_600);
+    let mut command = std::process::Command::new(test_cmd[0]);
+    command.args(&test_cmd[1..]).current_dir(cwd);
+    let output =
+        crate::tools::run_with_timeout(command, std::time::Duration::from_secs(timeout_secs))
+            .map_err(|e| format!("Failed to run tests: {e}"))?;
 
     Ok(if output.status.success() {
         TestRun::Passed
@@ -3653,6 +3656,35 @@ fn canonical_tool_name(raw: &str, tools: &ToolRegistry) -> String {
     }
 }
 
+/// Instrucciones de edición para los mensajes de escalada, según el perfil.
+///
+/// En `bash` solo existe `bash`; nombrar `edit`/`replace_lines`/`write_file`
+/// hace que el modelo invente llamadas y gaste los turnos. En `full` se
+/// prefieren las herramientas deterministas de rango.
+fn escalation_edit_instructions(bash_only: bool) -> &'static str {
+    if bash_only {
+        "Use the `bash` tool: `sed -i 's/old/new/' file` for a one-line change, \
+         or `apply_patch <<'PATCH' ... PATCH` for a block. Do not call \
+         `edit`, `replace_lines` or `write_file` (they do not exist in this profile)."
+    } else {
+        "Call `replace_lines` with the line range you read (start_line/end_line) \
+         and the new content, or `edit` with an exact old_string/new_string. \
+         `write_file` only if the file must be replaced entirely."
+    }
+}
+
+/// Algunos modelos expresan `timeout` en milisegundos (`10000`), pero el
+/// esquema lo define en segundos. Un valor > 3600 se habría recortado a 3600 s
+/// (una hora); si es múltiplo de 1000, se interpreta como ms. Los valores
+/// válidos (1..=3600) no se tocan.
+fn normalize_timeout_arg(args: &mut HashMap<String, Value>) {
+    if let Some(raw) = args.get("timeout").and_then(|v| v.as_u64()) {
+        if raw > 3600 && raw % 1000 == 0 {
+            args.insert("timeout".to_string(), Value::from(raw / 1000));
+        }
+    }
+}
+
 fn normalize_tool_arguments(tool: &str, args: HashMap<String, Value>) -> HashMap<String, Value> {
     match tool {
         // Normalise write_file: keep path/content as strings and repair payloads
@@ -3729,11 +3761,13 @@ fn normalize_tool_arguments(tool: &str, args: HashMap<String, Value>) -> HashMap
             if let Some(timeout) = args.get("timeout").cloned() {
                 result.insert("timeout".to_string(), timeout);
             }
+            normalize_timeout_arg(&mut result);
             result
         }
         "run_command" => {
             // Conservar `timeout` y cualquier otro argumento futuro.
             let mut normalized = args;
+            normalize_timeout_arg(&mut normalized);
             if let Some(raw) = normalized.get("command").cloned() {
                 if let Some(cmd) = value_to_command_string(&raw) {
                     normalized.insert("command".to_string(), Value::String(cmd));
@@ -3753,6 +3787,7 @@ fn normalize_tool_arguments(tool: &str, args: HashMap<String, Value>) -> HashMap
         // exactamente el del esquema.
         "bash" => {
             let mut normalized = args;
+            normalize_timeout_arg(&mut normalized);
             let raw = ["command", "cmd", "script"]
                 .iter()
                 .find_map(|key| normalized.get(*key).cloned());
@@ -5094,6 +5129,34 @@ mod auto_harness_tests {
         let content = fs::read_to_string(dir.path().join("src/lib.rs")).unwrap();
         assert!(content.contains("let mut result"));
         assert!(!content.contains("todo!"));
+    }
+
+    #[test]
+    fn escalation_instructions_match_the_profile() {
+        let bash = escalation_edit_instructions(true);
+        assert!(bash.contains("`bash` tool"));
+        assert!(bash.contains("sed -i"));
+        assert!(bash.contains("Do not call"));
+
+        let full = escalation_edit_instructions(false);
+        assert!(full.starts_with("Call `replace_lines`"));
+        assert!(!full.contains("sed -i"));
+    }
+
+    #[test]
+    fn normalizes_timeout_milliseconds() {
+        let mut args = HashMap::new();
+        args.insert("command".to_string(), Value::String("ls".to_string()));
+        args.insert("timeout".to_string(), Value::from(10000));
+        let normalized = normalize_tool_arguments("bash", args);
+        assert_eq!(normalized.get("timeout"), Some(&Value::from(10)));
+
+        // Un timeout válido en segundos no se modifica.
+        let mut args = HashMap::new();
+        args.insert("command".to_string(), Value::String("ls".to_string()));
+        args.insert("timeout".to_string(), Value::from(1800));
+        let normalized = normalize_tool_arguments("bash", args);
+        assert_eq!(normalized.get("timeout"), Some(&Value::from(1800)));
     }
 
     #[test]

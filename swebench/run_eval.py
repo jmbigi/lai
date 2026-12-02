@@ -117,26 +117,41 @@ def slug(model: str) -> str:
     return value.strip("._-") or "model"
 
 
-def build_task(instance: dict) -> str:
+def build_task(instance: dict, profile: str = "full") -> str:
     """Enmarca el issue como tarea de ingeniería, igual que hacen los agentes SWE-bench.
 
     Sin este encuadre los modelos pequeños responden con un análisis en prosa en
-    lugar de modificar el repositorio.
+    lugar de modificar el repositorio. El texto de edición depende del perfil:
+    en `bash` la única herramienta es `bash`, así que pedir `edit`/`write_file`
+    deja al modelo sin forma de aplicar el cambio.
     """
+    if profile == "bash":
+        edit_rules = (
+            "- You only have the `bash` tool. To edit, use a one-line `sed -i`, "
+            "a Python heredoc (`python3 - <<'PY' ... PY`), or an `apply_patch` "
+            "heredoc. Do not try to call `edit`, `write_file` or `replace_lines`.\n"
+            "- Search only inside the repository: use `.` or a subdirectory, "
+            "never `..` (it scans the whole container and hangs).\n"
+            "- After editing, run the failing test(s) to verify.\n"
+        )
+    else:
+        edit_rules = (
+            "- Use `edit` (exact fragment, old_string/new_string) to change an "
+            "existing file; `write_file` only for new files or full rewrites.\n"
+            "- For large repositories, use grep to locate the relevant symbols and "
+            "read_file with start_line/end_line instead of reading whole files.\n"
+        )
     return (
         "You are an expert software engineer working inside the repository at /testbed "
         "(your current working directory).\n\n"
         "Fix the issue described below by editing the project's source files.\n"
         "Rules:\n"
         "- Use the tools to inspect the code and write the corrected versions.\n"
-        "- For large repositories, use grep to locate the relevant symbols and read_file "
-        "with start_line/end_line instead of reading whole files.\n"
         "- Change only what is necessary to fix the issue.\n"
         "- Do not remove or replace existing public APIs; keep their signatures "
         "unless the issue explicitly requires a change.\n"
         "- Do not modify test files.\n"
-        "- Use `edit` (exact fragment, old_string/new_string) to change an existing "
-        "file; `write_file` only for new files or full rewrites.\n"
+        f"{edit_rules}"
         "- When you are done, reply with a short summary of the change.\n\n"
         f"{test_hint(instance)}"
         "ISSUE:\n"
@@ -366,6 +381,33 @@ def preflight(
 # ---------------------------------------------------------------------------
 
 
+def strip_lai_artifacts(patch: str) -> str:
+    """Quita del diff los archivos de estado de lai (`.lai/`).
+
+    lai guarda sesiones y memorias dentro del proyecto; si el agente corre en
+    `/testbed`, esos archivos aparecen como no rastreados y `git add -A` los
+    mete en el parche. No son parte del arreglo y contaminan la predicción.
+    """
+    if not patch.strip():
+        return patch
+    sections: list[str] = []
+    current: list[str] = []
+    for line in patch.splitlines(keepends=True):
+        if line.startswith("diff --git ") and current:
+            sections.append("".join(current))
+            current = [line]
+        else:
+            current.append(line)
+    if current:
+        sections.append("".join(current))
+    kept = []
+    for section in sections:
+        first = section.splitlines()[0] if section.splitlines() else ""
+        if first.startswith("diff --git ") and " b/.lai/" in first:
+            continue
+        kept.append(section)
+    return "".join(kept).strip("\r\n")
+
 def extract_patch(stdout: str) -> str:
     """Devuelve el diff capturado entre los marcadores ("" si no hay marcadores).
 
@@ -383,7 +425,7 @@ def extract_patch(stdout: str) -> str:
     # `.strip()` completo borraba el espacio de una línea de contexto vacía
     # (" ") al final del hunk y git rechazaba el parche con
     # "corrupt patch at line N" (medido el 2026-11-27 en astropy-13236).
-    return stdout[start:end].strip("\r\n")
+    return strip_lai_artifacts(stdout[start:end].strip("\r\n"))
 
 
 def classify_result(stdout: str, stderr: str, rc: int) -> tuple[str, str]:
@@ -440,6 +482,11 @@ EMPTY_REASONS: list[tuple[str, str]] = [
     ("loop_stopped", "repite la misma llamada sin avanzar"),
     ("truncated_output", "se truncó al agotar max_tokens"),
     ("finished_without_edit", "Task completed (no tool calls requested)"),
+    # Escaladas del bucle `auto`: el modelo leyó pero no aplicó ningún cambio.
+    ("explored_without_edit", "Sin cambios tras"),
+    ("explored_without_edit", "FINAL WARNING"),
+    # Verificación final tras agotar iteraciones sin un parche real.
+    ("no_source_change", "Tests failed. Consider running with --verify"),
 ]
 
 
@@ -471,7 +518,7 @@ def run_instance(
 ) -> dict:
     iid = instance["instance_id"]
     image = image_name(instance)
-    problem = build_task(instance)
+    problem = build_task(instance, profile)
 
     # Archivo único por ejecución: evita colisiones entre corridas paralelas.
     problem_dir = LOGS / "problems"
@@ -490,6 +537,10 @@ def run_instance(
         'auto "$(cat /tmp/lai_problem.txt)" '
         f"--max-iterations {int(max_iter)} --profile {shlex.quote(profile)} 2>&1; "
         "LAI_RC=$?; "
+        # lai guarda sesiones en <cwd>/.lai; no son parte del arreglo y no
+        # deben viajar en el parche del modelo. Se excluyen del índice.
+        "mkdir -p .git/info 2>/dev/null || true; "
+        "grep -qxF '.lai/' .git/info/exclude 2>/dev/null || echo '.lai/' >> .git/info/exclude; "
         "git add -A 2>/dev/null || true; "
         f"echo {DIFF_BEGIN}; git diff --cached; echo {DIFF_END}; "
         f'echo "{AGENT_RC}=$LAI_RC"; exit 0'
@@ -510,6 +561,10 @@ def run_instance(
     if context_window:
         # Presupuesto de contexto del agente dentro del contenedor.
         cmd += ["-e", f"LAI_CONTEXT_WINDOW={int(context_window)}"]
+    # En SWE la verificación oficial la hace `evaluate.py` con el script del
+    # dataset. El bucle de tests de `auto` correría la suite completa del repo
+    # (matplotlib/django: minutos) y puede agotar el timeout del agente.
+    cmd += ["-e", "LAI_AUTO_TESTS=0"]
     cmd += [
         "--mount",
         # as_posix(): Docker Desktop no acepta bien las barras invertidas en

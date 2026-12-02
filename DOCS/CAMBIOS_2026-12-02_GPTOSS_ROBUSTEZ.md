@@ -108,8 +108,40 @@ validan solo los que cambiaron:
 - Go: `go build`
 
 Si hay error, se devuelve al modelo como `SYNTAX ERROR after your shell command`.
-En un caso real (task6) un `sed -i` dejó dos sentencias en la misma línea y la
-validación lo detectó antes de la verificación final.
+El caso real de task6 (un `sed -i` dejó dos sentencias en la misma línea) motivó
+esta validación; la corrida original la detectó por la verificación de tests, y
+una prueba controlada con el binario final confirmó que el snapshot ve el
+archivo cambiado y que `validate_syntax` devuelve el error.
+
+### 1.6b Normalización de `timeout` en milisegundos
+
+Algunos modelos envían `timeout: 10000` pensando en milisegundos, pero el
+esquema lo define en segundos. El valor se recortaba a 3600 s (una hora) y un
+comando colgado podía consumir toda la corrida. Ahora, si el valor es > 3600 y
+múltiplo de 1000, se interpreta como ms (`10000` → 10 s). Los valores válidos
+(1..=3600 s) no se tocan. Aplica a `bash`, `run_command` y `run_python`.
+
+### 1.6c Escalada coherente con el perfil
+
+Los mensajes de escalada («sin cambios tras N iteraciones», «última llamada»,
+«no emitiste tool call») pedían `replace_lines`/`edit`/`write_file` incluso con
+`--profile bash`, donde esas herramientas no existen. El modelo intentaba
+llamarlas, fallaba y seguía explorando.
+
+Ahora `escalation_edit_instructions(bash_only)` genera el texto según el perfil:
+en `bash` propone `sed -i` o `apply_patch <<'PATCH'` y prohíbe explícitamente
+las herramientas ausentes; en `full` mantiene `replace_lines`/`edit`. Hay un
+test unitario que cubre ambos textos.
+
+### 1.6d Timeout de la suite de tests
+
+`run_tests()` usaba `Command::output()` sin límite: en repos grandes (matplotlib,
+django) la suite completa puede tardar más que la sesión entera y bloquear el
+bucle. Ahora usa `run_with_timeout` (que mata el árbol de procesos) con
+`LAI_AUTO_TEST_TIMEOUT` (300 s por defecto, 1–3600). En SWE además se pasa
+`LAI_AUTO_TESTS=0` al contenedor: la verificación oficial la hace
+`evaluate.py` con el script del dataset, y correr la suite completa dentro del
+agente solo gasta el presupuesto.
 
 ### 1.7 Pistas de tipo de proyecto
 
@@ -174,6 +206,39 @@ la versión de `17c2425` (2 bugs: `add` usa `-` y `divide` no lanza en `b==0`).
 
 ---
 
+## 2.4 Corrección del parche SWE: excluir `.lai/`
+
+Al ejecutar el piloto SWE con gpt-oss se detectó que el parche capturado incluía
+solo `.lai/sessions/<uuid>.json`, el estado interno de lai. `run_eval.py` hacía
+`git add -A` después del agente y lai guarda sesiones dentro de `<cwd>/.lai`.
+
+- El script del contenedor ahora añade `.lai/` a `.git/info/exclude` antes de
+  `git add -A`.
+- `extract_patch()` aplica `strip_lai_artifacts()`, que elimina cualquier
+  sección `diff --git ... b/.lai/...` aunque el binario sea antiguo o el
+  `.git/info/exclude` no se haya aplicado.
+- Tests nuevos en `swebench/test_run_eval.py`: quita `.lai` y conserva fuente,
+  deja intacto un parche normal, y devuelve vacío si todo era artefacto.
+
+Esto no cambia la capacidad del modelo, pero evita que una corrida sin ediciones
+reales parezca «patched» por un archivo de sesión.
+
+También se corrigió `swebench/test_run_eval.py`: la clase
+`TestClassifyEmptyReason` no heredaba de `unittest.TestCase`, así que sus 13
+tests **nunca se ejecutaban**. Ahora se ejecutan (61 tests en total) y cubren
+las nuevas etiquetas `explored_without_edit` y `no_source_change`, que describen
+mejor por qué gpt-oss termina sin parche en SWE.
+
+Además, el prompt de la tarea SWE ahora depende del perfil: con `--profile bash`
+indica explícitamente que la única herramienta es `bash` y que edite con
+`sed -i`, heredoc de Python o `apply_patch`; antes pedía `edit`/`write_file`,
+herramientas que no existen en ese perfil. También advierte buscar solo dentro
+del repositorio (`.`) y no con `..`, porque `grep -R ..` escanea todo el
+contenedor y se cuelga hasta el timeout. Tests nuevos en
+`swebench/test_run_eval.py` cubren ambos textos.
+
+---
+
 ## 3. Medición (Regla 11 y Regla 12)
 
 ### 3.1 Condiciones
@@ -208,7 +273,7 @@ Detalle por tarea (después):
 | `task3_refactor` | ❌ | 58 | exploró y no editó |
 | `task4_bug_hidden` | ❌ | 323 | exploró y no editó |
 | `task5_algo` | ❌ | 248 | exploró y no editó |
-| `task6_state` | ❌ | 267 | no editó en el reintento; el intento previo con `sed` inválido fue detectado por la validación |
+| `task6_state` | ❌ | 267 | no editó en el reintento; el intento previo con `sed` inválido fue detectado por la verificación de tests (la validación post-bash se añadió después) |
 | `task7_rust_bug` | ✅ | 47 | `sed -i` correcto |
 | `task8_rust_feature` | ✅ | 76 | `apply_patch` multi-línea aplicado por el fallback |
 | `task9_js_bug` | ✅ | 89 | arregló `add` y `divide` |
@@ -229,6 +294,37 @@ No se presenta como comparación de capacidad: `qwen3:8b` (Q4_K_M, ~5 GB) cabe
 única conclusión válida es que gpt-oss:20b ya es **usable** en lai en este
 hardware, no que sea mejor modelo.
 
+### 3.4 Piloto SWE-bench Verified (Regla 12 y 13)
+
+Corrida `gptoss-20b-pilot10`, registrada en `swebench/data/registry.jsonl` y en
+`DOCS/REGISTRO_SWE.md`:
+
+| Dato | Valor |
+|---|---|
+| Modelo | `gpt-oss:20b` (MXFP4, 13 GB, offloading en 8 GB) |
+| Harness | `lai auto`, perfil `bash`, `--max-iterations 10` |
+| Contexto | 32768 (instancia Ollama dedicada en 127.0.0.1:11435) |
+| Muestra | 10 instancias ready (requests, pylint, sympy, django, astropy, pytest, sphinx, xarray, matplotlib, scikit-learn) |
+| Parches | 2 reales, 8 vacíos, 0 errores de infraestructura |
+| Resueltas | **1/10 = 10.0 %** (Wilson 95 %: 1.8–40.4 %) — **PRELIMINAR** |
+
+La única resuelta fue `pydata__xarray-4075` (pesos booleanos en `weighted`);
+`scikit-learn__scikit-learn-12973` produjo parche pero no pasó los tests
+oficiales. Los 8 vacíos son del agente: explora y no edita
+(`explored_without_edit`), no fallos de parseo ni de infraestructura.
+
+**Lectura correcta:** n=10, una corrida por instancia, modelo que no cabe en
+VRAM. El 10 % no es comparable con el 11–13 % de qwen3-8b (que cabe entero):
+son muestras distintas y gpt-oss corre con offloading. Lo que sí muestra es que
+el harness ya captura parches reales en SWE y que el cuello actual es la
+planificación del modelo, no el protocolo. El registro permite comparar en el
+futuro con la misma muestra (`swebench/compare.py`).
+
+Durante el piloto se corrigieron tres defectos del harness SWE que inflaban o
+anulaban resultados: `.lai/` viajaba en el parche, el prompt pedía herramientas
+ausentes en el perfil `bash`, y la suite completa del repo podía colgar el
+agente (ver 2.4 y 1.6d).
+
 ---
 
 ## 4. Verificación
@@ -241,6 +337,8 @@ hardware, no que sea mejor modelo.
 | `python3 benchmarks/harness_compare/precheck.py` | 10/10 fixtures fallan como se espera; 30/30 huellas |
 | `python3 benchmarks/harness_compare/check_solvable.py` | 7/7 soluciones de referencia pasan |
 | Bench local gpt-oss:20b | 6/10 (PRELIMINAR) |
+| `python3 -m unittest swebench.test_*` | 118 tests, 0 fallos |
+| Piloto SWE gpt-oss:20b | 1/10 (PRELIMINAR), registrado |
 
 ## 5. Limitaciones y siguientes pasos
 

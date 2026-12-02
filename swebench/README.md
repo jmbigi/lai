@@ -156,6 +156,12 @@ detiene el resto y una repetición no se salta instancias ya hechas. Al terminar
 encadena `evaluate.py` y `summarize.py`, así que un solo comando produce la tabla
 lista para `BENCHMARKS.md`. Con `SKIP_EVAL=1` se queda solo en el agente.
 
+> **Nota (2026-12-02):** el parche capturado excluye `.lai/`. lai guarda sus
+> sesiones dentro del proyecto; sin esta exclusión, una corrida sin ediciones
+> reales aparecía como «patched» por el archivo de sesión. La exclusión se hace
+> en `.git/info/exclude` y, además, `extract_patch()` filtra cualquier sección
+> `b/.lai/` por si el contenedor trae un binario anterior.
+
 **Reejecutar una instancia.** `run_eval.py` salta las instancias que ya tienen
 predicción escrita para ese modelo, y muestra «No hay instancias pendientes para
 este modelo». Para repetir una, usa `--force`:
