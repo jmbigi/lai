@@ -52,6 +52,9 @@ htmlcov/
 # Environment files (sensitive)
 .env.local
 .env.*.local
+# Stray credential dumps at repo root (0-byte artifact; must never be committed)
+/keys
+/keys.*
 
 # ollama / llama.cpp model files (large, regenerated)
 /home/kubuntu/models/*.gguf
