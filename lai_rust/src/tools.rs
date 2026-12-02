@@ -1698,6 +1698,8 @@ pub enum ToolProfile {
     Full,
     /// Solo `bash`, para modelos pequeños y contextos ajustados.
     BashOnly,
+    /// Carga perezosa: empieza con herramientas básicas y permite cargar más bajo demanda.
+    Lazy,
 }
 
 impl ToolProfile {
@@ -1706,6 +1708,7 @@ impl ToolProfile {
         match value.trim().to_ascii_lowercase().as_str() {
             "full" => Some(ToolProfile::Full),
             "bash" | "bash-only" | "bash_only" | "minimal" => Some(ToolProfile::BashOnly),
+            "lazy" | "ondemand" | "on-demand" => Some(ToolProfile::Lazy),
             _ => None,
         }
     }
@@ -1960,6 +1963,25 @@ impl ToolRegistry {
             let path = arg_str(&args, "path", ".");
             run_git(path, &["reset", "HEAD~1"]).map(|s| ToolResponseType::Text { content: s, metadata: None })
         });
+        // Lazy loading: load additional tool schemas on demand
+        self.register_tool("load_tools", |args, _ctx| async move {
+            let tools: Vec<String> = args.get("tools")
+                .and_then(|v| v.as_array())
+                .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
+                .unwrap_or_default();
+            
+            let registry = ToolRegistry::new();
+            let all_lazy = registry.get_lazy_tools();
+            let loaded: Vec<ToolSchema> = all_lazy.into_iter()
+                .filter(|t| tools.contains(&t.name))
+                .collect();
+            
+            let schemas_json = serde_json::to_value(&loaded).unwrap_or(serde_json::Value::Null);
+            Ok(ToolResponseType::Text { 
+                content: format!("Loaded {} tool(s):\n{}", loaded.len(), serde_json::to_string_pretty(&schemas_json).unwrap_or_default()), 
+                metadata: None 
+            })
+        });
     }
     /// Call a tool with context and return structured response
     pub async fn call_tool(&self, name: &str, args: HashMap<String, Value>, ctx: ToolContext) -> Result<ToolResponseType> {
@@ -2001,12 +2023,29 @@ impl ToolRegistry {
     /// `bash`: el prompt pesa mucho menos y los modelos pequeños no tienen que
     /// elegir entre 14 esquemas (mini-SWE-agent demuestra que un agente
     /// bash-only es competitivo y arranca más rápido).
+    /// `Lazy` empieza con herramientas core y permite cargar más bajo demanda via `load_tools`.
     pub fn get_tools_schema_for(&self, profile: ToolProfile) -> Vec<ToolSchema> {
         let all = self.get_tools_schema();
         match profile {
             ToolProfile::Full => all,
             ToolProfile::BashOnly => all.into_iter().filter(|tool| tool.name == "bash").collect(),
+            ToolProfile::Lazy => all.into_iter()
+                .filter(|tool| matches!(tool.name.as_str(), 
+                    "read_file" | "write_file" | "edit" | "replace_lines" | "list_dir" | "bash" | "run_command" | "todo" | "load_tools"
+                ))
+                .collect(),
         }
+    }
+
+    /// Returns the additional tools available for lazy loading (not in initial schema)
+    pub fn get_lazy_tools(&self) -> Vec<ToolSchema> {
+        let all = self.get_tools_schema();
+        all.into_iter()
+            .filter(|tool| matches!(tool.name.as_str(),
+                "grep" | "find_files" | "repo_map" | "run_python" | "apply_patch" | 
+                "git_add" | "git_commit" | "git_status" | "git_diff" | "git_rollback" | "git_undo"
+            ))
+            .collect()
     }
 
     pub fn get_tools_schema(&self) -> Vec<ToolSchema> {
@@ -2105,6 +2144,11 @@ impl ToolRegistry {
                 name: "git_undo".into(),
                 description: "Git reset HEAD~1 (soft) — undo last commit but keep changes unstaged. Safer than rollback.".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}),
+            },
+            ToolSchema {
+                name: "load_tools".into(),
+                description: "Load additional tool schemas on demand. Use when you need capabilities not in the initial toolset (grep, find_files, repo_map, run_python, apply_patch, git_*). Args: tools (array of tool names to load). Returns the loaded tool schemas.".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"tools":{"type":"array","items":{"type":"string"},"description":"Names of tools to load: grep, find_files, repo_map, run_python, apply_patch, git_add, git_commit, git_status, git_diff, git_rollback, git_undo"}},"required":["tools"]}),
             },
         ]
     }

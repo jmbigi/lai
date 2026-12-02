@@ -74,9 +74,21 @@ AUTH = Path(
 
 # Mismo modelo para ambos harness. Los modelos `:free` de OpenRouter son la vía
 # práctica: la clave usada tiene 0,10 USD/día de presupuesto.
-MODEL = "nvidia/nemotron-3.5-lightning:free"
-PROVIDER_BASE = "https://openrouter.ai/api/v1"
-OPENCODE_MODEL = f"openrouter/{MODEL}"
+# Para modelo local: LAI_LOCAL_MODEL=1 usa llama.cpp/ollama
+# Modelo local configurable: LAI_MODEL (default: qwen3-8b)
+# URL base configurable: LAI_BASE_URL (default: http://localhost:11434/v1 para ollama)
+USE_LOCAL = os.environ.get("LAI_LOCAL_MODEL") == "1"
+LOCAL_MODEL = os.environ.get("LAI_MODEL", "qwen3-8b")
+LOCAL_BASE = os.environ.get("LAI_BASE_URL", "http://localhost:11434/v1")
+if USE_LOCAL:
+    MODEL = LOCAL_MODEL
+    PROVIDER_BASE = LOCAL_BASE
+    # OpenCode usa formato provider/model para endpoints OpenAI-compatibles
+    OPENCODE_MODEL = f"openai/{LOCAL_MODEL}"
+else:
+    MODEL = "nvidia/nemotron-3.5-lightning:free"
+    PROVIDER_BASE = "https://openrouter.ai/api/v1"
+    OPENCODE_MODEL = f"openrouter/{MODEL}"
 
 TIMEOUT_AGENT = 600
 TIMEOUT_PYTEST = 180
@@ -303,29 +315,46 @@ def run_one(harness: str, task: str, rep: int) -> dict:
     env["LAI_API_KEY"] = openrouter_key()
 
     if harness == "lai":
+        # Profile can be set via LAI_PROFILE env var (bash or full)
+        profile = os.environ.get("LAI_PROFILE", "full")
         cmd = [
             LAI,
             "--base-url",
             PROVIDER_BASE,
             "--model",
             MODEL,
-            "--allow-remote",  # excepción explícita a la Regla 4 (experimento)
+        ]
+        if not USE_LOCAL:
+            cmd.append("--allow-remote")  # excepción explícita a la Regla 4 (experimento)
+        cmd.extend([
             "auto",
             spec["prompt"],
             "--max-iterations",
             "8",
-        ]
+            "--profile",
+            profile,
+        ])
     else:
         cmd = [
             OPENCODE,
             "run",
-            "--model",
-            OPENCODE_MODEL,
             "--auto",
             "--format",
             "json",
             spec["prompt"],
         ]
+        # For local models, don't pass --model so it uses config (openai-compatible provider)
+        if not USE_LOCAL:
+            cmd = [
+                OPENCODE,
+                "run",
+                "--model",
+                OPENCODE_MODEL,
+                "--auto",
+                "--format",
+                "json",
+                spec["prompt"],
+            ]
 
     rc, out, timed_out, seconds = run_process(cmd, rundir, timeout=TIMEOUT_AGENT, env=env)
     LOGS.mkdir(parents=True, exist_ok=True)
@@ -346,6 +375,7 @@ def run_one(harness: str, task: str, rep: int) -> dict:
         pytest_out, encoding="utf-8", errors="replace"
     )
 
+    provider_name = "llama.cpp-local" if USE_LOCAL else "openrouter"
     record = {
         "run_id": f"{task}__{harness}__r{rep}",
         "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -353,7 +383,7 @@ def run_one(harness: str, task: str, rep: int) -> dict:
         "task": task,
         "task_kind": spec["kind"],
         "model": MODEL,
-        "provider": "openrouter",
+        "provider": provider_name,
         "agent_rc": rc,
         "agent_timeout": timed_out,
         "agent_seconds": seconds,

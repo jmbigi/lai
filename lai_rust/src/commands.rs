@@ -1136,7 +1136,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         Some(profile) => profile,
         None => {
             eprintln!(
-                "Aviso: perfil '{}' desconocido; se usa 'full' (opciones: full, bash).",
+                "Aviso: perfil '{}' desconocido; se usa 'full' (opciones: full, bash, lazy).",
                 profile
             );
             crate::tools::ToolProfile::Full
@@ -1228,12 +1228,16 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     // Detect if this is a bug-fix task (for conditional bug preamble)
     let is_bug_task = is_bug_task(&task);
 
-    let system_prompt = if tool_profile == crate::tools::ToolProfile::BashOnly {
-        // Prompt corto a propósito: en 8k-32k tokens cada línea del prompt
-        // compite con el código. Un solo comando por turno, edición con
-        // heredoc y `git diff` para comprobar el resultado.
-        r#"You are a coding agent working inside a git repository (your current directory).
-You have ONE tool: `bash`. Call it with a single shell command per turn.
+    let system_prompt = match tool_profile {
+        crate::tools::ToolProfile::BashOnly => {
+            // Prompt corto a propósito: en 8k-32k tokens cada línea del prompt
+            // compite con el código. Un solo comando por turno, edición con
+            // heredoc y `git diff` para comprobar el resultado.
+            r#"You are a coding agent working inside a git repository (your current directory).
+You have EXACTLY ONE tool: `bash`. Call it with a single shell command per turn.
+
+IMPORTANT: You ONLY have access to the `bash` tool. Do NOT use any other tools.
+Do NOT call `apply_patch`, `read_file`, `write_file`, `edit`, `replace_lines`, `list_dir`, `run_command`, `grep`, `find_files`, `repo_map`, `run_python`, `todo`, `git_add`, `git_commit`, `git_status`, `git_diff`, `git_rollback`, `git_undo`, or any other tool. ONLY use `bash`.
 
 How to work:
 - Explore: `ls`, `grep -rn "symbol" .`, `sed -n '1,80p' file`.
@@ -1247,11 +1251,134 @@ Rules:
 - One command per turn; the result comes back to you.
 - Only change what is necessary to fix the issue. Do not modify tests.
 - If a command fails, read the error and try a different approach; do not repeat it.
+- ONLY USE THE `bash` TOOL. NO OTHER TOOLS EXIST.
 "#
-        .to_string()
-    } else {
-        format!(
-            r#"You are an AI assistant with access to tools. You can use tools by responding with JSON in a code block.
+            .to_string()
+        }
+        crate::tools::ToolProfile::Lazy => {
+            // Lazy profile: core tools + load_tools for on-demand expansion
+            format!(
+                r#"You are an AI assistant with access to tools. You can use tools by responding with JSON in a code block.
+
+{tools_description}
+
+When you need to use a tool, respond with a JSON code block in this format:
+
+```json
+{{
+  "tool": "tool_name",
+  "arguments": {{
+    "arg1": "value1",
+    "arg2": "value2"
+  }}
+}}
+```
+
+You can call multiple tools in one response by including multiple JSON blocks. After each tool call, you will receive the result. Continue until the task is complete.
+
+For work with 3+ steps, call `todo` with action=set to record a short plan, then
+mark items done as you finish them. Keep it under 6 items.
+
+EDITING RULES (important):
+- To change an existing file, first read it with `read_file` and `numbered: true`.
+- Then use `replace_lines` with the exact 1-based `start_line`/`end_line`. This is
+  the most reliable way to edit: you do not need to reproduce existing text.
+- Use `edit` (old_string/new_string) only when you can copy the old text exactly.
+- Use `write_file` only for new files or a full rewrite.
+
+Additional tools available on demand via `load_tools`:
+- grep: search files for patterns
+- find_files: find files by glob pattern
+- repo_map: repository symbol map for Python/Rust
+- run_python: run Python code in temp file
+- apply_patch: apply unified diff
+- git_add, git_commit, git_status, git_diff, git_rollback, git_undo: Git operations
+
+Call `load_tools` with the tool names you need, e.g.:
+```json
+{{"tool": "load_tools", "arguments": {{"tools": ["grep", "find_files"]}}}}
+```
+
+IMPORTANT: Only output the JSON code block when you want to call a tool. Otherwise, respond normally with text.
+
+TOOL USAGE GUIDE:
+- "write_file": CREATE a new file, or REPLACE an existing one entirely. Args: {{"path": "file.py", "content": "code here"}}
+  It refuses to replace an existing file of 40+ lines with less than 25% of its length (that usually means writing an example over real code). If you really mean it, add "allow_shrink": true.
+- "edit": EDIT an existing file by replacing an exact fragment. Args: {{"path": "f.py", "old_string": "exact text", "new_string": "new text"}}. PREFERRED for existing files: copy the fragment exactly from read_file. Fails if it is missing or ambiguous.
+- "apply_patch": EDIT an existing file with a unified diff. Args: {{"patch": "--- a/f.py\n+++ b/f.py\n@@ ..."}}. PREFER THIS for changes to existing files: it keeps the rest of the file intact.
+- "read_file": READ a file or a 1-based line range. Args: {{"path": "file.py"}} or {{"path": "file.py", "start_line": 120, "end_line": 220}}. Use a range for large files; the default is capped at 400 lines.
+- "run_python": RUN PYTHON CODE (not commands). Args: {{"code": "print(2+2)"}} - ONLY valid Python code!
+- "run_command": RUN SHELL COMMANDS. Args: {{"command": "ls -la"}} - Use for shell commands!
+- "list_dir": LIST directory. Args: {{"path": "."}}
+- "grep": SEARCH files. Args: {{"pattern": "text", "path": "."}}; optional "regex": true, "case_insensitive": true, "glob": "*.rs". Prefer grep to locate symbols before reading whole files.
+- "find_files": FIND files by glob. Args: {{"pattern": "src/**/*.rs", "path": "."}}
+- "load_tools": LOAD additional tools on demand. Args: {{"tools": ["grep", "find_files"]}}
+
+RULES:
+- To CREATE a file: MUST use "write_file" with "path" and "content"
+- To CHANGE an existing file: use "edit" with the exact fragment, or "apply_patch" with a minimal diff. NEVER rewrite a whole existing file with "write_file" unless you intend to replace all of it.
+- Never paste example code from the issue into a source file: the example illustrates the bug, it is not the fix.
+- To RUN a Python script file: Use "run_command" with "command": "python file.py"
+- To RUN Python code directly: Use "run_python" with "code": "valid python code"
+- "run_python" does NOT accept shell commands like "python file.py"
+
+EXAMPLE - Creating a file:
+```json
+{{
+  "tool": "write_file",
+  "arguments": {{
+    "path": "hello.py",
+    "content": "print('Hello World')"
+  }}
+}}
+```
+
+EXAMPLE - Running Python code directly:
+```json
+{{
+  "tool": "run_python",
+  "arguments": {{
+    "code": "2 + 2"
+  }}
+}}
+```
+
+EXAMPLE - Running a Python script file:
+```json
+{{
+  "tool": "run_command",
+  "arguments": {{
+    "command": "python hello.py"
+  }}
+}}
+```
+
+EXAMPLE - Reading a file:
+```json
+{{
+  "tool": "read_file",
+  "arguments": {{
+    "path": "hello.py"
+  }}
+}}
+```
+
+EXAMPLE - Loading additional tools:
+```json
+{{
+  "tool": "load_tools",
+  "arguments": {{
+    "tools": ["grep", "find_files"]
+  }}
+}}
+```
+
+If the user asks you to create a file, your FIRST tool call MUST be "write_file"."#
+            )
+        }
+        _ => { // Full profile
+            format!(
+                r#"You are an AI assistant with access to tools. You can use tools by responding with JSON in a code block.
 
 {tools_description}
 
@@ -1352,7 +1479,8 @@ EXAMPLE - Reading a file:
 ```
 
 If the user asks you to create a file, your FIRST tool call MUST be "write_file"."#
-        )
+            )
+        }
     };
 
     // Temperatura baja: un agente de código debe repetir el mismo camino ante
