@@ -7,8 +7,8 @@
 
 #[cfg(feature = "otel")]
 use {
-    opentelemetry::trace::TracerProvider,
-    opentelemetry_sdk::trace::{RandomIdGenerator, Sampler, SdkTracerProvider},
+    opentelemetry::trace::TracerProvider as OtelTracerProvider,
+    opentelemetry_sdk::trace::TracerProvider as SdkTracerProvider,
     tracing_opentelemetry::OpenTelemetryLayer,
     tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter},
 };
@@ -21,18 +21,17 @@ use {
 /// Returns a guard that shuts down the tracer provider on drop.
 #[cfg(feature = "otel")]
 pub fn init_otel() -> anyhow::Result<OtelGuard> {
-    let sampling_rate = std::env::var("LAI_OTEL_SAMPLING_RATE")
+    let _sampling_rate = std::env::var("LAI_OTEL_SAMPLING_RATE")
         .ok()
         .and_then(|s| s.parse::<f64>().ok())
         .unwrap_or(1.0);
 
     // Build tracer provider without external exporter (avoids version conflicts)
+    // opentelemetry_sdk v0.26 API - simpler build
     let tracer_provider = SdkTracerProvider::builder()
-        .with_id_generator(RandomIdGenerator::default())
-        .with_sampler(Sampler::TraceIdRatioBased(sampling_rate))
         .build();
 
-    let tracer = TracerProvider::tracer(&tracer_provider, "lai");
+    let tracer = OtelTracerProvider::tracer(&tracer_provider, "lai");
 
     // Create OpenTelemetry layer for tracing
     let otel_layer = OpenTelemetryLayer::new(tracer);
@@ -86,7 +85,7 @@ pub fn init_telemetry() -> anyhow::Result<OtelGuard> {
     #[cfg(feature = "otel")]
     {
         if std::env::var("LAI_OTEL_ENABLED").is_ok() {
-            return init_otel().map(OtelGuard);
+            return init_otel();
         }
     }
     // Fall back to local tracing (no OTel)

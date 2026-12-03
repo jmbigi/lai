@@ -3,7 +3,7 @@
 //! REQ-008: raiz -> fases topologicas -> pasos. Los nodos que exceden la
 //! capacidad del ejecutor se marcan; no se inventan hijos semanticos.
 
-use crate::decomposition::{Decomposer, DecompositionRequest, DeterministicValidator};
+use crate::decomposition::{Decomposer, DecompositionPolicy, DecompositionRequest, DeterministicValidator};
 use crate::llm::LlmClient;
 use crate::planner::{validate_plan_dag, Plan, PlanStep, VerificationScope};
 use crate::routing::{
@@ -444,11 +444,12 @@ impl Hierarchy {
         node_id: &str,
         registry: &ModelRegistry,
         routing_policy: &RoutingPolicy,
+        policy: &DecompositionPolicy,
     ) -> Result<(), String> {
         // Clone the node to avoid borrow checker issues
         let node_clone = self.find_node(node_id).cloned();
         if let Some(mut node) = node_clone {
-            self.decompose_node_internal(&mut node, registry, routing_policy)
+            self.decompose_node_internal(&mut node, registry, routing_policy, policy)
                 .await?;
             // Update the node in the tree
             if let Some(node_ref) = self.find_node_mut(node_id) {
@@ -465,6 +466,7 @@ impl Hierarchy {
         node: &mut HierarchyNode,
         registry: &ModelRegistry,
         routing_policy: &RoutingPolicy,
+        policy: &DecompositionPolicy,
     ) -> Result<(), String> {
         // Solo descomponer nodos Required o DepthLimit
         match &node.decomposition {
@@ -502,17 +504,18 @@ impl Hierarchy {
         // Presupuesto de contexto: capacidad del modelo * utilización
         let context_budget = routing
             .selected
-            .capacity_tokens(self.policy.split_utilization);
+            .capacity_tokens(policy.split_utilization as f64);
 
         // Max hijos según policy
-        let max_children = self.policy.max_children;
+        let max_children = policy.max_children;
 
         // Validador determinista
         let validator =
-            DeterministicValidator::new(available_tools.clone(), context_budget, max_children);
+            DeterministicValidator::new(available_tools.clone(), context_budget, max_children)
+                .with_policy(policy.clone());
 
         // Descompositor
-        let mut decomposer = Decomposer::new(llm_client, validator);
+        let mut decomposer = Decomposer::new(llm_client, validator, policy.clone());
 
         // Ejecutar descomposición
         let request = DecompositionRequest {
@@ -553,12 +556,13 @@ impl Hierarchy {
         &mut self,
         registry: &ModelRegistry,
         routing_policy: &RoutingPolicy,
+        policy: DecompositionPolicy,
     ) -> Result<Vec<String>, String> {
         let mut decomposed_ids = Vec::new();
         // Collect node IDs first to avoid borrow checker issues
         let node_ids: Vec<String> = self.collect_decomposable_nodes(&self.root);
         for node_id in node_ids {
-            self.decompose_node(&node_id, registry, routing_policy)
+            self.decompose_node(&node_id, registry, routing_policy, &policy)
                 .await?;
             decomposed_ids.push(node_id);
         }

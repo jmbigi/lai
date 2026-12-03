@@ -39,6 +39,23 @@ pub enum PlanCommands {
         )]
         decompose: bool,
     },
+    /// Decompose Required/DepthLimit nodes into executable steps
+    Decompose {
+        #[arg(help = "Plan ID")]
+        id: String,
+        #[arg(long, help = "Model to use for decomposition")]
+        model: Option<String>,
+        #[arg(long, default_value = "3", help = "Maximum depth")]
+        max_depth: u32,
+        #[arg(long, default_value = "5", help = "Maximum children per node")]
+        max_children: u32,
+        #[arg(long, default_value = "50", help = "Maximum total nodes")]
+        max_nodes: u32,
+        #[arg(long, default_value = "50000", help = "Token budget")]
+        token_budget: u32,
+        #[arg(long, default_value = "1800", help = "Time budget in seconds")]
+        time_budget: u64,
+    },
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]

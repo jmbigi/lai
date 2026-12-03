@@ -11,7 +11,7 @@ referencia [`../ADR-0001-rama-fase-0-1-harness.md`](../ADR-0001-rama-fase-0-1-ha
 |---|---|---|---|
 | [ADR-0002](ADR-0002-adopcion-metarreglas.md) | Adopción operativa de thinker, better-ai y better-project | Aceptado | 2026-12-03 |
 | [ADR-0003](ADR-0003-routing-jerarquico.md) | Routing de modelos y planificación jerárquica determinista | Aceptado | 2026-12-03 |
-| [ADR-0004](ADR-0004-descomposicion-subagentes.md) | Descomposición semántica y subagentes por nodo | Aceptado | 2026-12-03 |
+| [ADR-0004](ADR-0004-descomposicion-subagentes.md) | Descomposición semántica y subagentes por nodo (Fase 2) | Aceptado | 2026-12-03 |
 | [ADR-0005](ADR-0005-fase3-agregacion-medicion-especialistas.md) | Agregación semántica, medición real y especialistas locales (Fase 3) | Aceptado | 2026-12-03 |
 | [ADR-0006](ADR-0006-lora-qlora-cpu-training.md) | Entrenamiento LoRA/QLoRA y cuantización en CPU (Fase 4) | Aceptado | 2026-12-03 |
 

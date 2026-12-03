@@ -1,5 +1,5 @@
 //! Descomposición semántica de nodos jerárquicos con LLM local y validador determinista.
-//! REQ-009
+//! REQ-009, REQ-010
 
 use crate::hierarchy::{DecompositionStatus, HierarchyNode};
 use crate::llm::{LlmClient, Message};
@@ -43,6 +43,31 @@ pub struct ProposedChild {
     pub risk_level: String,
 }
 
+/// Política de descomposición (límites duros).
+/// REQ-009
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DecompositionPolicy {
+    pub max_depth: u32,
+    pub max_children: u32,
+    pub max_nodes: u32,
+    pub token_budget: u32,
+    pub time_budget_secs: u64,
+    pub split_utilization: f32,
+}
+
+impl Default for DecompositionPolicy {
+    fn default() -> Self {
+        Self {
+            max_depth: 3,
+            max_children: 5,
+            max_nodes: 50,
+            token_budget: 50000,
+            time_budget_secs: 1800,
+            split_utilization: 0.5,
+        }
+    }
+}
+
 /// Respuesta estructurada esperada del LLM.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct DecompositionResponse {
@@ -51,10 +76,14 @@ struct DecompositionResponse {
 
 /// Validador 100% determinista (sin LLM).
 /// REQ-009: validación estricta de hijos propuestos.
+#[derive(Clone)]
 pub struct DeterministicValidator {
     available_tools: BTreeSet<String>,
     context_budget: u32,
     max_children: u32,
+    policy: DecompositionPolicy,
+    current_depth: u32,
+    existing_nodes: u32,
 }
 
 impl DeterministicValidator {
@@ -63,7 +92,21 @@ impl DeterministicValidator {
             available_tools: available_tools.into_iter().collect(),
             context_budget,
             max_children,
+            policy: DecompositionPolicy::default(),
+            current_depth: 0,
+            existing_nodes: 0,
         }
+    }
+
+    pub fn with_policy(mut self, policy: DecompositionPolicy) -> Self {
+        self.policy = policy;
+        self
+    }
+
+    pub fn with_context(mut self, current_depth: u32, existing_nodes: u32) -> Self {
+        self.current_depth = current_depth;
+        self.existing_nodes = existing_nodes;
+        self
     }
 
     /// Valida una lista de hijos propuestos.
@@ -156,7 +199,40 @@ impl DeterministicValidator {
             }
         }
 
-        // 4. Validar DAG (no ciclos entre hermanos)
+        // 4. Policy checks: depth, max_nodes, token_budget, time_budget
+        let child_depth = self.current_depth + 1;
+        if child_depth > self.policy.max_depth {
+            errors.push(format!(
+                "Profundidad excedida: {} > max_depth {}",
+                child_depth, self.policy.max_depth
+            ));
+        }
+
+        let projected_nodes = self.existing_nodes + valid.len() as u32;
+        if projected_nodes > self.policy.max_nodes {
+            errors.push(format!(
+                "Nodos totales excedidos: {} > max_nodes {}",
+                projected_nodes, self.policy.max_nodes
+            ));
+        }
+
+        let total_estimated_tokens: u32 = valid.iter().map(|c| c.estimated_tokens).sum();
+        if total_estimated_tokens > self.policy.token_budget {
+            errors.push(format!(
+                "Token budget excedido: {} > token_budget {}",
+                total_estimated_tokens, self.policy.token_budget
+            ));
+        }
+
+        let total_estimated_time: u64 = valid.iter().map(|c| c.estimated_tokens as u64 / 100).sum(); // rough estimate
+        if total_estimated_time > self.policy.time_budget_secs {
+            errors.push(format!(
+                "Time budget excedido: {} > time_budget {}s",
+                total_estimated_time, self.policy.time_budget_secs
+            ));
+        }
+
+        // 5. Validar DAG (no ciclos entre hermanos)
         if !errors.is_empty() || valid.is_empty() {
             return (valid, errors);
         }
@@ -220,21 +296,23 @@ impl DeterministicValidator {
 }
 
 /// Descompositor: usa LLM local + validador determinista.
-/// REQ-009
+/// REQ-009, REQ-010
 pub struct Decomposer {
     pub llm_client: LlmClient,
     pub model_name: String,
     pub validator: DeterministicValidator,
+    pub policy: DecompositionPolicy,
     pub max_retries: u32,
 }
 
 impl Decomposer {
-    pub fn new(llm_client: LlmClient, validator: DeterministicValidator) -> Self {
+    pub fn new(llm_client: LlmClient, validator: DeterministicValidator, policy: DecompositionPolicy) -> Self {
         let model_name = llm_client.model().to_string();
         Self {
             llm_client,
             model_name,
             validator,
+            policy,
             max_retries: 3,
         }
     }
@@ -303,8 +381,12 @@ impl Decomposer {
 
             match parsed {
                 Ok(resp) => {
-                    let (valid_children, errors) = self
-                        .validator
+                    // Configurar validador con contexto del nodo padre
+                    let validator_with_context = self.validator.clone()
+                        .with_policy(self.policy.clone())
+                        .with_context(request.parent_node.depth, self.estimate_existing_nodes(&request.parent_node));
+                    
+                    let (valid_children, errors) = validator_with_context
                         .validate(&resp.children, &request.parent_node.id);
                     if errors.is_empty() {
                         // Convertir a HierarchyNode
@@ -427,6 +509,15 @@ REGLAS:
         }
 
         prompt
+    }
+
+    /// Estima el número de nodos existentes en el árbol a partir del nodo padre.
+    fn estimate_existing_nodes(&self, node: &HierarchyNode) -> u32 {
+        // Cuenta recursiva simple: 1 (padre) + hijos + descendientes
+        fn count_nodes(node: &HierarchyNode) -> u32 {
+            1 + node.children.iter().map(count_nodes).sum::<u32>()
+        }
+        count_nodes(node)
     }
 }
 

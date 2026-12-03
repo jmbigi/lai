@@ -4,6 +4,7 @@
 //! 100% local, zero cloud dependencies, privacy by design.
 
 use anyhow::Result;
+use std::io::IsTerminal;
 use crossterm::{
     event::{self, Event, KeyCode, KeyEvent, KeyModifiers},
     execute,
@@ -412,8 +413,8 @@ impl TuiApp {
         // falla con "No such device or address (os error 6)", que no explica
         // nada al usuario (medido el 2026-11-27 con la salida redirigida).
         ensure_interactive(
-            atty::is(atty::Stream::Stdin),
-            atty::is(atty::Stream::Stdout),
+            std::io::stdin().is_terminal(),
+            std::io::stdout().is_terminal(),
         )?;
 
         self.build_file_tree()?;

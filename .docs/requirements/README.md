@@ -1,36 +1,6 @@
-# Requisitos de lai
-
-Este directorio es la fuente de verdad de los requisitos del proyecto
-(better-project, P1.24/P1.25). Cada requisito vive en un archivo
-`REQ-XXX-<slug>.md` con frontmatter YAML y criterios de aceptación medibles.
-
-## Esquema mínimo
-
-```yaml
----
-id: REQ-XXX
-titulo: Título corto
-estado: Borrador | Aprobado | Implementado | Deprecado
-prioridad: P0 | P1 | P2
-version: 1.0
-fecha_creacion: YYYY-MM-DD
-responsable: nombre o rol
----
-```
-
-## Reglas
-
-1. Un requisito se crea **antes** de implementar la funcionalidad.
-2. El código que lo implementa lleva un comentario `REQ-XXX` (o `# REQ-XXX`).
-3. No se commitea código que referencie un requisito `Deprecado`.
-4. Los criterios de aceptación deben ser verificables (comando, salida, test).
-5. Los cambios de alcance se registran en el requisito y en el documento de
-   cambios (Regla 10).
-6. La verificación automática está en `scripts/check_metarules.py`.
-
-## Índice
-
 | ID | Título | Estado | Prioridad |
+|---|---|---|---|
+|---|---|---|---|
 |---|---|---|---|
 | REQ-001 | Soberanía local y ausencia de dependencias cloud | Aprobado | P0 |
 | REQ-002 | AutoMode con tool calling nativo y bucle determinista | Aprobado | P1 |
@@ -49,6 +19,21 @@ responsable: nombre o rol
 | REQ-015 | Entrenamiento LoRA/QLoRA en CPU con candle-rs | Aprobado | P1 |
 | REQ-016 | Cuantización AWQ/GPTQ post-entrenamiento | Aprobado | P1 |
 | REQ-017 | Pipeline CLI completo specialist train/quantize/validate en CPU | Aprobado | P1 |
+| REQ-033 | Verificación de estado de servicios locales | Aprobado | P1 |
+| REQ-034 | Índice de símbolos del repositorio (RepoMap) | Aprobado | P1 |
+| REQ-035 | Medición de línea base y detección de regresiones | Aprobado | P1 |
+| REQ-036 | Verificación multi-nivel de código | Aprobado | P0 |
+| REQ-037 | Diagnóstico automático de errores | Aprobado | P1 |
+| REQ-038 | Reparación automática multi-estrategia | Aprobado | P0 |
+| REQ-039 | Gestión de checkpoints y rollback | Aprobado | P1 |
+| REQ-040 | Almacén de memoria persistente de 4 niveles | Aprobado | P1 |
+| REQ-041 | Planificación DAG y ejecución estructurada | Aprobado | P0 |
+| REQ-042 | Métricas y observabilidad del workspace | Aprobado | P1 |
+| REQ-043 | Framework de benchmarks de capacidad | Aprobado | P1 |
+| REQ-044 | Benchmark SWE-bench Verified local | Aprobado | P1 |
+| REQ-045 | Asistente de configuración y diagnóstico de instalación | Aprobado | P1 |
+| REQ-046 | Interfaz de usuario terminal (TUI) | Aprobado | P1 |
+| REQ-047 | Servidor MCP para exposición de herramientas | Aprobado | P1 |
 
 ## Plantilla
 

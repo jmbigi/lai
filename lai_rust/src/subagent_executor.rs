@@ -540,7 +540,8 @@ pub async fn execute_tree(
     max_iterations: u32,
 ) -> Result<crate::change_engine::ExecutionResult, String> {
     // 1. Descomponer todos los nodos Required/DepthLimit
-    hierarchy.decompose_all(registry, routing_policy).await?;
+    let policy = crate::decomposition::DecompositionPolicy::default();
+    hierarchy.decompose_all(registry, routing_policy, policy).await?;
 
     // 2. Recopilar nodos hoja en orden topológico
     let leaf_nodes = collect_leaf_nodes(&hierarchy.root);

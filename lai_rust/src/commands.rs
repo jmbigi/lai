@@ -4642,6 +4642,63 @@ pub async fn cmd_plan(
                 }
             }
         }
+        PlanCommands::Decompose {
+                id,
+                model,
+                max_depth,
+                max_children,
+                max_nodes,
+                token_budget,
+                time_budget,
+            } => {
+                let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+                let tree_path = cwd.join("PLAN_TREE.json");
+                let mut hierarchy = match Hierarchy::load(&tree_path) {
+                    Ok(h) if h.plan_id == id => h,
+                    Ok(_) => {
+                        eprintln!(
+                            "PLAN_TREE.json pertenece a otro plan; regenera con `plan generate`"
+                        );
+                        return;
+                    }
+                    Err(e) => {
+                        eprintln!("No se pudo cargar PLAN_TREE.json: {e}. Genera uno con `lai plan generate`.");
+                        return;
+                    }
+                };
+
+            let registry = crate::routing::ModelRegistry::from_env_or_single(base_url, model.as_deref().unwrap_or("qwen3-8b"))
+                .unwrap_or_else(|_| crate::routing::ModelRegistry::new(vec![]).unwrap());
+            let routing_policy = crate::routing::RoutingPolicy {
+                allow_remote,
+                ..crate::routing::RoutingPolicy::default()
+            };
+
+            let policy = crate::decomposition::DecompositionPolicy {
+                max_depth,
+                max_children,
+                max_nodes,
+                token_budget,
+                time_budget_secs: time_budget,
+                split_utilization: 0.5,
+            };
+
+            match hierarchy
+                .decompose_all(&registry, &crate::routing::RoutingPolicy::default(), policy)
+                .await
+            {
+                Ok(_) => {
+                    println!("Descomposición completada. Árbol actualizado en PLAN_TREE.json");
+                    // Mostrar árbol actualizado
+                    let tree_path = cwd.join("PLAN_TREE.json");
+                    if let Ok(tree) = Hierarchy::load(&tree_path) {
+                        println!("{}", tree.render_tree());
+                        println!("{}", tree.cost_summary().render());
+                    }
+                }
+                Err(e) => eprintln!("Descomposición fallida: {e}"),
+            }
+        }
     }
 }
 

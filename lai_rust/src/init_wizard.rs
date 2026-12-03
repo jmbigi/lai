@@ -3,7 +3,7 @@
 //! generates AGENTS.md, and runs health checks. 100% local, zero cloud deps.
 
 use anyhow::{Context, Result};
-use atty;
+use std::io::IsTerminal;
 use crossterm::{
     event::{self, Event, KeyCode},
     execute,
@@ -125,7 +125,7 @@ impl InitWizard {
     /// Run the interactive wizard
     pub async fn run(&mut self) -> Result<()> {
         // Check if we're in a TTY for interactive mode
-        if !self.config.auto && !atty::is(atty::Stream::Stdin) {
+        if !self.config.auto && !std::io::stdin().is_terminal() {
             return Err(anyhow::anyhow!(
                 "Modo interactivo requiere TTY. Usa --auto para modo no interactivo."
             ));
