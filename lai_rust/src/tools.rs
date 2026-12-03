@@ -1610,7 +1610,7 @@ fn run_python_tool_with(args: &HashMap<String, Value>, require_sandbox: bool) ->
                      desactivar con \"sandbox\": false."
         ));
     }
-    let want_sandbox = require_sandbox || explicit_sandbox.unwrap_or(false);
+    let want_sandbox = require_sandbox || explicit_sandbox.unwrap_or(true);
     let cmd = if want_sandbox {
         let workspace = std::env::current_dir()?;
         let allow_net =
@@ -1778,9 +1778,8 @@ impl ToolProfile {
 /// Ejecuta un comando de shell con timeout. Compartido por `run_command` y
 /// `bash` (perfil mínimo).
 ///
-/// El sandbox es opt-in con `"sandbox": true`, salvo que `LAI_REQUIRE_SANDBOX`
-/// (o `lai --sandbox`) lo exija, en cuyo caso todas las ejecuciones van por
-/// bubblewrap y no se puede desactivar.
+/// El sandbox es obligatorio por defecto (`"sandbox": true` implícito).
+/// Usa `"sandbox": false` para desactivar (solo si no hay LAI_REQUIRE_SANDBOX/--sandbox).
 fn run_shell_tool(args: &HashMap<String, Value>) -> Result<String> {
     run_shell_tool_with(args, crate::sandbox::required_from_env())
 }
@@ -1800,7 +1799,7 @@ fn run_shell_tool_with(args: &HashMap<String, Value>, require_sandbox: bool) -> 
              ejecutar sin aislamiento."
         ));
     }
-    let want_sandbox = require_sandbox || explicit_sandbox.unwrap_or(false);
+    let want_sandbox = require_sandbox || explicit_sandbox.unwrap_or(true);
     let allow_net =
         arg_bool(args, "sandbox_network", false) || crate::sandbox::allow_net_from_env();
     if !arg_bool(args, "allow_manifest_overwrite", false) {
@@ -2243,12 +2242,12 @@ impl ToolRegistry {
             ToolSchema {
                 name: "run_command".into(),
                 description: "Run a shell command. The process is killed if it exceeds the timeout. Set sandbox=true to run inside bubblewrap (no network by default, workspace writable); with LAI_REQUIRE_SANDBOX=1 the sandbox is mandatory and fails closed. Refuses obvious manifest destruction (redirect/rm/tee over Cargo.toml, package.json, ...) unless allow_manifest_overwrite is true.".into(),
-                parameters: serde_json::json!({"type":"object","properties":{"command":{"type":"string"},"cwd":{"type":"string"},"timeout":{"type":"integer","description":"Seconds before the command is killed (default 300, max 3600)"},"sandbox":{"type":"boolean","description":"Run inside bubblewrap (default false unless LAI_REQUIRE_SANDBOX is set)"},"sandbox_network":{"type":"boolean","description":"Allow network inside the sandbox (default false)"},"allow_manifest_overwrite":{"type":"boolean","description":"Permit a command that overwrites or deletes a project manifest"}},"required":["command"]}),
+                parameters: serde_json::json!({"type":"object","properties":{"command":{"type":"string"},"cwd":{"type":"string"},"timeout":{"type":"integer","description":"Seconds before the command is killed (default 300, max 3600)"},"sandbox":{"type":"boolean","description":"Run inside bubblewrap (default true; set false to disable unless LAI_REQUIRE_SANDBOX is set)"},"sandbox_network":{"type":"boolean","description":"Allow network inside the sandbox (default false)"},"allow_manifest_overwrite":{"type":"boolean","description":"Permit a command that overwrites or deletes a project manifest"}},"required":["command"]}),
             },
             ToolSchema {
                 name: "bash".into(),
                 description: "Run one shell command (same as run_command). Use it to inspect the repo and edit files with heredocs. Honors the same sandbox and manifest rules.".into(),
-                parameters: serde_json::json!({"type":"object","properties":{"command":{"type":"string"},"cwd":{"type":"string"},"timeout":{"type":"integer","description":"Seconds before the command is killed (default 300, max 3600)"},"sandbox":{"type":"boolean","description":"Run inside bubblewrap (default false unless LAI_REQUIRE_SANDBOX is set)"},"sandbox_network":{"type":"boolean","description":"Allow network inside the sandbox (default false)"},"allow_manifest_overwrite":{"type":"boolean","description":"Permit a command that overwrites or deletes a project manifest"}},"required":["command"]}),
+                parameters: serde_json::json!({"type":"object","properties":{"command":{"type":"string"},"cwd":{"type":"string"},"timeout":{"type":"integer","description":"Seconds before the command is killed (default 300, max 3600)"},"sandbox":{"type":"boolean","description":"Run inside bubblewrap (default true; set false to disable unless LAI_REQUIRE_SANDBOX is set)"},"sandbox_network":{"type":"boolean","description":"Allow network inside the sandbox (default false)"},"allow_manifest_overwrite":{"type":"boolean","description":"Permit a command that overwrites or deletes a project manifest"}},"required":["command"]}),
             },
             ToolSchema {
                 name: "grep".into(),
@@ -2268,7 +2267,7 @@ impl ToolRegistry {
             ToolSchema {
                 name: "run_python".into(),
                 description: "Run Python code in a temporary file. The process is killed if it exceeds the timeout. Set sandbox=true to run inside bubblewrap; with LAI_REQUIRE_SANDBOX=1 the sandbox is mandatory and fails closed.".into(),
-                parameters: serde_json::json!({"type":"object","properties":{"code":{"type":"string"},"timeout":{"type":"integer","description":"Seconds before the process is killed (default 60, max 600)"},"sandbox":{"type":"boolean","description":"Run inside bubblewrap (default false unless LAI_REQUIRE_SANDBOX is set)"},"sandbox_network":{"type":"boolean","description":"Allow network inside the sandbox (default false)"}},"required":["code"]}),
+                parameters: serde_json::json!({"type":"object","properties":{"code":{"type":"string"},"timeout":{"type":"integer","description":"Seconds before the process is killed (default 60, max 600)"},"sandbox":{"type":"boolean","description":"Run inside bubblewrap (default true; set false to disable unless LAI_REQUIRE_SANDBOX is set)"},"sandbox_network":{"type":"boolean","description":"Allow network inside the sandbox (default false)"}},"required":["code"]}),
             },
             ToolSchema {
                 name: "todo".into(),
@@ -2867,7 +2866,7 @@ async def go():\n\
         let registry = ToolRegistry::new();
         let func = registry.tools.get("bash").unwrap();
         let ctx = ToolContext::new();
-        let out = func(args(json!({"command": "echo hola"})), ctx)
+        let out = func(args(json!({"command": "echo hola", "sandbox": false})), ctx)
             .await
             .unwrap();
         let content = match out {
@@ -2897,7 +2896,7 @@ async def go():\n\
         } else {
             "sleep 5"
         };
-        let err = func(args(json!({"command": command, "timeout": 1})), ctx)
+        let err = func(args(json!({"command": command, "timeout": 1, "sandbox": false})), ctx)
             .await
             .unwrap_err();
 
@@ -3090,7 +3089,7 @@ async def go():\n\
 
     #[test]
     fn run_shell_tool_without_sandbox_runs_plain() {
-        let out = run_shell_tool_with(&args(json!({"command": "echo plain-ok"})), false).unwrap();
+        let out = run_shell_tool_with(&args(json!({"command": "echo plain-ok", "sandbox": false})), false).unwrap();
         assert!(out.contains("plain-ok"), "{out}");
     }
 
@@ -3175,7 +3174,8 @@ async def go():\n\
         let out = run_shell_tool_with(
             &args(json!({
                 "command": "cat Cargo.toml >/dev/null 2>&1; echo ok > notas.txt",
-                "cwd": dir.path().to_string_lossy()
+                "cwd": dir.path().to_string_lossy(),
+                "sandbox": false
             })),
             false,
         )
@@ -3192,7 +3192,8 @@ async def go():\n\
             &args(json!({
                 "command": "echo x > Cargo.toml",
                 "cwd": dir.path().to_string_lossy(),
-                "allow_manifest_overwrite": true
+                "allow_manifest_overwrite": true,
+                "sandbox": false
             })),
             false,
         )

@@ -46,6 +46,9 @@ responsable: nombre o rol
 | REQ-012 | Medición real de tiempo/tokens/energía por modelo/clase | Aprobado | P1 |
 | REQ-013 | Especialistas locales (LoRA/QLoRA, cuantización, validadores) | Aprobado | P1 |
 | REQ-014 | Routing adaptativo basado en fallos observados | Aprobado | P1 |
+| REQ-015 | Entrenamiento LoRA/QLoRA en CPU con candle-rs | Aprobado | P1 |
+| REQ-016 | Cuantización AWQ/GPTQ post-entrenamiento | Aprobado | P1 |
+| REQ-017 | Pipeline CLI completo specialist train/quantize/validate en CPU | Aprobado | P1 |
 
 ## Plantilla
 

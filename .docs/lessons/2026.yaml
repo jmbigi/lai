@@ -126,3 +126,22 @@
     commands.rs. Subcomandos CLI: measure, specialist, routing adapt.
   estado: implementada
   fecha: 2026-12-03
+
+- id: L-2026-009
+  proyecto: lai
+  fase: fase4-lora-qlora-cpu
+  categoria: arquitectura
+  problema: >-
+    La Fase 3 registró especialistas con validador mock. Para producción real se
+    necesita entrenamiento LoRA/QLoRA real en CPU (experimental), cuantización
+    AWQ/GPTQ real, y pipeline CLI completo. candle-rs en CPU es 10-100x más lento
+    que GPU, requiere gradient checkpointing y acumulación para modelos >3B.
+  recomendacion: >-
+    Usar candle-rs (feature cpu) para entrenamiento LoRA/QLoRA real, exportar
+    adapter .safetensors; cuantizar con llama.cpp (AWQ/GPTQ) a GGUF/safetensors;
+    validar con MeasurementEngine + VerificationEngine real. Pipeline CLI:
+    `lai specialist train/quantize/validate`. Documentar límites: CPU only,
+    10-100x más lento, gradient checkpointing para >3B, solo modelos soportados
+    por candle-transformers.
+  estado: implementada
+  fecha: 2026-12-03

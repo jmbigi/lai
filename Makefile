@@ -1,10 +1,11 @@
-.PHONY: help check metarules lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check gateway-check sandbox-check swe-estimate swe-register swe-registry
+.PHONY: help check metarules lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check gateway-check sandbox-check swe-estimate swe-register swe-registry vuln-check
 
 # Default target
 help:
 	@echo "Available targets:"
-	@echo "  check        Run all quality checks (compile + ruff + pytest + metarules)"
+	@echo "  check        Run all quality checks (compile + ruff + pytest + metarules + vuln-check)"
 	@echo "  metarules    Verify thinker/better-ai/better-project artifacts and guardrails"
+	@echo "  vuln-check   Check Rust dependencies for known vulnerabilities (RustSec via GitHub API)"
 	@echo "  lint         Run ruff linter"
 	@echo "  format       Format code with ruff and black"
 	@echo "  type         Run mypy type checker"
@@ -21,7 +22,11 @@ help:
 	@echo "  clean        Remove build artifacts and caches"
 
 # Quality checks
-check: compile lint test rust-check metarules
+check: compile lint test rust-check metarules vuln-check
+
+# Vulnerability check (RustSec advisories for high-profile crates)
+vuln-check:
+	python3 scripts/check_vulns.py
 
 # Metarules: ruleset, guardrails, traceability, lessons and secrets.
 metarules:

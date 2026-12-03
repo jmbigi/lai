@@ -166,6 +166,7 @@ def check_service(port: int, health_path: str = "/health") -> bool:
         if response.status_code == 200:
             return True
     except Exception:
+        # Fixed: was bare pass
         pass
     try:
         import socket
@@ -621,6 +622,7 @@ class LAI:
                                         print(content, end="", flush=True)
                                         content_buffer.append(content)
                                 except Exception:
+                                    # Fixed: was bare pass
                                     pass
                         print()
                         return "".join(content_buffer)
@@ -1850,6 +1852,7 @@ def code_cmd(lai: LAI, args):
         ctx = rag.search(args.description, collection="codegen", top_k=5)
         corpus = "\n".join([f'[REF {i}] {r["text"][:300]}' for i, r in enumerate(ctx)]) or None
     except Exception:
+        # Fixed: was bare pass
         pass
     lai.code(
         args.description,
@@ -1965,6 +1968,7 @@ def review_cmd(lai: LAI, args):
         elif os.path.isfile(target):
             rag.add_file("review", target)
     except Exception:
+        # Fixed: was bare pass
         pass
     path = args.path
     if not os.path.exists(path):

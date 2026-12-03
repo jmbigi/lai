@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Fase 4: Entrenamiento LoRA/QLoRA y cuantización en CPU (experimental)** — Pipeline completo `lai specialist train/quantize/validate/list` con:
+  - `training.rs` (feature `ml`): `LoRAConfig` (rank, alpha, dropout, target_modules, lr, epochs, qlora, gradient_accumulation), `TrainingConfig`, `LoRATrainer` (stub candle-rs CPU).
+  - `quantization.rs` (feature `ml`): `QuantMethod::AWQ|GPTQ`, `QuantizationConfig` (bits, group_size, calibración), `Quantizer` vía `llama-quantize` subprocess.
+  - `specialist.rs`: `SpecialistRegistry::train_specialist()` (integra `LoRATrainer`), `quantize_specialist()` (integra `Quantizer`), `validate_specialist_real()` (benchmark con `MeasurementEngine` stub), registro de perfiles con métricas reales.
+  - CLI: `lai specialist train --base --data --output --rank --alpha --epochs --qlora --class`, `quantize --model --method --bits --group-size --calib --output`, `validate --adapter --base --class --n`, `list --class`.
+  - Tests: 19 tests en `specialist::tests` (config, serialización, registro, validación). (Regla 10: `DOCS/CAMBIOS_2026-12-03_FASE4.md`)
+
 - **Routing local y planificación jerárquica** — `lai_rust/src/routing.rs` (registro de modelos, política local-only, selección por capacidad, coste/energía `None` si falta dato, escalado explícito) y `lai_rust/src/hierarchy.rs` (árbol determinista raíz→fases→pasos, estados `Required`/`DepthLimit`/`RoutingUnavailable`, `PLAN_TREE.json`, resumen de coste). `lai plan generate/show/execute` implementados; `execute_plan_steps` actualiza estado y guarda `PLAN.json`. (Regla 10: `DOCS/CAMBIOS_2026-12-03_SLM_JERARQUICO.md`)
 - **Gobernanza de metaproyectos** — Adopción operativa de thinker, better-ai y better-project: ruleset P0/P1/P2 adaptado, checklist pre-entrega, guardarraíles V2 de OpenCode, agentes de solo lectura, requisitos `REQ-XXX`, lecciones YAML, ADR y verificador `scripts/check_metarules.py` en `make check` y pre-commit. (Regla 10: `DOCS/CAMBIOS_2026-12-03_METARREGLAS.md`)
 - **TUI: Plan/Act mode** — Toggle between planning and execution with `Tab`. Plan panel shows steps with status (Pending/InProgress/Completed/Failed), auto-advance option. (Regla 10: DOCS/CAMBIOS_2026-11-30_TUI_PLAN_ACT.md)

@@ -11,6 +11,7 @@ use lai::memory_store::{CheckpointCommands, MemoryCommands};
 #[cfg(feature = "otel")]
 use lai::otel;
 use lai::planner::PlanCommands;
+use lai::specialist::{SpecialistCommands, cmd_specialist};
 use lai::telemetry;
 use lai::tui::TuiApp;
 
@@ -170,6 +171,11 @@ enum Commands {
         port: Option<u16>,
         #[arg(long, help = "Use stdio transport (for Claude Code)")]
         stdio: bool,
+    },
+    /// Specialist management (LoRA/QLoRA training, quantization, validation)
+    Specialist {
+        #[command(subcommand)]
+        command: SpecialistCommands,
     },
     /// Estimate SWE-bench capability from an evaluated report.json (Regla 12)
     SweEstimate {
@@ -352,6 +358,9 @@ async fn main() -> anyhow::Result<()> {
                 println!("  Modo rápido: {}", if quick { "sí" } else { "no" });
                 println!("Run with: cargo test --test swe_bench -- --nocapture");
             }
+        }
+        Some(Commands::Specialist { command }) => {
+            cmd_specialist(command).await;
         }
         None => {
             println!("lai - Local AI Code Assistant v{}", VERSION);

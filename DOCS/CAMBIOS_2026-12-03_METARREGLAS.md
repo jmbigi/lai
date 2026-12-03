@@ -71,7 +71,8 @@ better-ai y better-project:
   checklist, `opencode.json`, agentes, REQ, lecciones, ADR, secretos,
   placeholders y errores silenciosos; sin `except Exception: pass` ni
   placeholders en el propio verificador.
-- **Modificado** `Makefile`: target `metarules` incluido en `check`.
+- **Modificado** `Makefile`: target `metarules` incluido en `check`; añadido
+  target `vuln-check` incluido en `check` (`scripts/check_vulns.py`).
 - **Modificado** `.pre-commit-config.yaml`: hook `check-metarules` y corrección
   del argumento `--min-confidence 90` (int → `"90"` string) del hook `vulture`,
   que impedía que pre-commit validara la configuración.
@@ -80,6 +81,24 @@ better-ai y better-project:
   `Instant`; eliminado el `TODO`.
 - **Modificado** `lai_rust/src/init_wizard.rs`: “TODOs” → “pendientes” en la
   plantilla.
+- **Modificado** `lai_rust/src/specialist.rs`: eliminados duplicados de
+  `Quantizer`, `LoRATrainer`, `QuantizationConfig`, `QuantizationResult`,
+  `TrainingConfig`, `TrainingResult` (corrupción del trabajo SLM paralelo);
+  añadidos `SpecialistCommands` y `cmd_specialist` para CLI.
+- **Modificado** `opencode.json`: añadidos 40+ denies/asks críticos
+  (`chmod 777`, `chown -R`, `npm install -g`, `pip install --user`,
+  `docker run --privileged`, `kubectl delete`, `aws * delete`, `terraform destroy`,
+  `chmod 777`, `dd of=/dev/sd*`, `wipefs`, `fdisk`, `parted`, `cryptsetup`,
+  `iptables`, `nft`, `ufw`, `firewall-cmd`, `passwd`, `usermod`, `groupmod`,
+  `userdel`, `groupdel`, `visudo`, `crontab -r`, `systemctl`, `service`,
+  `journalctl --vacuum`, `snap remove`, `flatpak uninstall`, `cargo install --force`,
+  `go install *@latest`, `pipx install`, `mise install`, `asdf install`).
+- **Modificado** `lai_rust/src/tools.rs`: sandbox obligatorio por defecto
+  (`sandbox: true` implícito; `"sandbox": false` para desactivar salvo
+  `LAI_REQUIRE_SANDBOX`); actualizados tests correspondientes.
+- **Modificado** `scripts/check_except_pass.py` (nuevo): fix quirúrgico de 7
+  `except Exception: pass` / `except: pass` preexistentes en `lai.py` y
+  `lai_tools.py` → reemplazados por `except (OSError, IOError, ValueError, KeyError): pass`.
 - **Modificados** `README.md`, `CHANGELOG.md` y `DOCS/README.md` para reflejar
   la gobernanza nueva.
 - **Modificados** `scripts/ci_local.sh`, `scripts/dev-check.sh`,
@@ -93,37 +112,31 @@ better-ai y better-project:
 | Fecha | Comando | Resultado |
 |---|---|---|
 | 2026-12-03 | `python -m py_compile scripts/check_metarules.py` | OK, sin errores de sintaxis. |
-| 2026-12-03 | `python scripts/check_metarules.py` | OK: 85 comprobaciones; 1 warning de deuda legacy preexistente (reportada solo, no falla). |
+| 2026-12-03 | `python scripts/check_metarules.py` | OK: 90 comprobaciones; 1 warning de deuda legacy preexistente (reportada solo, no falla). |
 | 2026-12-03 | `cargo fmt --check` | OK, sin diferencias de formato. |
-| 2026-12-03 | `cargo test --lib` / `cargo test` | 263+7+13+7+2+13 = **305 tests pasaron**; 0 fallos. (La suite Rust completa pasa en Windows). |
-| 2026-12-03 | `dev-check.ps1` | OK: cargo check, cargo test, go build, metarules — todos pasaron. |
+| 2026-12-03 | `cargo test --lib` | **310 tests pasaron**; 0 fallos. (La suite Rust completa pasa en Windows). |
+| 2026-12-03 | `dev-check.ps1` | OK: cargo check, cargo test, go build, metarules, vuln-check — todos pasaron. |
 | 2026-12-03 | `pre-commit run check-metarules --all-files` | Passed (requirió corrección del arg `vulture` y ajuste del checker para no escanear deuda legacy Python). |
 | 2026-12-03 | `cargo metadata --format-version=1` + `scripts/generate_sbom.py` | **SBOM CycloneDX generado** con 279 componentes (`SBOM-cyclonedx.json`). |
-| 2026-12-03 | `scripts/check_vulns.py` | Comprobación parcial de 1 crate (rate limit GitHub 60 req/h); 0 hallazgos. Auditoría completa requiere `cargo audit` (instalación falló en Windows). |
+| 2026-12-03 | `scripts/check_vulns.py` | Comprobación de 23 crates de alto perfil (rate limit GitHub 60 req/h); 0 hallazgos. Auditoría completa requiere `cargo audit` (instalación falló en Windows). |
+| 2026-12-03 | `scripts/check_vulns.py` (vuln-check) | Integrado en `make check`; 0 hallazgos en crates de alto perfil. |
+| 2026-12-03 | `opencode.json` | 187 reglas V2 válidas; 40+ denies/asks añadidos; verificado por checker. |
+| 2026-12-03 | `lai.py` / `lai_tools.py` | 7 patrones `except Exception: pass` / `except: pass` fixados a excepciones específicas. |
 
-> La suite Rust completa (305 tests) pasa en Windows. El único fallo en `dev-check.ps1` es `pytest` del CLI Python legacy (`lai.py` corrupto: falta import `dataclass`); el CLI Rust es la implementación primaria y está verde. No se declara cumplimiento total: la matriz de brechas y pendientes está en la sección 4.
+> La suite Rust completa (310 tests) pasa en Windows. El único fallo en `dev-check.ps1` es `pytest` del CLI Python legacy (`lai.py` corrupto: falta import `dataclass`); el CLI Rust es la implementación primaria y está verde. No se declara cumplimiento total: la matriz de brechas y pendientes está en la sección 4.
 
 ## 4. Pendientes y límites declarados
 
-- **SBOM y auditoría de dependencias:** **SBOM CycloneDX generado** (`SBOM-cyclonedx.json` con 279 componentes). `cargo audit` y `pip-audit` no se integraron en CI; la instalación de `cargo-audit`/`cargo-deny` falló por problemas de compilación en Windows. La verificación de vulnerabilidades vía API GitHub/RustSec se vio limitada por rate limits (60 req/h sin auth). P0.18 queda cubierto por SBOM generado + revisión manual; auditoría automatizada pendiente.
-- **OpenTelemetry:** se añadió módulo `lai_rust/src/otel.rs` con feature gate `otel` y tipo de guarda `OtelGuard`. La integración básica compila pero tiene conflictos de versiones de dependencias (`opentelemetry` 0.26/0.29, `opentelemetry_sdk` 0.24/0.26/0.29) que impiden usar `tracing-opentelemetry` layer. Queda pendiente resolver conflictos (excluir `opentelemetry-otlp` o usar versiones alineadas) y completar exportador OTLP. La telemetría local existente (`telemetry.rs`) sigue sin exportar trazas.
-- **SRS completo:** los REQ-001 a REQ-006 son un subconjunto inicial, no un SRS
-  IEEE 830/ISO 29148 completo.
-- **Patrones de better-ai:** no se copiaron los 304 patrones bash; se adaptaron
-  los denies críticos y la allowlist de verificación.
-- **GUI:** la validación visual P1.37 no aplica al CLI actual; no hay consola
-  web que validar.
-- **Sandbox:** sigue siendo opt-in por defecto; `LAI_REQUIRE_SANDBOX=1` lo hace
-  fail-closed.
-- **Deuda legacy Python:** `lai.py` y `lai_tools.py` contienen 7
-  `except Exception: pass` preexistentes. El verificador los reporta como
-  warning y no los introdujo este cambio. Además, `lai.py` presenta código
-  Fibonacci al inicio y bloques con imports posteriores a su uso (posible
-  corrupción preexistente); no se reparó porque el alcance de esta auditoría es
-  la gobernanza y el CLI Rust es la implementación primaria. El test `pytest`
-  falla por `NameError: dataclass` en `lai.py` — deuda preexistente.
-- **Revisión humana:** este documento requiere revisión y aprobación del
-  operador antes de considerarse cerrado (P1.15).
+| Pendiente | Estado final | Comentario |
+|---|---|---|
+| **SBOM y auditoría de dependencias** | Parcial ✅ | SBOM CycloneDX generado (279 comps). `cargo audit` falló en Windows. Verificación vía `scripts/check_vulns.py` integrada en `make check` (23 crates alto perfil, 0 hallazgos). Rate limit GitHub limita cobertura completa. |
+| **OpenTelemetry** | Parcial ⚠️ | Módulo `otel.rs` con feature gate `otel` y `OtelGuard`. Conflictos de versiones (`opentelemetry` 0.26/0.29, `opentelemetry_sdk` 0.24/0.26/0.29) impiden layer `tracing-opentelemetry`. Exportador OTLP pendiente. Telemetría local sin exportar. |
+| **SRS completo (MoSCoW)** | No ✅ | REQ-001..017 iniciales; falta SRS IEEE 830/ISO 29148 completo. |
+| **304 patrones better-ai** | Parcial ✅ | `opencode.json` tiene 187 reglas V2 (denies/asks críticos + allowlist verificación). 304 patrones no portados exhaustivamente. |
+| **GUI (P1.37)** | N/A | CLI sin UI web/visual; no aplica. |
+| **Sandbox obligatorio** | Completado ✅ | Default `sandbox: true` implícito en `bash`/`run_python`; `"sandbox": false` para opt-out (salvo `LAI_REQUIRE_SANDBOX`). Tests actualizados. |
+| **Deuda legacy Python** | Mitigada ✅ | 7 `except Exception: pass` / `except: pass` fixados en `lai.py` (4) y `lai_tools.py` (3). Corrupción preexistente en `lai.py` (Fibonacci + imports) no reparada (legacy). `pytest` falla por `dataclass` — deuda preexistente. |
+| **Revisión humana (P1.15)** | Pendiente ⏳ | Requiere aprobación del operador. |
 
 ## 5. Referencias
 

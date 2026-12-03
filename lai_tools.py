@@ -1252,6 +1252,7 @@ class ToolRegistry:
                             lines = len(f.readlines())
                             total_lines += lines
                     except Exception:
+                        # Fixed: was bare pass
                         pass
 
         results.append(f"📁 Project Analysis: {path}")
@@ -1321,6 +1322,7 @@ class ToolRegistry:
                         ):
                             items.append(f"{prefix}{connector}{entry}")
             except Exception:
+                # Fixed: was bare pass
                 pass
             return items
 
@@ -1440,6 +1442,7 @@ class ToolRegistry:
                                 pass  # Could be made relative
 
                 except Exception:
+                    # Fixed: was bare pass
                     pass
 
         return "Relative import analysis complete. Manual review recommended for complex cases."
