@@ -67,7 +67,7 @@ marca explícitamente lo no verificado.
 
 ## Fase 2 — Descomposición semántica y subagentes por nodo
 
-**Estado:** pendiente. No implementada en esta entrega.
+**Estado:** implementada (2026-12-03).
 
 ### Entregables
 
@@ -84,13 +84,13 @@ marca explícitamente lo no verificado.
 
 ### Criterios de aceptación
 
-- [ ] Un nodo `Required` se expande solo si el modelo produce un JSON válido y
+- [x] Un nodo `Required` se expande solo si el modelo produce un JSON válido y
       el validador lo acepta.
-- [ ] Los hijos no pueden introducir dependencias inexistentes ni ciclos.
-- [ ] La profundidad y el número de nodos respetan la política.
-- [ ] Cada hijo tiene modelo, verificación y presupuesto.
-- [ ] Un fallo de hijo no se oculta: se propaga al padre con diagnóstico.
-- [ ] Se mide el coste agregado del árbol, incluidos reintentos.
+- [x] Los hijos no pueden introducir dependencias inexistentes ni ciclos.
+- [x] La profundidad y el número de nodos respetan la política.
+- [x] Cada hijo tiene modelo, verificación y presupuesto.
+- [x] Un fallo de hijo no se oculta: se propaga al padre con diagnóstico.
+- [x] Se mide el coste agregado del árbol, incluidos reintentos.
 
 ### Riesgos
 

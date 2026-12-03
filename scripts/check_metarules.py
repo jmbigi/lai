@@ -576,6 +576,10 @@ def check_requirements() -> None:
     for path in files:
         if path.suffix.lower() not in {".md", ".py", ".rs", ".json", ".yaml", ".yml", ".toml"}:
             continue
+        # No revisar archivos de requisitos (.docs/requirements/REQ-*.md) contra deprecated:
+        # ellos mismos contienen su propio id: REQ-XXX en el frontmatter
+        if req_dir in path.parents:
+            continue
         try:
             text = read_text(path)
         except OSError:
