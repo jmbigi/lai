@@ -2,6 +2,7 @@
 
 use crate::context::{format_context_for_llm, ContextAnalyzer};
 use crate::llm::{LlmClient, Message};
+use crate::measurement::{CalibrationConfig, MeasurementConfig, MeasurementEngine};
 use crate::services::Services;
 use crate::tools::{AgentEvent, ToolRegistry};
 use crate::tui::persist_session;
@@ -5442,5 +5443,113 @@ mod auto_harness_tests {
         let args = normalize_tool_arguments("bash", args);
         assert_eq!(args.get("command").unwrap(), "ls -la");
         assert!(!args.contains_key("cmd"));
+    }
+}
+
+/// Mide tiempo, tokens y energía de un modelo para una clase de tarea.
+/// REQ-012
+pub async fn cmd_measure(
+    model: String,
+    task_class: crate::routing::TaskClass,
+    n_runs: u32,
+    output: Option<String>,
+    config: Option<MeasurementConfig>,
+) {
+    use crate::routing::ModelRegistry;
+
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let results_path = cwd.join("measurements");
+
+    let registry = ModelRegistry::from_env_or_single("http://localhost:8080/v1", "qwen3-8b")
+        .unwrap_or_else(|_| ModelRegistry::new(vec![]).unwrap());
+
+    let config = config.unwrap_or_default();
+
+    let engine = MeasurementEngine::new(
+        registry,
+        results_path,
+    ).with_config(config);
+
+    match engine.measure(&model, task_class, n_runs).await {
+        Ok(result) => {
+            println!("Medición completada para {} {:?}:", model, task_class);
+            println!("  Prompt tokens (promedio): {}", result.prompt_tokens_avg);
+            println!("  Completion tokens (promedio): {}", result.completion_tokens_avg);
+            println!("  Latencia (promedio): {} ms", result.latency_ms_avg);
+            println!("  Tasa de éxito: {:.1}%", result.success_rate * 100.0);
+            if let Some(energy) = result.energy_wh_estimate {
+                println!("  Energía estimada: {:.4} Wh", energy);
+            }
+            println!("  Muestras: {}", result.sample_size);
+
+            if let Some(output_path) = output {
+                let json = serde_json::to_string_pretty(&result).unwrap();
+                std::fs::write(&output_path, json).unwrap();
+                println!("Resultado guardado en: {}", output_path);
+            }
+        }
+        Err(e) => eprintln!("Medición fallida: {}", e),
+    }
+}
+
+/// Calibra parámetros de un modelo (split_utilization, max_parameters_b).
+/// REQ-012
+pub async fn cmd_calibrate(
+    model: String,
+    task_class: crate::routing::TaskClass,
+    n_runs: u32,
+    config: Option<CalibrationConfig>,
+) {
+    use crate::routing::ModelRegistry;
+
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let results_path = cwd.join("measurements");
+
+    let registry = ModelRegistry::from_env_or_single("http://localhost:8080/v1", "qwen3-8b")
+        .unwrap_or_else(|_| ModelRegistry::new(vec![]).unwrap());
+
+    let config = config.unwrap_or_default();
+
+    let engine = MeasurementEngine::new(
+        registry,
+        PathBuf::from("."),
+    ).with_calibration_config(config);
+
+    match engine.calibrate_split_utilization(&model, task_class).await {
+        Ok(result) => {
+            println!("Calibración completada para {} {:?}:", model, task_class);
+            println!("  Split utilization óptima: {:.2}", result.split_utilization);
+            println!("  Throughput: {:.1} tok/s", result.throughput_tok_s);
+            if let Some(params) = result.max_parameters_b {
+                println!("  Max parámetros (B): {}", params);
+            }
+            if let Some(energy) = result.energy_wh_per_1k_tokens {
+                println!("  Energía: {:.4} Wh/1k tokens", energy);
+            }
+            println!("  Medido: {}", if result.measured { "Sí" } else { "No (estimado)" });
+        }
+        Err(e) => eprintln!("Calibración fallida: {}", e),
+    }
+}
+
+/// Genera DOCS/MODELOS_LOCALES.md desde registry.
+/// REQ-012, Regla 13
+pub async fn cmd_modelos_locales() {
+    use crate::routing::ModelRegistry;
+
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let results_path = cwd.join("measurements");
+
+    let registry = ModelRegistry::from_env_or_single("http://localhost:8080/v1", "qwen3-8b")
+        .unwrap_or_else(|_| ModelRegistry::new(vec![]).unwrap());
+
+    let engine = MeasurementEngine::new(
+        registry,
+        results_path,
+    );
+
+    match engine.generate_modelos_locales_md() {
+        Ok(_) => println!("DOCS/MODELOS_LOCALES.md generado correctamente."),
+        Err(e) => eprintln!("Error generando MODELOS_LOCALES.md: {}", e),
     }
 }

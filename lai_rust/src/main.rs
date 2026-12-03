@@ -7,8 +7,12 @@ use lai::benchmark::BenchCommands;
 use lai::commands;
 use lai::init_wizard::{cmd_doctor, cmd_init};
 use lai::mcp_server::cmd_mcp;
+use lai::measurement::{CalibrationConfig, MeasurementConfig};
 use lai::memory_store::{CheckpointCommands, MemoryCommands};
+#[cfg(feature = "otel")]
+use lai::otel;
 use lai::planner::PlanCommands;
+use lai::routing::TaskClass;
 use lai::specialist::{SpecialistCommands, cmd_specialist};
 use lai::telemetry;
 use lai::tui::TuiApp;
@@ -175,6 +179,36 @@ enum Commands {
         #[command(subcommand)]
         command: SpecialistCommands,
     },
+    /// Measure model performance (time, tokens, energy) for a task class
+    Measure {
+        #[arg(help = "Model to measure")]
+        model: String,
+        #[arg(help = "Task class to measure (CodeEdit, Verification, etc.)")]
+        class: String,
+        #[arg(long, default_value = "30", help = "Number of measurement runs")]
+        n_runs: u32,
+        #[arg(long, help = "Output JSON file path")]
+        output: Option<String>,
+        #[arg(long, default_value = "30", help = "Number of measurement runs")]
+        n_runs_config: u32,
+        #[arg(long, default_value = "300", help = "Timeout per run (seconds)")]
+        timeout_secs: u64,
+        #[arg(long, default_value = "3", help = "Warmup runs")]
+        warmup_runs: u32,
+    },
+    /// Calibrate model parameters (split_utilization, max_parameters_b)
+    Calibrate {
+        #[arg(help = "Model to calibrate")]
+        model: String,
+        #[arg(help = "Task class to calibrate for")]
+        class: String,
+        #[arg(long, default_value = "5", help = "Number of calibration runs")]
+        n_runs: u32,
+        #[arg(long, default_value = "0.5", help = "Target utilization fraction")]
+        target_utilization: f32,
+    },
+    /// Generate DOCS/MODELOS_LOCALES.md from registry (Regla 13)
+    ModelosLocales,
     /// Estimate SWE-bench capability from an evaluated report.json (Regla 12)
     SweEstimate {
         #[arg(help = "Path to swebench/data/evaluation/<run>/report.json")]
@@ -202,6 +236,23 @@ enum Commands {
         #[arg(long, help = "Compare with previous benchmark result file")]
         compare: Option<String>,
     },
+}
+
+/// Parsea un string a TaskClass.
+fn parse_task_class(s: &str) -> lai::routing::TaskClass {
+    match s.to_lowercase().as_str() {
+        "codeedit" | "code_edit" => lai::routing::TaskClass::CodeEdit,
+        "verification" => lai::routing::TaskClass::Verification,
+        "planning" => lai::routing::TaskClass::Planning,
+        "decomposition" => lai::routing::TaskClass::Decomposition,
+        "codereview" | "code_review" => lai::routing::TaskClass::CodeReview,
+        "summarization" => lai::routing::TaskClass::Summarization,
+        "extraction" => lai::routing::TaskClass::Extraction,
+        "classification" => lai::routing::TaskClass::Classification,
+        "toolcalling" | "tool_calling" => lai::routing::TaskClass::ToolCalling,
+        "general" => lai::routing::TaskClass::General,
+        _ => lai::routing::TaskClass::CodeEdit, // default
+    }
 }
 
 #[tokio::main]
@@ -358,6 +409,26 @@ async fn main() -> anyhow::Result<()> {
         }
         Some(Commands::Specialist { command }) => {
             cmd_specialist(command).await;
+        }
+        Some(Commands::Measure { model, class, n_runs, output, n_runs_config, timeout_secs, warmup_runs }) => {
+            let task_class = parse_task_class(&class);
+            let config = lai::measurement::MeasurementConfig {
+                n_runs: n_runs_config,
+                timeout_secs,
+                warmup_runs,
+            };
+            commands::cmd_measure(model, task_class, n_runs, output, Some(config)).await;
+        }
+        Some(Commands::Calibrate { model, class, n_runs, target_utilization }) => {
+            let task_class = parse_task_class(&class);
+            let config = lai::measurement::CalibrationConfig {
+                n_runs,
+                target_utilization,
+            };
+            commands::cmd_calibrate(model, task_class, n_runs, Some(config)).await;
+        }
+        Some(Commands::ModelosLocales) => {
+            commands::cmd_modelos_locales().await;
         }
         None => {
             println!("lai - Local AI Code Assistant v{}", VERSION);
