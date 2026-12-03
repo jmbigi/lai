@@ -41,7 +41,9 @@ class TempDataMixin(unittest.TestCase):
         path = self.preds / f"{summarize.slug(model)}.meta.json"
         path.write_text(json.dumps(rows), encoding="utf-8")
 
-    def write_report(self, run_id: str, model: str, instances: list, summary: dict | None = None) -> None:
+    def write_report(
+        self, run_id: str, model: str, instances: list, summary: dict | None = None
+    ) -> None:
         run_dir = self.eval / run_id
         run_dir.mkdir()
         payload = {
@@ -111,7 +113,9 @@ class LoadJsonTests(TempDataMixin):
 
 class LoadMetaTests(TempDataMixin):
     def test_direct_slug_lookup(self):
-        self.write_meta("qwen2.5-coder:7b", {"i-1": {"status": "patched", "model": "qwen2.5-coder:7b"}})
+        self.write_meta(
+            "qwen2.5-coder:7b", {"i-1": {"status": "patched", "model": "qwen2.5-coder:7b"}}
+        )
         meta = summarize.load_meta("qwen2.5-coder:7b")
         self.assertIn("i-1", meta)
 
@@ -122,7 +126,9 @@ class LoadMetaTests(TempDataMixin):
     def test_falls_back_to_scanning_meta_files(self):
         # Archivo con un nombre que no deriva del slug actual.
         path = self.preds / "legacy-name.meta.json"
-        path.write_text(json.dumps({"i-9": {"status": "patched", "model": "modelo:x"}}), encoding="utf-8")
+        path.write_text(
+            json.dumps({"i-9": {"status": "patched", "model": "modelo:x"}}), encoding="utf-8"
+        )
         meta = summarize.load_meta("modelo:x")
         self.assertIn("i-9", meta)
 
@@ -148,17 +154,47 @@ class EndToEndTests(TempDataMixin):
         self.write_meta(
             "m",
             {
-                "i-1": {"status": "patched", "duration_s": 100.0, "patch_bytes": 500, "model": "m", "context_length": 32768},
-                "i-2": {"status": "no_patch", "duration_s": 20.0, "patch_bytes": 0, "model": "m", "context_length": 32768},
-                "i-3": {"status": "infra_error", "duration_s": 1.0, "patch_bytes": 0, "model": "m", "error": "x"},
+                "i-1": {
+                    "status": "patched",
+                    "duration_s": 100.0,
+                    "patch_bytes": 500,
+                    "model": "m",
+                    "context_length": 32768,
+                },
+                "i-2": {
+                    "status": "no_patch",
+                    "duration_s": 20.0,
+                    "patch_bytes": 0,
+                    "model": "m",
+                    "context_length": 32768,
+                },
+                "i-3": {
+                    "status": "infra_error",
+                    "duration_s": 1.0,
+                    "patch_bytes": 0,
+                    "model": "m",
+                    "error": "x",
+                },
             },
         )
         self.write_report(
             "run1",
             "m",
             [
-                {"instance_id": "i-1", "resolved": True, "scored": True, "resolution": "RESOLVED_FULL", "patch_bytes": 500},
-                {"instance_id": "i-2", "resolved": False, "scored": True, "resolution": "RESOLVED_NO", "patch_bytes": 0},
+                {
+                    "instance_id": "i-1",
+                    "resolved": True,
+                    "scored": True,
+                    "resolution": "RESOLVED_FULL",
+                    "patch_bytes": 500,
+                },
+                {
+                    "instance_id": "i-2",
+                    "resolved": False,
+                    "scored": True,
+                    "resolution": "RESOLVED_NO",
+                    "patch_bytes": 0,
+                },
                 {"instance_id": "i-3", "resolved": False, "scored": False, "status": "empty_patch"},
             ],
         )
@@ -172,7 +208,9 @@ class EndToEndTests(TempDataMixin):
         self.assertIn("errores de infraestructura: 1", out)
 
     def test_missing_evaluation_still_prints_table(self):
-        self.write_meta("m", {"i-1": {"status": "patched", "duration_s": 5.0, "patch_bytes": 10, "model": "m"}})
+        self.write_meta(
+            "m", {"i-1": {"status": "patched", "duration_s": 5.0, "patch_bytes": 10, "model": "m"}}
+        )
         code, out = self.call_main(["--model", "m"])
         self.assertEqual(code, 0)
         self.assertIn("falta evaluate.py", out)
@@ -211,7 +249,9 @@ class MainArgvTests(TempDataMixin):
         return code, buf.getvalue()
 
     def test_md_flag_prints_only_table(self):
-        self.write_meta("m", {"i-1": {"status": "patched", "duration_s": 1.0, "patch_bytes": 1, "model": "m"}})
+        self.write_meta(
+            "m", {"i-1": {"status": "patched", "duration_s": 1.0, "patch_bytes": 1, "model": "m"}}
+        )
         code, out = self.call_main(["--model", "m", "--md"])
         self.assertEqual(code, 0)
         self.assertTrue(out.lstrip().startswith("| Instancia"))

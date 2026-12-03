@@ -173,13 +173,13 @@ class Cell:
             print(
                 f"    Latency  : avg={statistics.mean(all_lat):.1f}ms "
                 f"p50={statistics.median(all_lat):.1f}ms "
-                f"p99={sorted(all_lat)[int(len(all_lat)*0.99)]:.1f}ms "
+                f"p99={sorted(all_lat)[int(len(all_lat) * 0.99)]:.1f}ms "
                 f"max={max(all_lat):.1f}ms"
             )
         if all_ttft:
             print(
                 f"    TTFT     : avg={statistics.mean(all_ttft):.1f}ms "
-                f"p99={sorted(all_ttft)[int(len(all_ttft)*0.99)]:.1f}ms"
+                f"p99={sorted(all_ttft)[int(len(all_ttft) * 0.99)]:.1f}ms"
             )
 
     def summary_dict(self) -> dict:
@@ -689,7 +689,7 @@ def run_security(
                         return cell
         cell.add_trial(trial)
         wall_s = time.perf_counter() - start_wall
-        print(f"  Wall time : {wall_s:.1f}s  ({total/wall_s:.1f} req/s)")
+        print(f"  Wall time : {wall_s:.1f}s  ({total / wall_s:.1f} req/s)")
     cell.report()
     return cell
 
@@ -835,7 +835,7 @@ def warmup(http: HttpClient, count: int = 3) -> None:
     for i in range(count):
         r = http.post_chat(SHORT_PROMPTS_ES[0], stream=False)
         status = "OK" if r.success else f"FAIL ({r.error})"
-        print(f"  [{i+1}/{count}] {status} ({r.latency_ms:.1f}ms)")
+        print(f"  [{i + 1}/{count}] {status} ({r.latency_ms:.1f}ms)")
 
 
 # ---------------------------------------------------------------------------
@@ -857,13 +857,13 @@ def global_report(cells: List[Cell]) -> dict:
         print(
             f"Latency  : avg={statistics.mean(all_lat):.1f}ms "
             f"p50={statistics.median(all_lat):.1f}ms "
-            f"p99={sorted(all_lat)[int(len(all_lat)*0.99)]:.1f}ms "
+            f"p99={sorted(all_lat)[int(len(all_lat) * 0.99)]:.1f}ms "
             f"max={max(all_lat):.1f}ms"
         )
     if all_ttft:
         print(
             f"TTFT     : avg={statistics.mean(all_ttft):.1f}ms "
-            f"p99={sorted(all_ttft)[int(len(all_ttft)*0.99)]:.1f}ms"
+            f"p99={sorted(all_ttft)[int(len(all_ttft) * 0.99)]:.1f}ms"
         )
     print("=" * 60)
     return {

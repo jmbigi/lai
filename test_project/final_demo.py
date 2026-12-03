@@ -1,5 +1,4 @@
 class Calculadora:
-
     def sumar(self, a, b):
         return a + b
 
@@ -11,10 +10,11 @@ class Calculadora:
 
     def dividir(self, a, b):
         if b == 0:
-            raise ValueError('Cannot divide by zero')
+            raise ValueError("Cannot divide by zero")
         return a / b
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     calc = Calculadora()
     print(calc.sumar(5, 3))
     print(calc.restar(5, 3))

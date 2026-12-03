@@ -17,7 +17,9 @@ sys.path.insert(0, str(HERE.parent))
 import registry  # noqa: E402
 
 
-def make_report(model="qwen3-8b", resolved=2, attempted=10, scored=8, network="none", timeout_s=1800):
+def make_report(
+    model="qwen3-8b", resolved=2, attempted=10, scored=8, network="none", timeout_s=1800
+):
     rows = []
     for index in range(attempted):
         repo = ("django", "sympy", "astropy")[index % 3]
@@ -178,7 +180,10 @@ class TestRendering:
 class TestCli:
     def test_register_then_table(self, temp_registry, tmp_path, capsys):
         report = write_report(tmp_path, "a", make_report())
-        assert registry.main(["--register", "run-a", "--report", str(report), "--context", "16384"]) == 0
+        assert (
+            registry.main(["--register", "run-a", "--report", str(report), "--context", "16384"])
+            == 0
+        )
         capsys.readouterr()
         assert registry.main(["--table"]) == 0
         out = capsys.readouterr().out
@@ -215,7 +220,9 @@ class TestEmptyReasons:
     def test_returns_none_without_classified_reasons(self, temp_registry):
         preds = temp_registry / "predictions"
         preds.mkdir(parents=True, exist_ok=True)
-        (preds / "m.meta.json").write_text(json.dumps({"a": {"status": "patched"}}), encoding="utf-8")
+        (preds / "m.meta.json").write_text(
+            json.dumps({"a": {"status": "patched"}}), encoding="utf-8"
+        )
         assert registry.aggregate_empty_reasons("m") is None
 
     def test_returns_none_for_missing_model(self, temp_registry):

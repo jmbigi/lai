@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -26,6 +25,7 @@ FIXTURES = ROOT / "fixtures"
 RESULTS = ROOT / "results.jsonl"
 import os
 import tempfile
+
 RUNS = Path(
     os.environ.get("LAI_BENCH_RUNS")
     or (Path(tempfile.gettempdir()) / "lai_harness_compare" / "runs")
@@ -99,7 +99,9 @@ def relativize(path: str, rundir: Path) -> str:
     return path.replace("\\", "/")
 
 
-def replay_lai(log_text: str, rundir: Path, seed: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+def replay_lai(
+    log_text: str, rundir: Path, seed: dict[str, str]
+) -> tuple[dict[str, str], list[str]]:
     """Devuelve (archivos escritos, avisos)."""
     files: dict[str, str] = dict(seed)
     warnings: list[str] = []
@@ -134,7 +136,9 @@ def replay_lai(log_text: str, rundir: Path, seed: dict[str, str]) -> tuple[dict[
     return files, warnings
 
 
-def replay_opencode(log_text: str, rundir: Path, seed: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+def replay_opencode(
+    log_text: str, rundir: Path, seed: dict[str, str]
+) -> tuple[dict[str, str], list[str]]:
     files: dict[str, str] = dict(seed)
     warnings: list[str] = []
     for line in log_text.splitlines():
@@ -166,13 +170,9 @@ def replay_opencode(log_text: str, rundir: Path, seed: dict[str, str]) -> tuple[
 
 
 def main() -> int:
-    rows = [
-        json.loads(l)
-        for l in RESULTS.read_text(encoding="utf-8").splitlines()
-        if l.strip()
-    ]
+    rows = [json.loads(l) for l in RESULTS.read_text(encoding="utf-8").splitlines() if l.strip()]
     ok = suspicious = 0
-    print(f"{'run':42} {'replay':10} {'en disco':10} resultado")
+    print(f'{"run":42} {"replay":10} {"en disco":10} resultado')
     print("-" * 88)
     for r in rows:
         run_id = r["run_id"]
@@ -181,11 +181,11 @@ def main() -> int:
         if not log.is_absolute():
             log = ROOT / log
         if not rundir.exists():
-            print(f"{run_id:42} {'-':10} {'-':10} DIRECTORIO AUSENTE")
+            print(f'{run_id:42} {"-":10} {"-":10} DIRECTORIO AUSENTE')
             suspicious += 1
             continue
         if not log.exists():
-            print(f"{run_id:42} {'-':10} {'-':10} LOG AUSENTE")
+            print(f'{run_id:42} {"-":10} {"-":10} LOG AUSENTE')
             suspicious += 1
             continue
 
@@ -227,9 +227,9 @@ def main() -> int:
             ok += 1
         print(f"{run_id:42} {len(changed):<10} {len(mismatches):<10} {status}")
         for m in mismatches:
-            print(f"{'':42}   ↳ {m}")
+            print(f'{"":42}   ↳ {m}')
         for w in warns[:3]:
-            print(f"{'':42}   ! {w}")
+            print(f'{"":42}   ! {w}')
 
     print("-" * 88)
     print(f"verificadas: {ok}/{len(rows)}   sospechosas: {suspicious}/{len(rows)}")

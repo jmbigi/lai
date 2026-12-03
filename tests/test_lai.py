@@ -53,9 +53,7 @@ def _check_tool_calling_support(base_url: str = "http://localhost:8080/v1") -> b
 
         payload = {
             "model": "qwen3-8b",
-            "messages": [
-                {"role": "user", "content": "Lista los archivos del directorio actual."}
-            ],
+            "messages": [{"role": "user", "content": "Lista los archivos del directorio actual."}],
             "tools": [
                 {
                     "type": "function",
@@ -79,7 +77,7 @@ def _check_tool_calling_support(base_url: str = "http://localhost:8080/v1") -> b
             "chat_template_kwargs": {"enable_thinking": False},
         }
         request = urllib.request.Request(
-            f"{base_url.rstrip('/')}/chat/completions",
+            f'{base_url.rstrip("/")}/chat/completions',
             data=json.dumps(payload).encode(),
             headers={"Content-Type": "application/json", "Authorization": "Bearer open"},
             method="POST",
@@ -215,16 +213,14 @@ class TestToolRegistry:
             os.chdir(tmpdir)
             try:
                 with open("mod.py", "w") as f:
-                    f.write(
-                        """
+                    f.write("""
 class MyClass:
     def method(self):
         pass
 
 def my_function():
     return 42
-"""
-                    )
+""")
                 result = reg.repo_map()
                 assert "MyClass" in result
                 assert "method" in result

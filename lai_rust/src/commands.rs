@@ -1,19 +1,15 @@
 //! commands.rs - CLI command implementations with quality cycles
 
 use crate::context::{format_context_for_llm, ContextAnalyzer};
-use crate::context_budget::{budget_chars_from_window, condense, CondenseStats};
-use crate::llm::{LlmClient, Message, ToolChoice, ToolSchema as LlmToolSchema};
+use crate::llm::{LlmClient, Message};
 use crate::services::Services;
-use crate::tools::{AgentEvent, ModelCost, ToolContext, ToolRegistry, ToolResponseType};
+use crate::tools::{AgentEvent, ToolRegistry};
 use crate::tui::persist_session;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::Instant;
-use tokio::sync::mpsc;
 use uuid::Uuid;
 
 /// Helper macro for creating HashMaps with serde_json::Value
@@ -959,66 +955,52 @@ pub struct AutoOptions<'a> {
     pub structured_planning: bool,
 }
 
-/// Execute structured plan: generate SPEC.md + Plan DAG, then execute steps sequentially
-async fn execute_structured_plan(
-    task: &str,
-    model: &str,
-    base_url: &str,
-    allow_remote: bool,
+/// Execute the steps of an already generated plan and persist its final state.
+///
+/// REQ-008: el estado del plan se actualiza en disco; `success` solo es true
+/// cuando todos los pasos se completaron y no se agoto `max_iterations`.
+async fn execute_plan_steps(
+    plan: &mut crate::planner::Plan,
     max_iterations: u32,
     session_id: &str,
     task_id: &str,
+    spec_id: Option<&str>,
     emit: &dyn Fn(crate::tools::AgentEvent),
     verify: bool,
 ) -> Result<crate::change_engine::ExecutionResult, String> {
-    use crate::change_engine::{
-        ChangeEngine, ChangeEngineConfig, ChangeType, ExecutionState, FileChange,
-    };
+    use crate::change_engine::{ChangeEngine, ChangeEngineConfig, ExecutionState};
     use crate::planner::{
-        create_plan_from_task, Plan, PlanStatus, PlanStep, Planner, VerificationLevel,
-        VerificationScope,
+        save_plan_to_path, topological_order, PlanStatus, VerificationLevel, VerificationScope,
     };
     use crate::verification_engine::VerificationEngine;
     use std::path::PathBuf;
 
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let working_dir = cwd.clone();
+    let plan_path = working_dir.join("PLAN.json");
 
-    // Step 1: Create planner and generate SPEC.md + Plan
-    let planner = Planner::new(base_url, model);
-    emit(crate::tools::AgentEvent::IterationStart {
-        iteration: 0,
-        total: max_iterations,
-    });
+    plan.status = PlanStatus::Executing;
+    plan.updated_at = chrono::Utc::now().to_rfc3339();
+    save_plan_to_path(plan, &plan_path)?;
 
-    println!("📋 Generating SPEC.md and Plan DAG for: {}", task);
-
-    let (spec, plan) = create_plan_from_task(task, base_url, model, &working_dir)
-        .await
-        .map_err(|e| format!("Planning failed: {}", e))?;
-
-    println!("✅ SPEC.md generated: {}", spec.id);
-    println!("✅ Plan generated: {} steps", plan.steps.len());
-
-    // Step 2: Initialize ChangeEngine for controlled execution
+    // Step 1: Initialize ChangeEngine for controlled execution
     let change_engine = ChangeEngine::new(working_dir.clone(), ChangeEngineConfig::default())
         .map_err(|e| format!("ChangeEngine init failed: {}", e))?;
 
-    // Step 3: Initialize VerificationEngine
+    // Step 2: Initialize VerificationEngine
     let verification_engine = VerificationEngine::new(&working_dir);
 
-    // Step 4: Execute plan steps in topological order
+    // Step 3: Execute plan steps in topological order
     let mut completed_steps = Vec::new();
     let mut failed_step: Option<String> = None;
-
-    // Get topological order
-    let ordered_steps = planner.topological_order(&plan);
+    let ordered_steps = topological_order(plan);
+    let total_steps = plan.steps.len();
 
     // Create tool registry
     let tools = crate::tools::ToolRegistry::new();
 
-    let mut iteration = 1;
-    for step in ordered_steps {
+    for (index, step) in ordered_steps.into_iter().enumerate() {
+        let iteration = (index + 1) as u32;
         if iteration > max_iterations {
             println!("⚠ Max iterations reached ({})", max_iterations);
             break;
@@ -1035,9 +1017,6 @@ async fn execute_structured_plan(
             iteration,
             total: max_iterations,
         });
-
-        // Update plan step status to InProgress
-        // (Note: plan is immutable after creation, so we track locally)
 
         // Execute step using the appropriate tool
         let tool_ctx = crate::tools::ToolContext::new()
@@ -1093,7 +1072,7 @@ async fn execute_structured_plan(
                 rationale: "Default verification for each plan step".to_string(),
             };
             let verdict = verification_engine
-                .verify(&task_id, Some(spec.id.clone()), scope)
+                .verify(task_id, spec_id.map(str::to_string), scope)
                 .await
                 .map_err(|e| format!("Verification failed: {}", e))?;
             println!("   Verification: {:?}", verdict);
@@ -1109,21 +1088,24 @@ async fn execute_structured_plan(
             println!("   ❌ Step failed, stopping plan execution");
             break;
         }
-
-        iteration += 1;
     }
 
-    // Determine final state
+    let all_completed = failed_step.is_none() && completed_steps.len() == total_steps;
     let final_state = if failed_step.is_some() {
+        plan.status = PlanStatus::Failed;
         ExecutionState::Failed
-    } else if completed_steps.len() == plan.steps.len() {
+    } else if all_completed {
+        plan.status = PlanStatus::Completed;
         ExecutionState::Completed
     } else {
+        plan.status = PlanStatus::Blocked;
         ExecutionState::Aborted
     };
+    plan.updated_at = chrono::Utc::now().to_rfc3339();
+    save_plan_to_path(plan, &plan_path)?;
 
     Ok(crate::change_engine::ExecutionResult {
-        success: failed_step.is_none(),
+        success: all_completed,
         final_state,
         completed_steps,
         failed_step,
@@ -1132,11 +1114,60 @@ async fn execute_structured_plan(
     })
 }
 
-/// Helper function for closure type
-fn emit_event(emit: &dyn Fn(crate::tools::AgentEvent), event: crate::tools::AgentEvent) {
-    emit(event);
+/// Execute structured plan: generate SPEC.md + Plan DAG, then execute steps sequentially
+#[allow(clippy::too_many_arguments)]
+async fn execute_structured_plan(
+    task: &str,
+    model: &str,
+    base_url: &str,
+    allow_remote: bool,
+    max_iterations: u32,
+    session_id: &str,
+    task_id: &str,
+    emit: &dyn Fn(crate::tools::AgentEvent),
+    verify: bool,
+) -> Result<crate::change_engine::ExecutionResult, String> {
+    use crate::planner::create_plan_from_task;
+    use std::path::PathBuf;
+
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let working_dir = cwd.clone();
+
+    emit(crate::tools::AgentEvent::IterationStart {
+        iteration: 0,
+        total: max_iterations,
+    });
+
+    println!("📋 Generating SPEC.md and Plan DAG for: {}", task);
+
+    let (spec, mut plan, _hierarchy) = create_plan_from_task(
+        task,
+        base_url,
+        model,
+        allow_remote,
+        &working_dir,
+        false,
+        max_iterations,
+    )
+    .await
+    .map_err(|e| format!("Planning failed: {}", e))?;
+
+    println!("✅ SPEC.md generated: {}", spec.id);
+    println!("✅ Plan generated: {} steps", plan.steps.len());
+
+    execute_plan_steps(
+        &mut plan,
+        max_iterations,
+        session_id,
+        task_id,
+        Some(&spec.id),
+        emit,
+        verify,
+    )
+    .await
 }
 
+// REQ-002: AutoMode usa tool calling nativo y un bucle determinista verificable.
 pub async fn cmd_auto(opts: AutoOptions<'_>) {
     let AutoOptions {
         task,
@@ -1147,7 +1178,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         allow_remote,
         profile,
         verify,
-        streaming,
+        streaming: _,
         session_id,
         event_tx,
         structured_planning,
@@ -1192,9 +1223,9 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     if structured_planning {
         println!("📋 Structured planning enabled: generating SPEC.md and Plan DAG...");
         match execute_structured_plan(
-            &task,
-            &model,
-            &base_url,
+            task,
+            model,
+            base_url,
             allow_remote,
             max_iterations,
             &session_id,
@@ -1263,7 +1294,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         .collect();
 
     // Detect if this is a bug-fix task (for conditional bug preamble)
-    let is_bug_task = is_bug_task(&task);
+    let is_bug_task = is_bug_task(task);
 
     let system_prompt = match tool_profile {
         crate::tools::ToolProfile::BashOnly => {
@@ -1598,7 +1629,6 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     let mut completion_tokens: u64 = 0;
     let mut cache_read_tokens: u64 = 0;
     let mut cache_creation_tokens: u64 = 0;
-    let mut cache_hits: u64 = 0;
     let mut cost = crate::tools::ModelCost::default();
     let mut escalation_sent = false;
     let escalation_at = (max_iterations / 2).max(1);
@@ -1746,12 +1776,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         // STREAMING MODE: Use chat_with_native_tools_stream for real-time events
         // For now, fall back to non-streaming with event emission
         // Proper SSE parsing will be implemented in a future iteration
-        let mut thinking_buffer = String::new();
-        let mut content_buffer = String::new();
-        let mut tool_calls_received: Vec<crate::llm::ToolCall> = Vec::new();
-        let mut stream_finish_reason: Option<String> = None;
-        let mut stream_usage: serde_json::Value = serde_json::Value::Null;
-        let mut stream_timings: Option<serde_json::Value> = None;
+        let stream_usage: Option<serde_json::Value>;
+        let content_buffer: String;
+        let tool_calls_received: Vec<crate::llm::ToolCall>;
 
         // Use non-streaming with simulated streaming events
         emit(crate::tools::AgentEvent::IterationStart {
@@ -1771,9 +1798,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             Ok(outcome) => {
                 parse_error_retries = 0;
                 let truncated = outcome.truncated();
-                stream_finish_reason = outcome.finish_reason;
-                stream_usage = outcome.usage.clone();
-                stream_timings = outcome.timings.clone();
+                stream_usage = Some(outcome.usage.clone());
                 content_buffer = outcome.message.content;
                 tool_calls_received = outcome.message.tool_calls.unwrap_or_default();
 
@@ -1799,7 +1824,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                     });
                 }
 
-                if let Some(prompt) = stream_usage.get("prompt_tokens").and_then(|v| v.as_u64()) {
+                if let Some(prompt) = outcome.usage.get("prompt_tokens").and_then(|v| v.as_u64()) {
                     prompt_tokens += prompt;
                 }
                 if let Some(done) = outcome
@@ -1877,26 +1902,19 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         }
 
         // Process usage and cost tracking
-        if let Some(prompt) = stream_usage.get("prompt_tokens").and_then(|v| v.as_u64()) {
-            prompt_tokens += prompt;
-        }
-        if let Some(done) = stream_usage
-            .get("completion_tokens")
-            .and_then(|v| v.as_u64())
-        {
-            completion_tokens += done;
-        }
-        if let Some(cached) = stream_usage
-            .get("cache_creation_tokens")
-            .and_then(|v| v.as_u64())
-        {
-            cache_creation_tokens += cached;
-        }
-        if let Some(cached_read) = stream_usage
-            .get("cache_read_tokens")
-            .and_then(|v| v.as_u64())
-        {
-            cache_read_tokens += cached_read;
+        if let Some(usage) = stream_usage.as_ref() {
+            if let Some(prompt) = usage.get("prompt_tokens").and_then(|v| v.as_u64()) {
+                prompt_tokens += prompt;
+            }
+            if let Some(done) = usage.get("completion_tokens").and_then(|v| v.as_u64()) {
+                completion_tokens += done;
+            }
+            if let Some(cached) = usage.get("cache_creation_tokens").and_then(|v| v.as_u64()) {
+                cache_creation_tokens += cached;
+            }
+            if let Some(cached_read) = usage.get("cache_read_tokens").and_then(|v| v.as_u64()) {
+                cache_read_tokens += cached_read;
+            }
         }
 
         let total_cost_usd = if allow_remote {
@@ -2459,7 +2477,7 @@ Do not reply with analysis or questions — act."
     }
 
     // Persist session to memory store
-    if let Err(e) = persist_session(&session_id, &task, &messages, &cost).await {
+    if let Err(e) = persist_session(&session_id, task, &messages, &cost).await {
         eprintln!("Warning: failed to persist session: {}", e);
     }
 }
@@ -2661,9 +2679,6 @@ const MAX_TOOL_OUTPUT_CHARS: usize = 6_000;
 /// The analyzer can return README, module lists and objectives; on small models
 /// this preamble can consume most of the window before the user's task arrives.
 const MAX_PROJECT_CONTEXT_CHARS: usize = 8_000;
-
-/// Maximum context budget for lazy loading (chars) - smaller initial context
-const LAZY_CONTEXT_INITIAL_CHARS: usize = 3_000;
 
 fn truncate_project_context(context: &str) -> String {
     if context.chars().count() <= MAX_PROJECT_CONTEXT_CHARS {
@@ -4448,12 +4463,186 @@ pub async fn cmd_memory(command: crate::memory_store::MemoryCommands) {
     }
 }
 
-pub async fn cmd_plan(command: crate::planner::PlanCommands) {
-    println!("📋 Plan command: {:?}", command);
-    println!(
-        "   El planificador requiere un modelo local para generar el DAG y SPEC.md.\n   \
-         Usa `lai auto` con la tarea: genera el plan, aplica cambios y verifica."
-    );
+// REQ-008: `plan` genera, muestra y ejecuta el DAG y su arbol jerarquico.
+pub async fn cmd_plan(
+    command: crate::planner::PlanCommands,
+    model: &str,
+    base_url: &str,
+    allow_remote: bool,
+) {
+    use crate::hierarchy::Hierarchy;
+    use crate::planner::{create_plan_from_task, load_plan_from_path, PlanCommands};
+
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    match command {
+        PlanCommands::Generate { task } => {
+            match create_plan_from_task(&task, base_url, model, allow_remote, &cwd, false, 50).await
+            {
+                Ok((spec, plan, hierarchy)) => {
+                    println!("\n=== SPEC.md ===");
+                    println!("{}", spec.to_markdown());
+                    println!("\n=== PLAN.json ===");
+                    match serde_json::to_string_pretty(&plan) {
+                        Ok(json) => println!("{}", json),
+                        Err(e) => eprintln!("No se pudo serializar el plan: {e}"),
+                    }
+                    println!("\n=== PLAN_TREE.json ===");
+                    println!("{}", hierarchy.render_tree());
+                    println!("{}", hierarchy.cost_summary().render());
+                }
+                Err(e) => eprintln!("Plan generate: {e}"),
+            }
+        }
+        PlanCommands::Show { id } => {
+            let plan_path = cwd.join("PLAN.json");
+            let plan = match load_plan_from_path(&plan_path) {
+                Ok(plan) => plan,
+                Err(e) => {
+                    eprintln!(
+                        "No se pudo cargar {}: {e}. Genera uno con `lai plan generate \"tarea\"`.",
+                        plan_path.display()
+                    );
+                    return;
+                }
+            };
+            if plan.id != id {
+                eprintln!(
+                    "El plan en disco tiene id '{}', no '{}'. No se muestra otro plan.",
+                    plan.id, id
+                );
+                return;
+            }
+
+            let spec_path = cwd.join("SPEC.md");
+            if spec_path.exists() {
+                match fs::read_to_string(&spec_path) {
+                    Ok(spec) => {
+                        println!("=== SPEC.md ===");
+                        println!("{}", spec);
+                    }
+                    Err(e) => eprintln!("No se pudo leer {}: {e}", spec_path.display()),
+                }
+            } else {
+                println!("SPEC.md no existe; se muestra solo el plan.");
+            }
+
+            println!("\n=== PLAN.json ===");
+            match serde_json::to_string_pretty(&plan) {
+                Ok(json) => println!("{}", json),
+                Err(e) => eprintln!("No se pudo serializar el plan: {e}"),
+            }
+
+            let tree_path = cwd.join("PLAN_TREE.json");
+            match Hierarchy::load(&tree_path) {
+                Ok(tree) if tree.plan_id == plan.id => {
+                    println!("\n=== PLAN_TREE.json ===");
+                    println!("{}", tree.render_tree());
+                    println!("{}", tree.cost_summary().render());
+                }
+                Ok(tree) => eprintln!(
+                    "PLAN_TREE.json pertenece al plan '{}', no a '{}'.",
+                    tree.plan_id, plan.id
+                ),
+                Err(e) => eprintln!(
+                    "No se pudo cargar {}: {e}. El plan existe, pero no su arbol.",
+                    tree_path.display()
+                ),
+            }
+        }
+        PlanCommands::Execute {
+            id,
+            max_iterations,
+            verify,
+            decompose,
+        } => {
+            let plan_path = cwd.join("PLAN.json");
+            let mut plan = match load_plan_from_path(&plan_path) {
+                Ok(plan) => plan,
+                Err(e) => {
+                    eprintln!(
+                        "No se pudo cargar {}: {e}. Genera uno con `lai plan generate \"tarea\"`.",
+                        plan_path.display()
+                    );
+                    return;
+                }
+            };
+            if plan.id != id {
+                eprintln!(
+                    "El plan en disco tiene id '{}', no '{}'. No se ejecuta otro plan.",
+                    plan.id, id
+                );
+                return;
+            }
+
+            if decompose {
+                // Cargar jerarquía y ejecutar con descomposición
+                let tree_path = cwd.join("PLAN_TREE.json");
+                let mut hierarchy = match Hierarchy::load(&tree_path) {
+                    Ok(h) if h.plan_id == plan.id => h,
+                    Ok(_) => {
+                        eprintln!(
+                            "PLAN_TREE.json pertenece a otro plan; regenera con `plan generate`"
+                        );
+                        return;
+                    }
+                    Err(e) => {
+                        eprintln!("No se pudo cargar PLAN_TREE.json: {e}. Genera uno con `lai plan generate`.");
+                        return;
+                    }
+                };
+
+                // Reconstruir registry y routing_policy
+                let registry = crate::routing::ModelRegistry::from_env_or_single(base_url, model)
+                    .unwrap_or_else(|_| crate::routing::ModelRegistry::new(vec![]).unwrap());
+                let routing_policy = crate::routing::RoutingPolicy {
+                    allow_remote,
+                    ..crate::routing::RoutingPolicy::default()
+                };
+
+                let _task_id = plan.id.clone();
+                let _session_id = format!("plan-execute-decompose-{}", Uuid::new_v4());
+                let _emit = |_event: AgentEvent| {};
+                match hierarchy
+                    .execute_tree(&registry, &routing_policy, max_iterations)
+                    .await
+                {
+                    Ok(result) => println!(
+                        "Plan execute (con descomposición): success={} state={:?} completed={}/{}",
+                        result.success,
+                        result.final_state,
+                        result.completed_steps.len(),
+                        plan.steps.len()
+                    ),
+                    Err(e) => eprintln!("Plan execute (con descomposición): {e}"),
+                }
+            } else {
+                // Ejecución clásica sobre el Plan plano
+                let task_id = plan.id.clone();
+                let session_id = format!("plan-execute-{}", Uuid::new_v4());
+                let emit = |_event: AgentEvent| {};
+                match execute_plan_steps(
+                    &mut plan,
+                    max_iterations,
+                    &session_id,
+                    &task_id,
+                    None,
+                    &emit,
+                    verify,
+                )
+                .await
+                {
+                    Ok(result) => println!(
+                        "Plan execute: success={} state={:?} completed={}/{}",
+                        result.success,
+                        result.final_state,
+                        result.completed_steps.len(),
+                        plan.steps.len()
+                    ),
+                    Err(e) => eprintln!("Plan execute: {e}"),
+                }
+            }
+        }
+    }
 }
 
 pub async fn cmd_metrics() {

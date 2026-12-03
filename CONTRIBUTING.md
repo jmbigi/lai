@@ -30,6 +30,16 @@ make gateway-build
 # See scripts/start-llama.sh and scripts/start-gateway.sh
 ```
 
+## Governance (thinker, better-ai, better-project)
+
+This project operationalizes the metarules from thinker, better-ai and better-project
+(Rules 1–3 in `DOCUMENTACION_REGLAS.md`). Before contributing, read:
+
+- `DOCS/REGLAS_METAPROYECTOS.md` — 20 P0 + 38 P1 rules adapted to lai
+- `CHECKLIST_ENTREGA.md` — mandatory pre-delivery checklist
+- `.docs/requirements/` — requirement schema and traceability
+- `scripts/check_metarules.py` — deterministic verifier (runs in `make check` and pre-commit)
+
 ## Quality Standards
 
 All changes must pass:
@@ -38,8 +48,9 @@ All changes must pass:
 - `ruff check .` — linting
 - `pytest tests/ -v` — tests
 - `mypy lai.py tests/` — type checking (non-blocking)
+- `python scripts/check_metarules.py` — governance, guardrails, traceability, secrets
 
-Run all with `make check`.
+Run all with `make check` (includes Rust fmt/clippy/test and metarules).
 
 ## Code Style
 
@@ -62,11 +73,13 @@ test: add test for grep case-insensitive
 
 ## Pull Request Checklist
 
-- [ ] `make check` passes
+- [ ] `make check` passes (includes metarules)
+- [ ] `CHECKLIST_ENTREGA.md` completed (evidence, no secrets, tests, human review)
 - [ ] Tests added/updated for new functionality
-- [ ] Documentation updated (README, AGENTS.md, CHANGELOG.md)
+- [ ] Documentation updated (README, AGENTS.md, CHANGELOG.md, `.docs/requirements/` if applicable)
 - [ ] No hardcoded secrets or credentials
 - [ ] Changes are minimal and focused
+- [ ] `Assisted-by:` / `Generated-by:` declared if AI was used (P1.14)
 
 ## Reporting Bugs
 

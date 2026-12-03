@@ -14,7 +14,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-
 STORAGE_DIR = Path(os.environ.get("LAI_STORAGE_DIR", Path.home() / ".local-ai"))
 SESSIONS_FILE = STORAGE_DIR / "sessions.json"
 HISTORY_FILE = STORAGE_DIR / "history.json"

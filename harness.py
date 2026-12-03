@@ -18,9 +18,8 @@ import uuid
 import re
 import asyncio
 import time
-from typing import Dict, List, Optional, Any, Callable, Union
+from typing import Dict, List, Optional, Any, Callable
 from dataclasses import dataclass, field
-from datetime import datetime
 from enum import Enum
 
 # Configuración
@@ -297,7 +296,7 @@ class ToolRegistry:
             namespace = {"__builtins__": {}}
             result = eval(code, namespace)
             return str(result)
-        except Exception as e:
+        except Exception:
             # Try exec for statements
             try:
                 namespace = {"__builtins__": {}}
@@ -391,7 +390,7 @@ class ContextManager:
 
             def save_code(m):
                 code_blocks.append(m.group(0))
-                return f"__CODE_BLOCK_{len(code_blocks)-1}__"
+                return f"__CODE_BLOCK_{len(code_blocks) - 1}__"
 
             text = re.sub(r"```[\s\S]*?```", save_code, text)
             text = re.sub(r"`[^`]+`", save_code, text)
@@ -801,4 +800,4 @@ if __name__ == "__main__":
     # Demo de tools
     print("\nAvailable tools:")
     for tool in harness.get_available_tools():
-        print(f"  - {tool['function']['name']}: {tool['function']['description']}")
+        print(f'  - {tool["function"]["name"]}: {tool["function"]["description"]}')

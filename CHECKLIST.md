@@ -6,6 +6,9 @@
 > `DOCS/AVANCES_2026-11-28.md`. Las cifras de rendimiento o de herramientas de
 > este archivo pueden estar desactualizadas y **no deben citarse como resultado
 > actual de lai**.
+>
+> **Checklist vigente para entregas:** `CHECKLIST_ENTREGA.md` (11 puntos
+> obligatorios, ruleset P0/P1 de `DOCS/REGLAS_METAPROYECTOS.md`).
 
 
 Use this checklist before tagging a new version.

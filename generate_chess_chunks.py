@@ -59,9 +59,9 @@ def ask_gateway(prompt, max_tokens):
 if __name__ == "__main__":
     all_code = []
     for chunk in CHUNKS:
-        print(f"Generando chunk: {chunk['name']}...")
+        print(f'Generando chunk: {chunk["name"]}...')
         code = ask_gateway(chunk["prompt"], chunk["max_tokens"])
-        all_code.append(f"# === {chunk['name'].upper()} ===\n{code}\n")
+        all_code.append(f'# === {chunk["name"].upper()} ===\n{code}\n')
         time.sleep(2)
 
     with open("/home/kubuntu/curso-ia/modelo-local/chess/chess.py", "w") as f:

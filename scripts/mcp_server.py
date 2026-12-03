@@ -18,7 +18,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 # Añadir el directorio raíz al path para importar lai
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

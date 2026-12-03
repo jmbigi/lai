@@ -146,7 +146,7 @@ class ToolRegistry:
         if tool_name.startswith("fix_"):
             target = args[0] if args else kwargs.get("path", kwargs.get("file", "?"))
             return f"Aplicar {tool_name} a '{target}'"
-        return f"{tool_name}({', '.join(str(a)[:50] for a in args[:3])})"
+        return f'{tool_name}({", ".join(str(a)[:50] for a in args[:3])})'
 
     def _request_approval(self, tool_name: str, description: str) -> bool:
         """Pide al usuario aprobación para ejecutar una herramienta sensible.

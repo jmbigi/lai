@@ -907,7 +907,7 @@ lai status
 
 ## 📝 Notas del Desarrollador
 
-_Añade aquí notas específicas del proyecto, decisiones de arquitectura, TODOs, etc._
+_Añade aquí notas específicas del proyecto, decisiones de arquitectura, pendientes, etc._
 
 ---
 *Este archivo debe versionarse en git. lai lo leerá automáticamente para entender el contexto del proyecto.*

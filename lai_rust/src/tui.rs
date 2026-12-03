@@ -14,18 +14,17 @@ use ratatui::{
     layout::{Alignment, Constraint, Direction, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span, Text},
-    widgets::{Block, Borders, Gauge, List, ListItem, ListState, Paragraph, Tabs, Wrap},
+    widgets::{Block, Borders, List, ListItem, ListState, Paragraph, Tabs, Wrap},
     Terminal,
 };
 use std::collections::HashMap;
 use std::io::{self, Stdout};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
-use crate::tools::{AgentEvent, ModelCost, ToolContext, ToolResponseType};
+use crate::tools::{AgentEvent, ModelCost};
 
 // ==================== CORE DATA STRUCTURES ====================
 
@@ -133,6 +132,8 @@ pub struct StreamingToolCall {
     pub name: String,
     pub arguments: String,
     pub status: ToolCallStreamStatus,
+    /// Marca de tiempo del inicio de la llamada, para medir su duración real.
+    pub started_at: Instant,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -622,6 +623,7 @@ impl TuiApp {
                         name,
                         arguments: serde_json::to_string(&arguments).unwrap_or_default(),
                         status: ToolCallStreamStatus::Starting,
+                        started_at: Instant::now(),
                     },
                 );
                 // Add to tool log
@@ -650,8 +652,10 @@ impl TuiApp {
                 }
             }
             ToolCallComplete { name, id, result } => {
+                let mut duration_ms = None;
                 if let Some(tc) = self.streaming.active_tool_calls.get_mut(&id) {
                     tc.status = ToolCallStreamStatus::Completed;
+                    duration_ms = Some(tc.started_at.elapsed().as_millis() as u64);
                 }
                 // Update tool log
                 if let Some(call) = self
@@ -667,7 +671,7 @@ impl TuiApp {
                         crate::tools::ToolResponseType::Image { content, .. } => content.clone(),
                     });
                     call.success = matches!(result, crate::tools::ToolResponseType::Text { .. });
-                    call.duration_ms = Some(0); // TODO: track actual duration
+                    call.duration_ms = duration_ms;
                 }
             }
             ToolCallError { name, id, error } => {
@@ -695,17 +699,13 @@ impl TuiApp {
                     meta.updated_at = chrono::Local::now().to_rfc3339();
                 }
             }
-            ContextCondensed {
-                before,
-                after,
-                elided,
-            } => {
+            ContextCondensed { elided, .. } => {
                 self.context_budget.elided_count = elided;
             }
-            BudgetWarning { remaining_turns } => {
+            BudgetWarning { .. } => {
                 // Could show a warning indicator
             }
-            TaskComplete { success, summary } => {
+            TaskComplete { success, .. } => {
                 self.streaming.is_streaming = false;
                 self.streaming.thinking_buffer.clear();
                 self.streaming.content_buffer.clear();
@@ -1345,6 +1345,12 @@ impl TuiApp {
             }
             KeyCode::PageDown => {
                 self.sessions_page_down()?;
+            }
+            KeyCode::Home => {
+                self.sessions_go_top()?;
+            }
+            KeyCode::End => {
+                self.sessions_go_bottom()?;
             }
             _ => {}
         }

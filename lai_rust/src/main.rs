@@ -8,6 +8,8 @@ use lai::commands;
 use lai::init_wizard::{cmd_doctor, cmd_init};
 use lai::mcp_server::cmd_mcp;
 use lai::memory_store::{CheckpointCommands, MemoryCommands};
+#[cfg(feature = "otel")]
+use lai::otel;
 use lai::planner::PlanCommands;
 use lai::telemetry;
 use lai::tui::TuiApp;
@@ -208,8 +210,9 @@ async fn main() -> anyhow::Result<()> {
         std::env::set_var("LAI_REQUIRE_SANDBOX", "1");
     }
 
-    // Initialize telemetry
-    let _ = telemetry::Telemetry::init(telemetry::TelemetryConfig::default());
+    // Initialize telemetry (OTel if enabled via feature and env var, otherwise local)
+    #[cfg(feature = "otel")]
+    let _otel_guard = otel::init_telemetry()?;
 
     match cli.command {
         Some(Commands::Chat { prompt, .. }) => {
@@ -288,7 +291,7 @@ async fn main() -> anyhow::Result<()> {
             commands::cmd_memory(command).await;
         }
         Some(Commands::Plan { command }) => {
-            commands::cmd_plan(command).await;
+            commands::cmd_plan(command, &cli.model, &cli.base_url, cli.allow_remote).await;
         }
         Some(Commands::Metrics) => {
             commands::cmd_metrics().await;

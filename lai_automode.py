@@ -281,7 +281,7 @@ class AutoMode:
         ]
         response = self._chat_plain(messages)
         if response.get("error"):
-            self._log(f"Error en planificación: {response['error']}")
+            self._log(f'Error en planificación: {response["error"]}')
             return []
 
         content = response.get("content") or ""
@@ -327,7 +327,7 @@ class AutoMode:
         for step in self.plan:
             self._log(
                 f"  {step.id}. {step.description}"
-                + (f" | Criterios: {'; '.join(step.criteria)}" if step.criteria else "")
+                + (f' | Criterios: {"; ".join(step.criteria)}' if step.criteria else "")
             )
 
     # ------------------------------------------------------------------
@@ -342,7 +342,7 @@ class AutoMode:
                 "role": "user",
                 "content": (
                     f"Subtarea: {step.description}\n"
-                    f"Criterios de aceptación: {'; '.join(step.criteria)}\n"
+                    f'Criterios de aceptación: {"; ".join(step.criteria)}\n'
                     "Resuelve la subtarea usando el método ReAct "
                     "(Thought → Action → Observation). "
                     "Cuando termine, responde sin llamar a herramientas."
@@ -361,7 +361,7 @@ class AutoMode:
             self.turns_used += 1
             response = self._chat_with_tools(messages)
             if response.get("error"):
-                self._log(f"  [ReAct] Error: {response['error']}")
+                self._log(f'  [ReAct] Error: {response["error"]}')
                 break
 
             self._track_usage(response)
@@ -434,7 +434,7 @@ class AutoMode:
         context = (
             f"Meta global: {self.goal}\n"
             f"Subtarea: {step.description}\n"
-            f"Criterios de aceptación: {'; '.join(step.criteria)}"
+            f'Criterios de aceptación: {"; ".join(step.criteria)}'
         )
         try:
             result = self.orchestrator.critique(
@@ -493,7 +493,7 @@ class AutoMode:
                 "role": "user",
                 "content": (
                     f"Subtarea: {step.description}\n"
-                    f"Criterios de aceptación: {'; '.join(step.criteria)}\n"
+                    f'Criterios de aceptación: {"; ".join(step.criteria)}\n'
                     f"INTENTO ANTERIOR:\n---\n{previous_output}\n---\n"
                     f"FEEDBACK DEL CRÍTICO (debes corregir estos puntos):\n"
                     f"---\n{feedback}\n---\n"
@@ -513,7 +513,7 @@ class AutoMode:
 
             response = self._chat_with_tools(messages)
             if response.get("error"):
-                self._log(f"  [Revisión] Error: {response['error']}")
+                self._log(f'  [Revisión] Error: {response["error"]}')
                 break
 
             self._track_usage(response)
@@ -588,7 +588,7 @@ class AutoMode:
             parts.append(f"\n## {step.id}: {step.description}")
             parts.append(f"Estado: {step.status}")
             if step.criteria:
-                parts.append(f"Criterios: {'; '.join(step.criteria)}")
+                parts.append(f'Criterios: {"; ".join(step.criteria)}')
             if step.score is not None:
                 parts.append(f"Puntuación del crítico: {step.score}")
             if step.feedback:

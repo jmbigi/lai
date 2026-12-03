@@ -2,16 +2,12 @@
 """A FastAPI application for a simple todo API."""
 
 import sys
-import os
-from typing import List, Optional, Dict, Any
-from fastapi import FastAPI, HTTPException, Depends, Query
+from typing import List, Optional, Dict
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel
 from typing import Annotated
-from fastapi.security import APIKeyHeader
-from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from dataclasses import dataclass
-from pathlib import Path
 import uvicorn
 
 

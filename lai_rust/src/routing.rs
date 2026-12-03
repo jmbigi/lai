@@ -1,0 +1,938 @@
+//! routing.rs - Registro de modelos y routing determinista por capacidad.
+//!
+//! REQ-007: seleccionar un perfil local capaz segun clase de tarea, riesgo,
+//! contexto y presupuesto, con fallback explicito y sin inventar costes.
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+use std::fmt;
+use std::path::Path;
+
+/// Clase de tarea que un perfil puede ejecutar.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, Ord, PartialOrd)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskClass {
+    Planning,
+    Decomposition,
+    CodeEdit,
+    CodeReview,
+    Verification,
+    Summarization,
+    Extraction,
+    Classification,
+    ToolCalling,
+    General,
+}
+
+impl TaskClass {
+    pub fn all() -> Vec<Self> {
+        vec![
+            Self::Planning,
+            Self::Decomposition,
+            Self::CodeEdit,
+            Self::CodeReview,
+            Self::Verification,
+            Self::Summarization,
+            Self::Extraction,
+            Self::Classification,
+            Self::ToolCalling,
+            Self::General,
+        ]
+    }
+
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Planning => "planning",
+            Self::Decomposition => "decomposition",
+            Self::CodeEdit => "code_edit",
+            Self::CodeReview => "code_review",
+            Self::Verification => "verification",
+            Self::Summarization => "summarization",
+            Self::Extraction => "extraction",
+            Self::Classification => "classification",
+            Self::ToolCalling => "tool_calling",
+            Self::General => "general",
+        }
+    }
+}
+
+impl fmt::Display for TaskClass {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// Restriccion de la tarea: esquema cerrado o final abierto.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskConstraint {
+    #[default]
+    SchemaBound,
+    OpenEnded,
+}
+
+/// Riesgo declarado de un nodo o paso.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub enum RiskLevel {
+    Low,
+    #[default]
+    Medium,
+    High,
+    Critical,
+}
+
+impl RiskLevel {
+    pub fn parse(value: &str) -> Self {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "low" => Self::Low,
+            "high" => Self::High,
+            "critical" => Self::Critical,
+            _ => Self::Medium,
+        }
+    }
+
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+            Self::Critical => "critical",
+        }
+    }
+}
+
+impl fmt::Display for RiskLevel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// Estado del presupuesto de una decision.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum BudgetStatus {
+    Within,
+    Exceeded,
+    Unverifiable,
+}
+
+impl fmt::Display for BudgetStatus {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Within => f.write_str("within"),
+            Self::Exceeded => f.write_str("exceeded"),
+            Self::Unverifiable => f.write_str("unverifiable"),
+        }
+    }
+}
+
+/// Perfil declarado de un modelo local o remoto autorizado.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ModelProfile {
+    pub id: String,
+    pub endpoint: String,
+    pub model: String,
+    #[serde(default)]
+    pub parameter_count_b: Option<f64>,
+    #[serde(default)]
+    pub quantization: Option<String>,
+    #[serde(default = "default_context_window")]
+    pub context_window: u32,
+    #[serde(default = "default_max_output_tokens")]
+    pub max_output_tokens: u32,
+    #[serde(default)]
+    pub task_classes: Vec<TaskClass>,
+    #[serde(default)]
+    pub measured: bool,
+    #[serde(default)]
+    pub evidence: Option<String>,
+    #[serde(default)]
+    pub input_cost_usd_per_million: Option<f64>,
+    #[serde(default)]
+    pub output_cost_usd_per_million: Option<f64>,
+    #[serde(default)]
+    pub energy_wh_per_1k_tokens: Option<f64>,
+}
+
+fn default_context_window() -> u32 {
+    32768
+}
+
+fn default_max_output_tokens() -> u32 {
+    4096
+}
+
+impl ModelProfile {
+    pub fn new(id: &str, endpoint: &str, model: &str) -> Self {
+        Self {
+            id: id.to_string(),
+            endpoint: endpoint.to_string(),
+            model: model.to_string(),
+            parameter_count_b: None,
+            quantization: None,
+            context_window: default_context_window(),
+            max_output_tokens: default_max_output_tokens(),
+            task_classes: vec![TaskClass::General],
+            measured: false,
+            evidence: None,
+            input_cost_usd_per_million: None,
+            output_cost_usd_per_million: None,
+            energy_wh_per_1k_tokens: None,
+        }
+    }
+
+    pub fn with_parameters(mut self, parameter_count_b: f64) -> Self {
+        self.parameter_count_b = Some(parameter_count_b);
+        self
+    }
+
+    pub fn with_quantization(mut self, quantization: &str) -> Self {
+        self.quantization = Some(quantization.to_string());
+        self
+    }
+
+    pub fn with_context(mut self, context_window: u32, max_output_tokens: u32) -> Self {
+        self.context_window = context_window;
+        self.max_output_tokens = max_output_tokens;
+        self
+    }
+
+    pub fn with_task_classes(mut self, task_classes: Vec<TaskClass>) -> Self {
+        self.task_classes = task_classes;
+        self
+    }
+
+    pub fn with_evidence(mut self, evidence: &str) -> Self {
+        self.evidence = Some(evidence.to_string());
+        self
+    }
+
+    pub fn with_measured(mut self, evidence: &str) -> Self {
+        self.measured = true;
+        self.evidence = Some(evidence.to_string());
+        self
+    }
+
+    pub fn with_costs(mut self, input_usd_per_million: f64, output_usd_per_million: f64) -> Self {
+        self.input_cost_usd_per_million = Some(input_usd_per_million);
+        self.output_cost_usd_per_million = Some(output_usd_per_million);
+        self
+    }
+
+    pub fn with_energy(mut self, energy_wh_per_1k_tokens: f64) -> Self {
+        self.energy_wh_per_1k_tokens = Some(energy_wh_per_1k_tokens);
+        self
+    }
+
+    pub fn supports(&self, task_class: TaskClass) -> bool {
+        self.task_classes.contains(&task_class)
+    }
+
+    pub fn is_local(&self) -> bool {
+        crate::llm::is_local_url(&self.endpoint)
+    }
+
+    /// Capacidad de prompt que queda despues de reservar la salida.
+    pub fn capacity_tokens(&self, utilization: f64) -> u32 {
+        let utilization = utilization.clamp(0.0, 1.0);
+        let usable = (self.context_window as f64 * utilization).floor() as u32;
+        usable.saturating_sub(self.max_output_tokens)
+    }
+
+    pub fn estimate_cost(&self, prompt_tokens: u32, completion_tokens: u32) -> CostEstimate {
+        let total_tokens = prompt_tokens.saturating_add(completion_tokens);
+        let usd = match (
+            self.input_cost_usd_per_million,
+            self.output_cost_usd_per_million,
+        ) {
+            (Some(input), Some(output)) => Some(
+                (prompt_tokens as f64 * input + completion_tokens as f64 * output) / 1_000_000.0,
+            ),
+            _ => None,
+        };
+        let energy_wh = self
+            .energy_wh_per_1k_tokens
+            .map(|energy| energy * total_tokens as f64 / 1000.0);
+        CostEstimate {
+            prompt_tokens,
+            completion_tokens,
+            total_tokens,
+            usd,
+            energy_wh,
+        }
+    }
+}
+
+/// Peticion de routing.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct RouteRequest {
+    pub task_class: TaskClass,
+    #[serde(default)]
+    pub constraint: TaskConstraint,
+    #[serde(default)]
+    pub risk: RiskLevel,
+    pub estimated_prompt_tokens: u32,
+    pub estimated_completion_tokens: u32,
+    #[serde(default)]
+    pub requires_reasoning: bool,
+}
+
+impl RouteRequest {
+    pub fn total_tokens(&self) -> u32 {
+        self.estimated_prompt_tokens
+            .saturating_add(self.estimated_completion_tokens)
+    }
+}
+
+/// Politica de routing. Los limites opcionales se declaran de forma explicita.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct RoutingPolicy {
+    #[serde(default = "default_max_parameters_b")]
+    pub default_max_parameters_b: f64,
+    #[serde(default)]
+    pub require_measured: bool,
+    #[serde(default)]
+    pub max_prompt_tokens: Option<u32>,
+    #[serde(default)]
+    pub max_total_tokens: Option<u32>,
+    #[serde(default)]
+    pub max_energy_wh: Option<f64>,
+    #[serde(default)]
+    pub allow_remote: bool,
+}
+
+fn default_max_parameters_b() -> f64 {
+    12.0
+}
+
+impl Default for RoutingPolicy {
+    fn default() -> Self {
+        Self {
+            default_max_parameters_b: default_max_parameters_b(),
+            require_measured: false,
+            max_prompt_tokens: None,
+            max_total_tokens: None,
+            max_energy_wh: None,
+            allow_remote: false,
+        }
+    }
+}
+
+impl RoutingPolicy {
+    fn validate(&self) -> Result<(), String> {
+        if !self.default_max_parameters_b.is_finite() || self.default_max_parameters_b <= 0.0 {
+            return Err("default_max_parameters_b debe ser un numero positivo".to_string());
+        }
+        if let Some(max) = self.max_energy_wh {
+            if !max.is_finite() || max < 0.0 {
+                return Err("max_energy_wh debe ser un numero no negativo".to_string());
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Coste estimado de una peticion. `None` significa "sin datos", no cero.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct CostEstimate {
+    pub prompt_tokens: u32,
+    pub completion_tokens: u32,
+    pub total_tokens: u32,
+    pub usd: Option<f64>,
+    pub energy_wh: Option<f64>,
+}
+
+/// Decision de routing con su justificacion y su fallback explicito.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct RoutingDecision {
+    pub request: RouteRequest,
+    pub selected: ModelProfile,
+    pub fallback: Option<ModelProfile>,
+    pub reason: String,
+    pub estimated: CostEstimate,
+    pub budget_status: BudgetStatus,
+    pub warnings: Vec<String>,
+}
+
+/// Escalado explicito hacia el perfil de fallback.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Escalation {
+    pub from: String,
+    pub to: ModelProfile,
+    pub reason: String,
+}
+
+impl RoutingDecision {
+    pub fn escalation(&self) -> Option<Escalation> {
+        self.fallback.as_ref().map(|to| Escalation {
+            from: self.selected.id.clone(),
+            to: to.clone(),
+            reason: format!(
+                "escalado explicito desde '{}' hacia '{}'",
+                self.selected.id, to.id
+            ),
+        })
+    }
+}
+
+/// Registro validado de perfiles de modelo.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ModelRegistry {
+    pub profiles: Vec<ModelProfile>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RegistryFile {
+    profiles: Vec<ModelProfile>,
+}
+
+impl ModelRegistry {
+    pub fn new(profiles: Vec<ModelProfile>) -> Result<Self, String> {
+        let registry = Self { profiles };
+        registry.validate()?;
+        Ok(registry)
+    }
+
+    pub fn load(path: &Path) -> Result<Self, String> {
+        let content = std::fs::read_to_string(path)
+            .map_err(|e| format!("No se pudo leer {}: {}", path.display(), e))?;
+        let profiles = match serde_json::from_str::<RegistryFile>(&content) {
+            Ok(file) => file.profiles,
+            Err(file_error) => {
+                serde_json::from_str::<Vec<ModelProfile>>(&content).map_err(|array_error| {
+                    format!(
+                        "JSON de registro invalido en {}: {}; tampoco es un array: {}",
+                        path.display(),
+                        file_error,
+                        array_error
+                    )
+                })?
+            }
+        };
+        Self::new(profiles)
+    }
+
+    /// Carga `LAI_MODEL_REGISTRY`, luego `lai_models.json`, o crea un perfil
+    /// sintetico unico marcado como no medido.
+    pub fn from_env_or_single(base_url: &str, model: &str) -> Result<Self, String> {
+        if let Ok(path) = std::env::var("LAI_MODEL_REGISTRY") {
+            let path = path.trim();
+            if !path.is_empty() {
+                return Self::load(Path::new(path));
+            }
+        }
+
+        let local_registry = Path::new("lai_models.json");
+        if local_registry.exists() {
+            return Self::load(local_registry);
+        }
+
+        let context_window = std::env::var("LAI_CONTEXT_WINDOW")
+            .ok()
+            .and_then(|value| value.parse::<u32>().ok())
+            .filter(|value| *value >= 1024)
+            .unwrap_or(32768);
+        let max_output_tokens = 4096.min(context_window);
+        let profile = ModelProfile::new("synthetic-default", base_url, model)
+            .with_context(context_window, max_output_tokens)
+            .with_task_classes(TaskClass::all())
+            .with_evidence("Perfil sintetico: no hay registro de modelos ni evidencia de medicion");
+        Self::new(vec![profile])
+    }
+
+    pub fn profiles(&self) -> &[ModelProfile] {
+        &self.profiles
+    }
+
+    fn validate(&self) -> Result<(), String> {
+        if self.profiles.is_empty() {
+            return Err("El registro de modelos no puede estar vacio".to_string());
+        }
+
+        let mut seen = HashSet::new();
+        for profile in &self.profiles {
+            if profile.id.trim().is_empty() {
+                return Err("Un perfil tiene id vacio".to_string());
+            }
+            if !seen.insert(profile.id.clone()) {
+                return Err(format!("Id de perfil duplicado: {}", profile.id));
+            }
+            if profile.endpoint.trim().is_empty() {
+                return Err(format!("El perfil '{}' tiene endpoint vacio", profile.id));
+            }
+            if profile.model.trim().is_empty() {
+                return Err(format!("El perfil '{}' tiene modelo vacio", profile.id));
+            }
+            if profile.context_window < 1024 {
+                return Err(format!(
+                    "El perfil '{}' declara context_window < 1024",
+                    profile.id
+                ));
+            }
+            if profile.max_output_tokens == 0 || profile.max_output_tokens > profile.context_window
+            {
+                return Err(format!(
+                    "El perfil '{}' declara max_output_tokens invalido",
+                    profile.id
+                ));
+            }
+            if profile.task_classes.is_empty() {
+                return Err(format!(
+                    "El perfil '{}' no declara task_classes",
+                    profile.id
+                ));
+            }
+            if let Some(value) = profile.parameter_count_b {
+                if !value.is_finite() || value <= 0.0 {
+                    return Err(format!(
+                        "El perfil '{}' declara parameter_count_b invalido",
+                        profile.id
+                    ));
+                }
+            }
+            for value in [
+                profile.input_cost_usd_per_million,
+                profile.output_cost_usd_per_million,
+                profile.energy_wh_per_1k_tokens,
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if !value.is_finite() || value < 0.0 {
+                    return Err(format!(
+                        "El perfil '{}' declara un valor negativo o no finito",
+                        profile.id
+                    ));
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Selecciona un perfil de forma determinista. Sin candidatos devuelve Err.
+    pub fn route(
+        &self,
+        request: &RouteRequest,
+        policy: &RoutingPolicy,
+    ) -> Result<RoutingDecision, String> {
+        policy.validate()?;
+
+        if request.total_tokens() == 0 {
+            return Err("RouteRequest no declara tokens estimados".to_string());
+        }
+
+        let total_tokens = request.total_tokens();
+        let mut candidates: Vec<&ModelProfile> = self
+            .profiles
+            .iter()
+            .filter(|profile| profile.supports(request.task_class))
+            .filter(|profile| policy.allow_remote || profile.is_local())
+            .filter(|profile| profile.context_window >= total_tokens)
+            .filter(|profile| profile.max_output_tokens >= request.estimated_completion_tokens)
+            .filter(|profile| !policy.require_measured || profile.measured)
+            .collect();
+
+        if candidates.is_empty() {
+            return Err(format!(
+                "No hay modelo capaz para task_class={}, constraint={:?}, riesgo={}, tokens={} (local_only={})",
+                request.task_class,
+                request.constraint,
+                request.risk,
+                total_tokens,
+                !policy.allow_remote
+            ));
+        }
+
+        candidates.sort_by(|a, b| {
+            let a_size = a.parameter_count_b.unwrap_or(f64::INFINITY);
+            let b_size = b.parameter_count_b.unwrap_or(f64::INFINITY);
+            a_size.total_cmp(&b_size).then_with(|| a.id.cmp(&b.id))
+        });
+
+        let needs_large = request.constraint == TaskConstraint::OpenEnded
+            || request.requires_reasoning
+            || request.risk >= RiskLevel::High;
+
+        let (selected, fallback, reason) = if needs_large {
+            let selected = *candidates.last().expect("candidates no esta vacio");
+            let fallback = candidates
+                .iter()
+                .copied()
+                .find(|profile| profile.id != selected.id);
+            (
+                selected,
+                fallback,
+                "tarea abierta, de razonamiento o de riesgo alto: se elige el mayor perfil capaz"
+                    .to_string(),
+            )
+        } else {
+            let limit = policy.default_max_parameters_b;
+            let selected = candidates
+                .iter()
+                .copied()
+                .find(|profile| {
+                    profile
+                        .parameter_count_b
+                        .map(|size| size <= limit)
+                        .unwrap_or(false)
+                })
+                .unwrap_or_else(|| *candidates.first().expect("candidates no esta vacio"));
+            let fallback = candidates
+                .iter()
+                .rev()
+                .copied()
+                .find(|profile| profile.id != selected.id);
+            let reason = if selected
+                .parameter_count_b
+                .map(|size| size <= limit)
+                .unwrap_or(false)
+            {
+                format!(
+                    "menor perfil capaz dentro del limite de {}B",
+                    policy.default_max_parameters_b
+                )
+            } else {
+                format!(
+                    "ningun perfil dentro del limite de {}B; se usa el menor disponible",
+                    policy.default_max_parameters_b
+                )
+            };
+            (selected, fallback, reason)
+        };
+
+        let estimated = selected.estimate_cost(
+            request.estimated_prompt_tokens,
+            request.estimated_completion_tokens,
+        );
+
+        let mut warnings = Vec::new();
+        if !selected.measured {
+            warnings.push(format!(
+                "el perfil '{}' no tiene medicion registrada",
+                selected.id
+            ));
+        }
+        if selected.parameter_count_b.is_none() {
+            warnings.push(format!(
+                "el perfil '{}' no declara numero de parametros",
+                selected.id
+            ));
+        }
+        if !selected.is_local() {
+            warnings.push(format!(
+                "el perfil '{}' usa un endpoint remoto autorizado explicitamente",
+                selected.id
+            ));
+        }
+        if fallback.is_none() {
+            warnings.push(format!(
+                "el perfil '{}' no tiene fallback distinto",
+                selected.id
+            ));
+        }
+        if !needs_large
+            && selected
+                .parameter_count_b
+                .map(|size| size > policy.default_max_parameters_b)
+                .unwrap_or(false)
+        {
+            warnings.push(format!(
+                "el perfil '{}' supera el limite de {}B porque no habia uno menor capaz",
+                selected.id, policy.default_max_parameters_b
+            ));
+        }
+
+        let mut budget_status = BudgetStatus::Within;
+        if policy
+            .max_prompt_tokens
+            .is_some_and(|max| request.estimated_prompt_tokens > max)
+        {
+            budget_status = BudgetStatus::Exceeded;
+        }
+        if policy
+            .max_total_tokens
+            .is_some_and(|max| total_tokens > max)
+        {
+            budget_status = BudgetStatus::Exceeded;
+        }
+        if let Some(max_energy) = policy.max_energy_wh {
+            match estimated.energy_wh {
+                Some(energy) if energy > max_energy => budget_status = BudgetStatus::Exceeded,
+                None if budget_status != BudgetStatus::Exceeded => {
+                    budget_status = BudgetStatus::Unverifiable;
+                    warnings.push(
+                        "presupuesto energetico declarado pero el perfil no tiene coeficiente de energia"
+                            .to_string(),
+                    );
+                }
+                _ => {}
+            }
+        }
+
+        Ok(RoutingDecision {
+            request: request.clone(),
+            selected: selected.clone(),
+            fallback: fallback.cloned(),
+            reason,
+            estimated,
+            budget_status,
+            warnings,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn local_profile(id: &str, size: f64, classes: Vec<TaskClass>) -> ModelProfile {
+        ModelProfile::new(id, "http://localhost:8080/v1", id)
+            .with_parameters(size)
+            .with_context(32768, 4096)
+            .with_task_classes(classes)
+    }
+
+    fn request(class: TaskClass, constraint: TaskConstraint, risk: RiskLevel) -> RouteRequest {
+        RouteRequest {
+            task_class: class,
+            constraint,
+            risk,
+            estimated_prompt_tokens: 1000,
+            estimated_completion_tokens: 500,
+            requires_reasoning: false,
+        }
+    }
+
+    #[test]
+    fn selects_smallest_capable_for_schema_bound_task() {
+        let registry = ModelRegistry::new(vec![
+            local_profile("large", 30.0, TaskClass::all()),
+            local_profile("small", 3.0, TaskClass::all()),
+        ])
+        .unwrap();
+        let decision = registry
+            .route(
+                &request(
+                    TaskClass::CodeEdit,
+                    TaskConstraint::SchemaBound,
+                    RiskLevel::Low,
+                ),
+                &RoutingPolicy::default(),
+            )
+            .unwrap();
+        assert_eq!(decision.selected.id, "small");
+        assert_eq!(decision.fallback.as_ref().unwrap().id, "large");
+        assert!(decision.escalation().is_some());
+    }
+
+    #[test]
+    fn selects_largest_for_open_ended_task() {
+        let registry = ModelRegistry::new(vec![
+            local_profile("small", 3.0, TaskClass::all()),
+            local_profile("large", 30.0, TaskClass::all()),
+        ])
+        .unwrap();
+        let decision = registry
+            .route(
+                &request(
+                    TaskClass::Planning,
+                    TaskConstraint::OpenEnded,
+                    RiskLevel::Medium,
+                ),
+                &RoutingPolicy::default(),
+            )
+            .unwrap();
+        assert_eq!(decision.selected.id, "large");
+        assert_eq!(decision.fallback.as_ref().unwrap().id, "small");
+    }
+
+    #[test]
+    fn filters_remote_endpoints_by_default() {
+        let remote = ModelProfile::new("remote", "https://api.example.com/v1", "remote-model")
+            .with_parameters(7.0)
+            .with_task_classes(TaskClass::all());
+        let registry = ModelRegistry::new(vec![remote]).unwrap();
+        let error = registry
+            .route(
+                &request(
+                    TaskClass::General,
+                    TaskConstraint::SchemaBound,
+                    RiskLevel::Low,
+                ),
+                &RoutingPolicy::default(),
+            )
+            .unwrap_err();
+        assert!(error.contains("No hay modelo capaz"));
+    }
+
+    #[test]
+    fn allows_remote_only_with_explicit_policy() {
+        let remote = ModelProfile::new("remote", "https://api.example.com/v1", "remote-model")
+            .with_parameters(7.0)
+            .with_task_classes(TaskClass::all());
+        let registry = ModelRegistry::new(vec![remote]).unwrap();
+        let policy = RoutingPolicy {
+            allow_remote: true,
+            ..RoutingPolicy::default()
+        };
+        let decision = registry
+            .route(
+                &request(
+                    TaskClass::General,
+                    TaskConstraint::SchemaBound,
+                    RiskLevel::Low,
+                ),
+                &policy,
+            )
+            .unwrap();
+        assert_eq!(decision.selected.id, "remote");
+        assert!(decision
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("remoto")));
+    }
+
+    #[test]
+    fn returns_error_when_no_profile_supports_the_class() {
+        let registry =
+            ModelRegistry::new(vec![local_profile("small", 3.0, vec![TaskClass::CodeEdit])])
+                .unwrap();
+        let error = registry
+            .route(
+                &request(
+                    TaskClass::Planning,
+                    TaskConstraint::OpenEnded,
+                    RiskLevel::High,
+                ),
+                &RoutingPolicy::default(),
+            )
+            .unwrap_err();
+        assert!(error.contains("No hay modelo capaz"));
+    }
+
+    #[test]
+    fn require_measured_filters_unmeasured_profiles() {
+        let small = local_profile("small", 3.0, TaskClass::all());
+        let large = local_profile("large", 30.0, TaskClass::all()).with_measured("test");
+        let registry = ModelRegistry::new(vec![small, large]).unwrap();
+        let policy = RoutingPolicy {
+            require_measured: true,
+            ..RoutingPolicy::default()
+        };
+        let decision = registry
+            .route(
+                &request(
+                    TaskClass::CodeEdit,
+                    TaskConstraint::SchemaBound,
+                    RiskLevel::Low,
+                ),
+                &policy,
+            )
+            .unwrap();
+        assert_eq!(decision.selected.id, "large");
+    }
+
+    #[test]
+    fn context_insufficient_returns_error() {
+        let profile = ModelProfile::new("tiny", "http://localhost:8080/v1", "tiny")
+            .with_parameters(1.0)
+            .with_context(2048, 512)
+            .with_task_classes(TaskClass::all());
+        let registry = ModelRegistry::new(vec![profile]).unwrap();
+        let mut req = request(
+            TaskClass::General,
+            TaskConstraint::SchemaBound,
+            RiskLevel::Low,
+        );
+        req.estimated_prompt_tokens = 4000;
+        req.estimated_completion_tokens = 1000;
+        let error = registry.route(&req, &RoutingPolicy::default()).unwrap_err();
+        assert!(error.contains("No hay modelo capaz"));
+    }
+
+    #[test]
+    fn energy_budget_without_coefficient_is_unverifiable() {
+        let registry =
+            ModelRegistry::new(vec![local_profile("small", 3.0, TaskClass::all())]).unwrap();
+        let policy = RoutingPolicy {
+            max_energy_wh: Some(1.0),
+            ..RoutingPolicy::default()
+        };
+        let decision = registry
+            .route(
+                &request(
+                    TaskClass::General,
+                    TaskConstraint::SchemaBound,
+                    RiskLevel::Low,
+                ),
+                &policy,
+            )
+            .unwrap();
+        assert_eq!(decision.budget_status, BudgetStatus::Unverifiable);
+        assert!(decision
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("energia")));
+    }
+
+    #[test]
+    fn energy_budget_can_be_exceeded() {
+        let profile = local_profile("small", 3.0, TaskClass::all()).with_energy(10.0);
+        let registry = ModelRegistry::new(vec![profile]).unwrap();
+        let policy = RoutingPolicy {
+            max_energy_wh: Some(1.0),
+            ..RoutingPolicy::default()
+        };
+        let decision = registry
+            .route(
+                &request(
+                    TaskClass::General,
+                    TaskConstraint::SchemaBound,
+                    RiskLevel::Low,
+                ),
+                &policy,
+            )
+            .unwrap();
+        assert_eq!(decision.budget_status, BudgetStatus::Exceeded);
+        assert_eq!(decision.estimated.energy_wh, Some(15.0));
+    }
+
+    #[test]
+    fn usd_is_none_without_rates_and_computed_with_rates() {
+        let no_rates = local_profile("small", 3.0, TaskClass::all());
+        assert_eq!(no_rates.estimate_cost(1000, 500).usd, None);
+
+        let with_rates = no_rates.with_costs(1.0, 2.0);
+        let estimate = with_rates.estimate_cost(1_000_000, 500_000);
+        assert_eq!(estimate.usd, Some(2.0));
+        assert_eq!(estimate.total_tokens, 1_500_000);
+    }
+
+    #[test]
+    fn registry_rejects_duplicate_ids() {
+        let error = ModelRegistry::new(vec![
+            local_profile("same", 3.0, TaskClass::all()),
+            local_profile("same", 7.0, TaskClass::all()),
+        ])
+        .unwrap_err();
+        assert!(error.contains("duplicado"));
+    }
+
+    #[test]
+    fn registry_json_round_trip() {
+        let registry =
+            ModelRegistry::new(vec![local_profile("small", 3.0, TaskClass::all())]).unwrap();
+        let json = serde_json::to_string(&registry).unwrap();
+        let decoded: ModelRegistry = serde_json::from_str(&json).unwrap();
+        assert_eq!(registry, decoded);
+    }
+
+    #[test]
+    fn capacity_reserves_output_tokens() {
+        let profile =
+            ModelProfile::new("p", "http://localhost:8080/v1", "p").with_context(10_000, 2_000);
+        assert_eq!(profile.capacity_tokens(0.75), 5_500);
+    }
+}

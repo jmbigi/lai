@@ -554,9 +554,9 @@ def build_eval_script(instance: dict) -> tuple[str, bool]:
     wrapper = (
         "#!/bin/bash\n"
         "set -uxo pipefail\n"
-        "cd /testbed || { echo \"" + MODEL_PATCH_FAIL + "\"; exit 86; }\n"
+        'cd /testbed || { echo "' + MODEL_PATCH_FAIL + '"; exit 86; }\n'
         "if ! git apply -v --whitespace=nowarn /tmp/lai_model.patch; then\n"
-        f"  echo \"{MODEL_PATCH_FAIL}\"\n"
+        f'  echo "{MODEL_PATCH_FAIL}"\n'
         "  exit 86\n"
         "fi\n"
         "# ---- eval_script oficial del dataset ----\n"
@@ -709,7 +709,9 @@ def evaluate_instance(
 
     script, injected = build_eval_script(instance)
     if not injected and TEST_EXIT_CODE not in script:
-        print(f"⚠ {iid}: no se encontró el marcador final de tests; se ejecuta igual", file=sys.stderr)
+        print(
+            f"⚠ {iid}: no se encontró el marcador final de tests; se ejecuta igual", file=sys.stderr
+        )
 
     output, rc, duration, container, run_error = run_container(
         instance,
@@ -728,7 +730,7 @@ def evaluate_instance(
     test_logs_dir.mkdir(parents=True, exist_ok=True)
     log_path = logs_dir / f"{slug(iid)}.log"
     log_path.write_text(
-        f"# instance: {iid}\n# run_id: {run_id}\n# image: {instance.get('image')}\n"
+        f'# instance: {iid}\n# run_id: {run_id}\n# image: {instance.get("image")}\n'
         f"# rc: {rc}\n# duration_s: {duration:.1f}\n# container: {container}\n"
         f"\n{output}\n",
         encoding="utf-8",
@@ -792,18 +794,17 @@ def write_reports(run_dir: Path, run_meta: dict, results: list[dict]) -> None:
     )
 
     lines = [
-        f"# Evaluación SWE-bench Verified — {run_meta['run_id']}",
+        f'# Evaluación SWE-bench Verified — {run_meta["run_id"]}',
         "",
-        f"- Predicciones: `{run_meta['predictions']}`",
-        f"- Modelo: `{run_meta.get('model') or 'desconocido'}`",
-        f"- Instancias evaluadas: {summary['instances']}",
-        f"- Puntuadas: {summary['scored']}",
-        f"- Resueltas: {summary['resolved']}",
+        f'- Predicciones: `{run_meta["predictions"]}`',
+        f'- Modelo: `{run_meta.get("model") or "desconocido"}`',
+        f'- Instancias evaluadas: {summary["instances"]}',
+        f'- Puntuadas: {summary["scored"]}',
+        f'- Resueltas: {summary["resolved"]}',
     ]
     if summary["resolution_rate"] is not None:
         lines.append(
-            f"- Tasa de resolución (sobre instancias puntuadas): "
-            f"{summary['resolution_rate']:.1%}"
+            f'- Tasa de resolución (sobre instancias puntuadas): {summary["resolution_rate"]:.1%}'
         )
     else:
         lines.append("- Tasa de resolución: no calculable (sin instancias puntuadas)")
@@ -813,11 +814,11 @@ def write_reports(run_dir: Path, run_meta: dict, results: list[dict]) -> None:
         end_to_end = summary["resolved"] / summary["instances"]
         lines.append(
             f"- Tasa de extremo a extremo (resueltas / intentadas): "
-            f"{summary['resolved']}/{summary['instances']} = {end_to_end:.1%}"
+            f'{summary["resolved"]}/{summary["instances"]} = {end_to_end:.1%}'
         )
     lines += [
-        f"- Errores de infraestructura: {summary['infra_errors']}",
-        f"- Parches vacíos: {summary['empty_patch']}",
+        f'- Errores de infraestructura: {summary["infra_errors"]}',
+        f'- Parches vacíos: {summary["empty_patch"]}',
         "",
         "| Instancia | Estado | Resuelta | F2P | P2P | Exit tests | Tiempo |",
         "|-----------|--------|----------|-----|-----|------------|--------|",
@@ -825,13 +826,17 @@ def write_reports(run_dir: Path, run_meta: dict, results: list[dict]) -> None:
     for result in results:
         f2p = result.get("FAIL_TO_PASS")
         p2p = result.get("PASS_TO_PASS")
-        f2p_text = f"{len(f2p['success'])}/{len(f2p['success']) + len(f2p['failure'])}" if f2p else "-"
-        p2p_text = f"{len(p2p['success'])}/{len(p2p['success']) + len(p2p['failure'])}" if p2p else "-"
+        f2p_text = (
+            f'{len(f2p["success"])}/{len(f2p["success"]) + len(f2p["failure"])}' if f2p else "-"
+        )
+        p2p_text = (
+            f'{len(p2p["success"])}/{len(p2p["success"]) + len(p2p["failure"])}' if p2p else "-"
+        )
         exit_text = "-" if result.get("test_exit_code") is None else str(result["test_exit_code"])
         lines.append(
-            f"| `{result['instance_id']}` | {result.get('status')} | "
-            f"{'sí' if result.get('resolved') else 'no'} | {f2p_text} | {p2p_text} | "
-            f"{exit_text} | {result.get('duration_s', 0):.1f}s |"
+            f'| `{result["instance_id"]}` | {result.get("status")} | '
+            f'{"sí" if result.get("resolved") else "no"} | {f2p_text} | {p2p_text} | '
+            f'{exit_text} | {result.get("duration_s", 0):.1f}s |'
         )
     lines += [
         "",
@@ -864,17 +869,33 @@ def choose_predictions(path: str | None) -> Path:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--predictions", default=None, help="JSONL de predicciones (autodetecta si hay una)")
+    parser.add_argument(
+        "--predictions", default=None, help="JSONL de predicciones (autodetecta si hay una)"
+    )
     parser.add_argument("--limit", type=int, default=0, help="Máximo de instancias a evaluar")
-    parser.add_argument("--instance", action="append", default=None, help="Instancia concreta (repetible)")
-    parser.add_argument("--run-id", default=None, help="Nombre de la corrida (por defecto timestamp+modelo)")
-    parser.add_argument("--timeout", type=int, default=1800, help="Timeout por instancia en segundos")
+    parser.add_argument(
+        "--instance", action="append", default=None, help="Instancia concreta (repetible)"
+    )
+    parser.add_argument(
+        "--run-id", default=None, help="Nombre de la corrida (por defecto timestamp+modelo)"
+    )
+    parser.add_argument(
+        "--timeout", type=int, default=1800, help="Timeout por instancia en segundos"
+    )
     parser.add_argument("--platform", default=None, help="Plataforma Docker, p. ej. linux/amd64")
     parser.add_argument("--network", default="none", help="Red del contenedor (por defecto none)")
-    parser.add_argument("--keep-going", action="store_true", help="Continuar tras un error de infraestructura")
-    parser.add_argument("--skip-preflight", action="store_true", help="No comprobar Docker/imágenes")
-    parser.add_argument("--dry-run", action="store_true", help="Validar y listar sin ejecutar Docker")
-    parser.add_argument("--force", action="store_true", help="Permitir reutilizar un run_id existente")
+    parser.add_argument(
+        "--keep-going", action="store_true", help="Continuar tras un error de infraestructura"
+    )
+    parser.add_argument(
+        "--skip-preflight", action="store_true", help="No comprobar Docker/imágenes"
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Validar y listar sin ejecutar Docker"
+    )
+    parser.add_argument(
+        "--force", action="store_true", help="Permitir reutilizar un run_id existente"
+    )
     return parser.parse_args()
 
 
@@ -904,7 +925,7 @@ def validate_instances(instances: dict[str, dict], ids: list[str]) -> list[str]:
             elif isinstance(value, list) and not value and field not in ALLOW_EMPTY_LIST_FIELDS:
                 missing.append(field)
         if missing:
-            errors.append(f"{iid}: faltan {', '.join(missing)}")
+            errors.append(f'{iid}: faltan {", ".join(missing)}')
     return errors
 
 
@@ -926,7 +947,7 @@ def main() -> int:
             wanted.extend(part.strip() for part in value.split(",") if part.strip())
         missing = [iid for iid in wanted if iid not in predictions]
         if missing:
-            print(f"❌ Sin predicción para: {', '.join(missing)}", file=sys.stderr)
+            print(f'❌ Sin predicción para: {", ".join(missing)}', file=sys.stderr)
             return 2
         selected_ids = [iid for iid in wanted if iid in predictions]
     if args.limit and args.limit > 0:
@@ -939,7 +960,7 @@ def main() -> int:
     model = predictions[selected_ids[0]].get("model_name_or_path")
     run_id = slug(
         args.run_id
-        or f"{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}-{slug(str(model or 'model'))}"
+        or f'{datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")}-{slug(str(model or "model"))}'
     )
     run_dir = EVALUATION / run_id
 
@@ -959,9 +980,9 @@ def main() -> int:
         for iid in selected_ids:
             instance = instances[iid]
             print(
-                f"  {iid}  image={instance['image']}  parser={instance['log_parser']}  "
-                f"F2P={len(instance.get('FAIL_TO_PASS') or [])}  "
-                f"P2P={len(instance.get('PASS_TO_PASS') or [])}"
+                f'  {iid}  image={instance["image"]}  parser={instance["log_parser"]}  '
+                f'F2P={len(instance.get("FAIL_TO_PASS") or [])}  '
+                f'P2P={len(instance.get("PASS_TO_PASS") or [])}'
             )
         return 0
 
@@ -970,7 +991,9 @@ def main() -> int:
             print("Inicia Docker y vuelve a intentarlo, o usa --skip-preflight.", file=sys.stderr)
             return 2
         missing_images = [
-            instances[iid]["image"] for iid in selected_ids if not image_present(instances[iid]["image"])
+            instances[iid]["image"]
+            for iid in selected_ids
+            if not image_present(instances[iid]["image"])
         ]
         if missing_images:
             print("❌ Faltan imágenes Docker. Prepáralas con:", file=sys.stderr)
@@ -1036,10 +1059,10 @@ def main() -> int:
             resolved = "✓ resuelta" if result.get("resolved") else "· no resuelta"
             print(
                 f"   {status:20s} {resolved:12s} "
-                f"{result.get('duration_s', 0):7.1f}s  patch={result.get('patch_bytes', 0)}B"
+                f'{result.get("duration_s", 0):7.1f}s  patch={result.get("patch_bytes", 0)}B'
             )
             if result.get("error"):
-                print(f"   ⚠ {result['error']}")
+                print(f'   ⚠ {result["error"]}')
 
             entry = entries.setdefault(iid, {})
             entry["evaluation"] = {
@@ -1053,7 +1076,10 @@ def main() -> int:
             save_state(state)
 
             if status in ("infra_error", "timeout") and not args.keep_going:
-                print("❌ Error de infraestructura; deteniendo. Usa --keep-going para continuar.", file=sys.stderr)
+                print(
+                    "❌ Error de infraestructura; deteniendo. Usa --keep-going para continuar.",
+                    file=sys.stderr,
+                )
                 break
     except KeyboardInterrupt:
         print("\n⚠ Interrumpido por el usuario. Se guardará el informe parcial.", file=sys.stderr)
@@ -1061,8 +1087,8 @@ def main() -> int:
     run_meta["finished_at"] = datetime.now(timezone.utc).isoformat()
     write_reports(run_dir, run_meta, results)
     print()
-    print(f"Informe: {run_dir / 'report.md'}")
-    print(f"JSON:    {run_dir / 'report.json'}")
+    print(f'Informe: {run_dir / "report.md"}')
+    print(f'JSON:    {run_dir / "report.json"}')
     return 0
 
 

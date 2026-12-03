@@ -1,0 +1,748 @@
+//! Ejecución de subagentes LLM por nodo hoja con budget, checkpoint y rollback.
+//! REQ-010
+
+use crate::change_engine::{ChangeEngine, ChangeEngineConfig};
+use crate::hierarchy::HierarchyNode;
+use crate::llm::{LlmClient, Message, ToolSchema};
+use crate::routing::{ModelRegistry, RoutingPolicy};
+use crate::telemetry::{
+    end_task_span, record_llm_call, record_tool_call, record_verification, task_span,
+};
+use crate::tools::{ModelCost, ToolContext, ToolRegistry, ToolResponseType};
+use crate::verification_engine::VerificationEngine;
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+use uuid::Uuid;
+
+/// Configuración del subagente.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SubAgentConfig {
+    pub max_tokens: u32,
+    pub max_tool_calls: u32,
+    pub timeout_secs: u64,
+    pub verify_each_step: bool,
+}
+
+impl Default for SubAgentConfig {
+    fn default() -> Self {
+        Self {
+            max_tokens: 8192,
+            max_tool_calls: 10,
+            timeout_secs: 120,
+            verify_each_step: true,
+        }
+    }
+}
+
+/// Registro de una llamada a herramienta durante la ejecución.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ToolCallRecord {
+    pub tool: String,
+    pub arguments: serde_json::Value,
+    pub result: serde_json::Value,
+    pub duration_ms: u64,
+    pub success: bool,
+}
+
+/// Resultado de la ejecución de un subagente.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SubAgentResult {
+    pub success: bool,
+    pub output: String,
+    pub tool_calls: Vec<ToolCallRecord>,
+    pub checkpoints: Vec<String>,
+    pub cost: ModelCost,
+    pub duration_ms: u64,
+}
+
+/// Ejecutor de subagentes para nodos hoja.
+/// REQ-010
+pub struct SubAgentExecutor {
+    pub config: SubAgentConfig,
+    pub llm_client: LlmClient,
+    pub tool_registry: ToolRegistry,
+    pub change_engine: ChangeEngine,
+    pub verification_engine: VerificationEngine,
+}
+
+impl SubAgentExecutor {
+    pub fn new(
+        config: SubAgentConfig,
+        llm_client: LlmClient,
+        tool_registry: ToolRegistry,
+        change_engine: ChangeEngine,
+        verification_engine: VerificationEngine,
+    ) -> Self {
+        Self {
+            config,
+            llm_client,
+            tool_registry,
+            change_engine,
+            verification_engine,
+        }
+    }
+
+    /// Ejecuta un nodo hoja (Leaf) y devuelve el resultado.
+    pub async fn execute_leaf(&mut self, node: &HierarchyNode) -> Result<SubAgentResult, String> {
+        let task_id = format!("subagent-{}-{}", node.id, Uuid::new_v4());
+        let start_time = Instant::now();
+        task_span(&task_id, "subagent_execution", &node.name);
+
+        // Validar que es hoja
+        if !matches!(
+            node.decomposition,
+            crate::hierarchy::DecompositionStatus::Leaf
+        ) {
+            return Err(format!(
+                "Nodo {} no es hoja (Leaf), no se puede ejecutar como subagente",
+                node.id
+            ));
+        }
+
+        // Validar que tiene routing asignado
+        let routing = node
+            .routing
+            .as_ref()
+            .ok_or_else(|| format!("Nodo {} no tiene routing asignado", node.id))?;
+
+        // Configurar LLM client con el modelo/endpoint del routing
+        self.llm_client = LlmClient::new(
+            routing.selected.endpoint.clone(),
+            routing.selected.model.clone(),
+        )
+        .with_allow_remote(false); // Regla 4: local-only por defecto
+
+        // Checkpoint inicial
+        let initial_checkpoint = self
+            .change_engine
+            .create_checkpoint(
+                &format!("subagent-init-{}", node.id),
+                &format!("Initial checkpoint for subagent {}", node.id),
+            )
+            .map_err(|e| format!("Error creando checkpoint inicial: {}", e))?;
+        let mut checkpoints = vec![initial_checkpoint.clone()];
+
+        // Construir prompt para el subagente
+        let prompt = self.build_agent_prompt(node);
+        let available_tools = self.get_available_tools(node);
+
+        let mut total_cost = ModelCost::default();
+        let mut tool_calls = Vec::new();
+        let mut final_output = String::new();
+        let mut tool_call_count = 0;
+
+        // Bucle de tool calls (máx max_tool_calls)
+        loop {
+            if tool_call_count >= self.config.max_tool_calls {
+                let msg = format!(
+                    "Límite de tool calls alcanzado ({})",
+                    self.config.max_tool_calls
+                );
+                self.change_engine
+                    .rollback(&initial_checkpoint)
+                    .map_err(|e| format!("Rollback falló: {}", e))?;
+                end_task_span(&task_id, false, start_time.elapsed(), &msg);
+                return Ok(SubAgentResult {
+                    success: false,
+                    output: msg,
+                    tool_calls,
+                    checkpoints,
+                    cost: total_cost,
+                    duration_ms: start_time.elapsed().as_millis() as u64,
+                });
+            }
+
+            // Llamada al LLM con timeout
+            let outcome = match tokio::time::timeout(
+                Duration::from_secs(self.config.timeout_secs),
+                self.llm_client.chat_with_native_tools(
+                    vec![Message {
+                        role: "user".to_string(),
+                        content: prompt.clone(),
+                        tool_calls: None,
+                        tool_call_id: None,
+                        name: None,
+                    }],
+                    Some(available_tools.clone()),
+                    None,
+                ),
+            )
+            .await
+            {
+                Ok(Ok(outcome)) => outcome,
+                Ok(Err(e)) => {
+                    let msg = format!("Error LLM: {}", e);
+                    self.change_engine
+                        .rollback(&initial_checkpoint)
+                        .map_err(|e| format!("Rollback falló: {}", e))?;
+                    end_task_span(&task_id, false, start_time.elapsed(), &msg);
+                    return Ok(SubAgentResult {
+                        success: false,
+                        output: msg,
+                        tool_calls,
+                        checkpoints,
+                        cost: total_cost,
+                        duration_ms: start_time.elapsed().as_millis() as u64,
+                    });
+                }
+                Err(_) => {
+                    let msg = format!("Timeout LLM ({}s)", self.config.timeout_secs);
+                    self.change_engine
+                        .rollback(&initial_checkpoint)
+                        .map_err(|e| format!("Rollback falló: {}", e))?;
+                    end_task_span(&task_id, false, start_time.elapsed(), &msg);
+                    return Ok(SubAgentResult {
+                        success: false,
+                        output: msg,
+                        tool_calls,
+                        checkpoints,
+                        cost: total_cost,
+                        duration_ms: start_time.elapsed().as_millis() as u64,
+                    });
+                }
+            };
+
+            // Acumular coste
+            let step_cost = ModelCost {
+                input_tokens: outcome
+                    .usage
+                    .get("prompt_tokens")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0) as u64,
+                output_tokens: outcome
+                    .usage
+                    .get("completion_tokens")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0) as u64,
+                cache_creation_tokens: outcome
+                    .usage
+                    .get("cache_creation_tokens")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0) as u64,
+                cache_read_tokens: outcome
+                    .usage
+                    .get("cache_read_tokens")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0) as u64,
+                total_cost_usd: 0.0,
+            };
+            total_cost.add(&step_cost);
+
+            // Telemetría LLM
+            record_llm_call(
+                &task_id,
+                &self.llm_client.model(),
+                outcome.usage.get("prompt_tokens").and_then(|v| v.as_u64()),
+                outcome
+                    .usage
+                    .get("completion_tokens")
+                    .and_then(|v| v.as_u64()),
+                Duration::from_millis(
+                    outcome
+                        .timings
+                        .as_ref()
+                        .and_then(|v| v.get("total_ms"))
+                        .and_then(|v| v.as_u64())
+                        .unwrap_or(0),
+                ),
+                true,
+                None,
+            );
+
+            // Verificar finish_reason
+            if outcome.finish_reason.as_deref() == Some("length") {
+                let msg =
+                    "Respuesta truncada (finish_reason=length), abortando tool calls".to_string();
+                self.change_engine
+                    .rollback(&initial_checkpoint)
+                    .map_err(|e| format!("Rollback falló: {}", e))?;
+                end_task_span(&task_id, false, start_time.elapsed(), &msg);
+                return Ok(SubAgentResult {
+                    success: false,
+                    output: msg,
+                    tool_calls,
+                    checkpoints,
+                    cost: total_cost,
+                    duration_ms: start_time.elapsed().as_millis() as u64,
+                });
+            }
+
+            // Procesar tool calls de la respuesta
+            let tool_calls_in_response = outcome.message.tool_calls.clone().unwrap_or_default();
+            if tool_calls_in_response.is_empty() {
+                // Sin tool calls: respuesta final
+                final_output = outcome.message.content.clone();
+                break;
+            }
+
+            // Ejecutar cada tool call
+            for tc in tool_calls_in_response {
+                if tool_call_count >= self.config.max_tool_calls {
+                    break;
+                }
+
+                let tool_start = Instant::now();
+                let tool_name = tc.function.name.clone();
+                let tool_args: HashMap<String, serde_json::Value> =
+                    match serde_json::from_str(&tc.function.arguments) {
+                        Ok(v) => v,
+                        Err(e) => {
+                            let err_result = ToolResponseType::Error {
+                                content: format!("Args inválidos: {}", e),
+                                metadata: None,
+                                code: None,
+                            };
+                            let result_json =
+                                serde_json::to_value(&err_result).unwrap_or(serde_json::json!({}));
+                            tool_calls.push(ToolCallRecord {
+                                tool: tool_name.clone(),
+                                arguments: serde_json::json!({}),
+                                result: result_json,
+                                duration_ms: tool_start.elapsed().as_millis() as u64,
+                                success: false,
+                            });
+                            record_tool_call(
+                                &task_id,
+                                &tool_name,
+                                None,
+                                false,
+                                serde_json::json!({}),
+                                None,
+                                Duration::from_millis(tool_start.elapsed().as_millis() as u64),
+                                false,
+                                Some(format!("Args inválidos: {}", e)),
+                            );
+                            self.change_engine
+                                .rollback(&initial_checkpoint)
+                                .map_err(|e| format!("Rollback falló: {}", e))?;
+                            end_task_span(
+                                &task_id,
+                                false,
+                                start_time.elapsed(),
+                                &format!("Argumentos inválidos para {}: {}", tool_name, e),
+                            );
+                            return Ok(SubAgentResult {
+                                success: false,
+                                output: format!("Argumentos inválidos para {}: {}", tool_name, e),
+                                tool_calls,
+                                checkpoints,
+                                cost: total_cost,
+                                duration_ms: start_time.elapsed().as_millis() as u64,
+                            });
+                        }
+                    };
+
+                // Ejecutar tool
+                let context = ToolContext {
+                    task_id: Some(task_id.clone()),
+                    message_id: None,
+                    iteration: Some(tool_call_count),
+                    working_dir: Some(
+                        std::env::current_dir()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .to_string(),
+                    ),
+                    session_id: Some(task_id.clone()),
+                };
+
+                let result = self
+                    .tool_registry
+                    .call_tool(&tool_name, tool_args.clone(), context)
+                    .await;
+                let tool_duration = tool_start.elapsed().as_millis() as u64;
+
+                let (success, result_type) = match result {
+                    Ok(r) => (true, r),
+                    Err(e) => (
+                        false,
+                        ToolResponseType::Error {
+                            content: e.to_string(),
+                            metadata: None,
+                            code: None,
+                        },
+                    ),
+                };
+
+                let result_json =
+                    serde_json::to_value(&result_type).unwrap_or(serde_json::json!({}));
+                let result_json_for_record = result_json.clone();
+                tool_calls.push(ToolCallRecord {
+                    tool: tool_name.clone(),
+                    arguments: serde_json::to_value(tool_args).unwrap_or(serde_json::json!({})),
+                    result: result_json,
+                    duration_ms: tool_duration,
+                    success,
+                });
+
+                record_tool_call(
+                    &task_id,
+                    &tool_name,
+                    None,
+                    success,
+                    serde_json::json!({}),
+                    Some(result_json_for_record.clone()),
+                    Duration::from_millis(tool_duration),
+                    success,
+                    if success {
+                        None
+                    } else {
+                        Some(result_json_for_record.to_string())
+                    },
+                );
+
+                // Si falló críticamente, rollback
+                if !success {
+                    let msg = format!("Tool call falló: {} -> {:?}", tool_name, result_type);
+                    self.change_engine
+                        .rollback(&initial_checkpoint)
+                        .map_err(|e| format!("Rollback falló: {}", e))?;
+                    end_task_span(&task_id, false, start_time.elapsed(), &msg);
+                    return Ok(SubAgentResult {
+                        success: false,
+                        output: msg,
+                        tool_calls,
+                        checkpoints,
+                        cost: total_cost,
+                        duration_ms: start_time.elapsed().as_millis() as u64,
+                    });
+                }
+
+                // Verificación opcional por paso
+                if self.config.verify_each_step {
+                    let verification_result = self
+                        .verification_engine
+                        .verify(&task_id, None, node.verification.clone())
+                        .await;
+
+                    let passed = verification_result.is_ok();
+                    let details = verification_result
+                        .as_ref()
+                        .map(|v| format!("{:?}", v))
+                        .unwrap_or_default();
+                    record_verification(&task_id, &tool_name, 1, passed, details, Vec::new());
+
+                    if !passed {
+                        let msg = format!(
+                            "Verificación falló tras {}: {:?}",
+                            tool_name,
+                            verification_result.err()
+                        );
+                        self.change_engine
+                            .rollback(&initial_checkpoint)
+                            .map_err(|e| format!("Rollback falló: {}", e))?;
+                        end_task_span(&task_id, false, start_time.elapsed(), &msg);
+                        return Ok(SubAgentResult {
+                            success: false,
+                            output: msg,
+                            tool_calls,
+                            checkpoints,
+                            cost: total_cost,
+                            duration_ms: start_time.elapsed().as_millis() as u64,
+                        });
+                    }
+                }
+
+                // Checkpoint tras paso exitoso
+                let cp = self
+                    .change_engine
+                    .create_checkpoint(
+                        &format!("subagent-{}-step-{}", node.id, tool_call_count),
+                        &format!("Checkpoint after tool call {}", tool_name),
+                    )
+                    .map_err(|e| format!("Error creando checkpoint: {}", e))?;
+                checkpoints.push(cp);
+
+                tool_call_count += 1;
+            }
+        }
+
+        // Calcular coste USD/energía si el perfil tiene tarifas
+        if let (Some(in_rate), Some(out_rate)) = (
+            routing.selected.input_cost_usd_per_million,
+            routing.selected.output_cost_usd_per_million,
+        ) {
+            total_cost.total_cost_usd = (total_cost.input_tokens as f64 / 1_000_000.0) * in_rate
+                + (total_cost.output_tokens as f64 / 1_000_000.0) * out_rate;
+        }
+
+        end_task_span(
+            &task_id,
+            true,
+            start_time.elapsed(),
+            "Subagent execution completed",
+        );
+        Ok(SubAgentResult {
+            success: true,
+            output: final_output,
+            tool_calls,
+            checkpoints,
+            cost: total_cost,
+            duration_ms: start_time.elapsed().as_millis() as u64,
+        })
+    }
+
+    fn build_agent_prompt(&self, node: &HierarchyNode) -> String {
+        format!(
+            r#"Eres un agente especializado ejecutando una tarea atómica.
+
+TAREA: {}
+DESCRIPCIÓN: {}
+HERRAMIENTA ASIGNADA: {:?}
+RIESGO: {}
+
+INSTRUCCIONES:
+1. Ejecuta la tarea usando SOLO las herramientas disponibles.
+2. Si no necesitas herramientas, responde directamente con el resultado.
+3. Si usas herramientas, llama a UNA a la vez y espera el resultado.
+4. Sé conciso y preciso.
+5. No inventes herramientas ni salidas."#,
+            node.name,
+            node.description,
+            node.routing.as_ref().map(|r| r.selected.model.clone()),
+            node.risk_level
+        )
+    }
+
+    fn get_available_tools(&self, _node: &HierarchyNode) -> Vec<crate::llm::ToolSchema> {
+        let mut schemas = Vec::new();
+        let tool_names = vec!["read_file", "grep", "list_dir", "file_exists"];
+        for name in tool_names {
+            if let Some(schema) = self
+                .tool_registry
+                .get_tools_schema()
+                .into_iter()
+                .find(|s| s.name == name)
+            {
+                // Convert tools::ToolSchema to llm::ToolSchema
+                schemas.push(crate::llm::ToolSchema {
+                    schema_type: "function".to_string(),
+                    function: crate::llm::FunctionSchema {
+                        name: schema.name,
+                        description: schema.description,
+                        parameters: schema.parameters,
+                    },
+                });
+            }
+        }
+        schemas
+    }
+}
+
+/// Ejecuta un árbol jerárquico completo (nodos hoja en orden topológico).
+/// REQ-010: integración en hierarchy.rs
+pub async fn execute_tree(
+    hierarchy: &mut crate::hierarchy::Hierarchy,
+    registry: &crate::routing::ModelRegistry,
+    routing_policy: &crate::routing::RoutingPolicy,
+    max_iterations: u32,
+) -> Result<crate::change_engine::ExecutionResult, String> {
+    // 1. Descomponer todos los nodos Required/DepthLimit
+    hierarchy.decompose_all(registry, routing_policy).await?;
+
+    // 2. Recopilar nodos hoja en orden topológico
+    let leaf_nodes = collect_leaf_nodes(&hierarchy.root);
+
+    // 3. Ejecutar cada hoja
+    let mut completed = 0;
+    let mut failed_node = None;
+    let mut total_tool_calls = 0;
+
+    for node_id in &leaf_nodes {
+        if total_tool_calls >= max_iterations {
+            break;
+        }
+
+        // Buscar nodo mutable
+        if let Some(node) = hierarchy.find_node_mut(&node_id) {
+            // Asignar routing si no tiene
+            if node.routing.is_none() {
+                let request = build_route_request(node);
+                match registry.route(&request, routing_policy) {
+                    Ok(decision) => node.routing = Some(decision),
+                    Err(e) => {
+                        failed_node = Some(node_id.clone());
+                        break;
+                    }
+                }
+            }
+
+            // Crear executor y ejecutar
+            let config = SubAgentConfig::default();
+            let llm_client = crate::llm::LlmClient::new(
+                node.routing.as_ref().unwrap().selected.endpoint.clone(),
+                node.routing.as_ref().unwrap().selected.model.clone(),
+            );
+            let tool_registry = ToolRegistry::new();
+            let change_engine = crate::change_engine::ChangeEngine::new(
+                std::env::current_dir().unwrap(),
+                crate::change_engine::ChangeEngineConfig::default(),
+            )
+            .map_err(|e| format!("ChangeEngine creation failed: {}", e))?;
+            let verification_engine = crate::verification_engine::VerificationEngine::new(
+                std::env::current_dir().unwrap().as_path(),
+            );
+
+            let mut executor = SubAgentExecutor::new(
+                config,
+                llm_client,
+                tool_registry,
+                change_engine,
+                verification_engine,
+            );
+            let result = executor.execute_leaf(node).await?;
+
+            total_tool_calls += result.tool_calls.len() as u32;
+
+            if !result.success {
+                failed_node = Some(node_id.clone());
+                node.decomposition = crate::hierarchy::DecompositionStatus::Leaf;
+                break;
+            }
+
+            completed += 1;
+        }
+    }
+
+    let success = failed_node.is_none() && completed == leaf_nodes.len();
+
+    Ok(crate::change_engine::ExecutionResult {
+        success,
+        final_state: if success {
+            crate::change_engine::ExecutionState::Completed
+        } else {
+            crate::change_engine::ExecutionState::Failed
+        },
+        completed_steps: Vec::new(),
+        failed_step: failed_node,
+        error: None,
+        duration: std::time::Duration::from_secs(0),
+    })
+}
+
+fn collect_leaf_nodes(root: &crate::hierarchy::HierarchyNode) -> Vec<String> {
+    let mut leaves = Vec::new();
+    collect_leaves_recursive(root, &mut leaves);
+    leaves
+}
+
+fn collect_leaves_recursive(node: &crate::hierarchy::HierarchyNode, leaves: &mut Vec<String>) {
+    if matches!(
+        node.decomposition,
+        crate::hierarchy::DecompositionStatus::Leaf
+    ) {
+        leaves.push(node.id.clone());
+    } else {
+        for child in &node.children {
+            collect_leaves_recursive(child, leaves);
+        }
+    }
+}
+
+fn build_route_request(node: &crate::hierarchy::HierarchyNode) -> crate::routing::RouteRequest {
+    use crate::routing::{RiskLevel, TaskClass, TaskConstraint};
+    crate::routing::RouteRequest {
+        task_class: node.task_class.clone(),
+        constraint: if node.routing.as_ref().is_some() {
+            TaskConstraint::SchemaBound
+        } else {
+            TaskConstraint::OpenEnded
+        },
+        risk: node.risk_level,
+        estimated_prompt_tokens: node.estimated_tokens,
+        estimated_completion_tokens: (node.estimated_tokens / 4).clamp(64, 2048),
+        requires_reasoning: matches!(
+            node.task_class,
+            TaskClass::Planning | TaskClass::Decomposition
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hierarchy::{DecompositionStatus, HierarchyNode};
+    use crate::planner::VerificationScope;
+    use crate::routing::{RiskLevel, TaskClass};
+
+    fn sample_leaf() -> HierarchyNode {
+        HierarchyNode {
+            id: "leaf-1".to_string(),
+            parent_id: Some("phase-1".to_string()),
+            depth: 2,
+            name: "Write hello world".to_string(),
+            description: "Create a simple Rust file".to_string(),
+            task_class: TaskClass::CodeEdit,
+            estimated_tokens: 512,
+            risk_level: RiskLevel::Low,
+            verification: VerificationScope::default(),
+            routing: None,
+            decomposition: DecompositionStatus::Leaf,
+            children: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn subagent_config_defaults() {
+        let config = SubAgentConfig::default();
+        assert_eq!(config.max_tokens, 8192);
+        assert_eq!(config.max_tool_calls, 10);
+        assert_eq!(config.timeout_secs, 120);
+        assert!(config.verify_each_step);
+    }
+
+    #[test]
+    fn tool_call_record_serialization() {
+        let record = ToolCallRecord {
+            tool: "write_file".to_string(),
+            arguments: serde_json::json!({"path": "test.rs", "content": "fn main() {}"}),
+            result: serde_json::json!({"status": "ok"}),
+            duration_ms: 100,
+            success: true,
+        };
+        let json = serde_json::to_string(&record).unwrap();
+        assert!(json.contains("write_file"));
+        assert!(json.contains("ok"));
+    }
+
+    #[test]
+    fn subagent_result_serialization() {
+        let result = SubAgentResult {
+            success: true,
+            output: "Done".to_string(),
+            tool_calls: vec![],
+            checkpoints: vec!["cp1".to_string()],
+            cost: ModelCost::default(),
+            duration_ms: 500,
+        };
+        let json = serde_json::to_string(&result).unwrap();
+        assert!(json.contains("Done"));
+        assert!(json.contains("cp1"));
+    }
+
+    #[test]
+    fn model_cost_add() {
+        let c1 = ModelCost {
+            input_tokens: 100,
+            output_tokens: 50,
+            cache_creation_tokens: 0,
+            cache_read_tokens: 0,
+            total_cost_usd: 0.0,
+        };
+        let c2 = ModelCost {
+            input_tokens: 200,
+            output_tokens: 100,
+            cache_creation_tokens: 10,
+            cache_read_tokens: 5,
+            total_cost_usd: 0.0,
+        };
+        let mut sum = c1;
+        sum.add(&c2);
+        assert_eq!(sum.input_tokens, 300);
+        assert_eq!(sum.output_tokens, 150);
+        assert_eq!(sum.cache_creation_tokens, 10);
+        assert_eq!(sum.cache_read_tokens, 5);
+    }
+}

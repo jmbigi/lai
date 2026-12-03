@@ -1,0 +1,128 @@
+# Lecciones aprendidas de lai (esquema better-project).
+# Campos obligatorios: id, proyecto, fase, categoria, problema,
+# recomendacion, estado, fecha.
+- id: L-2026-001
+  proyecto: lai
+  fase: auditoria-metarreglas
+  categoria: gobernanza
+  problema: >-
+    AGENTS.md y DOCUMENTACION_REGLAS.md enlazaban thinker, better-ai y
+    better-project, pero no incorporaban el ruleset P0/P1 ni una verificacion
+    reproducible; el cumplimiento se afirmaba sin evidencia.
+  recomendacion: >-
+    Adoptar una adaptacion explicita del ruleset en
+    DOCS/REGLAS_METAPROYECTOS.md y verificarla con scripts/check_metarules.py
+    en make check y pre-commit.
+  estado: implementada
+  fecha: 2026-12-03
+
+- id: L-2026-002
+  proyecto: lai
+  fase: auditoria-metarreglas
+  categoria: documentacion
+  problema: >-
+    CHECKLIST.md era una checklist historica de release, no la checklist
+    pre-entrega obligatoria de better-ai; se citaba como si cumpliera ese rol.
+  recomendacion: >-
+    Crear CHECKLIST_ENTREGA.md con los 11 items obligatorios y dejar en
+    CHECKLIST.md un aviso que apunte al documento vigente.
+  estado: implementada
+  fecha: 2026-12-03
+
+- id: L-2026-003
+  proyecto: lai
+  fase: auditoria-metarreglas
+  categoria: calidad
+  problema: >-
+    tui.rs registraba duration_ms = Some(0) con un TODO, de modo que la TUI
+    mostraba una duracion falsa y el codigo violaba P1.33.
+  recomendacion: >-
+    Guardar Instant al iniciar la tool call y calcular elapsed() al completar;
+    eliminar el TODO y verificar con cargo fmt/clippy/test.
+  estado: implementada
+  fecha: 2026-12-03
+
+- id: L-2026-004
+  proyecto: lai
+  fase: auditoria-metarreglas
+  categoria: seguridad
+  problema: >-
+    El opencode.json de better-ai usa el formato V1 (permission, provider,
+    agent), incompatible con el campo V2 permissions; copiarlo tal cual habria
+    dado una falsa sensacion de proteccion.
+  recomendacion: >-
+    Adaptar los guardarrailes al esquema V2, validar el JSON con el verificador
+    y mantener los deny criticos al final del array ordenado.
+  estado: implementada
+  fecha: 2026-12-03
+
+- id: L-2026-005
+  proyecto: lai
+  fase: slm-jerarquico
+  categoria: honestidad
+  problema: >-
+    El documento de origen mezclaba cifras verificadas con rangos de memoria,
+    horas por consulta y factores de energia que no se pudieron confirmar; ademas
+    lai solo tiene un modelo local medido, no una flota de SLMs.
+  recomendacion: >-
+    Citar solo cifras verificadas, marcar las no verificadas, no presentar
+    cifras externas como resultados de lai y exigir evidencia por perfil antes
+    de declarar measured: true.
+  estado: implementada
+  fecha: 2026-12-03
+
+- id: L-2026-006
+  proyecto: lai
+  fase: fase2-descomposicion
+  categoria: arquitectura
+  problema: >-
+    La Fase 1 dejó los nodos Required/DepthLimit como señales pasivas sin generar
+    hijos ejecutables; cmd_plan execute recorría el Plan plano, no el árbol
+    jerárquico. Mezclar descomposición y ejecución en un solo paso dificultaría
+    testabilidad, inspección humana y reintentos.
+  recomendacion: >-
+    Separar en dos fases explícitas: (1) Decomposer genera hijos con LLM local +
+    validador determinista 100% Rust; (2) SubAgentExecutor ejecuta hojas con
+    budget acotado, checkpoint/rollback por tool call vía ChangeEngine,
+    verificación opcional por paso. Guardar PLAN_TREE.json entre fases para
+    inspección y reintentos.
+  estado: implementada
+  fecha: 2026-12-03
+
+- id: L-2026-007
+  proyecto: lai
+  fase: fase2.5-subagent-executor
+  categoria: implementacion
+  problema: >-
+    El SubAgentExecutor de la Fase 2 era solo un stub que devolvía éxito simulado
+    sin ejecutar tool calls reales, sin checkpoints, sin verificación y sin acumular
+    coste real. Esto hacía que `plan execute --decompose` no funcionara de verdad.
+  recomendacion: >-
+    Implementar SubAgentExecutor real con: LlmClient configurado por routing del
+    nodo, ToolRegistry filtrado, ChangeEngine para checkpoints/rollback por tool
+    call, VerificationEngine opcional por paso, telemetría completa y manejo de
+    finish_reason=length, timeout y rollback automático.
+  estado: implementada
+  fecha: 2026-12-03
+
+- id: L-2026-008
+  proyecto: lai
+  fase: fase3-agregacion-medicion-especialistas
+  categoria: arquitectura
+  problema: >-
+    La Fase 2.5 completó la ejecución real de subagentes, pero faltaban cuatro
+    capacidades críticas sinérgicas: (1) agregación semántica de resultados en
+    nodos padre, (2) medición real de tiempo/tokens/energía por modelo/clase,
+    (3) registro de especialistas locales (LoRA/QLoRA, cuantización) con validadores,
+    y (4) routing adaptativo que aprenda de fallos observados. Implementarlas
+    por separado perdería la sinergia: medición alimenta routing, especialistas
+    mejoran accuracy, agregación completa la jerarquía.
+  recomendacion: >-
+    Implementar cuatro módulos independientes pero integrados: (1) aggregation.rs
+    para síntesis semántica en nodos padre, (2) measurement.rs para benchmark real
+    que alimenta ModelProfile, (3) specialist.rs para LoRA/QLoRA con validadores
+    que routing prefiere, y (4) adaptive_routing.rs que aprende de fallos usando
+    historial de decisiones/outcomes. Integrar en hierarchy.rs, routing.rs,
+    commands.rs. Subcomandos CLI: measure, specialist, routing adapt.
+  estado: implementada
+  fecha: 2026-12-03

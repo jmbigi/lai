@@ -134,12 +134,8 @@ def mcnemar(a: dict, b: dict) -> dict | None:
     Usa la corrección de continuidad de Edwards y, con pocos pares, el test
     exacto binomial (que es el que corresponde con n pequeño).
     """
-    a_map = {
-        i.get("instance_id"): bool(i.get("resolved")) for i in a.get("instances") or []
-    }
-    b_map = {
-        i.get("instance_id"): bool(i.get("resolved")) for i in b.get("instances") or []
-    }
+    a_map = {i.get("instance_id"): bool(i.get("resolved")) for i in a.get("instances") or []}
+    b_map = {i.get("instance_id"): bool(i.get("resolved")) for i in b.get("instances") or []}
     shared = set(a_map) & set(b_map)
     if not shared:
         return None
@@ -193,7 +189,7 @@ def build_comparison(
     problems = comparability(a, b, allow_harness_diff)
     warnings = [
         f"harness distinto en '{field}': "
-        f"{(a.get('run') or {}).get(field)!r} vs {(b.get('run') or {}).get(field)!r}"
+        f'{(a.get("run") or {}).get(field)!r} vs {(b.get("run") or {}).get(field)!r}'
         for field in HARNESS_FIELDS
         if (a.get("run") or {}).get(field) != (b.get("run") or {}).get(field)
     ]
@@ -261,16 +257,16 @@ def render_text(result: dict) -> str:
     lines = [
         "Comparación SWE (Regla 12)",
         "",
-        f"  A: {result['a']['model']}  [{result['a']['run_id']}]",
-        f"     {result['a']['resolved']}/{result['a']['attempted']} = "
-        f"{estimate.format_pct(result['a']['rate'])} "
-        f"[{estimate.format_pct(result['a']['ci95'][0])} – "
-        f"{estimate.format_pct(result['a']['ci95'][1])}]",
-        f"  B: {result['b']['model']}  [{result['b']['run_id']}]",
-        f"     {result['b']['resolved']}/{result['b']['attempted']} = "
-        f"{estimate.format_pct(result['b']['rate'])} "
-        f"[{estimate.format_pct(result['b']['ci95'][0])} – "
-        f"{estimate.format_pct(result['b']['ci95'][1])}]",
+        f'  A: {result["a"]["model"]}  [{result["a"]["run_id"]}]',
+        f'     {result["a"]["resolved"]}/{result["a"]["attempted"]} = '
+        f'{estimate.format_pct(result["a"]["rate"])} '
+        f'[{estimate.format_pct(result["a"]["ci95"][0])} – '
+        f'{estimate.format_pct(result["a"]["ci95"][1])}]',
+        f'  B: {result["b"]["model"]}  [{result["b"]["run_id"]}]',
+        f'     {result["b"]["resolved"]}/{result["b"]["attempted"]} = '
+        f'{estimate.format_pct(result["b"]["rate"])} '
+        f'[{estimate.format_pct(result["b"]["ci95"][0])} – '
+        f'{estimate.format_pct(result["b"]["ci95"][1])}]',
         "",
     ]
     for warning in result.get("warnings") or []:
@@ -286,27 +282,21 @@ def render_text(result: dict) -> str:
         lines.append(result["note"])
         return "\n".join(lines)
 
-    lines.append(
-        f"Diferencia (A − B): {result['difference'] * 100:+.1f} pp"
-    )
-    lines.append(f"  error estándar por clusters: {result['se_cluster'] * 100:.1f} pp")
-    lines.append(f"  z = {result['z']:.2f}, p = {result['p_value']:.3f}")
-    verdict = (
-        "significativa al 5 %"
-        if result["significant_at_0_05"]
-        else "NO significativa al 5 %"
-    )
+    lines.append(f'Diferencia (A − B): {result["difference"] * 100:+.1f} pp')
+    lines.append(f'  error estándar por clusters: {result["se_cluster"] * 100:.1f} pp')
+    lines.append(f'  z = {result["z"]:.2f}, p = {result["p_value"]:.3f}')
+    verdict = "significativa al 5 %" if result["significant_at_0_05"] else "NO significativa al 5 %"
     lines.append(f"  → {verdict}")
     paired = result.get("mcnemar")
     if paired:
         lines.append("")
         lines.append("Prueba pareada (McNemar) sobre las instancias compartidas:")
         lines.append(
-            f"  compartidas: {paired['shared']}  ·  solo A: {paired['a_only']}  ·  "
-            f"solo B: {paired['b_only']}  ·  ambas: {paired['both']}"
+            f'  compartidas: {paired["shared"]}  ·  solo A: {paired["a_only"]}  ·  '
+            f'solo B: {paired["b_only"]}  ·  ambas: {paired["both"]}'
         )
         lines.append(
-            f"  p = {paired['p_value']:.3f} ({paired['method']}) → "
+            f'  p = {paired["p_value"]:.3f} ({paired["method"]}) → '
             + ("significativa al 5 %" if paired["p_value"] < 0.05 else "NO significativa al 5 %")
         )
         if paired["both"] == paired["shared"] or paired["a_only"] + paired["b_only"] == 0:

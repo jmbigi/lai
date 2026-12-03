@@ -39,7 +39,9 @@ lai_rust/
     ├── tools.rs             # ToolRegistry (17 tools) + JSON schemas + perfiles (full/bash)
     ├── context_budget.rs    # presupuesto de contexto: elide salidas antiguas
     ├── context.rs           # project understanding (structure, docs, patterns, objectives)
-    ├── planner.rs           # DAG planner + SPEC.md generation
+    ├── planner.rs           # DAG planner + SPEC.md + PLAN_TREE.json
+    ├── routing.rs           # model registry + local-only routing (REQ-007)
+    ├── hierarchy.rs         # deterministic plan tree + cost summary (REQ-008)
     ├── change_engine.rs     # controlled changes, diff/patch, checkpoints, rollback
     ├── diagnostic_engine.rs # failure localisation and root-cause classification
     ├── estimate.rs          # SWE-bench estimation: Wilson CI, rule of three (Regla 12)
@@ -77,6 +79,47 @@ lai_rust/
 7. **Regla 10**: Every change must have a before/after record in a change document (see `DOCS/CAMBIOS_2026-11-26.md`).
 8. **Regla 12**: Any SWE-bench capability claim must be a measured estimate with an explicit denominator, Wilson 95% interval, sample size and run context. `n < 30` is PRELIMINAR; zero resolved is published as an upper bound (≈ 3/n), never as 0 %. Tool: `swebench/estimate.py` / `lai swe-estimate`.
 9. **Regla 13**: Every SWE run must be registered in `swebench/data/registry.jsonl`; `DOCS/REGISTRO_SWE.md` is generated from it (`--doc`), never hand-edited. One immutable row per `run_id`, full run context, `null` for unknown values. Local model inventory lives in `DOCS/MODELOS_LOCALES.md`. Tool: `swebench/registry.py`, `make swe-register` / `make swe-registry`.
+
+## Planning and local routing
+
+- `lai plan generate "<task>"` writes `SPEC.md`, `PLAN.json` and
+  `PLAN_TREE.json`; `plan show <id>` validates and prints them; `plan execute
+  <id> [--verify]` runs a saved plan and persists its final status.
+- `routing.rs` selects a local model per task class and capacity. Profiles come
+  from `LAI_MODEL_REGISTRY` or `lai_models.json`; without a registry, lai uses a
+  single synthetic profile marked `measured: false`.
+- Routing is local-only by default. A remote endpoint is considered only with
+  `--allow-remote` (explicit Rule 4 exception).
+- Cost and energy are reported only when the profile declares rates or a
+  coefficient; otherwise they are `None`, never invented.
+- `hierarchy.rs` builds a deterministic root → topological phases → steps tree.
+  Nodes that exceed the executor capacity are marked `Required`/`DepthLimit`;
+  this phase does **not** create semantic children or run per-node subagents.
+- Today only Qwen3-8B has a registered SWE measurement (8/62 = 12.9 %,
+  PRELIMINAR). Do not describe the project as having a fleet of measured SLMs.
+
+## Metarules (thinker, better-ai, better-project)
+
+Rules 1–3 are operationalized in `DOCS/REGLAS_METAPROYECTOS.md`:
+
+- **20 P0 rules** are inviolable: evidence, no destruction, no production/SO
+  changes, no secrets, no untrusted content, supply chain, consumption limits.
+- **38 P1 rules** are mandatory: verification, scope, context, quality,
+  honest answers, safeguards, traceability, fail-fast, instrumentation,
+  deterministic agents and gradual delivery.
+- **P2 rules** apply when relevant: open-source tools, small changes,
+  descriptive names and advance warning of broad effects.
+- **Checklist:** `CHECKLIST_ENTREGA.md` is mandatory before closing a task.
+- **Deterministic guardrails:** `opencode.json` and the read-only agents in
+  `.opencode/agents/` (security-auditor, code-reviewer).
+- **Traceability:** requirements in `.docs/requirements/REQ-XXX.md`, lessons in
+  `.docs/lessons/<year>.yaml`, decisions in `DOCS/decisions/`.
+- **Verification:** `python scripts/check_metarules.py` (also `make metarules`,
+  included in `make check` and pre-commit). It checks the ruleset, checklist,
+  permissions, REQ references, lessons, ADR, secrets and placeholders.
+
+The source ruleset is adapted from better-ai (CC BY-SA 4.0); see the attribution
+and conflict hierarchy in `DOCS/REGLAS_METAPROYECTOS.md`.
 
 ## Development Workflow (Rust)
 
@@ -181,6 +224,18 @@ cargo install --path .
 ## Documentation
 
 - `DOCUMENTACION_REGLAS.md` — Single source of truth for rules
+- `DOCS/REGLAS_METAPROYECTOS.md` — Adapted P0/P1/P2 ruleset (Rules 1–3)
+- `CHECKLIST_ENTREGA.md` — Mandatory pre-delivery checklist
+- `.docs/requirements/README.md` — Requirement schema and index (`REQ-XXX`)
+- `.docs/knowledge/` — Versioned project knowledge
+- `.docs/lessons/2026.yaml` — Structured lessons (better-project schema)
+- `DOCS/decisions/ADR-0002-adopcion-metarreglas.md` — Adoption decision
+- `DOCS/CAMBIOS_2026-12-03_METARREGLAS.md` — Before/after record (Rule 10)
+- `scripts/check_metarules.py` — Deterministic metarules verifier
+- `DOCS/ARQUITECTURA_SLM_JERARQUICA.md` — SLM evidence, routing and hierarchy design
+- `DOCS/PLAN_2026-12-03_SLM_JERARQUICO.md` — phased plan for routing/hierarchy
+- `DOCS/CAMBIOS_2026-12-03_SLM_JERARQUICO.md` — before/after record (Rule 10)
+- `DOCS/decisions/ADR-0003-routing-jerarquico.md` — routing decision
 - `DOCS/CAMBIOS_2026-11-26.md` and `DOCS/CAMBIOS_2026-11-26_MEJORAS2.md` — change records (Rule 10)
 - `DOCS/INFERENCIA_LOCAL_BAJA_GAMA.md` — CPU inference guide for low-end teams (Rule 11)
 - `DOCS/REVISION_2026.md` — Technical review and research

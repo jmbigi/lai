@@ -717,16 +717,6 @@ impl LaiToolNodeHandler {
     }
 }
 
-/// Find next sequential node in a graph
-fn find_next_node_in_graph(graph: &LangGraphDefinition, current_id: &str) -> Option<String> {
-    for edge in &graph.edges {
-        if edge.from == current_id && edge.edge_type == LangGraphEdgeType::Sequential {
-            return Some(edge.to.clone());
-        }
-    }
-    None
-}
-
 #[async_trait]
 impl NodeHandler for LaiToolNodeHandler {
     async fn execute(

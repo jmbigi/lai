@@ -41,6 +41,13 @@ thiserror = "1.0"
 # Solo para matar el grupo de procesos al agotar un timeout en Unix.
 libc = "0.2"
 
+# OpenTelemetry (opcional: feature "otel")
+opentelemetry = { version = "0.29", features = ["trace"], optional = true }
+opentelemetry-otlp = { version = "0.17", optional = true }
+opentelemetry_sdk = { version = "0.29", features = ["experimental_async_runtime", "rt-tokio"], optional = true }
+tracing-opentelemetry = { version = "0.27", optional = true }
+tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
+
 tracing = "0.1"
 bytes = "1.5"
 url = "2.5"
@@ -63,6 +70,16 @@ difference = "2.0"
 lto = true
 codegen-units = 1
 strip = true
+
+[features]
+default = []
+otel = [
+    "opentelemetry",
+    "opentelemetry-otlp",
+    "opentelemetry_sdk",
+    "tracing-opentelemetry",
+    "tracing-subscriber",
+]
 
 [profile.dev]
 opt-level = 1

@@ -172,7 +172,9 @@ class LogEvaluationTests(unittest.TestCase):
         injected, changed = evaluate.inject_test_exit_capture(script)
         self.assertTrue(changed)
         self.assertIn("SWEBENCH_TEST_EXIT_CODE=$?", injected)
-        self.assertLess(injected.index("SWEBENCH_TEST_EXIT_CODE"), injected.index(evaluate.END_TEST_OUTPUT))
+        self.assertLess(
+            injected.index("SWEBENCH_TEST_EXIT_CODE"), injected.index(evaluate.END_TEST_OUTPUT)
+        )
 
     def test_build_eval_script_applies_model_patch_first(self):
         script, _ = evaluate.build_eval_script(

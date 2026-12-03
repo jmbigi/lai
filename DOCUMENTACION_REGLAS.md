@@ -25,8 +25,18 @@ Todo decisión técnica, de arquitectura o de producto debe evaluarse bajo este 
 ## 1. Reglas
 
 1. **Seguir las reglas de [thinker](https://github.com/jmbigi/thinker/).**
+   Aplicar su disciplina de investigación: verificar con evidencia, acotar el
+   alcance, no destruir, no exponer secretos y declarar lo no verificado.
 2. **Seguir las reglas de [better-ai](https://github.com/jmbigi/better-ai/).**
+   Aplicar su ruleset P0/P1/P2 y su checklist pre-entrega, adaptados a lai en
+   `DOCS/REGLAS_METAPROYECTOS.md` y `CHECKLIST_ENTREGA.md`. La adaptación se
+   distribuye bajo CC BY-SA 4.0; el código sigue bajo GPL-3.0-or-later.
 3. **Seguir las reglas de [better-project](https://github.com/jmbigi/better-project/).**
+   Mantener trazabilidad `REQ ↔ código` en `.docs/requirements/`, conocimiento
+   versionado en `.docs/knowledge/`, lecciones sistemáticas en
+   `.docs/lessons/<año>.yaml` y decisiones en `DOCS/decisions/`.
+   La verificación reproducible es `scripts/check_metarules.py` (`make
+   metarules`), incluida en `make check` y en pre-commit.
 4. **El código que genera LAI debe ser generado por LLMs locales.**
    Todo archivo, proyecto o reparación producida por las funciones de generación de LAI (`lai code`, `lai project`, `lai auto`, `lai fix` cuando genere código, y cualquier otra ruta que produzca código de usuario) debe provenir de un modelo local. Ningún modelo cloud puede generar, reparar ni sustituir esa salida.
 5. **El código propio de LAI puede ser generado con IA cloud.**
@@ -182,7 +192,7 @@ Si el conflicto persiste, detenerse y preguntar al operador humano.
 
 | Regla | Estado | Evidencia / observación |
 |---|---|---|
-| 1–3. Reglas externas | ✅ | `AGENTS.md` resume el ruleset y enlaza las fuentes. |
+| 1–3. Reglas externas | ✅ | Operacionalizadas el 2026-12-03: `DOCS/REGLAS_METAPROYECTOS.md` (20 P0 + 38 P1 + P2), `CHECKLIST_ENTREGA.md`, `opencode.json`, agentes de solo lectura, `.docs/requirements/`, `.docs/knowledge/`, `.docs/lessons/`, `DOCS/decisions/` y `scripts/check_metarules.py`. La verificación se ejecuta con `make metarules`; el detalle antes/después está en `DOCS/CAMBIOS_2026-12-03_METARREGLAS.md`. |
 | 4. Salida de LAI con LLM local | ✅ | `llm.rs` implementa `is_local_url()` (loopback, rangos privados, `.local`, alias `host.docker.internal`/`gateway.docker.internal` de Docker) y `LlmClient::check_endpoint()` aborta antes de cualquier request si el endpoint no es local, salvo `--allow-remote`. Cubierto por 6 tests unitarios (2026-11-26). Los alias de Docker se aceptan porque resuelven a la propia máquina: son la vía para llegar a un Ollama local desde un contenedor. |
 | 5. Código propio de LAI con IA cloud | ✅ | Permitido explícitamente por esta revisión (2026-11-21). |
 | 6. Honestidad | ⚠️ En mejora | Documentos históricos contenían cifras desactualizadas (p. ej. `chess.py` 12,959 bytes vs. 8,706 reales). Se añadieron avisos de vigencia. |
@@ -203,8 +213,10 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–11 y evitar duplicados.
-5. Verificarse con `make check` (incluye `scripts/check_docs.py`).
+4. Mantener la numeración 1–13 y evitar duplicados.
+5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
+   trazabilidad y las lecciones) y con `make check` (incluye
+   `scripts/check_docs.py` y `scripts/check_metarules.py`).
 
 ---
 
@@ -212,7 +224,14 @@ Cualquier cambio en estas reglas debe:
 
 - `README.md` — resumen y guía de uso.
 - `AGENTS.md` — reglas operativas para agentes.
-- `CHECKLIST.md` — verificación previa a entrega.
+- `DOCS/REGLAS_METAPROYECTOS.md` — adaptación operativa de thinker, better-ai y better-project (Reglas 1–3).
+- `CHECKLIST_ENTREGA.md` — checklist pre-entrega obligatorio.
+- `CHECKLIST.md` — checklist histórica de release (sin vigencia; no usar para entrega).
+- `.docs/requirements/` — requisitos `REQ-XXX` y trazabilidad.
+- `.docs/knowledge/` — conocimiento versionado.
+- `.docs/lessons/2026.yaml` — lecciones sistemáticas.
+- `DOCS/decisions/` — ADRs nuevos.
+- `scripts/check_metarules.py` — verificador determinista de metarreglas.
 - `ESTADO_ACTUAL.md` — estado verificado del proyecto.
 - `DOCS/README.md` — índice y vigencia de la documentación.
 - `DOCS/INFERENCIA_LOCAL_BAJA_GAMA.md` — guía de inferencia local en CPU para equipos de baja gama (Regla 11).

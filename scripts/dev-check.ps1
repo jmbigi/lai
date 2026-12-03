@@ -3,7 +3,7 @@
     Run the local development checks for lai.
 
 .DESCRIPTION
-    Default: cargo check, cargo test, go build and pytest.
+    Default: cargo check, cargo test, go build, pytest and metarules.
     -Full adds cargo fmt --check and cargo clippy.
 
 .EXAMPLE
@@ -83,6 +83,25 @@ if (-not $SkipGo) {
     } finally {
         Pop-Location
     }
+}
+
+# Metarules (gobernanza) - rápido, siempre
+Write-Host ""
+Write-Host "==> Metarules: check_metarules.py" -ForegroundColor Cyan
+$previous = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+try {
+    python "$RepoRoot/scripts/check_metarules.py"
+    $metarulesOk = $?
+    $metarulesExit = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $previous
+}
+if (-not $metarulesOk -or $metarulesExit -ne 0) {
+    Write-Host "FAILED: Metarules (exit $metarulesExit)" -ForegroundColor Red
+    $failures.Add("Metarules")
+} else {
+    Write-Host "OK: Metarules" -ForegroundColor Green
 }
 
 if (-not $SkipPython) {

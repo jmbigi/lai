@@ -67,7 +67,7 @@ LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "host.docker.internal"}
 def image_name(instance: dict) -> str:
     """Imagen oficial del dataset; fallback para datos antiguos."""
     return instance.get("image") or (
-        f"swebench/sweb.eval.x86_64.{instance['instance_id'].replace('__', '_1776_')}".lower()
+        f'swebench/sweb.eval.x86_64.{instance["instance_id"].replace("__", "_1776_")}'.lower()
     )
 
 
@@ -155,7 +155,7 @@ def build_task(instance: dict, profile: str = "full") -> str:
         "- When you are done, reply with a short summary of the change.\n\n"
         f"{test_hint(instance)}"
         "ISSUE:\n"
-        f"{instance['problem_statement']}\n"
+        f'{instance["problem_statement"]}\n'
     )
 
 
@@ -358,9 +358,7 @@ def preflight_ollama(base_url: str, model: str, network: str = "host") -> bool:
     return True
 
 
-def preflight(
-    instances: list[dict], base_url: str, model: str, network: str = "host"
-) -> bool:
+def preflight(instances: list[dict], base_url: str, model: str, network: str = "host") -> bool:
     if not docker_available():
         return False
     if not preflight_ollama(base_url, model, network):
@@ -369,7 +367,9 @@ def preflight(
     if missing:
         print("❌ Faltan imágenes Docker. Prepáralas con:", file=sys.stderr)
         for inst in missing[:10]:
-            print(f"  python3 swebench/prepare.py --instance {inst['instance_id']}", file=sys.stderr)
+            print(
+                f'  python3 swebench/prepare.py --instance {inst["instance_id"]}', file=sys.stderr
+            )
         if len(missing) > 10:
             print(f"  ... y {len(missing) - 10} más", file=sys.stderr)
         return False
@@ -407,6 +407,7 @@ def strip_lai_artifacts(patch: str) -> str:
             continue
         kept.append(section)
     return "".join(kept).strip("\r\n")
+
 
 def extract_patch(stdout: str) -> str:
     """Devuelve el diff capturado entre los marcadores ("" si no hay marcadores).
@@ -463,7 +464,10 @@ def classify_result(stdout: str, stderr: str, rc: int) -> tuple[str, str]:
     if rc in (125, 126, 127) and not markers_present:
         return "infra_error", f"docker/entorno devolvió rc={rc}"
     if not markers_present:
-        return "infra_error", "no aparecieron los marcadores de diff; el contenedor no completó el guion"
+        return (
+            "infra_error",
+            "no aparecieron los marcadores de diff; el contenedor no completó el guion",
+        )
     if not extract_patch(stdout):
         return "no_patch", ""
     return "patched", ""
@@ -696,7 +700,9 @@ def backfill_empty_reasons(model: str) -> dict[str, int]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, default=0, help="Máximo de instancias nuevas")
-    parser.add_argument("--instance", action="append", default=None, help="Solo esta instancia (repetible)")
+    parser.add_argument(
+        "--instance", action="append", default=None, help="Solo esta instancia (repetible)"
+    )
     parser.add_argument("--model", default="qwen3-coder-opt:latest", help="Modelo local (ollama)")
     parser.add_argument("--base-url", default="http://127.0.0.1:11434/v1")
     parser.add_argument("--max-iterations", type=int, default=10)
@@ -715,8 +721,12 @@ def main() -> int:
     )
     parser.add_argument("--platform", default=None, help="Plataforma Docker, p. ej. linux/amd64")
     parser.add_argument("--network", default="host", help="Red del contenedor (host para Ollama)")
-    parser.add_argument("--skip-preflight", action="store_true", help="No comprobar Docker/Ollama/imágenes")
-    parser.add_argument("--keep-going", action="store_true", help="Continuar tras un error de infraestructura")
+    parser.add_argument(
+        "--skip-preflight", action="store_true", help="No comprobar Docker/Ollama/imágenes"
+    )
+    parser.add_argument(
+        "--keep-going", action="store_true", help="Continuar tras un error de infraestructura"
+    )
     parser.add_argument("--force", action="store_true", help="Repetir aunque ya haya predicción")
     parser.add_argument(
         "--backfill-reasons",
@@ -766,7 +776,7 @@ def main() -> int:
         by_id = {inst["instance_id"]: inst for inst in instances}
         missing = [iid for iid in wanted if iid not in by_id]
         if missing:
-            print(f"Instancia no encontrada: {', '.join(missing)}", file=sys.stderr)
+            print(f'Instancia no encontrada: {", ".join(missing)}', file=sys.stderr)
             return 2
         instances = [by_id[iid] for iid in wanted]
 
@@ -821,11 +831,11 @@ def main() -> int:
         ran += 1
 
         print(
-            f"   {result['status']:11s} rc={result['rc']:<4d} agent_rc={str(result['agent_rc']):<4s} "
-            f"{result['duration_s']:7.1f}s  patch={result['patch_bytes']}B"
+            f'   {result["status"]:11s} rc={result["rc"]:<4d} agent_rc={str(result["agent_rc"]):<4s} '
+            f'{result["duration_s"]:7.1f}s  patch={result["patch_bytes"]}B'
         )
         if result["infra_error"]:
-            print(f"   ⚠ {result['infra_error']}")
+            print(f'   ⚠ {result["infra_error"]}')
 
         if result["status"] == "infra_error":
             infra_failed = True
@@ -885,7 +895,10 @@ def main() -> int:
         save_state(state)
 
         if infra_failed and not args.keep_going:
-            print("❌ Error de infraestructura; deteniendo. Usa --keep-going para continuar.", file=sys.stderr)
+            print(
+                "❌ Error de infraestructura; deteniendo. Usa --keep-going para continuar.",
+                file=sys.stderr,
+            )
             break
 
     # Resumen acotado a este archivo de predicciones/modelo.

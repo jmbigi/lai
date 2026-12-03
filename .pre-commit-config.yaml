@@ -53,7 +53,7 @@ repos:
         entry: vulture
         language: system
         files: \.py$
-        args: [lai.py, --min-confidence, 90]
+        args: [lai.py, --min-confidence, "90"]
 
       # Rust es la implementación principal: también pasa por pre-commit.
       - id: cargo-fmt
@@ -68,6 +68,14 @@ repos:
         entry: bash -c 'cd lai_rust && cargo clippy --all-targets -- -D warnings'
         language: system
         files: \.rs$
+        pass_filenames: false
+
+      # Metarules: gobernanza, guardarraíles, trazabilidad y secretos.
+      - id: check-metarules
+        name: check metarules
+        entry: python scripts/check_metarules.py
+        language: system
+        always_run: true
         pass_filenames: false
 
 ci:

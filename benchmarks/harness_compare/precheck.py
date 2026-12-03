@@ -173,7 +173,9 @@ def check_failures() -> bool:
         if want_passed is not None and passed != want_passed:
             good = False
         ok = ok and good
-        state = "correcto" if good else f"MAL: se esperaba {want_failed} failed / {want_passed} passed"
+        state = (
+            "correcto" if good else f"MAL: se esperaba {want_failed} failed / {want_passed} passed"
+        )
         print(f"{task:20} rc={r.returncode}  {failed} failed / {passed} passed  {state}")
     return ok
 

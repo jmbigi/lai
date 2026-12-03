@@ -19,6 +19,7 @@ use std::sync::Arc;
 /// Los alias de Docker se aceptan porque resuelven a la propia máquina: son
 /// la forma de llegar a un Ollama local desde dentro de un contenedor, no una
 /// puerta a la nube.
+// REQ-001: la soberanía local se verifica antes de cualquier request.
 pub fn is_local_url(url: &str) -> bool {
     let rest = match url.split_once("://") {
         Some((_, rest)) => rest,
@@ -401,6 +402,11 @@ impl LlmClient {
         self.allow_remote_redirects
             .store(allow_remote, Ordering::Relaxed);
         self
+    }
+
+    /// Devuelve el nombre del modelo configurado.
+    pub fn model(&self) -> &str {
+        &self.model
     }
 
     /// Devuelve `Err` si la URL no es local y no se autorizó `--allow-remote`.

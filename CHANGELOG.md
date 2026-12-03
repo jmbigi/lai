@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Routing local y planificación jerárquica** — `lai_rust/src/routing.rs` (registro de modelos, política local-only, selección por capacidad, coste/energía `None` si falta dato, escalado explícito) y `lai_rust/src/hierarchy.rs` (árbol determinista raíz→fases→pasos, estados `Required`/`DepthLimit`/`RoutingUnavailable`, `PLAN_TREE.json`, resumen de coste). `lai plan generate/show/execute` implementados; `execute_plan_steps` actualiza estado y guarda `PLAN.json`. (Regla 10: `DOCS/CAMBIOS_2026-12-03_SLM_JERARQUICO.md`)
+- **Gobernanza de metaproyectos** — Adopción operativa de thinker, better-ai y better-project: ruleset P0/P1/P2 adaptado, checklist pre-entrega, guardarraíles V2 de OpenCode, agentes de solo lectura, requisitos `REQ-XXX`, lecciones YAML, ADR y verificador `scripts/check_metarules.py` en `make check` y pre-commit. (Regla 10: `DOCS/CAMBIOS_2026-12-03_METARREGLAS.md`)
 - **TUI: Plan/Act mode** — Toggle between planning and execution with `Tab`. Plan panel shows steps with status (Pending/InProgress/Completed/Failed), auto-advance option. (Regla 10: DOCS/CAMBIOS_2026-11-30_TUI_PLAN_ACT.md)
 - **TUI: Git panel** — Full git integration: staged/unstaged/both diff views, file staging/unstaging (`Enter`/`x`), commit (`c`), undo last commit soft (`u`), rollback hard (`R`). Status bar shows keybindings. (Regla 10: DOCS/CAMBIOS_2026-11-30_TUI_GIT.md)
 - **TUI: Session panel** — List/load/create/delete sessions with metadata (iterations, cost, status). Persists to `.lai/sessions/`. (Regla 10: DOCS/CAMBIOS_2026-11-30_TUI_SESSIONS.md)
@@ -40,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dead code** — Unused `git_unstage_file` method (now `x` key instead of `u`).
 
 ### Documentation
+- **DOCS/REGLAS_METAPROYECTOS.md** — ruleset P0/P1/P2 adaptado de better-ai (CC BY-SA 4.0) y checklist de 11 puntos.
+- **CHECKLIST_ENTREGA.md** — checklist pre-entrega obligatorio.
+- **DOCS/decisions/ADR-0002-adopcion-metarreglas.md** — decisión de adopción y consecuencias.
+- **DOCS/CAMBIOS_2026-12-03_METARREGLAS.md** — registro antes/después (Regla 10).
 - **CHANGELOG.md** — This entry.
 - **DOCS/CAMBIOS_2026-12-01_BENCHMARK_HARNESS_CLOUD.md** — Benchmark experimental de harness: cómo se ejecutó lai con `--allow-remote` (excepción explícita a la Regla 4), resultados, coste en tokens, auditoría de integridad 24/24 y limitaciones. Incluye tres defectos detectados y **no corregidos**: el bucle `auto` acepta un archivo con error de sintaxis sin ejecutar tests, el preámbulo de refinamiento de bug se dispara en tareas que no son bugs, y `Estimated cost` usa precios fijos.
 - **DOCS/CAMBIOS_2026-11-30_TUI_PLAN_ACT.md** — Plan/Act TUI feature.

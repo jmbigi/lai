@@ -28,13 +28,20 @@ B = run_eval.DIFF_BEGIN
 E = run_eval.DIFF_END
 
 
-def completed(returncode: int = 0, stdout: str = "", stderr: str = "") -> subprocess.CompletedProcess:
-    return subprocess.CompletedProcess(args=["docker"], returncode=returncode, stdout=stdout, stderr=stderr)
+def completed(
+    returncode: int = 0, stdout: str = "", stderr: str = ""
+) -> subprocess.CompletedProcess:
+    return subprocess.CompletedProcess(
+        args=["docker"], returncode=returncode, stdout=stdout, stderr=stderr
+    )
 
 
 class ImageNameTests(unittest.TestCase):
     def test_prefers_dataset_image(self):
-        row = {"instance_id": "sympy__sympy-20590", "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-20590:latest"}
+        row = {
+            "instance_id": "sympy__sympy-20590",
+            "image": "swebench/sweb.eval.x86_64.sympy_1776_sympy-20590:latest",
+        }
         self.assertEqual(run_eval.image_name(row), row["image"])
 
     def test_fallback_convention(self):
@@ -71,10 +78,14 @@ class BuildTaskTests(unittest.TestCase):
 
 class OllamaRootTests(unittest.TestCase):
     def test_strips_v1_suffix(self):
-        self.assertEqual(run_eval.ollama_root("http://127.0.0.1:11434/v1"), "http://127.0.0.1:11434")
+        self.assertEqual(
+            run_eval.ollama_root("http://127.0.0.1:11434/v1"), "http://127.0.0.1:11434"
+        )
 
     def test_keeps_custom_path(self):
-        self.assertEqual(run_eval.ollama_root("http://localhost:8080/ollama/v1"), "http://localhost:8080/ollama")
+        self.assertEqual(
+            run_eval.ollama_root("http://localhost:8080/ollama/v1"), "http://localhost:8080/ollama"
+        )
 
     def test_without_v1(self):
         self.assertEqual(run_eval.ollama_root("http://localhost:11434"), "http://localhost:11434")
@@ -129,6 +140,7 @@ class ContainerBaseUrlTests(unittest.TestCase):
                 run_eval.container_base_url_warning("http://127.0.0.1:11434/v1", "host")
             )
 
+
 class BuildTaskProfileTests(unittest.TestCase):
     def _instance(self):
         return {
@@ -146,6 +158,7 @@ class BuildTaskProfileTests(unittest.TestCase):
         task = run_eval.build_task(self._instance(), "full")
         self.assertIn("Use `edit` (exact fragment", task)
         self.assertNotIn("sed -i", task)
+
 
 class ExtractPatchTests(unittest.TestCase):
     def test_extracts_between_markers(self):
@@ -190,6 +203,7 @@ class StripLaiArtifactsTests(unittest.TestCase):
         patch = "diff --git a/.lai/memory.db b/.lai/memory.db\n+state\n"
         self.assertEqual(run_eval.strip_lai_artifacts(patch), "")
 
+
 class ClassifyResultTests(unittest.TestCase):
     def test_timeout_wins(self):
         status, reason = run_eval.classify_result("", "TIMEOUT after 1800s", 124)
@@ -202,13 +216,17 @@ class ClassifyResultTests(unittest.TestCase):
         self.assertIn("rc=125", reason)
 
     def test_glibc_mismatch_is_infra(self):
-        stderr = "/usr/local/bin/lai: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.39' not found"
+        stderr = (
+            "/usr/local/bin/lai: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_2.39' not found"
+        )
         status, reason = run_eval.classify_result("", stderr, 127)
         self.assertEqual(status, "infra_error")
         self.assertIn("glibc", reason)
 
     def test_shared_library_error_is_infra(self):
-        stderr = "lai: error while loading shared libraries: libssl.so.3: cannot open shared object file"
+        stderr = (
+            "lai: error while loading shared libraries: libssl.so.3: cannot open shared object file"
+        )
         status, reason = run_eval.classify_result("", stderr, 127)
         self.assertEqual(status, "infra_error")
 
@@ -259,14 +277,24 @@ class ReadContextTests(unittest.TestCase):
     def test_reads_loaded_model_from_api_ps(self):
         with mock.patch.object(run_eval, "http_json") as fake:
             fake.return_value = {
-                "models": [{"name": "qwen2.5-coder:7b", "model": "qwen2.5-coder:7b", "context_length": 32768}]
+                "models": [
+                    {
+                        "name": "qwen2.5-coder:7b",
+                        "model": "qwen2.5-coder:7b",
+                        "context_length": 32768,
+                    }
+                ]
             }
-            self.assertEqual(run_eval.read_context("qwen2.5-coder:7b", "http://127.0.0.1:11434/v1"), 32768)
+            self.assertEqual(
+                run_eval.read_context("qwen2.5-coder:7b", "http://127.0.0.1:11434/v1"), 32768
+            )
 
     def test_matches_model_without_tag(self):
         with mock.patch.object(run_eval, "http_json") as fake:
             fake.return_value = {"models": [{"name": "qwen2.5-coder:7b", "context_length": 16384}]}
-            self.assertEqual(run_eval.read_context("qwen2.5-coder", "http://127.0.0.1:11434/v1"), 16384)
+            self.assertEqual(
+                run_eval.read_context("qwen2.5-coder", "http://127.0.0.1:11434/v1"), 16384
+            )
 
     def test_falls_back_to_api_show_num_ctx(self):
         with mock.patch.object(run_eval, "http_json") as fake:
@@ -311,11 +339,15 @@ class PreflightTests(unittest.TestCase):
             self.assertTrue(run_eval.preflight_ollama("http://127.0.0.1:11434/v1", "m"))
 
     def test_preflight_reports_missing_images(self):
-        with mock.patch.object(run_eval, "docker_available", return_value=True), mock.patch.object(
-            run_eval, "preflight_ollama", return_value=True
-        ), mock.patch.object(run_eval, "image_present", return_value=False):
+        with (
+            mock.patch.object(run_eval, "docker_available", return_value=True),
+            mock.patch.object(run_eval, "preflight_ollama", return_value=True),
+            mock.patch.object(run_eval, "image_present", return_value=False),
+        ):
             self.assertFalse(
-                run_eval.preflight([{"instance_id": "a__b-1", "image": "img"}], "http://127.0.0.1:11434/v1", "m")
+                run_eval.preflight(
+                    [{"instance_id": "a__b-1", "image": "img"}], "http://127.0.0.1:11434/v1", "m"
+                )
             )
 
 

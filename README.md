@@ -22,6 +22,23 @@ A comprehensive CLI tool for reviewing, repairing, and improving any code projec
 4. **Tool calling**: AutoMode uses llama.cpp native function calling (not keyword heuristics).
 5. **Loopback only**: `serve` binds to `127.0.0.1:8082` by default; gateway binds to `127.0.0.1:8081`.
 
+## Governance and metarules
+
+lai follows [thinker](https://github.com/jmbigi/thinker/),
+[better-ai](https://github.com/jmbigi/better-ai/) and
+[better-project](https://github.com/jmbigi/better-project/) (Rules 1–3). The
+operational adaptation lives in:
+
+- `DOCS/REGLAS_METAPROYECTOS.md` — 20 P0 + 38 P1 + P2 rules, adapted to lai.
+- `CHECKLIST_ENTREGA.md` — mandatory 11-point pre-delivery checklist.
+- `opencode.json` — deterministic guardrails (shell allowlist, deny of
+  destruction/secrets, `ask` for external access and network).
+- `.opencode/agents/` — read-only `security-auditor` and `code-reviewer`.
+- `.docs/requirements/`, `.docs/knowledge/`, `.docs/lessons/` and
+  `DOCS/decisions/` — traceability, versioned knowledge, lessons and ADRs.
+- `scripts/check_metarules.py` — verifier run by `make metarules`, included in
+  `make check` and pre-commit.
+
 ## Architecture
 
 ```
@@ -39,6 +56,39 @@ A comprehensive CLI tool for reviewing, repairing, and improving any code projec
                       │   (Fallback)       │
                       └────────────────────┘
 ```
+
+## Planificación jerárquica y routing local
+
+`lai plan` ya no es un mensaje informativo. Genera y ejecuta planes reales con
+un árbol determinista y routing entre perfiles locales:
+
+```bash
+# Genera SPEC.md, PLAN.json y PLAN_TREE.json con un modelo local
+lai plan generate "añade tests para src/auth.rs"
+
+# Inspecciona el plan y su árbol
+lai plan show plan-<id>
+
+# Ejecuta el plan guardado (opcionalmente con verificación)
+lai plan execute plan-<id> --verify
+```
+
+- El registro de modelos se carga de `LAI_MODEL_REGISTRY` o `lai_models.json`.
+  Sin registro, lai usa un único perfil sintético marcado `measured: false`.
+- El routing es **local-only** por defecto; un endpoint remoto solo se acepta con
+  `--allow-remote` (excepción explícita a la Regla 4).
+- El coste y la energía solo se muestran si el perfil declara tarifas o
+  coeficiente; si faltan datos, el resultado es `None`, no `0`.
+- Los nodos que exceden la capacidad del ejecutor se marcan `Required` o
+  `DepthLimit`. Esta fase **no** crea hijos semánticos ni ejecuta subagentes por
+  nodo; eso queda en la Fase 2.
+- Hoy solo Qwen3-8B tiene una medición SWE registrada (8/62 = 12.9 %,
+  PRELIMINAR). No se afirma una flota de SLMs medida.
+
+Diseño y evidencia:
+[`DOCS/ARQUITECTURA_SLM_JERARQUICA.md`](DOCS/ARQUITECTURA_SLM_JERARQUICA.md) ·
+Plan: [`DOCS/PLAN_2026-12-03_SLM_JERARQUICO.md`](DOCS/PLAN_2026-12-03_SLM_JERARQUICO.md) ·
+Cambios: [`DOCS/CAMBIOS_2026-12-03_SLM_JERARQUICO.md`](DOCS/CAMBIOS_2026-12-03_SLM_JERARQUICO.md).
 
 ## Implementations
 
@@ -100,7 +150,7 @@ cargo test --test swe_bench
 | `memory` | Memoria local (semántica, episódica, de trabajo) |
 | `checkpoint` | Checkpoints de la sesión actual |
 | `metrics` | Métricas del workspace y telemetría de sesión |
-| `plan` | Planificador DAG (requiere modelo local) |
+| `plan` | Planificador DAG real: `generate`, `show` y `execute` con `PLAN_TREE.json` (requiere modelo local) |
 | `bench` / `bench-swe` | Benchmarks de capacidad y estilo SWE-bench |
 | `swe-estimate` | Estimación de capacidad SWE (Wilson 95 %, tamaño de muestra) desde un `report.json` |
 
@@ -312,6 +362,11 @@ lai manages three local services:
 |------|-------------|
 | `AGENTS.md` | Agent instructions for this codebase |
 | `DOCUMENTACION_REGLAS.md` | Single source of truth for rules |
+| `DOCS/REGLAS_METAPROYECTOS.md` | Adapted thinker/better-ai/better-project ruleset |
+| `CHECKLIST_ENTREGA.md` | Mandatory pre-delivery checklist |
+| `.docs/requirements/` | `REQ-XXX` requirements and traceability |
+| `.docs/lessons/2026.yaml` | Structured lessons |
+| `DOCS/decisions/` | Architecture decision records |
 | `DOCS/REVISION_2026.md` | Technical review and research |
 | `CHANGELOG.md` | Version history |
 | `gateway-go/config.yaml` | Gateway configuration |

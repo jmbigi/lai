@@ -7,7 +7,7 @@
 #
 # Uso:
 #   ./scripts/ci_local.sh          # Ejecuta todo el pipeline
-#   ./scripts/ci_local.sh --quick  # Solo checks obligatorios (compile, lint, test)
+#   ./scripts/ci_local.sh --quick  # Checks obligatorios (compile, lint, test, metarules)
 #   ./scripts/ci_local.sh --ci     # Modo CI: falla en el primer error
 # =============================================================================
 
@@ -25,7 +25,7 @@ while [[ $# -gt 0 ]]; do
         --ci) CI_MODE=true; shift ;;
         -h|--help)
             echo "Uso: $0 [--quick] [--ci]"
-            echo "  --quick  Solo checks obligatorios (compile, lint, test)"
+            echo "  --quick  Checks obligatorios (compile, lint, test, metarules)"
             echo "  --ci     Modo CI: aborta en el primer error"
             exit 0
             ;;
@@ -122,7 +122,13 @@ else
     fi
 fi
 
-# 3c. Gateway Go (opcional: el gateway no es necesario para el agente)
+# 3d. Metarules (gobernanza) - OBLIGATORIO y rápido.
+# REQ-006: verificador determinista de reglas, guardarraíles y trazabilidad.
+run_step "Metarules: check_metarules.py" \
+    python3 "$ROOT_DIR/scripts/check_metarules.py" \
+    || { if $CI_MODE; then exit 1; fi; }
+
+# 3e. Gateway Go (opcional: el gateway no es necesario para el agente)
 if has_cmd go && [ -d "$ROOT_DIR/gateway-go" ]; then
     run_optional "Gateway: go build" \
         bash -c 'cd "$1" && go build -o /tmp/lai-gateway-check .' _ "$ROOT_DIR/gateway-go"
@@ -139,7 +145,7 @@ if $QUICK; then
     exit $([ $FAIL_COUNT -eq 0 ] && echo 0 || echo 1)
 fi
 
-# 3d. Consistencia de la documentación (Regla 10/11) - OPCIONAL
+# 3f. Consistencia de la documentación (Regla 10/11) - OPCIONAL
 if [ -f "$ROOT_DIR/scripts/check_docs.py" ]; then
     run_optional "Docs: check_docs.py" python3 "$ROOT_DIR/scripts/check_docs.py"
 else

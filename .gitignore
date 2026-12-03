@@ -63,3 +63,7 @@ htmlcov/
 # Gateway logs (rotated)
 gateway-go/*.log
 lai_rust/target/
+
+# Local knowledge/lessons storage (never commit generated indexes)
+.docs/.storage/
+lessons_context.txt

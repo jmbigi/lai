@@ -25,13 +25,20 @@ prepare = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(prepare)
 
 
-def completed(returncode: int = 0, stdout: str = "", stderr: str = "") -> subprocess.CompletedProcess:
-    return subprocess.CompletedProcess(args=["docker"], returncode=returncode, stdout=stdout, stderr=stderr)
+def completed(
+    returncode: int = 0, stdout: str = "", stderr: str = ""
+) -> subprocess.CompletedProcess:
+    return subprocess.CompletedProcess(
+        args=["docker"], returncode=returncode, stdout=stdout, stderr=stderr
+    )
 
 
 class ImageNameTests(unittest.TestCase):
     def test_prefers_dataset_image(self):
-        row = {"instance_id": "astropy__astropy-12907", "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-12907:latest"}
+        row = {
+            "instance_id": "astropy__astropy-12907",
+            "image": "swebench/sweb.eval.x86_64.astropy_1776_astropy-12907:latest",
+        }
         self.assertEqual(prepare.image_name(row), row["image"])
 
     def test_fallback_uses_convention_for_old_data(self):
@@ -52,11 +59,15 @@ class ImageStateTests(unittest.TestCase):
             self.assertIs(prepare.image_state("img"), True)
 
     def test_absent(self):
-        with mock.patch.object(prepare, "run", return_value=completed(1, stderr="Error: No such image: img")):
+        with mock.patch.object(
+            prepare, "run", return_value=completed(1, stderr="Error: No such image: img")
+        ):
             self.assertIs(prepare.image_state("img"), False)
 
     def test_unexpected_error_is_unknown(self):
-        with mock.patch.object(prepare, "run", return_value=completed(1, stderr="permission denied")):
+        with mock.patch.object(
+            prepare, "run", return_value=completed(1, stderr="permission denied")
+        ):
             self.assertIsNone(prepare.image_state("img"))
 
     def test_docker_missing_is_unknown(self):

@@ -34,7 +34,7 @@ def one_request(url: str, api_key: str, prompt: str, max_tokens: int, timeout: f
         "chat_template_kwargs": {"enable_thinking": False},
     }
     request = urllib.request.Request(
-        f"{url.rstrip('/')}/v1/chat/completions",
+        f'{url.rstrip("/")}/v1/chat/completions',
         data=json.dumps(payload).encode(),
         headers={
             "Content-Type": "application/json",
@@ -67,7 +67,9 @@ def percentile(values: list[float], fraction: float) -> float:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--url", default="http://127.0.0.1:8081")
     parser.add_argument("--api-key", default="open")
     parser.add_argument("--requests", type=int, default=20)
@@ -115,14 +117,22 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:
-        print(f"Gateway load test: {report['requests']} peticiones, "
-              f"concurrencia {report['concurrency']}")
-        print(f"  ok: {report['ok']}  fallidas: {report['failed']}  "
-              f"tasa de error: {report['error_rate'] * 100:.1f} %")
-        print(f"  throughput: {report['throughput_rps']:.2f} req/s "
-              f"({report['wall_seconds']:.1f} s en total)")
-        print(f"  latencia p50: {report['latency_p50']:.2f} s  "
-              f"p95: {report['latency_p95']:.2f} s  máx: {report['latency_max']:.2f} s")
+        print(
+            f'Gateway load test: {report["requests"]} peticiones, '
+            f'concurrencia {report["concurrency"]}'
+        )
+        print(
+            f'  ok: {report["ok"]}  fallidas: {report["failed"]}  '
+            f'tasa de error: {report["error_rate"] * 100:.1f} %'
+        )
+        print(
+            f'  throughput: {report["throughput_rps"]:.2f} req/s '
+            f'({report["wall_seconds"]:.1f} s en total)'
+        )
+        print(
+            f'  latencia p50: {report["latency_p50"]:.2f} s  '
+            f'p95: {report["latency_p95"]:.2f} s  máx: {report["latency_max"]:.2f} s'
+        )
         for error in report["errors"]:
             print(f"  error: {error}")
 

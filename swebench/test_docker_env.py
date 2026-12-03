@@ -18,12 +18,16 @@ spec.loader.exec_module(docker_env)
 
 
 def completed(returncode=0, stdout="", stderr=""):
-    return subprocess.CompletedProcess(args=["docker"], returncode=returncode, stdout=stdout, stderr=stderr)
+    return subprocess.CompletedProcess(
+        args=["docker"], returncode=returncode, stdout=stdout, stderr=stderr
+    )
 
 
 class ServerVersionTests(unittest.TestCase):
     def test_returns_version(self):
-        with mock.patch.object(docker_env.subprocess, "run", return_value=completed(stdout="29.9.3\n")):
+        with mock.patch.object(
+            docker_env.subprocess, "run", return_value=completed(stdout="29.9.3\n")
+        ):
             version, problem = docker_env.server_version()
         self.assertEqual(version, "29.9.3")
         self.assertEqual(problem, "")
@@ -36,7 +40,9 @@ class ServerVersionTests(unittest.TestCase):
 
     def test_timeout(self):
         with mock.patch.object(
-            docker_env.subprocess, "run", side_effect=subprocess.TimeoutExpired(cmd="docker", timeout=30)
+            docker_env.subprocess,
+            "run",
+            side_effect=subprocess.TimeoutExpired(cmd="docker", timeout=30),
         ):
             version, problem = docker_env.server_version()
         self.assertIsNone(version)
@@ -53,7 +59,9 @@ class ServerVersionTests(unittest.TestCase):
         self.assertIn("pipe not found", problem)
 
     def test_empty_stdout_is_a_failure(self):
-        with mock.patch.object(docker_env.subprocess, "run", return_value=completed(stdout="   \n")):
+        with mock.patch.object(
+            docker_env.subprocess, "run", return_value=completed(stdout="   \n")
+        ):
             version, problem = docker_env.server_version()
         self.assertIsNone(version)
         self.assertIn("ninguna versión", problem)
@@ -72,7 +80,9 @@ class MajorOfTests(unittest.TestCase):
 class CheckTests(unittest.TestCase):
     def test_ok_is_silent(self):
         buffer = io.StringIO()
-        with mock.patch.object(docker_env.subprocess, "run", return_value=completed(stdout="29.9.3")):
+        with mock.patch.object(
+            docker_env.subprocess, "run", return_value=completed(stdout="29.9.3")
+        ):
             with redirect_stdout(buffer):
                 ok = docker_env.check()
         self.assertTrue(ok)
@@ -80,7 +90,9 @@ class CheckTests(unittest.TestCase):
 
     def test_old_server_warns_but_passes(self):
         buffer = io.StringIO()
-        with mock.patch.object(docker_env.subprocess, "run", return_value=completed(stdout="19.03.8")):
+        with mock.patch.object(
+            docker_env.subprocess, "run", return_value=completed(stdout="19.03.8")
+        ):
             with redirect_stdout(buffer):
                 ok = docker_env.check()
         self.assertTrue(ok)
@@ -107,7 +119,9 @@ class CheckTests(unittest.TestCase):
 
 class DescribeTests(unittest.TestCase):
     def test_available(self):
-        with mock.patch.object(docker_env.subprocess, "run", return_value=completed(stdout="29.9.3")):
+        with mock.patch.object(
+            docker_env.subprocess, "run", return_value=completed(stdout="29.9.3")
+        ):
             self.assertEqual(docker_env.describe(), "docker 29.9.3")
 
     def test_unavailable(self):

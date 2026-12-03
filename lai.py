@@ -49,7 +49,12 @@ def fibonacci_iterative(n):
                 # Count Python files in directory
                 py_count = 0
                 for root, dirs, files in os.walk(full):
-                    dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("__pycache__", "node_modules", ".git", "venv", "env", ".venv")]
+                    dirs[:] = [
+                        d
+                        for d in dirs
+                        if not d.startswith(".")
+                        and d not in ("__pycache__", "node_modules", ".git", "venv", "env", ".venv")
+                    ]
                     for f in files:
                         if f.endswith(".py"):
                             py_count += 1
@@ -58,10 +63,10 @@ def fibonacci_iterative(n):
                 context_parts.append(f"📄 {entry}")
     except Exception:
         context_parts.append("Could not read directory structure")
-    
+
     context_parts.append("")
     context_parts.append("=== END PROJECT CONTEXT ===")
-    
+
     return "\n".join(context_parts)
 
 
@@ -677,7 +682,7 @@ class LAI:
         try:
             # Prepare messages with history
             messages = self._ensure_system_prompt(self.conversation_history.copy())
-            
+
             # Get tool schemas for native tool calling
             tool_schemas = self.tools.get_tools_schema()
 
@@ -753,7 +758,10 @@ class LAI:
                         raw_args = function.get("arguments", "{}")
                         try:
                             import json
-                            arguments = json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+
+                            arguments = (
+                                json.loads(raw_args) if isinstance(raw_args, str) else raw_args
+                            )
                         except json.JSONDecodeError:
                             arguments = {}
                         if not isinstance(arguments, dict):
@@ -765,8 +773,10 @@ class LAI:
                             tool_func = self.tools.tools.get(name)
                             if tool_func:
                                 import inspect
+
                                 if inspect.iscoroutinefunction(tool_func):
                                     import asyncio
+
                                     tool_result = asyncio.run(tool_func(**arguments))
                                 else:
                                     tool_result = tool_func(**arguments)
@@ -776,12 +786,14 @@ class LAI:
                             tool_result = f"Error ejecutando {name}: {e}"
 
                         # Add tool result to messages
-                        messages.append({
-                            "role": "tool",
-                            "tool_call_id": call.get("id", f"call_{len(messages)}"),
-                            "name": name,
-                            "content": str(tool_result)[:8000],
-                        })
+                        messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": call.get("id", f"call_{len(messages)}"),
+                                "name": name,
+                                "content": str(tool_result)[:8000],
+                            }
+                        )
 
                 # Final response is the last assistant message content
                 # (already in messages, but we need the content)
@@ -1762,10 +1774,10 @@ def chat_cmd(args):
         print("Type 'context' to show project context")
         print("Type 'analyze' to re-analyze project")
         print(f"\n📁 Project context loaded ({len(project_context)} chars)")
-        
+
         # Inject project context into system prompt
         lai.conversation_history.insert(0, {"role": "system", "content": project_context})
-        
+
         while True:
             try:
                 prompt = input("You: ")
@@ -1774,13 +1786,20 @@ def chat_cmd(args):
                 if prompt.lower() == "clear":
                     lai.conversation_history.clear()
                     # Re-add project context
-                    lai.conversation_history.insert(0, {"role": "system", "content": project_context})
+                    lai.conversation_history.insert(
+                        0, {"role": "system", "content": project_context}
+                    )
                     print("Conversation history cleared (project context preserved).")
                     continue
                 if prompt.lower() == "context":
                     print(project_context[:3000] + ("..." if len(project_context) > 3000 else ""))
                     continue
-                if prompt.lower() in ("analyze", "analizar", "analizar proyecto", "analyze project"):
+                if prompt.lower() in (
+                    "analyze",
+                    "analizar",
+                    "analizar proyecto",
+                    "analyze project",
+                ):
                     print("🔍 Re-analyzing project...")
                     project_context = analyze_project_context()
                     # Update system prompt with fresh context
@@ -1844,10 +1863,12 @@ def code_cmd(lai: LAI, args):
 
 def auto_cmd(lai: LAI, args):
     # Analyze project context before running auto mode
-    project_context = analyze_project_context(args.path if hasattr(args, 'path') and args.path else None)
+    project_context = analyze_project_context(
+        args.path if hasattr(args, "path") and args.path else None
+    )
     print(f"Auto mode: {args.goal}")
     print(f"📁 Project context loaded ({len(project_context)} chars)")
-    
+
     # Inject project context into the goal
     enhanced_goal = f"""{args.goal}
 
@@ -1856,7 +1877,7 @@ def auto_cmd(lai: LAI, args):
 === END PROJECT CONTEXT ===
 
 Use the project context above to understand the codebase before making changes."""
-    
+
     result = lai.auto_mode_run(
         enhanced_goal,
         max_iterations=args.max_iterations,
@@ -3297,9 +3318,11 @@ Examples:
             start_results = prompt_start_stopped_services()
             started = [n for n, ok in start_results.items() if ok]
             if started:
-                print(f"\n✅ Servicios iniciados: {', '.join(started)}")
+                print(f'\n✅ Servicios iniciados: {", ".join(started)}')
             else:
-                print("\n⚠️  Ningún servicio se inició. Algunas funciones de LAI requieren llama.cpp u Ollama.")
+                print(
+                    "\n⚠️  Ningún servicio se inició. Algunas funciones de LAI requieren llama.cpp u Ollama."
+                )
 
     args.func(args)
 
@@ -3832,10 +3855,12 @@ def deguro_cmd(args: Any) -> None:
 
     if not prompt and not tarea:
         print("\n>>> Para comparar respuestas entre modelos, usa:")
-        print("    python3 lai.py deguro \"tu prompt aquí\"")
-        print("    python3 lai.py deguro \"tu prompt\" --endpoint http://127.0.0.1:8080/v1")
+        print('    python3 lai.py deguro "tu prompt aquí"')
+        print('    python3 lai.py deguro "tu prompt" --endpoint http://127.0.0.1:8080/v1')
         print("\n>>> Para hacer benchmarking entre agentes, usa:")
-        print("    python3 lai.py deguro --tarea \"crea una función de ordenamiento\" --criterios corrección,legibilidad")
+        print(
+            '    python3 lai.py deguro --tarea "crea una función de ordenamiento" --criterios corrección,legibilidad'
+        )
         return
 
     print("\n>>> AVISO: deguro no aplica censura ni filtros de modelo.")
@@ -3854,15 +3879,15 @@ def deguro_cmd(args: Any) -> None:
     # ------------------------------------------------------------------
     if prompt:
         print("\n>>> Fase 2a: Comparando respuestas para el prompt:")
-        print(f"    \"{prompt[:80]}{'...' if len(prompt) > 80 else ''}\"")
+        print(f'    "{prompt[:80]}{"..." if len(prompt) > 80 else ""}"')
         print()
 
         comparaciones: list[tuple[DiscoveredModel, str, str | None]] = []
 
         for m in models_to_compare:
-            print(f"\n{'='*60}")
+            print(f'\n{"=" * 60}')
             print(f"MODELO: {m.name} [{m.provider}] @ {m.endpoint}")
-            print(f"{'='*60}")
+            print(f'{"=" * 60}')
 
             respuestas_rep: list[str] = []
             errores_rep: list[str] = []
@@ -3884,11 +3909,13 @@ def deguro_cmd(args: Any) -> None:
             print(respuesta_final[:2000] + ("..." if len(respuesta_final) > 2000 else ""))
 
         # Resumen comparativo de respuestas
-        print(f"\n{'='*60}")
+        print(f'\n{"=" * 60}')
         print("RESUMEN COMPARATIVO DE RESPUESTAS")
-        print(f"{'='*60}")
-        print(f"  {'Modelo':34s} {'Proveedor':16s} {'Estado':8s} {'Chars':>6s} {'Repeticiones':>12s}")
-        print(f"  {'-'*34} {'-'*16} {'-'*8} {'-':>6} {'-':>12}")
+        print(f'{"=" * 60}')
+        print(
+            f'  {"Modelo":34s} {"Proveedor":16s} {"Estado":8s} {"Chars":>6s} {"Repeticiones":>12s}'
+        )
+        print(f'  {"-" * 34} {"-" * 16} {"-" * 8} {"-":>6} {"-":>12}')
         for m, respuesta, error in comparaciones:
             estado = "ERROR" if error else ("VACÍA" if not respuesta.strip() else "OK")
             tam = len(respuesta) if respuesta else 0
@@ -3900,9 +3927,9 @@ def deguro_cmd(args: Any) -> None:
     # ------------------------------------------------------------------
     if tarea:
         print("\n>>> Fase 2b: Benchmarking entre agentes para la tarea:")
-        print(f"    \"{tarea[:80]}{'...' if len(tarea) > 80 else ''}\"")
+        print(f'    "{tarea[:80]}{"..." if len(tarea) > 80 else ""}"')
         if criterios:
-            print(f"    Criterios: {'; '.join(criterios)}")
+            print(f'    Criterios: {"; ".join(criterios)}')
         print()
 
         from lai_automode import AutoMode
@@ -3911,15 +3938,15 @@ def deguro_cmd(args: Any) -> None:
         lai_instance = get_lai_instance(
             model=args.model,
             base_url=args.base_url,
-            lang=getattr(args, 'lang', 'es'),
+            lang=getattr(args, "lang", "es"),
         )
 
         benchmark_resultados: list[dict] = []
 
         for m in models_to_compare:
-            print(f"\n{'='*60}")
+            print(f'\n{"=" * 60}')
             print(f"AGENTE MODELO: {m.name} [{m.provider}] @ {m.endpoint}")
-            print(f"{'='*60}")
+            print(f'{"=" * 60}')
 
             # Configurar lai_instance para usar este endpoint
             lai_instance.base_url = m.endpoint
@@ -3975,16 +4002,18 @@ def deguro_cmd(args: Any) -> None:
                     errores.append(str(exc))
                     print(f"  Error en repetición {rep}: {exc}")
 
-            benchmark_resultados.append({
-                "modelo": m.name,
-                "proveedor": m.provider,
-                "endpoint": m.endpoint,
-                "resultado": mejor_resultado,
-                "puntuacion": mejor_puntuacion,
-                "veredicto": mejor_veredicto,
-                "feedback": mejor_feedback,
-                "errores": errores,
-            })
+            benchmark_resultados.append(
+                {
+                    "modelo": m.name,
+                    "proveedor": m.provider,
+                    "endpoint": m.endpoint,
+                    "resultado": mejor_resultado,
+                    "puntuacion": mejor_puntuacion,
+                    "veredicto": mejor_veredicto,
+                    "feedback": mejor_feedback,
+                    "errores": errores,
+                }
+            )
 
             if mejor_resultado:
                 print(f"\n  >>> Mejor puntuación: {mejor_puntuacion:.1f}/100 ({mejor_veredicto})")
@@ -3993,29 +4022,31 @@ def deguro_cmd(args: Any) -> None:
                 print(f"  >>> Falló en todas las repeticiones: {errores[0][:200]}")
 
         # Resumen del benchmark entre agentes
-        print(f"\n{'='*60}")
+        print(f'\n{"=" * 60}')
         print("RESUMEN DEL BENCHMARK ENTRE AGENTES")
-        print(f"{'='*60}")
-        print(f"  {'Modelo':34s} {'Proveedor':16s} {'Puntuación':>10s} {'Veredicto':16s}")
-        print(f"  {'-'*34} {'-'*16} {'-'*10} {'-'*16}")
+        print(f'{"=" * 60}')
+        print(f'  {"Modelo":34s} {"Proveedor":16s} {"Puntuación":>10s} {"Veredicto":16s}')
+        print(f'  {"-" * 34} {"-" * 16} {"-" * 10} {"-" * 16}')
         # Ordenar por puntuación descendente
         ordenados = sorted(benchmark_resultados, key=lambda r: r["puntuacion"], reverse=True)
         for r in ordenados:
-            print(f"  {r['modelo']:34s} [{r['proveedor']:14s}] {r['puntuacion']:>9.1f} {r['veredicto']:16s}")
+            print(
+                f'  {r["modelo"]:34s} [{r["proveedor"]:14s}] {r["puntuacion"]:>9.1f} {r["veredicto"]:16s}'
+            )
 
         # Ganador
         if ordenados and ordenados[0]["puntuacion"] > 0:
             ganador = ordenados[0]
-            print(f"\n>>> GANADOR: {ganador['modelo']} [{ganador['proveedor']}] "
-                  f"(puntuación {ganador['puntuacion']:.1f}/100)")
-            print(f"    Veredicto: {ganador['veredicto']}")
+            print(
+                f'\n>>> GANADOR: {ganador["modelo"]} [{ganador["proveedor"]}] '
+                f'(puntuación {ganador["puntuacion"]:.1f}/100)'
+            )
+            print(f'    Veredicto: {ganador["veredicto"]}')
             if ganador["feedback"]:
-                print(f"    Feedback clave: {ganador['feedback'][:300]}")
+                print(f'    Feedback clave: {ganador["feedback"][:300]}')
 
 
-def _preguntar_modelo(
-    endpoint: str, provider: str, prompt: str, args: Any
-) -> str:
+def _preguntar_modelo(endpoint: str, provider: str, prompt: str, args: Any) -> str:
     """Envía un prompt a un modelo específico y devuelve la respuesta.
 
     Sin censura: cualquier endpoint válido es consultado sin filtros de

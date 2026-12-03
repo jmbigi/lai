@@ -36,7 +36,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--instances", default=str(INSTANCES))
     parser.add_argument("--out", default=str(DEFAULT_OUT))
-    parser.add_argument("--instance", action="append", default=None, help="Filtrar (repetible o separado por comas)")
+    parser.add_argument(
+        "--instance", action="append", default=None, help="Filtrar (repetible o separado por comas)"
+    )
     parser.add_argument("--limit", type=int, default=0)
     args = parser.parse_args()
 

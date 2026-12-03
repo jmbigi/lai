@@ -1,0 +1,165 @@
+# Plan de incorporación SLM jerárquica (2026-12-03)
+
+**Objetivo:** incorporar a lai la selección de modelos por capacidad, la
+sostenibilidad como restricción y la planificación jerárquica determinista, con
+evidencia verificable y sin dependencias cloud (Regla 0).
+
+**Documento de arquitectura:** [`ARQUITECTURA_SLM_JERARQUICA.md`](ARQUITECTURA_SLM_JERARQUICA.md).
+**Registro de cambios:** [`CAMBIOS_2026-12-03_SLM_JERARQUICO.md`](CAMBIOS_2026-12-03_SLM_JERARQUICO.md).
+**Requisitos:** `REQ-007`, `REQ-008`.
+
+## Fase 0 — Evidencia y límites
+
+**Estado:** completada.
+
+- Verificar referencias externas y separar cifras confirmadas de no
+  confirmadas.
+- Documentar que las cifras externas no son resultados de lai.
+- Declarar que hoy solo Qwen3-8B tiene una medición SWE registrada.
+- No usar las cifras no verificadas del documento de origen.
+
+**Criterio de aceptación:** `ARQUITECTURA_SLM_JERARQUICA.md` cita las fuentes y
+marca explícitamente lo no verificado.
+
+## Fase 1 — Routing y jerarquía determinista
+
+**Estado:** implementada en esta entrega.
+
+### Entregables
+
+- `lai_rust/src/routing.rs` con registro, política, decisión, coste y
+  escalado.
+- `lai_rust/src/hierarchy.rs` con árbol raíz → fases → pasos, estados de
+  descomposición y resumen de coste.
+- `lai_rust/src/planner.rs` usa routing para SPEC y PLAN, y guarda
+  `PLAN_TREE.json`.
+- `lai_rust/src/commands.rs` implementa `plan generate`, `plan show` y
+  `plan execute`.
+- Tests unitarios de routing y jerarquía.
+- Documentación, REQ, ADR y lección.
+
+### Criterios de aceptación
+
+- [x] El routing filtra endpoints no locales salvo autorización explícita.
+- [x] El routing selecciona el menor perfil capaz para tareas acotadas y el
+      mayor para tareas abiertas/riesgo alto.
+- [x] El routing devuelve error explícito si no hay candidatos.
+- [x] El coste USD/energía es `None` si faltan datos; nunca `0.0` inventado.
+- [x] El árbol es determinista y no crea hijos semánticos.
+- [x] Los nodos que exceden capacidad se marcan `Required` o `DepthLimit`.
+- [x] `plan generate` escribe `SPEC.md`, `PLAN.json` y `PLAN_TREE.json`.
+- [x] `plan show` valida el id y muestra el árbol.
+- [x] `plan execute` actualiza el estado del plan y guarda `PLAN.json`.
+- [x] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
+      `cargo test` y `python scripts/check_metarules.py` pasan (evidencia en
+      `CAMBIOS_2026-12-03_SLM_JERARQUICO.md`).
+
+### Riesgos y mitigaciones
+
+| Riesgo | Mitigación |
+|---|---|
+| El registro declara modelos no medidos | `measured: false` + warning; `require_measured` opcional |
+| El routing elige un modelo demasiado pequeño | Fallback explícito; `Required` si excede capacidad; tests |
+| El coste se presenta como completo sin serlo | `None` si falta cualquier dato; contadores de nodos sin estimación |
+| El árbol se vuelve no determinista | `BTreeMap`/`BTreeSet` y orden por id; test de determinismo |
+| La jerarquía se confunde con ejecución | Documentar que `Required` no crea hijos; Fase 2 separada |
+| Un endpoint remoto se cuela | Filtro local-only por defecto; `allow_remote` explícito |
+
+## Fase 2 — Descomposición semántica y subagentes por nodo
+
+**Estado:** pendiente. No implementada en esta entrega.
+
+### Entregables
+
+- Expansión de nodos `Required` en hijos semánticos propuestos por un modelo
+  local, con esquema JSON y validación determinista.
+- Límite de profundidad, número de hijos y número total de nodos.
+- Ejecución de pasos sin herramienta mediante un subagente LLM con:
+  - prompt acotado,
+  - `RouteRequest` propio,
+  - verificador determinista,
+  - presupuesto de tokens/tiempo,
+  - registro de intentos y escalado.
+- Agregación de resultados hijos en el nodo padre.
+
+### Criterios de aceptación
+
+- [ ] Un nodo `Required` se expande solo si el modelo produce un JSON válido y
+      el validador lo acepta.
+- [ ] Los hijos no pueden introducir dependencias inexistentes ni ciclos.
+- [ ] La profundidad y el número de nodos respetan la política.
+- [ ] Cada hijo tiene modelo, verificación y presupuesto.
+- [ ] Un fallo de hijo no se oculta: se propaga al padre con diagnóstico.
+- [ ] Se mide el coste agregado del árbol, incluidos reintentos.
+
+### Riesgos
+
+- **Explosión combinatoria:** límites duros y presupuesto por árbol.
+- **Hijos irrelevantes:** validación contra el SPEC y el objetivo del padre.
+- **Bucles de delegación:** detección de repetición y profundidad máxima.
+- **Coste oculto:** contabilizar inferencia, validación, reintentos y
+  agregación.
+
+## Fase 3 — Medición y calibración
+
+**Estado:** pendiente.
+
+- Medir tiempo, tokens y energía por modelo y por clase de tarea en el hardware
+  real del operador.
+- Separar medición de estimación; no presentar fórmulas como mediciones.
+- Calibrar `default_max_parameters_b` y `split_utilization` con datos.
+- Registrar las corridas en `DOCS/MODELOS_LOCALES.md` y, si son SWE, en
+  `swebench/data/registry.jsonl` (Regla 13).
+
+## Fase 4 — Especialistas locales
+
+**Estado:** pendiente.
+
+- Registrar uso de LLM por tarea (sin datos personales).
+- Agrupar tareas y evaluar LoRA/QLoRA.
+- Cuantizar (AWQ/GPTQ) y validar por clase.
+- Añadir validadores deterministas y fallback.
+- No declarar un especialista como superior sin evaluación pareada.
+
+## Fase 5 — Routing adaptativo
+
+**Estado:** pendiente.
+
+- Usar fallos observados y verificación por nodo para ajustar el routing.
+- Mantener el fallback explícito y la trazabilidad.
+- Evitar que el sistema aprenda a ocultar fallos: cada escalado debe quedar
+  registrado.
+
+## Orden de ejecución y dependencias
+
+```text
+Fase 0 (evidencia)
+  └── Fase 1 (routing + jerarquía + CLI)
+        ├── Fase 2 (descomposición + subagentes)
+        │     └── Fase 5 (routing adaptativo)
+        ├── Fase 3 (medición)
+        └── Fase 4 (especialistas)
+```
+
+## No objetivos de esta entrega
+
+- No se añaden Reglas 14/15.
+- No se modifica la Regla 4.
+- No se introduce ninguna dependencia cloud obligatoria.
+- No se afirma una flota de modelos.
+- No se mide energía en tiempo real.
+- No se ejecutan subagentes LLM por nodo.
+
+## Verificación
+
+```bash
+cd lai_rust
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+cd ..
+python scripts/check_metarules.py
+```
+
+La evidencia real se registra en
+[`CAMBIOS_2026-12-03_SLM_JERARQUICO.md`](CAMBIOS_2026-12-03_SLM_JERARQUICO.md).

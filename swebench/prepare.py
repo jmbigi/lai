@@ -46,7 +46,7 @@ DEFAULT_MIN_FREE_GB = 20
 def image_name(instance: dict) -> str:
     """Imagen oficial del dataset; fallback para datos antiguos."""
     return instance.get("image") or (
-        f"swebench/sweb.eval.x86_64.{instance['instance_id'].replace('__', '_1776_')}".lower()
+        f'swebench/sweb.eval.x86_64.{instance["instance_id"].replace("__", "_1776_")}'.lower()
     )
 
 
@@ -128,10 +128,16 @@ def save_state(state: dict) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--limit", type=int, default=0, help="Preparar como máximo N instancias nuevas")
-    parser.add_argument("--instance", action="append", default=None, help="Preparar una instancia (repetible)")
+    parser.add_argument(
+        "--limit", type=int, default=0, help="Preparar como máximo N instancias nuevas"
+    )
+    parser.add_argument(
+        "--instance", action="append", default=None, help="Preparar una instancia (repetible)"
+    )
     parser.add_argument("--check-only", action="store_true", help="No descargar, solo informar")
-    parser.add_argument("--timeout", type=int, default=1800, help="Timeout por descarga en segundos")
+    parser.add_argument(
+        "--timeout", type=int, default=1800, help="Timeout por descarga en segundos"
+    )
     parser.add_argument("--platform", default=None, help="Plataforma Docker, p. ej. linux/amd64")
     parser.add_argument(
         "--min-free-gb",
@@ -152,7 +158,7 @@ def main() -> int:
         by_id = {row["instance_id"]: row for row in instances}
         missing = [iid for iid in wanted if iid not in by_id]
         if missing:
-            print(f"Instancia no encontrada en el dataset: {', '.join(missing)}", file=sys.stderr)
+            print(f'Instancia no encontrada en el dataset: {", ".join(missing)}', file=sys.stderr)
             return 2
         instances = [by_id[iid] for iid in wanted]
 
@@ -170,7 +176,10 @@ def main() -> int:
 
             present = image_state(image)
             if present is None:
-                print(f"❌ No se pudo inspeccionar la imagen {image}. ¿Docker está sano?", file=sys.stderr)
+                print(
+                    f"❌ No se pudo inspeccionar la imagen {image}. ¿Docker está sano?",
+                    file=sys.stderr,
+                )
                 return 2
             if present:
                 if entry.get("status") != "ready" or entry.get("error"):
@@ -188,7 +197,9 @@ def main() -> int:
                 break
 
             if free_gb() < args.min_free_gb:
-                print(f"⚠ Espacio libre insuficiente ({free_gb():.1f} GB < {args.min_free_gb} GB). Deteniendo.")
+                print(
+                    f"⚠ Espacio libre insuficiente ({free_gb():.1f} GB < {args.min_free_gb} GB). Deteniendo."
+                )
                 break
 
             print(f"⬇ {iid}  →  {image}")
@@ -207,7 +218,7 @@ def main() -> int:
             except subprocess.TimeoutExpired:
                 entry["status"] = "error"
                 entry["error"] = f"timeout después de {args.timeout}s"
-                print(f"  ✗ {entry['error']}")
+                print(f'  ✗ {entry["error"]}')
                 save_state(state)
                 continue
             except KeyboardInterrupt:
@@ -225,7 +236,7 @@ def main() -> int:
             else:
                 entry["status"] = "error"
                 entry["error"] = (result.stderr or result.stdout).strip()[:500]
-                print(f"  ✗ error: {entry['error'][:160]}")
+                print(f'  ✗ error: {entry["error"][:160]}')
             save_state(state)
     except KeyboardInterrupt:
         print("\n⚠ Interrumpido por el usuario. Estado guardado.", file=sys.stderr)

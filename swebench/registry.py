@@ -169,7 +169,7 @@ def register(
     if existing and not force:
         raise SystemExit(
             f"registry: la corrida '{resolved_id}' ya está registrada "
-            f"({existing['registered_at']}). Usa --force para reemplazarla."
+            f'({existing["registered_at"]}). Usa --force para reemplazarla.'
         )
 
     source = report_path or f"swebench/data/evaluation/{resolved_id}/report.json"
@@ -193,9 +193,9 @@ def _config_label(entry: dict) -> str:
     config = entry.get("config") or {}
     parts = []
     if config.get("context_window"):
-        parts.append(f"ctx {config['context_window']}")
+        parts.append(f'ctx {config["context_window"]}')
     if config.get("ngl") is not None:
-        parts.append(f"ngl {config['ngl']}")
+        parts.append(f'ngl {config["ngl"]}')
     if config.get("profile"):
         parts.append(str(config["profile"]))
     if config.get("quantization"):
@@ -259,8 +259,8 @@ def render_progress(entries: list[dict], model: str) -> str:
             delta = f"  ({diff:+.1f} pp)"
         ci = entry.get("end_to_end_ci95") or [0, 0]
         lines.append(
-            f"  {(entry.get('started_at') or '')[:10]}  {entry['run_id']:<32} "
-            f"{entry.get('resolved')}/{entry.get('attempted')} = {_pct(rate)} "
+            f'  {(entry.get("started_at") or "")[:10]}  {entry["run_id"]:<32} '
+            f'{entry.get("resolved")}/{entry.get("attempted")} = {_pct(rate)} '
             f"[{_pct(ci[0])} – {_pct(ci[1])}]{delta}  {_config_label(entry)}"
         )
         previous = entry
@@ -282,7 +282,7 @@ def render_markdown_document(entries: list[dict]) -> str:
         "> el origen es `swebench/data/registry.jsonl` (Regla 13).",
         "",
         f"Corridas registradas: **{len(entries)}**. Modelos: "
-        f"**{len(models)}** ({', '.join(f'`{m}`' for m in models) or '—'}).",
+        f'**{len(models)}** ({", ".join(f"`{m}`" for m in models) or "—"}).',
         "",
         "## Tabla histórica",
         "",
@@ -384,8 +384,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(
             f"Registrada '{entry['run_id']}': "
-            f"{entry['resolved']}/{entry['attempted']} = {_pct(entry['end_to_end_rate'])} "
-            f"[{_pct(entry['end_to_end_ci95'][0])} – {_pct(entry['end_to_end_ci95'][1])}]"
+            f'{entry["resolved"]}/{entry["attempted"]} = {_pct(entry["end_to_end_rate"])} '
+            f'[{_pct(entry["end_to_end_ci95"][0])} – {_pct(entry["end_to_end_ci95"][1])}]'
             + ("  (preliminar)" if entry["preliminary"] else "")
         )
         return 0

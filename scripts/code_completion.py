@@ -262,7 +262,7 @@ class CodeCompleter:
             # Clases
             elif isinstance(node, ast.ClassDef):
                 bases = [self._get_name(b) for b in node.bases if self._get_name(b)]
-                base_str = f"({', '.join(bases)})" if bases else ""
+                base_str = f'({", ".join(bases)})' if bases else ""
                 symbols.append(
                     Symbol(
                         name=node.name,
@@ -376,7 +376,7 @@ class CodeCompleter:
             args.append(f"**{node.args.kwarg.arg}")
 
         returns = f" -> {self._get_name(node.returns)}" if node.returns else ""
-        return f"({', '.join(args)}){returns}"
+        return f'({", ".join(args)}){returns}'
 
     def _get_name(self, node: ast.AST | None) -> str:
         """Obtiene una representación textual de un nodo AST."""
@@ -535,13 +535,13 @@ class CodeCompleter:
                 lines.append(f"\n# {rel}")
 
             if sym.kind == "class":
-                lines.append(f"  class {sym.name}{sym.signature or ''}  # L{sym.line}")
+                lines.append(f'  class {sym.name}{sym.signature or ""}  # L{sym.line}')
             elif sym.kind == "function":
-                lines.append(f"  def {sym.name}{sym.signature or ''}  # L{sym.line}")
+                lines.append(f'  def {sym.name}{sym.signature or ""}  # L{sym.line}')
             elif sym.kind == "method":
-                lines.append(f"    def {sym.name}{sym.signature or ''}  # L{sym.line}")
+                lines.append(f'    def {sym.name}{sym.signature or ""}  # L{sym.line}')
             elif sym.kind == "import":
-                lines.append(f"  {sym.signature or f'import {sym.name}'}  # L{sym.line}")
+                lines.append(f'  {sym.signature or f"import {sym.name}"}  # L{sym.line}')
             else:
                 lines.append(f"  # var {sym.name}  # L{sym.line}")
 

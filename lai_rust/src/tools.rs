@@ -11,7 +11,6 @@ use std::pin::Pin;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex as SyncMutex};
 use std::time::{Duration, Instant};
-use uuid::Uuid;
 use walkdir::WalkDir;
 
 /// Tool response types matching opencode's structured responses
@@ -506,7 +505,20 @@ fn kill_process_tree(child: &mut std::process::Child) {
         // El hijo se lanzó con process_group(0), así que su PID es el PGID.
         libc::kill(-(child.id() as i32), libc::SIGKILL);
     }
-    #[cfg(not(unix))]
+    #[cfg(windows)]
+    {
+        // `Child::kill` solo termina el `cmd.exe`; el proceso real (por
+        // ejemplo `ping`) sigue vivo y mantiene abiertos los pipes. `taskkill
+        // /T` termina el árbol completo para que el timeout sea real.
+        let pid = child.id().to_string();
+        let _ = Command::new("taskkill")
+            .args(["/T", "/F", "/PID", pid.as_str()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        let _ = child.kill();
+    }
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = child.kill();
     }
@@ -2880,7 +2892,12 @@ async def go():\n\
         let func = registry.tools.get("run_command").unwrap();
         let ctx = ToolContext::new();
         let started = Instant::now();
-        let err = func(args(json!({"command": "sleep 5", "timeout": 1})), ctx)
+        let command = if cfg!(windows) {
+            "ping -n 6 127.0.0.1 >nul"
+        } else {
+            "sleep 5"
+        };
+        let err = func(args(json!({"command": command, "timeout": 1})), ctx)
             .await
             .unwrap_err();
 
@@ -3637,6 +3654,7 @@ async def go():\n\
     }
 
     #[test]
+    #[cfg(unix)]
     fn resolve_input_path_falls_back_to_filesystem_root() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("marker.txt");

@@ -64,9 +64,11 @@ def find_report(run_id: str | None, model: str) -> tuple[str | None, dict | None
         return None, None
     # El más reciente por finished_at/started_at.
     candidates.sort(
-        key=lambda item: (item[1].get("run") or {}).get("finished_at")
-        or (item[1].get("run") or {}).get("started_at")
-        or "",
+        key=lambda item: (
+            (item[1].get("run") or {}).get("finished_at")
+            or (item[1].get("run") or {}).get("started_at")
+            or ""
+        ),
         reverse=True,
     )
     return candidates[0]
@@ -93,9 +95,13 @@ def load_meta(model: str) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--model", required=True, help="Modelo tal como se pasó a run_eval.py")
-    parser.add_argument("--run-id", help="Run de evaluate.py (por defecto, el más reciente del modelo)")
+    parser.add_argument(
+        "--run-id", help="Run de evaluate.py (por defecto, el más reciente del modelo)"
+    )
     parser.add_argument("--md", action="store_true", help="Imprimir solo la tabla markdown")
     args = parser.parse_args()
 
@@ -131,9 +137,9 @@ def main() -> int:
 
     if not args.md:
         print(f"Modelo: {args.model}")
-        print(f"Metadatos: {PREDICTIONS / (slug(args.model) + '.meta.json')}")
+        print(f'Metadatos: {PREDICTIONS / (slug(args.model) + ".meta.json")}')
         if report:
-            print(f"Evaluación: {EVALUATION / run_id / 'report.json'}")
+            print(f'Evaluación: {EVALUATION / run_id / "report.json"}')
         else:
             print("Evaluación: (no encontrada; ejecuta evaluate.py para completar la tabla)")
         print()
@@ -170,14 +176,14 @@ def main() -> int:
         if result is None:
             resolved_txt = "—"
         elif not result.get("scored", True):
-            resolved_txt = f"no puntuada ({result.get('status', '?')})"
+            resolved_txt = f'no puntuada ({result.get("status", "?")})'
         else:
             scored += 1
             if result.get("resolved"):
                 resolved_count += 1
                 resolved_txt = "sí"
             else:
-                resolved_txt = f"no ({result.get('resolution', '?')})"
+                resolved_txt = f'no ({result.get("resolution", "?")})'
 
         lines.append(
             f"| {iid} | {status} | {patch_txt} | {duration_txt} | {context_txt} | {resolved_txt} |"
@@ -199,10 +205,7 @@ def main() -> int:
             if rate is None:
                 print("  evaluación: 0 instancias puntuables")
             else:
-                print(
-                    f"  resueltas: {resolved_count}/{scored} "
-                    f"({rate:.1%} de las puntuadas)"
-                )
+                print(f"  resueltas: {resolved_count}/{scored} ({rate:.1%} de las puntuadas)")
         else:
             print("  resueltas: — (falta evaluate.py)")
 

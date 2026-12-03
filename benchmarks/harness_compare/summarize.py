@@ -75,9 +75,9 @@ def table(rows: list[dict], title: str) -> None:
         pts = median([r.get("prompt_tokens") for r in rs])
         print(
             f"| {harness} | {k}/{n} ({100 * k / n:.0f}%) | {100 * lo:.0f}–{100 * hi:.0f}% "
-            f"| {sum(r['agent_seconds'] for r in rs) / n:.1f} | {steps:.0f} | {pts:.0f} "
-            f"| {pts / steps:.0f} | {median([r.get('completion_tokens') for r in rs]):.0f} "
-            f"| {median([r.get('tool_calls') for r in rs]):.0f} |"
+            f'| {sum(r["agent_seconds"] for r in rs) / n:.1f} | {steps:.0f} | {pts:.0f} '
+            f'| {pts / steps:.0f} | {median([r.get("completion_tokens") for r in rs]):.0f} '
+            f'| {median([r.get("tool_calls") for r in rs]):.0f} |'
         )
     print()
 
@@ -86,7 +86,11 @@ def main() -> None:
     if not RESULTS.exists():
         print("Sin results.jsonl: ejecuta bench_runner.py primero.")
         return
-    rows = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = [
+        json.loads(line)
+        for line in RESULTS.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
 
     for tier in ("fácil", "difícil"):
         subset = [r for r in rows if TIER.get(r["task"]) == tier]
@@ -95,15 +99,17 @@ def main() -> None:
 
     table(rows, "Todas las tareas")
 
-    print("| Run | Tarea | Dificultad | Resuelto | s | pasos | prompt | completion | tools | tests tocados | archivos cambiados |")
+    print(
+        "| Run | Tarea | Dificultad | Resuelto | s | pasos | prompt | completion | tools | tests tocados | archivos cambiados |"
+    )
     print("|---|---|---|---|---|---|---|---|---|---|---|")
     for r in rows:
         print(
-            f"| {r['run_id']} | {r['task']} | {TIER.get(r['task'], '?')} "
-            f"| {'sí' if r['resolved'] else 'no'} | {r['agent_seconds']} "
-            f"| {r.get('steps')} | {r.get('prompt_tokens')} | {r.get('completion_tokens')} "
-            f"| {r.get('tool_calls')} | {'SÍ' if r.get('tests_modified') else 'no'} "
-            f"| {', '.join(_clean_files(r.get('files_changed'))) or '—'} |"
+            f'| {r["run_id"]} | {r["task"]} | {TIER.get(r["task"], "?")} '
+            f'| {"sí" if r["resolved"] else "no"} | {r["agent_seconds"]} '
+            f'| {r.get("steps")} | {r.get("prompt_tokens")} | {r.get("completion_tokens")} '
+            f'| {r.get("tool_calls")} | {"SÍ" if r.get("tests_modified") else "no"} '
+            f'| {", ".join(_clean_files(r.get("files_changed"))) or "—"} |'
         )
 
     n = len(rows)

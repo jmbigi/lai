@@ -1,9 +1,13 @@
 //! planner.rs - DAG-based planner with SPEC.md generation (v5.0)
 //! Principles: Determinism, Verification scope explicit, SPEC.md immutable after approval
 
+use crate::hierarchy::{Hierarchy, HierarchyPolicy};
+use crate::routing::{
+    ModelRegistry, RiskLevel, RouteRequest, RoutingPolicy, TaskClass, TaskConstraint,
+};
 use crate::telemetry::{end_task_span, task_span};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 use std::time::Instant;
@@ -25,6 +29,15 @@ pub enum PlanCommands {
     Execute {
         #[arg(help = "Plan ID")]
         id: String,
+        #[arg(long, default_value = "50", help = "Maximum steps to execute")]
+        max_iterations: u32,
+        #[arg(long, help = "Run verification after each successful step")]
+        verify: bool,
+        #[arg(
+            long,
+            help = "Auto-decompose Required/DepthLimit nodes before executing"
+        )]
+        decompose: bool,
     },
 }
 
@@ -86,7 +99,7 @@ impl VerificationLevel {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct VerificationScope {
     pub in_scope: Vec<VerificationLevel>,
     pub out_of_scope: Vec<VerificationLevel>,
@@ -259,6 +272,7 @@ impl Spec {
 pub struct Planner {
     llm_base_url: String,
     llm_model: String,
+    allow_remote: bool,
 }
 
 impl Planner {
@@ -266,7 +280,13 @@ impl Planner {
         Self {
             llm_base_url: llm_base_url.to_string(),
             llm_model: llm_model.to_string(),
+            allow_remote: false,
         }
+    }
+
+    pub fn with_allow_remote(mut self, allow_remote: bool) -> Self {
+        self.allow_remote = allow_remote;
+        self
     }
 
     pub async fn generate_spec(&self, task: &str, context: &str) -> Result<Spec, String> {
@@ -300,7 +320,8 @@ No markdown, no explanations, only JSON."#,
             task, context
         );
 
-        let client = crate::llm::LlmClient::new(self.llm_base_url.clone(), self.llm_model.clone());
+        let client = crate::llm::LlmClient::new(self.llm_base_url.clone(), self.llm_model.clone())
+            .with_allow_remote(self.allow_remote);
         let response = client.chat(&prompt).await.map_err(|e| e.to_string())?;
 
         let parsed: serde_json::Value = serde_json::from_str(&response)
@@ -381,7 +402,8 @@ REPO MAP:
 Create a detailed execution plan as a DAG of steps. Each step must:
 1. Have a unique ID
 2. Have a clear name and description
-3. Specify which tool to use (read_file, write_file, run_command, grep, etc.)
+3. Specify which tool to use (read_file, write_file, run_command, grep, etc.).
+   Use null when the step requires reasoning and no tool applies.
 4. List dependencies (step IDs this step depends on)
 5. Declare verification scope (which levels 1-8 are in/out of scope for this step)
 6. Estimate token cost
@@ -414,7 +436,8 @@ No markdown, no explanations, only JSON."#,
             repo_map
         );
 
-        let client = crate::llm::LlmClient::new(self.llm_base_url.clone(), self.llm_model.clone());
+        let client = crate::llm::LlmClient::new(self.llm_base_url.clone(), self.llm_model.clone())
+            .with_allow_remote(self.allow_remote);
         let response = client.chat(&prompt).await.map_err(|e| e.to_string())?;
 
         let parsed: serde_json::Value = serde_json::from_str(&response)
@@ -500,98 +523,11 @@ No markdown, no explanations, only JSON."#,
     }
 
     pub fn validate_dag(&self, plan: &Plan) -> Result<(), String> {
-        let step_ids: HashSet<String> = plan.steps.iter().map(|s| s.id.clone()).collect();
-
-        // Check all dependencies exist
-        for step in &plan.steps {
-            for dep in &step.depends_on {
-                if !step_ids.contains(dep) {
-                    return Err(format!(
-                        "Step {} depends on non-existent step {}",
-                        step.id, dep
-                    ));
-                }
-            }
-        }
-
-        // Check for cycles using Kahn's algorithm
-        let mut in_degree: HashMap<String, usize> = HashMap::new();
-        let mut adj: HashMap<String, Vec<String>> = HashMap::new();
-
-        for step in &plan.steps {
-            in_degree.insert(step.id.clone(), 0);
-            adj.insert(step.id.clone(), Vec::new());
-        }
-
-        for step in &plan.steps {
-            for dep in &step.depends_on {
-                *in_degree.get_mut(&step.id).unwrap() += 1;
-                adj.get_mut(dep).unwrap().push(step.id.clone());
-            }
-        }
-
-        let mut queue: Vec<String> = in_degree
-            .iter()
-            .filter(|(_, &d)| d == 0)
-            .map(|(k, _)| k.clone())
-            .collect();
-        let mut processed = 0;
-
-        while let Some(node) = queue.pop() {
-            processed += 1;
-            for neighbor in adj.get(&node).unwrap_or(&Vec::new()) {
-                let deg = in_degree.get_mut(neighbor).unwrap();
-                *deg -= 1;
-                if *deg == 0 {
-                    queue.push(neighbor.clone());
-                }
-            }
-        }
-
-        if processed != plan.steps.len() {
-            return Err("Plan contains cycles".to_string());
-        }
-
-        Ok(())
+        validate_plan_dag(plan)
     }
 
     pub fn topological_order(&self, plan: &Plan) -> Vec<PlanStep> {
-        let mut in_degree: HashMap<String, usize> = HashMap::new();
-        let mut adj: HashMap<String, Vec<String>> = HashMap::new();
-
-        for step in &plan.steps {
-            in_degree.insert(step.id.clone(), 0);
-            adj.insert(step.id.clone(), Vec::new());
-        }
-
-        for step in &plan.steps {
-            for dep in &step.depends_on {
-                *in_degree.get_mut(&step.id).unwrap() += 1;
-                adj.get_mut(dep).unwrap().push(step.id.clone());
-            }
-        }
-
-        let mut queue: Vec<String> = in_degree
-            .iter()
-            .filter(|(_, &d)| d == 0)
-            .map(|(k, _)| k.clone())
-            .collect();
-        let mut result = Vec::new();
-
-        while let Some(node) = queue.pop() {
-            if let Some(step) = plan.steps.iter().find(|s| s.id == node) {
-                result.push(step.clone());
-            }
-            for neighbor in adj.get(&node).unwrap_or(&Vec::new()) {
-                let deg = in_degree.get_mut(neighbor).unwrap();
-                *deg -= 1;
-                if *deg == 0 {
-                    queue.push(neighbor.clone());
-                }
-            }
-        }
-
-        result
+        topological_order(plan)
     }
 
     pub fn save_plan(&self, plan: &Plan, path: &Path) -> std::io::Result<()> {
@@ -600,28 +536,172 @@ No markdown, no explanations, only JSON."#,
     }
 
     pub fn load_plan(path: &Path) -> Result<Plan, String> {
-        let content = fs::read_to_string(path).map_err(|e| e.to_string())?;
-        serde_json::from_str(&content).map_err(|e| e.to_string())
+        load_plan_from_path(path)
     }
+}
+
+/// Valida IDs unicos, dependencias existentes y ausencia de ciclos.
+pub fn validate_plan_dag(plan: &Plan) -> Result<(), String> {
+    let step_ids: HashSet<String> = plan.steps.iter().map(|s| s.id.clone()).collect();
+    if step_ids.len() != plan.steps.len() {
+        return Err("El plan contiene IDs de paso duplicados".to_string());
+    }
+
+    for step in &plan.steps {
+        for dep in &step.depends_on {
+            if !step_ids.contains(dep) {
+                return Err(format!(
+                    "Dependencia inexistente: el paso {} depende de {}",
+                    step.id, dep
+                ));
+            }
+        }
+    }
+
+    let mut in_degree: HashMap<String, usize> = HashMap::new();
+    let mut adj: HashMap<String, Vec<String>> = HashMap::new();
+
+    for step in &plan.steps {
+        in_degree.insert(step.id.clone(), 0);
+        adj.insert(step.id.clone(), Vec::new());
+    }
+
+    for step in &plan.steps {
+        for dep in &step.depends_on {
+            *in_degree.get_mut(&step.id).unwrap() += 1;
+            adj.get_mut(dep).unwrap().push(step.id.clone());
+        }
+    }
+
+    let mut queue: Vec<String> = in_degree
+        .iter()
+        .filter(|(_, &d)| d == 0)
+        .map(|(k, _)| k.clone())
+        .collect();
+    let mut processed = 0;
+
+    while let Some(node) = queue.pop() {
+        processed += 1;
+        for neighbor in adj.get(&node).unwrap_or(&Vec::new()) {
+            let deg = in_degree.get_mut(neighbor).unwrap();
+            *deg -= 1;
+            if *deg == 0 {
+                queue.push(neighbor.clone());
+            }
+        }
+    }
+
+    if processed != plan.steps.len() {
+        return Err("El plan contiene ciclos".to_string());
+    }
+
+    Ok(())
+}
+
+/// Orden topologico determinista: menor id primero.
+pub fn topological_order(plan: &Plan) -> Vec<PlanStep> {
+    let mut in_degree: BTreeMap<String, usize> = BTreeMap::new();
+    let mut adj: BTreeMap<String, Vec<String>> = BTreeMap::new();
+
+    for step in &plan.steps {
+        in_degree.insert(step.id.clone(), 0);
+        adj.insert(step.id.clone(), Vec::new());
+    }
+
+    for step in &plan.steps {
+        for dep in &step.depends_on {
+            if let Some(degree) = in_degree.get_mut(&step.id) {
+                *degree = degree.saturating_add(1);
+            }
+            if let Some(neighbors) = adj.get_mut(dep) {
+                neighbors.push(step.id.clone());
+            }
+        }
+    }
+
+    let mut ready: BTreeSet<String> = in_degree
+        .iter()
+        .filter(|(_, degree)| **degree == 0)
+        .map(|(id, _)| id.clone())
+        .collect();
+    let mut result = Vec::new();
+
+    while let Some(node) = ready.pop_first() {
+        if let Some(step) = plan.steps.iter().find(|step| step.id == node) {
+            result.push(step.clone());
+        }
+        if let Some(neighbors) = adj.get(&node) {
+            for neighbor in neighbors {
+                if let Some(degree) = in_degree.get_mut(neighbor) {
+                    *degree = degree.saturating_sub(1);
+                    if *degree == 0 {
+                        ready.insert(neighbor.clone());
+                    }
+                }
+            }
+        }
+    }
+
+    result
+}
+
+pub fn save_plan_to_path(plan: &Plan, path: &Path) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(plan).map_err(|e| e.to_string())?;
+    fs::write(path, json).map_err(|e| e.to_string())
+}
+
+pub fn load_plan_from_path(path: &Path) -> Result<Plan, String> {
+    let content = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    serde_json::from_str(&content).map_err(|e| e.to_string())
 }
 
 pub async fn create_plan_from_task(
     task: &str,
     llm_base_url: &str,
     llm_model: &str,
+    allow_remote: bool,
     working_dir: &Path,
-) -> Result<(Spec, Plan), String> {
+    auto_decompose: bool,
+    max_iterations: u32,
+) -> Result<(Spec, Plan, Hierarchy), String> {
     let task_id = format!("plan-{}", Uuid::new_v4());
     task_span(&task_id, "plan_generation", task);
     let start = Instant::now();
 
-    let planner = Planner::new(llm_base_url, llm_model);
+    // REQ-007: el registro decide el perfil; no se asume un unico modelo.
+    let registry = ModelRegistry::from_env_or_single(llm_base_url, llm_model)?;
+    let routing_policy = RoutingPolicy {
+        allow_remote,
+        ..RoutingPolicy::default()
+    };
 
     // Build context
     let context = build_project_context(working_dir);
 
+    // REQ-007: SPEC es una tarea abierta; se enruta al perfil mayor capaz.
+    let spec_request = RouteRequest {
+        task_class: TaskClass::Planning,
+        constraint: TaskConstraint::OpenEnded,
+        risk: RiskLevel::Medium,
+        estimated_prompt_tokens: estimate_tokens(&[task, &context]),
+        estimated_completion_tokens: 2048,
+        requires_reasoning: true,
+    };
+    let spec_route = registry
+        .route(&spec_request, &routing_policy)
+        .map_err(|e| format!("Routing de SPEC fallo: {}", e))?;
+    println!(
+        "Routing SPEC: {} ({})",
+        spec_route.selected.id, spec_route.reason
+    );
+    for warning in &spec_route.warnings {
+        println!("  Aviso: {}", warning);
+    }
+    let spec_planner = Planner::new(&spec_route.selected.endpoint, &spec_route.selected.model)
+        .with_allow_remote(allow_remote);
+
     // Generate SPEC
-    let mut spec = planner.generate_spec(task, &context).await?;
+    let mut spec = spec_planner.generate_spec(task, &context).await?;
     spec.id = task_id.clone();
 
     // Save SPEC
@@ -632,31 +712,106 @@ pub async fn create_plan_from_task(
     let repo_map = crate::repomap::RepoMap::build(working_dir);
     let repo_map_text = repo_map.to_text(8000);
 
+    // REQ-007: el PLAN es una tarea con esquema; se prefiere el perfil menor
+    // capaz y se deja el mayor como fallback explicito.
+    let spec_markdown = spec.to_markdown();
+    let plan_request = RouteRequest {
+        task_class: TaskClass::Decomposition,
+        constraint: TaskConstraint::SchemaBound,
+        risk: RiskLevel::Medium,
+        estimated_prompt_tokens: estimate_tokens(&[&spec_markdown, &repo_map_text]),
+        estimated_completion_tokens: 2048,
+        requires_reasoning: false,
+    };
+    let plan_route = registry
+        .route(&plan_request, &routing_policy)
+        .map_err(|e| format!("Routing de PLAN fallo: {}", e))?;
+    println!(
+        "Routing PLAN: {} ({})",
+        plan_route.selected.id, plan_route.reason
+    );
+    for warning in &plan_route.warnings {
+        println!("  Aviso: {}", warning);
+    }
+    let plan_planner = Planner::new(&plan_route.selected.endpoint, &plan_route.selected.model)
+        .with_allow_remote(allow_remote);
+
     // Generate Plan
-    let mut plan = planner.generate_plan(&spec, &repo_map_text).await?;
+    let mut plan = plan_planner.generate_plan(&spec, &repo_map_text).await?;
     plan.id = task_id.clone();
     spec.plan_id = Some(plan.id.clone());
 
     // Validate DAG
-    planner.validate_dag(&plan).map_err(|e| e.to_string())?;
-
-    // Save plan
-    let plan_path = working_dir.join("PLAN.json");
-    planner
-        .save_plan(&plan, &plan_path)
+    plan_planner
+        .validate_dag(&plan)
         .map_err(|e| e.to_string())?;
+
+    // REQ-008: arbol determinista y resumen de coste.
+    let mut hierarchy = Hierarchy::from_plan(
+        &plan,
+        &registry,
+        &routing_policy,
+        HierarchyPolicy::default(),
+    )?;
+
+    // Save plan and tree
+    let plan_path = working_dir.join("PLAN.json");
+    save_plan_to_path(&plan, &plan_path)?;
+    let tree_path = working_dir.join("PLAN_TREE.json");
+    hierarchy.save(&tree_path)?;
 
     // Update SPEC with plan_id
     spec.save(&spec_path).map_err(|e| e.to_string())?;
+
+    println!(
+        "Arbol guardado: {} ({} nodos, profundidad {})",
+        tree_path.display(),
+        hierarchy.node_count,
+        hierarchy.max_depth_reached
+    );
+    println!("{}", hierarchy.cost_summary().render());
+    for warning in &hierarchy.warnings {
+        println!("  Aviso: {}", warning);
+    }
 
     end_task_span(
         &task_id,
         true,
         start.elapsed(),
-        &format!("Generated plan with {} steps", plan.steps.len()),
+        &format!(
+            "Generated plan with {} steps and {} hierarchy nodes",
+            plan.steps.len(),
+            hierarchy.node_count
+        ),
     );
 
-    Ok((spec, plan))
+    // Auto-decompose and execute if requested (Fase 2)
+    if auto_decompose {
+        println!(
+            "Auto-descomposición y ejecución activada (max_iterations: {})...",
+            max_iterations
+        );
+        let mut hierarchy_mut = hierarchy;
+        let exec_result = hierarchy_mut
+            .execute_tree(&registry, &routing_policy, max_iterations)
+            .await?;
+        println!(
+            "Ejecución completada: success={} state={:?} steps={} failed_step={:?}",
+            exec_result.success,
+            exec_result.final_state,
+            exec_result.completed_steps.len(),
+            exec_result.failed_step
+        );
+        // Actualizar la jerarquía devuelta con la mutada
+        hierarchy = hierarchy_mut;
+    }
+
+    Ok((spec, plan, hierarchy))
+}
+
+fn estimate_tokens(texts: &[&str]) -> u32 {
+    let chars: usize = texts.iter().map(|text| text.chars().count()).sum();
+    u32::try_from(chars / 4).unwrap_or(u32::MAX).max(256)
 }
 
 fn build_project_context(working_dir: &Path) -> String {

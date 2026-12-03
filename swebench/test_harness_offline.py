@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Test del harness completo con un dataset simulado (sin Docker ni HuggingFace).
 
 Valida la ida y vuelta de datos entre las etapas: normalizaciÃ³n de instancias,
@@ -128,7 +128,10 @@ class EvaluateLoadingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "pred.jsonl"
             path.write_text(
-                json.dumps({"instance_id": "a"}) + "\n" + json.dumps({"instance_id": "b", "model_patch": "x"}) + "\n",
+                json.dumps({"instance_id": "a"})
+                + "\n"
+                + json.dumps({"instance_id": "b", "model_patch": "x"})
+                + "\n",
                 encoding="utf-8",
             )
             preds = evaluate.load_predictions(path)
@@ -149,7 +152,9 @@ class EvaluateLoadingTests(unittest.TestCase):
             with mock.patch.object(evaluate, "PREDICTIONS", directory):
                 with self.assertRaises(SystemExit):
                     evaluate.choose_predictions(None)
-                self.assertEqual(evaluate.choose_predictions(str(directory / "a.jsonl")), directory / "a.jsonl")
+                self.assertEqual(
+                    evaluate.choose_predictions(str(directory / "a.jsonl")), directory / "a.jsonl"
+                )
 
     def test_choose_predictions_autodetects_single_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -172,11 +177,18 @@ class EvalScriptWrapperTests(unittest.TestCase):
 
     def test_wrapper_requires_patch_and_script_fields(self):
         usable = fetch.normalise(RAW_INSTANCE)
-        self.assertEqual(evaluate.validate_instances({RAW_INSTANCE["instance_id"]: usable}, [RAW_INSTANCE["instance_id"]]), [])
+        self.assertEqual(
+            evaluate.validate_instances(
+                {RAW_INSTANCE["instance_id"]: usable}, [RAW_INSTANCE["instance_id"]]
+            ),
+            [],
+        )
 
         broken = fetch.normalise(RAW_INSTANCE)
         broken["eval_script"] = ""
-        errors = evaluate.validate_instances({RAW_INSTANCE["instance_id"]: broken}, [RAW_INSTANCE["instance_id"]])
+        errors = evaluate.validate_instances(
+            {RAW_INSTANCE["instance_id"]: broken}, [RAW_INSTANCE["instance_id"]]
+        )
         self.assertEqual(len(errors), 1)
         self.assertIn("eval_script", errors[0])
 

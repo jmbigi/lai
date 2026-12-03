@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the local development checks for lai.
-# Default: cargo check, cargo test, go build and pytest.
+# Default: cargo check, cargo test, go build, pytest and metarules.
 # --full adds cargo fmt --check and cargo clippy.
 #
 # Usage:
@@ -71,6 +71,9 @@ if [[ "$SKIP_GO" -eq 0 ]]; then
         run_step "go vet" bash -c "cd '$REPO_ROOT/gateway-go' && go vet ./..."
     fi
 fi
+
+# Metarules (gobernanza) - rápido, siempre
+run_step "Metarules: check_metarules.py" python3 "$REPO_ROOT/scripts/check_metarules.py"
 
 if [[ "$SKIP_PYTHON" -eq 0 ]]; then
     if [[ -x "$REPO_ROOT/.venv/bin/python" ]]; then

@@ -142,7 +142,13 @@ def existing_is_usable(existing: dict[str, dict]) -> bool:
 def fetch_page(dataset: str, split: str, offset: int, length: int, timeout: float = 60.0) -> dict:
     """Una página de la API de datasets-server (JSON, sin dependencias)."""
     query = urllib.parse.urlencode(
-        {"dataset": dataset, "config": "default", "split": split, "offset": offset, "length": length}
+        {
+            "dataset": dataset,
+            "config": "default",
+            "split": split,
+            "offset": offset,
+            "length": length,
+        }
     )
     url = f"{HF_ROWS_API}?{query}"
     with urllib.request.urlopen(url, timeout=timeout) as response:
@@ -210,13 +216,11 @@ def collect_rows(args) -> list[dict]:
             skipped += 1
             continue
         missing = [
-            f
-            for f in REQUIRED_EVAL_FIELDS
-            if normalised.get(f) is None or normalised.get(f) == ""
+            f for f in REQUIRED_EVAL_FIELDS if normalised.get(f) is None or normalised.get(f) == ""
         ]
         if missing:
             print(
-                f"⚠ {normalised['instance_id']}: faltan campos {', '.join(missing)}",
+                f'⚠ {normalised["instance_id"]}: faltan campos {", ".join(missing)}',
                 file=sys.stderr,
             )
         rows.append(normalised)
@@ -231,7 +235,9 @@ def main() -> int:
     parser.add_argument("--split", default="test", help="Split del dataset")
     parser.add_argument("--limit", type=int, default=0, help="Máximo de instancias (0 = todas)")
     parser.add_argument("--repos", nargs="*", default=None, help="Subcadenas de repo a incluir")
-    parser.add_argument("--force", action="store_true", help="Reescribir aunque ya exista el archivo")
+    parser.add_argument(
+        "--force", action="store_true", help="Reescribir aunque ya exista el archivo"
+    )
     parser.add_argument(
         "--via",
         choices=("auto", "api", "datasets"),

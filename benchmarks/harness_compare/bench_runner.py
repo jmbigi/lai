@@ -62,7 +62,8 @@ def _default_opencode() -> str:
 
 
 LAI = os.environ.get(
-    "LAI_BIN", str(REPO / "lai_rust" / "target" / "release" / ("lai.exe" if os.name == "nt" else "lai"))
+    "LAI_BIN",
+    str(REPO / "lai_rust" / "target" / "release" / ("lai.exe" if os.name == "nt" else "lai")),
 )
 OPENCODE = os.environ.get("OPENCODE_BIN") or _default_opencode()
 AUTH = Path(
@@ -220,7 +221,17 @@ def openrouter_key() -> str:
     return data["openrouter"]["key"]
 
 
-ARTIFACT_DIRS = {"target", "node_modules", ".git", ".lai", ".benchmarks", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"}
+ARTIFACT_DIRS = {
+    "target",
+    "node_modules",
+    ".git",
+    ".lai",
+    ".benchmarks",
+    "__pycache__",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".mypy_cache",
+}
 ARTIFACT_SUFFIXES = {".pyc", ".pyo", ".rlib", ".rmeta"}
 
 
@@ -236,8 +247,15 @@ def copy_fixture(task: str, dest: Path) -> None:
         FIXTURES / task,
         dest,
         ignore=shutil.ignore_patterns(
-            "target", "node_modules", ".git", ".lai", ".benchmarks",
-            "__pycache__", ".pytest_cache", "*.pyc", "*.pyo",
+            "target",
+            "node_modules",
+            ".git",
+            ".lai",
+            ".benchmarks",
+            "__pycache__",
+            ".pytest_cache",
+            "*.pyc",
+            "*.pyo",
         ),
     )
 
@@ -372,9 +390,7 @@ def assert_fixture_pristine(task: str) -> None:
     work = temp / "w"
     try:
         copy_fixture(task, work)
-        rc, out, timed_out, _ = run_process(
-            test_command(TASKS[task]), work, timeout=TIMEOUT_PYTEST
-        )
+        rc, out, timed_out, _ = run_process(test_command(TASKS[task]), work, timeout=TIMEOUT_PYTEST)
     finally:
         shutil.rmtree(temp, ignore_errors=True)
     if rc == 0:
@@ -406,14 +422,16 @@ def run_one(harness: str, task: str, rep: int) -> dict:
         ]
         if not USE_LOCAL:
             cmd.append("--allow-remote")  # excepción explícita a la Regla 4 (experimento)
-        cmd.extend([
-            "auto",
-            spec["prompt"],
-            "--max-iterations",
-            "8",
-            "--profile",
-            profile,
-        ])
+        cmd.extend(
+            [
+                "auto",
+                spec["prompt"],
+                "--max-iterations",
+                "8",
+                "--profile",
+                profile,
+            ]
+        )
     else:
         cmd = [
             OPENCODE,

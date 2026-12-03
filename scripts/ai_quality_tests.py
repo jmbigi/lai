@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 import time
 from dataclasses import dataclass, field
@@ -265,7 +264,7 @@ def run_spanish_adherence(model: str) -> SuiteReport:
         passed = score >= 0.5
         suite.add(
             QualityResult(
-                name=f"spanish_q{i+1}",
+                name=f"spanish_q{i + 1}",
                 passed=passed,
                 score=score,
                 details=f"{details}. Inicio: {content[:60]}...",
@@ -687,12 +686,12 @@ def main() -> int:
         requested = parse_suites(args.suite)
         invalid = [s for s in requested if s not in valid_suites]
         if invalid:
-            print(f"Suites inválidas: {', '.join(invalid)}")
-            print(f"Válidas: {', '.join(sorted(valid_suites))}")
+            print(f'Suites inválidas: {", ".join(invalid)}')
+            print(f'Válidas: {", ".join(sorted(valid_suites))}')
             return 1
         suites = requested
 
-    print(f"Pruebas de calidad de IA — suites: {', '.join(suites)}")
+    print(f'Pruebas de calidad de IA — suites: {", ".join(suites)}')
     print(f"Modelo: {args.model}  Gateway: {GATEWAY_URL}")
     print("=" * 60)
 

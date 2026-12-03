@@ -155,7 +155,7 @@ class SystemOneClient:
 def _format_result(result: Dict[str, Any]) -> str:
     """Formatea el resultado para salida por consola."""
     if "error" in result:
-        return f"ERROR: {result['error']} | {result.get('detail', '')}"
+        return f'ERROR: {result["error"]} | {result.get("detail", "")}'
 
     lines: List[str] = []
     answers = result.get("answers", {})

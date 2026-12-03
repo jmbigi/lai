@@ -17,7 +17,6 @@ import http.server
 import socketserver
 import urllib.request
 import urllib.error
-import sys
 import re
 import time
 import hashlib
@@ -108,7 +107,7 @@ def compress_content(text, preserve_code=True):
 
         def save_code(m):
             code_blocks.append(m.group(0))
-            return f"__CODE_BLOCK_{len(code_blocks)-1}__"
+            return f"__CODE_BLOCK_{len(code_blocks) - 1}__"
 
         text = re.sub(r"```[\s\S]*?```", save_code, text)
         text = re.sub(r"`[^`]+`", save_code, text)
@@ -306,7 +305,7 @@ class GatewayHandler(http.server.BaseHTTPRequestHandler):
             transformed = transform_request(request_json)
 
             if transformed.get("_cache_hit"):
-                print(f"[GATEWAY] CACHE HIT", flush=True)
+                print("[GATEWAY] CACHE HIT", flush=True)
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("X-Cache", "HIT")
@@ -408,7 +407,7 @@ def main():
     print(f"   Upstream Ollama: {UPSTREAM_OLLAMA}")
     print(f"   Límite contexto: {MAX_CONTEXT_TOKENS} tokens")
     print(f"   Caché LRU: {MAX_CACHE_SIZE} entradas")
-    print(f"   Compresión: preserva código, filtra ruido Kimi/Crush/OpenCode")
+    print("   Compresión: preserva código, filtra ruido Kimi/Crush/OpenCode")
     print()
 
     class ReusableTCPServer(socketserver.TCPServer):

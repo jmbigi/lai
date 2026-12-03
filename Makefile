@@ -1,9 +1,10 @@
-.PHONY: help check lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check gateway-check sandbox-check swe-estimate swe-register swe-registry
+.PHONY: help check metarules lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check gateway-check sandbox-check swe-estimate swe-register swe-registry
 
 # Default target
 help:
 	@echo "Available targets:"
-	@echo "  check        Run all quality checks (compile + ruff + pytest)"
+	@echo "  check        Run all quality checks (compile + ruff + pytest + metarules)"
+	@echo "  metarules    Verify thinker/better-ai/better-project artifacts and guardrails"
 	@echo "  lint         Run ruff linter"
 	@echo "  format       Format code with ruff and black"
 	@echo "  type         Run mypy type checker"
@@ -20,7 +21,11 @@ help:
 	@echo "  clean        Remove build artifacts and caches"
 
 # Quality checks
-check: compile lint test rust-check
+check: compile lint test rust-check metarules
+
+# Metarules: ruleset, guardrails, traceability, lessons and secrets.
+metarules:
+	python3 scripts/check_metarules.py
 
 # Quality gates completo (compile + lint + format + type + test + coverage + security + complexity)
 quality:

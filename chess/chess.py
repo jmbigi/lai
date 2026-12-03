@@ -1,7 +1,3 @@
-import sys
-import re
-
-
 class Chess:
     def __init__(self):
         self.board = [
@@ -21,7 +17,7 @@ class Chess:
 
     def print_board(self):
         for i in range(8):
-            print(f"{8-i} {' '.join(self.board[i])} {8-i}")
+            print(f'{8 - i} {" ".join(self.board[i])} {8 - i}')
         print("  a b c d e f g h")
 
     def parse_coord(self, s):

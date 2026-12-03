@@ -19,11 +19,16 @@
 //! ejecuta una sonda real (no solo `--version`) y falla cerrado.
 
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
 use std::process::Command;
 use std::sync::OnceLock;
 
 /// Estado del sandbox tras el preflight.
+///
+/// REQ-004: el aislamiento es opt-in y fail-closed; nunca cae en silencio a
+/// ejecución sin sandbox.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SandboxStatus {
     /// true si el sandbox de namespaces puede aplicarse realmente.
@@ -232,6 +237,7 @@ impl SandboxReport {
 }
 
 /// Error accionable cuando se pidió sandbox y no está disponible.
+#[cfg(unix)]
 fn unavailable_error(detail: &str) -> anyhow::Error {
     anyhow::anyhow!(
         "sandbox solicitado pero no disponible: {detail}. Instala bubblewrap \
@@ -302,10 +308,15 @@ pub fn build_command_with_binds(
             status,
             extra_ro_binds,
         );
-        return Err(anyhow::anyhow!(
-            "el sandbox bubblewrap solo está disponible en Linux/Unix; \
-             usa \"sandbox\": false o no definas LAI_REQUIRE_SANDBOX"
-        ));
+        if required {
+            Err(anyhow::anyhow!(
+                "sandbox solicitado pero no disponible: bubblewrap solo está \
+                 disponible en Linux/Unix; usa \"sandbox\": false o no definas \
+                 LAI_REQUIRE_SANDBOX"
+            ))
+        } else {
+            Ok(None)
+        }
     }
 
     #[cfg(unix)]
@@ -617,7 +628,14 @@ mod tests {
     fn sandbox_env_sets_cargo_home() {
         let env = sandbox_env(Some(Path::new("/home/user")));
         let map: std::collections::HashMap<_, _> = env.into_iter().collect();
-        assert_eq!(map.get("CARGO_HOME").unwrap(), "/home/user/.cargo");
-        assert_eq!(map.get("RUSTUP_HOME").unwrap(), "/home/user/.rustup");
+        let home = Path::new("/home/user");
+        assert_eq!(
+            map.get("CARGO_HOME").unwrap(),
+            &home.join(".cargo").to_string_lossy().to_string()
+        );
+        assert_eq!(
+            map.get("RUSTUP_HOME").unwrap(),
+            &home.join(".rustup").to_string_lossy().to_string()
+        );
     }
 }

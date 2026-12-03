@@ -37,10 +37,20 @@ This directory contains technical documentation for lai.
 | [REVISION_EXTERNA_2026-11-30.md](REVISION_EXTERNA_2026-11-30.md) | What an external review got right, what is unverifiable, and what was measured (Reglas 6/7) |
 | [ESTADO_2026-11-30.md](ESTADO_2026-11-30.md) | Project state, verified capabilities and the full pending list (2026-11-30) |
 | [CAMBIOS_2026-12-01_BENCHMARK_HARNESS_CLOUD.md](CAMBIOS_2026-12-01_BENCHMARK_HARNESS_CLOUD.md) | Experimental harness comparison lai vs OpenCode with the same cloud model: how lai was run with `--allow-remote` (Rule 4 exception), results, token cost and limitations (Reglas 10/12) |
+| [REGLAS_METAPROYECTOS.md](REGLAS_METAPROYECTOS.md) | Adapted P0/P1/P2 ruleset from thinker, better-ai and better-project (Rules 1–3) |
+| [CAMBIOS_2026-12-03_METARREGLAS.md](CAMBIOS_2026-12-03_METARREGLAS.md) | Before/after record of the metarules adoption (Rule 10) |
+| [decisions/ADR-0002-adopcion-metarreglas.md](decisions/ADR-0002-adopcion-metarreglas.md) | Decision: adopt the adapted ruleset, guardrails and traceability |
+| [ARQUITECTURA_SLM_JERARQUICA.md](ARQUITECTURA_SLM_JERARQUICA.md) | SLM evidence, routing and hierarchy design |
+| [PLAN_2026-12-03_SLM_JERARQUICO.md](PLAN_2026-12-03_SLM_JERARQUICO.md) | Phased plan for routing and hierarchy |
+| [CAMBIOS_2026-12-03_SLM_JERARQUICO.md](CAMBIOS_2026-12-03_SLM_JERARQUICO.md) | Before/after record for SLM/hierarchy (Rule 10) |
+| [decisions/ADR-0003-routing-jerarquico.md](decisions/ADR-0003-routing-jerarquico.md) | Routing and hierarchy decision |
+| [.docs/requirements/README.md](../.docs/requirements/README.md) | Requirement schema, index and traceability (`REQ-XXX`) |
 
 ## External References
 
 - [DOCUMENTACION_REGLAS.md](../DOCUMENTACION_REGLAS.md) — Single source of truth for project rules
+- [REGLAS_METAPROYECTOS.md](REGLAS_METAPROYECTOS.md) — Adapted ruleset P0/P1/P2
+- [CHECKLIST_ENTREGA.md](../CHECKLIST_ENTREGA.md) — Mandatory pre-delivery checklist
 - [README.md](../README.md) — User-facing project overview
 - [AGENTS.md](../AGENTS.md) — Agent/developer reference
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — Contribution guidelines

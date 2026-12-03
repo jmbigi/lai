@@ -43,7 +43,9 @@ MIN_N_FOR_CLAIM = 30
 FULL_DATASET = 500
 
 
-def wilson_interval(successes: int, total: int, z: float = 1.959963984540054) -> tuple[float, float]:
+def wilson_interval(
+    successes: int, total: int, z: float = 1.959963984540054
+) -> tuple[float, float]:
     """Intervalo de confianza de Wilson para una proporción.
 
     Con n pequeño y p cerca de 0 o 1 el intervalo normal (Wald) da límites
@@ -148,9 +150,7 @@ def cluster_bootstrap_ci(
     return (low, high)
 
 
-def wilson_with_design_effect(
-    successes: int, total: int, de: float
-) -> tuple[float, float]:
+def wilson_with_design_effect(successes: int, total: int, de: float) -> tuple[float, float]:
     """Wilson usando el tamaño efectivo de muestra `n / DE`."""
     if total <= 0:
         return (0.0, 0.0)
@@ -195,9 +195,11 @@ def load_report(run_id: str | None, model: str | None, report_path: str | None) 
             "Ejecuta antes: python swebench/evaluate.py --predictions ..."
         )
     candidates.sort(
-        key=lambda item: (item[1].get("run") or {}).get("finished_at")
-        or (item[1].get("run") or {}).get("started_at")
-        or "",
+        key=lambda item: (
+            (item[1].get("run") or {}).get("finished_at")
+            or (item[1].get("run") or {}).get("started_at")
+            or ""
+        ),
         reverse=True,
     )
     return candidates[0]
@@ -282,41 +284,40 @@ def format_pct(value: float) -> str:
 def render_text(est: dict) -> str:
     lines = [
         f"Estimación SWE — corrida '{est['run_id']}'",
-        f"  modelo:   {est['model']}",
-        f"  ventana:  {est['started_at']} → {est['finished_at']}",
-        f"  red:      {est['network']}    timeout: {est['timeout_s']} s",
+        f'  modelo:   {est["model"]}',
+        f'  ventana:  {est["started_at"]} → {est["finished_at"]}',
+        f'  red:      {est["network"]}    timeout: {est["timeout_s"]} s',
         "",
-        f"  intentadas:      {est['attempted']}",
-        f"  parches evaluables: {est['scored']}  (vacíos: {est['empty_patch']})",
-        f"  resueltas:       {est['resolved']}",
-        f"  errores infra:   {est['infra_errors']}",
+        f'  intentadas:      {est["attempted"]}',
+        f'  parches evaluables: {est["scored"]}  (vacíos: {est["empty_patch"]})',
+        f'  resueltas:       {est["resolved"]}',
+        f'  errores infra:   {est["infra_errors"]}',
         "",
         "Tasas (con intervalo de Wilson 95 %):",
-        f"  extremo a extremo: {format_pct(est['end_to_end_rate'])} "
-        f"[{format_pct(est['end_to_end_ci95'][0])} – {format_pct(est['end_to_end_ci95'][1])}]"
-        f"  = {est['resolved']}/{est['attempted']}",
-        f"  sobre evaluables:  {format_pct(est['scored_rate'])} "
-        f"[{format_pct(est['scored_ci95'][0])} – {format_pct(est['scored_ci95'][1])}]"
-        f"  = {est['resolved']}/{est['scored']}",
+        f'  extremo a extremo: {format_pct(est["end_to_end_rate"])} '
+        f'[{format_pct(est["end_to_end_ci95"][0])} – {format_pct(est["end_to_end_ci95"][1])}]'
+        f'  = {est["resolved"]}/{est["attempted"]}',
+        f'  sobre evaluables:  {format_pct(est["scored_rate"])} '
+        f'[{format_pct(est["scored_ci95"][0])} – {format_pct(est["scored_ci95"][1])}]'
+        f'  = {est["resolved"]}/{est["scored"]}',
     ]
     if est["upper_bound_95"] is not None:
         lines.append(
-            f"  0 resueltas: la cota superior al 95 % es ≈ {format_pct(est['upper_bound_95'])} "
+            f'  0 resueltas: la cota superior al 95 % es ≈ {format_pct(est["upper_bound_95"])} '
             f"(regla de tres); NO significa 0 %."
         )
     lines.append("")
     lines.append("Por repositorio:")
     for repo, entry in sorted(est["per_repo"].items()):
         lines.append(
-            f"  {repo:<16} {entry['resolved']}/{entry['attempted']} "
-            f"(evaluables {entry['scored']})"
+            f'  {repo:<16} {entry["resolved"]}/{entry["attempted"]} (evaluables {entry["scored"]})'
         )
     lines.append("")
     lines.append("Correlación por repositorio (las instancias de un repo no son independientes):")
-    lines.append(f"  repositorios en la muestra: {est.get('clusters', 0)}")
-    lines.append(f"  ICC estimado:               {est.get('icc', 0.0):.3f}")
-    lines.append(f"  efecto de diseño (DE):      {est.get('design_effect', 1.0):.2f}")
-    lines.append(f"  n efectivo:                 {est.get('effective_n', est['attempted']):.1f}")
+    lines.append(f'  repositorios en la muestra: {est.get("clusters", 0)}')
+    lines.append(f'  ICC estimado:               {est.get("icc", 0.0):.3f}')
+    lines.append(f'  efecto de diseño (DE):      {est.get("design_effect", 1.0):.2f}')
+    lines.append(f'  n efectivo:                 {est.get("effective_n", est["attempted"]):.1f}')
     boot_low, boot_high = est.get("cluster_bootstrap_ci95", (0.0, 0.0))
     de_low, de_high = est.get("wilson_with_de_ci95", (0.0, 0.0))
     lines.append(
@@ -331,19 +332,19 @@ def render_text(est: dict) -> str:
     lines.append("")
     sizes = est["sample_sizes"]
     lines.append("Muestra necesaria para estimar una tasa:")
-    lines.append(f"  ±5 pp con p≈20 %:  n ≥ {sizes['margin_5pp_p20']}")
-    lines.append(f"  ±10 pp con p≈20 %: n ≥ {sizes['margin_10pp_p20']}")
-    lines.append(f"  ±5 pp con p≈50 %:  n ≥ {sizes['margin_5pp_p50']}")
-    lines.append(f"  ±10 pp con p≈50 %: n ≥ {sizes['margin_10pp_p50']}")
+    lines.append(f'  ±5 pp con p≈20 %:  n ≥ {sizes["margin_5pp_p20"]}')
+    lines.append(f'  ±10 pp con p≈20 %: n ≥ {sizes["margin_10pp_p20"]}')
+    lines.append(f'  ±5 pp con p≈50 %:  n ≥ {sizes["margin_5pp_p50"]}')
+    lines.append(f'  ±10 pp con p≈50 %: n ≥ {sizes["margin_10pp_p50"]}')
     lines.append("")
     if est["preliminary"]:
         lines.append(
-            f"⚠ PRELIMINAR: n={est['attempted']} < {MIN_N_FOR_CLAIM}. "
+            f'⚠ PRELIMINAR: n={est["attempted"]} < {MIN_N_FOR_CLAIM}. '
             "Es una estimación, no una tasa representativa (Regla 12)."
         )
     else:
         lines.append(
-            f"✔ n={est['attempted']} ≥ {MIN_N_FOR_CLAIM}: se puede reportar como tasa, "
+            f'✔ n={est["attempted"]} ≥ {MIN_N_FOR_CLAIM}: se puede reportar como tasa, '
             "con el intervalo indicado."
         )
     return "\n".join(lines)
@@ -355,34 +356,33 @@ def render_markdown(est: dict) -> str:
     rows = [
         "| Métrica | Valor |",
         "|---|---:|",
-        f"| Instancias intentadas | {est['attempted']} |",
-        f"| Parches evaluables | {est['scored']} |",
-        f"| Parches vacíos | {est['empty_patch']} |",
-        f"| Resueltas | {est['resolved']} |",
-        f"| Errores de infraestructura | {est['infra_errors']} |",
-        f"| Tasa extremo a extremo | {format_pct(est['end_to_end_rate'])} "
+        f'| Instancias intentadas | {est["attempted"]} |',
+        f'| Parches evaluables | {est["scored"]} |',
+        f'| Parches vacíos | {est["empty_patch"]} |',
+        f'| Resueltas | {est["resolved"]} |',
+        f'| Errores de infraestructura | {est["infra_errors"]} |',
+        f'| Tasa extremo a extremo | {format_pct(est["end_to_end_rate"])} '
         f"[{format_pct(low)} – {format_pct(high)}] |",
-        f"| Tasa sobre evaluables | {format_pct(est['scored_rate'])} "
+        f'| Tasa sobre evaluables | {format_pct(est["scored_rate"])} '
         f"[{format_pct(slow)} – {format_pct(shigh)}] |",
     ]
     if "cluster_bootstrap_ci95" in est:
         b_low, b_high = est["cluster_bootstrap_ci95"]
         rows.append(
-            f"| IC 95 % por clusters (bootstrap) | "
-            f"[{format_pct(b_low)} – {format_pct(b_high)}] |"
+            f"| IC 95 % por clusters (bootstrap) | [{format_pct(b_low)} – {format_pct(b_high)}] |"
         )
-        rows.append(f"| ICC intra-repositorio | {est['icc']:.3f} |")
-        rows.append(f"| Efecto de diseño | {est['design_effect']:.2f} |")
+        rows.append(f'| ICC intra-repositorio | {est["icc"]:.3f} |')
+        rows.append(f'| Efecto de diseño | {est["design_effect"]:.2f} |')
     out = [
-        f"**Estimación SWE — `{est['model']}` (corrida `{est['run_id']}`)**",
+        f'**Estimación SWE — `{est["model"]}` (corrida `{est["run_id"]}`)**',
         "",
         *rows,
         "",
         "Intervalos de Wilson al 95 %. "
         + (
-            f"n={est['attempted']} < {MIN_N_FOR_CLAIM}: **preliminar**, no representativo."
+            f'n={est["attempted"]} < {MIN_N_FOR_CLAIM}: **preliminar**, no representativo.'
             if est["preliminary"]
-            else f"n={est['attempted']} ≥ {MIN_N_FOR_CLAIM}: tasa reportable."
+            else f'n={est["attempted"]} ≥ {MIN_N_FOR_CLAIM}: tasa reportable.'
         ),
     ]
     return "\n".join(out)
@@ -408,7 +408,9 @@ def extrapolate(est: dict) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--run-id", help="ID de la corrida evaluada")
     parser.add_argument("--model", help="Modelo; usa la corrida evaluada más reciente")
     parser.add_argument("--report", help="Ruta directa a un report.json")
@@ -433,9 +435,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.extrapolate:
             ext = estimate["extrapolation"]
             print(
-                f"\n> Extrapolación a {FULL_DATASET}: ≈ {ext['expected_resolved']} resueltas "
-                f"[{ext['interval_resolved'][0]} – {ext['interval_resolved'][1]}]. "
-                f"{ext['warning']}"
+                f'\n> Extrapolación a {FULL_DATASET}: ≈ {ext["expected_resolved"]} resueltas '
+                f'[{ext["interval_resolved"][0]} – {ext["interval_resolved"][1]}]. '
+                f'{ext["warning"]}'
             )
     else:
         print(render_text(estimate))
@@ -443,10 +445,10 @@ def main(argv: list[str] | None = None) -> int:
             ext = estimate["extrapolation"]
             print("")
             print(
-                f"Extrapolación a {FULL_DATASET} (declarada): ≈ {ext['expected_resolved']} "
-                f"[{ext['interval_resolved'][0]} – {ext['interval_resolved'][1]}]"
+                f'Extrapolación a {FULL_DATASET} (declarada): ≈ {ext["expected_resolved"]} '
+                f'[{ext["interval_resolved"][0]} – {ext["interval_resolved"][1]}]'
             )
-            print(f"  ⚠ {ext['warning']}")
+            print(f'  ⚠ {ext["warning"]}')
     return 0
 
 

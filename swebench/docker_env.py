@@ -47,7 +47,10 @@ def server_version(timeout: int = 30) -> tuple[str | None, str]:
     except FileNotFoundError:
         return None, "el comando 'docker' no existe en PATH"
     except subprocess.TimeoutExpired:
-        return None, f"el motor no respondió en {timeout}s (CLI colgado o Docker Desktop arrancando)"
+        return (
+            None,
+            f"el motor no respondió en {timeout}s (CLI colgado o Docker Desktop arrancando)",
+        )
     except OSError as exc:
         return None, f"no se pudo ejecutar 'docker': {exc}"
     if result.returncode != 0:

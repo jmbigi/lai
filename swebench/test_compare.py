@@ -254,9 +254,9 @@ class TestMcNemar:
 
         result = compare.mcnemar(a, b)
         assert result["shared"] == 10
-        assert result["a_only"] == 1   # ids[0]
-        assert result["b_only"] == 2   # ids[3], ids[4]
-        assert result["both"] == 2     # ids[1], ids[2]
+        assert result["a_only"] == 1  # ids[0]
+        assert result["b_only"] == 2  # ids[3], ids[4]
+        assert result["both"] == 2  # ids[1], ids[2]
         assert result["neither"] == 5
 
     def test_no_discordant_pairs_gives_p_one(self):

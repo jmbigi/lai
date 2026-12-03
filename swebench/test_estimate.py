@@ -175,9 +175,7 @@ class TestBuildEstimate:
         assert est["per_repo"]["astropy"] == {"attempted": 1, "scored": 1, "resolved": 0}
 
     def test_zero_resolved_uses_upper_bound(self):
-        report = _report(
-            [("a", False, True), ("a", False, True)], resolved=0, scored=2, empty=0
-        )
+        report = _report([("a", False, True), ("a", False, True)], resolved=0, scored=2, empty=0)
         est = estimate.build_estimate("run-1", report)
         assert est["end_to_end_rate"] == 0.0
         assert est["upper_bound_95"] == pytest.approx(1.5)  # 3/2, se recorta al formatear
