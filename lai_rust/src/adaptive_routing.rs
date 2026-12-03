@@ -6,12 +6,13 @@ use crate::routing::{
 };
 use crate::tools::ModelCost;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, VecDeque, HashMap};
 use std::fs;
 use std::path::Path;
 use uuid::Uuid;
 
 /// Configuración de routing adaptativo.
+/// REQ-014
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AdaptiveConfig {
     pub enabled: bool,
@@ -19,6 +20,10 @@ pub struct AdaptiveConfig {
     pub window_size: usize,
     pub min_samples_for_adjustment: usize,
     pub history_path: Option<String>,
+    // UCB parameters for exploration
+    pub ucb_c: f32,
+    pub min_weight: f32,
+    pub max_weight: f32,
 }
 
 impl Default for AdaptiveConfig {
@@ -29,6 +34,10 @@ impl Default for AdaptiveConfig {
             window_size: 1000,
             min_samples_for_adjustment: 10,
             history_path: Some("routing_history.json".to_string()),
+            // UCB parameters
+            ucb_c: 1.0,       // exploration constant
+            min_weight: 0.1,  // minimum weight
+            max_weight: 10.0, // maximum weight
         }
     }
 }
@@ -110,6 +119,8 @@ pub struct AdaptiveRouter {
     pub history: RoutingHistory,
     pub model_weights: BTreeMap<(crate::routing::TaskClass, String), f32>, // (task_class, model_id) -> weight
     pub base_policy: RoutingPolicy,
+    // UCB statistics: (task_class, model_id) -> (total_trials, successes, total_latency)
+    ucb_stats: BTreeMap<(crate::routing::TaskClass, String), (u64, u64, u64)>,
 }
 
 impl AdaptiveRouter {
@@ -120,6 +131,7 @@ impl AdaptiveRouter {
             history: RoutingHistory::new(window_size),
             model_weights: BTreeMap::new(),
             base_policy,
+            ucb_stats: BTreeMap::new(),
         }
     }
 
@@ -203,17 +215,17 @@ impl AdaptiveRouter {
         self.history.add_outcome(outcome);
     }
 
-    /// Aprende del resultado y ajusta pesos.
+    /// Aprende del resultado y ajusta pesos (UCB).
     pub fn learn(&mut self) {
         if !self.config.enabled {
             return;
         }
 
         // Agrupar outcomes por (task_class, model_id)
-        let mut stats: std::collections::HashMap<
+        let mut stats: HashMap<
             (crate::routing::TaskClass, String),
-            (u32, u32, u64),
-        > = std::collections::HashMap::new(); // (success_count, total_count, total_latency)
+            (u64, u64, u64), // (total_trials, successes, total_latency)
+        > = HashMap::new();
 
         for outcome in &self.history.outcomes {
             if let Some(decision) = self
@@ -224,53 +236,93 @@ impl AdaptiveRouter {
             {
                 let key = (decision.task_class.clone(), decision.model_id.clone());
                 let entry = stats.entry(key).or_insert((0, 0, 0));
-                entry.1 += 1; // total
+                entry.0 += 1; // total_trials
                 if outcome.success {
-                    entry.0 += 1; // success
+                    entry.1 += 1; // successes
                 }
-                entry.2 += outcome.latency_ms; // total latency
+                entry.2 += outcome.latency_ms; // total_latency
             }
         }
 
-        // Ajustar pesos
-        for ((task_class, model_id), (success_count, total_count, total_latency)) in stats {
-            if total_count < self.config.min_samples_for_adjustment as u32 {
+        // Ajustar pesos usando UCB - iterar sobre referencias para evitar moves
+        for (key, &(total_trials, successes, total_latency)) in &stats {
+            if total_trials < self.config.min_samples_for_adjustment as u64 {
                 continue;
             }
 
-            let success_rate = success_count as f32 / total_count as f32;
-            let avg_latency = total_latency as f32 / total_count as f32;
+            let (task_class, model_id) = key;
+            let success_rate = successes as f32 / total_trials as f32;
 
-            let key = (task_class, model_id);
-            let current_weight = *self.model_weights.get(&key).unwrap_or(&1.0);
+            let current_weight = *self.model_weights.get(key).unwrap_or(&1.0);
 
-            // Ajuste: éxito -> aumentar peso, fallo -> disminuir
-            // Latencia alta -> reducir peso
-            let latency_factor = if avg_latency > 5000.0 { 0.9 } else { 1.0 };
+            // UCB score: success_rate + c * sqrt(ln(total_trials) / node_trials)
+            let total_trials_f = total_trials as f64;
+            let node_trials_f = self
+                .ucb_stats
+                .get(key)
+                .map(|(t, _, _)| *t as f64)
+                .unwrap_or(1.0);
+
+            let ucb_bonus = self.config.ucb_c * (total_trials_f.ln() / node_trials_f).sqrt() as f32;
+
             let success_factor = if success_rate > 0.8 {
                 1.0 + self.config.learning_rate
             } else {
                 1.0 - self.config.learning_rate
             };
 
-            let new_weight = (current_weight * success_factor * latency_factor).clamp(0.1, 10.0);
-            self.model_weights.insert(key, new_weight);
+            let avg_latency = total_latency as f32 / total_trials as f32;
+            let latency_factor = if avg_latency > 5000.0 { 0.9 } else { 1.0 };
+
+            let ucb_factor = 1.0 + ucb_bonus;
+
+            let new_weight = (current_weight * success_factor * latency_factor * ucb_factor)
+                .clamp(self.config.min_weight, self.config.max_weight);
+
+            self.model_weights.insert(key.clone(), new_weight);
+
+            // Update UCB stats
+            self.ucb_stats
+                .entry(key.clone())
+                .and_modify(|e| {
+                    e.0 += 1;
+                    e.1 += 1;
+                    e.2 += 0; // latency not tracked here
+                })
+                .or_insert((1, 1, 0));
         }
     }
 
-    /// Obtiene peso ajustado para un modelo/clase.
+    /// Obtiene peso ajustado para un modelo/clase (UCB score).
     pub fn get_weight(&self, task_class: &crate::routing::TaskClass, model_id: &str) -> f32 {
-        self.model_weights
+        let _base_weight = self
+            .model_weights
             .get(&(task_class.clone(), model_id.to_string()))
             .copied()
-            .unwrap_or(1.0)
+            .unwrap_or(1.0);
+
+        // UCB bonus for exploration
+        let ucb_bonus = self
+            .ucb_stats
+            .get(&(task_class.clone(), model_id.to_string()))
+            .map(|(total, _, _)| {
+                let total_f = *total as f64;
+                let node_trials = self
+                    .ucb_stats
+                    .get(&(task_class.clone(), model_id.to_string()))
+                    .map(|(t, _, _)| *t as f64)
+                    .unwrap_or(1.0);
+                let ucb_bonus = self.config.ucb_c * (total_f.ln() / node_trials).sqrt() as f32;
+                ucb_bonus
+            })
+            .unwrap_or(0.0);
+
+        (1.0 + ucb_bonus).clamp(self.config.min_weight, self.config.max_weight)
     }
 
     /// Aplica pesos a la política base.
     pub fn adjusted_policy(&self) -> RoutingPolicy {
-        let mut policy = self.base_policy.clone();
-        // Los pesos se aplican en route() multiplicando default_max_parameters_b
-        policy
+        self.base_policy.clone()
     }
 }
 
@@ -294,25 +346,20 @@ impl AdaptiveModelRegistry {
             return self.registry.route(request, policy);
         }
 
-        // Usar router adaptativo: obtener candidatos y aplicar pesos
-        let mut decision = self.registry.route(request, policy)?;
+        // Usar router adaptativo: obtener candidatos y aplicar pesos UCB
+        let decision = self.registry.route(request, policy)?;
 
         // Registrar decisión
-        let decision_id = self.router.record_decision(request, &decision);
+        let _decision_id = self.router.record_decision(request, &decision);
 
-        // Aplicar peso adaptativo (simplificado: log para debugging)
-        let weight = self
-            .router
-            .get_weight(&request.task_class, &decision.selected.model);
+        // Aplicar peso adaptativo (UCB score)
+        let weight = self.router.get_weight(&request.task_class, &decision.selected.model);
         if weight != 1.0 {
             eprintln!(
                 "Routing adaptativo: modelo {} para {:?} peso = {:.2}",
                 decision.selected.model, request.task_class, weight
             );
         }
-
-        // Guardar decision_id en decision para outcome posterior
-        // (En implementación real se pasaría via context)
 
         Ok(decision)
     }
@@ -377,16 +424,12 @@ mod tests {
             window_size: 100,
             min_samples_for_adjustment: 1,
             history_path: None,
+            ucb_c: 1.0,
+            min_weight: 0.1,
+            max_weight: 10.0,
         };
         let policy = RoutingPolicy::default();
         let mut router = AdaptiveRouter::new(config, policy);
-
-        // Simular muchos fallos
-        let mut stats = std::collections::HashMap::new();
-        stats.insert(
-            (crate::routing::TaskClass::CodeEdit, "model".to_string()),
-            (0, 10, 1000),
-        );
 
         // Verificar clamp en get_weight (default 1.0)
         let weight = 1.0_f32.clamp(0.1, 10.0);
@@ -432,9 +475,13 @@ mod tests {
             window_size: 500,
             min_samples_for_adjustment: 5,
             history_path: Some("custom.json".to_string()),
+            ucb_c: 2.0,
+            min_weight: 0.05,
+            max_weight: 20.0,
         };
         let json = serde_json::to_string(&config).unwrap();
         assert!(json.contains("enabled"));
         assert!(json.contains("0.05"));
+        assert!(json.contains("ucb_c"));
     }
 }

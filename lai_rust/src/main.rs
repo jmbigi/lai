@@ -16,6 +16,7 @@ use lai::routing::TaskClass;
 use lai::specialist::{SpecialistCommands, cmd_specialist};
 use lai::telemetry;
 use lai::tui::TuiApp;
+use std::path::PathBuf;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -236,6 +237,40 @@ enum Commands {
         #[arg(long, help = "Compare with previous benchmark result file")]
         compare: Option<String>,
     },
+    /// Routing adaptativo (Fase 5)
+    Routing {
+        #[command(subcommand)]
+        command: RoutingCommands,
+    },
+}
+
+/// Subcomandos para routing adaptativo.
+#[derive(clap::Subcommand, Debug)]
+pub enum RoutingCommands {
+    /// Ejecuta ciclo de adaptación de routing (REQ-014).
+    Adapt {
+        #[arg(help = "Modelo a adaptar")]
+        model: String,
+        #[arg(help = "Clase de tarea (CodeEdit, Verification, etc.)")]
+        class: String,
+        #[arg(long, default_value = "10", help = "Número de iteraciones de adaptación")]
+        n_iterations: u32,
+    },
+    /// Muestra pesos actuales de routing para una clase de tarea.
+    Weights {
+        #[arg(help = "Clase de tarea (CodeEdit, Verification, etc.)")]
+        class: String,
+    },
+    /// Guarda historial de routing adaptativo.
+    SaveHistory {
+        #[arg(long, help = "Ruta del archivo de historial")]
+        path: Option<String>,
+    },
+    /// Carga historial de routing adaptativo.
+    LoadHistory {
+        #[arg(long, help = "Ruta del archivo de historial")]
+        path: Option<String>,
+    },
 }
 
 /// Parsea un string a TaskClass.
@@ -413,8 +448,12 @@ async fn main() -> anyhow::Result<()> {
         Some(Commands::Measure { model, class, n_runs, output, n_runs_config, timeout_secs, warmup_runs }) => {
             let task_class = parse_task_class(&class);
             let config = lai::measurement::MeasurementConfig {
+                model_id: model.clone(),
+                task_class,
                 n_runs: n_runs_config,
+                prompt_template: None,
                 timeout_secs,
+                output_dir: PathBuf::from("measurements"),
                 warmup_runs,
             };
             commands::cmd_measure(model, task_class, n_runs, output, Some(config)).await;
@@ -423,12 +462,30 @@ async fn main() -> anyhow::Result<()> {
             let task_class = parse_task_class(&class);
             let config = lai::measurement::CalibrationConfig {
                 n_runs,
-                target_utilization,
+                target_utilization: target_utilization as f64,
             };
             commands::cmd_calibrate(model, task_class, n_runs, Some(config)).await;
         }
         Some(Commands::ModelosLocales) => {
             commands::cmd_modelos_locales().await;
+        }
+        Some(Commands::Routing { command }) => {
+            match command {
+                RoutingCommands::Adapt { model, class, n_iterations } => {
+                    let task_class = parse_task_class(&class);
+                    commands::cmd_routing_adapt(n_iterations, Some(model), class).await;
+                }
+                RoutingCommands::Weights { class } => {
+                    let task_class = parse_task_class(&class);
+                    commands::cmd_routing_weights(task_class).await;
+                }
+                RoutingCommands::SaveHistory { path } => {
+                    commands::cmd_routing_save_history(path).await;
+                }
+                RoutingCommands::LoadHistory { path } => {
+                    commands::cmd_routing_load_history(path).await;
+                }
+            }
         }
         None => {
             println!("lai - Local AI Code Assistant v{}", VERSION);

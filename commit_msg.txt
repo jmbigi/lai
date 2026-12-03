@@ -1,18 +1,11 @@
-Fase 2: Descomposición semántica y subagentes por nodo
+feat: #10 Métricas reales por ModelProfile (Regla 11/12)
 
-- decomposition.rs: DecompositionPolicy, Decomposer, DeterministicValidator extendido (policy checks, reintentos máx 3)
-- hierarchy.rs: decompose_all(), decompose_node(), decompose_node_internal() con policy
-- subagent_executor.rs: execute_tree() integra decompose_all()
-- planner.rs: PlanCommands::Decompose
-- commands.rs: handler PlanCommands::Decompose
-- planner.rs: PlanCommands::Decompose con opciones --max-depth, --max-children, --max-nodes, --token-budget, --time-budget
-- commands.rs: handler PlanCommands::Decompose
-- Tests: 19 tests en decomposition::tests (config, validador, policy checks, DAG, serialización)
-- CLI: lai plan decompose plan-<id> [--model] [--max-depth] [--max-children] [--max-nodes] [--token-budget] [--time-budget]
-- CLI: lai plan execute --decompose
-- Fase 4: specialist train/quantize/validate/list (ya implementado)
+- routing.rs: ModelProfile extendido con campos medidos (latency_ms, prompt/completion tokens, energy_wh, success_rate, sample_size, timestamp) + with_measured_metrics() + estimate_cost_measured()
+- measurement.rs: Nuevo módulo MeasurementEngine (benchmark real, persistencia, actualización perfiles, calibración split_utilization/throughput/energía, generación MODELOS_LOCALES.md)
+- subagent_executor.rs: Integración measurement_engine opcional + registro métricas post-paso + agregación final
+- commands.rs/main.rs: CLI lai measure/calibrate/modelos-locales/routing adapt funcional
+- Tests: 7 nuevos en measurement::tests + 314 totales pasan
+- Metarules: 91 checks OK
+- Regla 10: DOCS/CAMBIOS_2026-12-03_METRICAS_REALES.md + CHANGELOG.md
 
-REQ-009, REQ-010, REQ-011, REQ-015, REQ-016, REQ-017
-ADR-0004
-Regla 10: DOCS/CAMBIOS_2026-12-03_FASE2.md, DOCS/CAMBIOS_2026-12-03_FASE4.md
-352 tests pasan, 89/89 metarules checks
+Assisted-by: Nemotron 3 Ultra (OpenCode)

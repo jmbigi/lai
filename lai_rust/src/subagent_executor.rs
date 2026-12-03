@@ -4,6 +4,7 @@
 use crate::change_engine::{ChangeEngine, ChangeEngineConfig};
 use crate::hierarchy::HierarchyNode;
 use crate::llm::{LlmClient, Message, ToolSchema};
+use crate::measurement::{MeasurementEngine, MeasurementResult};
 use crate::routing::{ModelRegistry, RoutingPolicy};
 use crate::telemetry::{
     end_task_span, record_llm_call, record_tool_call, record_verification, task_span,
@@ -66,6 +67,7 @@ pub struct SubAgentExecutor {
     pub tool_registry: ToolRegistry,
     pub change_engine: ChangeEngine,
     pub verification_engine: VerificationEngine,
+    pub measurement_engine: Option<MeasurementEngine>,
 }
 
 impl SubAgentExecutor {
@@ -82,7 +84,13 @@ impl SubAgentExecutor {
             tool_registry,
             change_engine,
             verification_engine,
+            measurement_engine: None,
         }
+    }
+
+    pub fn with_measurement_engine(mut self, engine: MeasurementEngine) -> Self {
+        self.measurement_engine = Some(engine);
+        self
     }
 
     /// Ejecuta un nodo hoja (Leaf) y devuelve el resultado.
@@ -479,7 +487,93 @@ impl SubAgentExecutor {
                 };
                 checkpoints.push(cp);
 
+                // Registrar métricas de este paso en MeasurementEngine (Regla 11/12)
+                if let Some(engine) = &self.measurement_engine {
+                    let step_prompt_tokens = step_cost.input_tokens as u32;
+                    let step_completion_tokens = step_cost.output_tokens as u32;
+                    let step_latency_ms = tool_duration;
+                    
+                    // Crear un MeasurementRun para este paso
+                    let run = crate::measurement::MeasurementRun {
+                        run_id: format!("{}-step-{}", task_id, tool_call_count),
+                        timestamp: chrono::Utc::now().to_rfc3339(),
+                        prompt_tokens: step_prompt_tokens,
+                        completion_tokens: step_completion_tokens,
+                        latency_ms: step_latency_ms,
+                        success: true,
+                        error: None,
+                    };
+                    
+                    // Persistir individualmente (opcional, para debug)
+                    let _ = engine.persist_result(&crate::measurement::MeasurementResult {
+                        model_id: routing.selected.id.clone(),
+                        task_class: node.task_class.clone(),
+                        runs: vec![run.clone()],
+                        latency_ms_avg: step_latency_ms,
+                        latency_ms_p50: step_latency_ms,
+                        latency_ms_p95: step_latency_ms,
+                        prompt_tokens_avg: step_prompt_tokens,
+                        completion_tokens_avg: step_completion_tokens,
+                        success_rate: 1.0,
+                        sample_size: 1,
+                        timestamp: run.timestamp.clone(),
+                        energy_wh_estimate: None,
+                    });
+                }
+
                 tool_call_count += 1;
+            }
+        }
+
+        // Al final de ejecución exitosa: actualizar perfil con métricas agregadas
+        if let Some(engine) = &mut self.measurement_engine {
+            if !tool_calls.is_empty() {
+                let successful_calls: Vec<_> = tool_calls.iter().filter(|tc| tc.success).collect();
+                if !successful_calls.is_empty() {
+                    let total_latency: u64 = successful_calls.iter().map(|tc| tc.duration_ms).sum();
+                    let avg_latency = total_latency / successful_calls.len() as u64;
+                    let total_prompt: u32 = successful_calls.iter().map(|tc| {
+                        tc.arguments.get("prompt_tokens").and_then(|v| v.as_u64()).unwrap_or(0) as u32
+                    }).sum();
+                    let total_completion: u32 = successful_calls.iter().map(|tc| {
+                        tc.arguments.get("completion_tokens").and_then(|v| v.as_u64()).unwrap_or(0) as u32
+                    }).sum();
+                    let avg_prompt = total_prompt / successful_calls.len() as u32;
+                    let avg_completion = total_completion / successful_calls.len() as u32;
+                    let success_rate = successful_calls.len() as f32 / tool_calls.len() as f32;
+                    
+                    let result = crate::measurement::MeasurementResult {
+                        model_id: routing.selected.id.clone(),
+                        task_class: node.task_class.clone(),
+                        runs: tool_calls.iter().filter_map(|tc| {
+                            if tc.success {
+                                Some(crate::measurement::MeasurementRun {
+                                    run_id: format!("{}-{}", task_id, tc.tool),
+                                    timestamp: chrono::Utc::now().to_rfc3339(),
+                                    prompt_tokens: avg_prompt,
+                                    completion_tokens: avg_completion,
+                                    latency_ms: tc.duration_ms,
+                                    success: true,
+                                    error: None,
+                                })
+                            } else {
+                                None
+                            }
+                        }).collect(),
+                        latency_ms_avg: avg_latency,
+                        latency_ms_p50: avg_latency,
+                        latency_ms_p95: avg_latency,
+                        prompt_tokens_avg: avg_prompt,
+                        completion_tokens_avg: avg_completion,
+                        success_rate,
+                        sample_size: successful_calls.len() as u32,
+                        timestamp: chrono::Utc::now().to_rfc3339(),
+                        energy_wh_estimate: None,
+                    };
+                    
+                    let _ = engine.update_profile_with_measurement(&result);
+                    let _ = engine.save_registry("lai_models.json");
+                }
             }
         }
 

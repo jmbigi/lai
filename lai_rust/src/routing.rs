@@ -9,9 +9,11 @@ use std::fmt;
 use std::path::Path;
 
 /// Clase de tarea que un perfil puede ejecutar.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, Ord, PartialOrd)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, Ord, PartialOrd, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum TaskClass {
+    #[default]
+    General,
     Planning,
     Decomposition,
     CodeEdit,
@@ -21,7 +23,6 @@ pub enum TaskClass {
     Extraction,
     Classification,
     ToolCalling,
-    General,
 }
 
 impl TaskClass {
@@ -153,6 +154,21 @@ pub struct ModelProfile {
     pub output_cost_usd_per_million: Option<f64>,
     #[serde(default)]
     pub energy_wh_per_1k_tokens: Option<f64>,
+    // Métricas reales medidas (Regla 11/12: honestidad, no cifras inventadas)
+    #[serde(default)]
+    pub measured_latency_ms: Option<u64>,
+    #[serde(default)]
+    pub measured_prompt_tokens_avg: Option<u32>,
+    #[serde(default)]
+    pub measured_completion_tokens_avg: Option<u32>,
+    #[serde(default)]
+    pub measured_energy_wh: Option<f64>,
+    #[serde(default)]
+    pub measured_success_rate: Option<f32>,
+    #[serde(default)]
+    pub measured_sample_size: Option<u32>,
+    #[serde(default)]
+    pub measured_timestamp: Option<String>,
 }
 
 fn default_context_window() -> u32 {
@@ -179,6 +195,13 @@ impl ModelProfile {
             input_cost_usd_per_million: None,
             output_cost_usd_per_million: None,
             energy_wh_per_1k_tokens: None,
+            measured_latency_ms: None,
+            measured_prompt_tokens_avg: None,
+            measured_completion_tokens_avg: None,
+            measured_energy_wh: None,
+            measured_success_rate: None,
+            measured_sample_size: None,
+            measured_timestamp: None,
         }
     }
 
@@ -223,6 +246,63 @@ impl ModelProfile {
     pub fn with_energy(mut self, energy_wh_per_1k_tokens: f64) -> Self {
         self.energy_wh_per_1k_tokens = Some(energy_wh_per_1k_tokens);
         self
+    }
+
+    /// Actualiza las métricas medidas del perfil (Regla 11/12: solo datos reales).
+    pub fn with_measured_metrics(
+        mut self,
+        latency_ms: u64,
+        prompt_tokens_avg: u32,
+        completion_tokens_avg: u32,
+        energy_wh: Option<f64>,
+        success_rate: f32,
+        sample_size: u32,
+    ) -> Self {
+        self.measured = true;
+        self.measured_latency_ms = Some(latency_ms);
+        self.measured_prompt_tokens_avg = Some(prompt_tokens_avg);
+        self.measured_completion_tokens_avg = Some(completion_tokens_avg);
+        self.measured_energy_wh = energy_wh;
+        self.measured_success_rate = Some(success_rate);
+        self.measured_sample_size = Some(sample_size);
+        self.measured_timestamp = Some(chrono::Utc::now().to_rfc3339());
+        self
+    }
+
+    /// Devuelve un `CostEstimate` basado en métricas reales si están disponibles,
+    /// si no usa los coeficientes declarados (puede ser `None`).
+    pub fn estimate_cost_measured(&self, prompt_tokens: u32, completion_tokens: u32) -> CostEstimate {
+        // Si hay métricas medidas, usarlas para estimar energía
+        let energy_wh = if let (Some(measured_energy), Some(measured_total)) = (
+            self.measured_energy_wh,
+            self.measured_prompt_tokens_avg.zip(self.measured_completion_tokens_avg)
+                .map(|(p, c)| p + c),
+        ) {
+            let ratio = (prompt_tokens + completion_tokens) as f64 / measured_total as f64;
+            Some(measured_energy * ratio)
+        } else {
+            // Fallback a coeficiente declarado
+            self.energy_wh_per_1k_tokens
+                .map(|energy| energy * (prompt_tokens + completion_tokens) as f64 / 1000.0)
+        };
+
+        let usd = match (
+            self.input_cost_usd_per_million,
+            self.output_cost_usd_per_million,
+        ) {
+            (Some(input), Some(output)) => Some(
+                (prompt_tokens as f64 * input + completion_tokens as f64 * output) / 1_000_000.0,
+            ),
+            _ => None,
+        };
+
+        CostEstimate {
+            prompt_tokens,
+            completion_tokens,
+            total_tokens: prompt_tokens + completion_tokens,
+            usd,
+            energy_wh,
+        }
     }
 
     pub fn supports(&self, task_class: TaskClass) -> bool {
