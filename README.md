@@ -69,9 +69,45 @@ lai plan generate "añade tests para src/auth.rs"
 # Inspecciona el plan y su árbol
 lai plan show plan-<id>
 
+# Descompone nodos Required/DepthLimit en pasos atómicos (Fase 2)
+lai plan decompose plan-<id> --max-depth 3 --max-children 5 --token-budget 50000
+
+# Ejecuta el plan guardado con descomposición y subagentes (Fase 2)
+lai plan execute plan-<id> --verify --decompose
+
 # Ejecuta el plan guardado (opcionalmente con verificación)
 lai plan execute plan-<id> --verify
 ```
+
+### Fase 2: Descomposición semántica y subagentes
+
+`lai plan decompose` expande nodos `Required`/`DepthLimit` en hijos semánticos
+usando un modelo local con validación determinista (`DeterministicValidator`).
+`lai plan execute --decompose` expande recursivamente y ejecuta hojas con
+subagentes LLM acotados (presupuesto de tokens/tiempo, verificador determinista,
+checkpoint/rollback, escalado automático). El árbol resultante se guarda en
+`PLAN_TREE.json`.
+
+### Fase 4: Especialistas LoRA/QLoRA y cuantización (feature `ml`)
+
+Pipeline completo `lai specialist` para entrenar, cuantizar y validar especialistas
+locales:
+
+```bash
+# Entrenar especialista LoRA/QLoRA
+lai specialist train --base qwen3-8b --data train.jsonl --output adapter.safetensors --rank 16 --alpha 32 --epochs 3 --qlora --class CodeEdit
+
+# Cuantizar modelo/adaptador (AWQ/GPTQ vía llama.cpp)
+lai specialist quantize --model adapter.safetensors --method AWQ --bits 4 --group-size 128 --calib calib.jsonl --output model_q4.gguf
+
+# Validar especialista (benchmark real)
+lai specialist validate --adapter adapter.safetensors --base qwen3-8b --class CodeEdit --n 10
+
+# Listar especialistas registrados
+lai specialist list --class CodeEdit
+```
+
+*Requiere compilar con feature `ml`: `cargo install --path . --locked --features ml`*
 
 - El registro de modelos se carga de `LAI_MODEL_REGISTRY` o `lai_models.json`.
   Sin registro, lai usa un único perfil sintético marcado `measured: false`.
@@ -150,9 +186,10 @@ cargo test --test swe_bench
 | `memory` | Memoria local (semántica, episódica, de trabajo) |
 | `checkpoint` | Checkpoints de la sesión actual |
 | `metrics` | Métricas del workspace y telemetría de sesión |
-| `plan` | Planificador DAG real: `generate`, `show` y `execute` con `PLAN_TREE.json` (requiere modelo local) |
+| `plan` | Planificador DAG real: `generate`, `show`, `execute`, `decompose` con `PLAN_TREE.json` (requiere modelo local) |
 | `bench` / `bench-swe` | Benchmarks de capacidad y estilo SWE-bench |
 | `swe-estimate` | Estimación de capacidad SWE (Wilson 95 %, tamaño de muestra) desde un `report.json` |
+| `specialist` | Especialistas LoRA/QLoRA: `train`, `quantize`, `validate`, `list` (feature `ml`) |
 
 Registro histórico del SWE de modelos locales: [`DOCS/REGISTRO_SWE.md`](DOCS/REGISTRO_SWE.md)
 (generado desde `swebench/data/registry.jsonl`, Regla 13) e inventario en

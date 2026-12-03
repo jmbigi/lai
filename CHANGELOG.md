@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Fase 2: Descomposición semántica y subagentes por nodo** — Pipeline completo `lai plan decompose/execute --decompose` con:
+  - `decomposition.rs`: `DecompositionPolicy` (max_depth=3, max_children=5, max_nodes=50, token_budget=50000, time_budget_secs=1800, split_utilization=0.5), `Decomposer` (LLM + validador + reintentos máx 3), `DeterministicValidator` extendido (policy checks: depth, max_nodes, token_budget, time_budget, DAG validation, reintentos máx 3).
+  - `hierarchy.rs`: `decompose_all()`, `decompose_node()`, `decompose_node_internal()` con política pasada por parámetro, validador con policy, descomposición recursiva de nodos `Required`/`DepthLimit`.
+  - `subagent_executor.rs`: `execute_tree()` integra `decompose_all()` antes de ejecutar hojas con `SubAgentExecutor` (presupuesto tokens/tiempo, verificador determinista, checkpoint/rollback, escalado).
+  - `planner.rs`: `PlanCommands::Decompose` con opciones `--max-depth`, `--max-children`, `--max-nodes`, `--token-budget`, `--time-budget`.
+  - `commands.rs`: Handler `PlanCommands::Decompose` carga `PLAN_TREE.json`, crea registry/policy, ejecuta `decompose_all()`, imprime árbol y resumen de coste.
+  - CLI: `lai plan decompose plan-<id> [--model] [--max-depth] [--max-children] [--max-nodes] [--token-budget] [--time-budget]` y `lai plan execute --decompose`.
+  - Tests: 19 tests en `decomposition::tests` (config, validador, policy checks, DAG, serialización). (Regla 10: `DOCS/CAMBIOS_2026-12-03_FASE2.md`)
+
 - **Fase 4: Entrenamiento LoRA/QLoRA y cuantización en CPU (experimental)** — Pipeline completo `lai specialist train/quantize/validate/list` con:
   - `training.rs` (feature `ml`): `LoRAConfig` (rank, alpha, dropout, target_modules, lr, epochs, qlora, gradient_accumulation), `TrainingConfig`, `LoRATrainer` (stub candle-rs CPU).
   - `quantization.rs` (feature `ml`): `QuantMethod::AWQ|GPTQ`, `QuantizationConfig` (bits, group_size, calibración), `Quantizer` vía `llama-quantize` subprocess.

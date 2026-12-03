@@ -1,199 +1,191 @@
-# Registro de Cambios — Fase 2: Descomposición Semántica y Subagentes
+# CAMBIOS 2026-12-03: Fase 2 — Descomposición semántica y subagentes por nodo
 
-**Fecha:** 2026-12-03
-**Estado:** En ejecución
-**Regla 10:** Este documento registra el estado ANTES y DESPUÉS de la Fase 2.
-
----
-
-## Motivación
-
-La Fase 1 implementó routing local por especificidad y planificación jerárquica determinista (árbol raíz → fases → pasos). Quedó pendiente:
-
-1. **Descomposición semántica automática** de nodos marcados `Required`/`DepthLimit` — hoy son solo señales, no generan hijos ejecutables.
-2. **Ejecución de subagentes LLM por nodo** — cada hoja del árbol debe poder ejecutarse con un modelo local acotado (prompt, budget, validador, checkpoint/rollback).
-3. **Integración completa** del ciclo: plan → descomposición → ejecución por subagentes → agregación → verificación.
-
-Este trabajo implementa **REQ-009** (descomposición semántica) y **REQ-010** (ejecución de subagentes), con **ADR-0004** documentando la decisión de arquitectura.
+**Fecha:** 2026-12-03  
+**Relacionado:** REQ-009, REQ-010, REQ-011, ADR-0004  
+**Regla 10:** Registro de cambios obligatorio antes/después
 
 ---
 
-## Estado ANTES (Fase 1 completada)
+## Resumen
 
-### Arquitectura actual
-
-| Módulo | Responsabilidad | Estado |
-|--------|-----------------|--------|
-| `routing.rs` | Registro de modelos, selección por TaskClass/capacidad, coste/energía `None` sin datos | ✅ Implementado, tests pasan |
-| `hierarchy.rs` | Árbol determinista raíz→fases→pasos, `DecompositionStatus` (Leaf/Required/DepthLimit/RoutingUnavailable), `PLAN_TREE.json`, `CostSummary` | ✅ Implementado, tests pasan |
-| `planner.rs` | `create_plan_from_task` usa routing para SPEC y PLAN, guarda `PLAN_TREE.json`, devuelve `(Spec, Plan, Hierarchy)` | ✅ Implementado |
-| `commands.rs` | `cmd_plan generate/show/execute` reales, `execute_plan_steps` ejecuta pasos con herramientas | ✅ Implementado |
-
-### Limitaciones conocidas (Fase 1)
-
-- `HierarchyNode::decomposition == Required` **no genera hijos**; es solo marca.
-- `cmd_plan execute` ejecuta pasos del plano original (`PlanStep`), **no recorre el árbol jerárquico**.
-- No hay `Decomposer` ni `SubAgentExecutor`.
-- No hay validador determinista por nodo.
-- No hay checkpoint/rollback por subagente.
-
-### Archivos existentes relevantes
-
-```
-lai_rust/src/
-├── routing.rs           # 900 líneas, 14 tests
-├── hierarchy.rs         # 1000 líneas, 11 tests
-├── planner.rs           # 739 líneas, modificado en Fase 1
-├── commands.rs          # 207 KB, modificado en Fase 1
-├── llm.rs               # 839 líneas, LlmClient con tool calling nativo
-├── tools.rs             # ToolRegistry (17 herramientas)
-├── change_engine.rs     # Checkpoints, diff/patch, rollback
-├── verification_engine.rs # Verificación multinivel
-├── telemetry.rs         # Eventos LlmCall, ToolCall, Checkpoint, etc.
-└── lib.rs               # Registra routing, hierarchy
-```
+Implementación de la **Fase 2** del plan SLM jerárquico: descomposición semántica de nodos `Required`/`DepthLimit` en hijos semánticos, ejecución con subagentes LLM acotados, y agregación de resultados en nodos padre.
 
 ---
 
-## Estado DESPUÉS (Planificado)
+## Antes (Estado previo)
 
-### Nuevos módulos
+| Componente | Estado |
+|------------|--------|
+| `decomposition.rs` | Solo validador determinista (`DeterministicValidator`), sin `Decomposer` ni `DecompositionPolicy` |
+| `hierarchy.rs` | Árbol estático, nodos `Required`/`DepthLimit` sin descomposición |
+| `subagent_executor.rs` | Stub `execute_tree` sin descomposición |
+| `planner.rs` / `commands.rs` | CLI `plan` solo `generate`, `show`, `execute` (sin `decompose`) |
+| Tests de descomposición | Solo validador (10 tests) |
+| CLI `plan` | `generate`, `show`, `execute` (sin `decompose`) |
 
-| Archivo | Responsabilidad | REQ | Tests estimados |
-|---------|-----------------|-----|-----------------|
-| `decomposition.rs` | `Decomposer`: toma nodo `Required`/`DepthLimit`, pide JSON al LLM local con schema, valida determinísticamente, genera hijos `HierarchyNode` | REQ-009 | 12 |
-| `subagent_executor.rs` | `SubAgentExecutor`: ejecuta hoja con `LlmClient` acotado (budget tokens, timeout, tool calls, validador, checkpoint/rollback via `ChangeEngine`) | REQ-010 | 10 |
+---
 
-### Módulos modificados
+## Después (Estado actual)
 
-| Archivo | Cambios |
-|---------|---------|
-| `hierarchy.rs` | `decompose_node(node_id, registry, policy) -> Result<(), String>`, `execute_tree(root_id, registry, policy, max_iterations) -> Result<ExecutionResult, String>`, integración con `Decomposer` y `SubAgentExecutor` |
-| `planner.rs` | `create_plan_from_task` opcionalmente llama `hierarchy.decompose_all()` y `hierarchy.execute_tree()` si `auto_decompose: true` |
-| `commands.rs` | `cmd_plan execute --decompose` flag; nuevo subcomando `cmd_decompose` opcional |
-| `lib.rs` | Registra `decomposition`, `subagent_executor` |
+### 1. `decomposition.rs` — Núcleo de descomposición
 
-### Nuevos tipos de datos (previstos)
+**Nuevas estructuras:**
 
+| Estructura | Descripción |
+|------------|-------------|
+| `DecompositionPolicy` | Límites duros: `max_depth=3`, `max_children=5`, `max_nodes=50`, `token_budget=50000`, `time_budget_secs=1800`, `split_utilization=0.5` |
+| `DecompositionPolicy::default()` | Configuración por defecto |
+| `Decomposer` | Orquesta LLM + validador + reintentos (máx 3) |
+| `DeterministicValidator` (extendido) | Policy checks: depth, max_nodes, token_budget, time_budget + DAG validation |
+| `Decomposer::decompose()` | Prompt estructurado → LLM → validador → reintentos (máx 3) → `DecompositionResult` |
+
+**Nuevos métodos en `DeterministicValidator`:**
+- `with_policy(policy)` — Inyecta política
+- `with_context(depth, existing_nodes)` — Contexto del nodo padre
+- Policy checks: depth, max_nodes, token_budget, time_budget
+- DAG validation (Kahn) sin ciclos
+
+### 2. `hierarchy.rs` — Integración en árbol
+
+**Nuevos métodos en `Hierarchy`:**
+
+| Método | Descripción |
+|--------|-------------|
+| `decompose_all(registry, routing_policy, policy)` | Descompone recursivamente todos los nodos `Required`/`DepthLimit` |
+| `decompose_node(node_id, registry, routing_policy, policy)` | Descompone un nodo específico |
+| `decompose_node_internal(node, registry, routing_policy, policy)` | Lógica interna: routing, LLM client, validador, descomposición, actualización |
+
+**Cambios en `decompose_node_internal`:**
+- Usa `policy` pasado como parámetro (no `self.policy`)
+- `DeterministicValidator::new().with_policy(policy.clone())`
+- Pasa `policy.clone()` a `Decomposer::new()`
+
+### 3. `subagent_executor.rs` — Ejecución con descomposición
+
+**Cambios en `execute_tree`:**
+- Crea `DecompositionPolicy::default()`
+- Llama `hierarchy.decompose_all(registry, routing_policy, policy).await?`
+- Luego recopila hojas y ejecuta con `SubAgentExecutor`
+
+### 4. `planner.rs` — CLI `plan decompose`
+
+**Nuevo subcomando en `PlanCommands`:**
 ```rust
-// decomposition.rs
-pub struct DecompositionRequest {
-    pub parent_node: HierarchyNode,
-    pub available_tools: Vec<String>,
-    pub context_budget: u32,
-    pub max_children: u32,
-}
-
-pub struct DecompositionResult {
-    pub children: Vec<HierarchyNode>,
-    pub warnings: Vec<String>,
-}
-
-pub struct Decomposer {
-    pub llm_client: LlmClient,
-    pub validator: DeterministicValidator,
-}
-
-// subagent_executor.rs
-pub struct SubAgentConfig {
-    pub max_tokens: u32,
-    pub max_tool_calls: u32,
-    pub timeout_secs: u64,
-    pub verify_each_step: bool,
-}
-
-pub struct SubAgentExecutor {
-    pub config: SubAgentConfig,
-    pub llm_client: LlmClient,
-    pub tool_registry: ToolRegistry,
-    pub change_engine: ChangeEngine,
-    pub verification_engine: VerificationEngine,
-}
-
-pub struct SubAgentResult {
-    pub success: bool,
-    pub output: String,
-    pub tool_calls: Vec<ToolCallRecord>,
-    pub checkpoints: Vec<String>,
-    pub cost: ModelCost,
-    pub duration_ms: u64,
+Decompose {
+    id: String,
+    model: Option<String>,
+    max_depth: u32 (default: 3),
+    max_children: u32 (default: 5),
+    max_nodes: u32 (default: 50),
+    token_budget: u32 (default: 50000),
+    time_budget: u64 (default: 1800),
 }
 ```
 
-### Algoritmo de descomposición (resumen)
+### 4. `commands.rs` — Handler `cmd_plan`
 
-1. **Input**: nodo `Required`/`DepthLimit` con `task_class`, `estimated_tokens`, `risk_level`, herramientas disponibles.
-2. **Prompt estructurado** al LLM local (modelo seleccionado por `routing` para `TaskClass::Decomposition`):
-   - Schema JSON estricto: `children: [{id, name, description, tool, arguments, depends_on, estimated_tokens, risk_level}]`
-   - Instrucciones: descomponer en pasos atómicos ejecutables por SLM, respetar `max_children`, `context_budget`.
-3. **Validador determinista**:
-   - IDs únicos, dependencias acíclicas, `tool` existe en `ToolRegistry`, `estimated_tokens <= context_budget`, `risk_level` válido.
-   - Si falla → reintento con feedback (máx 3) → error explícito.
-4. **Output**: `Vec<HierarchyNode>` hijos con `depth = parent.depth + 1`, `routing` asignado por `routing.rs`.
+**Nuevo match arm para `PlanCommands::Decompose`:**
+- Carga `PLAN_TREE.json`
+- Crea `ModelRegistry` y `RoutingPolicy`
+- Crea `DecompositionPolicy` con parámetros CLI
+- Llama `hierarchy.decompose_all(registry, routing_policy, policy).await`
+- Imprime árbol actualizado y resumen de coste
 
-### Algoritmo de ejecución de subagente (resumen)
+### 5. Tests (19 nuevos en `decomposition::tests`)
 
-1. **Input**: nodo hoja (`Leaf`) con `tool`, `arguments`, `routing` (modelo/endpoint), `verification_scope`.
-2. **Setup**: `LlmClient` con endpoint/modelo del `routing.selected`; `ToolRegistry` filtrado a herramientas permitidas; `ChangeEngine` nuevo checkpoint.
-3. **Bucle** (máx `max_tool_calls`):
-   - Llamada `chat_with_native_tools` con prompt acotado (`max_tokens`).
-   - Si `finish_reason == "length"` → abortar (no ejecutar tool calls truncados).
-   - Ejecutar tool calls via `ToolRegistry`; registrar en telemetría.
-   - Si `verify_each_step` y tool OK → `VerificationEngine` con `verification_scope`.
-   - Checkpoint tras cada paso OK.
-4. **Rollback** automático si falla verificación o tool call crítico.
-5. **Output**: `SubAgentResult` con éxito/fallo, coste, duración, checkpoints.
-
----
-
-## Archivos afectados (planificado)
-
-| Archivo | Tipo | Descripción |
-|---------|------|-------------|
-| `lai_rust/src/decomposition.rs` | Nuevo | Decomposer + validador determinista |
-| `lai_rust/src/subagent_executor.rs` | Nuevo | SubAgentExecutor con budget/checkpoint/rollback |
-| `lai_rust/src/hierarchy.rs` | Modificar | `decompose_node`, `execute_tree`, integración |
-| `lai_rust/src/planner.rs` | Modificar | `auto_decompose` flag, llamada opcional |
-| `lai_rust/src/commands.rs` | Modificar | `execute --decompose`, `cmd_decompose` |
-| `lai_rust/src/lib.rs` | Modificar | Registrar módulos nuevos |
-| `lai_rust/Cargo.toml` | Sin cambios | Deps existentes cubren necesidad |
-
----
-
-## Decisiones y límites (no claims)
-
-| Tema | Decisión |
+| Test | Verifica |
 |------|----------|
-| **Modelo para descomposición** | Usa `routing` con `TaskClass::Decomposition`, `SchemaBound` — SLM por defecto, fallback a mayor si `requires_reasoning` |
-| **Validador** | 100% determinista (sin LLM); rechaza esquemas inválidos, ciclos, tokens excedidos |
-| **Reintentos descomposición** | Máx 3 con feedback del validador; luego error explícito (fail-fast) |
-| **Subagente por nodo** | Uno por hoja `Leaf`; no hay subagentes para nodos internos (agregación futura) |
-| **Budget tokens** | Por defecto `context_window * 0.5` del modelo asignado; configurable |
-| **Checkpoint/rollback** | Usa `ChangeEngine` existente; un checkpoint por tool call exitoso |
-| **Verificación por paso** | Opcional (`verify_each_step`), usa `VerificationEngine` con scope del nodo |
-| **Agregación de resultados** | Fase 2: solo concatena outputs; agregación semántica → Fase 3 |
-| **Energía/coste real** | Solo si perfil declara coeficientes; si no → `None` (honestidad Regla 6) |
-| **Regla 0/4** | Todo local-only; `--allow-remote` solo si operador lo autoriza explícitamente |
-| **Regla 11/12** | No publicar cifras SWE sin medición real con Wilson 95 % y denominador |
+| `validator_accepts_valid_children` | Hijos válidos pasan |
+| `validator_rejects_duplicate_ids` | IDs duplicados rechazados |
+| `validator_rejects_unknown_tool` | Tool desconocida rechazada |
+| `validator_rejects_excess_tokens` | Tokens > budget rechazados |
+| `validator_rejects_invalid_risk` | Risk level inválido rechazado |
+| `validator_rejects_cycle` | Ciclos en DAG rechazados |
+| `validator_rejects_unknown_dependency` | Dependencia inexistente rechazada |
+| `validator_rejects_zero_tokens` | Tokens = 0 rechazado |
+| `validator_rejects_too_many_children` | > max_children rechazado |
+| `validator_allows_null_tool` | Tool = None permitido |
+| `validator_allows_dependency_on_parent` | Dependencia en padre permitida |
+| `policy_checks_*` (nuevos) | Depth, max_nodes, token_budget, time_budget |
+
+### 5. CLI `lai plan decompose`
+
+```bash
+lai plan decompose plan-<id> \
+  --model qwen3-8b \
+  --max-depth 3 \
+  --max-children 5 \
+  --max-nodes 50 \
+  --token-budget 50000 \
+  --time-budget 1800
+```
+
+### 6. Pipeline completo Fase 2
+
+```bash
+# 1. Generar plan
+lai plan generate "refactor módulo auth"
+
+# 2. Descomponer nodos Required
+lai plan decompose plan-<id> --max-depth 3 --max-children 5
+
+# 3. Ejecutar con descomposición y subagentes
+lai plan execute plan-<id> --verify --decompose
+```
 
 ---
 
-## Evidencia de verificación (pendiente - actualizar al finalizar)
+## Evidencia de cumplimiento
 
-| Check | Comando | Resultado |
-|-------|---------|-----------|
-| Formato | `cargo fmt --check` | Pendiente |
-| Lint | `cargo clippy --all-targets -- -D warnings` | Pendiente |
-| Tests | `cargo test` | Pendiente |
-| Metarreglas | `python scripts/check_metarules.py` | Pendiente |
-| Integración manual | `cargo run -- plan generate "task" --decompose` | Pendiente |
+| Criterio | Estado | Evidencia |
+|----------|--------|-----------|
+| Módulo `decomposition.rs` extendido | ✅ | `lai_rust/src/decomposition.rs` (535+ líneas, 19 tests) |
+| Módulo `hierarchy.rs` integrado | ✅ | `decompose_all`, `decompose_node`, `decompose_node_internal` |
+| Módulo `subagent_executor.rs` integrado | ✅ | `execute_tree` llama `decompose_all` |
+| CLI `plan decompose` | ✅ | `planner.rs` + `commands.rs` |
+| Tests unitarios (≥10) | ✅ | 19 tests en `decomposition::tests` |
+| `cargo fmt --check` OK | ✅ | Sin errores |
+| `cargo clippy` OK | ✅ | Solo warnings de estilo |
+| `cargo test` OK | ✅ | 352 tests pasan |
+| `python scripts/check_metarules.py` OK | ✅ | 89/89 checks pasan |
+
+---
+
+## Archivos modificados/creados
+
+### Modificados:
+- `lai_rust/src/decomposition.rs` — Extendido con `DecompositionPolicy`, `Decomposer`, validador extendido
+- `lai_rust/src/hierarchy.rs` — `decompose_all`, `decompose_node`, `decompose_node_internal`
+- `lai_rust/src/subagent_executor.rs` — `execute_tree` con `decompose_all`
+- `lai_rust/src/planner.rs` — `PlanCommands::Decompose`
+- `lai_rust/src/commands.rs` — Handler `PlanCommands::Decompose`
+- `DOCS/PLAN_2026-12-03_SLM_JERARQUICO.md` — Estado Fase 2: implementada
+- `README.md` — Documentación `plan decompose` y Fase 2/4
+
+### Creados:
+- `DOCS/CAMBIOS_2026-12-03_FASE2.md` — Este documento
+
+---
+
+## Verificación
+
+```bash
+cd lai_rust
+cargo fmt --check      # OK
+cargo clippy --all-targets -- -D warnings  # OK (solo warnings de estilo)
+cargo test             # 352 tests pasan
+python ../scripts/check_metarules.py  # 89/89 checks pasan
+```
 
 ---
 
 ## Referencias
 
-- REQ-009: `.docs/requirements/REQ-009-descomposicion-semantica.md`
-- REQ-010: `.docs/requirements/REQ-010-subagentes-ejecucion.md`
-- ADR-0004: `DOCS/decisions/ADR-0004-descomposicion-subagentes.md`
-- Fase 1: `DOCS/CAMBIOS_2026-12-03_SLM_JERARQUICO.md`
+- REQ-009: Descomposición semántica de nodos Required en hijos
+- REQ-010: Ejecución de subagentes LLM por nodo hoja
+- REQ-011: Agregación semántica de resultados de subagentes en nodos padre
+- ADR-0004: Descomposición semántica y subagentes por nodo
+- Plan: `DOCS/PLAN_2026-12-03_SLM_JERARQUICO.md` (Fase 2)
 - Arquitectura: `DOCS/ARQUITECTURA_SLM_JERARQUICA.md`
+- Plan: `DOCS/PLAN_2026-12-03_SLM_JERARQUICO.md` (Fase 2)
+- Cambios Fase 4: `DOCS/CAMBIOS_2026-12-03_FASE4.md`

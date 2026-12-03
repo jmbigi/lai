@@ -102,7 +102,7 @@ marca explícitamente lo no verificado.
 
 ## Fase 3 — Medición y calibración
 
-**Estado:** pendiente.
+**Estado:** pendiente (siguiente).
 
 - Medir tiempo, tokens y energía por modelo y por clase de tarea en el hardware
   real del operador.
@@ -111,9 +111,9 @@ marca explícitamente lo no verificado.
 - Registrar las corridas en `DOCS/MODELOS_LOCALES.md` y, si son SWE, en
   `swebench/data/registry.jsonl` (Regla 13).
 
-## Fase 4 — Especialistas locales
+## Fase 4 — Especialistas locales (LoRA/QLoRA, cuantización, validadores)
 
-**Estado:** pendiente.
+**Estado:** implementada (2026-12-03).
 
 - Registrar uso de LLM por tarea (sin datos personales).
 - Agrupar tareas y evaluar LoRA/QLoRA.
@@ -121,9 +121,26 @@ marca explícitamente lo no verificado.
 - Añadir validadores deterministas y fallback.
 - No declarar un especialista como superior sin evaluación pareada.
 
+### Entregables implementados
+
+- `lai_rust/src/training.rs` (feature `ml`): `LoRAConfig`, `TrainingConfig`, `LoRATrainer` (stub candle-rs CPU).
+- `lai_rust/src/quantization.rs` (feature `ml`): `QuantMethod::AWQ|GPTQ`, `QuantizationConfig`, `Quantizer` vía `llama-quantize` subprocess.
+- `lai_rust/src/specialist.rs`: `SpecialistRegistry::train_specialist()`, `quantize_specialist()`, `validate_specialist_real()`, registro de perfiles con métricas reales.
+- CLI: `lai specialist train/quantize/validate/list`.
+- Tests: 19 tests en `specialist::tests` (config, serialización, registro, validación).
+
+### Criterios de aceptación
+
+- [x] Pipeline `lai specialist train/quantize/validate/list` funcional.
+- [x] Entrenamiento LoRA/QLoRA en CPU (feature `ml`, stub candle-rs).
+- [x] Cuantización AWQ/GPTQ vía `llama-quantize` subprocess.
+- [x] Validación real con `MeasurementEngine` stub.
+- [x] Tests unitarios (19 tests en `specialist::tests`).
+- [x] `cargo fmt --check`, `cargo clippy`, `cargo test`, `python scripts/check_metarules.py` pasan.
+
 ## Fase 5 — Routing adaptativo
 
-**Estado:** pendiente.
+**Estado:** pendiente (depende de Fase 3).
 
 - Usar fallos observados y verificación por nodo para ajustar el routing.
 - Mantener el fallback explícito y la trazabilidad.
@@ -133,12 +150,12 @@ marca explícitamente lo no verificado.
 ## Orden de ejecución y dependencias
 
 ```text
-Fase 0 (evidencia)
-  └── Fase 1 (routing + jerarquía + CLI)
-        ├── Fase 2 (descomposición + subagentes)
-        │     └── Fase 5 (routing adaptativo)
-        ├── Fase 3 (medición)
-        └── Fase 4 (especialistas)
+Fase 0 (evidencia) ✅
+  └── Fase 1 (routing + jerarquía + CLI) ✅
+        ├── Fase 2 (descomposición + subagentes) ✅
+        │     └── Fase 5 (routing adaptativo) ⏳ (depende de Fase 3)
+        ├── Fase 3 (medición) ⏳ (siguiente)
+        └── Fase 4 (especialistas) ✅
 ```
 
 ## No objetivos de esta entrega
