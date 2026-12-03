@@ -8,6 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
+use walkdir::WalkDir;
 
 /// Execution state for the FSM
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -245,10 +246,56 @@ impl ChangeEngine {
         Ok(())
     }
 
-    /// Crear checkpoint para rollback
+    /// Crear checkpoint para rollback (estado ANTES de aplicar cambios pendientes)
     pub fn create_checkpoint(&self, changeset_id: &str, description: &str) -> Result<String> {
         let pending = self.pending_changes.read().unwrap().clone();
         self.create_checkpoint_for(&pending, changeset_id, description)
+    }
+
+    /// Crear checkpoint desde estado ACTUAL en disco (post-apply).
+    /// Útil para checkpoints atómicos tras cada tool call exitoso.
+    pub fn create_checkpoint_from_disk(
+        &self,
+        file_paths: &[PathBuf],
+        description: &str,
+    ) -> Result<String> {
+        let checkpoint_id = uuid::Uuid::new_v4().to_string();
+        let now = chrono::Utc::now().to_rfc3339();
+
+        let mut snapshots = HashMap::new();
+        let mut created_files = Vec::new();
+
+        for path in file_paths {
+            let full_path = self.workspace_root.join(path);
+            if full_path.exists() {
+                let content = fs::read_to_string(&full_path)
+                    .with_context(|| format!("snapshotting {}", full_path.display()))?;
+                snapshots.insert(path.clone(), content);
+            } else {
+                created_files.push(path.clone());
+            }
+        }
+
+        let checkpoint = Checkpoint {
+            id: checkpoint_id.clone(),
+            changeset_id: "post-apply".to_string(),
+            timestamp: now,
+            file_snapshots: snapshots,
+            created_files,
+            metadata: {
+                let mut m = HashMap::new();
+                m.insert("description".to_string(), description.to_string());
+                m
+            },
+        };
+
+        self.checkpoints
+            .write()
+            .unwrap()
+            .insert(checkpoint_id.clone(), checkpoint);
+
+        self.cleanup_old_checkpoints()?;
+        Ok(checkpoint_id)
     }
 
     /// Crear checkpoint para un conjunto concreto de cambios.
@@ -320,16 +367,34 @@ impl ChangeEngine {
             .cloned()
             .ok_or_else(|| anyhow::anyhow!("Checkpoint not found: {}", checkpoint_id))?;
 
-        // Remove files that did not exist before the changeset.
-        for path in &checkpoint.created_files {
-            let full_path = self.workspace_root.join(path);
-            if full_path.is_dir() {
-                fs::remove_dir_all(&full_path)?;
-            } else if full_path.exists() {
-                fs::remove_file(&full_path)?;
+        // Get the set of files that existed at the checkpoint
+        let checkpoint_files: std::collections::HashSet<PathBuf> = checkpoint.file_snapshots.keys().cloned().collect();
+
+        // Get current files in workspace
+        let mut current_files = Vec::new();
+        for entry in walkdir::WalkDir::new(&self.workspace_root)
+            .into_iter()
+            .filter_map(|e| e.ok())
+        {
+            let path = entry.path().strip_prefix(&self.workspace_root).unwrap().to_path_buf();
+            if path != PathBuf::from("") {
+                current_files.push(path);
             }
         }
 
+        // Remove files that exist now but didn't exist at the checkpoint
+        for path in current_files {
+            if !checkpoint_files.contains(&path) {
+                let full_path = self.workspace_root.join(&path);
+                if full_path.is_dir() {
+                    fs::remove_dir_all(&full_path)?;
+                } else if full_path.exists() {
+                    fs::remove_file(&full_path)?;
+                }
+            }
+        }
+
+        // Restore files from checkpoint snapshots
         for (path, content) in &checkpoint.file_snapshots {
             let full_path = self.workspace_root.join(path);
             if let Some(parent) = full_path.parent() {
@@ -443,5 +508,86 @@ mod tests {
         let checkpoint_id = checkpoints[0].id.clone();
         engine.rollback(&checkpoint_id).unwrap();
         assert!(!temp_dir.path().join("test.txt").exists());
+    }
+
+    /// Test atómico: checkpoint post-apply y rollback al último preserva estado correcto
+    /// (Simula lo que hace subagent_executor: checkpoint tras cada paso exitoso, rollback al último si falla el siguiente)
+    #[test]
+    fn test_atomic_rollback_multiple_checkpoints() {
+        let temp_dir = TempDir::new().unwrap();
+        let config = ChangeEngineConfig::default();
+        let engine = ChangeEngine::new(temp_dir.path().to_path_buf(), config).unwrap();
+
+        // Paso 1: Crear archivo A
+        engine
+            .add_change(FileChange {
+                change_type: ChangeType::Create,
+                file_path: PathBuf::from("file_a.txt"),
+                old_content: None,
+                new_content: Some("A v1".to_string()),
+                diff: None,
+            })
+            .unwrap();
+        engine.apply_changes("Create file A").unwrap();
+        assert!(temp_dir.path().join("file_a.txt").exists());
+
+        // Checkpoint post-apply tras paso 1
+        let _cp1 = engine
+            .create_checkpoint_from_disk(
+                &[PathBuf::from("file_a.txt")],
+                "After step 1: create file A",
+            )
+            .unwrap();
+
+        // Paso 2: Modificar A y crear B
+        engine
+            .add_change(FileChange {
+                change_type: ChangeType::Update,
+                file_path: PathBuf::from("file_a.txt"),
+                old_content: Some("A v1".to_string()),
+                new_content: Some("A v2".to_string()),
+                diff: None,
+            })
+            .unwrap();
+        engine
+            .add_change(FileChange {
+                change_type: ChangeType::Create,
+                file_path: PathBuf::from("file_b.txt"),
+                old_content: None,
+                new_content: Some("B v1".to_string()),
+                diff: None,
+            })
+            .unwrap();
+        engine.apply_changes("Update A, create B").unwrap();
+        assert_eq!(std::fs::read_to_string(temp_dir.path().join("file_a.txt")).unwrap(), "A v2");
+        assert!(temp_dir.path().join("file_b.txt").exists());
+
+        // Checkpoint post-apply tras paso 2 (este es el "último checkpoint exitoso")
+        let cp2 = engine
+            .create_checkpoint_from_disk(
+                &[PathBuf::from("file_a.txt"), PathBuf::from("file_b.txt")],
+                "After step 2: update A, create B",
+            )
+            .unwrap();
+
+        // Paso 3: Modificar B (simula un tool call que luego falla)
+        engine
+            .add_change(FileChange {
+                change_type: ChangeType::Update,
+                file_path: PathBuf::from("file_b.txt"),
+                old_content: Some("B v1".to_string()),
+                new_content: Some("B v2".to_string()),
+                diff: None,
+            })
+            .unwrap();
+        engine.apply_changes("Update B").unwrap();
+        assert_eq!(std::fs::read_to_string(temp_dir.path().join("file_b.txt")).unwrap(), "B v2");
+
+        // Simular fallo en paso 4 -> rollback al último checkpoint exitoso (cp2, después de paso 2)
+        engine.rollback(&cp2).unwrap();
+
+        // Estado debe ser el del checkpoint cp2: A v2, B v1
+        assert_eq!(std::fs::read_to_string(temp_dir.path().join("file_a.txt")).unwrap(), "A v2");
+        assert_eq!(std::fs::read_to_string(temp_dir.path().join("file_b.txt")).unwrap(), "B v1");
     }
 }

@@ -13,6 +13,7 @@ use crate::verification_engine::VerificationEngine;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
@@ -140,8 +141,9 @@ impl SubAgentExecutor {
                     "Límite de tool calls alcanzado ({})",
                     self.config.max_tool_calls
                 );
+                let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
                 self.change_engine
-                    .rollback(&initial_checkpoint)
+                    .rollback(&last_checkpoint)
                     .map_err(|e| format!("Rollback falló: {}", e))?;
                 end_task_span(&task_id, false, start_time.elapsed(), &msg);
                 return Ok(SubAgentResult {
@@ -174,8 +176,9 @@ impl SubAgentExecutor {
                 Ok(Ok(outcome)) => outcome,
                 Ok(Err(e)) => {
                     let msg = format!("Error LLM: {}", e);
+                    let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
                     self.change_engine
-                        .rollback(&initial_checkpoint)
+                        .rollback(&last_checkpoint)
                         .map_err(|e| format!("Rollback falló: {}", e))?;
                     end_task_span(&task_id, false, start_time.elapsed(), &msg);
                     return Ok(SubAgentResult {
@@ -189,8 +192,9 @@ impl SubAgentExecutor {
                 }
                 Err(_) => {
                     let msg = format!("Timeout LLM ({}s)", self.config.timeout_secs);
+                    let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
                     self.change_engine
-                        .rollback(&initial_checkpoint)
+                        .rollback(&last_checkpoint)
                         .map_err(|e| format!("Rollback falló: {}", e))?;
                     end_task_span(&task_id, false, start_time.elapsed(), &msg);
                     return Ok(SubAgentResult {
@@ -255,8 +259,9 @@ impl SubAgentExecutor {
             if outcome.finish_reason.as_deref() == Some("length") {
                 let msg =
                     "Respuesta truncada (finish_reason=length), abortando tool calls".to_string();
+                let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
                 self.change_engine
-                    .rollback(&initial_checkpoint)
+                    .rollback(&last_checkpoint)
                     .map_err(|e| format!("Rollback falló: {}", e))?;
                 end_task_span(&task_id, false, start_time.elapsed(), &msg);
                 return Ok(SubAgentResult {
@@ -314,8 +319,9 @@ impl SubAgentExecutor {
                                 false,
                                 Some(format!("Args inválidos: {}", e)),
                             );
+                            let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
                             self.change_engine
-                                .rollback(&initial_checkpoint)
+                                .rollback(&last_checkpoint)
                                 .map_err(|e| format!("Rollback falló: {}", e))?;
                             end_task_span(
                                 &task_id,
@@ -348,6 +354,14 @@ impl SubAgentExecutor {
                     session_id: Some(task_id.clone()),
                 };
 
+                // Extraer rutas modificadas ANTES de mover tool_args
+                let modified_paths: Vec<PathBuf> = match tool_name.as_str() {
+                    "write_file" | "edit" | "replace_lines" | "apply_patch" => {
+                        tool_args.get("path").and_then(|v| v.as_str()).map(|p| vec![PathBuf::from(p)]).unwrap_or_default()
+                    }
+                    _ => Vec::new(),
+                };
+
                 let result = self
                     .tool_registry
                     .call_tool(&tool_name, tool_args.clone(), context)
@@ -371,7 +385,7 @@ impl SubAgentExecutor {
                 let result_json_for_record = result_json.clone();
                 tool_calls.push(ToolCallRecord {
                     tool: tool_name.clone(),
-                    arguments: serde_json::to_value(tool_args).unwrap_or(serde_json::json!({})),
+                    arguments: serde_json::to_value(&tool_args).unwrap_or(serde_json::json!({})),
                     result: result_json,
                     duration_ms: tool_duration,
                     success,
@@ -396,8 +410,9 @@ impl SubAgentExecutor {
                 // Si falló críticamente, rollback
                 if !success {
                     let msg = format!("Tool call falló: {} -> {:?}", tool_name, result_type);
+                    let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
                     self.change_engine
-                        .rollback(&initial_checkpoint)
+                        .rollback(&last_checkpoint)
                         .map_err(|e| format!("Rollback falló: {}", e))?;
                     end_task_span(&task_id, false, start_time.elapsed(), &msg);
                     return Ok(SubAgentResult {
@@ -430,8 +445,9 @@ impl SubAgentExecutor {
                             tool_name,
                             verification_result.err()
                         );
+                        let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
                         self.change_engine
-                            .rollback(&initial_checkpoint)
+                            .rollback(&last_checkpoint)
                             .map_err(|e| format!("Rollback falló: {}", e))?;
                         end_task_span(&task_id, false, start_time.elapsed(), &msg);
                         return Ok(SubAgentResult {
@@ -445,14 +461,22 @@ impl SubAgentExecutor {
                     }
                 }
 
-                // Checkpoint tras paso exitoso
-                let cp = self
-                    .change_engine
-                    .create_checkpoint(
-                        &format!("subagent-{}-step-{}", node.id, tool_call_count),
-                        &format!("Checkpoint after tool call {}", tool_name),
-                    )
-                    .map_err(|e| format!("Error creando checkpoint: {}", e))?;
+                // Checkpoint tras paso exitoso (desde estado actual en disco)
+                let cp = if modified_paths.is_empty() {
+                    self.change_engine
+                        .create_checkpoint(
+                            &format!("subagent-{}-step-{}", node.id, tool_call_count),
+                            &format!("Checkpoint after tool call {}", tool_name),
+                        )
+                        .map_err(|e| format!("Error creando checkpoint: {}", e))?
+                } else {
+                    self.change_engine
+                        .create_checkpoint_from_disk(
+                            &modified_paths,
+                            &format!("Checkpoint after tool call {}", tool_name),
+                        )
+                        .map_err(|e| format!("Error creando checkpoint: {}", e))?
+                };
                 checkpoints.push(cp);
 
                 tool_call_count += 1;

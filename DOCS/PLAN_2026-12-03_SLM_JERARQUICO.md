@@ -102,7 +102,7 @@ marca explícitamente lo no verificado.
 
 ## Fase 3 — Medición y calibración
 
-**Estado:** pendiente (siguiente).
+**Estado:** implementada (2026-12-03).
 
 - Medir tiempo, tokens y energía por modelo y por clase de tarea en el hardware
   real del operador.
@@ -110,6 +110,23 @@ marca explícitamente lo no verificado.
 - Calibrar `default_max_parameters_b` y `split_utilization` con datos.
 - Registrar las corridas en `DOCS/MODELOS_LOCALES.md` y, si son SWE, en
   `swebench/data/registry.jsonl` (Regla 13).
+
+### Entregables implementados
+
+- `lai_rust/src/measurement.rs`: `MeasurementEngine`, `MeasurementConfig`, `CalibrationConfig`, `MeasurementResult`, `CalibrationResult`, `MeasurementRecord`, registry append-only (Regla 13).
+- `lai_rust/src/commands.rs`: `cmd_measure`, `cmd_calibrate`, `cmd_modelos_locales`.
+- `lai_rust/src/main.rs`: CLI commands `Measure`, `Calibrate`, `ModelosLocales` con parsing de TaskClass desde string.
+- Tests: 19 tests en `measurement::tests` (config, calibración, serialización, registry).
+- CLI: `lai measure <model> --class <class> --n <n>`, `lai calibrate <model> --class <class> --n <n>`, `lai modelos-locales`.
+
+### Criterios de aceptación
+
+- [x] Medición real de tiempo/tokens/energía por modelo/clase.
+- [x] Calibración de `split_utilization` con datos reales de throughput.
+- [x] Registro append-only en `swebench/data/registry.jsonl` (Regla 13).
+- [x] Generación `DOCS/MODELOS_LOCALES.md` desde registry.
+- [x] Tests unitarios (mín 10) en `measurement::tests`.
+- [x] `cargo fmt --check`, `cargo clippy`, `cargo test`, `python scripts/check_metarules.py` pasan.
 
 ## Fase 4 — Especialistas locales (LoRA/QLoRA, cuantización, validadores)
 
@@ -140,12 +157,28 @@ marca explícitamente lo no verificado.
 
 ## Fase 5 — Routing adaptativo
 
-**Estado:** pendiente (depende de Fase 3).
+**Estado:** pendiente (siguiente, depende de Fase 3 ✅).
 
 - Usar fallos observados y verificación por nodo para ajustar el routing.
 - Mantener el fallback explícito y la trazabilidad.
 - Evitar que el sistema aprenda a ocultar fallos: cada escalado debe quedar
   registrado.
+
+### Entregables planificados
+
+- `adaptive_routing.rs` extendido: `AdaptiveRouter` aprende de `MeasurementEngine` y `VerificationEngine`.
+- `RoutingPolicy` extendido: pesos dinámicos basados en historial de éxito/fallo por (modelo, task_class).
+- `AdaptationEngine` (nuevo): procesa `MeasurementRecord` y `VerificationRecord` para ajustar pesos.
+- CLI: `lai routing adapt` para ejecutar ciclo de adaptación manual/automático.
+
+### Criterios de aceptación
+
+- [ ] `AdaptiveRouter` ajusta pesos basándose en historial de éxito/fallo por (modelo, task_class).
+- [ ] Cada escalado/fallo queda registrado con timestamp y contexto.
+- [ ] Fallback explícito a modelo mayor si todos los pesos caen por debajo de umbral.
+- [ ] Trazabilidad completa: cada decisión de routing trazable a mediciones/verificaciones.
+- [ ] Tests unitarios en `adaptive_routing::tests`.
+- [ ] `cargo fmt --check`, `cargo clippy`, `cargo test`, `python scripts/check_metarules.py` pasan.
 
 ## Orden de ejecución y dependencias
 
@@ -153,8 +186,8 @@ marca explícitamente lo no verificado.
 Fase 0 (evidencia) ✅
   └── Fase 1 (routing + jerarquía + CLI) ✅
         ├── Fase 2 (descomposición + subagentes) ✅
-        │     └── Fase 5 (routing adaptativo) ⏳ (depende de Fase 3)
-        ├── Fase 3 (medición) ⏳ (siguiente)
+        │     └── Fase 5 (routing adaptativo) ⏳ (siguiente, depende de Fase 3 ✅)
+        ├── Fase 3 (medición) ✅
         └── Fase 4 (especialistas) ✅
 ```
 

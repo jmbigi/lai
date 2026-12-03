@@ -145,3 +145,39 @@
     por candle-transformers.
   estado: implementada
   fecha: 2026-12-03
+
+- id: L-2026-010
+  proyecto: lai
+  fase: fase3-medicion-calibracion
+  categoria: arquitectura
+  problema: >-
+    La Fase 1-2 usaban perfiles de modelo estáticos con capacidades declaradas
+    (throughput, energía, capacidad) sin medición real en el hardware del operador.
+    El routing y la calibración usaban fórmulas teóricas, no datos reales.
+  recomendacion: >-
+    Implementar MeasurementEngine con medición real (tiempo, tokens, energía) por
+    modelo/clase en hardware del operador. Calibrar split_utilization y
+    max_parameters_b con datos reales (throughput real, VRAM real). Registro
+    append-only en registry.jsonl (Regla 13) y generación automática de
+    DOCS/MODELOS_LOCALES.md. CLI: `lai measure`, `lai calibrate`, `lai modelos-locales`.
+    Separar estrictamente medición de estimación; no presentar fórmulas como mediciones.
+  estado: implementada
+  fecha: 2026-12-03
+
+- id: L-2026-011
+  proyecto: lai
+  fase: fase5-routing-adaptativo
+  categoria: arquitectura
+  problema: >-
+    El routing es estático (capacidad declarada) y no aprende de fallos/éxitos
+    observados. El routing no mejora con uso real; operador debe ajustar manual.
+  recomendacion: >-
+    Implementar AdaptiveRouter con pesos dinámicos basados en historial de
+    éxito/fallo por (modelo, task_class) usando MeasurementEngine y
+    VerificationEngine. AdaptationEngine procesa MeasurementRecord y
+    VerificationRecord para ajustar pesos con UCB para exploración. Fallback
+    explícito a modelo mayor si todos los pesos < umbral. Trazabilidad completa:
+    cada decisión trazable a MeasurementRecord/VerificationRecord. CLI: `lai routing adapt`.
+    Separación estricta: routing aprende, no "oculta fallos". Cada escalado queda registrado.
+  estado: pendiente
+  fecha: 2026-12-03
