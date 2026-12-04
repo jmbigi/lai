@@ -1,5 +1,6 @@
 //! RepairEngine - Motor de reparación automática de código.
 //! Implementa aplicación de fixes, validación y rollback seguro.
+//! REQ-038: Reparación automática multi-estrategia
 
 use crate::change_engine::ChangeEngine;
 use crate::diagnostic_engine::{

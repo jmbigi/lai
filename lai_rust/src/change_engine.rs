@@ -1,5 +1,6 @@
 //! ChangeEngine - Motor de cambios controlados con diff/patch y checkpoints.
 //! Implementa aplicación segura de cambios con rollback automático.
+//! REQ-039: Gestión de checkpoints y rollback
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};

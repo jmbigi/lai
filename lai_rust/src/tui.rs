@@ -2,6 +2,7 @@
 //! Provides diff viewer, file tree, chat panel, tool call log, Plan/Act modes,
 //! Git integration, streaming events, session management, cost tracking.
 //! 100% local, zero cloud dependencies, privacy by design.
+//! REQ-046: Interfaz de usuario terminal (TUI)
 
 use anyhow::Result;
 use crossterm::{

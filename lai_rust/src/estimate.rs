@@ -11,6 +11,8 @@
 //! La implementación canónica del harness es `swebench/estimate.py`; esta es la
 //! misma matemática para quien solo tiene el binario. Los tests de ambos fijan
 //! los mismos valores esperados para la corrida real `2/10`.
+//! REQ-043: Framework de benchmarks de capacidad
+//! REQ-044: Benchmark SWE-bench Verified local
 
 use serde::Deserialize;
 use std::collections::BTreeMap;

@@ -4105,6 +4105,7 @@ pub async fn cmd_baseline(command: crate::baseline::BaselineCommands) {
     }
 }
 
+/// REQ-036: Verificación multi-nivel de código
 pub async fn cmd_verify(path: &str, level: Option<u32>, external: Option<&str>, required: bool) {
     use crate::planner::{VerificationLevel, VerificationScope};
     use crate::verification_engine::{VerificationEngine, VerificationVerdict};
@@ -4204,6 +4205,7 @@ fn files_in_error(text: &str) -> Vec<String> {
     files
 }
 
+/// REQ-037: Diagnóstico automático de errores
 pub async fn cmd_diagnose(input: &str, root: Option<&str>) {
     use crate::diagnostic_engine::{DiagnosticConfig, DiagnosticContext, DiagnosticEngine};
 
@@ -4275,6 +4277,7 @@ pub async fn cmd_diagnose(input: &str, root: Option<&str>) {
     }
 }
 
+/// REQ-038: Reparación automática multi-estrategia
 pub async fn cmd_repair(file: &str, error: Option<&str>, max_attempts: u32) {
     // La reparación automática real (aplicar cambios + verificar + rollback)
     // vive en `RepairEngine`, pero necesita un diagnóstico con id estable y un
@@ -4303,6 +4306,7 @@ pub async fn cmd_repair(file: &str, error: Option<&str>, max_attempts: u32) {
     }
 }
 
+/// REQ-039: Gestión de checkpoints y rollback
 pub async fn cmd_checkpoint(command: crate::memory_store::CheckpointCommands) {
     use crate::change_engine::{ChangeEngine, ChangeEngineConfig};
 
@@ -4375,6 +4379,7 @@ pub async fn cmd_checkpoint(command: crate::memory_store::CheckpointCommands) {
     }
 }
 
+/// REQ-040: Almacén de memoria persistente de 4 niveles
 pub async fn cmd_memory(command: crate::memory_store::MemoryCommands) {
     use crate::memory_store::{MemoryEntry, MemoryStore, MemoryType};
 
@@ -4465,6 +4470,7 @@ pub async fn cmd_memory(command: crate::memory_store::MemoryCommands) {
 }
 
 // REQ-008: `plan` genera, muestra y ejecuta el DAG y su arbol jerarquico.
+// REQ-041: Planificación DAG y ejecución estructurada
 pub async fn cmd_plan(
     command: crate::planner::PlanCommands,
     model: &str,
@@ -4704,6 +4710,7 @@ pub async fn cmd_plan(
     }
 }
 
+/// REQ-042: Métricas y observabilidad del workspace
 pub async fn cmd_metrics() {
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     println!("📈 Métricas del workspace: {}", cwd.display());
@@ -4736,6 +4743,7 @@ pub async fn cmd_metrics() {
     }
 }
 
+/// REQ-043: Framework de benchmarks de capacidad
 pub async fn cmd_bench(command: crate::benchmark::BenchCommands) {
     use crate::benchmark::framework::{BenchmarkRunner, OutputFormat};
     use crate::benchmark::standard_benchmarks;

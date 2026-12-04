@@ -1,6 +1,7 @@
 //! init_wizard.rs - Interactive setup wizard for lai
 //! Detects hardware, recommends models, downloads via ollama, configures gateway,
 //! generates AGENTS.md, and runs health checks. 100% local, zero cloud deps.
+//! REQ-045: Asistente de configuración y diagnóstico de instalación
 
 use anyhow::{Context, Result};
 use crossterm::{
@@ -1473,7 +1474,7 @@ _Añade aquí notas específicas del proyecto, decisiones de arquitectura, pendi
     }
 }
 
-/// CLI command entry point
+/// REQ-045: Asistente de configuración y diagnóstico de instalación
 pub async fn cmd_init(
     model: Option<String>,
     auto: bool,
@@ -1509,7 +1510,7 @@ pub async fn cmd_init(
     Ok(())
 }
 
-/// Doctor command - diagnose existing installation
+/// REQ-045: Asistente de configuración y diagnóstico de instalación
 pub async fn cmd_doctor() -> Result<()> {
     println!("🔍 lai doctor - Diagnóstico de instalación\n");
 

@@ -2,6 +2,7 @@
 //! Exposes lai tools via MCP (JSON-RPC 2.0) for integration with
 //! Cursor, Cline, Claude Code, and other MCP-compatible clients.
 //! 100% local, loopback-only, zero cloud dependencies.
+//! REQ-047: Servidor MCP para exposición de herramientas
 
 use crate::tools::ToolRegistry;
 use anyhow::{Context, Result};
@@ -743,7 +744,7 @@ pub async fn run_mcp_stdio(tool_registry: Arc<ToolRegistry>) -> Result<()> {
     Ok(())
 }
 
-/// CLI command to start MCP server
+/// REQ-047: Servidor MCP para exposición de herramientas
 pub async fn cmd_mcp(port: Option<u16>, stdio: bool) -> Result<()> {
     use crate::tools::ToolRegistry;
 

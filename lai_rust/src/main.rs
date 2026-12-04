@@ -384,6 +384,7 @@ async fn main() -> anyhow::Result<()> {
         Some(Commands::Bench { command }) => {
             commands::cmd_bench(command).await;
         }
+        // REQ-045: Asistente de configuración y diagnóstico de instalación
         Some(Commands::Init {
             model,
             auto,
@@ -395,11 +396,13 @@ async fn main() -> anyhow::Result<()> {
         Some(Commands::Doctor) => {
             cmd_doctor().await?;
         }
+        // REQ-046: Interfaz de usuario terminal (TUI)
         Some(Commands::Tui) => {
             let project_root = std::env::current_dir()?;
             let mut app = TuiApp::new(project_root);
             app.run().await?;
         }
+        // REQ-047: Servidor MCP para exposición de herramientas
         Some(Commands::Mcp { port, stdio }) => {
             cmd_mcp(port, stdio).await?;
         }
@@ -410,6 +413,7 @@ async fn main() -> anyhow::Result<()> {
         }) => {
             commands::cmd_swe_estimate(&report, json, extrapolate);
         }
+        // REQ-044: Benchmark SWE-bench Verified local
         Some(Commands::BenchSwe {
             model,
             base_url,

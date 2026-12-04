@@ -1,4 +1,5 @@
 //! telemetry.rs - Observabilidad y telemetría (v5.0).
+//! REQ-042: Métricas y observabilidad del workspace
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex;

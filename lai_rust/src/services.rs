@@ -1,4 +1,5 @@
 //! Service management: check and start local services (llama.cpp, gateway, ollama).
+//! REQ-045: Asistente de configuración y diagnóstico de instalación
 
 use reqwest::Client;
 use serde::Serialize;

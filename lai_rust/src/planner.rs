@@ -1,5 +1,6 @@
 //! planner.rs - DAG-based planner with SPEC.md generation (v5.0)
 //! Principles: Determinism, Verification scope explicit, SPEC.md immutable after approval
+//! REQ-041: Planificación DAG y ejecución estructurada
 
 use crate::hierarchy::{Hierarchy, HierarchyPolicy};
 use crate::routing::{

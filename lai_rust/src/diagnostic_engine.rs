@@ -1,5 +1,6 @@
 //! DiagnosticEngine - Motor de diagnóstico y localización de fallos.
 //! Implementa análisis de fallos, localización de causas raíz y clasificación.
+//! REQ-037: Diagnóstico automático de errores
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};

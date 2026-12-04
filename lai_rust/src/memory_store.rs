@@ -1,5 +1,6 @@
 //! memory_store.rs - 4-tier memory system with provenance, invalidation, scope-aware reranking (v5.0)
 //! Principles: Provenance tracking, tool-change invalidation, scope-aware reranking, confidence scoring
+//! REQ-040: Almacén de memoria persistente de 4 niveles
 
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};

@@ -1,5 +1,6 @@
 //! verification_engine.rs - Multi-level verification engine (v5.0)
 //! Principles: Bounded verdicts (SUCCESS, SUCCESS_WITH_DECLARED_GAPS, BLOCKED), honest reporting
+//! REQ-036: Verificación multi-nivel de código
 
 use crate::planner::{VerificationLevel, VerificationScope};
 use crate::telemetry::record_verification;
