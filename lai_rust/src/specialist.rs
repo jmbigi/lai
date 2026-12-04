@@ -14,6 +14,8 @@ use crate::training::{LoRAConfig, LoRATrainer, TrainingConfig};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+
+#[cfg(feature = "ml")]
 use uuid::Uuid;
 
 /// Método de cuantización (local para CLI sin feature "ml").
