@@ -159,6 +159,9 @@ impl LoRATrainer {
 
         let bin = Self::finetune_bin();
         let lc = &self.config.lora_config;
+        // Contexto de entrenamiento acotado; igual para c/b/ub (requisito de
+        // llama-finetune). 512 es el valor del ejemplo oficial.
+        let train_ctx = lc.max_seq_length.clamp(64, 2048);
 
         let mut cmd = Command::new(&bin);
         cmd.arg("-m")
@@ -170,15 +173,17 @@ impl LoRATrainer {
             // Sin GPU en entrenamiento CPU.
             .arg("-ngl")
             .arg("0")
+            // llama-finetune exige n_ctx == n_batch == n_ubatch para que las
+            // proyecciones K/V reciban gradiente (ver README del ejemplo).
             .arg("-c")
-            .arg(lc.max_seq_length.to_string())
+            .arg(train_ctx.to_string())
             .arg("-b")
-            .arg((lc.batch_size * 512).to_string())
+            .arg(train_ctx.to_string())
             .arg("-ub")
-            .arg((lc.batch_size * 512).to_string())
+            .arg(train_ctx.to_string())
             .arg("--epochs")
             .arg(lc.epochs.to_string())
-            .arg("-lr0")
+            .arg("-lr")
             .arg(format!("{}", lc.learning_rate))
             .arg("-wd")
             .arg(format!("{}", lc.weight_decay))

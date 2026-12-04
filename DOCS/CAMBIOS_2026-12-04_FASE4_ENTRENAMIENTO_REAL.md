@@ -55,7 +55,7 @@ real sin resultados simulados:
 cd lai_rust
 cargo fmt --check                          # OK
 cargo clippy --all-targets -- -D warnings  # OK (0 warnings)
-cargo test                                 # OK (346 tests)
+cargo test                                 # OK (349 tests)
 cd ..
 python3 scripts/check_metarules.py         # OK (103 comprobaciones)
 ```
@@ -72,15 +72,49 @@ Error entrenando: No se pudo ejecutar 'llama-finetune': No such file or director
 
 ---
 
+## Evidencia real ejecutada (2026-12-04, tras instalar llama.cpp localmente)
+
+Entorno: Ubuntu 26.04, 16 CPU, RTX 3070 (8 GB), llama.cpp build 12578
+(`llama-finetune` compilado desde fuente con `-DGGML_CUDA=OFF`), `llama-quantize`
+y `llama-server` build 12567. Modelo: `Qwen2.5-0.5B-Instruct` (fp16 → F32 GGUF).
+
+| Paso | Comando | Resultado real medido |
+|------|---------|-----------------------|
+| Entrenamiento CPU | `lai specialist train qwen05-f32.gguf qwen05-ft.gguf train.jsonl --epochs 1 --rank 8 --max-seq-length 512` (200 muestras) | ✅ generó `qwen05-ft.gguf` (2.53 GB); `llama-finetune` completó 1 epoch |
+| Cuantización | `lai specialist quantize qwen05-ft.gguf qwen05-ft-q4.gguf awq --quant-type Q4_K_M` | ✅ `Q4_K_M`, ratio **5.14x** (2410 MB → 469 MB) en 6 s |
+| Servidor | `llama-server -m qwen05-ft-q4.gguf --port 8080 -ngl 99 -c 4096` | ✅ `/health` = ok |
+| Validación | `lai specialist validate abc qwen05-ft.gguf qwen05-f32.gguf --task-classes CodeEdit,General --n-runs 1` | ✅ accuracy 1.00, latencia real ~1202 ms/1203 ms, `samples=1` |
+| Medición | `lai measure qwen3-8b CodeEdit --n-runs 1` | ✅ 18 prompt / 494 completion tokens, 1173 ms, éxito 100 %, perfil actualizado |
+| **Pipeline completo** | `lai specialist pipeline qwen05-f32.gguf train.jsonl qwen05-pipe2.gguf qwen05-pipe2-q4.gguf --epochs 1 --rank 8 --max-seq-length 512 --quant-type Q4_K_M --specialist-for CodeEdit` | ✅ train → quantize (5.14x) → **auto-arranca `llama-server`** → validate `passed=true, acc=1.00, latency≈1246 ms, samples=3` → servidor detenido; registro persistido en `specialist_registry.json` |
+
+Bugs reales encontrados y corregidos al ejecutar de verdad:
+
+1. `llama-finetune` usa `-lr` (no `-lr0`). Corregido en `training.rs`.
+2. `llama-finetune` exige `-c == -b == -ub` (si no, `GGML_ASSERT` en el grafo).
+   Se añadió `--max-seq-length` y se igualan los tres; por defecto 512.
+3. `llama-quantize` usa tipo GGUF posicional (`Q4_K_M`), no `--awq/--gptq`.
+   `quantization.rs` reescrito; nuevo `--quant-type`.
+4. Registro rechazaba la etiqueta `LoRA` (solo aceptaba `QLoRA`). Añadido.
+5. `validate_specialist_real` hacía `ModelRegistry::new(vec![]).unwrap()` → panic.
+   Ahora construye el registro con el perfil del especialista y propaga error.
+6. `ModelProfile` sintético usaba id `synthetic-default`, por lo que
+   `lai measure <model>` no encontraba el perfil. Ahora usa el nombre pedido.
+
+---
+
 ## Riesgos / límites declarados
 
 - **Requiere llama.cpp instalado** (`llama-finetune`, `llama-quantize`, `llama-server`).
-  En este entorno no están instalados, por lo que el entrenamiento/validación
-  reales no se ejecutaron aquí; el código falla de forma explícita y honesta.
-- **Interfaz de `llama-finetune` versionada**: se usan los flags documentados en
-  el manpage actual; se permite override por entorno.
-- **Memoria en validación**: `memory_mb` usa un valor conservador; la medición
-  energética real requeriría RAPL y está fuera de alcance.
+  En este entorno se compiló `llama-finetune` desde fuente y se usaron los binarios
+  precompilados para quantize/server; las rutas se configuran con
+  `LAI_FINETUNE_BIN`, `LAI_QUANTIZE_BIN`, `LAI_IMATRIX_BIN`, `LAI_LLAMA_ENDPOINT`.
+- **Entrenamiento CPU limitado**: FP32 y modelos pequeños; `llama-finetune` está
+  marcado como WIP por upstream. El resultado se reporta como generado, no como
+  "mejora de calidad" (no se afirma superioridad sin evaluación pareada).
+- **Interfaz de `llama-finetune` versionada**: se usan los flags del build actual;
+  se permite override por entorno.
+- **Memoria en validación**: `memory_mb` se reporta como 0 (no medido), no como un
+  valor inventado; la medición energética real requeriría RAPL y está fuera de alcance.
 
 ---
 

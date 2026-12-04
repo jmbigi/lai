@@ -529,7 +529,9 @@ impl ModelRegistry {
             .filter(|value| *value >= 1024)
             .unwrap_or(32768);
         let max_output_tokens = 4096.min(context_window);
-        let profile = ModelProfile::new("synthetic-default", base_url, model)
+        // El id del perfil sintético es el nombre de modelo solicitado para que
+        // `lai measure <model>` y `lai calibrate <model>` encuentren el perfil.
+        let profile = ModelProfile::new(model, base_url, model)
             .with_context(context_window, max_output_tokens)
             .with_task_classes(TaskClass::all())
             .with_evidence("Perfil sintetico: no hay registro de modelos ni evidencia de medicion");

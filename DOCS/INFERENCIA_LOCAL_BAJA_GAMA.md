@@ -296,3 +296,47 @@ descompuesta.
   (ver `swebench/README.md`).
 - Cualquier cifra que se publique en `BENCHMARKS.md` debe venir de una corrida
   propia, con hardware y fecha declarados.
+
+---
+
+## 12. Entrenamiento y cuantización local con llama.cpp (verificado)
+
+El pipeline `lai specialist` delega en los binarios de llama.cpp. Para
+reproducirlo en un equipo sin GPU dedicada:
+
+```bash
+# 1) Compilar solo el entrenador CPU (no requiere CUDA)
+cd llama.cpp
+cmake -S . -B build-lai -G Ninja -DCMAKE_BUILD_TYPE=Release \
+      -DLLAMA_CURL=OFF -DGGML_CUDA=OFF -DLLAMA_BUILD_EXAMPLES=ON \
+      -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF
+cmake --build build-lai --target llama-finetune -j "$(nproc)"
+
+# 2) Apuntar lai a los binarios (quantize/server pueden ser precompilados)
+export LAI_FINETUNE_BIN="$PWD/build-lai/bin/llama-finetune"
+export LAI_QUANTIZE_BIN="/ruta/llama-quantize"
+export LAI_LLAMA_ENDPOINT="http://localhost:8080/v1"
+# Opcional: binario que el pipeline arranca solo para validar
+export LAI_LLAMA_SERVER_BIN="/ruta/llama-server"
+
+# 3) Entrenar (FP32, contexto = batch = ubatch), cuantizar y validar
+lai specialist train base-f32.gguf adapter.gguf train.jsonl \
+    --specialist-for CodeEdit --epochs 1 --rank 8 --max-seq-length 512
+lai specialist quantize adapter.gguf adapter-q4.gguf awq --quant-type Q4_K_M
+llama-server -m adapter-q4.gguf --port 8080 -ngl 99 -c 4096 &
+lai specialist validate <id> adapter.gguf base-f32.gguf --task-classes CodeEdit
+
+# Alternativa todo-en-uno: el pipeline arranca/detiene su propio llama-server
+# para validar (usa LAI_LLAMA_SERVER_BIN) y no requiere servidor manual.
+lai specialist pipeline base-f32.gguf train.jsonl adapter.gguf adapter-q4.gguf \
+    --epochs 1 --rank 8 --max-seq-length 512 --quant-type Q4_K_M \
+    --specialist-for CodeEdit
+```
+
+Notas verificadas (2026-12-04, Qwen2.5-0.5B, build 12578):
+
+- `llama-finetune` exige `-c == -b == -ub`; si no, aborta con `GGML_ASSERT`.
+- `llama-quantize` usa un **tipo GGUF posicional** (`Q4_K_M`), no `--awq/--gptq`.
+- `Q4_K_M` dio **5.14x** de compresión (2410 MB → 469 MB) en ~6 s.
+- El entrenamiento CPU es FP32 y para modelos pequeños; es experimental (WIP
+  upstream) y no implica mejora de calidad sin evaluación pareada.

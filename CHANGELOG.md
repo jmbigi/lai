@@ -8,10 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Fase 4 real: entrenamiento/cuantización/validación de especialistas (REQ-015/016/017)** — Sin resultados simulados:
-  - `training.rs`: `LoRATrainer` delega el entrenamiento CPU en `llama-finetune` (convierte JSONL→texto, args `-m -f -o -ngl 0 -c -b -ub --epochs -lr0 -wd`), parsea solo pérdidas reales impresas por el binario y falla explícito si falta binario/modelo/datos. Override con `LAI_FINETUNE_BIN`/`LAI_FINETUNE_EXTRA_ARGS`. 8 tests.
-  - `quantization.rs`: `Quantizer` AWQ/GPTQ vía `llama-quantize`, sin feature `ml`. 4 tests.
-  - `specialist.rs`: `train_specialist`, `quantize_specialist`, `validate_specialist_real` (medición real con `MeasurementEngine` contra `llama-server --lora`), `full_pipeline`; CLI `list/register/validate/quantize/train/pipeline`. 19 tests.
+- **Fase 4 real: entrenamiento/cuantización/validación de especialistas (REQ-015/016/017)** — Sin resultados simulados y **ejecutado end-to-end** con llama.cpp (build 12578) sobre Qwen2.5-0.5B:
+  - `training.rs`: `LoRATrainer` delega el entrenamiento CPU en `llama-finetune` (convierte JSONL→texto, args `-m -f -o -ngl 0 -c -b -ub --epochs -lr -wd`, con `-c=-b=-ub`), parsea solo pérdidas reales impresas por el binario y falla explícito si falta binario/modelo/datos. Override con `LAI_FINETUNE_BIN`/`LAI_FINETUNE_EXTRA_ARGS`. 8 tests.
+  - `quantization.rs`: `Quantizer` vía `llama-quantize` con tipo GGUF posicional (`Q4_K_M`...), `--quant-type`, `LAI_QUANTIZE_BIN`; medido **5.14x** de compresión. Sin feature `ml`. 7 tests.
+  - `specialist.rs`: `train_specialist`, `quantize_specialist`, `validate_specialist_real` (medición real con `MeasurementEngine` contra `llama-server`, endpoint configurable con `LAI_LLAMA_ENDPOINT`), `full_pipeline`; CLI `list/register/validate/quantize/train/pipeline`. 19 tests.
+  - Corregidos bugs detectados en ejecución real: flag `-lr` (no `-lr0`), `-c=-b=-ub`, tipo GGUF posicional, etiqueta `LoRA`, `ModelRegistry` no vacío, id de perfil sintético = nombre pedido (arregla `lai measure <model>`).
   - Se elimina la feature `ml` y las dependencias `candle-*`/`rand` que no compilaban; `training`/`quantization` quedan como módulos incondicionales.
   - ADR-0006 enmendado (decisión: delegar en llama.cpp, con fuentes). (Regla 10: `DOCS/CAMBIOS_2026-12-04_FASE4_ENTRENAMIENTO_REAL.md`)
 

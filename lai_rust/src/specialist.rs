@@ -59,7 +59,7 @@ impl SpecialistRegistry {
         if profile.specialist_for.is_empty() {
             return Err("specialist_for no puede estar vacío".to_string());
         }
-        if !["AWQ", "GPTQ", "QLoRA", "none"].contains(&profile.quantization.as_str()) {
+        if !["AWQ", "GPTQ", "QLoRA", "LoRA", "none"].contains(&profile.quantization.as_str()) {
             return Err(format!("Cuantización inválida: {}", profile.quantization));
         }
         self.profiles.insert(profile.id.clone(), profile);
@@ -164,6 +164,7 @@ impl SpecialistRegistry {
 
         let quant_config = QuantizationConfig {
             method: config.method,
+            quant_type: config.quant_type.clone(),
             bits: config.bits,
             group_size: config.group_size,
             model_path: PathBuf::from(&config.model_path),
@@ -209,31 +210,25 @@ impl SpecialistRegistry {
 
         let mut total_accuracy = 0.0;
         let mut total_latency = 0u64;
-        let mut total_memory = 0u32;
         let mut all_passed = true;
         let mut details = String::new();
 
-        // Crear registro temporal con el especialista como modelo
+        // Endpoint del servidor llama.cpp que sirve el modelo con el adaptador.
+        // Configurable con LAI_LLAMA_ENDPOINT; por defecto localhost:8080/v1.
+        let endpoint = std::env::var("LAI_LLAMA_ENDPOINT")
+            .unwrap_or_else(|_| "http://localhost:8080/v1".to_string());
+        let model_name = Path::new(&profile.base_model)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("specialist")
+            .to_string();
+
+        // Crear registro temporal con el especialista como modelo medible.
         let specialist_model_id = format!("specialist-{}", profile.id);
-        let mut registry = ModelRegistry::new(vec![]).unwrap();
-
-        // El perfil base debe tener endpoint configurado para llama.cpp
-        let base_profile = registry
-            .profiles
-            .iter()
-            .find(|p| p.id == profile.base_model);
-        let endpoint = base_profile
-            .map(|p| p.endpoint.clone())
-            .unwrap_or_else(|| "http://localhost:8080/v1".to_string());
-        let model_name = base_profile
-            .map(|p| p.model.clone())
-            .unwrap_or_else(|| "specialist".to_string());
-
-        // Añadir perfil de especialista al registry
         let mut specialist_profile =
             crate::routing::ModelProfile::new(&specialist_model_id, &endpoint, &model_name);
-        specialist_profile.measured = true; // Marcar como medido para que se use en routing
-        registry.profiles.push(specialist_profile);
+        specialist_profile.measured = true;
+        let registry = ModelRegistry::new(vec![specialist_profile]).map_err(|e| e.to_string())?;
 
         let measurements_dir = PathBuf::from("measurements");
         let engine = MeasurementEngine::new(registry, &measurements_dir)
@@ -259,7 +254,7 @@ impl SpecialistRegistry {
                     ));
                     total_accuracy += measurement.success_rate;
                     total_latency += measurement.latency_ms_avg;
-                    total_memory += 2048; // Placeholder - real memory measurement would need RAPL
+                    // Memoria no medida en este nivel: se deja 0 (no se inventa).
                     all_passed = all_passed && measurement.success_rate > 0.5;
                 }
                 Err(e) => {
@@ -272,7 +267,7 @@ impl SpecialistRegistry {
         let num_classes = task_classes.len().max(1);
         let accuracy = total_accuracy / num_classes as f32;
         let latency_avg = total_latency / num_classes as u64;
-        let memory_avg = total_memory / num_classes as u32;
+        let memory_avg = 0u32;
 
         let passed = all_passed && accuracy > 0.5;
 
@@ -311,14 +306,21 @@ impl SpecialistRegistry {
             None
         };
 
-        // 3. Validate (opcional)
+        // 3. Validate (opcional). Si no hay un servidor ya escuchando en
+        //    LAI_LLAMA_ENDPOINT, se arranca uno local con el modelo cuantizado
+        //    (o el adaptador) y se detiene al terminar.
         let val_report = if validate && !profile.specialist_for.is_empty() {
+            let serve_model = quant_result
+                .as_ref()
+                .map(|q| q.quantized_model_path.clone())
+                .unwrap_or_else(|| PathBuf::from(&profile.adapter_path));
+            let _server = LocalLlamaServer::ensure(&serve_model).await?;
             let report = self
                 .validate_specialist_real(
                     Path::new(&profile.adapter_path),
                     &profile.base_model,
                     &profile.specialist_for,
-                    5,
+                    3,
                 )
                 .await?;
             profile.validation_report = Some(report.clone());
@@ -331,6 +333,103 @@ impl SpecialistRegistry {
 
         Ok((profile, quant_result, val_report))
     }
+}
+
+/// Servidor llama.cpp efímero para validación dentro del pipeline.
+///
+/// Si `LAI_LLAMA_ENDPOINT` ya responde `/health`, no arranca nada. Si no,
+/// arranca `llama-server` (binario en `LAI_LLAMA_SERVER_BIN` o `llama-server`
+/// del PATH) en un puerto libre de loopback, espera a que esté listo y lo
+/// detiene al soltarse. Falla de forma explícita si no puede arrancarlo.
+struct LocalLlamaServer {
+    child: Option<std::process::Child>,
+}
+
+impl LocalLlamaServer {
+    async fn ensure(model: &Path) -> Result<Self, String> {
+        // ¿Ya hay un endpoint configurado y vivo?
+        if let Ok(endpoint) = std::env::var("LAI_LLAMA_ENDPOINT") {
+            if health_ok(&endpoint).await {
+                return Ok(Self { child: None });
+            }
+        }
+
+        if !model.exists() {
+            return Err(format!(
+                "No se puede validar: modelo para servir no encontrado: {}",
+                model.display()
+            ));
+        }
+
+        let bin =
+            std::env::var("LAI_LLAMA_SERVER_BIN").unwrap_or_else(|_| "llama-server".to_string());
+        let port = free_loopback_port()?;
+        let endpoint = format!("http://127.0.0.1:{}/v1", port);
+
+        let child = std::process::Command::new(&bin)
+            .arg("-m")
+            .arg(model)
+            .arg("--host")
+            .arg("127.0.0.1")
+            .arg("--port")
+            .arg(port.to_string())
+            .arg("-c")
+            .arg("4096")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| {
+                format!(
+                    "No se pudo arrancar '{}' para validar: {}. Define LAI_LLAMA_SERVER_BIN o LAI_LLAMA_ENDPOINT.",
+                    bin, e
+                )
+            })?;
+
+        let guard = Self { child: Some(child) };
+
+        // Esperar readiness (hasta ~120 s).
+        for _ in 0..240 {
+            if health_ok(&endpoint).await {
+                std::env::set_var("LAI_LLAMA_ENDPOINT", &endpoint);
+                return Ok(guard);
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        }
+
+        Err(format!(
+            "llama-server no respondió en {} tras 120 s",
+            endpoint
+        ))
+    }
+}
+
+impl Drop for LocalLlamaServer {
+    fn drop(&mut self) {
+        if let Some(child) = &mut self.child {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+async fn health_ok(endpoint: &str) -> bool {
+    let url = format!("{}/health", endpoint.trim_end_matches('/'));
+    match reqwest::Client::new()
+        .get(&url)
+        .timeout(std::time::Duration::from_secs(2))
+        .send()
+        .await
+    {
+        Ok(resp) => resp.status().is_success(),
+        Err(_) => false,
+    }
+}
+
+fn free_loopback_port() -> Result<u16, String> {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0")
+        .map_err(|e| format!("No se pudo reservar un puerto local: {}", e))?;
+    let port = listener.local_addr().map_err(|e| e.to_string())?.port();
+    Ok(port)
 }
 
 impl Default for SpecialistRegistry {
@@ -441,6 +540,8 @@ impl Default for SpecialistLoRAConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SpecialistQuantizeConfig {
     pub method: QuantMethod,
+    /// Tipo GGUF real (`Q4_K_M`, `Q8_0`, `F16`...). Si está vacío se deriva de `bits`.
+    pub quant_type: String,
     pub bits: u8,
     pub group_size: usize,
     pub model_path: String,
@@ -454,6 +555,7 @@ impl Default for SpecialistQuantizeConfig {
     fn default() -> Self {
         Self {
             method: QuantMethod::AWQ,
+            quant_type: String::new(),
             bits: 4,
             group_size: 128,
             model_path: String::new(),
@@ -500,16 +602,18 @@ pub enum SpecialistCommands {
         #[arg(help = "Número de ejecuciones", long, default_value = "5")]
         n_runs: u32,
     },
-    /// Cuantizar un modelo (AWQ/GPTQ)
+    /// Cuantizar un modelo a GGUF con llama-quantize
     Quantize {
         #[arg(help = "Ruta al modelo")]
         model_path: String,
         #[arg(help = "Ruta de salida")]
         output_path: String,
-        #[arg(help = "Método: awq o gptq")]
+        #[arg(help = "Etiqueta de método: awq o gptq (compatibilidad)")]
         method: String,
         #[arg(help = "Bits (4/8)", long, default_value = "4")]
         bits: u8,
+        #[arg(help = "Tipo GGUF real: Q4_K_M, Q5_K_M, Q8_0, F16...", long)]
+        quant_type: Option<String>,
         #[arg(help = "Group size", long, default_value = "128")]
         group_size: usize,
         #[arg(help = "Ruta a datos de calibración", long)]
@@ -535,6 +639,12 @@ pub enum SpecialistCommands {
         epochs: usize,
         #[arg(help = "Batch size", long, default_value = "1")]
         batch_size: usize,
+        #[arg(
+            help = "Contexto de entrenamiento (c=b=ub)",
+            long,
+            default_value = "512"
+        )]
+        max_seq_length: usize,
         #[arg(help = "Learning rate", long, default_value = "2e-4")]
         learning_rate: f32,
         #[arg(
@@ -560,12 +670,22 @@ pub enum SpecialistCommands {
         qlora: bool,
         #[arg(help = "Rank LoRA", long, default_value = "16")]
         rank: usize,
+        #[arg(help = "Epochs de entrenamiento", long, default_value = "1")]
+        epochs: usize,
         #[arg(
-            help = "Método de cuantización: awq o gptq",
+            help = "Contexto de entrenamiento (c=b=ub)",
+            long,
+            default_value = "512"
+        )]
+        max_seq_length: usize,
+        #[arg(
+            help = "Etiqueta de método: awq o gptq (compatibilidad)",
             long,
             default_value = "awq"
         )]
         quant_method: String,
+        #[arg(help = "Tipo GGUF real: Q4_K_M, Q8_0, F16...", long)]
+        quant_type: Option<String>,
         #[arg(help = "Bits cuantización", long, default_value = "4")]
         quant_bits: u8,
         #[arg(help = "Clases de tarea", long, value_delimiter = ',')]
@@ -688,6 +808,7 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
             output_path,
             method,
             bits,
+            quant_type,
             group_size,
             calib_path,
             calib_samples,
@@ -703,6 +824,7 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
 
             let config = SpecialistQuantizeConfig {
                 method: quant_method,
+                quant_type: quant_type.unwrap_or_default(),
                 bits,
                 group_size,
                 model_path,
@@ -716,6 +838,7 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
                 Ok(result) => {
                     println!("Cuantización completada:");
                     println!("  Modelo: {}", result.quantized_model_path.display());
+                    println!("  Tipo GGUF: {}", result.quant_type);
                     println!("  Ratio compresión: {:.2}x", result.compression_ratio);
                     println!("  Tamaño original: {}MB", result.original_size_mb);
                     println!("  Tamaño cuantizado: {}MB", result.quantized_size_mb);
@@ -733,6 +856,7 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
             alpha,
             epochs,
             batch_size,
+            max_seq_length,
             learning_rate,
             specialist_for,
             validation_data,
@@ -764,7 +888,7 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
                     batch_size,
                     qlora,
                     gradient_accumulation_steps: 16,
-                    max_seq_length: 2048,
+                    max_seq_length,
                     warmup_steps: 100,
                     weight_decay: 0.01,
                     seed: 42,
@@ -793,7 +917,10 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
             quant_output,
             qlora,
             rank,
+            epochs,
+            max_seq_length,
             quant_method,
+            quant_type,
             quant_bits,
             specialist_for,
         } => {
@@ -820,11 +947,11 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
                         "down_proj".to_string(),
                     ],
                     learning_rate: 2e-4,
-                    epochs: 3,
+                    epochs,
                     batch_size: 1,
                     qlora,
                     gradient_accumulation_steps: 16,
-                    max_seq_length: 2048,
+                    max_seq_length,
                     warmup_steps: 100,
                     weight_decay: 0.01,
                     seed: 42,
@@ -846,6 +973,7 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
 
             let quant_config = SpecialistQuantizeConfig {
                 method: quant_method,
+                quant_type: quant_type.unwrap_or_default(),
                 bits: quant_bits,
                 group_size: 128,
                 model_path: adapter_output.clone(),
@@ -1030,7 +1158,7 @@ mod tests {
 
     #[test]
     fn valid_quantizations() {
-        for q in ["AWQ", "GPTQ", "QLoRA", "none"] {
+        for q in ["AWQ", "GPTQ", "QLoRA", "LoRA", "none"] {
             let mut registry = SpecialistRegistry::new();
             let profile = SpecialistProfile {
                 id: "t".to_string(),

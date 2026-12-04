@@ -229,3 +229,26 @@
     no memoria del modelo).
   estado: implementada
   fecha: 2026-12-04
+
+- id: L-2026-014
+  proyecto: lai
+  fase: fase4-ejecucion-real
+  categoria: calidad
+  problema: >-
+    Tras instalar llama.cpp y ejecutar de verdad el pipeline se descubrieron
+    varios errores que solo aparecían en ejecución: llama-finetune usa `-lr`
+    (no `-lr0`) y exige n_ctx == n_batch == n_ubatch (si no, GGML_ASSERT en el
+    grafo); llama-quantize usa un tipo GGUF posicional (Q4_K_M), no `--awq`/
+    `--gptq`; el registro de especialistas rechazaba la etiqueta `LoRA`;
+    validate_specialist_real hacía `ModelRegistry::new(vec![]).unwrap()` (panic);
+    y el perfil sintético usaba id fijo `synthetic-default`, por lo que
+    `lai measure <model>` no lo encontraba.
+  recomendacion: >-
+    Ejecutar el pipeline con binarios reales antes de declararlo completo; no
+    confiar en la firma "razonable" de una herramienta externa sin comprobar su
+    --help. Igualar c/b/ub en finetune, usar tipo GGUF posicional en quantize,
+    aceptar etiquetas LoRA/QLoRA, construir registros no vacíos sin unwrap y usar
+    el nombre de modelo pedido como id del perfil sintético. Documentar los
+    flags con la versión exacta del binario.
+  estado: implementada
+  fecha: 2026-12-04
