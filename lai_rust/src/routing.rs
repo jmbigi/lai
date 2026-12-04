@@ -9,7 +9,9 @@ use std::fmt;
 use std::path::Path;
 
 /// Clase de tarea que un perfil puede ejecutar.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, Ord, PartialOrd, Default)]
+#[derive(
+    Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, Ord, PartialOrd, Default,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum TaskClass {
     #[default]
@@ -271,11 +273,16 @@ impl ModelProfile {
 
     /// Devuelve un `CostEstimate` basado en métricas reales si están disponibles,
     /// si no usa los coeficientes declarados (puede ser `None`).
-    pub fn estimate_cost_measured(&self, prompt_tokens: u32, completion_tokens: u32) -> CostEstimate {
+    pub fn estimate_cost_measured(
+        &self,
+        prompt_tokens: u32,
+        completion_tokens: u32,
+    ) -> CostEstimate {
         // Si hay métricas medidas, usarlas para estimar energía
         let energy_wh = if let (Some(measured_energy), Some(measured_total)) = (
             self.measured_energy_wh,
-            self.measured_prompt_tokens_avg.zip(self.measured_completion_tokens_avg)
+            self.measured_prompt_tokens_avg
+                .zip(self.measured_completion_tokens_avg)
                 .map(|(p, c)| p + c),
         ) {
             let ratio = (prompt_tokens + completion_tokens) as f64 / measured_total as f64;

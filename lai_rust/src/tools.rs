@@ -2896,9 +2896,12 @@ async def go():\n\
         } else {
             "sleep 5"
         };
-        let err = func(args(json!({"command": command, "timeout": 1, "sandbox": false})), ctx)
-            .await
-            .unwrap_err();
+        let err = func(
+            args(json!({"command": command, "timeout": 1, "sandbox": false})),
+            ctx,
+        )
+        .await
+        .unwrap_err();
 
         assert!(err.to_string().contains("timed out"), "{err}");
         assert!(
@@ -3089,7 +3092,11 @@ async def go():\n\
 
     #[test]
     fn run_shell_tool_without_sandbox_runs_plain() {
-        let out = run_shell_tool_with(&args(json!({"command": "echo plain-ok", "sandbox": false})), false).unwrap();
+        let out = run_shell_tool_with(
+            &args(json!({"command": "echo plain-ok", "sandbox": false})),
+            false,
+        )
+        .unwrap();
         assert!(out.contains("plain-ok"), "{out}");
     }
 

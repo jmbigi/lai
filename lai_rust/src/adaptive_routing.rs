@@ -6,7 +6,7 @@ use crate::routing::{
 };
 use crate::tools::ModelCost;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, VecDeque, HashMap};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fs;
 use std::path::Path;
 use uuid::Uuid;
@@ -353,7 +353,9 @@ impl AdaptiveModelRegistry {
         let _decision_id = self.router.record_decision(request, &decision);
 
         // Aplicar peso adaptativo (UCB score)
-        let weight = self.router.get_weight(&request.task_class, &decision.selected.model);
+        let weight = self
+            .router
+            .get_weight(&request.task_class, &decision.selected.model);
         if weight != 1.0 {
             eprintln!(
                 "Routing adaptativo: modelo {} para {:?} peso = {:.2}",

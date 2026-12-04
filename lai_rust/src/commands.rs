@@ -4644,32 +4644,33 @@ pub async fn cmd_plan(
             }
         }
         PlanCommands::Decompose {
-                id,
-                model,
-                max_depth,
-                max_children,
-                max_nodes,
-                token_budget,
-                time_budget,
-            } => {
-                let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-                let tree_path = cwd.join("PLAN_TREE.json");
-                let mut hierarchy = match Hierarchy::load(&tree_path) {
-                    Ok(h) if h.plan_id == id => h,
-                    Ok(_) => {
-                        eprintln!(
-                            "PLAN_TREE.json pertenece a otro plan; regenera con `plan generate`"
-                        );
-                        return;
-                    }
-                    Err(e) => {
-                        eprintln!("No se pudo cargar PLAN_TREE.json: {e}. Genera uno con `lai plan generate`.");
-                        return;
-                    }
-                };
+            id,
+            model,
+            max_depth,
+            max_children,
+            max_nodes,
+            token_budget,
+            time_budget,
+        } => {
+            let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+            let tree_path = cwd.join("PLAN_TREE.json");
+            let mut hierarchy = match Hierarchy::load(&tree_path) {
+                Ok(h) if h.plan_id == id => h,
+                Ok(_) => {
+                    eprintln!("PLAN_TREE.json pertenece a otro plan; regenera con `plan generate`");
+                    return;
+                }
+                Err(e) => {
+                    eprintln!("No se pudo cargar PLAN_TREE.json: {e}. Genera uno con `lai plan generate`.");
+                    return;
+                }
+            };
 
-            let registry = crate::routing::ModelRegistry::from_env_or_single(base_url, model.as_deref().unwrap_or("qwen3-8b"))
-                .unwrap_or_else(|_| crate::routing::ModelRegistry::new(vec![]).unwrap());
+            let registry = crate::routing::ModelRegistry::from_env_or_single(
+                base_url,
+                model.as_deref().unwrap_or("qwen3-8b"),
+            )
+            .unwrap_or_else(|_| crate::routing::ModelRegistry::new(vec![]).unwrap());
             let routing_policy = crate::routing::RoutingPolicy {
                 allow_remote,
                 ..crate::routing::RoutingPolicy::default()
@@ -5467,16 +5468,18 @@ pub async fn cmd_measure(
 
     let config = config.unwrap_or_default();
 
-    let engine = MeasurementEngine::new(
-        registry,
-        results_path,
-    ).expect("Failed to create MeasurementEngine").with_config(config);
+    let engine = MeasurementEngine::new(registry, results_path)
+        .expect("Failed to create MeasurementEngine")
+        .with_config(config);
 
     match engine.measure(&model, task_class, n_runs).await {
         Ok(result) => {
             println!("Medición completada para {} {:?}:", model, task_class);
             println!("  Prompt tokens (promedio): {}", result.prompt_tokens_avg);
-            println!("  Completion tokens (promedio): {}", result.completion_tokens_avg);
+            println!(
+                "  Completion tokens (promedio): {}",
+                result.completion_tokens_avg
+            );
             println!("  Latencia (promedio): {} ms", result.latency_ms_avg);
             println!("  Tasa de éxito: {:.1}%", result.success_rate * 100.0);
             if let Some(energy) = result.energy_wh_estimate {
@@ -5512,15 +5515,17 @@ pub async fn cmd_calibrate(
 
     let config = config.unwrap_or_default();
 
-    let engine = MeasurementEngine::new(
-        registry,
-        PathBuf::from("."),
-    ).expect("Failed to create MeasurementEngine").with_calibration_config(config);
+    let engine = MeasurementEngine::new(registry, PathBuf::from("."))
+        .expect("Failed to create MeasurementEngine")
+        .with_calibration_config(config);
 
     match engine.calibrate_split_utilization(&model, task_class).await {
         Ok(result) => {
             println!("Calibración completada para {} {:?}:", model, task_class);
-            println!("  Split utilization óptima: {:.2}", result.split_utilization);
+            println!(
+                "  Split utilization óptima: {:.2}",
+                result.split_utilization
+            );
             println!("  Throughput: {:.1} tok/s", result.throughput_tok_s);
             if let Some(params) = result.max_parameters_b {
                 println!("  Max parámetros (B): {}", params);
@@ -5528,7 +5533,14 @@ pub async fn cmd_calibrate(
             if let Some(energy) = result.energy_wh_per_1k_tokens {
                 println!("  Energía: {:.4} Wh/1k tokens", energy);
             }
-            println!("  Medido: {}", if result.measured { "Sí" } else { "No (estimado)" });
+            println!(
+                "  Medido: {}",
+                if result.measured {
+                    "Sí"
+                } else {
+                    "No (estimado)"
+                }
+            );
         }
         Err(e) => eprintln!("Calibración fallida: {}", e),
     }
@@ -5545,10 +5557,8 @@ pub async fn cmd_modelos_locales() {
     let registry = ModelRegistry::from_env_or_single("http://localhost:8080/v1", "qwen3-8b")
         .unwrap_or_else(|_| ModelRegistry::new(vec![]).unwrap());
 
-    let engine = MeasurementEngine::new(
-        registry,
-        results_path,
-    ).expect("Failed to create MeasurementEngine");
+    let engine =
+        MeasurementEngine::new(registry, results_path).expect("Failed to create MeasurementEngine");
 
     match engine.generate_modelos_locales_md() {
         Ok(_) => println!("DOCS/MODELOS_LOCALES.md generado correctamente."),
@@ -5557,11 +5567,7 @@ pub async fn cmd_modelos_locales() {
 }
 
 /// Ejecuta ciclo de adaptación de routing (REQ-014).
-pub async fn cmd_routing_adapt(
-    n_iterations: u32,
-    model: Option<String>,
-    task_class: String,
-) {
+pub async fn cmd_routing_adapt(n_iterations: u32, model: Option<String>, task_class: String) {
     use crate::routing::{ModelRegistry, RoutingPolicy, TaskClass};
 
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
@@ -5582,7 +5588,10 @@ pub async fn cmd_routing_adapt(
 
     let task_class = parse_task_class(&task_class);
 
-    println!("Ejecutando {} iteraciones de adaptación de routing para {:?}...", n_iterations, task_class);
+    println!(
+        "Ejecutando {} iteraciones de adaptación de routing para {:?}...",
+        n_iterations, task_class
+    );
 
     for i in 1..=n_iterations {
         let request = crate::routing::RouteRequest {
@@ -5596,7 +5605,10 @@ pub async fn cmd_routing_adapt(
 
         match adaptive_registry.route(&request, &policy) {
             Ok(decision) => {
-                println!("Iteración {}: modelo seleccionado = {} (peso: {:.2})", i, decision.selected.model, 1.0);
+                println!(
+                    "Iteración {}: modelo seleccionado = {} (peso: {:.2})",
+                    i, decision.selected.model, 1.0
+                );
 
                 // Simular outcome (en producción esto vendría de la ejecución real)
                 let success = true; // En producción esto vendría de la verificación real
@@ -5670,7 +5682,11 @@ pub async fn cmd_routing_save_history(path: Option<String>) {
     use crate::routing::RoutingPolicy;
 
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let path = path.unwrap_or_else(|| cwd.join("routing_history.json").to_string_lossy().to_string());
+    let path = path.unwrap_or_else(|| {
+        cwd.join("routing_history.json")
+            .to_string_lossy()
+            .to_string()
+    });
 
     let router = AdaptiveRouter::new(
         crate::adaptive_routing::AdaptiveConfig::default(),
@@ -5689,7 +5705,11 @@ pub async fn cmd_routing_load_history(path: Option<String>) {
     use crate::routing::RoutingPolicy;
 
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let path = path.unwrap_or_else(|| cwd.join("routing_history.json").to_string_lossy().to_string());
+    let path = path.unwrap_or_else(|| {
+        cwd.join("routing_history.json")
+            .to_string_lossy()
+            .to_string()
+    });
 
     let mut router = AdaptiveRouter::new(
         crate::adaptive_routing::AdaptiveConfig::default(),

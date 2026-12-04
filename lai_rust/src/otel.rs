@@ -28,8 +28,7 @@ pub fn init_otel() -> anyhow::Result<OtelGuard> {
 
     // Build tracer provider without external exporter (avoids version conflicts)
     // opentelemetry_sdk v0.26 API - simpler build
-    let tracer_provider = SdkTracerProvider::builder()
-        .build();
+    let tracer_provider = SdkTracerProvider::builder().build();
 
     let tracer = OtelTracerProvider::tracer(&tracer_provider, "lai");
 

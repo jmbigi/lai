@@ -2,7 +2,7 @@
 //! REQ-016
 
 #[cfg(feature = "ml")]
-use anyhow::{Result, Context};
+use anyhow::{Context, Result};
 #[cfg(feature = "ml")]
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "ml")]
@@ -76,7 +76,10 @@ impl Quantizer {
 
         // Verificar modelo de entrada
         if !self.config.model_path.exists() {
-            return Err(format!("Modelo no encontrado: {}", self.config.model_path.display()));
+            return Err(format!(
+                "Modelo no encontrado: {}",
+                self.config.model_path.display()
+            ));
         }
 
         let original_size = std::fs::metadata(&self.config.model_path)
@@ -130,7 +133,9 @@ impl Quantizer {
             cmd.arg("--calib-data").arg(calib);
         }
 
-        let output = cmd.output().map_err(|e| format!("Error ejecutando llama-quantize: {}", e))?;
+        let output = cmd
+            .output()
+            .map_err(|e| format!("Error ejecutando llama-quantize: {}", e))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -155,7 +160,9 @@ impl Quantizer {
             cmd.arg("--calib-data").arg(calib);
         }
 
-        let output = cmd.output().map_err(|e| format!("Error ejecutando llama-quantize: {}", e))?;
+        let output = cmd
+            .output()
+            .map_err(|e| format!("Error ejecutando llama-quantize: {}", e))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -181,7 +188,9 @@ impl Quantizer {
             .arg(model_path)
             .arg(output_path);
 
-        let output = cmd.output().map_err(|e| format!("Error generando calibración: {}", e))?;
+        let output = cmd
+            .output()
+            .map_err(|e| format!("Error generando calibración: {}", e))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);

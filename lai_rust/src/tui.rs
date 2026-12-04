@@ -4,7 +4,6 @@
 //! 100% local, zero cloud dependencies, privacy by design.
 
 use anyhow::Result;
-use std::io::IsTerminal;
 use crossterm::{
     event::{self, Event, KeyCode, KeyEvent, KeyModifiers},
     execute,
@@ -19,6 +18,7 @@ use ratatui::{
     Terminal,
 };
 use std::collections::HashMap;
+use std::io::IsTerminal;
 use std::io::{self, Stdout};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

@@ -3,7 +3,9 @@
 //! REQ-008: raiz -> fases topologicas -> pasos. Los nodos que exceden la
 //! capacidad del ejecutor se marcan; no se inventan hijos semanticos.
 
-use crate::decomposition::{Decomposer, DecompositionPolicy, DecompositionRequest, DeterministicValidator};
+use crate::decomposition::{
+    Decomposer, DecompositionPolicy, DecompositionRequest, DeterministicValidator,
+};
 use crate::llm::LlmClient;
 use crate::planner::{validate_plan_dag, Plan, PlanStep, VerificationScope};
 use crate::routing::{

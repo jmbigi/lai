@@ -4,11 +4,11 @@
 #[cfg(feature = "ml")]
 use crate::tools::ModelCost;
 #[cfg(feature = "ml")]
-use anyhow::{Result, Context};
+use anyhow::{Context, Result};
 #[cfg(feature = "ml")]
-use candle_core::{Device, Tensor, DType, Module, VarMap, VarBuilder};
+use candle_core::{DType, Device, Module, Tensor, VarBuilder, VarMap};
 #[cfg(feature = "ml")]
-use candle_nn::{Optimizer, AdamW, ParamsAdamW, VarMap as NnVarMap};
+use candle_nn::{AdamW, Optimizer, ParamsAdamW, VarMap as NnVarMap};
 #[cfg(feature = "ml")]
 use candle_transformers::models::{llama, qwen2};
 #[cfg(feature = "ml")]
@@ -174,12 +174,9 @@ impl LoRATrainer {
         let mut training_loss = Vec::new();
 
         for epoch in 0..self.config.lora_config.epochs {
-            let epoch_loss = self.train_epoch(
-                &model,
-                &mut optimizer,
-                &train_data,
-                epoch,
-            ).await?;
+            let epoch_loss = self
+                .train_epoch(&model, &mut optimizer, &train_data, epoch)
+                .await?;
             training_loss.push(epoch_loss);
 
             // Validación opcional
@@ -239,7 +236,10 @@ impl LoRATrainer {
         // Cargar modelo base (Llama/Qwen) desde safetensors o GGUF
         // Por simplicidad, retornamos un modelo mock en esta implementación inicial
         // Implementación real usaría candle-transformers para cargar Llama/Qwen
-        Err("Implementación completa pendiente: cargar modelo base con candle-transformers".to_string())
+        Err(
+            "Implementación completa pendiente: cargar modelo base con candle-transformers"
+                .to_string(),
+        )
     }
 
     fn inject_lora_adapters(&self, _model: &dyn Module) -> Result<(), String> {
@@ -252,7 +252,9 @@ impl LoRATrainer {
         let content = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
         let mut samples = Vec::new();
         for line in content.lines() {
-            if line.trim().is_empty() { continue; }
+            if line.trim().is_empty() {
+                continue;
+            }
             let sample: TrainingSample = serde_json::from_str(line).map_err(|e| e.to_string())?;
             samples.push(sample);
         }

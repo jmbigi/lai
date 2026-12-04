@@ -327,7 +327,8 @@ impl SubAgentExecutor {
                                 false,
                                 Some(format!("Args inválidos: {}", e)),
                             );
-                            let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
+                            let last_checkpoint =
+                                checkpoints.last().unwrap_or(&initial_checkpoint).clone();
                             self.change_engine
                                 .rollback(&last_checkpoint)
                                 .map_err(|e| format!("Rollback falló: {}", e))?;
@@ -364,9 +365,11 @@ impl SubAgentExecutor {
 
                 // Extraer rutas modificadas ANTES de mover tool_args
                 let modified_paths: Vec<PathBuf> = match tool_name.as_str() {
-                    "write_file" | "edit" | "replace_lines" | "apply_patch" => {
-                        tool_args.get("path").and_then(|v| v.as_str()).map(|p| vec![PathBuf::from(p)]).unwrap_or_default()
-                    }
+                    "write_file" | "edit" | "replace_lines" | "apply_patch" => tool_args
+                        .get("path")
+                        .and_then(|v| v.as_str())
+                        .map(|p| vec![PathBuf::from(p)])
+                        .unwrap_or_default(),
                     _ => Vec::new(),
                 };
 
@@ -453,7 +456,8 @@ impl SubAgentExecutor {
                             tool_name,
                             verification_result.err()
                         );
-                        let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
+                        let last_checkpoint =
+                            checkpoints.last().unwrap_or(&initial_checkpoint).clone();
                         self.change_engine
                             .rollback(&last_checkpoint)
                             .map_err(|e| format!("Rollback falló: {}", e))?;
@@ -492,7 +496,7 @@ impl SubAgentExecutor {
                     let step_prompt_tokens = step_cost.input_tokens as u32;
                     let step_completion_tokens = step_cost.output_tokens as u32;
                     let step_latency_ms = tool_duration;
-                    
+
                     // Crear un MeasurementRun para este paso
                     let run = crate::measurement::MeasurementRun {
                         run_id: format!("{}-step-{}", task_id, tool_call_count),
@@ -503,7 +507,7 @@ impl SubAgentExecutor {
                         success: true,
                         error: None,
                     };
-                    
+
                     // Persistir individualmente (opcional, para debug)
                     let _ = engine.persist_result(&crate::measurement::MeasurementResult {
                         model_id: routing.selected.id.clone(),
@@ -532,34 +536,49 @@ impl SubAgentExecutor {
                 if !successful_calls.is_empty() {
                     let total_latency: u64 = successful_calls.iter().map(|tc| tc.duration_ms).sum();
                     let avg_latency = total_latency / successful_calls.len() as u64;
-                    let total_prompt: u32 = successful_calls.iter().map(|tc| {
-                        tc.arguments.get("prompt_tokens").and_then(|v| v.as_u64()).unwrap_or(0) as u32
-                    }).sum();
-                    let total_completion: u32 = successful_calls.iter().map(|tc| {
-                        tc.arguments.get("completion_tokens").and_then(|v| v.as_u64()).unwrap_or(0) as u32
-                    }).sum();
+                    let total_prompt: u32 = successful_calls
+                        .iter()
+                        .map(|tc| {
+                            tc.arguments
+                                .get("prompt_tokens")
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(0) as u32
+                        })
+                        .sum();
+                    let total_completion: u32 = successful_calls
+                        .iter()
+                        .map(|tc| {
+                            tc.arguments
+                                .get("completion_tokens")
+                                .and_then(|v| v.as_u64())
+                                .unwrap_or(0) as u32
+                        })
+                        .sum();
                     let avg_prompt = total_prompt / successful_calls.len() as u32;
                     let avg_completion = total_completion / successful_calls.len() as u32;
                     let success_rate = successful_calls.len() as f32 / tool_calls.len() as f32;
-                    
+
                     let result = crate::measurement::MeasurementResult {
                         model_id: routing.selected.id.clone(),
                         task_class: node.task_class.clone(),
-                        runs: tool_calls.iter().filter_map(|tc| {
-                            if tc.success {
-                                Some(crate::measurement::MeasurementRun {
-                                    run_id: format!("{}-{}", task_id, tc.tool),
-                                    timestamp: chrono::Utc::now().to_rfc3339(),
-                                    prompt_tokens: avg_prompt,
-                                    completion_tokens: avg_completion,
-                                    latency_ms: tc.duration_ms,
-                                    success: true,
-                                    error: None,
-                                })
-                            } else {
-                                None
-                            }
-                        }).collect(),
+                        runs: tool_calls
+                            .iter()
+                            .filter_map(|tc| {
+                                if tc.success {
+                                    Some(crate::measurement::MeasurementRun {
+                                        run_id: format!("{}-{}", task_id, tc.tool),
+                                        timestamp: chrono::Utc::now().to_rfc3339(),
+                                        prompt_tokens: avg_prompt,
+                                        completion_tokens: avg_completion,
+                                        latency_ms: tc.duration_ms,
+                                        success: true,
+                                        error: None,
+                                    })
+                                } else {
+                                    None
+                                }
+                            })
+                            .collect(),
                         latency_ms_avg: avg_latency,
                         latency_ms_p50: avg_latency,
                         latency_ms_p95: avg_latency,
@@ -570,7 +589,7 @@ impl SubAgentExecutor {
                         timestamp: chrono::Utc::now().to_rfc3339(),
                         energy_wh_estimate: None,
                     };
-                    
+
                     let _ = engine.update_profile_with_measurement(&result);
                     let _ = engine.save_registry("lai_models.json");
                 }
@@ -659,7 +678,9 @@ pub async fn execute_tree(
 ) -> Result<crate::change_engine::ExecutionResult, String> {
     // 1. Descomponer todos los nodos Required/DepthLimit
     let policy = crate::decomposition::DecompositionPolicy::default();
-    hierarchy.decompose_all(registry, routing_policy, policy).await?;
+    hierarchy
+        .decompose_all(registry, routing_policy, policy)
+        .await?;
 
     // 2. Recopilar nodos hoja en orden topológico
     let leaf_nodes = collect_leaf_nodes(&hierarchy.root);

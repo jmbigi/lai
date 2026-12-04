@@ -368,7 +368,8 @@ impl ChangeEngine {
             .ok_or_else(|| anyhow::anyhow!("Checkpoint not found: {}", checkpoint_id))?;
 
         // Get the set of files that existed at the checkpoint
-        let checkpoint_files: std::collections::HashSet<PathBuf> = checkpoint.file_snapshots.keys().cloned().collect();
+        let checkpoint_files: std::collections::HashSet<PathBuf> =
+            checkpoint.file_snapshots.keys().cloned().collect();
 
         // Get current files in workspace
         let mut current_files = Vec::new();
@@ -376,7 +377,11 @@ impl ChangeEngine {
             .into_iter()
             .filter_map(|e| e.ok())
         {
-            let path = entry.path().strip_prefix(&self.workspace_root).unwrap().to_path_buf();
+            let path = entry
+                .path()
+                .strip_prefix(&self.workspace_root)
+                .unwrap()
+                .to_path_buf();
             if path != PathBuf::from("") {
                 current_files.push(path);
             }
@@ -559,7 +564,10 @@ mod tests {
             })
             .unwrap();
         engine.apply_changes("Update A, create B").unwrap();
-        assert_eq!(std::fs::read_to_string(temp_dir.path().join("file_a.txt")).unwrap(), "A v2");
+        assert_eq!(
+            std::fs::read_to_string(temp_dir.path().join("file_a.txt")).unwrap(),
+            "A v2"
+        );
         assert!(temp_dir.path().join("file_b.txt").exists());
 
         // Checkpoint post-apply tras paso 2 (este es el "último checkpoint exitoso")
@@ -581,13 +589,22 @@ mod tests {
             })
             .unwrap();
         engine.apply_changes("Update B").unwrap();
-        assert_eq!(std::fs::read_to_string(temp_dir.path().join("file_b.txt")).unwrap(), "B v2");
+        assert_eq!(
+            std::fs::read_to_string(temp_dir.path().join("file_b.txt")).unwrap(),
+            "B v2"
+        );
 
         // Simular fallo en paso 4 -> rollback al último checkpoint exitoso (cp2, después de paso 2)
         engine.rollback(&cp2).unwrap();
 
         // Estado debe ser el del checkpoint cp2: A v2, B v1
-        assert_eq!(std::fs::read_to_string(temp_dir.path().join("file_a.txt")).unwrap(), "A v2");
-        assert_eq!(std::fs::read_to_string(temp_dir.path().join("file_b.txt")).unwrap(), "B v1");
+        assert_eq!(
+            std::fs::read_to_string(temp_dir.path().join("file_a.txt")).unwrap(),
+            "A v2"
+        );
+        assert_eq!(
+            std::fs::read_to_string(temp_dir.path().join("file_b.txt")).unwrap(),
+            "B v1"
+        );
     }
 }

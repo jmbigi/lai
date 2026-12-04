@@ -3,7 +3,6 @@
 //! generates AGENTS.md, and runs health checks. 100% local, zero cloud deps.
 
 use anyhow::{Context, Result};
-use std::io::IsTerminal;
 use crossterm::{
     event::{self, Event, KeyCode},
     execute,
@@ -17,6 +16,7 @@ use ratatui::{
     widgets::{Block, Borders, Gauge, List, ListItem, ListState, Paragraph, Wrap},
     Terminal,
 };
+use std::io::IsTerminal;
 use std::io::{self, Stdout};
 use std::process::Stdio;
 use std::time::Duration;

@@ -306,7 +306,11 @@ pub struct Decomposer {
 }
 
 impl Decomposer {
-    pub fn new(llm_client: LlmClient, validator: DeterministicValidator, policy: DecompositionPolicy) -> Self {
+    pub fn new(
+        llm_client: LlmClient,
+        validator: DeterministicValidator,
+        policy: DecompositionPolicy,
+    ) -> Self {
         let model_name = llm_client.model().to_string();
         Self {
             llm_client,
@@ -382,12 +386,17 @@ impl Decomposer {
             match parsed {
                 Ok(resp) => {
                     // Configurar validador con contexto del nodo padre
-                    let validator_with_context = self.validator.clone()
+                    let validator_with_context = self
+                        .validator
+                        .clone()
                         .with_policy(self.policy.clone())
-                        .with_context(request.parent_node.depth, self.estimate_existing_nodes(&request.parent_node));
-                    
-                    let (valid_children, errors) = validator_with_context
-                        .validate(&resp.children, &request.parent_node.id);
+                        .with_context(
+                            request.parent_node.depth,
+                            self.estimate_existing_nodes(&request.parent_node),
+                        );
+
+                    let (valid_children, errors) =
+                        validator_with_context.validate(&resp.children, &request.parent_node.id);
                     if errors.is_empty() {
                         // Convertir a HierarchyNode
                         let mut hierarchy_children = Vec::new();

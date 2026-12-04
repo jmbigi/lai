@@ -13,7 +13,7 @@ use lai::memory_store::{CheckpointCommands, MemoryCommands};
 use lai::otel;
 use lai::planner::PlanCommands;
 use lai::routing::TaskClass;
-use lai::specialist::{SpecialistCommands, cmd_specialist};
+use lai::specialist::{cmd_specialist, SpecialistCommands};
 use lai::telemetry;
 use lai::tui::TuiApp;
 use std::path::PathBuf;
@@ -253,7 +253,11 @@ pub enum RoutingCommands {
         model: String,
         #[arg(help = "Clase de tarea (CodeEdit, Verification, etc.)")]
         class: String,
-        #[arg(long, default_value = "10", help = "Número de iteraciones de adaptación")]
+        #[arg(
+            long,
+            default_value = "10",
+            help = "Número de iteraciones de adaptación"
+        )]
         n_iterations: u32,
     },
     /// Muestra pesos actuales de routing para una clase de tarea.
@@ -445,7 +449,15 @@ async fn main() -> anyhow::Result<()> {
         Some(Commands::Specialist { command }) => {
             cmd_specialist(command).await;
         }
-        Some(Commands::Measure { model, class, n_runs, output, n_runs_config, timeout_secs, warmup_runs }) => {
+        Some(Commands::Measure {
+            model,
+            class,
+            n_runs,
+            output,
+            n_runs_config,
+            timeout_secs,
+            warmup_runs,
+        }) => {
             let task_class = parse_task_class(&class);
             let config = lai::measurement::MeasurementConfig {
                 model_id: model.clone(),
@@ -458,7 +470,12 @@ async fn main() -> anyhow::Result<()> {
             };
             commands::cmd_measure(model, task_class, n_runs, output, Some(config)).await;
         }
-        Some(Commands::Calibrate { model, class, n_runs, target_utilization }) => {
+        Some(Commands::Calibrate {
+            model,
+            class,
+            n_runs,
+            target_utilization,
+        }) => {
             let task_class = parse_task_class(&class);
             let config = lai::measurement::CalibrationConfig {
                 n_runs,
@@ -469,24 +486,26 @@ async fn main() -> anyhow::Result<()> {
         Some(Commands::ModelosLocales) => {
             commands::cmd_modelos_locales().await;
         }
-        Some(Commands::Routing { command }) => {
-            match command {
-                RoutingCommands::Adapt { model, class, n_iterations } => {
-                    let task_class = parse_task_class(&class);
-                    commands::cmd_routing_adapt(n_iterations, Some(model), class).await;
-                }
-                RoutingCommands::Weights { class } => {
-                    let task_class = parse_task_class(&class);
-                    commands::cmd_routing_weights(task_class).await;
-                }
-                RoutingCommands::SaveHistory { path } => {
-                    commands::cmd_routing_save_history(path).await;
-                }
-                RoutingCommands::LoadHistory { path } => {
-                    commands::cmd_routing_load_history(path).await;
-                }
+        Some(Commands::Routing { command }) => match command {
+            RoutingCommands::Adapt {
+                model,
+                class,
+                n_iterations,
+            } => {
+                let task_class = parse_task_class(&class);
+                commands::cmd_routing_adapt(n_iterations, Some(model), class).await;
             }
-        }
+            RoutingCommands::Weights { class } => {
+                let task_class = parse_task_class(&class);
+                commands::cmd_routing_weights(task_class).await;
+            }
+            RoutingCommands::SaveHistory { path } => {
+                commands::cmd_routing_save_history(path).await;
+            }
+            RoutingCommands::LoadHistory { path } => {
+                commands::cmd_routing_load_history(path).await;
+            }
+        },
         None => {
             println!("lai - Local AI Code Assistant v{}", VERSION);
             println!("Use `lai --help` for usage.");

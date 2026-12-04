@@ -3,9 +3,9 @@
 //! Ejecuta benchmarks reales, persiste métricas y actualiza ModelProfile.
 //! Regla 11/12: solo datos medidos, Wilson 95% para SWE-bench, no cifras inventadas.
 
-use crate::llm::{LlmClient, Message, ChatOutcome, ToolSchema};
+use crate::llm::{ChatOutcome, LlmClient, Message, ToolSchema};
 use crate::routing::{ModelProfile, ModelRegistry, RouteRequest, RoutingPolicy, TaskClass};
-use crate::telemetry::{record_llm_call, task_span, end_task_span};
+use crate::telemetry::{end_task_span, record_llm_call, task_span};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -150,7 +150,11 @@ impl MeasurementEngine {
         for i in 0..n_runs {
             let run_id = format!("{}-{}-{}", model_id, task_class.name(), Uuid::new_v4());
             let start_time = Instant::now();
-            task_span(&run_id, "measurement_run", &format!("{} run {}", model_id, i + 1));
+            task_span(
+                &run_id,
+                "measurement_run",
+                &format!("{} run {}", model_id, i + 1),
+            );
 
             let prompt = self
                 .config
@@ -180,7 +184,12 @@ impl MeasurementEngine {
                         error: Some(e.to_string()),
                     };
                     runs.push(run);
-                    end_task_span(&run_id, false, start_time.elapsed(), &format!("Error: {}", e));
+                    end_task_span(
+                        &run_id,
+                        false,
+                        start_time.elapsed(),
+                        &format!("Error: {}", e),
+                    );
                     continue;
                 }
                 Err(_) => {
@@ -225,7 +234,12 @@ impl MeasurementEngine {
             };
             runs.push(run);
             successful_runs += 1;
-            end_task_span(&run_id.clone(), true, start_time.elapsed(), "Measurement run completed");
+            end_task_span(
+                &run_id.clone(),
+                true,
+                start_time.elapsed(),
+                "Measurement run completed",
+            );
         }
 
         // Calcular agregados
@@ -239,12 +253,21 @@ impl MeasurementEngine {
         let mut latencies: Vec<u64> = successful.iter().map(|r| r.latency_ms).collect();
         latencies.sort();
 
-        let latency_ms_avg = (latencies.iter().sum::<u64>() as f64 / latencies.len() as f64).round() as u64;
+        let latency_ms_avg =
+            (latencies.iter().sum::<u64>() as f64 / latencies.len() as f64).round() as u64;
         let latency_ms_p50 = percentile(&latencies, 50);
         let latency_ms_p95 = percentile(&latencies, 95);
 
-        let prompt_tokens_avg = (successful.iter().map(|r| r.prompt_tokens as u64).sum::<u64>() / sample_size as u64) as u32;
-        let completion_tokens_avg = (successful.iter().map(|r| r.completion_tokens as u64).sum::<u64>() / sample_size as u64) as u32;
+        let prompt_tokens_avg = (successful
+            .iter()
+            .map(|r| r.prompt_tokens as u64)
+            .sum::<u64>()
+            / sample_size as u64) as u32;
+        let completion_tokens_avg = (successful
+            .iter()
+            .map(|r| r.completion_tokens as u64)
+            .sum::<u64>()
+            / sample_size as u64) as u32;
         let success_rate = sample_size as f32 / n_runs as f32;
 
         // Estimar energía si el perfil tiene coeficiente
@@ -275,7 +298,11 @@ impl MeasurementEngine {
     }
 
     /// Ejecuta una sola medición (para warmup y runs reales).
-    async fn run_single_measurement(&self, profile: &ModelProfile, task_class: TaskClass) -> Result<MeasurementRun, String> {
+    async fn run_single_measurement(
+        &self,
+        profile: &ModelProfile,
+        task_class: TaskClass,
+    ) -> Result<MeasurementRun, String> {
         let prompt = self
             .config
             .prompt_template
@@ -285,13 +312,18 @@ impl MeasurementEngine {
         let llm_client = LlmClient::new(profile.endpoint.clone(), profile.model.clone())
             .with_allow_remote(false);
 
-        self.run_single_measurement_with_client(&llm_client, &prompt).await
+        self.run_single_measurement_with_client(&llm_client, &prompt)
+            .await
     }
 
-    async fn run_single_measurement_with_client(&self, llm_client: &LlmClient, prompt: &str) -> Result<MeasurementRun, String> {
+    async fn run_single_measurement_with_client(
+        &self,
+        llm_client: &LlmClient,
+        prompt: &str,
+    ) -> Result<MeasurementRun, String> {
         let run_id = format!("measure-{}", Uuid::new_v4());
         let start_time = Instant::now();
-        
+
         let messages = vec![Message {
             role: "user".to_string(),
             content: prompt.to_string(),
@@ -299,12 +331,13 @@ impl MeasurementEngine {
             tool_call_id: None,
             name: None,
         }];
-        
+
         let outcome = match tokio::time::timeout(
             Duration::from_secs(self.config.timeout_secs),
             llm_client.chat_with_native_tools(messages, None, None),
         )
-        .await {
+        .await
+        {
             Ok(Ok(outcome)) => outcome,
             Ok(Err(e)) => {
                 return Ok(MeasurementRun {
@@ -354,7 +387,10 @@ impl MeasurementEngine {
     }
 
     /// Actualiza el perfil del modelo con las métricas medidas.
-    pub fn update_profile_with_measurement(&mut self, result: &MeasurementResult) -> Result<(), String> {
+    pub fn update_profile_with_measurement(
+        &mut self,
+        result: &MeasurementResult,
+    ) -> Result<(), String> {
         let profile = self
             .registry
             .profiles
@@ -384,8 +420,7 @@ impl MeasurementEngine {
     pub fn save_registry(&self, path: impl AsRef<Path>) -> Result<(), String> {
         let json = serde_json::to_string_pretty(&self.registry)
             .map_err(|e| format!("Error serializando registro: {}", e))?;
-        std::fs::write(path, json)
-            .map_err(|e| format!("Error guardando registro: {}", e))?;
+        std::fs::write(path, json).map_err(|e| format!("Error guardando registro: {}", e))?;
         Ok(())
     }
 
@@ -393,49 +428,77 @@ impl MeasurementEngine {
     pub fn generate_modelos_locales_md(&self) -> Result<(), String> {
         let mut content = String::new();
         content.push_str("# Modelos Locales Registrados\n\n");
-        content.push_str(&format!("*Generado automáticamente el {}*\n\n", chrono::Utc::now().format("%Y-%m-%d %H:%M:%S UTC")));
-        
+        content.push_str(&format!(
+            "*Generado automáticamente el {}*\n\n",
+            chrono::Utc::now().format("%Y-%m-%d %H:%M:%S UTC")
+        ));
+
         content.push_str("| ID | Modelo | Endpoint | Params (B) | Cuantización | Contexto | Max Output | Clases | Medido | Evidencia |\n");
         content.push_str("|----|--------|----------|------------|--------------|----------|------------|--------|--------|-----------|\n");
-        
+
         for profile in &self.registry.profiles {
-            let params = profile.parameter_count_b.map(|p| format!("{:.1}", p)).unwrap_or_else(|| "N/A".to_string());
+            let params = profile
+                .parameter_count_b
+                .map(|p| format!("{:.1}", p))
+                .unwrap_or_else(|| "N/A".to_string());
             let quant = profile.quantization.as_deref().unwrap_or("N/A");
-            let classes = profile.task_classes.iter().map(|c| c.name()).collect::<Vec<_>>().join(", ");
+            let classes = profile
+                .task_classes
+                .iter()
+                .map(|c| c.name())
+                .collect::<Vec<_>>()
+                .join(", ");
             let measured = if profile.measured { "✅" } else { "❌" };
             let evidence = profile.evidence.as_deref().unwrap_or("N/A");
-            
+
             content.push_str(&format!(
                 "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
-                profile.id, profile.model, profile.endpoint, params, quant,
-                profile.context_window, profile.max_output_tokens, classes, measured, evidence
+                profile.id,
+                profile.model,
+                profile.endpoint,
+                params,
+                quant,
+                profile.context_window,
+                profile.max_output_tokens,
+                classes,
+                measured,
+                evidence
             ));
         }
-        
+
         content.push_str("\n## Métricas Medidas\n\n");
         content.push_str("| Modelo | Clase | Latencia (ms) | Prompt Tokens | Completion Tokens | Tasa Éxito | Muestras | Timestamp |\n");
         content.push_str("|--------|-------|---------------|---------------|-------------------|------------|----------|-----------|\n");
-        
+
         // Cargar mediciones desde el directorio de resultados
         for profile in &self.registry.profiles {
-            if let Ok(measurements) = load_measurements_for(&self.results_dir, &profile.id, TaskClass::CodeEdit) {
+            if let Ok(measurements) =
+                load_measurements_for(&self.results_dir, &profile.id, TaskClass::CodeEdit)
+            {
                 for m in measurements {
                     content.push_str(&format!(
                         "| {} | {:?} | {} | {} | {} | {:.1}% | {} | {} |\n",
-                        m.model_id, m.task_class, m.latency_ms_avg, m.prompt_tokens_avg,
-                        m.completion_tokens_avg, m.success_rate * 100.0, m.sample_size, m.timestamp
+                        m.model_id,
+                        m.task_class,
+                        m.latency_ms_avg,
+                        m.prompt_tokens_avg,
+                        m.completion_tokens_avg,
+                        m.success_rate * 100.0,
+                        m.sample_size,
+                        m.timestamp
                     ));
                 }
             }
         }
-        
+
         let output_path = std::path::Path::new("DOCS/MODELOS_LOCALES.md");
         if let Some(parent) = output_path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("Error creando directorio: {}", e))?;
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("Error creando directorio: {}", e))?;
         }
         std::fs::write(output_path, content)
             .map_err(|e| format!("Error escribiendo MODELOS_LOCALES.md: {}", e))?;
-        
+
         Ok(())
     }
 
@@ -453,7 +516,9 @@ impl MeasurementEngine {
             .ok_or_else(|| format!("Modelo '{}' no encontrado en registro", model_id))?;
 
         // Ejecutar medición base para obtener throughput
-        let base_result = self.measure(model_id, task_class, self.calibration_config.n_runs).await?;
+        let base_result = self
+            .measure(model_id, task_class, self.calibration_config.n_runs)
+            .await?;
 
         // Calcular throughput (tokens/segundo)
         let total_tokens = base_result.prompt_tokens_avg + base_result.completion_tokens_avg;
@@ -468,16 +533,17 @@ impl MeasurementEngine {
         let max_parameters_b = profile.parameter_count_b.map(|p| p * target_util);
 
         // Estimar energía por 1k tokens si no está declarada
-        let energy_wh_per_1k_tokens = if profile.energy_wh_per_1k_tokens.is_none() && base_result.latency_ms_avg > 0 {
-            // Estimación muy aproximada: asumir ~10W CPU para inferencia
-            let power_w = 10.0;
-            let time_s = base_result.latency_ms_avg as f64 / 1000.0;
-            let energy_wh = power_w * time_s / 3600.0;
-            let tokens_per_run = total_tokens as f64;
-            Some(energy_wh * 1000.0 / tokens_per_run)
-        } else {
-            profile.energy_wh_per_1k_tokens
-        };
+        let energy_wh_per_1k_tokens =
+            if profile.energy_wh_per_1k_tokens.is_none() && base_result.latency_ms_avg > 0 {
+                // Estimación muy aproximada: asumir ~10W CPU para inferencia
+                let power_w = 10.0;
+                let time_s = base_result.latency_ms_avg as f64 / 1000.0;
+                let energy_wh = power_w * time_s / 3600.0;
+                let tokens_per_run = total_tokens as f64;
+                Some(energy_wh * 1000.0 / tokens_per_run)
+            } else {
+                profile.energy_wh_per_1k_tokens
+            };
 
         Ok(CalibrationResult {
             model_id: model_id.to_string(),
@@ -500,8 +566,7 @@ impl MeasurementEngine {
         let path = self.results_dir.join(filename);
         let json = serde_json::to_string_pretty(result)
             .map_err(|e| format!("Error serializando medición: {}", e))?;
-        std::fs::write(path, json)
-            .map_err(|e| format!("Error guardando medición: {}", e))?;
+        std::fs::write(path, json).map_err(|e| format!("Error guardando medición: {}", e))?;
         Ok(())
     }
 }
@@ -509,13 +574,26 @@ impl MeasurementEngine {
 fn default_prompt_for_class(task_class: TaskClass) -> String {
     match task_class {
         TaskClass::CodeEdit => "Write a simple Rust function that adds two numbers.".to_string(),
-        TaskClass::CodeReview => "Review this code for bugs: fn add(a: i32, b: i32) -> i32 { a - b }".to_string(),
-        TaskClass::Verification => "Verify that this function is correct: fn add(a: i32, b: i32) -> i32 { a + b }".to_string(),
+        TaskClass::CodeReview => {
+            "Review this code for bugs: fn add(a: i32, b: i32) -> i32 { a - b }".to_string()
+        }
+        TaskClass::Verification => {
+            "Verify that this function is correct: fn add(a: i32, b: i32) -> i32 { a + b }"
+                .to_string()
+        }
         TaskClass::Planning => "Plan the steps to refactor a large Rust module.".to_string(),
-        TaskClass::Decomposition => "Decompose this task: 'Add authentication to a web app'.".to_string(),
-        TaskClass::Summarization => "Summarize: Rust is a systems programming language focused on safety.".to_string(),
-        TaskClass::Extraction => "Extract the function names from: fn foo() {} fn bar() {}".to_string(),
-        TaskClass::Classification => "Classify this task: 'Fix a memory leak in production'.".to_string(),
+        TaskClass::Decomposition => {
+            "Decompose this task: 'Add authentication to a web app'.".to_string()
+        }
+        TaskClass::Summarization => {
+            "Summarize: Rust is a systems programming language focused on safety.".to_string()
+        }
+        TaskClass::Extraction => {
+            "Extract the function names from: fn foo() {} fn bar() {}".to_string()
+        }
+        TaskClass::Classification => {
+            "Classify this task: 'Fix a memory leak in production'.".to_string()
+        }
         TaskClass::ToolCalling => "Call the read_file tool on Cargo.toml.".to_string(),
         TaskClass::General => "Respond with 'OK'.".to_string(),
     }
@@ -539,9 +617,7 @@ pub fn load_measurements_for(
     let mut results = Vec::new();
     let prefix = format!("{}_{}_", model_id, task_class.name());
 
-    for entry in std::fs::read_dir(dir)
-        .map_err(|e| format!("No se pudo leer directorio: {}", e))?
-    {
+    for entry in std::fs::read_dir(dir).map_err(|e| format!("No se pudo leer directorio: {}", e))? {
         let entry = entry.map_err(|e| format!("Error leyendo entrada: {}", e))?;
         let path = entry.path();
         if path.extension().and_then(|s| s.to_str()) == Some("json") {

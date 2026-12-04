@@ -329,7 +329,9 @@ impl Quantizer {
             cmd.arg("--calib-data").arg(calib);
         }
 
-        let output = cmd.output().map_err(|e| format!("Error ejecutando llama-quantize: {}", e))?;
+        let output = cmd
+            .output()
+            .map_err(|e| format!("Error ejecutando llama-quantize: {}", e))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -353,7 +355,9 @@ impl Quantizer {
             cmd.arg("--calib-data").arg(calib);
         }
 
-        let output = cmd.output().map_err(|e| format!("Error ejecutando llama-quantize: {}", e))?;
+        let output = cmd
+            .output()
+            .map_err(|e| format!("Error ejecutando llama-quantize: {}", e))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -376,7 +380,9 @@ impl Quantizer {
             .arg(model_path)
             .arg(output_path);
 
-        let output = cmd.output().map_err(|e| format!("Error generando calibración: {}", e))?;
+        let output = cmd
+            .output()
+            .map_err(|e| format!("Error generando calibración: {}", e))?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -485,7 +491,13 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
         SpecialistCommands::List => {
             println!("Especialistas registrados: (stub) nenhum");
         }
-        SpecialistCommands::Register { id, base_model, adapter_path, quantization, specialist_for } => {
+        SpecialistCommands::Register {
+            id,
+            base_model,
+            adapter_path,
+            quantization,
+            specialist_for,
+        } => {
             println!("Registrando especialista:");
             println!("  ID: {}", id);
             println!("  Modelo base: {}", base_model);
@@ -493,19 +505,40 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
             println!("  Cuantización: {}", quantization);
             println!("  Para: {:?}", specialist_for);
         }
-        SpecialistCommands::Validate { id, adapter_path, base_model, task_classes } => {
+        SpecialistCommands::Validate {
+            id,
+            adapter_path,
+            base_model,
+            task_classes,
+        } => {
             println!("Validando especialista {}: (stub)", id);
             println!("  Adaptador: {}", adapter_path);
             println!("  Modelo base: {}", base_model);
             println!("  Clases: {:?}", task_classes);
         }
-        SpecialistCommands::Quantize { model_path, output_path, method, bits, group_size } => {
+        SpecialistCommands::Quantize {
+            model_path,
+            output_path,
+            method,
+            bits,
+            group_size,
+        } => {
             println!("Cuantizando modelo:");
             println!("  Entrada: {}", model_path);
             println!("  Salida: {}", output_path);
-            println!("  Método: {} ({} bits, group-size {})", method, bits, group_size);
+            println!(
+                "  Método: {} ({} bits, group-size {})",
+                method, bits, group_size
+            );
         }
-        SpecialistCommands::Train { base_model_path, adapter_output, data_path, qlora, rank, epochs } => {
+        SpecialistCommands::Train {
+            base_model_path,
+            adapter_output,
+            data_path,
+            qlora,
+            rank,
+            epochs,
+        } => {
             println!("Entrenando LoRA/QLoRA:");
             println!("  Modelo base: {}", base_model_path);
             println!("  Salida: {}", adapter_output);
@@ -649,7 +682,11 @@ mod tests {
                 validation_report: None,
                 created_at: chrono::Utc::now().to_rfc3339(),
             };
-            assert!(registry.register(profile).is_ok(), "Quantization {} should be valid", q);
+            assert!(
+                registry.register(profile).is_ok(),
+                "Quantization {} should be valid",
+                q
+            );
         }
     }
 
