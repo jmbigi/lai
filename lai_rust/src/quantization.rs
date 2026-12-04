@@ -1,13 +1,9 @@
 //! Cuantización AWQ/GPTQ post-entrenamiento.
 //! REQ-016
 
-#[cfg(feature = "ml")]
-use anyhow::{Context, Result};
-#[cfg(feature = "ml")]
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
-#[cfg(feature = "ml")]
 use std::path::{Path, PathBuf};
-#[cfg(feature = "ml")]
 use std::process::Command;
 
 /// Método de cuantización.
@@ -87,7 +83,7 @@ impl Quantizer {
             .unwrap_or(0);
 
         // Ejecutar cuantización via llama.cpp
-        let result = match self.config.method {
+        match self.config.method {
             QuantMethod::AWQ => self.run_awq()?,
             QuantMethod::GPTQ => self.run_gptq()?,
         };
@@ -175,7 +171,7 @@ impl Quantizer {
     /// Genera datos de calibración desde dataset.
     pub fn generate_calibration_data(
         model_path: &Path,
-        data_path: &Path,
+        _data_path: &Path,
         output_path: &Path,
         n_samples: usize,
     ) -> Result<(), String> {
