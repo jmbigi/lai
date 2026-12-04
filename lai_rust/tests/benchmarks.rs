@@ -341,12 +341,13 @@ async fn test_statistical_significance() {
 async fn test_standard_benchmarks_exist() {
     let benchmarks = standard_benchmarks::all_benchmarks();
 
-    assert_eq!(benchmarks.len(), 3);
+    assert_eq!(benchmarks.len(), 4);
 
     let ids: Vec<&str> = benchmarks
         .iter()
         .map(|b| b.capability_id.as_str())
         .collect();
+    assert!(ids.contains(&"lai.llm.inference"));
     assert!(ids.contains(&"lai.retrieval.hybrid"));
     assert!(ids.contains(&"lai.code_analysis.cpg"));
     assert!(ids.contains(&"lai.testing.property"));

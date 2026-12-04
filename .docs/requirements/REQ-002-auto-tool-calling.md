@@ -24,12 +24,12 @@ determinista; no debe ejecutar tool calls de una respuesta truncada.
 
 ## Criterios de aceptación
 
-- [ ] `cmd_auto` usa el cliente local y el esquema de herramientas nativo.
-- [ ] El bucle respeta `--max-iterations` y el perfil (`full`, `bash`, `lazy`).
-- [ ] Las respuestas con `finish_reason == "length"` no ejecutan tool calls.
-- [ ] La edición principal es `read_file` con `numbered: true` +
+- [x] `cmd_auto` usa el cliente local y el esquema de herramientas nativo.
+- [x] El bucle respeta `--max-iterations` y el perfil (`full`, `bash`, `lazy`).
+- [x] Las respuestas con `finish_reason == "length"` no ejecutan tool calls.
+- [x] La edición principal es `read_file` con `numbered: true` +
       `replace_lines`; `edit` exige texto exacto.
-- [ ] El sandbox es opcional y fail-closed cuando se activa.
+- [x] El sandbox es opcional y fail-closed cuando se activa.
 
 ## Trazabilidad
 

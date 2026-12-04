@@ -35,6 +35,7 @@ pub mod sandbox;
 pub mod services;
 pub mod specialist;
 pub mod subagent_executor;
+pub mod swebench_cli;
 pub mod telemetry;
 pub mod tools;
 pub mod training;

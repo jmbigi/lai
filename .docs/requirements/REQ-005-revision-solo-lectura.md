@@ -24,11 +24,11 @@ hallazgos con severidad y `archivo:línea`.
 
 ## Criterios de aceptación
 
-- [ ] Ambos agentes tienen `mode: subagent`.
-- [ ] Ambos tienen `edit * deny` y `subagent * deny`.
-- [ ] El shell permitido se limita a `git status/diff/log/show/ls-files`.
-- [ ] El cuerpo del prompt exige evidencia y prohíbe inventar líneas.
-- [ ] Los agentes referencian `REQ-005`.
+- [x] Ambos agentes tienen `mode: subagent`.
+- [x] Ambos tienen `edit * deny` y `subagent * deny`.
+- [x] El shell permitido se limita a `git status/diff/log/show/ls-files`.
+- [x] El cuerpo del prompt exige evidencia y prohíbe inventar líneas.
+- [x] Los agentes referencian `REQ-005`.
 
 ## Trazabilidad
 

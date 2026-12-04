@@ -26,13 +26,13 @@ documentado.
 
 ## Criterios de aceptación
 
-- [ ] `is_local_url()` acepta loopback, rangos privados, `.local`, `.localhost`,
+- [x] `is_local_url()` acepta loopback, rangos privados, `.local`, `.localhost`,
       alias de Docker y `0.0.0.0`; rechaza hosts públicos.
-- [ ] `LlmClient::check_endpoint()` aborta antes de cualquier request no local
+- [x] `LlmClient::check_endpoint()` aborta antes de cualquier request no local
       salvo `--allow-remote`.
-- [ ] No hay dependencia obligatoria de cloud, API keys ni cuentas externas en
+- [x] No hay dependencia obligatoria de cloud, API keys ni cuentas externas en
       el camino de ejecución por defecto.
-- [ ] Los tests unitarios de la guarda local pasan.
+- [x] Los tests unitarios de la guarda local pasan.
 
 ## Trazabilidad
 

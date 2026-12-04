@@ -252,3 +252,22 @@
     flags con la versión exacta del binario.
   estado: implementada
   fecha: 2026-12-04
+
+- id: L-2026-015
+  proyecto: lai
+  fase: benchmarks-reales
+  categoria: honestidad
+  problema: >-
+    `lai bench` usaba MockBenchmarkAdapter (sleep + Passed fijo) y `lai bench-swe`
+    solo imprimía instrucciones, aunque el harness Python de swebench/ ya
+    funcionaba. El framework tampoco exponía tokens/s ni contaba tokens por
+    iteración, y su agregación ignoraba iteraciones truncadas por max_tokens
+    (las marcaba ERROR aunque eran mediciones válidas).
+  recomendacion: >-
+    Sustituir mocks por adaptadores reales que midan con LlmClient y omitir
+    explícitamente lo que no tiene adaptador (no simular). Cablear la CLI a los
+    scripts reales (run_eval/evaluate/registry) con dry-run y lectura del
+    registro append-only. Agregar latencia de toda iteración con latencia > 0 y
+    reportar tokens/s. Documentar umbrales laxos como declarados, no aprobados.
+  estado: implementada
+  fecha: 2026-12-04

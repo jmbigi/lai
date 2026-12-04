@@ -23,16 +23,16 @@ ejecutarse en `make check` y en pre-commit.
 
 ## Criterios de aceptación
 
-- [ ] Verifica la existencia de reglas, checklist, `opencode.json`, agentes,
+- [x] Verifica la existencia de reglas, checklist, `opencode.json`, agentes,
       requisitos, lecciones, ADR y documento de cambio.
-- [ ] Verifica que el ruleset tenga 20 P0 y 38 P1.
-- [ ] Verifica que `AGENTS.md` enlace las metarreglas y que `CHECKLIST.md`
+- [x] Verifica que el ruleset tenga 20 P0 y 38 P1.
+- [x] Verifica que `AGENTS.md` enlace las metarreglas y que `CHECKLIST.md`
       apunte a `CHECKLIST_ENTREGA.md`.
-- [ ] Verifica que `Makefile` tenga `metarules` y que `check` lo incluya.
-- [ ] Verifica que `.pre-commit-config.yaml` tenga el hook.
-- [ ] Falla ante secretos de alta señal y `TODO:`/`FIXME:` en archivos de
+- [x] Verifica que `Makefile` tenga `metarules` y que `check` lo incluya.
+- [x] Verifica que `.pre-commit-config.yaml` tenga el hook.
+- [x] Falla ante secretos de alta señal y `TODO:`/`FIXME:` en archivos de
       producción modificados; la deuda legacy se reporta como warning.
-- [ ] `pre-commit run check-metarules --all-files` pasa. El target
+- [x] `pre-commit run check-metarules --all-files` pasa. El target
       `make metarules` queda cableado, pero no se ejecutó en este entorno
       Windows porque `make` no está instalado.
 

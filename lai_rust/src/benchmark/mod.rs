@@ -7,6 +7,9 @@
 /// - Standard benchmark configurations
 pub mod contracts;
 pub mod framework;
+pub mod llm_adapter;
+
+pub use llm_adapter::{is_local_llm_capability, real_adapter_for, LocalLlmAdapter};
 
 pub use contracts::{
     AdapterFeatures, AuditEntry, AuditEvent, AuditSeverity, CapabilityAdapter, ContractError,

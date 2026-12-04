@@ -33,22 +33,22 @@ explícito y sin dependencia cloud por defecto.
 
 ## Criterios de aceptación
 
-- [ ] Existe `ModelRegistry` con validación de IDs únicos, endpoint/modelo no
+- [x] Existe `ModelRegistry` con validación de IDs únicos, endpoint/modelo no
       vacíos, contexto mínimo, salida válida y valores no negativos.
-- [ ] El registro se carga desde `LAI_MODEL_REGISTRY`, `lai_models.json` o un
+- [x] El registro se carga desde `LAI_MODEL_REGISTRY`, `lai_models.json` o un
       perfil sintético único marcado `measured: false`.
-- [ ] El routing filtra endpoints no locales salvo `allow_remote` explícito.
-- [ ] El routing selecciona el menor perfil capaz para tareas acotadas y el
+- [x] El routing filtra endpoints no locales salvo `allow_remote` explícito.
+- [x] El routing selecciona el menor perfil capaz para tareas acotadas y el
       mayor para tareas abiertas, de razonamiento o riesgo alto/crítico.
-- [ ] El routing devuelve error explícito si no hay candidatos; no hay fallback
+- [x] El routing devuelve error explícito si no hay candidatos; no hay fallback
       silencioso.
-- [ ] `CostEstimate` calcula USD solo si el perfil declara tarifas de entrada y
+- [x] `CostEstimate` calcula USD solo si el perfil declara tarifas de entrada y
       salida; energía solo si declara coeficiente; en otro caso es `None`.
-- [ ] `BudgetStatus` distingue `Within`, `Exceeded` y `Unverifiable`.
-- [ ] La decisión incluye `Escalation` explícita cuando hay fallback.
-- [ ] Hay tests de selección, filtro local, error sin candidatos, presupuesto,
+- [x] `BudgetStatus` distingue `Within`, `Exceeded` y `Unverifiable`.
+- [x] La decisión incluye `Escalation` explícita cuando hay fallback.
+- [x] Hay tests de selección, filtro local, error sin candidatos, presupuesto,
       coste incompleto, round-trip JSON y validación del registro.
-- [ ] `cargo test` pasa.
+- [x] `cargo test` pasa.
 
 ## Trazabilidad
 
@@ -62,7 +62,7 @@ explícito y sin dependencia cloud por defecto.
 
 | Fecha | Comando | Resultado |
 |---|---|---|
-| 2026-12-03 | `cargo test` | Pendiente |
+| 2026-12-04 | `cargo test routing::` | 27 tests pasaron (selección, filtro local, error sin candidatos, presupuesto, coste, escalado). |
 
 ## Notas
 

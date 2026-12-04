@@ -23,13 +23,13 @@ y un sandbox opt-in/fail-closed para `run_command` y `run_python`.
 
 ## Criterios de aceptación
 
-- [ ] `opencode.json` usa el esquema V2 (`permissions`, no `permission`).
-- [ ] Hay `deny` para `rm *`, `git reset --hard`, `git clean -fdx`,
+- [x] `opencode.json` usa el esquema V2 (`permissions`, no `permission`).
+- [x] Hay `deny` para `rm *`, `git reset --hard`, `git clean -fdx`,
       `sudo`, pipes a shells, `DROP`/`TRUNCATE` y lectura de secretos.
-- [ ] Hay `ask` para comandos de alto impacto no prohibidos.
-- [ ] `external_directory` y `webfetch`/`websearch` están en `ask`.
-- [ ] El sandbox con `LAI_REQUIRE_SANDBOX=1` falla si bwrap no está disponible.
-- [ ] `scripts/check_metarules.py` valida la configuración.
+- [x] Hay `ask` para comandos de alto impacto no prohibidos.
+- [x] `external_directory` y `webfetch`/`websearch` están en `ask`.
+- [x] El sandbox con `LAI_REQUIRE_SANDBOX=1` falla si bwrap no está disponible.
+- [x] `scripts/check_metarules.py` valida la configuración.
 
 ## Trazabilidad
 

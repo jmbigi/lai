@@ -52,11 +52,11 @@ Implementar medición real de tiempo, tokens y energía por modelo y clase de ta
 
 ## Evidencia de cumplimiento
 
-- [ ] Módulo measurement.rs extendido y compila
-- [ ] Tests pasan (`cargo test measurement::`)
-- [ ] CLI `lai measure` funcional
-- [ ] Registry append-only funciona
-- [ ] DOCS/MODELOS_LOCALES.md generado
-- [ ] `cargo fmt --check` OK
-- [ ] `cargo clippy --all-targets -- -D warnings` OK
-- [ ] `python scripts/check_metarules.py` OK
+- [x] Módulo measurement.rs extendido y compila
+- [x] Tests pasan (`cargo test measurement::`)
+- [x] CLI `lai measure` funcional
+- [x] Registry append-only funciona
+- [x] DOCS/MODELOS_LOCALES.md generado
+- [x] `cargo fmt --check` OK
+- [x] `cargo clippy --all-targets -- -D warnings` OK
+- [x] `python scripts/check_metarules.py` OK

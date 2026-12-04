@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Benchmarks reales y CLI SWE-bench (REQ-043/044)** — sin resultados simulados:
+  - `benchmark/llm_adapter.rs`: `LocalLlmAdapter` mide latencia y tokens reales contra `llama.cpp`/Ollama (`LAI_LLAMA_ENDPOINT`, `LAI_BENCH_MODEL`). `lai bench` omite capabilities sin adaptador real en vez de simular. `AggregateMetrics.tokens_per_second`, tokens por iteración. Medido: ~231 ms media, ~1539 tok/s (Qwen2.5-0.5B Q4_K_M).
+  - `swebench_cli.rs`: `lai bench-swe` orquesta `run_eval.py`/`evaluate.py`/`registry.py` reales, con `--predict/--evaluate/--register/--table/--compare/--dry-run/--predictions`. Lee el registro append-only (Regla 13) y compara reportes con aviso PRELIMINAR n<30.
+  - Docs: evidencias REQ-001…009/012 marcadas; plan con Fase 5 ✅. (Regla 10: `DOCS/CAMBIOS_2026-12-04_BENCHMARKS_REALES.md`)
+
 - **Fase 4 real: entrenamiento/cuantización/validación de especialistas (REQ-015/016/017)** — Sin resultados simulados y **ejecutado end-to-end** con llama.cpp (build 12578) sobre Qwen2.5-0.5B:
   - `training.rs`: `LoRATrainer` delega el entrenamiento CPU en `llama-finetune` (convierte JSONL→texto, args `-m -f -o -ngl 0 -c -b -ub --epochs -lr -wd`, con `-c=-b=-ub`), parsea solo pérdidas reales impresas por el binario y falla explícito si falta binario/modelo/datos. Override con `LAI_FINETUNE_BIN`/`LAI_FINETUNE_EXTRA_ARGS`. 8 tests.
   - `quantization.rs`: `Quantizer` vía `llama-quantize` con tipo GGUF posicional (`Q4_K_M`...), `--quant-type`, `LAI_QUANTIZE_BIN`; medido **5.14x** de compresión. Sin feature `ml`. 7 tests.

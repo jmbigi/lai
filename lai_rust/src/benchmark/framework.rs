@@ -192,6 +192,9 @@ pub struct IterationResult {
     pub memory_mb: u64,
     pub status: ResultStatus,
     pub error: Option<String>,
+    /// Tokens de entrada+salida medidos en esta iteración (0 si no aplica).
+    #[serde(default)]
+    pub tokens: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -238,6 +241,9 @@ pub struct AggregateMetrics {
     pub peak_memory_mb: u64,
     pub total_tokens: u64,
     pub avg_tokens_per_test: f64,
+    /// Tokens de salida por segundo (media real sobre latencias medidas).
+    #[serde(default)]
+    pub tokens_per_second: f64,
     pub verification_rate: f64,
     pub error_rate: f64,
     pub std_dev_latency_ms: f64,
@@ -318,6 +324,10 @@ impl BenchmarkRunner {
                     } else {
                         None
                     },
+                    tokens: result
+                        .metrics
+                        .tokens_input
+                        .saturating_add(result.metrics.tokens_output),
                 });
             }
 
@@ -465,7 +475,14 @@ impl BenchmarkRunner {
             .filter(|i| i.status == ResultStatus::Error)
             .collect();
 
-        let latencies: Vec<u64> = successful.iter().map(|i| i.latency_ms).collect();
+        // Para latencia se usan todas las iteraciones que produjeron una
+        // medición real (latencia > 0), incluidas las parciales/truncadas; el
+        // estado global sigue reflejando éxitos/fallos.
+        let latencies: Vec<u64> = iterations
+            .iter()
+            .filter(|i| i.latency_ms > 0)
+            .map(|i| i.latency_ms)
+            .collect();
         let avg_latency = if latencies.is_empty() {
             0
         } else {
@@ -539,7 +556,7 @@ impl BenchmarkRunner {
             latency_ms: avg_latency,
             cpu_time_ms: avg_cpu_time,
             peak_memory_mb: peak_memory,
-            tokens_used: 0,
+            tokens_used: iterations.iter().map(|i| i.tokens).sum(),
             verification_status: VerificationStatus::Unknown,
             error: errors.first().and_then(|e| e.error.clone()),
             output: None,
@@ -622,6 +639,14 @@ impl BenchmarkRunner {
             peak_memory_mb: peak_mem,
             total_tokens,
             avg_tokens_per_test: total_tokens as f64 / total.max(1) as f64,
+            tokens_per_second: {
+                let total_latency_ms: u64 = results.iter().map(|r| r.latency_ms).sum();
+                if total_latency_ms > 0 {
+                    total_tokens as f64 / (total_latency_ms as f64 / 1000.0)
+                } else {
+                    0.0
+                }
+            },
             verification_rate: 0.0,
             error_rate: (failed + errors) as f64 / total.max(1) as f64,
             std_dev_latency_ms: std_dev,
@@ -1280,9 +1305,69 @@ pub mod standard_benchmarks {
         }
     }
 
+    /// Benchmark real de inferencia LLM local (contra llama.cpp/Ollama).
+    ///
+    /// Mide latencia real y tokens/s. Los umbrales son deliberadamente laxos
+    /// (CPU puede ser lento) y se declaran aquí para que una regresión sea
+    /// visible, no para "aprobar" artificialmente.
+    pub fn local_llm_inference_benchmark() -> BenchmarkConfig {
+        BenchmarkConfig {
+            benchmark_id: "local-llm-inference".to_string(),
+            name: "Local LLM Inference Benchmark".to_string(),
+            description: "Measures real latency and tokens/s of the local model via [OI] /v1"
+                .to_string(),
+            capability_id: crate::benchmark::llm_adapter::LLM_INFERENCE_CAPABILITY.to_string(),
+            test_cases: vec![
+                BenchmarkTestCase {
+                    test_id: "short_answer".to_string(),
+                    name: "Short answer".to_string(),
+                    description: "Brief factual answer (measures short-prompt latency)".to_string(),
+                    input: serde_json::json!({
+                        "prompt": "Responde en una frase: ¿qué es un trait en Rust?",
+                        "max_tokens": 64
+                    }),
+                    parameters: HashMap::new(),
+                    expected_status: Some(ResultStatus::Passed),
+                    expected_output: None,
+                    timeout_seconds: 120,
+                    tags: vec!["llm".to_string(), "short".to_string()],
+                },
+                BenchmarkTestCase {
+                    test_id: "code_snippet".to_string(),
+                    name: "Code snippet".to_string(),
+                    description: "Small code generation (measures coding latency/tokens)"
+                        .to_string(),
+                    input: serde_json::json!({
+                        "prompt": "Escribe en Rust una función que devuelva el factorial de n.",
+                        "max_tokens": 128
+                    }),
+                    parameters: HashMap::new(),
+                    expected_status: Some(ResultStatus::Passed),
+                    expected_output: None,
+                    timeout_seconds: 180,
+                    tags: vec!["llm".to_string(), "code".to_string()],
+                },
+            ],
+            baseline: None,
+            success_criteria: SuccessCriteria {
+                min_success_rate: 0.9,
+                max_avg_latency_ms: Some(120_000),
+                max_p95_latency_ms: Some(180_000),
+                max_memory_mb: None,
+                min_verification_rate: 0.0,
+                max_error_rate: 0.1,
+                require_statistical_significance: false,
+            },
+            iterations: 3,
+            warmup_iterations: 1,
+            ..Default::default()
+        }
+    }
+
     /// Get all standard benchmarks
     pub fn all_benchmarks() -> Vec<BenchmarkConfig> {
         vec![
+            local_llm_inference_benchmark(),
             hybrid_rag_benchmark(),
             joern_cpg_benchmark(),
             hypothesis_testing_benchmark(),
@@ -1312,7 +1397,10 @@ mod tests {
     #[test]
     fn test_standard_benchmarks() {
         let benchmarks = standard_benchmarks::all_benchmarks();
-        assert_eq!(benchmarks.len(), 3);
+        assert_eq!(benchmarks.len(), 4);
+        assert!(benchmarks
+            .iter()
+            .any(|b| b.capability_id == crate::benchmark::llm_adapter::LLM_INFERENCE_CAPABILITY));
         assert!(benchmarks
             .iter()
             .any(|b| b.capability_id == "lai.retrieval.hybrid"));

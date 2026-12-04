@@ -525,6 +525,21 @@ impl LlmClient {
         tools: Option<Vec<ToolSchema>>,
         tool_choice: Option<ToolChoice>,
     ) -> Result<ChatOutcome> {
+        self.chat_with_native_tools_max_tokens(messages, tools, tool_choice, 4096)
+            .await
+    }
+
+    /// Igual que `chat_with_native_tools` pero con `max_tokens` explícito.
+    ///
+    /// Lo usa el benchmark de inferencia para acotar la generación y medir
+    /// latencia/tokens de forma comparable entre corridas.
+    pub async fn chat_with_native_tools_max_tokens(
+        &self,
+        messages: Vec<Message>,
+        tools: Option<Vec<ToolSchema>>,
+        tool_choice: Option<ToolChoice>,
+        max_tokens: u32,
+    ) -> Result<ChatOutcome> {
         let payload = NativeChatRequest {
             model: self.model.clone(),
             messages,
@@ -532,7 +547,7 @@ impl LlmClient {
             tool_choice,
             stream: Some(false),
             temperature: Some(self.temperature),
-            max_tokens: Some(4096),
+            max_tokens: Some(max_tokens as i32),
             top_p: Some(0.95),
             top_k: Some(20),
             chat_template_kwargs: Some(HashMap::from([(
@@ -566,6 +581,24 @@ impl LlmClient {
             usage: data.usage,
             timings: data.timings,
         })
+    }
+
+    /// Chat de un solo turno con `max_tokens` explícito; devuelve el `ChatOutcome`
+    /// completo (uso y timings) para medición.
+    pub async fn chat_with_max_tokens(&self, prompt: &str, max_tokens: u32) -> Result<ChatOutcome> {
+        self.chat_with_native_tools_max_tokens(
+            vec![Message {
+                role: "user".to_string(),
+                content: prompt.to_string(),
+                tool_calls: None,
+                tool_call_id: None,
+                name: None,
+            }],
+            None,
+            None,
+            max_tokens,
+        )
+        .await
     }
 
     /// Streaming chat with native tool calling

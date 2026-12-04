@@ -61,9 +61,9 @@ Implementar un `Decomposer` que tome nodos del árbol jerárquico marcados como 
 
 ## Evidencia de cumplimiento
 
-- [ ] Módulo creado y compila
-- [ ] Tests pasan (`cargo test decomposition::`)
-- [ ] Integración en hierarchy.rs compila
-- [ ] `cargo fmt --check` OK
-- [ ] `cargo clippy --all-targets -- -D warnings` OK
-- [ ] `python scripts/check_metarules.py` OK (REQ referenciado fuera de .docs/requirements)
+- [x] Módulo creado y compila
+- [x] Tests pasan (`cargo test decomposition::`)
+- [x] Integración en hierarchy.rs compila
+- [x] `cargo fmt --check` OK
+- [x] `cargo clippy --all-targets -- -D warnings` OK
+- [x] `python scripts/check_metarules.py` OK (REQ referenciado fuera de .docs/requirements)

@@ -230,10 +230,42 @@ enum Commands {
             help = "Base URL for the model"
         )]
         base_url: String,
-        #[arg(long, help = "Run only easy tasks (quick mode)")]
+        #[arg(long, help = "Run only easy tasks (quick mode: limit 10)")]
         quick: bool,
         #[arg(long, help = "Compare with previous benchmark result file")]
         compare: Option<String>,
+        #[arg(long, help = "Generate predictions (swebench/run_eval.py)")]
+        predict: bool,
+        #[arg(long, help = "Evaluate predictions (swebench/evaluate.py)")]
+        evaluate: bool,
+        #[arg(
+            long,
+            help = "Register the latest report (swebench/registry.py --register)"
+        )]
+        register: bool,
+        #[arg(long, help = "Show the historical registry table")]
+        table: bool,
+        #[arg(long, help = "Max instances (0 = all available)")]
+        limit: Option<usize>,
+        #[arg(long, help = "Restrict to a specific instance (repeatable)")]
+        instance: Vec<String>,
+        #[arg(long, default_value = "full", help = "Agent tool profile: full|bash")]
+        profile: String,
+        #[arg(long, help = "Model context window in tokens (0 = binary default)")]
+        context_window: Option<u32>,
+        #[arg(long, default_value = "10", help = "Max agent iterations per instance")]
+        max_iterations: u32,
+        #[arg(long, help = "Evaluate without running Docker (dry run)")]
+        dry_run: bool,
+        #[arg(long, help = "Python interpreter (default: python3)")]
+        python: Option<String>,
+        #[arg(long, help = "Run id for evaluation/registration")]
+        run_id: Option<String>,
+        #[arg(
+            long,
+            help = "Predictions JSONL (auto-derived from --model if omitted)"
+        )]
+        predictions: Option<String>,
     },
     /// Routing adaptativo (Fase 5)
     Routing {
@@ -419,27 +451,42 @@ async fn main() -> anyhow::Result<()> {
             base_url,
             quick,
             compare,
+            predict,
+            evaluate,
+            register,
+            table,
+            limit,
+            instance,
+            profile,
+            context_window,
+            max_iterations,
+            dry_run,
+            python,
+            run_id,
+            predictions,
         }) => {
-            if let Some(compare_file) = compare {
-                // Compare mode
-                let bench_file = std::env::current_dir()?
-                    .join("benchmark_results")
-                    .join(model.replace([':', '/'], "_"));
-                // This would need the test module's compare_results function
-                println!("Compare mode not fully implemented in main binary yet");
-                println!("  Modelo:          {}", model);
-                println!("  Resultados:      {}", bench_file.display());
-                println!("  Referencia:      {}", compare_file);
-                if !std::path::Path::new(&compare_file).exists() {
-                    println!("  Aviso: el archivo de referencia no existe todavía.");
-                }
-            } else {
-                // Import the test module's benchmark functions
-                // For now, just show help
-                println!("SWE-bench evaluation for model: {}", model);
-                println!("  Base URL: {}", base_url);
-                println!("  Modo rápido: {}", if quick { "sí" } else { "no" });
-                println!("Run with: cargo test --test swe_bench -- --nocapture");
+            let opts = lai::swebench_cli::SweBenchOptions {
+                model,
+                base_url,
+                quick,
+                compare,
+                predict,
+                evaluate,
+                register,
+                table,
+                limit,
+                instance,
+                profile,
+                context_window,
+                max_iterations,
+                dry_run,
+                python,
+                run_id,
+                predictions,
+            };
+            if let Err(e) = lai::swebench_cli::run(opts) {
+                eprintln!("bench-swe: {e}");
+                std::process::exit(1);
             }
         }
         Some(Commands::Specialist { command }) => {

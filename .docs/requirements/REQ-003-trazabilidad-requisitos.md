@@ -24,12 +24,12 @@ fuera del propio directorio de requisitos.
 
 ## Criterios de aceptación
 
-- [ ] Cada archivo `REQ-XXX-*.md` tiene frontmatter con `id`, `titulo`,
+- [x] Cada archivo `REQ-XXX-*.md` tiene frontmatter con `id`, `titulo`,
       `estado`, `prioridad`, `version`, `fecha_creacion`.
-- [ ] Cada `REQ-XXX` aprobado tiene al menos una referencia en código/docs.
-- [ ] No se referencia un requisito `Deprecado`.
-- [ ] `scripts/check_metarules.py` valida la estructura y la trazabilidad.
-- [ ] El índice `.docs/requirements/README.md` está actualizado.
+- [x] Cada `REQ-XXX` aprobado tiene al menos una referencia en código/docs.
+- [x] No se referencia un requisito `Deprecado`.
+- [x] `scripts/check_metarules.py` valida la estructura y la trazabilidad.
+- [x] El índice `.docs/requirements/README.md` está actualizado.
 
 ## Trazabilidad
 

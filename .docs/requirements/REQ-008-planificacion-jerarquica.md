@@ -31,25 +31,25 @@ inventar datos.
 
 ## Criterios de aceptación
 
-- [ ] Existe `HierarchyPolicy` validada (`max_depth`, `max_children`,
+- [x] Existe `HierarchyPolicy` validada (`max_depth`, `max_children`,
       `split_utilization`, `min_leaf_tokens`, `max_nodes`).
-- [ ] El árbol tiene raíz, fases topológicas y pasos; el orden es determinista
+- [x] El árbol tiene raíz, fases topológicas y pasos; el orden es determinista
       con `BTreeMap`/`BTreeSet`.
-- [ ] Cada paso conserva nombre, descripción, clase de tarea, tokens, riesgo,
+- [x] Cada paso conserva nombre, descripción, clase de tarea, tokens, riesgo,
       verificación y routing.
-- [ ] Un nodo que excede la capacidad se marca `Required` con hijos sugeridos;
+- [x] Un nodo que excede la capacidad se marca `Required` con hijos sugeridos;
       no se crean hijos semánticos en Fase 1.
-- [ ] Un nodo en `max_depth` se marca `DepthLimit`.
-- [ ] Un nodo sin modelo se marca `RoutingUnavailable` con la razón.
-- [ ] `CostSummary` devuelve `None` para USD/energía si falta cualquier dato;
+- [x] Un nodo en `max_depth` se marca `DepthLimit`.
+- [x] Un nodo sin modelo se marca `RoutingUnavailable` con la razón.
+- [x] `CostSummary` devuelve `None` para USD/energía si falta cualquier dato;
       no usa `0.0` como sustituto.
-- [ ] `PLAN_TREE.json` se guarda y se puede cargar.
-- [ ] `render_tree()` muestra modelo, estado de descomposición y coste.
-- [ ] `plan generate`, `plan show` y `plan execute` funcionan.
-- [ ] `plan execute` actualiza el estado del plan y guarda `PLAN.json`.
-- [ ] Hay tests de árbol, determinismo, capacidad, profundidad, routing
+- [x] `PLAN_TREE.json` se guarda y se puede cargar.
+- [x] `render_tree()` muestra modelo, estado de descomposición y coste.
+- [x] `plan generate`, `plan show` y `plan execute` funcionan.
+- [x] `plan execute` actualiza el estado del plan y guarda `PLAN.json`.
+- [x] Hay tests de árbol, determinismo, capacidad, profundidad, routing
       ausente, coste completo/incompleto, save/load y DAG inválido.
-- [ ] `cargo test` pasa.
+- [x] `cargo test` pasa.
 
 ## Trazabilidad
 
@@ -63,7 +63,7 @@ inventar datos.
 
 | Fecha | Comando | Resultado |
 |---|---|---|
-| 2026-12-03 | `cargo test` | Pendiente |
+| 2026-12-04 | `cargo test hierarchy::` | 11 tests pasaron (árbol determinista, capacidad, profundidad, routing no disponible, coste, persistencia `PLAN_TREE.json`). |
 
 ## Notas
 

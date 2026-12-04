@@ -187,7 +187,7 @@ marca explícitamente lo no verificado.
 Fase 0 (evidencia) ✅
   └── Fase 1 (routing + jerarquía + CLI) ✅
         ├── Fase 2 (descomposición + subagentes) ✅
-        │     └── Fase 5 (routing adaptativo) ⏳ (siguiente, depende de Fase 3 ✅)
+        │     └── Fase 5 (routing adaptativo) ✅
         ├── Fase 3 (medición) ✅
         └── Fase 4 (especialistas) ✅
 ```
