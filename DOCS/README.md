@@ -36,6 +36,9 @@ This directory contains technical documentation for lai.
 | [CAMBIOS_2026-11-29_HARNESS.md](CAMBIOS_2026-11-29_HARNESS.md) | Before/after record: harness fixes after analysing the 27 empty patches (Regla 10) |
 | [REVISION_EXTERNA_2026-11-30.md](REVISION_EXTERNA_2026-11-30.md) | What an external review got right, what is unverifiable, and what was measured (Reglas 6/7) |
 | [ESTADO_2026-11-30.md](ESTADO_2026-11-30.md) | Project state, verified capabilities and the full pending list (2026-11-30) |
+| [ESTADO_2026-12-04.md](ESTADO_2026-12-04.md) | **Current** project state: phases 0–5 done, verified specialist pipeline and real benchmarks, and the explicit pending list (2026-12-04) |
+| [CAMBIOS_2026-12-04_FASE4_ENTRENAMIENTO_REAL.md](CAMBIOS_2026-12-04_FASE4_ENTRENAMIENTO_REAL.md) | Before/after record: real specialist train/quantize/validate with llama.cpp, end-to-end evidence (Regla 10) |
+| [CAMBIOS_2026-12-04_BENCHMARKS_REALES.md](CAMBIOS_2026-12-04_BENCHMARKS_REALES.md) | Before/after record: real LLM benchmark adapter and SWE-bench CLI wired to the harness (Regla 10) |
 | [CAMBIOS_2026-12-01_BENCHMARK_HARNESS_CLOUD.md](CAMBIOS_2026-12-01_BENCHMARK_HARNESS_CLOUD.md) | Experimental harness comparison lai vs OpenCode with the same cloud model: how lai was run with `--allow-remote` (Rule 4 exception), results, token cost and limitations (Reglas 10/12) |
 | [REGLAS_METAPROYECTOS.md](REGLAS_METAPROYECTOS.md) | Adapted P0/P1/P2 ruleset from thinker, better-ai and better-project (Rules 1–3) |
 | [CAMBIOS_2026-12-03_METARREGLAS.md](CAMBIOS_2026-12-03_METARREGLAS.md) | Before/after record of the metarules adoption (Rule 10) |

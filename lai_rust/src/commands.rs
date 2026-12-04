@@ -4874,7 +4874,64 @@ pub async fn cmd_bench(command: crate::benchmark::BenchCommands) {
             baseline,
         } => {
             println!("📊 Comparing {} against baseline: {}", capability, baseline);
-            println!("   (Baseline comparison functionality to be implemented)");
+
+            // Cargar baseline real desde JSON (BenchmarkBaseline serializable).
+            let baseline_json = match std::fs::read_to_string(&baseline) {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!("❌ No se pudo leer el baseline '{}': {}", baseline, e);
+                    return;
+                }
+            };
+            let baseline_obj: crate::benchmark::BenchmarkBaseline =
+                match serde_json::from_str(&baseline_json) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        eprintln!("❌ Baseline inválido '{}': {}", baseline, e);
+                        return;
+                    }
+                };
+
+            let benchmarks = standard_benchmarks::all_benchmarks();
+            let Some(mut config) = benchmarks
+                .into_iter()
+                .find(|b| b.capability_id == capability)
+            else {
+                eprintln!(
+                    "❌ Unknown capability: {}. Use 'lai bench list' to see available.",
+                    capability
+                );
+                return;
+            };
+
+            let Some(adapter) = crate::benchmark::real_adapter_for(&config.capability_id) else {
+                eprintln!(
+                    "❌ '{}' no tiene adaptador real; no se puede comparar (Regla 6).",
+                    config.capability_id
+                );
+                return;
+            };
+
+            config.baseline = Some(baseline_obj);
+            let runner = BenchmarkRunner::new(config, adapter);
+            match runner.run().await {
+                Ok(result) => {
+                    print_benchmark_result(&result);
+                    if let Some(cmp) = &result.comparison {
+                        println!(
+                            "   vs baseline '{}': latencia {:+.1}% | éxito {:+.1}% | significativo: {}",
+                            cmp.baseline_name,
+                            cmp.latency_change_pct,
+                            cmp.success_rate_change_pct,
+                            cmp.statistically_significant
+                        );
+                        println!("   recomendación: {:?}", cmp.recommendation);
+                    } else {
+                        println!("   (sin comparación: baseline vacío o inválido)");
+                    }
+                }
+                Err(e) => eprintln!("❌ Benchmark failed: {}", e),
+            }
         }
     }
 }
@@ -4903,8 +4960,9 @@ fn print_benchmark_result(result: &crate::benchmark::BenchmarkResult) {
         m.total_tokens, m.avg_tokens_per_test, m.tokens_per_second
     );
     for tr in &result.test_results {
+        let tps = crate::benchmark::framework::compute_tokens_per_second(std::slice::from_ref(tr));
         println!(
-            "   - {}: {} | {} ms | {} tokens",
+            "   - {}: {} | {} ms (media) | {} tokens totales | {:.2} tok/s",
             tr.test_id,
             match tr.status {
                 crate::benchmark::ResultStatus::Passed => "PASSED",
@@ -4916,7 +4974,8 @@ fn print_benchmark_result(result: &crate::benchmark::BenchmarkResult) {
                 _ => "OTHER",
             },
             tr.latency_ms,
-            tr.tokens_used
+            tr.tokens_used,
+            tps
         );
     }
 }

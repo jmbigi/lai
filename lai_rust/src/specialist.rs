@@ -162,6 +162,16 @@ impl SpecialistRegistry {
             return Err(format!("Modelo no encontrado: {}", config.model_path));
         }
 
+        // `llama-quantize` no acepta datos de calibración por flag; la
+        // calibración real se hace con importance matrix (`llama-imatrix`).
+        // Avisamos en vez de ignorar el parámetro en silencio (P1.19/P1.26).
+        if config.calib_path.is_some() {
+            eprintln!(
+                "aviso: --calib-path no lo usa llama-quantize; genera una importance \
+                 matrix con `llama-imatrix` y pásala con LAI_QUANTIZE_EXTRA_ARGS=\"--imatrix <ruta>\"."
+            );
+        }
+
         let quant_config = QuantizationConfig {
             method: config.method,
             quant_type: config.quant_type.clone(),
@@ -185,9 +195,27 @@ impl SpecialistRegistry {
     pub async fn validate_specialist_real(
         &self,
         adapter_path: &Path,
+        base_model: &str,
+        task_classes: &[TaskClass],
+        n_runs: u32,
+    ) -> Result<ValidationReport, String> {
+        // Endpoint del servidor llama.cpp que sirve el modelo con el adaptador.
+        // Configurable con LAI_LLAMA_ENDPOINT; por defecto localhost:8080/v1.
+        let endpoint = std::env::var("LAI_LLAMA_ENDPOINT")
+            .unwrap_or_else(|_| "http://localhost:8080/v1".to_string());
+        self.validate_at(adapter_path, base_model, task_classes, n_runs, &endpoint)
+            .await
+    }
+
+    /// Implementación de validación con endpoint explícito (sin mutar el entorno
+    /// global). La usa el pipeline tras arrancar un servidor efímero.
+    async fn validate_at(
+        &self,
+        adapter_path: &Path,
         _base_model: &str,
         task_classes: &[TaskClass],
         n_runs: u32,
+        endpoint: &str,
     ) -> Result<ValidationReport, String> {
         if !adapter_path.exists() {
             return Err(format!(
@@ -213,10 +241,6 @@ impl SpecialistRegistry {
         let mut all_passed = true;
         let mut details = String::new();
 
-        // Endpoint del servidor llama.cpp que sirve el modelo con el adaptador.
-        // Configurable con LAI_LLAMA_ENDPOINT; por defecto localhost:8080/v1.
-        let endpoint = std::env::var("LAI_LLAMA_ENDPOINT")
-            .unwrap_or_else(|_| "http://localhost:8080/v1".to_string());
         let model_name = Path::new(&profile.base_model)
             .file_stem()
             .and_then(|s| s.to_str())
@@ -226,7 +250,7 @@ impl SpecialistRegistry {
         // Crear registro temporal con el especialista como modelo medible.
         let specialist_model_id = format!("specialist-{}", profile.id);
         let mut specialist_profile =
-            crate::routing::ModelProfile::new(&specialist_model_id, &endpoint, &model_name);
+            crate::routing::ModelProfile::new(&specialist_model_id, endpoint, &model_name);
         specialist_profile.measured = true;
         let registry = ModelRegistry::new(vec![specialist_profile]).map_err(|e| e.to_string())?;
 
@@ -308,19 +332,21 @@ impl SpecialistRegistry {
 
         // 3. Validate (opcional). Si no hay un servidor ya escuchando en
         //    LAI_LLAMA_ENDPOINT, se arranca uno local con el modelo cuantizado
-        //    (o el adaptador) y se detiene al terminar.
+        //    (o el adaptador) y se detiene al terminar. El endpoint se pasa
+        //    explícitamente (no se muta el entorno global).
         let val_report = if validate && !profile.specialist_for.is_empty() {
             let serve_model = quant_result
                 .as_ref()
                 .map(|q| q.quantized_model_path.clone())
                 .unwrap_or_else(|| PathBuf::from(&profile.adapter_path));
-            let _server = LocalLlamaServer::ensure(&serve_model).await?;
+            let (_server, endpoint) = LocalLlamaServer::ensure(&serve_model).await?;
             let report = self
-                .validate_specialist_real(
+                .validate_at(
                     Path::new(&profile.adapter_path),
                     &profile.base_model,
                     &profile.specialist_for,
                     3,
+                    &endpoint,
                 )
                 .await?;
             profile.validation_report = Some(report.clone());
@@ -346,11 +372,13 @@ struct LocalLlamaServer {
 }
 
 impl LocalLlamaServer {
-    async fn ensure(model: &Path) -> Result<Self, String> {
+    /// Devuelve el guard del servidor (si lo arrancó) y el endpoint a usar.
+    /// Si ya hay un `LAI_LLAMA_ENDPOINT` vivo, no arranca nada y devuelve ese.
+    async fn ensure(model: &Path) -> Result<(Self, String), String> {
         // ¿Ya hay un endpoint configurado y vivo?
         if let Ok(endpoint) = std::env::var("LAI_LLAMA_ENDPOINT") {
             if health_ok(&endpoint).await {
-                return Ok(Self { child: None });
+                return Ok((Self { child: None }, endpoint));
             }
         }
 
@@ -390,8 +418,7 @@ impl LocalLlamaServer {
         // Esperar readiness (hasta ~120 s).
         for _ in 0..240 {
             if health_ok(&endpoint).await {
-                std::env::set_var("LAI_LLAMA_ENDPOINT", &endpoint);
-                return Ok(guard);
+                return Ok((guard, endpoint));
             }
             tokio::time::sleep(std::time::Duration::from_millis(500)).await;
         }
@@ -413,16 +440,24 @@ impl Drop for LocalLlamaServer {
 }
 
 async fn health_ok(endpoint: &str) -> bool {
-    let url = format!("{}/health", endpoint.trim_end_matches('/'));
-    match reqwest::Client::new()
-        .get(&url)
-        .timeout(std::time::Duration::from_secs(2))
-        .send()
-        .await
-    {
-        Ok(resp) => resp.status().is_success(),
-        Err(_) => false,
+    // llama-server expone `/health` en la raíz; el endpoint de lai termina en
+    // `/v1`, así que se prueba la raíz y también `/v1/health` por compatibilidad.
+    let base = endpoint.trim_end_matches('/');
+    let root = base.strip_suffix("/v1").unwrap_or(base);
+    let client = reqwest::Client::new();
+    for url in [format!("{root}/health"), format!("{base}/health")] {
+        if let Ok(resp) = client
+            .get(&url)
+            .timeout(std::time::Duration::from_secs(2))
+            .send()
+            .await
+        {
+            if resp.status().is_success() {
+                return true;
+            }
+        }
     }
+    false
 }
 
 fn free_loopback_port() -> Result<u16, String> {

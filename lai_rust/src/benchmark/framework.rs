@@ -271,6 +271,25 @@ pub enum ComparisonRecommendation {
     Investigate, // Mixed results
 }
 
+/// Tokens por segundo reales a partir de las iteraciones medidas.
+///
+/// Se calcula como suma de tokens / suma de latencias de las iteraciones con
+/// `latency_ms > 0`. No se usa el promedio de latencia por test (inflaría el
+/// valor al combinarlo con la suma de tokens).
+pub fn compute_tokens_per_second(results: &[TestCaseResult]) -> f64 {
+    let (tokens, latency_ms) = results.iter().fold((0u64, 0u64), |acc, r| {
+        r.iterations
+            .iter()
+            .filter(|it| it.latency_ms > 0)
+            .fold(acc, |(tok, lat), it| (tok + it.tokens, lat + it.latency_ms))
+    });
+    if latency_ms > 0 {
+        tokens as f64 / (latency_ms as f64 / 1000.0)
+    } else {
+        0.0
+    }
+}
+
 /// Benchmark runner
 pub struct BenchmarkRunner {
     config: BenchmarkConfig,
@@ -611,6 +630,8 @@ impl BenchmarkRunner {
 
         let total_tokens: u64 = results.iter().map(|r| r.tokens_used).sum();
 
+        let tokens_per_second = compute_tokens_per_second(results);
+
         // Std dev
         let std_dev = if total > 1 {
             let variance = latencies
@@ -639,14 +660,7 @@ impl BenchmarkRunner {
             peak_memory_mb: peak_mem,
             total_tokens,
             avg_tokens_per_test: total_tokens as f64 / total.max(1) as f64,
-            tokens_per_second: {
-                let total_latency_ms: u64 = results.iter().map(|r| r.latency_ms).sum();
-                if total_latency_ms > 0 {
-                    total_tokens as f64 / (total_latency_ms as f64 / 1000.0)
-                } else {
-                    0.0
-                }
-            },
+            tokens_per_second,
             verification_rate: 0.0,
             error_rate: (failed + errors) as f64 / total.max(1) as f64,
             std_dev_latency_ms: std_dev,
@@ -1392,6 +1406,56 @@ mod tests {
         let criteria = SuccessCriteria::default();
         assert_eq!(criteria.min_success_rate, 0.95);
         assert_eq!(criteria.max_error_rate, 0.05);
+    }
+
+    #[test]
+    fn test_compute_tokens_per_second_uses_iterations() {
+        // Dos tests; cada uno con 2 iteraciones. Tokens sumados por iteración
+        // deben dividirse por la latencia sumada, no por el promedio por test.
+        let mk = |id: &str, lat: u64, tok: u64| TestCaseResult {
+            test_id: id.to_string(),
+            execution_id: format!("e-{id}"),
+            status: ResultStatus::Passed,
+            latency_ms: lat,
+            cpu_time_ms: 0,
+            peak_memory_mb: 0,
+            tokens_used: tok * 2,
+            verification_status: VerificationStatus::Unknown,
+            error: None,
+            output: None,
+            evidence_count: 0,
+            iterations: vec![
+                IterationResult {
+                    iteration: 0,
+                    latency_ms: lat,
+                    cpu_time_ms: 0,
+                    memory_mb: 0,
+                    status: ResultStatus::Passed,
+                    error: None,
+                    tokens: tok,
+                },
+                IterationResult {
+                    iteration: 1,
+                    latency_ms: lat,
+                    cpu_time_ms: 0,
+                    memory_mb: 0,
+                    status: ResultStatus::Passed,
+                    error: None,
+                    tokens: tok,
+                },
+            ],
+        };
+        let results = vec![mk("a", 100, 50), mk("b", 300, 150)];
+        // tokens totales = 2*(50+150)=400; latencia total = 2*(100+300)=800 ms
+        // tps = 400 / 0.8 = 500
+        let tps = compute_tokens_per_second(&results);
+        assert!((tps - 500.0).abs() < 1e-6, "tps={tps}");
+    }
+
+    #[test]
+    fn test_compute_tokens_per_second_zero_latency() {
+        let results: Vec<TestCaseResult> = Vec::new();
+        assert_eq!(compute_tokens_per_second(&results), 0.0);
     }
 
     #[test]

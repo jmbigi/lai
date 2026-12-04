@@ -1,5 +1,9 @@
 # Pendientes Prioritarios - lai (2026-11-30)
 
+> **Nota (2026-12-04):** el estado vigente y la lista de pendientes actualizada
+> están en [`ESTADO_2026-12-04.md`](ESTADO_2026-12-04.md). Este documento se
+> conserva como registro histórico de la priorización TUI/UX de esa fecha.
+
 > Documento generado tras commit `1c94cfe`. Estado actual: P1 UX completado, P1 Git/Auto-commit completado, P1 Init wizard completado. Quedan pendientes críticos para superar a OpenCode/Aider/Cline en nicho TUI local-soberano.
 
 ---

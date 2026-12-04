@@ -271,3 +271,23 @@
     reportar tokens/s. Documentar umbrales laxos como declarados, no aprobados.
   estado: implementada
   fecha: 2026-12-04
+
+- id: L-2026-016
+  proyecto: lai
+  fase: revision-48h
+  categoria: calidad
+  problema: >-
+    Revisar y probar los cambios de las 48 h reveló defectos que los tests no
+    cubrían: tokens/s se calculaba dividiendo tokens sumados por iteración entre
+    latencias promediadas por test (valor inflado ~3x); el servidor efímero del
+    pipeline mutaba LAI_LLAMA_ENDPOINT globalmente dejándolo apuntando a un
+    servidor muerto; --calib-path se aceptaba y se ignoraba en silencio; y
+    `bench compare` seguía siendo un stub.
+  recomendacion: >-
+    Calcular agregados desde los datos por iteración (no mezclar sumas con
+    promedios) y cubrirlo con un test de valor exacto. No mutar variables de
+    entorno globales para pasar contexto interno: devolver el valor y pasarlo
+    explícito. Avisar cuando un parámetro no tiene efecto en la herramienta
+    externa. Implementar o eliminar stubs antes de documentarlos como hechos.
+  estado: implementada
+  fecha: 2026-12-04

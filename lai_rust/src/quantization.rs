@@ -119,6 +119,15 @@ impl Quantizer {
             ));
         }
 
+        // La calibración real es una importance matrix (`--imatrix`), no un
+        // dataset por flag. Se avisa para no ignorar el parámetro en silencio.
+        if self.config.calib_path.is_some() {
+            eprintln!(
+                "aviso: calib_path no lo usa llama-quantize; usa `llama-imatrix` y \
+                 LAI_QUANTIZE_EXTRA_ARGS=\"--imatrix <ruta>\"."
+            );
+        }
+
         let original_size = std::fs::metadata(&self.config.model_path)
             .map(|m| m.len() / 1024 / 1024)
             .unwrap_or(0);

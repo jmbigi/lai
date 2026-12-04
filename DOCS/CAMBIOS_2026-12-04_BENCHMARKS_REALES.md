@@ -79,8 +79,10 @@ Evidencia real de los benchmarks (llama.cpp b12567, Qwen2.5-0.5B Q4_K_M):
 # A1 con servidor arriba
 $ LAI_BENCH_MODEL=qwen05 lai bench run lai.llm.inference --iterations 3
 ✅ Local LLM Inference Benchmark — éxito: true
-   tests: 2/2 | latencia media 231 ms | p50 310 ms | p95 310 ms | p99 310 ms
-   tokens: 711 totales | 355.5/test | 1538.96 tok/s
+   tests: 2/2 | latencia media 237 ms | p50 316 ms | p95 316 ms | p99 316 ms
+   tokens: 711 totales | 355.5/test | 499.30 tok/s
+   - short_answer: PASSED | 158 ms (media) | 258 tokens totales | 542.02 tok/s
+   - code_snippet: PASSED | 316 ms (media) | 453 tokens totales | 477.85 tok/s
    - short_answer: PASSED | 152 ms | 258 tokens
    - code_snippet: PASSED | 310 ms | 453 tokens
 
@@ -118,3 +120,26 @@ $ lai bench-swe --model qwen3-8b --compare swebench/data/evaluation/qwen3-8b-202
   lee tal cual (Regla 13), nunca se reescribe a mano.
 - Los umbrales del benchmark LLM son laxos y explícitos para CPU; una regresión
   es visible pero no se "aprueba" artificialmente.
+
+---
+
+## Revisión posterior (2026-12-04, mismas 48 h)
+
+Al revisar y probar estos cambios se detectaron y corrigieron cuatro defectos:
+
+| Defecto | Corrección |
+|---------|------------|
+| `tokens_per_second` dividía tokens **sumados por iteración** entre latencias **promediadas por test**, inflando el valor (~1539 tok/s falso). | Nueva `compute_tokens_per_second()` que divide tokens / latencias **por iteración**. Valor real: **~499 tok/s**. Test dedicado (`test_compute_tokens_per_second_uses_iterations`). |
+| `LocalLlamaServer::ensure` mutaba `LAI_LLAMA_ENDPOINT` globalmente; tras el pipeline quedaba apuntando a un servidor muerto y afectaba a `lai bench`/`validate` posteriores. | `ensure` devuelve `(guard, endpoint)` y la validación usa `validate_at(endpoint)`; ya no se toca el entorno. |
+| `--calib-path`/`calib_samples` se aceptaban y se ignoraban en silencio. | Aviso explícito: `llama-quantize` no usa dataset de calibración; la calibración real es `llama-imatrix` (`--imatrix` vía `LAI_QUANTIZE_EXTRA_ARGS`). |
+| `lai bench compare` era un stub ("to be implemented"). | Carga `BenchmarkBaseline` desde JSON, ejecuta el adaptador real y muestra delta de latencia/éxito + recomendación; errores explícitos si falta el archivo o es inválido. |
+
+Re-verificación tras las correcciones:
+
+```bash
+cargo fmt --check / clippy -D warnings / cargo test   # 359 tests
+python3 scripts/check_metarules.py                    # 103 OK
+python3 -m pytest swebench -q                         # 217 passed
+# pipeline real tras refactor: train→quantize(5.14x)→validate(acc 1.00), exit=0
+# benchmark real: ~237 ms media, ~499 tok/s
+```
