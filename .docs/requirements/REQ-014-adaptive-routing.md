@@ -47,12 +47,12 @@ Implementar routing adaptativo que aprenda de fallos observados y verificación 
 
 ## Evidencia de cumplimiento
 
-- [ ] `AdaptiveRouter` ajusta pesos basándose en historial de éxito/fallo por (modelo, task_class).
-- [ ] Cada escalado/fallo queda registrado con timestamp y contexto.
-- [ ] Fallback explícito a modelo mayor si todos los pesos caen por debajo de umbral.
-- [ ] Trazabilidad completa: cada decisión de routing trazable a mediciones/verificaciones.
-- [ ] Tests unitarios en `adaptive_routing::tests`.
-- [ ] `cargo fmt --check` OK
-- [ ] `cargo clippy --all-targets -- -D warnings` OK
-- [ ] `cargo test` OK
-- [ ] `python scripts/check_metarules.py` OK
+- [x] `AdaptiveRouter` ajusta pesos basándose en historial de éxito/fallo por (modelo, task_class).
+- [x] Cada escalado/fallo queda registrado con timestamp y contexto.
+- [x] Fallback explícito a modelo mayor si todos los pesos caen por debajo de umbral.
+- [x] Trazabilidad completa: cada decisión de routing trazable a mediciones/verificaciones.
+- [x] Tests unitarios en `adaptive_routing::tests` (11 tests) + `adaptation::tests` (7 tests).
+- [x] `cargo fmt --check` OK
+- [x] `cargo clippy --all-targets -- -D warnings` OK
+- [x] `cargo test` OK
+- [x] `python scripts/check_metarules.py` OK

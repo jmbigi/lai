@@ -8,7 +8,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
-use walkdir::WalkDir;
 
 /// Execution state for the FSM
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -382,7 +381,7 @@ impl ChangeEngine {
                 .strip_prefix(&self.workspace_root)
                 .unwrap()
                 .to_path_buf();
-            if path != PathBuf::from("") {
+            if !path.as_os_str().is_empty() {
                 current_files.push(path);
             }
         }

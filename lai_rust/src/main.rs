@@ -7,12 +7,10 @@ use lai::benchmark::BenchCommands;
 use lai::commands;
 use lai::init_wizard::{cmd_doctor, cmd_init};
 use lai::mcp_server::cmd_mcp;
-use lai::measurement::{CalibrationConfig, MeasurementConfig};
 use lai::memory_store::{CheckpointCommands, MemoryCommands};
 #[cfg(feature = "otel")]
 use lai::otel;
 use lai::planner::PlanCommands;
-use lai::routing::TaskClass;
 use lai::specialist::{cmd_specialist, SpecialistCommands};
 use lai::telemetry;
 use lai::tui::TuiApp;
@@ -247,18 +245,12 @@ enum Commands {
 /// Subcomandos para routing adaptativo.
 #[derive(clap::Subcommand, Debug)]
 pub enum RoutingCommands {
-    /// Ejecuta ciclo de adaptación de routing (REQ-014).
+    /// Ejecuta un ciclo de adaptación con evidencia real (REQ-014).
     Adapt {
-        #[arg(help = "Modelo a adaptar")]
-        model: String,
-        #[arg(help = "Clase de tarea (CodeEdit, Verification, etc.)")]
-        class: String,
-        #[arg(
-            long,
-            default_value = "10",
-            help = "Número de iteraciones de adaptación"
-        )]
-        n_iterations: u32,
+        #[arg(long, help = "Ruta del historial de routing")]
+        history: Option<String>,
+        #[arg(long, help = "Directorio de mediciones a ingerir")]
+        measurements_dir: Option<String>,
     },
     /// Muestra pesos actuales de routing para una clase de tarea.
     Weights {
@@ -488,12 +480,10 @@ async fn main() -> anyhow::Result<()> {
         }
         Some(Commands::Routing { command }) => match command {
             RoutingCommands::Adapt {
-                model,
-                class,
-                n_iterations,
+                history,
+                measurements_dir,
             } => {
-                let task_class = parse_task_class(&class);
-                commands::cmd_routing_adapt(n_iterations, Some(model), class).await;
+                commands::cmd_routing_adapt(history, measurements_dir).await;
             }
             RoutingCommands::Weights { class } => {
                 let task_class = parse_task_class(&class);

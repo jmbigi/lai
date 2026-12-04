@@ -530,40 +530,9 @@ REGLAS:
     }
 }
 
-/// Estima tokens (chars/4, mínimo 256).
-fn estimate_tokens(texts: &[&str]) -> u32 {
-    let total_chars: usize = texts.iter().map(|s| s.len()).sum();
-    (total_chars / 4).max(256) as u32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hierarchy::{DecompositionStatus, HierarchyNode};
-    use crate::planner::VerificationScope;
-    use crate::routing::{RiskLevel, TaskClass};
-
-    fn sample_parent() -> HierarchyNode {
-        HierarchyNode {
-            id: "parent-1".to_string(),
-            parent_id: None,
-            depth: 1,
-            name: "Refactor module".to_string(),
-            description: "Refactor large module into smaller files".to_string(),
-            task_class: TaskClass::CodeEdit,
-            estimated_tokens: 4096,
-            risk_level: RiskLevel::Medium,
-            verification: VerificationScope::default(),
-            routing: None,
-            decomposition: DecompositionStatus::Required {
-                suggested_children: 3,
-                required_tokens: 4096,
-                capacity_tokens: 1024,
-                reason: "Exceeds capacity".to_string(),
-            },
-            children: Vec::new(),
-        }
-    }
 
     #[test]
     fn validator_accepts_valid_children() {

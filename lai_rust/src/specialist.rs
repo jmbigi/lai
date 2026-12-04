@@ -1,13 +1,10 @@
 //! Especialistas locales (LoRA/QLoRA, cuantización, validadores).
 //! REQ-013, REQ-015, REQ-016, REQ-017
 
-use crate::routing::{ModelProfile, TaskClass};
-use crate::tools::ModelCost;
+use crate::routing::TaskClass;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::time::Instant;
-use uuid::Uuid;
 
 /// Perfil de especialista.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -91,24 +88,15 @@ impl SpecialistRegistry {
             ));
         }
 
-        let mut passed = true;
-        let mut details = String::new();
-        let mut accuracy = 0.9;
-        let mut latency_ms_avg = 150;
-        let mut memory_mb = 1024;
-
-        for tc in task_classes {
-            details.push_str(&format!("Validación para {:?}: OK\n", tc));
-        }
-
-        Ok(ValidationReport {
-            passed,
-            accuracy,
-            latency_ms_avg,
-            memory_mb,
-            details,
-            validated_at: chrono::Utc::now().to_rfc3339(),
-        })
+        // No se fabrican métricas: sin un benchmark ejecutado no hay evidencia.
+        Err(format!(
+            "Validación real no implementada para '{}' (modelo base '{}', {} clases, {} ejecuciones). \
+             Se requiere ejecutar el benchmark y medir accuracy/latencia/memoria antes de emitir un informe.",
+            adapter_path.display(),
+            base_model,
+            task_classes.len(),
+            n_runs
+        ))
     }
 }
 
@@ -369,10 +357,12 @@ impl Quantizer {
 
     pub fn generate_calibration_data(
         model_path: &str,
-        data_path: &str,
+        _data_path: &str,
         output_path: &str,
         n_samples: usize,
     ) -> Result<(), String> {
+        // `llama-quantize --calib-gen` genera las muestras automáticamente; el
+        // dataset externo se mantiene en la firma por compatibilidad de API.
         let mut cmd = std::process::Command::new("llama-quantize");
         cmd.arg("--calib-gen")
             .arg("--calib-samples")
@@ -554,7 +544,6 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
 mod tests {
     use super::*;
     use crate::routing::TaskClass;
-    use std::path::PathBuf;
 
     #[test]
     fn specialist_registry_register() {

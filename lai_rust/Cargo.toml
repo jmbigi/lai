@@ -89,13 +89,9 @@ strip = true
 
 [features]
 default = []
-# otel = [
-#     "opentelemetry",
-#     "opentelemetry-otlp",
-#     "opentelemetry_sdk",
-#     "tracing-opentelemetry",
-#     "tracing-subscriber",
-# ]
+# Declared so `cfg(feature = "otel")` is valid; the module is inert until the
+# optional OpenTelemetry dependencies are wired in.
+otel = []
 ml = [
     "candle-core",
     "candle-nn",

@@ -857,13 +857,13 @@ fn find_node_mut<'a>(node: &'a mut HierarchyNode, id: &str) -> Option<&'a mut Hi
 fn build_route_request_static(node: &HierarchyNode) -> crate::routing::RouteRequest {
     use crate::routing::{TaskClass, TaskConstraint};
     crate::routing::RouteRequest {
-        task_class: node.task_class.clone(),
+        task_class: node.task_class,
         constraint: if node.routing.as_ref().is_some() {
             TaskConstraint::SchemaBound
         } else {
             TaskConstraint::OpenEnded
         },
-        risk: node.risk_level.clone(),
+        risk: node.risk_level,
         estimated_prompt_tokens: node.estimated_tokens,
         estimated_completion_tokens: (node.estimated_tokens / 4).clamp(64, 2048),
         requires_reasoning: matches!(
@@ -1145,30 +1145,6 @@ mod tests {
         )
         .unwrap_err();
         assert!(error.contains("Dependencia inexistente"));
-    }
-
-    // Helper para construir RouteRequest desde un nodo (usado en descomposición y ejecución)
-    fn build_route_request_static(node: &HierarchyNode) -> crate::routing::RouteRequest {
-        use crate::routing::{RiskLevel, TaskClass, TaskConstraint};
-        crate::routing::RouteRequest {
-            task_class: node.task_class.clone(),
-            constraint: if node.routing.as_ref().is_some() {
-                TaskConstraint::SchemaBound
-            } else {
-                TaskConstraint::OpenEnded
-            },
-            risk: node.risk_level.clone(),
-            estimated_prompt_tokens: node.estimated_tokens,
-            estimated_completion_tokens: (node.estimated_tokens / 4).clamp(64, 2048),
-            requires_reasoning: matches!(
-                node.task_class,
-                TaskClass::Planning | TaskClass::Decomposition
-            ),
-        }
-    }
-
-    fn build_route_request(node: &HierarchyNode) -> crate::routing::RouteRequest {
-        build_route_request_static(node)
     }
 
     #[test]

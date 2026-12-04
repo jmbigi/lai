@@ -179,5 +179,30 @@
     explícito a modelo mayor si todos los pesos < umbral. Trazabilidad completa:
     cada decisión trazable a MeasurementRecord/VerificationRecord. CLI: `lai routing adapt`.
     Separación estricta: routing aprende, no "oculta fallos". Cada escalado queda registrado.
-  estado: pendiente
-  fecha: 2026-12-03
+  estado: implementada
+  fecha: 2026-12-04
+
+- id: L-2026-012
+  proyecto: lai
+  fase: fase5-revision-higiene
+  categoria: calidad
+  problema: >-
+    El commit af2271f ("Phase 5: Adaptive Routing REQ-014") marcaba Fase 5 como
+    completada pero el código no era funcional: AdaptiveRouter.learn() existía
+    pero get_weight() devolvía siempre neutral (0.5) ignorando model_weights;
+    cmd_routing_adapt fabricaba success=true/latencia falsa en vez de ingerir
+    mediciones reales; no existía AdaptationEngine; los tests usaban mocks que
+    no validaban la integración real; DOCS/PLAN_2026-12-03_SLM_JERARQUICO.md
+    seguía marcando Fase 5 como "pendiente"; artefactos temporales
+    (commit_msg*.txt, check_output.txt, test_output.txt, metarules_output.txt)
+    estaban versionados.
+  recomendacion: >-
+    (1) Nunca marcar una fase como completada sin verificación real (cargo test,
+    clippy, check_metarules). (2) Separar commits de higiene (clippy,
+    untrack artifacts) y features. (3) Evidencia real antes que asserts:
+    ingestion de MeasurementResult con corridas individuales, no success_rate
+    inventado. (4) Untrack artifacts con `git update-index --force-remove` y
+    .gitignore, no `rm`. (5) Flaggear código stub/falso (p.ej.
+    validate_specialist_real) como hallazgo incluso si está fuera de alcance.
+  estado: implementada
+  fecha: 2026-12-04

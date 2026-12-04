@@ -2,6 +2,7 @@
 //!
 //! v5.0 Architecture: Deterministic engineering, controlled autonomy, supply-chain security, bounded verifiability, measured efficiency.
 
+pub mod adaptation;
 pub mod adaptive_routing;
 pub mod aggregation;
 pub mod baseline;

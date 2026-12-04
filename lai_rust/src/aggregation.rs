@@ -1,14 +1,11 @@
 //! Agregación semántica de resultados de subagentes en nodos padre.
 //! REQ-011
 
-use crate::hierarchy::HierarchyNode;
 use crate::llm::{LlmClient, Message};
-use crate::routing::{RiskLevel, RouteRequest, TaskClass, TaskConstraint};
 use crate::telemetry::{end_task_span, record_llm_call, task_span};
 use crate::tools::ModelCost;
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
 use std::time::Duration;
 use uuid::Uuid;
 
@@ -54,7 +51,7 @@ impl DeterministicAggregationValidator {
         }
     }
 
-    pub fn validate(&self, response: &AggregationResponse) -> Result<(), String> {
+    fn validate(&self, response: &AggregationResponse) -> Result<(), String> {
         if response.summary.trim().is_empty() {
             return Err("Summary vacío".to_string());
         }
@@ -137,7 +134,7 @@ impl Aggregator {
 
         let mut last_errors = Vec::new();
 
-        for attempt in 0..=self.max_retries {
+        for _ in 0..=self.max_retries {
             let prompt = self.build_prompt(&request, &last_errors);
 
             let outcome = self
@@ -191,22 +188,22 @@ impl Aggregator {
                             .usage
                             .get("prompt_tokens")
                             .and_then(|v| v.as_u64())
-                            .unwrap_or(0) as u64,
+                            .unwrap_or(0),
                         output_tokens: outcome
                             .usage
                             .get("completion_tokens")
                             .and_then(|v| v.as_u64())
-                            .unwrap_or(0) as u64,
+                            .unwrap_or(0),
                         cache_creation_tokens: outcome
                             .usage
                             .get("cache_creation_tokens")
                             .and_then(|v| v.as_u64())
-                            .unwrap_or(0) as u64,
+                            .unwrap_or(0),
                         cache_read_tokens: outcome
                             .usage
                             .get("cache_read_tokens")
                             .and_then(|v| v.as_u64())
-                            .unwrap_or(0) as u64,
+                            .unwrap_or(0),
                         total_cost_usd: 0.0,
                     };
 
@@ -286,29 +283,9 @@ REGLAS:
     }
 }
 
-fn estimate_tokens(texts: &[&str]) -> u32 {
-    let total_chars: usize = texts.iter().map(|s| s.len()).sum();
-    (total_chars / 4).max(256) as u32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::llm::{ChatOutcome, LlmClient, Message};
-    use crate::tools::ModelCost;
-
-    // Mock LlmClient para tests deterministas
-    struct MockLlmClient {
-        response: String,
-    }
-
-    impl MockLlmClient {
-        fn new(response: String) -> Self {
-            Self { response }
-        }
-    }
-
-    // Nota: tests reales usan mock LlmClient; aquí tests de validador
 
     #[test]
     fn validator_accepts_valid_response() {

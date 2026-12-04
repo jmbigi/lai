@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Fase 5: Routing adaptativo basado en fallos observados (REQ-014)** — Bucle cerrado de aprendizaje para routing local con:
+  - `adaptive_routing.rs`: `AdaptiveRouter` aprende de evidencia real (outcomes + mediciones/verificaciones) → pesos dinámicos por (modelo, task_class) con prior neutro (0.5) + UCB score (`c=0.1`) para exploración controlada. `RoutingHistory` almacena decisions/outcomes/evidence/adaptations/escalations/weights con ventana deslizante (default 1000). `AdaptiveModelRegistry` selecciona por score con fallback explícito y escalado registrado (`escalation_threshold=0.1`). 11 tests unitarios.
+  - `adaptation.rs` (nuevo): `MeasurementRecord` (desde `MeasurementResult` con corridas individuales, exige `runs` no vacío, id determinista); `VerificationRecord` (desde `VerificationReport` ejecutado); `AdaptationEngine` ingiere ambos, idempotente, `ingest_measurements_from_dir` lee `measurements/*.json`. 7 tests unitarios.
+  - `subagent_executor.rs`: `execute_tree` integra routing adaptativo opcional: si existe `routing_history.json`, carga `AdaptiveModelRegistry` y usa pesos aprendidos para cada hoja; `record_outcome` + `save_history` tras cada hoja para aprendizaje online. Sin historial = routing estático idéntico.
+  - CLI: `lai routing adapt --history <path> --measurements-dir <path>` (ciclo real, no simula), `lai routing weights <class>`, `lai routing save-history/load-history`.
+  - `measurement.rs`: `MeasurementRecord::from_result` exige corridas reales (no inventa de `success_rate`).
+  - `specialist.rs`: `validate_specialist_real` ya no fabrica métricas; devuelve `Err` explicando que falta benchmark real.
+  - Higiene: clippy 0 errores, 332 tests pasan, metarules 91 checks OK. Artefactos temporales untracked + `.gitignore`.
+  - Documentación: PLAN Fase 5 ✅, REQ-014 checkboxes ✅, lecciones L-2026-011/012. (Regla 10: `DOCS/CAMBIOS_2026-12-04_FASE5_ROUTING_ADAPTATIVO.md`)
+
 - **Fase 2: Descomposición semántica y subagentes por nodo** — Pipeline completo `lai plan decompose/execute --decompose` con:
   - `decomposition.rs`: `DecompositionPolicy` (max_depth=3, max_children=5, max_nodes=50, token_budget=50000, time_budget_secs=1800, split_utilization=0.5), `Decomposer` (LLM + validador + reintentos máx 3), `DeterministicValidator` extendido (policy checks: depth, max_nodes, token_budget, time_budget, DAG validation, reintentos máx 3).
   - `hierarchy.rs`: `decompose_all()`, `decompose_node()`, `decompose_node_internal()` con política pasada por parámetro, validador con policy, descomposición recursiva de nodos `Required`/`DepthLimit`.

@@ -3,12 +3,10 @@
 //! Ejecuta benchmarks reales, persiste métricas y actualiza ModelProfile.
 //! Regla 11/12: solo datos medidos, Wilson 95% para SWE-bench, no cifras inventadas.
 
-use crate::llm::{ChatOutcome, LlmClient, Message, ToolSchema};
-use crate::routing::{ModelProfile, ModelRegistry, RouteRequest, RoutingPolicy, TaskClass};
+use crate::llm::{LlmClient, Message};
+use crate::routing::{ModelProfile, ModelRegistry, TaskClass};
 use crate::telemetry::{end_task_span, record_llm_call, task_span};
-use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
@@ -139,7 +137,6 @@ impl MeasurementEngine {
             .ok_or_else(|| format!("Modelo '{}' no encontrado en registro", model_id))?;
 
         let mut runs = Vec::new();
-        let mut successful_runs = 0;
 
         // Warmup runs
         for _ in 0..self.config.warmup_runs {
@@ -233,7 +230,6 @@ impl MeasurementEngine {
                 error: None,
             };
             runs.push(run);
-            successful_runs += 1;
             end_task_span(
                 &run_id.clone(),
                 true,
@@ -470,23 +466,25 @@ impl MeasurementEngine {
         content.push_str("| Modelo | Clase | Latencia (ms) | Prompt Tokens | Completion Tokens | Tasa Éxito | Muestras | Timestamp |\n");
         content.push_str("|--------|-------|---------------|---------------|-------------------|------------|----------|-----------|\n");
 
-        // Cargar mediciones desde el directorio de resultados
+        // Cargar mediciones desde el directorio de resultados para todas las clases.
         for profile in &self.registry.profiles {
-            if let Ok(measurements) =
-                load_measurements_for(&self.results_dir, &profile.id, TaskClass::CodeEdit)
-            {
-                for m in measurements {
-                    content.push_str(&format!(
-                        "| {} | {:?} | {} | {} | {} | {:.1}% | {} | {} |\n",
-                        m.model_id,
-                        m.task_class,
-                        m.latency_ms_avg,
-                        m.prompt_tokens_avg,
-                        m.completion_tokens_avg,
-                        m.success_rate * 100.0,
-                        m.sample_size,
-                        m.timestamp
-                    ));
+            for task_class in TaskClass::all() {
+                if let Ok(measurements) =
+                    load_measurements_for(&self.results_dir, &profile.id, task_class)
+                {
+                    for m in measurements {
+                        content.push_str(&format!(
+                            "| {} | {:?} | {} | {} | {} | {:.1}% | {} | {} |\n",
+                            m.model_id,
+                            m.task_class,
+                            m.latency_ms_avg,
+                            m.prompt_tokens_avg,
+                            m.completion_tokens_avg,
+                            m.success_rate * 100.0,
+                            m.sample_size,
+                            m.timestamp
+                        ));
+                    }
                 }
             }
         }
@@ -636,18 +634,41 @@ pub fn load_measurements_for(
     Ok(results)
 }
 
+/// Carga todos los resultados de medición de un directorio.
+///
+/// Un JSON inválido devuelve error con su ruta: no se ignoran datos corruptos.
+pub fn load_all_measurements(
+    results_dir: impl AsRef<Path>,
+) -> Result<Vec<MeasurementResult>, String> {
+    let dir = results_dir.as_ref();
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
+
+    let mut results = Vec::new();
+    for entry in
+        std::fs::read_dir(dir).map_err(|e| format!("No se pudo leer {}: {}", dir.display(), e))?
+    {
+        let entry =
+            entry.map_err(|e| format!("Error leyendo entrada de {}: {}", dir.display(), e))?;
+        let path = entry.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
+            continue;
+        }
+        let content = std::fs::read_to_string(&path)
+            .map_err(|e| format!("Error leyendo {}: {}", path.display(), e))?;
+        let result: MeasurementResult = serde_json::from_str(&content)
+            .map_err(|e| format!("Medición invalida en {}: {}", path.display(), e))?;
+        results.push(result);
+    }
+
+    results.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+    Ok(results)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::routing::{ModelProfile, ModelRegistry, TaskClass};
-
-    fn sample_registry() -> ModelRegistry {
-        let profile = ModelProfile::new("test-model", "http://localhost:8080/v1", "test-model")
-            .with_task_classes(TaskClass::all())
-            .with_parameters(7.0)
-            .with_energy(0.01);
-        ModelRegistry::new(vec![profile]).unwrap()
-    }
 
     #[test]
     fn measurement_config_defaults() {

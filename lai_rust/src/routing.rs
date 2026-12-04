@@ -370,6 +370,14 @@ impl RouteRequest {
         self.estimated_prompt_tokens
             .saturating_add(self.estimated_completion_tokens)
     }
+
+    /// Una tarea abierta, de razonamiento o de riesgo alto exige el mayor
+    /// perfil capaz; el resto puede usar el menor perfil capaz.
+    pub fn needs_large_model(&self) -> bool {
+        self.constraint == TaskConstraint::OpenEnded
+            || self.requires_reasoning
+            || self.risk >= RiskLevel::High
+    }
 }
 
 /// Politica de routing. Los limites opcionales se declaran de forma explicita.
@@ -598,12 +606,15 @@ impl ModelRegistry {
         Ok(())
     }
 
-    /// Selecciona un perfil de forma determinista. Sin candidatos devuelve Err.
-    pub fn route(
+    /// Perfiles que cumplen capacidad, clases, contexto y política local-only.
+    ///
+    /// Es la base compartida por el routing estático y el adaptativo: ambos
+    /// deben elegir únicamente entre perfiles capaces.
+    pub(crate) fn capable_profiles(
         &self,
         request: &RouteRequest,
         policy: &RoutingPolicy,
-    ) -> Result<RoutingDecision, String> {
+    ) -> Result<Vec<ModelProfile>, String> {
         policy.validate()?;
 
         if request.total_tokens() == 0 {
@@ -611,7 +622,7 @@ impl ModelRegistry {
         }
 
         let total_tokens = request.total_tokens();
-        let mut candidates: Vec<&ModelProfile> = self
+        let candidates: Vec<ModelProfile> = self
             .profiles
             .iter()
             .filter(|profile| profile.supports(request.task_class))
@@ -619,6 +630,7 @@ impl ModelRegistry {
             .filter(|profile| profile.context_window >= total_tokens)
             .filter(|profile| profile.max_output_tokens >= request.estimated_completion_tokens)
             .filter(|profile| !policy.require_measured || profile.measured)
+            .cloned()
             .collect();
 
         if candidates.is_empty() {
@@ -632,63 +644,23 @@ impl ModelRegistry {
             ));
         }
 
-        candidates.sort_by(|a, b| {
-            let a_size = a.parameter_count_b.unwrap_or(f64::INFINITY);
-            let b_size = b.parameter_count_b.unwrap_or(f64::INFINITY);
-            a_size.total_cmp(&b_size).then_with(|| a.id.cmp(&b.id))
-        });
+        Ok(candidates)
+    }
 
-        let needs_large = request.constraint == TaskConstraint::OpenEnded
-            || request.requires_reasoning
-            || request.risk >= RiskLevel::High;
-
-        let (selected, fallback, reason) = if needs_large {
-            let selected = *candidates.last().expect("candidates no esta vacio");
-            let fallback = candidates
-                .iter()
-                .copied()
-                .find(|profile| profile.id != selected.id);
-            (
-                selected,
-                fallback,
-                "tarea abierta, de razonamiento o de riesgo alto: se elige el mayor perfil capaz"
-                    .to_string(),
-            )
-        } else {
-            let limit = policy.default_max_parameters_b;
-            let selected = candidates
-                .iter()
-                .copied()
-                .find(|profile| {
-                    profile
-                        .parameter_count_b
-                        .map(|size| size <= limit)
-                        .unwrap_or(false)
-                })
-                .unwrap_or_else(|| *candidates.first().expect("candidates no esta vacio"));
-            let fallback = candidates
-                .iter()
-                .rev()
-                .copied()
-                .find(|profile| profile.id != selected.id);
-            let reason = if selected
-                .parameter_count_b
-                .map(|size| size <= limit)
-                .unwrap_or(false)
-            {
-                format!(
-                    "menor perfil capaz dentro del limite de {}B",
-                    policy.default_max_parameters_b
-                )
-            } else {
-                format!(
-                    "ningun perfil dentro del limite de {}B; se usa el menor disponible",
-                    policy.default_max_parameters_b
-                )
-            };
-            (selected, fallback, reason)
-        };
-
+    /// Construye una decisión con coste, estado de presupuesto y warnings.
+    ///
+    /// La usan tanto el routing estático como el adaptativo para no duplicar
+    /// las reglas de coste/energía y para que ninguna decisión adaptativa
+    /// pueda saltarse las comprobaciones de presupuesto.
+    pub(crate) fn build_decision(
+        request: &RouteRequest,
+        policy: &RoutingPolicy,
+        selected: ModelProfile,
+        fallback: Option<ModelProfile>,
+        reason: String,
+    ) -> RoutingDecision {
+        let total_tokens = request.total_tokens();
+        let needs_large = request.needs_large_model();
         let estimated = selected.estimate_cost(
             request.estimated_prompt_tokens,
             request.estimated_completion_tokens,
@@ -758,15 +730,86 @@ impl ModelRegistry {
             }
         }
 
-        Ok(RoutingDecision {
+        RoutingDecision {
             request: request.clone(),
-            selected: selected.clone(),
-            fallback: fallback.cloned(),
+            selected,
+            fallback,
             reason,
             estimated,
             budget_status,
             warnings,
-        })
+        }
+    }
+
+    /// Selecciona un perfil de forma determinista. Sin candidatos devuelve Err.
+    pub fn route(
+        &self,
+        request: &RouteRequest,
+        policy: &RoutingPolicy,
+    ) -> Result<RoutingDecision, String> {
+        let mut candidates = self.capable_profiles(request, policy)?;
+
+        candidates.sort_by(|a, b| {
+            let a_size = a.parameter_count_b.unwrap_or(f64::INFINITY);
+            let b_size = b.parameter_count_b.unwrap_or(f64::INFINITY);
+            a_size.total_cmp(&b_size).then_with(|| a.id.cmp(&b.id))
+        });
+
+        let (selected, fallback, reason) = choose_static(&candidates, request, policy);
+        Ok(Self::build_decision(
+            request, policy, selected, fallback, reason,
+        ))
+    }
+}
+
+/// Elección determinista del routing estático.
+fn choose_static(
+    candidates: &[ModelProfile],
+    request: &RouteRequest,
+    policy: &RoutingPolicy,
+) -> (ModelProfile, Option<ModelProfile>, String) {
+    if request.needs_large_model() {
+        let selected = candidates.last().expect("candidates no esta vacio").clone();
+        let fallback = candidates
+            .iter()
+            .find(|profile| profile.id != selected.id)
+            .cloned();
+        (
+            selected,
+            fallback,
+            "tarea abierta, de razonamiento o de riesgo alto: se elige el mayor perfil capaz"
+                .to_string(),
+        )
+    } else {
+        let limit = policy.default_max_parameters_b;
+        let selected = candidates
+            .iter()
+            .find(|profile| {
+                profile
+                    .parameter_count_b
+                    .map(|size| size <= limit)
+                    .unwrap_or(false)
+            })
+            .unwrap_or_else(|| candidates.first().expect("candidates no esta vacio"))
+            .clone();
+        let fallback = candidates
+            .iter()
+            .rev()
+            .find(|profile| profile.id != selected.id)
+            .cloned();
+        let reason = if selected
+            .parameter_count_b
+            .map(|size| size <= limit)
+            .unwrap_or(false)
+        {
+            format!("menor perfil capaz dentro del limite de {}B", limit)
+        } else {
+            format!(
+                "ningun perfil dentro del limite de {}B; se usa el menor disponible",
+                limit
+            )
+        };
+        (selected, fallback, reason)
     }
 }
 

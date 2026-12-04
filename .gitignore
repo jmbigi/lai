@@ -67,3 +67,9 @@ lai_rust/target/
 # Local knowledge/lessons storage (never commit generated indexes)
 .docs/.storage/
 lessons_context.txt
+
+# Temporary commit messages and test/check outputs (artifacts)
+commit_msg*.txt
+lai_rust/check_output.txt
+lai_rust/test_output.txt
+metarules_output.txt

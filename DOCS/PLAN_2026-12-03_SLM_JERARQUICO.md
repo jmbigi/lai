@@ -157,28 +157,29 @@ marca explícitamente lo no verificado.
 
 ## Fase 5 — Routing adaptativo
 
-**Estado:** pendiente (siguiente, depende de Fase 3 ✅).
+**Estado:** ✅ completada (2026-12-04).
 
 - Usar fallos observados y verificación por nodo para ajustar el routing.
 - Mantener el fallback explícito y la trazabilidad.
 - Evitar que el sistema aprenda a ocultar fallos: cada escalado debe quedar
   registrado.
 
-### Entregables planificados
+### Entregables completados
 
-- `adaptive_routing.rs` extendido: `AdaptiveRouter` aprende de `MeasurementEngine` y `VerificationEngine`.
-- `RoutingPolicy` extendido: pesos dinámicos basados en historial de éxito/fallo por (modelo, task_class).
-- `AdaptationEngine` (nuevo): procesa `MeasurementRecord` y `VerificationRecord` para ajustar pesos.
-- CLI: `lai routing adapt` para ejecutar ciclo de adaptación manual/automático.
+- `adaptive_routing.rs` extendido: `AdaptiveRouter` aprende de `MeasurementEngine` y `VerificationEngine` mediante evidencia real (`EvidenceSample` con trials/successes/latency). Pesos dinámicos con prior neutro (0.5) + UCB score para exploración controlada.
+- `RoutingPolicy` extendido: `escalation_threshold` y parámetros UCB en `AdaptiveConfig`.
+- `AdaptationEngine` (nuevo módulo `adaptation.rs`): procesa `MeasurementRecord` (desde `MeasurementResult` con corridas individuales) y `VerificationRecord` (desde `VerificationReport` ejecutado) para ajustar pesos. Ingesta idempotente desde `measurements/`.
+- CLI: `lai routing adapt --history <path> --measurements-dir <path>` ejecuta ciclo de adaptación manual. `lai routing weights <class>` muestra pesos y scores. `lai routing save-history/load-history` para persistencia.
+- Subagent executor integra routing adaptativo: si existe `routing_history.json`, los pesos aprendidos influyen en la selección de modelo en hojas; sin historial, comportamiento idéntico al routing estático.
 
-### Criterios de aceptación
+### Criterios de aceptación (cumplidos)
 
-- [ ] `AdaptiveRouter` ajusta pesos basándose en historial de éxito/fallo por (modelo, task_class).
-- [ ] Cada escalado/fallo queda registrado con timestamp y contexto.
-- [ ] Fallback explícito a modelo mayor si todos los pesos caen por debajo de umbral.
-- [ ] Trazabilidad completa: cada decisión de routing trazable a mediciones/verificaciones.
-- [ ] Tests unitarios en `adaptive_routing::tests`.
-- [ ] `cargo fmt --check`, `cargo clippy`, `cargo test`, `python scripts/check_metarules.py` pasan.
+- [x] `AdaptiveRouter` ajusta pesos basándose en historial de éxito/fallo por (modelo, task_class).
+- [x] Cada escalado/fallo queda registrado con timestamp y contexto (`AdaptationRecord`, `EscalationRecord`).
+- [x] Fallback explícito a modelo mayor si todos los pesos caen por debajo de umbral (`escalation_threshold`).
+- [x] Trazabilidad completa: cada decisión de routing trazable a mediciones/verificaciones (`evidence_ids`, `source_ids`).
+- [x] Tests unitarios en `adaptive_routing::tests` (11 tests) + `adaptation::tests` (7 tests).
+- [x] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `python scripts/check_metarules.py` pasan.
 
 ## Orden de ejecución y dependencias
 

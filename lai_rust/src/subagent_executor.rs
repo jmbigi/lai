@@ -1,17 +1,17 @@
 //! Ejecución de subagentes LLM por nodo hoja con budget, checkpoint y rollback.
 //! REQ-010
 
-use crate::change_engine::{ChangeEngine, ChangeEngineConfig};
+use crate::adaptive_routing::{AdaptiveConfig, AdaptiveModelRegistry, AdaptiveRouter};
+use crate::change_engine::ChangeEngine;
 use crate::hierarchy::HierarchyNode;
-use crate::llm::{LlmClient, Message, ToolSchema};
-use crate::measurement::{MeasurementEngine, MeasurementResult};
-use crate::routing::{ModelRegistry, RoutingPolicy};
+use crate::llm::{LlmClient, Message};
+use crate::measurement::MeasurementEngine;
 use crate::telemetry::{
     end_task_span, record_llm_call, record_tool_call, record_verification, task_span,
 };
 use crate::tools::{ModelCost, ToolContext, ToolRegistry, ToolResponseType};
 use crate::verification_engine::VerificationEngine;
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -138,9 +138,12 @@ impl SubAgentExecutor {
         let available_tools = self.get_available_tools(node);
 
         let mut total_cost = ModelCost::default();
+        let mut total_prompt_tokens: u32 = 0;
+        let mut total_completion_tokens: u32 = 0;
         let mut tool_calls = Vec::new();
-        let mut final_output = String::new();
+        let final_output: String;
         let mut tool_call_count = 0;
+        let mut llm_calls: u32 = 0;
 
         // Bucle de tool calls (máx max_tool_calls)
         loop {
@@ -241,11 +244,26 @@ impl SubAgentExecutor {
                 total_cost_usd: 0.0,
             };
             total_cost.add(&step_cost);
+            llm_calls = llm_calls.saturating_add(1);
+            total_prompt_tokens = total_prompt_tokens.saturating_add(
+                outcome
+                    .usage
+                    .get("prompt_tokens")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0) as u32,
+            );
+            total_completion_tokens = total_completion_tokens.saturating_add(
+                outcome
+                    .usage
+                    .get("completion_tokens")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0) as u32,
+            );
 
             // Telemetría LLM
             record_llm_call(
                 &task_id,
-                &self.llm_client.model(),
+                self.llm_client.model(),
                 outcome.usage.get("prompt_tokens").and_then(|v| v.as_u64()),
                 outcome
                     .usage
@@ -511,7 +529,7 @@ impl SubAgentExecutor {
                     // Persistir individualmente (opcional, para debug)
                     let _ = engine.persist_result(&crate::measurement::MeasurementResult {
                         model_id: routing.selected.id.clone(),
-                        task_class: node.task_class.clone(),
+                        task_class: node.task_class,
                         runs: vec![run.clone()],
                         latency_ms_avg: step_latency_ms,
                         latency_ms_p50: step_latency_ms,
@@ -532,66 +550,48 @@ impl SubAgentExecutor {
         // Al final de ejecución exitosa: actualizar perfil con métricas agregadas
         if let Some(engine) = &mut self.measurement_engine {
             if !tool_calls.is_empty() {
-                let successful_calls: Vec<_> = tool_calls.iter().filter(|tc| tc.success).collect();
-                if !successful_calls.is_empty() {
-                    let total_latency: u64 = successful_calls.iter().map(|tc| tc.duration_ms).sum();
-                    let avg_latency = total_latency / successful_calls.len() as u64;
-                    let total_prompt: u32 = successful_calls
-                        .iter()
-                        .map(|tc| {
-                            tc.arguments
-                                .get("prompt_tokens")
-                                .and_then(|v| v.as_u64())
-                                .unwrap_or(0) as u32
-                        })
-                        .sum();
-                    let total_completion: u32 = successful_calls
-                        .iter()
-                        .map(|tc| {
-                            tc.arguments
-                                .get("completion_tokens")
-                                .and_then(|v| v.as_u64())
-                                .unwrap_or(0) as u32
-                        })
-                        .sum();
-                    let avg_prompt = total_prompt / successful_calls.len() as u32;
-                    let avg_completion = total_completion / successful_calls.len() as u32;
-                    let success_rate = successful_calls.len() as f32 / tool_calls.len() as f32;
+                let successful_calls = tool_calls.iter().filter(|tc| tc.success).count();
+                let total_latency: u64 = tool_calls.iter().map(|tc| tc.duration_ms).sum();
+                let avg_latency = total_latency / tool_calls.len() as u64;
+                let calls = llm_calls.max(1);
+                let avg_prompt = total_prompt_tokens / calls;
+                let avg_completion = total_completion_tokens / calls;
+                let success_rate = successful_calls as f32 / tool_calls.len() as f32;
 
-                    let result = crate::measurement::MeasurementResult {
-                        model_id: routing.selected.id.clone(),
-                        task_class: node.task_class.clone(),
-                        runs: tool_calls
-                            .iter()
-                            .filter_map(|tc| {
-                                if tc.success {
-                                    Some(crate::measurement::MeasurementRun {
-                                        run_id: format!("{}-{}", task_id, tc.tool),
-                                        timestamp: chrono::Utc::now().to_rfc3339(),
-                                        prompt_tokens: avg_prompt,
-                                        completion_tokens: avg_completion,
-                                        latency_ms: tc.duration_ms,
-                                        success: true,
-                                        error: None,
-                                    })
-                                } else {
-                                    None
-                                }
-                            })
-                            .collect(),
-                        latency_ms_avg: avg_latency,
-                        latency_ms_p50: avg_latency,
-                        latency_ms_p95: avg_latency,
-                        prompt_tokens_avg: avg_prompt,
-                        completion_tokens_avg: avg_completion,
-                        success_rate,
-                        sample_size: successful_calls.len() as u32,
-                        timestamp: chrono::Utc::now().to_rfc3339(),
-                        energy_wh_estimate: None,
-                    };
+                let result = crate::measurement::MeasurementResult {
+                    model_id: routing.selected.id.clone(),
+                    task_class: node.task_class,
+                    runs: tool_calls
+                        .iter()
+                        .map(|tc| crate::measurement::MeasurementRun {
+                            run_id: format!("{}-{}", task_id, tc.tool),
+                            timestamp: chrono::Utc::now().to_rfc3339(),
+                            prompt_tokens: avg_prompt,
+                            completion_tokens: avg_completion,
+                            latency_ms: tc.duration_ms,
+                            success: tc.success,
+                            error: if tc.success {
+                                None
+                            } else {
+                                Some("tool call falló".to_string())
+                            },
+                        })
+                        .collect(),
+                    latency_ms_avg: avg_latency,
+                    latency_ms_p50: avg_latency,
+                    latency_ms_p95: avg_latency,
+                    prompt_tokens_avg: avg_prompt,
+                    completion_tokens_avg: avg_completion,
+                    success_rate,
+                    sample_size: tool_calls.len() as u32,
+                    timestamp: chrono::Utc::now().to_rfc3339(),
+                    energy_wh_estimate: None,
+                };
 
-                    let _ = engine.update_profile_with_measurement(&result);
-                    let _ = engine.save_registry("lai_models.json");
+                if let Err(e) = engine.update_profile_with_measurement(&result) {
+                    eprintln!("No se pudo actualizar el perfil medido: {}", e);
+                } else if let Err(e) = engine.save_registry("lai_models.json") {
+                    eprintln!("No se pudo guardar lai_models.json: {}", e);
                 }
             }
         }
@@ -676,6 +676,16 @@ pub async fn execute_tree(
     routing_policy: &crate::routing::RoutingPolicy,
     max_iterations: u32,
 ) -> Result<crate::change_engine::ExecutionResult, String> {
+    // Historial adaptativo opcional: si existe `routing_history.json`, sus
+    // pesos aprendidos se usan para elegir modelo en las hojas. Sin historial
+    // el comportamiento es exactamente el routing estático.
+    let history_path = std::path::PathBuf::from(
+        AdaptiveConfig::default()
+            .history_path
+            .unwrap_or_else(|| "routing_history.json".to_string()),
+    );
+    let mut adaptive = load_adaptive_registry(registry, routing_policy, &history_path)?;
+
     // 1. Descomponer todos los nodos Required/DepthLimit
     let policy = crate::decomposition::DecompositionPolicy::default();
     hierarchy
@@ -696,13 +706,24 @@ pub async fn execute_tree(
         }
 
         // Buscar nodo mutable
-        if let Some(node) = hierarchy.find_node_mut(&node_id) {
-            // Asignar routing si no tiene
-            if node.routing.is_none() {
+        if let Some(node) = hierarchy.find_node_mut(node_id) {
+            let mut adaptive_decision_id = None;
+            if let Some(adaptive_registry) = adaptive.as_mut() {
+                // Re-evaluar la hoja con los pesos aprendidos. La selección
+                // adaptativa mantiene las restricciones de capacidad/riesgo.
+                let request = build_route_request(node);
+                match adaptive_registry.route(&request, routing_policy) {
+                    Ok(decision) => {
+                        adaptive_decision_id = Some(decision.decision_id.clone());
+                        node.routing = Some(decision.decision);
+                    }
+                    Err(e) => return Err(format!("Routing adaptativo falló: {}", e)),
+                }
+            } else if node.routing.is_none() {
                 let request = build_route_request(node);
                 match registry.route(&request, routing_policy) {
                     Ok(decision) => node.routing = Some(decision),
-                    Err(e) => {
+                    Err(_) => {
                         failed_node = Some(node_id.clone());
                         break;
                     }
@@ -735,6 +756,30 @@ pub async fn execute_tree(
             let result = executor.execute_leaf(node).await?;
 
             total_tool_calls += result.tool_calls.len() as u32;
+
+            if let Some(decision_id) = adaptive_decision_id {
+                if let Some(adaptive_registry) = adaptive.as_mut() {
+                    let tokens_used = u32::try_from(
+                        result
+                            .cost
+                            .input_tokens
+                            .saturating_add(result.cost.output_tokens),
+                    )
+                    .unwrap_or(u32::MAX);
+                    adaptive_registry.record_outcome(
+                        decision_id,
+                        result.success,
+                        result.duration_ms,
+                        tokens_used,
+                        if result.success {
+                            None
+                        } else {
+                            Some("subagent_failed".to_string())
+                        },
+                    );
+                    adaptive_registry.save_history(&history_path)?;
+                }
+            }
 
             if !result.success {
                 failed_node = Some(node_id.clone());
@@ -782,9 +827,9 @@ fn collect_leaves_recursive(node: &crate::hierarchy::HierarchyNode, leaves: &mut
 }
 
 fn build_route_request(node: &crate::hierarchy::HierarchyNode) -> crate::routing::RouteRequest {
-    use crate::routing::{RiskLevel, TaskClass, TaskConstraint};
+    use crate::routing::{TaskClass, TaskConstraint};
     crate::routing::RouteRequest {
-        task_class: node.task_class.clone(),
+        task_class: node.task_class,
         constraint: if node.routing.as_ref().is_some() {
             TaskConstraint::SchemaBound
         } else {
@@ -800,30 +845,30 @@ fn build_route_request(node: &crate::hierarchy::HierarchyNode) -> crate::routing
     }
 }
 
+/// Carga el registro adaptativo si existe historial; si no, devuelve None
+/// para que se use el routing estático.
+fn load_adaptive_registry(
+    registry: &crate::routing::ModelRegistry,
+    routing_policy: &crate::routing::RoutingPolicy,
+    history_path: &std::path::Path,
+) -> Result<Option<AdaptiveModelRegistry>, String> {
+    if !history_path.exists() {
+        return Ok(None);
+    }
+    let config = AdaptiveConfig {
+        enabled: true,
+        history_path: Some(history_path.to_string_lossy().to_string()),
+        ..AdaptiveConfig::default()
+    };
+    let router = AdaptiveRouter::new(config, routing_policy.clone());
+    let mut adaptive = AdaptiveModelRegistry::new(registry.clone(), router);
+    adaptive.load_history(history_path)?;
+    Ok(Some(adaptive))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hierarchy::{DecompositionStatus, HierarchyNode};
-    use crate::planner::VerificationScope;
-    use crate::routing::{RiskLevel, TaskClass};
-
-    fn sample_leaf() -> HierarchyNode {
-        HierarchyNode {
-            id: "leaf-1".to_string(),
-            parent_id: Some("phase-1".to_string()),
-            depth: 2,
-            name: "Write hello world".to_string(),
-            description: "Create a simple Rust file".to_string(),
-            task_class: TaskClass::CodeEdit,
-            estimated_tokens: 512,
-            risk_level: RiskLevel::Low,
-            verification: VerificationScope::default(),
-            routing: None,
-            decomposition: DecompositionStatus::Leaf,
-            children: Vec::new(),
-        }
-    }
-
     #[test]
     fn subagent_config_defaults() {
         let config = SubAgentConfig::default();

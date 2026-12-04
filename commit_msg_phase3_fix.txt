@@ -1,9 +1,0 @@
-Fix: ChangeEngine rollback to properly delete files created after checkpoint
-
-- change_engine.rs: Fix rollback to delete files created after checkpoint (not just created_files list)
-- Add walkdir dependency for workspace traversal
-- Fix test_atomic_rollback_multiple_checkpoints
-
-REQ-009, REQ-010, REQ-011
-Regla 10: DOCS/CAMBIOS_2026-12-03_FASE2.md
-314 tests pass, 91/91 metarules checks

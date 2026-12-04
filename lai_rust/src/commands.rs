@@ -4686,7 +4686,7 @@ pub async fn cmd_plan(
             };
 
             match hierarchy
-                .decompose_all(&registry, &crate::routing::RoutingPolicy::default(), policy)
+                .decompose_all(&registry, &routing_policy, policy)
                 .await
             {
                 Ok(_) => {
@@ -5466,9 +5466,10 @@ pub async fn cmd_measure(
     let registry = ModelRegistry::from_env_or_single("http://localhost:8080/v1", "qwen3-8b")
         .unwrap_or_else(|_| ModelRegistry::new(vec![]).unwrap());
 
-    let config = config.unwrap_or_default();
+    let mut config = config.unwrap_or_default();
+    config.n_runs = n_runs;
 
-    let engine = MeasurementEngine::new(registry, results_path)
+    let mut engine = MeasurementEngine::new(registry, results_path)
         .expect("Failed to create MeasurementEngine")
         .with_config(config);
 
@@ -5486,6 +5487,14 @@ pub async fn cmd_measure(
                 println!("  Energía estimada: {:.4} Wh", energy);
             }
             println!("  Muestras: {}", result.sample_size);
+
+            match engine.update_profile_with_measurement(&result) {
+                Ok(()) => match engine.save_registry("lai_models.json") {
+                    Ok(()) => println!("  Perfil actualizado en lai_models.json"),
+                    Err(e) => eprintln!("  No se pudo guardar lai_models.json: {}", e),
+                },
+                Err(e) => eprintln!("  No se pudo actualizar el perfil: {}", e),
+            }
 
             if let Some(output_path) = output {
                 let json = serde_json::to_string_pretty(&result).unwrap();
@@ -5513,9 +5522,10 @@ pub async fn cmd_calibrate(
     let registry = ModelRegistry::from_env_or_single("http://localhost:8080/v1", "qwen3-8b")
         .unwrap_or_else(|_| ModelRegistry::new(vec![]).unwrap());
 
-    let config = config.unwrap_or_default();
+    let mut config = config.unwrap_or_default();
+    config.n_runs = n_runs;
 
-    let engine = MeasurementEngine::new(registry, PathBuf::from("."))
+    let engine = MeasurementEngine::new(registry, results_path)
         .expect("Failed to create MeasurementEngine")
         .with_calibration_config(config);
 
@@ -5566,158 +5576,210 @@ pub async fn cmd_modelos_locales() {
     }
 }
 
-/// Ejecuta ciclo de adaptación de routing (REQ-014).
-pub async fn cmd_routing_adapt(n_iterations: u32, model: Option<String>, task_class: String) {
-    use crate::routing::{ModelRegistry, RoutingPolicy, TaskClass};
+/// Ejecuta un ciclo real de adaptación del routing (REQ-014).
+///
+/// Solo consume evidencia existente: outcomes de routing y mediciones reales
+/// persistidas en `measurements/`. No simula éxitos ni latencias.
+pub async fn cmd_routing_adapt(history_path: Option<String>, measurements_dir: Option<String>) {
+    use crate::adaptation::AdaptationEngine;
+    use crate::adaptive_routing::{AdaptiveConfig, AdaptiveRouter};
+    use crate::routing::RoutingPolicy;
 
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let results_path = cwd.join("measurements");
+    let history_path = history_path
+        .map(PathBuf::from)
+        .unwrap_or_else(|| cwd.join("routing_history.json"));
+    let measurements_dir = measurements_dir
+        .map(PathBuf::from)
+        .unwrap_or_else(|| cwd.join("measurements"));
+
+    let config = AdaptiveConfig {
+        enabled: true,
+        history_path: Some(history_path.to_string_lossy().to_string()),
+        ..AdaptiveConfig::default()
+    };
+    let router = AdaptiveRouter::new(config, RoutingPolicy::default());
+    let mut engine = AdaptationEngine::new(router);
+
+    if let Err(e) = engine.load_history(&history_path) {
+        eprintln!("No se pudo cargar el historial: {}", e);
+        return;
+    }
+    println!(
+        "Historial cargado: {} decisiones, {} outcomes, {} evidencias.",
+        engine.router.history.decisions.len(),
+        engine.router.history.outcomes.len(),
+        engine.router.history.evidence.len()
+    );
+
+    if measurements_dir.exists() {
+        match engine.ingest_measurements_from_dir(&measurements_dir) {
+            Ok(0) => println!(
+                "No hay mediciones en {}; se aprende solo del historial.",
+                measurements_dir.display()
+            ),
+            Ok(count) => println!(
+                "Ingeridas {} mediciones nuevas desde {}.",
+                count,
+                measurements_dir.display()
+            ),
+            Err(e) => {
+                eprintln!("No se pudieron ingerir mediciones: {}", e);
+                return;
+            }
+        }
+    } else {
+        println!(
+            "Directorio de mediciones no encontrado: {} (se omite).",
+            measurements_dir.display()
+        );
+    }
+
+    engine.learn();
+
+    if let Err(e) = engine.save_history(&history_path) {
+        eprintln!("No se pudo guardar el historial: {}", e);
+        return;
+    }
+    println!("Historial guardado en {}.", history_path.display());
+
+    if engine.router.model_weights.is_empty() {
+        println!(
+            "Sin evidencia suficiente (mínimo {} muestras por modelo/clase): no se ajustaron pesos.",
+            engine.router.config.min_samples_for_adjustment
+        );
+        return;
+    }
+
+    println!("Pesos aprendidos:");
+    for ((task_class, model_id), weight) in &engine.router.model_weights {
+        println!(
+            "  {} / {}: peso {:.3}, score UCB {:.3}",
+            task_class,
+            model_id,
+            weight,
+            engine.router.score(task_class, model_id)
+        );
+    }
+    println!(
+        "Ajustes registrados: {}; escalados registrados: {}.",
+        engine.router.history.adaptations.len(),
+        engine.router.history.escalations.len()
+    );
+}
+
+/// Muestra pesos y scores actuales de routing para una clase de tarea.
+pub async fn cmd_routing_weights(task_class: crate::routing::TaskClass) {
+    use crate::adaptive_routing::{AdaptiveConfig, AdaptiveRouter};
+    use crate::routing::{ModelRegistry, RoutingPolicy};
+
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let path = cwd.join("routing_history.json");
+    let mut router = AdaptiveRouter::new(
+        AdaptiveConfig {
+            enabled: true,
+            ..AdaptiveConfig::default()
+        },
+        RoutingPolicy::default(),
+    );
+    if let Err(e) = router.load_history(&path) {
+        eprintln!("No se pudo cargar {}: {}", path.display(), e);
+        return;
+    }
 
     let registry = ModelRegistry::from_env_or_single("http://localhost:8080/v1", "qwen3-8b")
         .unwrap_or_else(|_| ModelRegistry::new(vec![]).unwrap());
 
-    let policy = RoutingPolicy::default();
-
-    let mut adaptive_registry = crate::adaptive_routing::AdaptiveModelRegistry::new(
-        registry,
-        crate::adaptive_routing::AdaptiveRouter::new(
-            crate::adaptive_routing::AdaptiveConfig::default(),
-            RoutingPolicy::default(),
-        ),
-    );
-
-    let task_class = parse_task_class(&task_class);
-
-    println!(
-        "Ejecutando {} iteraciones de adaptación de routing para {:?}...",
-        n_iterations, task_class
-    );
-
-    for i in 1..=n_iterations {
-        let request = crate::routing::RouteRequest {
-            task_class,
-            constraint: crate::routing::TaskConstraint::SchemaBound,
-            risk: crate::routing::RiskLevel::Low,
-            estimated_prompt_tokens: 1000,
-            estimated_completion_tokens: 500,
-            requires_reasoning: false,
-        };
-
-        match adaptive_registry.route(&request, &policy) {
-            Ok(decision) => {
-                println!(
-                    "Iteración {}: modelo seleccionado = {} (peso: {:.2})",
-                    i, decision.selected.model, 1.0
-                );
-
-                // Simular outcome (en producción esto vendría de la ejecución real)
-                let success = true; // En producción esto vendría de la verificación real
-                adaptive_registry.record_outcome(
-                    uuid::Uuid::new_v4().to_string(),
-                    success,
-                    1000, // latency_ms simulado
-                    500,  // tokens_used simulado
-                    None,
-                );
-            }
-            Err(e) => {
-                eprintln!("Iteración {} fallida: {}", i, e);
-                adaptive_registry.record_outcome(
-                    uuid::Uuid::new_v4().to_string(),
-                    false,
-                    0,
-                    0,
-                    Some(e),
-                );
-            }
-        }
-
-        // Aprender y ajustar pesos
-        // (En producción esto se haría después de cada ejecución real)
-    }
-
-    // Guardar historial
-    if let Err(e) = adaptive_registry.save_history(&cwd.join("routing_history.json")) {
-        eprintln!("Error guardando historial: {}", e);
-    } else {
-        println!("Historial guardado en routing_history.json");
-    }
-}
-
-/// Parsea un string a TaskClass.
-fn parse_task_class(s: &str) -> crate::routing::TaskClass {
-    match s.to_lowercase().as_str() {
-        "codeedit" | "code_edit" => crate::routing::TaskClass::CodeEdit,
-        "verification" => crate::routing::TaskClass::Verification,
-        "planning" => crate::routing::TaskClass::Planning,
-        "decomposition" => crate::routing::TaskClass::Decomposition,
-        "codereview" | "code_review" => crate::routing::TaskClass::CodeReview,
-        "summarization" => crate::routing::TaskClass::Summarization,
-        "extraction" => crate::routing::TaskClass::Extraction,
-        "classification" => crate::routing::TaskClass::Classification,
-        "toolcalling" | "tool_calling" => crate::routing::TaskClass::ToolCalling,
-        "general" => crate::routing::TaskClass::General,
-        _ => crate::routing::TaskClass::CodeEdit, // default
-    }
-}
-
-/// Muestra pesos actuales de routing para una clase de tarea.
-pub async fn cmd_routing_weights(task_class: crate::routing::TaskClass) {
-    use crate::adaptive_routing::AdaptiveRouter;
-    use crate::routing::RoutingPolicy;
-
-    let router = AdaptiveRouter::new(
-        crate::adaptive_routing::AdaptiveConfig::default(),
-        RoutingPolicy::default(),
-    );
-
     println!("Pesos de routing para {:?}:", task_class);
-    // En una implementación completa, se cargaría el historial y se mostrarían los pesos
-    println!("(Funcionalidad pendiente: cargar historial y mostrar pesos)");
-}
-
-/// Guarda historial de routing adaptativo.
-pub async fn cmd_routing_save_history(path: Option<String>) {
-    use crate::adaptive_routing::AdaptiveRouter;
-    use crate::routing::RoutingPolicy;
-
-    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let path = path.unwrap_or_else(|| {
-        cwd.join("routing_history.json")
-            .to_string_lossy()
-            .to_string()
-    });
-
-    let router = AdaptiveRouter::new(
-        crate::adaptive_routing::AdaptiveConfig::default(),
-        crate::routing::RoutingPolicy::default(),
-    );
-
-    match router.save_history(Path::new(&path)) {
-        Ok(_) => println!("Historial guardado en: {}", path),
-        Err(e) => eprintln!("Error guardando historial: {}", e),
+    for profile in registry.profiles() {
+        let weight = router.get_weight(&task_class, &profile.id);
+        let score = router.score(&task_class, &profile.id);
+        let stats = router
+            .stats_for(&task_class, &profile.id)
+            .map(|(trials, successes, avg_latency)| {
+                format!(
+                    "{}/{} éxitos, latencia media {} ms",
+                    successes, trials, avg_latency
+                )
+            })
+            .unwrap_or_else(|| "sin evidencia".to_string());
+        println!(
+            "  {} ({}): peso {:.3}, score UCB {:.3} [{}]",
+            profile.id, profile.model, weight, score, stats
+        );
     }
+    println!(
+        "Ajustes: {}; escalados: {}.",
+        router.history.adaptations.len(),
+        router.history.escalations.len()
+    );
 }
 
-/// Carga historial de routing adaptativo.
-pub async fn cmd_routing_load_history(path: Option<String>) {
-    use crate::adaptive_routing::AdaptiveRouter;
+/// Guarda una copia canónica del historial de routing.
+pub async fn cmd_routing_save_history(path: Option<String>) {
+    use crate::adaptive_routing::{AdaptiveConfig, AdaptiveRouter};
     use crate::routing::RoutingPolicy;
 
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let path = path.unwrap_or_else(|| {
-        cwd.join("routing_history.json")
-            .to_string_lossy()
-            .to_string()
-    });
+    let source = cwd.join("routing_history.json");
+    let target = path.map(PathBuf::from).unwrap_or_else(|| source.clone());
 
     let mut router = AdaptiveRouter::new(
-        crate::adaptive_routing::AdaptiveConfig::default(),
-        crate::routing::RoutingPolicy::default(),
+        AdaptiveConfig {
+            enabled: true,
+            ..AdaptiveConfig::default()
+        },
+        RoutingPolicy::default(),
     );
+    if let Err(e) = router.load_history(&source) {
+        eprintln!("No se pudo cargar {}: {}", source.display(), e);
+        return;
+    }
+    if let Err(e) = router.save_history(&target) {
+        eprintln!("No se pudo guardar {}: {}", target.display(), e);
+        return;
+    }
+    println!(
+        "Historial guardado en {} ({} decisiones, {} outcomes, {} evidencias).",
+        target.display(),
+        router.history.decisions.len(),
+        router.history.outcomes.len(),
+        router.history.evidence.len()
+    );
+}
 
-    match router.load_history(Path::new(&path)) {
-        Ok(_) => println!("Historial cargado desde: {}", path),
-        Err(e) => eprintln!("Error cargando historial: {}", e),
+/// Carga y resume el historial de routing adaptativo.
+pub async fn cmd_routing_load_history(path: Option<String>) {
+    use crate::adaptive_routing::{AdaptiveConfig, AdaptiveRouter};
+    use crate::routing::RoutingPolicy;
+
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let path = path
+        .map(PathBuf::from)
+        .unwrap_or_else(|| cwd.join("routing_history.json"));
+
+    if !path.exists() {
+        println!("No existe historial en {}.", path.display());
+        return;
+    }
+
+    let mut router = AdaptiveRouter::new(
+        AdaptiveConfig {
+            enabled: true,
+            ..AdaptiveConfig::default()
+        },
+        RoutingPolicy::default(),
+    );
+    match router.load_history(&path) {
+        Ok(()) => println!(
+            "Historial cargado desde {}: {} decisiones, {} outcomes, {} evidencias, {} ajustes, {} escalados.",
+            path.display(),
+            router.history.decisions.len(),
+            router.history.outcomes.len(),
+            router.history.evidence.len(),
+            router.history.adaptations.len(),
+            router.history.escalations.len()
+        ),
+        Err(e) => eprintln!("No se pudo cargar {}: {}", path.display(), e),
     }
 }
