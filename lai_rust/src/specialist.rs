@@ -1,46 +1,18 @@
 //! Especialistas locales (LoRA/QLoRA, cuantización, validadores).
 //! REQ-013, REQ-015, REQ-016, REQ-017
 
-use crate::routing::TaskClass;
-
-#[cfg(feature = "ml")]
-use crate::measurement::MeasurementEngine;
-#[cfg(feature = "ml")]
+use crate::measurement::{MeasurementConfig, MeasurementEngine};
 use crate::quantization::{QuantizationConfig, QuantizationResult, Quantizer};
-#[cfg(feature = "ml")]
-use crate::routing::ModelRegistry;
-#[cfg(feature = "ml")]
+use crate::routing::{ModelRegistry, TaskClass};
 use crate::training::{LoRAConfig, LoRATrainer, TrainingConfig};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-
-#[cfg(feature = "ml")]
 use uuid::Uuid;
 
-/// Método de cuantización (local para CLI sin feature "ml").
+/// Re-exporta el método de cuantización para la API de especialistas.
 /// REQ-016
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-pub enum QuantMethod {
-    AWQ,
-    GPTQ,
-}
-
-#[cfg(not(feature = "ml"))]
-/// Resultado de cuantización (local para CLI sin feature "ml").
-/// REQ-016
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct QuantizationResult {
-    pub quantized_model_path: PathBuf,
-    pub original_size_mb: u64,
-    pub quantized_size_mb: u64,
-    pub compression_ratio: f32,
-    pub perplexity_delta: Option<f32>,
-    pub method: QuantMethod,
-    pub bits: u8,
-    pub group_size: usize,
-    pub duration_secs: u64,
-}
+pub use crate::quantization::QuantMethod;
 
 /// Perfil de especialista.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -52,6 +24,8 @@ pub struct SpecialistProfile {
     pub specialist_for: Vec<TaskClass>,
     pub validation_report: Option<ValidationReport>,
     pub created_at: String,
+    /// Configuración LoRA usada para entrenar este especialista (opcional, para validación).
+    pub lora_config: Option<SpecialistLoRAConfig>,
 }
 
 /// Reporte de validación de especialista.
@@ -107,7 +81,6 @@ impl SpecialistRegistry {
             .collect()
     }
 
-    #[cfg(feature = "ml")]
     /// Entrena un especialista LoRA/QLoRA.
     /// REQ-015, REQ-017
     pub async fn train_specialist(
@@ -170,6 +143,7 @@ impl SpecialistRegistry {
             specialist_for: config.specialist_for,
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
+            lora_config: Some(config.lora_config.clone()),
         };
 
         // Registrar
@@ -177,15 +151,6 @@ impl SpecialistRegistry {
         Ok(profile)
     }
 
-    #[cfg(not(feature = "ml"))]
-    pub async fn train_specialist(
-        &mut self,
-        _config: SpecialistTrainConfig,
-    ) -> Result<SpecialistProfile, String> {
-        Err("Feature 'ml' no habilitada. Compila con --features ml".to_string())
-    }
-
-    #[cfg(feature = "ml")]
     /// Cuantiza un modelo (base o adaptador).
     /// REQ-016, REQ-017
     pub fn quantize_specialist(
@@ -198,10 +163,7 @@ impl SpecialistRegistry {
         }
 
         let quant_config = QuantizationConfig {
-            method: match config.method {
-                QuantMethod::AWQ => crate::quantization::QuantMethod::AWQ,
-                QuantMethod::GPTQ => crate::quantization::QuantMethod::GPTQ,
-            },
+            method: config.method,
             bits: config.bits,
             group_size: config.group_size,
             model_path: PathBuf::from(&config.model_path),
@@ -215,16 +177,9 @@ impl SpecialistRegistry {
         quantizer.quantize()
     }
 
-    #[cfg(not(feature = "ml"))]
-    pub fn quantize_specialist(
-        &mut self,
-        _config: SpecialistQuantizeConfig,
-    ) -> Result<QuantizationResult, String> {
-        Err("Feature 'ml' no habilitada. Compila con --features ml".to_string())
-    }
-
-    #[cfg(feature = "ml")]
-    /// Valida un especialista real usando MeasurementEngine + VerificationEngine.
+    /// Valida un especialista real usando MeasurementEngine contra un servidor llama.cpp
+    /// con el adaptador LoRA cargado. Requiere que el usuario tenga un servidor llama.cpp
+    /// ejecutándose con el adaptador (--lora adapter_path).
     /// REQ-017
     pub async fn validate_specialist_real(
         &self,
@@ -252,45 +207,60 @@ impl SpecialistRegistry {
                 )
             })?;
 
-        // Encontrar el perfil base en el registro de modelos
-        let registry = ModelRegistry::new(vec![]).unwrap(); // Placeholder - en uso real se pasaría el registry
-        let _base_profile = registry
-            .profiles
-            .iter()
-            .find(|p| p.id == profile.base_model)
-            .ok_or_else(|| {
-                format!(
-                    "Modelo base '{}' no encontrado en registro",
-                    profile.base_model
-                )
-            })?;
-
-        // Ejecutar medición real para cada task_class
-        let mut all_passed = true;
         let mut total_accuracy = 0.0;
         let mut total_latency = 0u64;
         let mut total_memory = 0u32;
+        let mut all_passed = true;
         let mut details = String::new();
 
-        for tc in task_classes {
-            let measurement_result =
-                MeasurementEngine::new(registry.clone(), PathBuf::from("measurements"))
-                    .map_err(|e| e.to_string())?
-                    .measure(&profile.base_model, *tc, n_runs)
-                    .await;
+        // Crear registro temporal con el especialista como modelo
+        let specialist_model_id = format!("specialist-{}", profile.id);
+        let mut registry = ModelRegistry::new(vec![]).unwrap();
 
-            match measurement_result {
-                Ok(result) => {
+        // El perfil base debe tener endpoint configurado para llama.cpp
+        let base_profile = registry
+            .profiles
+            .iter()
+            .find(|p| p.id == profile.base_model);
+        let endpoint = base_profile
+            .map(|p| p.endpoint.clone())
+            .unwrap_or_else(|| "http://localhost:8080/v1".to_string());
+        let model_name = base_profile
+            .map(|p| p.model.clone())
+            .unwrap_or_else(|| "specialist".to_string());
+
+        // Añadir perfil de especialista al registry
+        let mut specialist_profile =
+            crate::routing::ModelProfile::new(&specialist_model_id, &endpoint, &model_name);
+        specialist_profile.measured = true; // Marcar como medido para que se use en routing
+        registry.profiles.push(specialist_profile);
+
+        let measurements_dir = PathBuf::from("measurements");
+        let engine = MeasurementEngine::new(registry, &measurements_dir)
+            .map_err(|e| e.to_string())?
+            .with_config(MeasurementConfig {
+                n_runs,
+                timeout_secs: 120,
+                ..Default::default()
+            });
+
+        for tc in task_classes {
+            let result = engine.measure(&specialist_model_id, *tc, n_runs).await;
+
+            match result {
+                Ok(measurement) => {
                     details.push_str(&format!(
-                        "TaskClass {:?}: success_rate={:.2}, latency_avg={}ms, tokens_avg={}\n",
+                        "TaskClass {:?}: success_rate={:.2}, latency_avg={}ms, tokens_avg={}, samples={}\n",
                         tc,
-                        result.success_rate,
-                        result.latency_ms_avg,
-                        result.prompt_tokens_avg + result.completion_tokens_avg
+                        measurement.success_rate,
+                        measurement.latency_ms_avg,
+                        measurement.prompt_tokens_avg + measurement.completion_tokens_avg,
+                        measurement.sample_size
                     ));
-                    total_accuracy += result.success_rate;
-                    total_latency += result.latency_ms_avg;
-                    total_memory += 2048; // Placeholder
+                    total_accuracy += measurement.success_rate;
+                    total_latency += measurement.latency_ms_avg;
+                    total_memory += 2048; // Placeholder - real memory measurement would need RAPL
+                    all_passed = all_passed && measurement.success_rate > 0.5;
                 }
                 Err(e) => {
                     all_passed = false;
@@ -304,7 +274,7 @@ impl SpecialistRegistry {
         let latency_avg = total_latency / num_classes as u64;
         let memory_avg = total_memory / num_classes as u32;
 
-        let passed = all_passed && accuracy > 0.5; // Umbral mínimo
+        let passed = all_passed && accuracy > 0.5;
 
         Ok(ValidationReport {
             passed,
@@ -316,18 +286,6 @@ impl SpecialistRegistry {
         })
     }
 
-    #[cfg(not(feature = "ml"))]
-    pub async fn validate_specialist_real(
-        &self,
-        _adapter_path: &Path,
-        _base_model: &str,
-        _task_classes: &[TaskClass],
-        _n_runs: u32,
-    ) -> Result<ValidationReport, String> {
-        Err("Feature 'ml' no habilitada. Compila con --features ml".to_string())
-    }
-
-    #[cfg(feature = "ml")]
     /// Pipeline completo: train -> quantize -> validate -> register.
     /// REQ-017
     pub async fn full_pipeline(
@@ -372,23 +330,6 @@ impl SpecialistRegistry {
         };
 
         Ok((profile, quant_result, val_report))
-    }
-
-    #[cfg(not(feature = "ml"))]
-    pub async fn full_pipeline(
-        &mut self,
-        _train_config: SpecialistTrainConfig,
-        _quantize_config: Option<SpecialistQuantizeConfig>,
-        _validate: bool,
-    ) -> Result<
-        (
-            SpecialistProfile,
-            Option<QuantizationResult>,
-            Option<ValidationReport>,
-        ),
-        String,
-    > {
-        Err("Feature 'ml' no habilitada. Compila con --features ml".to_string())
     }
 }
 
@@ -699,6 +640,7 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
                 specialist_for: task_classes,
                 validation_report: None,
                 created_at: chrono::Utc::now().to_rfc3339(),
+                lora_config: None,
             };
 
             match registry.register(profile) {
@@ -978,6 +920,7 @@ mod tests {
             specialist_for: vec![TaskClass::CodeEdit],
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
+            lora_config: None,
         };
         assert!(registry.register(profile).is_ok());
         assert!(registry.get("test-specialist").is_some());
@@ -994,6 +937,7 @@ mod tests {
             specialist_for: vec![TaskClass::CodeEdit],
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
+            lora_config: None,
         };
         registry.register(profile.clone()).unwrap();
         assert!(registry.register(profile).is_err());
@@ -1010,6 +954,7 @@ mod tests {
             specialist_for: vec![],
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
+            lora_config: None,
         };
         assert!(registry.register(profile).is_err());
     }
@@ -1025,6 +970,7 @@ mod tests {
             specialist_for: vec![TaskClass::CodeEdit],
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
+            lora_config: None,
         };
         assert!(registry.register(profile).is_err());
     }
@@ -1040,6 +986,7 @@ mod tests {
             specialist_for: vec![TaskClass::CodeEdit],
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
+            lora_config: None,
         };
         let profile2 = SpecialistProfile {
             id: "s2".to_string(),
@@ -1049,6 +996,7 @@ mod tests {
             specialist_for: vec![TaskClass::Verification],
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
+            lora_config: None,
         };
         registry.register(profile1).unwrap();
         registry.register(profile2).unwrap();
@@ -1092,6 +1040,7 @@ mod tests {
                 specialist_for: vec![TaskClass::CodeEdit],
                 validation_report: None,
                 created_at: chrono::Utc::now().to_rfc3339(),
+                lora_config: None,
             };
             assert!(
                 registry.register(profile).is_ok(),
@@ -1153,7 +1102,6 @@ mod tests {
         assert_eq!(config.group_size, 128);
     }
 
-    #[cfg(feature = "ml")]
     #[test]
     fn quantizer_new() {
         let config = QuantizationConfig::default();

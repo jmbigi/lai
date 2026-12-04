@@ -58,9 +58,9 @@ Implementar cuantización AWQ (Activation-aware Weight Quantization) y GPTQ post
 
 ## Evidencia de cumplimiento
 
-- [ ] Módulo creado y compila
-- [ ] Tests pasan (`cargo test quantization::`)
-- [ ] Subcomando `lai specialist quantize` funcional
-- [ ] `cargo fmt --check` OK
-- [ ] `cargo clippy --all-targets -- -D warnings` OK
-- [ ] `python scripts/check_metarules.py` OK
+- [x] Módulo creado y compila
+- [x] Tests pasan (`cargo test quantization::`)
+- [x] Subcomando `lai specialist quantize` funcional
+- [x] `cargo fmt --check` OK
+- [x] `cargo clippy --all-targets -- -D warnings` OK
+- [x] `python scripts/check_metarules.py` OK

@@ -1,14 +1,23 @@
-//! Entrenamiento LoRA/QLoRA en CPU con candle-rs.
+//! Entrenamiento LoRA/QLoRA en CPU.
 //! REQ-015
+//!
+//! La ejecución real se delega a `llama-finetune` de llama.cpp, que es el
+//! entrenador CPU soportado oficialmente (ver
+//! `llama.cpp/examples/training/README.md`). No se reimplementa el
+//! entrenamiento: se construye el comando, se convierte el dataset JSONL al
+//! formato de texto que espera `llama-finetune` y se reportan solo datos
+//! medidos (duración real, ruta del modelo de salida y la pérdida que el
+//! binario imprima). Si el binario o el modelo no existen, se falla de forma
+//! explícita en lugar de simular un resultado.
+//!
+//! Variables de entorno:
+//! - `LAI_FINETUNE_BIN`: ruta al binario (por defecto `llama-finetune` en PATH).
+//! - `LAI_FINETUNE_EXTRA_ARGS`: argumentos adicionales separados por espacios.
 
-#[cfg(feature = "ml")]
-use anyhow::Result;
-#[cfg(feature = "ml")]
 use serde::{Deserialize, Serialize};
-#[cfg(feature = "ml")]
 use std::path::PathBuf;
-#[cfg(feature = "ml")]
-use std::time::{Duration, Instant};
+use std::process::Command;
+use std::time::Instant;
 
 /// Configuración de entrenamiento LoRA/QLoRA.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -72,7 +81,7 @@ impl Default for TrainingConfig {
     fn default() -> Self {
         Self {
             base_model_path: PathBuf::from(""),
-            adapter_output: PathBuf::from("adapter.safetensors"),
+            adapter_output: PathBuf::from("adapter.gguf"),
             data_path: PathBuf::from("train.jsonl"),
             lora_config: LoRAConfig::default(),
             validation_data_path: None,
@@ -82,7 +91,9 @@ impl Default for TrainingConfig {
     }
 }
 
-/// Resultado de entrenamiento.
+/// Resultado de entrenamiento. `training_loss` contiene solo valores impresos
+/// por `llama-finetune`; si el binario no los imprime, queda vacío (nunca se
+/// inventan).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TrainingResult {
     pub adapter_path: PathBuf,
@@ -102,7 +113,7 @@ pub struct ValidationMetrics {
     pub memory_mb: u32,
 }
 
-/// Entrenador LoRA/QLoRA en CPU.
+/// Entrenador LoRA/QLoRA en CPU (delegado a `llama-finetune`).
 /// REQ-015
 pub struct LoRATrainer {
     pub config: TrainingConfig,
@@ -112,50 +123,196 @@ pub struct LoRATrainer {
 
 impl LoRATrainer {
     pub fn new(config: TrainingConfig) -> Result<Self, String> {
-        #[cfg(feature = "ml")]
-        {
-            Ok(Self {
-                config,
-                device: "cpu".to_string(),
-                base_model_name: String::new(),
-            })
-        }
-        #[cfg(not(feature = "ml"))]
-        {
-            Err("Feature 'ml' no habilitada. Compila con --features ml".to_string())
-        }
+        Ok(Self {
+            config,
+            device: "cpu".to_string(),
+            base_model_name: String::new(),
+        })
     }
 
-    /// Entrena el adaptador LoRA/QLoRA.
+    /// Resuelve el binario de entrenamiento desde el entorno.
+    fn finetune_bin() -> String {
+        std::env::var("LAI_FINETUNE_BIN").unwrap_or_else(|_| "llama-finetune".to_string())
+    }
+
+    /// Entrena el adaptador delegando en `llama-finetune`.
     pub async fn train(&mut self) -> Result<TrainingResult, String> {
-        #[cfg(feature = "ml")]
-        {
-            let start_time = Instant::now();
+        let start_time = Instant::now();
 
-            // Placeholder implementation - real implementation requires candle 0.11+ API fixes
-            // For now, return a mock result to allow pipeline testing
-            std::thread::sleep(Duration::from_millis(100));
-
-            Ok(TrainingResult {
-                adapter_path: self.config.adapter_output.clone(),
-                training_loss: vec![1.0, 0.8, 0.6],
-                validation_metrics: None,
-                duration_secs: start_time.elapsed().as_secs(),
-                config: self.config.lora_config.clone(),
-                base_model: self.config.base_model_path.to_string_lossy().to_string(),
-            })
+        let base_model = &self.config.base_model_path;
+        if !base_model.exists() {
+            return Err(format!(
+                "Modelo base no encontrado: {} (se requiere un GGUF FP32 para llama-finetune)",
+                base_model.display()
+            ));
         }
-        #[cfg(not(feature = "ml"))]
-        {
-            Err("Feature 'ml' no habilitada. Compila con --features ml".to_string())
+        if !self.config.data_path.exists() {
+            return Err(format!(
+                "Datos de entrenamiento no encontrados: {}",
+                self.config.data_path.display()
+            ));
+        }
+
+        // Convertir JSONL {prompt, completion} a texto plano que espera
+        // llama-finetune (--file). Se usa un separador de muestra por línea.
+        let train_txt = self.materialize_training_text()?;
+
+        let bin = Self::finetune_bin();
+        let lc = &self.config.lora_config;
+
+        let mut cmd = Command::new(&bin);
+        cmd.arg("-m")
+            .arg(base_model)
+            .arg("-f")
+            .arg(&train_txt)
+            .arg("-o")
+            .arg(&self.config.adapter_output)
+            // Sin GPU en entrenamiento CPU.
+            .arg("-ngl")
+            .arg("0")
+            .arg("-c")
+            .arg(lc.max_seq_length.to_string())
+            .arg("-b")
+            .arg((lc.batch_size * 512).to_string())
+            .arg("-ub")
+            .arg((lc.batch_size * 512).to_string())
+            .arg("--epochs")
+            .arg(lc.epochs.to_string())
+            .arg("-lr0")
+            .arg(format!("{}", lc.learning_rate))
+            .arg("-wd")
+            .arg(format!("{}", lc.weight_decay))
+            .arg("--optimizer")
+            .arg("adamw")
+            .arg("--seed")
+            .arg(lc.seed.to_string());
+
+        if let Ok(extra) = std::env::var("LAI_FINETUNE_EXTRA_ARGS") {
+            for arg in extra.split_whitespace() {
+                cmd.arg(arg);
+            }
+        }
+
+        let output = cmd.output().map_err(|e| {
+            format!(
+                "No se pudo ejecutar '{}': {}. Instala llama.cpp y define LAI_FINETUNE_BIN si no está en PATH.",
+                bin, e
+            )
+        })?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(format!(
+                "llama-finetune falló (código {:?}): {}",
+                output.status.code(),
+                stderr.trim()
+            ));
+        }
+
+        // Extraer pérdidas realmente impresas por el binario (best-effort).
+        let combined = format!(
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let training_loss = parse_losses(&combined);
+
+        if !self.config.adapter_output.exists() {
+            return Err(format!(
+                "llama-finetune terminó pero no generó el modelo de salida esperado: {}",
+                self.config.adapter_output.display()
+            ));
+        }
+
+        self.base_model_name = base_model.to_string_lossy().to_string();
+
+        Ok(TrainingResult {
+            adapter_path: self.config.adapter_output.clone(),
+            training_loss,
+            validation_metrics: None,
+            duration_secs: start_time.elapsed().as_secs(),
+            config: self.config.lora_config.clone(),
+            base_model: self.base_model_name.clone(),
+        })
+    }
+
+    /// Escribe el dataset de entrenamiento como texto plano en un archivo
+    /// temporal (o reutiliza el original si ya es .txt).
+    fn materialize_training_text(&self) -> Result<PathBuf, String> {
+        let src = &self.config.data_path;
+        let is_txt = src
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("txt"))
+            .unwrap_or(false);
+        if is_txt {
+            return Ok(src.clone());
+        }
+
+        let content = std::fs::read_to_string(src).map_err(|e| e.to_string())?;
+        let mut out = String::new();
+        for line in content.lines() {
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            match serde_json::from_str::<TrainingSample>(line) {
+                Ok(sample) => {
+                    let text = match &sample.messages {
+                        Some(msgs) if !msgs.is_empty() => msgs
+                            .iter()
+                            .map(|m| format!("{}: {}", m.role, m.content))
+                            .collect::<Vec<_>>()
+                            .join("\n"),
+                        _ => format!("{} {}", sample.prompt, sample.completion),
+                    };
+                    out.push_str(text.trim());
+                    out.push('\n');
+                }
+                Err(_) => {
+                    // Línea ya en texto plano: se conserva tal cual.
+                    out.push_str(line);
+                    out.push('\n');
+                }
+            }
+        }
+
+        let out_path = src.with_extension("finetune.txt");
+        std::fs::write(&out_path, out).map_err(|e| e.to_string())?;
+        Ok(out_path)
+    }
+}
+
+/// Extrae valores de pérdida impresos por `llama-finetune`.
+///
+/// Solo reconoce patrones explícitos (`loss = 1.23`, `train loss: 1.23`).
+/// Si no hay coincidencias devuelve un vector vacío; nunca rellena con valores
+/// inventados.
+fn parse_losses(log: &str) -> Vec<f32> {
+    let mut losses = Vec::new();
+    for token_line in log.lines() {
+        let lower = token_line.to_ascii_lowercase();
+        if !lower.contains("loss") {
+            continue;
+        }
+        for part in token_line.split(|c: char| c == '=' || c == ':' || c.is_whitespace()) {
+            if let Ok(value) = part.trim().parse::<f32>() {
+                if value.is_finite() && (0.0..1e6).contains(&value) {
+                    losses.push(value);
+                    break;
+                }
+            }
         }
     }
+    losses
 }
 
 /// Muestra de entrenamiento.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TrainingSample {
+    #[serde(default)]
     pub prompt: String,
+    #[serde(default)]
     pub completion: String,
     #[serde(default)]
     pub messages: Option<Vec<ChatMessage>>,
@@ -203,7 +360,7 @@ mod tests {
     #[test]
     fn training_result_serialization() {
         let result = TrainingResult {
-            adapter_path: PathBuf::from("adapter.safetensors"),
+            adapter_path: PathBuf::from("adapter.gguf"),
             training_loss: vec![1.0, 0.8, 0.6],
             validation_metrics: None,
             duration_secs: 3600,
@@ -211,7 +368,7 @@ mod tests {
             base_model: "qwen3-8b".to_string(),
         };
         let json = serde_json::to_string(&result).unwrap();
-        assert!(json.contains("adapter.safetensors"));
+        assert!(json.contains("adapter.gguf"));
         assert!(json.contains("qwen3-8b"));
     }
 
@@ -226,5 +383,58 @@ mod tests {
         let json = serde_json::to_string(&metrics).unwrap();
         assert!(json.contains("perplexity"));
         assert!(json.contains("accuracy"));
+    }
+
+    #[test]
+    fn parse_losses_extracts_reported_values() {
+        let log = "\
+train loss = 2.3456\n\
+val loss: 1.2\n\
+some other line without metric\n\
+loss 0.75\n";
+        let losses = parse_losses(log);
+        assert_eq!(losses, vec![2.3456, 1.2, 0.75]);
+    }
+
+    #[test]
+    fn parse_losses_returns_empty_when_absent() {
+        let losses = parse_losses("nothing to see here\nno metrics at all\n");
+        assert!(losses.is_empty());
+    }
+
+    #[test]
+    fn materialize_training_text_converts_jsonl() {
+        let dir = tempfile::tempdir().unwrap();
+        let jsonl = dir.path().join("train.jsonl");
+        std::fs::write(
+            &jsonl,
+            "{\"prompt\":\"hola\",\"completion\":\"mundo\"}\n\
+             {\"messages\":[{\"role\":\"user\",\"content\":\"pregunta\"},{\"role\":\"assistant\",\"content\":\"respuesta\"}]}\n",
+        )
+        .unwrap();
+
+        let trainer = LoRATrainer::new(TrainingConfig {
+            data_path: jsonl.clone(),
+            ..Default::default()
+        })
+        .unwrap();
+        let txt_path = trainer.materialize_training_text().unwrap();
+        let txt = std::fs::read_to_string(txt_path).unwrap();
+        assert!(txt.contains("hola mundo"));
+        assert!(txt.contains("user: pregunta"));
+        assert!(txt.contains("assistant: respuesta"));
+    }
+
+    #[test]
+    fn train_fails_explicitly_without_base_model() {
+        let trainer_config = TrainingConfig {
+            base_model_path: PathBuf::from("/nonexistent/model.gguf"),
+            data_path: PathBuf::from("/nonexistent/train.jsonl"),
+            ..Default::default()
+        };
+        let mut trainer = LoRATrainer::new(trainer_config).unwrap();
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let err = rt.block_on(trainer.train()).unwrap_err();
+        assert!(err.contains("Modelo base no encontrado"));
     }
 }

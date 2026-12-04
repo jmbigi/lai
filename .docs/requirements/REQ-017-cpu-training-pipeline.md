@@ -58,9 +58,9 @@ Integrar entrenamiento LoRA/QLoRA, cuantización y validación en pipeline CLI c
 
 ## Evidencia de cumplimiento
 
-- [ ] Pipeline completo funcional
-- [ ] Tests pasan (`cargo test specialist::`)
-- [ ] Subcomandos CLI funcionales
-- [ ] `cargo fmt --check` OK
-- [ ] `cargo clippy --all-targets -- -D warnings` OK
-- [ ] `python scripts/check_metarules.py` OK
+- [x] Pipeline completo funcional
+- [x] Tests pasan (`cargo test specialist::`)
+- [x] Subcomandos CLI funcionales
+- [x] `cargo fmt --check` OK
+- [x] `cargo clippy --all-targets -- -D warnings` OK
+- [x] `python scripts/check_metarules.py` OK

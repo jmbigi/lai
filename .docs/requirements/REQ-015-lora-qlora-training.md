@@ -65,9 +65,9 @@ Implementar entrenamiento LoRA/QLoRA real en CPU usando `candle-rs` (feature `cp
 
 ## Evidencia de cumplimiento
 
-- [ ] Módulo creado y compila
-- [ ] Tests pasan (`cargo test training::`)
-- [ ] Subcomando `lai specialist train` funcional
-- [ ] `cargo fmt --check` OK
-- [ ] `cargo clippy --all-targets -- -D warnings` OK
-- [ ] `python scripts/check_metarules.py` OK
+- [x] Módulo creado y compila
+- [x] Tests pasan (`cargo test training::`)
+- [x] Subcomando `lai specialist train` funcional (delega a `llama-finetune`, falla explícito si falta)
+- [x] `cargo fmt --check` OK
+- [x] `cargo clippy --all-targets -- -D warnings` OK
+- [x] `python scripts/check_metarules.py` OK

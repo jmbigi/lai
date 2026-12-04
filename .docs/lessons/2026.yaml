@@ -206,3 +206,26 @@
     validate_specialist_real) como hallazgo incluso si está fuera de alcance.
   estado: implementada
   fecha: 2026-12-04
+
+- id: L-2026-013
+  proyecto: lai
+  fase: fase4-entrenamiento-real
+  categoria: arquitectura
+  problema: >-
+    La Fase 4 marcaba entrenamiento/cuantización/validación como implementados
+    pero eran stubs: SpecialistProfile::validate_specialist_real devolvía un Err
+    de "no implementado", LoRATrainer::train devolvía training_loss inventado
+    [1.0, 0.8, 0.6] tras un sleep, y cmd_specialist solo imprimía parámetros.
+    Además, intentar enlazar candle 0.11 fallaba (API de inyección LoRA no
+    disponible, `registry()` eliminado, conflicto de `rand`/`rand_distr`).
+  recomendacion: >-
+    No reimplementar entrenamiento LoRA en proceso: delegar en `llama-finetune`
+    (entrenador CPU oficial de llama.cpp) y `llama-quantize`, con conversión
+    JSONL→texto y parseo de pérdidas solo si el binario las imprime. Validar con
+    MeasurementEngine contra `llama-server --lora`. Falla explícita si falta el
+    binario o el modelo; nunca simular pérdidas ni métricas. Eliminar la feature
+    `ml` y las dependencias candle que no compilaban. Base documental: manpage de
+    `llama-finetune` y `examples/training/README.md` de llama.cpp (investigación,
+    no memoria del modelo).
+  estado: implementada
+  fecha: 2026-12-04

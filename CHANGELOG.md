@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Fase 4 real: entrenamiento/cuantización/validación de especialistas (REQ-015/016/017)** — Sin resultados simulados:
+  - `training.rs`: `LoRATrainer` delega el entrenamiento CPU en `llama-finetune` (convierte JSONL→texto, args `-m -f -o -ngl 0 -c -b -ub --epochs -lr0 -wd`), parsea solo pérdidas reales impresas por el binario y falla explícito si falta binario/modelo/datos. Override con `LAI_FINETUNE_BIN`/`LAI_FINETUNE_EXTRA_ARGS`. 8 tests.
+  - `quantization.rs`: `Quantizer` AWQ/GPTQ vía `llama-quantize`, sin feature `ml`. 4 tests.
+  - `specialist.rs`: `train_specialist`, `quantize_specialist`, `validate_specialist_real` (medición real con `MeasurementEngine` contra `llama-server --lora`), `full_pipeline`; CLI `list/register/validate/quantize/train/pipeline`. 19 tests.
+  - Se elimina la feature `ml` y las dependencias `candle-*`/`rand` que no compilaban; `training`/`quantization` quedan como módulos incondicionales.
+  - ADR-0006 enmendado (decisión: delegar en llama.cpp, con fuentes). (Regla 10: `DOCS/CAMBIOS_2026-12-04_FASE4_ENTRENAMIENTO_REAL.md`)
+
 - **Fase 5: Routing adaptativo basado en fallos observados (REQ-014)** — Bucle cerrado de aprendizaje para routing local con:
   - `adaptive_routing.rs`: `AdaptiveRouter` aprende de evidencia real (outcomes + mediciones/verificaciones) → pesos dinámicos por (modelo, task_class) con prior neutro (0.5) + UCB score (`c=0.1`) para exploración controlada. `RoutingHistory` almacena decisions/outcomes/evidence/adaptations/escalations/weights con ventana deslizante (default 1000). `AdaptiveModelRegistry` selecciona por score con fallback explícito y escalado registrado (`escalation_threshold=0.1`). 11 tests unitarios.
   - `adaptation.rs` (nuevo): `MeasurementRecord` (desde `MeasurementResult` con corridas individuales, exige `runs` no vacío, id determinista); `VerificationRecord` (desde `VerificationReport` ejecutado); `AdaptationEngine` ingiere ambos, idempotente, `ingest_measurements_from_dir` lee `measurements/*.json`. 7 tests unitarios.

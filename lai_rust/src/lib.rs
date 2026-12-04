@@ -27,7 +27,6 @@ pub mod otel;
 pub mod planner;
 pub mod policy;
 pub mod quality;
-#[cfg(feature = "ml")]
 pub mod quantization;
 pub mod repair_engine;
 pub mod repomap;
@@ -38,7 +37,6 @@ pub mod specialist;
 pub mod subagent_executor;
 pub mod telemetry;
 pub mod tools;
-#[cfg(feature = "ml")]
 pub mod training;
 pub mod tui;
 pub mod verification;

@@ -71,22 +71,8 @@ futures-util = { version = "0.3", features = ["sink"] }
 # Difference for diff generation
 difference = "2.0"
 
-# ML/MLOps - Entrenamiento LoRA/QLoRA en CPU (candle-rs) - OPCIONAL, feature "ml"
-# Using 0.11+ for rand 0.9+ compatibility and f16 support
-candle-core = { version = "0.11", optional = true }
-candle-nn = { version = "0.11", optional = true }
-candle-transformers = { version = "0.11", optional = true }
-tokenizers = { version = "0.19", optional = true }
-safetensors = { version = "0.5", optional = true }
-hf-hub = { version = "0.3", optional = true }
-
-# GGUF parsing (para cuantización llama.cpp compatibilidad)
-gguf = { version = "0.1", optional = true }
-
-# Pin rand versions to avoid conflicts with candle
-rand = "0.9"
-rand_distr = "0.5"
-
+# Entrenamiento y cuantización se delegan a los binarios de llama.cpp
+# (`llama-finetune`, `llama-quantize`), no se enlazan librerías ML pesadas.
 [profile.release]
 lto = true
 codegen-units = 1
@@ -97,15 +83,6 @@ default = []
 # Declared so `cfg(feature = "otel")` is valid; the module is inert until the
 # optional OpenTelemetry dependencies are wired in.
 otel = []
-ml = [
-    "candle-core",
-    "candle-nn",
-    "candle-transformers",
-    "tokenizers",
-    "safetensors",
-    "hf-hub",
-    "gguf",
-]
 
 [profile.dev]
 opt-level = 1

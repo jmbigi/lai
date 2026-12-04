@@ -140,19 +140,19 @@ marca explícitamente lo no verificado.
 
 ### Entregables implementados
 
-- `lai_rust/src/training.rs` (feature `ml`): `LoRAConfig`, `TrainingConfig`, `LoRATrainer` (stub candle-rs CPU).
-- `lai_rust/src/quantization.rs` (feature `ml`): `QuantMethod::AWQ|GPTQ`, `QuantizationConfig`, `Quantizer` vía `llama-quantize` subprocess.
-- `lai_rust/src/specialist.rs`: `SpecialistRegistry::train_specialist()`, `quantize_specialist()`, `validate_specialist_real()`, registro de perfiles con métricas reales.
-- CLI: `lai specialist train/quantize/validate/list`.
-- Tests: 19 tests en `specialist::tests` (config, serialización, registro, validación).
+- `lai_rust/src/training.rs`: `LoRAConfig`, `TrainingConfig`, `TrainingResult`, `LoRATrainer`. El entrenamiento real se delega a `llama-finetune` (llama.cpp) en CPU; convierte el dataset JSONL a texto plano y reporta solo pérdidas que el binario imprime (nunca inventadas). Falla explícitamente si el binario o el modelo no existen.
+- `lai_rust/src/quantization.rs`: `QuantMethod::AWQ|GPTQ`, `QuantizationConfig`, `Quantizer` vía `llama-quantize` subprocess (real, sin dependencia `ml`).
+- `lai_rust/src/specialist.rs`: `SpecialistRegistry::train_specialist()`, `quantize_specialist()`, `validate_specialist_real()` (medición real con `MeasurementEngine` contra `llama-server --lora`), `full_pipeline()`; registro de perfiles con métricas reales.
+- CLI: `lai specialist list/register/validate/quantize/train/pipeline`.
+- Tests: 8 en `training::tests` + 4 en `quantization::tests` + 19 en `specialist::tests`.
 
 ### Criterios de aceptación
 
-- [x] Pipeline `lai specialist train/quantize/validate/list` funcional.
-- [x] Entrenamiento LoRA/QLoRA en CPU (feature `ml`, stub candle-rs).
+- [x] Pipeline `lai specialist train/quantize/validate/list/pipeline` funcional y sin resultados simulados.
+- [x] Entrenamiento en CPU delegado a `llama-finetune` (falla explícita si falta el binario).
 - [x] Cuantización AWQ/GPTQ vía `llama-quantize` subprocess.
-- [x] Validación real con `MeasurementEngine` stub.
-- [x] Tests unitarios (19 tests en `specialist::tests`).
+- [x] Validación real con `MeasurementEngine` contra servidor llama.cpp con adaptador.
+- [x] Tests unitarios (31 tests entre training/quantization/specialist).
 - [x] `cargo fmt --check`, `cargo clippy`, `cargo test`, `python scripts/check_metarules.py` pasan.
 
 ## Fase 5 — Routing adaptativo

@@ -39,28 +39,39 @@ La Fase 3 implementó registro de especialistas con validador mock. Para producc
 
 ## Decisión
 
-**Opción B + D híbrida**: `candle-rs` (feature `cpu`) para entrenamiento LoRA/QLoRA + exportación a safetensors/GGUF + `llama.cpp` para cuantización AWQ/GPTQ e inferencia.
+**Opción C (revisada 2026-12-04)**: delegar el entrenamiento real en CPU a `llama-finetune` de llama.cpp y la cuantización a `llama-quantize`. La validación usa `MeasurementEngine` contra un `llama-server` con el adaptador cargado (`--lora`).
+
+> **Enmienda 2026-12-04.** La decisión original (Opción B+D, `candle-rs` en proceso)
+> se descartó tras verificar que `candle-core`/`candle-nn` 0.11 no exponen una API
+> estable de inyección/entrenamiento LoRA reutilizable sin reimplementar por modelo
+> (la inyección de capas es específica de cada arquitectura y el `registry()` de
+> módulos ya no existe). Reimplementar eso en lai sería frágil y no verificable sin
+> modelos reales. `llama-finetune` es el entrenador CPU soportado oficialmente por
+> llama.cpp (`examples/training/README.md`), ya comparte toolchain con
+> `llama-quantize`/`llama-server`, y evita dependencias ML pesadas y el conflicto de
+> versiones de `rand` que rompía la compilación con `candle`. Se mantiene el
+> principio de "sin resultados simulados": si el binario o el modelo faltan, se
+> falla de forma explícita.
 
 ### Detalles de implementación
 
 | Componente | Tecnología | Detalles |
 |------------|------------|----------|
-| **Entrenamiento** | `candle-rs` (feature `cpu`) | `candle-core`, `candle-nn`, `candle-transformers`, `tokenizers`, `safetensors`, `hf-hub` |
-| **LoRA/QLoRA** | Inyección manual en `candle-nn` | Rank configurable, target_modules (attn q/k/v/o, MLP), alpha, dropout |
-| **QLoRA** | Base 4-bit NF4 + adaptadores FP16 | `candle-nn` quantization utils + LoRA injection |
-| **Dataset** | JSONL `{prompt, completion}` o chat | `tokenizers` para encoding, padding, truncation |
-| **Optimizador** | AdamW + cosine decay + warmup | Gradient accumulation, gradient checkpointing |
-| **Exportación** | Adaptador `.safetensors` + metadata | Solo pesos LoRA (A, B matrices) |
-| **Cuantización** | `llama.cpp` (AWQ/GPTQ) + `candle` export | GGUF 4-bit/8-bit para llama.cpp; safetensors para candle |
-| **Validación** | `MeasurementEngine` + `VerificationEngine` | Accuracy, latency, memory, perplexity |
+| **Entrenamiento** | `llama-finetune` (subprocess) | Convierte JSONL a texto plano; args `-m -f -o -ngl 0 -c -b -ub --epochs -lr0 -wd`; override con `LAI_FINETUNE_BIN`/`LAI_FINETUNE_EXTRA_ARGS` |
+| **Pérdidas** | Salida de `llama-finetune` | Solo se registran valores impresos por el binario; si no imprime, el vector queda vacío |
+| **Cuantización** | `llama-quantize` (subprocess) | AWQ/GPTQ; GGUF de salida |
+| **Validación** | `MeasurementEngine` + `llama-server --lora` | Mide éxito/latencia/tokens reales por clase |
+| **Dataset** | JSONL `{prompt, completion}` o `messages[]` | Conversión a texto plano para finetune |
+| **Dependencias** | Ninguna librería ML enlazada | Feature `ml` y deps de candle eliminadas |
 
 ### Pipeline CLI `lai specialist`
 
 | Subcomando | Función |
 |------------|---------|
-| `train` | LoRA/QLoRA en CPU, guarda adapter `.safetensors` |
-| `quantize` | AWQ/GPTQ via llama.cpp, exporta GGUF/safetensors |
-| `validate` | Benchmark real con `MeasurementEngine` + `VerificationEngine` |
+| `train` | Entrenamiento CPU vía `llama-finetune`, genera modelo GGUF finetuneado |
+| `quantize` | AWQ/GPTQ via `llama-quantize`, exporta GGUF |
+| `validate` | Benchmark real con `MeasurementEngine` contra `llama-server --lora` |
+| `pipeline` | train → quantize → validate → register |
 | `list` | Especialistas registrados por clase |
 
 ---
@@ -68,16 +79,16 @@ La Fase 3 implementó registro de especialistas con validador mock. Para producc
 ## Consecuencias
 
 ### Positivas
-- **Pure Rust**: Sin Python/PyTorch/CUDA; integra nativamente en `lai`
-- **CPU only**: Funciona en cualquier máquina (incluso sin GPU)
-- **Integración nativa**: `SpecialistRegistry`, `ModelProfile`, `MeasurementEngine` usan resultados reales
-- **Estándares abiertos**: safetensors, GGUF, GGML compatibles
-- **Experimental honesto**: Documentado como CPU-only, 10-100x más lento que GPU
+- **Sin dependencias ML pesadas**: no enlaza candle/PyTorch; compila rápido y sin conflictos de `rand`.
+- **Toolchain único**: entrenamiento, cuantización e inferencia usan los mismos binarios de llama.cpp.
+- **Datos honestos**: falla explícito si falta el binario/modelo; no simula pérdidas ni métricas.
+- **CPU only**: funciona en cualquier máquina; el coste lo impone llama.cpp.
 
 ### Negativas / Costes
-- **Rendimiento**: 10-100x más lento que GPU; solo viable para modelos ≤ 7B en CPU
-- **Madurez**: `candle-rs` LoRA/QLoRA menos probado que PyTorch; bugs posibles
-- **Memoria**: Gradient checkpointing + accumulation necesarios para > 3B en 16GB RAM
+- **Requiere llama.cpp instalado**: `llama-finetune`/`llama-quantize`/`llama-server` deben estar en PATH o configurarse por entorno.
+- **Interfaz de finetune versionada**: los flags de `llama-finetune` cambian entre versiones; se documentan los actuales y se permite override.
+- **Validación requiere servidor**: medir un adaptador exige arrancar `llama-server` con `--lora`.
+
 - **Modelos soportados**: Limitados a arquitecturas en `candle-transformers` (Llama, Qwen, Mistral, etc.)
 
 ### Riesgos
