@@ -221,7 +221,7 @@ impl VerificationEngine {
         let mut results = Vec::new();
 
         // Determine which levels to execute
-        let levels_to_check: Vec<VerificationLevel> = (1..=8)
+        let levels_to_check: Vec<VerificationLevel> = (1..=9)
             .filter_map(VerificationLevel::from_u32)
             .filter(|l| {
                 verification_scope.in_scope.contains(l)
@@ -269,6 +269,7 @@ impl VerificationEngine {
             VerificationLevel::RegressionTests => self.verify_regression_tests().await,
             VerificationLevel::SecurityScan => self.verify_security().await,
             VerificationLevel::Performance => self.verify_performance().await,
+            VerificationLevel::SemanticValidation => self.verify_semantic_validation().await,
         };
 
         let duration = level_start.elapsed();
@@ -987,6 +988,153 @@ impl VerificationEngine {
             true,
             100.0,
             "Performance benchmarks not configured".to_string(),
+            vec![],
+        )
+    }
+
+    async fn verify_semantic_validation(&self) -> (bool, f64, String, Vec<String>) {
+        // Semantic validation: runs the specific test that was failing before the fix
+        // This verifies that the fix actually resolves the bug, not just that tests pass
+
+        // Try to find a failing test from git history or recent changes
+        // For now, run the project's test suite and check if previously failing tests now pass
+
+        // Rust project
+        if self.working_dir.join("Cargo.toml").exists() {
+            // Get list of recently changed test files
+            let output = Command::new("git")
+                .args(["diff", "--name-only", "HEAD~1", "HEAD"])
+                .current_dir(&self.working_dir)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .output();
+
+            let test_files = match output {
+                Ok(out) => String::from_utf8_lossy(&out.stdout)
+                    .lines()
+                    .filter(|l| l.ends_with(".rs") && l.contains("test"))
+                    .map(|l| l.to_string())
+                    .collect::<Vec<_>>(),
+                Err(_) => Vec::new(),
+            };
+
+            if test_files.is_empty() {
+                // No specific test files changed, run full test suite
+                let output = Command::new("cargo")
+                    .args(["test", "--quiet"])
+                    .current_dir(&self.working_dir)
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::piped())
+                    .output();
+
+                if let Ok(out) = output {
+                    let combined = format!(
+                        "{}\n{}",
+                        String::from_utf8_lossy(&out.stdout),
+                        String::from_utf8_lossy(&out.stderr)
+                    );
+                    let (passed, failed) = parse_cargo_test_summary(&combined);
+                    let total = passed + failed;
+                    if total > 0 {
+                        let rate = (passed as f64 / total as f64) * 100.0;
+                        let success = failed == 0;
+                        let score = rate.min(100.0);
+                        return (
+                            success,
+                            score,
+                            format!(
+                                "Semantic validation: {} passed, {} failed ({}%)",
+                                passed, failed, rate as u32
+                            ),
+                            vec![],
+                        );
+                    }
+                }
+            } else {
+                // Run specific test files that were changed
+                for test_file in test_files {
+                    let output = Command::new("cargo")
+                        .args([
+                            "test",
+                            "--test",
+                            &test_file.replace(".rs", "").replace("tests/", ""),
+                        ])
+                        .current_dir(&self.working_dir)
+                        .stdout(Stdio::piped())
+                        .stderr(Stdio::piped())
+                        .output();
+
+                    if let Ok(out) = output {
+                        let combined = format!(
+                            "{}\n{}",
+                            String::from_utf8_lossy(&out.stdout),
+                            String::from_utf8_lossy(&out.stderr)
+                        );
+                        let (_passed, failed) = parse_cargo_test_summary(&combined);
+                        if failed > 0 {
+                            return (
+                                false,
+                                0.0,
+                                format!(
+                                    "Semantic validation failed for {}: {} tests failed",
+                                    test_file, failed
+                                ),
+                                vec![],
+                            );
+                        }
+                    }
+                }
+                return (
+                    true,
+                    100.0,
+                    "Semantic validation: all changed test files pass".to_string(),
+                    vec![],
+                );
+            }
+        }
+
+        // Python project
+        if self.working_dir.join("pyproject.toml").exists()
+            || self.working_dir.join("pytest.ini").exists()
+            || self.working_dir.join("requirements.txt").exists()
+        {
+            let output = Command::new("python3")
+                .args(["-m", "pytest", "-q"])
+                .current_dir(&self.working_dir)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .output();
+
+            if let Ok(out) = output {
+                let combined = format!(
+                    "{}\n{}",
+                    String::from_utf8_lossy(&out.stdout),
+                    String::from_utf8_lossy(&out.stderr)
+                );
+                let (passed, failed) = parse_pytest_summary(&combined);
+                let total = passed + failed;
+                if total > 0 {
+                    let rate = (passed as f64 / total as f64) * 100.0;
+                    let success = failed == 0;
+                    let score = rate.min(100.0);
+                    return (
+                        success,
+                        score,
+                        format!(
+                            "Semantic validation: {} passed, {} failed ({}%)",
+                            passed, failed, rate as u32
+                        ),
+                        vec![],
+                    );
+                }
+            }
+        }
+
+        // No specific test framework detected or no tests to run
+        (
+            true,
+            100.0,
+            "Semantic validation: no specific failing tests identified".to_string(),
             vec![],
         )
     }

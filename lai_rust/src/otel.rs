@@ -8,7 +8,7 @@
 #[cfg(feature = "otel")]
 use {
     opentelemetry::trace::TracerProvider as OtelTracerProvider,
-    opentelemetry_sdk::trace::TracerProvider as SdkTracerProvider,
+    opentelemetry_sdk::trace::SdkTracerProvider,
     tracing_opentelemetry::OpenTelemetryLayer,
     tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter},
 };
@@ -27,7 +27,7 @@ pub fn init_otel() -> anyhow::Result<OtelGuard> {
         .unwrap_or(1.0);
 
     // Build tracer provider without external exporter (avoids version conflicts)
-    // opentelemetry_sdk v0.26 API - simpler build
+    // opentelemetry_sdk v0.33 API
     let tracer_provider = SdkTracerProvider::builder().build();
 
     let tracer = OtelTracerProvider::tracer(&tracer_provider, "lai");

@@ -27,6 +27,8 @@ pub enum BenchCommands {
         format: Option<String>,
         #[arg(long, help = "Iterations per test case")]
         iterations: Option<usize>,
+        #[arg(long, help = "Save results as baseline for future comparisons")]
+        save_baseline: Option<String>,
     },
     /// Run specific benchmark by capability ID
     Run {
@@ -38,6 +40,8 @@ pub enum BenchCommands {
         format: Option<String>,
         #[arg(long, help = "Iterations per test case")]
         iterations: Option<usize>,
+        #[arg(long, help = "Save results as baseline for future comparisons")]
+        save_baseline: Option<String>,
     },
     /// List available benchmarks
     List,
@@ -47,6 +51,13 @@ pub enum BenchCommands {
         capability: String,
         #[arg(help = "Baseline file path")]
         baseline: String,
+    },
+    /// Save current results as baseline
+    SaveBaseline {
+        #[arg(help = "Capability ID")]
+        capability: String,
+        #[arg(help = "Output file for baseline")]
+        output: String,
     },
 }
 
@@ -66,6 +77,8 @@ pub struct BenchmarkConfig {
     pub statistical_significance: f64, // p-value threshold
     pub output_format: OutputFormat,
     pub output_path: Option<PathBuf>,
+    /// Optional path to save results as a baseline for future comparisons
+    pub save_baseline_path: Option<PathBuf>,
 }
 
 impl Default for BenchmarkConfig {
@@ -91,6 +104,7 @@ impl Default for BenchmarkConfig {
             statistical_significance: 0.05,
             output_format: OutputFormat::Json,
             output_path: None,
+            save_baseline_path: None,
         }
     }
 }
@@ -393,6 +407,12 @@ impl BenchmarkRunner {
         // Export results
         if let Some(output_path) = &self.config.output_path {
             self.export_results(&result, output_path).await?;
+        }
+
+        // Export baseline if requested
+        if let Some(baseline_path) = &self.config.save_baseline_path {
+            self.export_baseline(&result, baseline_path).await?;
+            println!("💾 Baseline saved to: {}", baseline_path.display());
         }
 
         Ok(result)
@@ -937,6 +957,39 @@ impl BenchmarkRunner {
             .await
             .map_err(|e| BenchmarkError::ExportFailed(e.to_string()))?;
 
+        Ok(())
+    }
+
+    /// Export results as a BenchmarkBaseline for future comparisons
+    pub async fn export_baseline(
+        &self,
+        result: &BenchmarkResult,
+        path: &PathBuf,
+    ) -> Result<(), BenchmarkError> {
+        let baseline = BenchmarkBaseline {
+            baseline_id: Uuid::new_v4().to_string(),
+            name: format!("{} baseline", result.benchmark_name),
+            description: format!(
+                "Baseline for {} ({})",
+                result.capability_id, result.capability_version
+            ),
+            results: result.test_results.clone(),
+            created_at: SystemTime::now(),
+            tool_versions: {
+                let mut m = HashMap::new();
+                m.insert("lai".to_string(), env!("CARGO_PKG_VERSION").to_string());
+                m.insert(
+                    result.capability_id.clone(),
+                    result.capability_version.clone(),
+                );
+                m
+            },
+            environment: result.environment.clone(),
+        };
+        let content = serde_json::to_string_pretty(&baseline)?;
+        tokio::fs::write(path, content)
+            .await
+            .map_err(|e| BenchmarkError::ExportFailed(e.to_string()))?;
         Ok(())
     }
 

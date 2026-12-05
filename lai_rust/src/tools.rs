@@ -164,6 +164,12 @@ fn arg_usize(args: &HashMap<String, Value>, key: &str, default: usize) -> usize 
         .unwrap_or(default)
 }
 
+fn arg_u64(args: &HashMap<String, Value>, key: &str, default: u64) -> u64 {
+    args.get(key)
+        .and_then(|v| v.as_u64())
+        .unwrap_or(default)
+}
+
 fn arg_bool(args: &HashMap<String, Value>, key: &str, default: bool) -> bool {
     args.get(key).and_then(|v| v.as_bool()).unwrap_or(default)
 }
@@ -1576,7 +1582,95 @@ fn run_git(path: &str, args: &[&str]) -> Result<String> {
     Ok(stdout)
 }
 
-/// Símbolos del repo map con el formato de una línea por símbolo.
+/// Run a web search using a search engine API.
+/// Uses DuckDuckGo HTML scraping as a simple fallback.
+async fn run_web_search(query: &str, num_results: u64) -> Result<String> {
+    use reqwest::Client;
+    use urlencoding::encode;
+
+    let client = Client::new();
+    let url = format!("https://html.duckduckgo.com/html/?q={}", encode(query));
+    
+    let response = client
+        .get(&url)
+        .header("User-Agent", "Mozilla/5.0 (compatible; lai-web-search/1.0)")
+        .timeout(std::time::Duration::from_secs(10))
+        .send()
+        .await
+        .map_err(|e| anyhow::anyhow!("Web search request failed: {}", e))?;
+
+    let html = response.text().await.map_err(|e| anyhow::anyhow!("Failed to read response: {}", e))?;
+
+    // Parse HTML to extract search results
+    let mut results = Vec::new();
+    let mut in_result = false;
+    let mut current_result = String::new();
+    
+    // Simple HTML parsing for DuckDuckGo results
+    for line in html.lines() {
+        if line.contains("class=\"result__snippet\"") || line.contains("class=\"result__title\"") {
+            in_result = true;
+        }
+        if in_result {
+            current_result.push_str(line);
+            current_result.push('\n');
+            if line.contains("</a>") && line.contains("class=\"result__snippet\"") {
+                in_result = false;
+                // Clean up HTML tags
+                let clean = current_result
+                    .replace("<a class=\"result__snippet\" href=\"", "")
+                    .replace("<a class=\"result__snippet\"", "")
+                    .replace("</a>", "")
+                    .replace("<a class=\"result__title\"", "")
+                    .replace("<a rel=\"nofollow\" class=\"result__url\"", "")
+                    .replace("<span class=\"result__url__domain\">", "")
+                    .replace("<span class=\"result__url__full\">", "")
+                    .replace("</span>", "")
+                    .replace("<b>", "")
+                    .replace("</b>", "");
+                let clean = clean.trim();
+                if !clean.is_empty() && clean.len() > 20 {
+                    results.push(clean.to_string());
+                }
+                current_result.clear();
+                if results.len() >= num_results as usize {
+                    break;
+                }
+            }
+        }
+    }
+
+    if results.is_empty() {
+        Ok("No search results found".to_string())
+    } else {
+        Ok(results.join("\n---\n"))
+    }
+}
+
+/// Fetch content from a URL.
+async fn fetch_url(url: &str) -> Result<String> {
+    use reqwest::Client;
+    
+    let client = Client::new();
+    let response = client
+        .get(url)
+        .header("User-Agent", "Mozilla/5.0 (compatible; lai-web-fetch/1.0)")
+        .timeout(std::time::Duration::from_secs(30))
+        .send()
+        .await
+        .map_err(|e| anyhow::anyhow!("Fetch failed: {}", e))?;
+
+    let content_type = response
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("unknown")
+        .to_string();
+
+    let text = response.text().await.map_err(|e| anyhow::anyhow!("Failed to read response: {}", e))?;
+    
+    Ok(format!("URL: {}\nContent-Type: {}\n\n{}", url, content_type, text))
+}
 ///
 /// Delega en `repomap::extract_symbols` para que `lai repo-map` y la
 /// herramienta `repo_map` del agente no diverjan.
@@ -2084,6 +2178,64 @@ impl ToolRegistry {
                 metadata: None,
             })
         });
+        self.register_tool("git_worktree_add", |args, _ctx| async move {
+            let path = arg_str(&args, "path", ".");
+            let name = arg_str(&args, "name", "");
+            if name.is_empty() {
+                return Err(anyhow::anyhow!("git_worktree_add requires a 'name' argument"));
+            }
+            run_git(path, &["worktree", "add", name]).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
+        });
+        self.register_tool("git_worktree_list", |args, _ctx| async move {
+            let path = arg_str(&args, "path", ".");
+            run_git(path, &["worktree", "list", "--porcelain"]).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
+        });
+        self.register_tool("git_worktree_remove", |args, _ctx| async move {
+            let path = arg_str(&args, "path", ".");
+            let worktree_id = arg_str(&args, "worktree_id", "");
+            let force = arg_bool(&args, "force", false);
+            if worktree_id.is_empty() {
+                return Err(anyhow::anyhow!("git_worktree_remove requires a 'worktree_id' argument"));
+            }
+            let mut args_vec = vec!["worktree", "remove"];
+            if force {
+                args_vec.push("--force");
+            }
+            args_vec.push(worktree_id);
+            run_git(path, &args_vec).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
+        });
+        self.register_tool("web_search", |args, _ctx| async move {
+            let query = arg_str(&args, "query", "");
+            if query.is_empty() {
+                return Err(anyhow::anyhow!("web_search requires a 'query' argument"));
+            }
+            let num_results = arg_u64(&args, "num_results", 10).min(50);
+            let output = run_web_search(query, num_results).await.map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })?;
+            Ok(output)
+        });
+        self.register_tool("web_fetch", |args, _ctx| async move {
+            let url = arg_str(&args, "url", "");
+            if url.is_empty() {
+                return Err(anyhow::anyhow!("web_fetch requires a 'url' argument"));
+            }
+            let output = fetch_url(url).await.map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })?;
+            Ok(output)
+        });
         // Lazy loading: load additional tool schemas on demand
         self.register_tool("load_tools", |args, _ctx| async move {
             let tools: Vec<String> = args
@@ -2310,9 +2462,34 @@ impl ToolRegistry {
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}),
             },
             ToolSchema {
+                name: "git_worktree_add".into(),
+                description: "Git worktree add — create a new working tree linked to the repo".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"name":{"type":"string"}},"required":["path","name"]}),
+            },
+            ToolSchema {
+                name: "git_worktree_list".into(),
+                description: "Git worktree list — list all working trees linked to the repo".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}),
+            },
+            ToolSchema {
+                name: "git_worktree_remove".into(),
+                description: "Git worktree remove — remove a working tree linked to the repo".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"worktree_id":{"type":"string"},"force":{"type":"boolean"}},"required":["path","worktree_id"]}),
+            },
+            ToolSchema {
+                name: "web_search".into(),
+                description: "Search the web using a search engine and return formatted results".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"query":{"type":"string","description":"Search query"},"num_results":{"type":"integer","description":"Number of results to return (default 10, max 50)"}},"required":["query"]}),
+            },
+            ToolSchema {
+                name: "web_fetch".into(),
+                description: "Fetch content from a URL and return the page content as text".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"url":{"type":"string","description":"URL to fetch"}},"required":["url"]}),
+            },
+            ToolSchema {
                 name: "load_tools".into(),
                 description: "Load additional tool schemas on demand. Use when you need capabilities not in the initial toolset (grep, find_files, repo_map, run_python, apply_patch, git_*). Args: tools (array of tool names to load). Returns the loaded tool schemas.".into(),
-                parameters: serde_json::json!({"type":"object","properties":{"tools":{"type":"array","items":{"type":"string"},"description":"Names of tools to load: grep, find_files, repo_map, run_python, apply_patch, git_add, git_commit, git_status, git_diff, git_rollback, git_undo"}},"required":["tools"]}),
+                parameters: serde_json::json!({"type":"object","properties":{"tools":{"type":"array","items":{"type":"string"},"description":"Names of tools to load: grep, find_files, repo_map, run_python, apply_patch, git_add, git_commit, git_status, git_diff, git_rollback, git_undo, git_worktree_add, git_worktree_list, git_worktree_remove"}},"required":["tools"]}),
             },
         ]
     }

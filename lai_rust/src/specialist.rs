@@ -1,6 +1,7 @@
 //! Especialistas locales (LoRA/QLoRA, cuantización, validadores).
 //! REQ-013, REQ-015, REQ-016, REQ-017
 
+use crate::benchmark::memory::MemoryMetrics;
 use crate::measurement::{MeasurementConfig, MeasurementEngine};
 use crate::quantization::{QuantizationConfig, QuantizationResult, Quantizer};
 use crate::routing::{ModelRegistry, TaskClass};
@@ -238,6 +239,8 @@ impl SpecialistRegistry {
 
         let mut total_accuracy = 0.0;
         let mut total_latency = 0u64;
+        let mut total_memory_mb = 0u64;
+        let mut memory_samples = 0u32;
         let mut all_passed = true;
         let mut details = String::new();
 
@@ -264,21 +267,33 @@ impl SpecialistRegistry {
             });
 
         for tc in task_classes {
+            // Medir memoria después de cada task_class (aproximación:
+            // memoria del proceso actual; si el servidor es local, se podría
+            // trackear su PID aparte).
             let result = engine.measure(&specialist_model_id, *tc, n_runs).await;
+
+            let mem_after = MemoryMetrics::current();
 
             match result {
                 Ok(measurement) => {
+                    // Usar HWM (high water mark) si está disponible, sino RSS
+                    let mem_used = mem_after.hwm_mb.or(mem_after.rss_mb).unwrap_or(0);
+                    if mem_used > 0 {
+                        total_memory_mb += mem_used;
+                        memory_samples += 1;
+                    }
+
                     details.push_str(&format!(
-                        "TaskClass {:?}: success_rate={:.2}, latency_avg={}ms, tokens_avg={}, samples={}\n",
+                        "TaskClass {:?}: success_rate={:.2}, latency_avg={}ms, tokens_avg={}, samples={}, mem_mb={}\n",
                         tc,
                         measurement.success_rate,
                         measurement.latency_ms_avg,
                         measurement.prompt_tokens_avg + measurement.completion_tokens_avg,
-                        measurement.sample_size
+                        measurement.sample_size,
+                        mem_used
                     ));
                     total_accuracy += measurement.success_rate;
                     total_latency += measurement.latency_ms_avg;
-                    // Memoria no medida en este nivel: se deja 0 (no se inventa).
                     all_passed = all_passed && measurement.success_rate > 0.5;
                 }
                 Err(e) => {
@@ -291,7 +306,11 @@ impl SpecialistRegistry {
         let num_classes = task_classes.len().max(1);
         let accuracy = total_accuracy / num_classes as f32;
         let latency_avg = total_latency / num_classes as u64;
-        let memory_avg = 0u32;
+        let memory_avg = if memory_samples > 0 {
+            total_memory_mb / memory_samples as u64
+        } else {
+            0
+        } as u32;
 
         let passed = all_passed && accuracy > 0.5;
 

@@ -113,6 +113,20 @@ enum Commands {
         )]
         required: bool,
     },
+    /// Run external formal verifier (Dafny, TLA+/TLC, α,β-CROWN, Marabou, ERAN)
+    VerifyExternal {
+        #[arg(help = "Verifier to run: dafny, tlc, crown, marabou, eran")]
+        verifier: String,
+        #[arg(help = "File to verify (.dfy, .tla, .py config, .onnx, .eran)")]
+        file: String,
+        #[arg(long, default_value = "120", help = "Timeout in seconds")]
+        timeout: u64,
+        #[arg(
+            long,
+            help = "Treat as required (fail-closed on unsafe/timeout/unknown)"
+        )]
+        required: bool,
+    },
     /// Diagnose errors
     Diagnose {
         #[arg(help = "Error message or file")]
@@ -272,6 +286,39 @@ enum Commands {
         #[command(subcommand)]
         command: RoutingCommands,
     },
+    /// ACP server for editor integration (Zed, VS Code, etc.)
+    Acp,
+    /// Git worktree management
+    Git {
+        #[command(subcommand)]
+        command: GitCommands,
+    },
+}
+
+/// Git worktree management commands
+#[derive(clap::Subcommand, Debug)]
+pub enum GitCommands {
+    /// Create a new worktree
+    WorktreeAdd {
+        #[arg(help = "Name of the new worktree (branch name or path)")]
+        name: String,
+        #[arg(long, help = "Path to the repository (default: current directory)")]
+        path: Option<String>,
+    },
+    /// List all worktrees
+    WorktreeList {
+        #[arg(long, help = "Path to the repository (default: current directory)")]
+        path: Option<String>,
+    },
+    /// Remove a worktree
+    WorktreeRemove {
+        #[arg(help = "Worktree ID (path or branch name)")]
+        worktree_id: String,
+        #[arg(long, help = "Force removal even with uncommitted changes")]
+        force: bool,
+        #[arg(long, help = "Path to the repository (default: current directory)")]
+        path: Option<String>,
+    },
 }
 
 /// Subcomandos para routing adaptativo.
@@ -317,6 +364,59 @@ fn parse_task_class(s: &str) -> lai::routing::TaskClass {
         _ => lai::routing::TaskClass::CodeEdit, // default
     }
 }
+
+/// Git worktree commands
+async fn cmd_git_worktree_add(name: String, path: Option<String>) {
+    let path = path.unwrap_or_else(|| ".".to_string());
+    let output = std::process::Command::new("git")
+        .args(["worktree", "add", &name])
+        .current_dir(&path)
+        .output()
+        .expect("Failed to execute git worktree add");
+    if output.status.success() {
+        println!("Worktree created: {}", name);
+    } else {
+        eprintln!("Failed to create worktree: {}", String::from_utf8_lossy(&output.stderr));
+        std::process::exit(1);
+    }
+}
+
+async fn cmd_git_worktree_list(path: Option<String>) {
+    let path = path.unwrap_or_else(|| ".".to_string());
+    let output = std::process::Command::new("git")
+        .args(["worktree", "list", "--porcelain"])
+        .current_dir(&path)
+        .output()
+        .expect("Failed to execute git worktree list");
+    if output.status.success() {
+        println!("{}", String::from_utf8_lossy(&output.stdout));
+    } else {
+        eprintln!("Failed to list worktrees: {}", String::from_utf8_lossy(&output.stderr));
+        std::process::exit(1);
+    }
+}
+
+async fn cmd_git_worktree_remove(worktree_id: String, force: bool, path: Option<String>) {
+    let path = path.unwrap_or_else(|| ".".to_string());
+    let mut args = vec!["worktree", "remove"];
+    if force {
+        args.push("--force");
+    }
+    args.push(&worktree_id);
+    let output = std::process::Command::new("git")
+        .args(&args)
+        .current_dir(&path)
+        .output()
+        .expect("Failed to execute git worktree remove");
+    if output.status.success() {
+        println!("Worktree removed: {}", worktree_id);
+    } else {
+        eprintln!("Failed to remove worktree: {}", String::from_utf8_lossy(&output.stderr));
+        std::process::exit(1);
+    }
+}
+
+/// Parsea un string a TaskClass.
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -390,6 +490,14 @@ async fn main() -> anyhow::Result<()> {
             required,
         }) => {
             commands::cmd_verify(&path, level, external.as_deref(), required).await;
+        }
+        Some(Commands::VerifyExternal {
+            verifier,
+            file,
+            timeout,
+            required,
+        }) => {
+            commands::cmd_verify_external(&verifier, &file, timeout, required).await;
         }
         Some(Commands::Diagnose { input, root }) => {
             commands::cmd_diagnose(&input, root.as_deref()).await;
@@ -546,6 +654,22 @@ async fn main() -> anyhow::Result<()> {
             RoutingCommands::LoadHistory { path } => {
                 commands::cmd_routing_load_history(path).await;
             }
+        },
+        Some(Commands::Git { command }) => match command {
+            GitCommands::WorktreeAdd { name, path } => {
+                cmd_git_worktree_add(name, path).await;
+            }
+            GitCommands::WorktreeList { path } => {
+                cmd_git_worktree_list(path).await;
+            }
+            GitCommands::WorktreeRemove { worktree_id, force, path } => {
+                cmd_git_worktree_remove(worktree_id, force, path).await;
+            }
+        },
+        Some(Commands::Acp) => {
+            let project_root = std::env::current_dir()?;
+            let server = lai::acp_server::AcpServer::new(project_root);
+            server.run().await?;
         },
         None => {
             println!("lai - Local AI Code Assistant v{}", VERSION);

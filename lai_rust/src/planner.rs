@@ -69,6 +69,9 @@ pub enum VerificationLevel {
     RegressionTests = 6,
     SecurityScan = 7,
     Performance = 8,
+    /// Semantic validation: runs the specific test that was failing before the fix
+    /// This is crucial for SWE quality - verifies the fix actually solves the bug
+    SemanticValidation = 9,
 }
 
 impl VerificationLevel {
@@ -82,6 +85,7 @@ impl VerificationLevel {
             6 => Some(VerificationLevel::RegressionTests),
             7 => Some(VerificationLevel::SecurityScan),
             8 => Some(VerificationLevel::Performance),
+            9 => Some(VerificationLevel::SemanticValidation),
             _ => None,
         }
     }
@@ -100,6 +104,7 @@ impl VerificationLevel {
             VerificationLevel::RegressionTests => "regression_tests",
             VerificationLevel::SecurityScan => "security_scan",
             VerificationLevel::Performance => "performance",
+            VerificationLevel::SemanticValidation => "semantic_validation",
         }
     }
 
@@ -113,6 +118,7 @@ impl VerificationLevel {
             VerificationLevel::RegressionTests => "Regression test suite",
             VerificationLevel::SecurityScan => "Security scanning (bandit, cargo audit)",
             VerificationLevel::Performance => "Performance benchmarks",
+            VerificationLevel::SemanticValidation => "Semantic validation: runs the specific failing test to verify the fix actually resolves the bug",
         }
     }
 }

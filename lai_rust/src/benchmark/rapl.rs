@@ -1,0 +1,286 @@
+//! Medición real de energía via RAPL (Running Average Power Limit) en Linux.
+//!
+//! Lee los contadores MSR de energía del paquete CPU (Package) y DRAM
+//! desde `/sys/class/powercap/intel-rapl*` (requiere kernel con powercap
+//! y permisos de lectura, típicamente root o grupo `powercap`).
+//!
+//! Referencias:
+//! - https://www.kernel.org/doc/html/latest/power/powercap/powercap.html
+//! - Intel SDM Vol 3B, §14.9 (RAPL)
+//!
+//! Regla 11: no se inventan valores; si no se puede leer, se devuelve None.
+
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+/// Lectura de energía RAPL para un dominio (package, core, uncore, dram).
+#[derive(Debug, Clone, Copy)]
+pub struct RaplReading {
+    /// Energía en microjulios (µJ) desde el último reset del contador.
+    pub energy_uj: u64,
+    /// Timestamp de la lectura.
+    pub timestamp: Instant,
+}
+
+/// Estado del monitor RAPL para medir delta de energía.
+#[derive(Debug, Clone)]
+pub struct RaplMonitor {
+    /// Rutas a los archivos `energy_uj` de cada zona RAPL.
+    package_paths: Vec<PathBuf>,
+    dram_paths: Vec<PathBuf>,
+    /// Lectura inicial para calcular delta.
+    baseline: Option<RaplSnapshot>,
+}
+
+/// Snapshot de todas las zonas RAPL en un instante.
+#[derive(Debug, Clone)]
+pub struct RaplSnapshot {
+    pub package_uj: u64,
+    pub dram_uj: u64,
+    pub timestamp: Instant,
+}
+
+impl RaplMonitor {
+    /// Descubre y abre los contadores RAPL disponibles.
+    ///
+    /// En sistemas Intel típicos:
+    /// - `intel-rapl:0` = Package (CPU + uncore)
+    /// - `intel-rapl:0:0` = Core
+    /// - `intel-rapl:0:1` = Uncore (caché, controlador memoria, etc.)
+    /// - `intel-rapl:1` = DRAM (si el controlador de memoria lo expone)
+    pub fn new() -> Result<Self, String> {
+        let base = Path::new("/sys/class/powercap");
+        if !base.exists() {
+            return Err(
+                "RAPL no disponible: /sys/class/powercap no existe (¿kernel sin powercap?)"
+                    .to_string(),
+            );
+        }
+
+        let mut package_paths = Vec::new();
+        let mut dram_paths = Vec::new();
+
+        for entry in std::fs::read_dir(base)
+            .map_err(|e| format!("No se pudo leer {}: {}", base.display(), e))?
+        {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let path = entry.path();
+            if !path.is_dir() {
+                continue;
+            }
+
+            // Leer name para identificar el dominio
+            let name_path = path.join("name");
+            let name = std::fs::read_to_string(&name_path)
+                .unwrap_or_default()
+                .trim()
+                .to_string();
+
+            let energy_path = path.join("energy_uj");
+            if !energy_path.exists() {
+                continue;
+            }
+
+            match name.as_str() {
+                "package-0" | "package-1" | "package-2" | "package-3" => {
+                    package_paths.push(energy_path);
+                }
+                "dram" | "dram-0" | "dram-1" => {
+                    dram_paths.push(energy_path);
+                }
+                _ => {
+                    // Otros dominios (core, uncore, psys) se ignoran para mantenerlo simple
+                }
+            }
+        }
+
+        if package_paths.is_empty() && dram_paths.is_empty() {
+            return Err("RAPL: no se encontraron zonas package ni dram legibles".to_string());
+        }
+
+        Ok(Self {
+            package_paths,
+            dram_paths,
+            baseline: None,
+        })
+    }
+
+    /// Verifica si RAPL está disponible en el sistema.
+    pub fn is_available() -> bool {
+        Self::new().is_ok()
+    }
+
+    /// Toma una lectura actual de todas las zonas.
+    pub fn read(&self) -> Result<RaplSnapshot, String> {
+        let mut package_uj = 0u64;
+        let mut dram_uj = 0u64;
+
+        for path in &self.package_paths {
+            let content = std::fs::read_to_string(path)
+                .map_err(|e| format!("No se pudo leer {}: {}", path.display(), e))?;
+            let val: u64 = content
+                .trim()
+                .parse()
+                .map_err(|e| format!("Valor inválido en {}: {}", path.display(), e))?;
+            package_uj = package_uj.saturating_add(val);
+        }
+
+        for path in &self.dram_paths {
+            let content = std::fs::read_to_string(path)
+                .map_err(|e| format!("No se pudo leer {}: {}", path.display(), e))?;
+            let val: u64 = content
+                .trim()
+                .parse()
+                .map_err(|e| format!("Valor inválido en {}: {}", path.display(), e))?;
+            dram_uj = dram_uj.saturating_add(val);
+        }
+
+        Ok(RaplSnapshot {
+            package_uj,
+            dram_uj,
+            timestamp: Instant::now(),
+        })
+    }
+
+    /// Inicia una medición (guarda baseline).
+    pub fn start(&mut self) -> Result<(), String> {
+        self.baseline = Some(self.read()?);
+        Ok(())
+    }
+
+    /// Detiene la medición y devuelve la energía consumida en Wh.
+    ///
+    /// Devuelve (package_wh, dram_wh, duration_secs).
+    /// Si no se llamó a `start()`, devuelve error.
+    pub fn stop(&mut self) -> Result<(f64, f64, f64), String> {
+        let baseline = self
+            .baseline
+            .take()
+            .ok_or("RAPL: stop() llamado sin start()")?;
+        let current = self.read()?;
+
+        let dt = current
+            .timestamp
+            .duration_since(baseline.timestamp)
+            .as_secs_f64();
+
+        // Los contadores RAPL son de 32 o 64 bits y pueden wrapear.
+        // Usamos saturating_sub para evitar underflow si hubo wrap.
+        let package_delta = current.package_uj.saturating_sub(baseline.package_uj);
+        let dram_delta = current.dram_uj.saturating_sub(baseline.dram_uj);
+
+        // Convertir µJ -> Wh (1 Wh = 3_600_000_000 µJ)
+        const UJ_PER_WH: f64 = 3_600_000_000.0;
+        let package_wh = package_delta as f64 / UJ_PER_WH;
+        let dram_wh = dram_delta as f64 / UJ_PER_WH;
+
+        Ok((package_wh, dram_wh, dt))
+    }
+
+    /// Mide la energía de una closure arbitraria.
+    ///
+    /// Ejecuta `f`, midiendo energía antes y después.
+    pub fn measure<F, R>(&mut self, f: F) -> Result<(R, f64, f64, f64), String>
+    where
+        F: FnOnce() -> R,
+    {
+        self.start()?;
+        let result = f();
+        let (pkg_wh, dram_wh, dt) = self.stop()?;
+        Ok((result, pkg_wh, dram_wh, dt))
+    }
+
+    /// Versión async de measure.
+    pub async fn measure_async<F, Fut, R>(&mut self, f: F) -> Result<(R, f64, f64, f64), String>
+    where
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = R>,
+    {
+        self.start()?;
+        let result = f().await;
+        let (pkg_wh, dram_wh, dt) = self.stop()?;
+        Ok((result, pkg_wh, dram_wh, dt))
+    }
+}
+
+/// Helper para obtener energía estimada por token a partir de mediciones RAPL.
+///
+/// Dado el total de tokens (prompt + completion) y la energía medida en Wh,
+/// devuelve Wh por 1000 tokens.
+pub fn energy_per_1k_tokens(total_tokens: u64, energy_wh: f64) -> Option<f64> {
+    if total_tokens == 0 || energy_wh <= 0.0 {
+        None
+    } else {
+        Some(energy_wh * 1000.0 / total_tokens as f64)
+    }
+}
+
+/// Wrapper que mide energía RAPL alrededor de una medición de inferencia LLM.
+///
+/// Uso típico:
+/// ```ignore
+/// let mut monitor = RaplMonitor::new()?;
+/// let (result, energy_wh) = measure_with_rapl(async {
+///     // realizar trabajo que se quiere medir
+///     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+///     42
+/// }).await?;
+/// ```
+pub async fn measure_with_rapl<F, Fut, R>(f: F) -> Result<(R, Option<f64>), String>
+where
+    F: FnOnce() -> Fut,
+    Fut: std::future::Future<Output = R>,
+{
+    let mut monitor = match RaplMonitor::new() {
+        Ok(m) => m,
+        Err(_e) => {
+            // RAPL no disponible: ejecutar sin medición de energía
+            let result = f().await;
+            return Ok((result, None));
+        }
+    };
+
+    let (result, pkg_wh, dram_wh, _dt) = monitor.measure_async(f).await?;
+    let total_wh = pkg_wh + dram_wh;
+    Ok((result, if total_wh > 0.0 { Some(total_wh) } else { None }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rapl_monitor_new_works_or_fails_gracefully() {
+        // En CI puede no haber RAPL; la prueba verifica que no panic
+        let _ = RaplMonitor::new();
+    }
+
+    #[test]
+    fn energy_per_1k_tokens_calculation() {
+        // 0.001 Wh * 1000 / 1000 tokens = 0.001 Wh/1k tokens
+        assert_eq!(energy_per_1k_tokens(1000, 0.001), Some(0.001));
+        // 0.001 Wh * 1000 / 500 tokens = 0.002 Wh/1k tokens
+        assert_eq!(energy_per_1k_tokens(500, 0.001), Some(0.002));
+        assert_eq!(energy_per_1k_tokens(0, 0.001), None);
+        assert_eq!(energy_per_1k_tokens(1000, 0.0), None);
+        assert_eq!(energy_per_1k_tokens(1000, -0.001), None);
+    }
+
+    #[test]
+    fn rapl_snapshot_saturating_sub() {
+        // Simular wrap-around: baseline alto, current bajo
+        let baseline = RaplSnapshot {
+            package_uj: u64::MAX - 100,
+            dram_uj: 0,
+            timestamp: Instant::now(),
+        };
+        let current = RaplSnapshot {
+            package_uj: 200,
+            dram_uj: 0,
+            timestamp: Instant::now(),
+        };
+        // saturating_sub evita underflow
+        let delta = current.package_uj.saturating_sub(baseline.package_uj);
+        assert_eq!(delta, 0); // saturating_sub devuelve 0 si current < baseline
+    }
+}

@@ -4753,6 +4753,7 @@ pub async fn cmd_bench(command: crate::benchmark::BenchCommands) {
             output,
             format,
             iterations,
+            save_baseline,
         } => {
             println!("🏃 Running all standard benchmarks...");
             println!(
@@ -4789,6 +4790,9 @@ pub async fn cmd_bench(command: crate::benchmark::BenchCommands) {
                 if let Some(ref out) = output {
                     config.output_path = Some(out.into());
                 }
+                if let Some(ref baseline_path) = save_baseline {
+                    config.save_baseline_path = Some(baseline_path.into());
+                }
 
                 let runner = BenchmarkRunner::new(config, adapter);
 
@@ -4810,6 +4814,7 @@ pub async fn cmd_bench(command: crate::benchmark::BenchCommands) {
             output,
             format,
             iterations,
+            save_baseline,
         } => {
             println!("🏃 Running benchmark for capability: {}", capability);
 
@@ -4845,6 +4850,9 @@ pub async fn cmd_bench(command: crate::benchmark::BenchCommands) {
                 }
                 if let Some(ref out) = output {
                     config.output_path = Some(out.into());
+                }
+                if let Some(ref baseline_path) = save_baseline {
+                    config.save_baseline_path = Some(baseline_path.into());
                 }
 
                 let runner = BenchmarkRunner::new(config, adapter);
@@ -4931,6 +4939,43 @@ pub async fn cmd_bench(command: crate::benchmark::BenchCommands) {
                     }
                 }
                 Err(e) => eprintln!("❌ Benchmark failed: {}", e),
+            }
+        }
+        crate::benchmark::BenchCommands::SaveBaseline { capability, output } => {
+            println!("💾 Saving baseline for capability: {}", capability);
+
+            let benchmarks = standard_benchmarks::all_benchmarks();
+            if let Some(config) = benchmarks
+                .into_iter()
+                .find(|b| b.capability_id == capability)
+            {
+                let Some(adapter) = crate::benchmark::real_adapter_for(&config.capability_id)
+                else {
+                    eprintln!(
+                        "❌ '{}' no tiene adaptador real registrado; no se puede crear baseline.",
+                        config.capability_id
+                    );
+                    return;
+                };
+
+                let runner = BenchmarkRunner::new(config, adapter);
+
+                match runner.run().await {
+                    Ok(result) => {
+                        print_benchmark_result(&result);
+                        let baseline_path = PathBuf::from(output);
+                        if let Err(e) = runner.export_baseline(&result, &baseline_path).await {
+                            eprintln!("❌ Failed to save baseline: {}", e);
+                        } else {
+                            println!("✅ Baseline saved to: {}", baseline_path.display());
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("❌ Benchmark failed: {}", e);
+                    }
+                }
+            } else {
+                eprintln!("❌ Unknown capability: {}", capability);
             }
         }
     }
@@ -5771,5 +5816,54 @@ pub async fn cmd_routing_load_history(path: Option<String>) {
             router.history.escalations.len()
         ),
         Err(e) => eprintln!("No se pudo cargar {}: {}", path.display(), e),
+    }
+}
+
+/// Ejecuta un verificador externo formal (Dafny, TLA+/TLC, α,β-CROWN, Marabou, ERAN).
+/// REQ-036, REQ-037, REQ-038
+pub async fn cmd_verify_external(verifier: &str, file: &str, timeout: u64, required: bool) {
+    use crate::external_verifiers::{run_external_verification, VerifierFactory};
+    use std::path::Path;
+
+    println!(
+        "Ejecutando verificador externo: {} en archivo: {}",
+        verifier, file
+    );
+
+    let path = Path::new(file);
+    if !path.exists() {
+        eprintln!("Archivo no encontrado: {}", file);
+        std::process::exit(2);
+    }
+
+    // Verificar que el verificador existe
+    let available = VerifierFactory::available_verifiers();
+    if !available
+        .iter()
+        .any(|v| v.to_lowercase() == verifier.to_lowercase())
+    {
+        eprintln!(
+            "Verificador desconocido: {}. Disponibles: {:?}",
+            verifier,
+            VerifierFactory::available_verifiers()
+        );
+        std::process::exit(2);
+    }
+
+    match run_external_verification(verifier, Path::new(file), timeout, required).await {
+        Ok(verdict) => {
+            println!("Veredicto final: {:?}", verdict);
+            if !matches!(
+                verdict,
+                crate::verification_engine::VerificationVerdict::Success
+                    | crate::verification_engine::VerificationVerdict::SuccessWithDeclaredGaps
+            ) {
+                std::process::exit(2);
+            }
+        }
+        Err(e) => {
+            eprintln!("Error en verificación externa: {}", e);
+            std::process::exit(2);
+        }
     }
 }

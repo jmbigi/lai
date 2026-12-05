@@ -1,0 +1,613 @@
+//! Adaptadores para verificadores externos reales (Dafny, TLA+, α,β-CROWN, Marabou, ERAN).
+//! REQ-036, REQ-037, REQ-038
+//!
+//! Estos adaptadores ejecutan los binarios reales y parsean su salida para producir
+//! veredictos acotados (SUCCESS, SUCCESS_WITH_DECLARED_GAPS, BLOCKED, FAILED).
+//!
+//! Regla 6: no se simulan resultados; si el binario no está disponible, se reporta
+//! explícitamente. Regla 11: solo datos medidos, no se inventan métricas.
+
+use crate::contracts::ExternalVerdict;
+use crate::planner::VerificationLevel;
+use crate::verification_engine::VerificationVerdict;
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::Instant;
+use thiserror::Error;
+
+/// Errores de verificación externa.
+#[derive(Debug, Error)]
+pub enum ExternalVerifierError {
+    #[error("Binario no encontrado: {0}. Instale el verificador y añádalo al PATH.")]
+    BinaryNotFound(String),
+    #[error("Ejecución falló: {0}")]
+    ExecutionFailed(String),
+    #[error("Timeout ({0}s)")]
+    Timeout(u64),
+    #[error("Parse error: {0}")]
+    ParseError(String),
+    #[error("Archivo no encontrado: {0}")]
+    FileNotFound(String),
+}
+
+/// Resultado de una verificación externa.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExternalVerificationResult {
+    pub verifier: String,
+    pub verdict: ExternalVerdict,
+    pub details: String,
+    pub duration_ms: u64,
+    pub exit_code: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
+    pub counterexample: Option<String>,
+}
+
+/// Trait para verificadores externos.
+pub trait ExternalVerifier: Send + Sync {
+    /// Nombre del verificador (ej: "dafny", "tlc", "crown", "marabou", "eran").
+    fn name(&self) -> &'static str;
+
+    /// Comando base (binario).
+    fn binary(&self) -> &'static str;
+
+    /// Verifica si el binario está disponible en el PATH.
+    fn is_available(&self) -> bool {
+        Command::new(self.binary())
+            .arg("--version")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+    }
+
+    /// Ejecuta la verificación y devuelve el resultado.
+    fn verify(
+        &self,
+        file: &Path,
+        _timeout_secs: u64,
+    ) -> Result<ExternalVerificationResult, ExternalVerifierError>;
+
+    /// Niveles de verificación soportados.
+    fn supported_levels(&self) -> Vec<VerificationLevel> {
+        vec![
+            VerificationLevel::Syntax,
+            VerificationLevel::TypeCheck,
+            VerificationLevel::SecurityScan,
+        ]
+    }
+}
+
+/// Verificador Dafny.
+pub struct DafnyVerifier;
+
+impl ExternalVerifier for DafnyVerifier {
+    fn name(&self) -> &'static str {
+        "dafny"
+    }
+
+    fn binary(&self) -> &'static str {
+        "dafny"
+    }
+
+    fn verify(
+        &self,
+        file: &Path,
+        _timeout_secs: u64,
+    ) -> Result<ExternalVerificationResult, ExternalVerifierError> {
+        if !file.exists() {
+            return Err(ExternalVerifierError::FileNotFound(
+                file.display().to_string(),
+            ));
+        }
+
+        let start = Instant::now();
+        let output = Command::new(self.binary())
+            .args(["verify", file.to_str().unwrap()])
+            .current_dir(file.parent().unwrap_or(Path::new(".")))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output();
+
+        let output = match output {
+            Ok(out) => out,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Err(ExternalVerifierError::BinaryNotFound(
+                    "dafny no encontrado en PATH. Instale Dafny: https://dafny.org/".to_string(),
+                ));
+            }
+            Err(e) => return Err(ExternalVerifierError::ExecutionFailed(e.to_string())),
+        };
+
+        let duration_ms = start.elapsed().as_millis() as u64;
+        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        let combined = format!("{}\n{}", stdout, stderr);
+
+        // Parse Dafny output
+        let (verdict, counterexample) = parse_dafny_output(&combined);
+
+        Ok(ExternalVerificationResult {
+            verifier: self.name().to_string(),
+            verdict,
+            details: combined.clone(),
+            duration_ms,
+            exit_code: output.status.code(),
+            stdout,
+            stderr,
+            counterexample,
+        })
+    }
+}
+
+/// Verificador TLA+ (TLC).
+pub struct TlaPlusVerifier;
+
+impl ExternalVerifier for TlaPlusVerifier {
+    fn name(&self) -> &'static str {
+        "tlc"
+    }
+
+    fn binary(&self) -> &'static str {
+        "tlc"
+    }
+
+    fn verify(
+        &self,
+        file: &Path,
+        _timeout_secs: u64,
+    ) -> Result<ExternalVerificationResult, ExternalVerifierError> {
+        if !file.exists() {
+            return Err(ExternalVerifierError::FileNotFound(
+                file.display().to_string(),
+            ));
+        }
+
+        // TLC requires a .tla file and typically a config file
+        let config_file = file.with_extension("cfg");
+        let mut args = vec!["-tool", "tlc"];
+
+        if config_file.exists() {
+            args.push("-config");
+            args.push(config_file.to_str().unwrap());
+        }
+
+        args.push(file.to_str().unwrap());
+
+        let start = Instant::now();
+        let output = Command::new(self.binary())
+            .args(&args)
+            .current_dir(file.parent().unwrap_or(Path::new(".")))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output();
+
+        let output = match output {
+            Ok(out) => out,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Err(ExternalVerifierError::BinaryNotFound(
+                    "tlc no encontrado en PATH. Instale TLA+ Toolbox: https://lamport.azurewebsites.net/tla/tla.html".to_string(),
+                ));
+            }
+            Err(e) => return Err(ExternalVerifierError::ExecutionFailed(e.to_string())),
+        };
+
+        let duration_ms = start.elapsed().as_millis() as u64;
+        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        let combined = format!("{}\n{}", stdout, stderr);
+
+        let (verdict, counterexample) = parse_tlc_output(&combined);
+
+        Ok(ExternalVerificationResult {
+            verifier: self.name().to_string(),
+            verdict,
+            details: combined,
+            duration_ms,
+            exit_code: output.status.code(),
+            stdout,
+            stderr,
+            counterexample,
+        })
+    }
+}
+
+/// Verificador α,β-CROWN.
+pub struct CrownVerifier;
+
+impl ExternalVerifier for CrownVerifier {
+    fn name(&self) -> &'static str {
+        "alpha-beta-crown"
+    }
+
+    fn binary(&self) -> &'static str {
+        "python3"
+    }
+
+    fn verify(
+        &self,
+        file: &Path,
+        _timeout_secs: u64,
+    ) -> Result<ExternalVerificationResult, ExternalVerifierError> {
+        if !file.exists() {
+            return Err(ExternalVerifierError::FileNotFound(
+                file.display().to_string(),
+            ));
+        }
+
+        // α,β-CROWN is a Python tool
+        let crown_script =
+            std::env::var("CROWN_PATH").unwrap_or_else(|_| "alpha_beta_crown.py".to_string());
+
+        let start = Instant::now();
+        let output = Command::new(self.binary())
+            .args([&crown_script, "--config", file.to_str().unwrap()])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output();
+
+        let output = match output {
+            Ok(out) => out,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Err(ExternalVerifierError::BinaryNotFound(
+                    "python3 o alpha-beta-crown no encontrado. Instale: pip install alpha-beta-crown".to_string(),
+                ));
+            }
+            Err(e) => return Err(ExternalVerifierError::ExecutionFailed(e.to_string())),
+        };
+
+        let duration_ms = start.elapsed().as_millis() as u64;
+        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        let combined = format!("{}\n{}", stdout, stderr);
+
+        let (verdict, counterexample) = parse_crown_output(&combined);
+
+        Ok(ExternalVerificationResult {
+            verifier: self.name().to_string(),
+            verdict,
+            details: combined,
+            duration_ms,
+            exit_code: output.status.code(),
+            stdout,
+            stderr,
+            counterexample,
+        })
+    }
+}
+
+/// Verificador Marabou.
+pub struct MarabouVerifier;
+
+impl ExternalVerifier for MarabouVerifier {
+    fn name(&self) -> &'static str {
+        "marabou"
+    }
+
+    fn binary(&self) -> &'static str {
+        "marabou"
+    }
+
+    fn verify(
+        &self,
+        file: &Path,
+        _timeout_secs: u64,
+    ) -> Result<ExternalVerificationResult, ExternalVerifierError> {
+        if !file.exists() {
+            return Err(ExternalVerifierError::FileNotFound(
+                file.display().to_string(),
+            ));
+        }
+
+        let start = Instant::now();
+        let output = Command::new(self.binary())
+            .args([file.to_str().unwrap()])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output();
+
+        let output = match output {
+            Ok(out) => out,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Err(ExternalVerifierError::BinaryNotFound(
+                    "marabou no encontrado en PATH. Instale Marabou: https://github.com/NeuralNetworkVerification/Marabou".to_string(),
+                ));
+            }
+            Err(e) => return Err(ExternalVerifierError::ExecutionFailed(e.to_string())),
+        };
+
+        let duration_ms = start.elapsed().as_millis() as u64;
+        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        let combined = format!("{}\n{}", stdout, stderr);
+
+        let (verdict, counterexample) = parse_marabou_output(&combined);
+
+        Ok(ExternalVerificationResult {
+            verifier: self.name().to_string(),
+            verdict,
+            details: combined,
+            duration_ms,
+            exit_code: output.status.code(),
+            stdout,
+            stderr,
+            counterexample,
+        })
+    }
+}
+
+/// Verificador ERAN.
+pub struct EranVerifier;
+
+impl ExternalVerifier for EranVerifier {
+    fn name(&self) -> &'static str {
+        "eran"
+    }
+
+    fn binary(&self) -> &'static str {
+        "python3"
+    }
+
+    fn verify(
+        &self,
+        file: &Path,
+        _timeout_secs: u64,
+    ) -> Result<ExternalVerificationResult, ExternalVerifierError> {
+        if !file.exists() {
+            return Err(ExternalVerifierError::FileNotFound(
+                file.display().to_string(),
+            ));
+        }
+
+        let eran_script = std::env::var("ERAN_PATH").unwrap_or_else(|_| "eran.py".to_string());
+
+        let start = Instant::now();
+        let output = Command::new(self.binary())
+            .args([&eran_script, file.to_str().unwrap()])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output();
+
+        let output = match output {
+            Ok(out) => out,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Err(ExternalVerifierError::BinaryNotFound(
+                    "python3 o ERAN no encontrado. Instale ERAN: https://github.com/eth-sri/eran"
+                        .to_string(),
+                ));
+            }
+            Err(e) => return Err(ExternalVerifierError::ExecutionFailed(e.to_string())),
+        };
+
+        let duration_ms = start.elapsed().as_millis() as u64;
+        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        let combined = format!("{}\n{}", stdout, stderr);
+
+        let (verdict, counterexample) = parse_eran_output(&combined);
+
+        Ok(ExternalVerificationResult {
+            verifier: self.name().to_string(),
+            verdict,
+            details: combined,
+            duration_ms,
+            exit_code: output.status.code(),
+            stdout,
+            stderr,
+            counterexample,
+        })
+    }
+}
+
+/// Fábrica de verificadores.
+pub struct VerifierFactory;
+
+impl VerifierFactory {
+    pub fn create(name: &str) -> Option<Box<dyn ExternalVerifier>> {
+        match name.to_lowercase().as_str() {
+            "dafny" => Some(Box::new(DafnyVerifier)),
+            "tlc" | "tla" | "tla+" => Some(Box::new(TlaPlusVerifier)),
+            "crown" | "alpha-beta-crown" => Some(Box::new(CrownVerifier)),
+            "marabou" => Some(Box::new(MarabouVerifier)),
+            "eran" => Some(Box::new(EranVerifier)),
+            _ => None,
+        }
+    }
+
+    pub fn available_verifiers() -> Vec<&'static str> {
+        vec!["dafny", "tlc", "crown", "marabou", "eran"]
+    }
+}
+
+/// Parsers de salida de verificadores.
+fn parse_dafny_output(output: &str) -> (ExternalVerdict, Option<String>) {
+    let lower = output.to_lowercase();
+    if lower.contains("dafny program verifier finished with") && lower.contains("verified") {
+        (ExternalVerdict::Safe, None)
+    } else if lower.contains("error:") || lower.contains("error ") {
+        // Extract counterexample if present
+        let counterexample = if lower.contains("counterexample") {
+            Some(
+                output
+                    .lines()
+                    .find(|l| l.to_lowercase().contains("counterexample"))
+                    .unwrap_or("")
+                    .to_string(),
+            )
+        } else {
+            None
+        };
+        (ExternalVerdict::Unsafe, counterexample)
+    } else if lower.contains("timeout") {
+        (ExternalVerdict::Timeout, None)
+    } else {
+        (ExternalVerdict::Unknown, None)
+    }
+}
+
+fn parse_tlc_output(output: &str) -> (ExternalVerdict, Option<String>) {
+    let lower = output.to_lowercase();
+    if lower.contains("no error has been found") || lower.contains("all invariants hold") {
+        (ExternalVerdict::Safe, None)
+    } else if lower.contains("invariant") && lower.contains("violated") {
+        let counterexample = output
+            .lines()
+            .find(|l| l.to_lowercase().contains("invariant"))
+            .map(|s| s.to_string());
+        (ExternalVerdict::Unsafe, counterexample)
+    } else if lower.contains("error") || lower.contains("exception") {
+        (ExternalVerdict::Unsafe, None)
+    } else if lower.contains("timeout") {
+        (ExternalVerdict::Timeout, None)
+    } else {
+        (ExternalVerdict::Unknown, None)
+    }
+}
+
+fn parse_crown_output(output: &str) -> (ExternalVerdict, Option<String>) {
+    let lower = output.to_lowercase();
+    if lower.contains("verified") || lower.contains("holds") {
+        (ExternalVerdict::Safe, None)
+    } else if lower.contains("violated")
+        || lower.contains("counterexample")
+        || lower.contains("unsat")
+    {
+        let counterexample = output
+            .lines()
+            .find(|l| {
+                l.to_lowercase().contains("counterexample") || l.to_lowercase().contains("violat")
+            })
+            .map(|s| s.to_string());
+        (ExternalVerdict::Unsafe, counterexample)
+    } else if lower.contains("timeout") {
+        (ExternalVerdict::Timeout, None)
+    } else {
+        (ExternalVerdict::Unknown, None)
+    }
+}
+
+fn parse_marabou_output(output: &str) -> (ExternalVerdict, Option<String>) {
+    let lower = output.to_lowercase();
+    if lower.contains("safe") || lower.contains("holds") {
+        (ExternalVerdict::Safe, None)
+    } else if lower.contains("unsafe") || lower.contains("counterexample") || lower.contains("sat")
+    {
+        let counterexample = output
+            .lines()
+            .find(|l| {
+                l.to_lowercase().contains("counterexample") || l.to_lowercase().contains("sat")
+            })
+            .map(|s| s.to_string());
+        (ExternalVerdict::Unsafe, counterexample)
+    } else if lower.contains("timeout") {
+        (ExternalVerdict::Timeout, None)
+    } else {
+        (ExternalVerdict::Unknown, None)
+    }
+}
+
+fn parse_eran_output(output: &str) -> (ExternalVerdict, Option<String>) {
+    let lower = output.to_lowercase();
+    if lower.contains("verified") || lower.contains("safe") {
+        (ExternalVerdict::Safe, None)
+    } else if lower.contains("unsafe")
+        || lower.contains("counterexample")
+        || lower.contains("violated")
+    {
+        let counterexample = output
+            .lines()
+            .find(|l| {
+                l.to_lowercase().contains("counterexample") || l.to_lowercase().contains("unsafe")
+            })
+            .map(|s| s.to_string());
+        (ExternalVerdict::Unsafe, counterexample)
+    } else if lower.contains("timeout") {
+        (ExternalVerdict::Timeout, None)
+    } else {
+        (ExternalVerdict::Unknown, None)
+    }
+}
+
+/// Ejecuta un verificador externo y mapea a veredicto acotado.
+pub async fn run_external_verification(
+    verifier_name: &str,
+    file: &Path,
+    _timeout_secs: u64,
+    _required: bool,
+) -> Result<VerificationVerdict, ExternalVerifierError> {
+    let verifier = VerifierFactory::create(verifier_name).ok_or_else(|| {
+        ExternalVerifierError::ParseError(format!("Verificador desconocido: {}", verifier_name))
+    })?;
+
+    if !verifier.is_available() {
+        return Err(ExternalVerifierError::BinaryNotFound(format!(
+            "{} no disponible. Verificadores disponibles: {:?}",
+            verifier_name,
+            VerifierFactory::available_verifiers()
+        )));
+    }
+
+    let result = verifier.verify(file, _timeout_secs)?;
+    let mapped = result.verdict.to_verdict(true);
+
+    println!(
+        "Verificación externa [{}]: {} → {}",
+        result.verifier,
+        result.verdict,
+        match mapped {
+            VerificationVerdict::Success => "SUCCESS",
+            VerificationVerdict::SuccessWithDeclaredGaps => "SUCCESS_WITH_DECLARED_GAPS",
+            VerificationVerdict::Failed => "FAILED",
+            VerificationVerdict::Blocked => "BLOCKED",
+        }
+    );
+
+    Ok(mapped)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_parse_dafny_safe() {
+        let output = "Dafny program verifier finished with 0 errors, verified";
+        let (verdict, _) = parse_dafny_output(output);
+        assert!(matches!(verdict, ExternalVerdict::Safe));
+    }
+
+    #[test]
+    fn test_parse_dafny_unsafe() {
+        let output = "Error: assertion violated\nCounterexample: x = 5";
+        let (verdict, counterexample) = parse_dafny_output(output);
+        assert!(matches!(verdict, ExternalVerdict::Unsafe));
+        assert!(counterexample.is_some());
+    }
+
+    #[test]
+    fn test_parse_tlc_safe() {
+        let output = "No error has been found. All invariants hold.";
+        let (verdict, _) = parse_tlc_output(output);
+        assert!(matches!(verdict, ExternalVerdict::Safe));
+    }
+
+    #[test]
+    fn test_parse_tlc_unsafe() {
+        let output = "Invariant Inv violated. Counterexample: x = 5";
+        let (verdict, counterexample) = parse_tlc_output(output);
+        assert!(matches!(verdict, ExternalVerdict::Unsafe));
+        assert!(counterexample.is_some());
+    }
+
+    #[test]
+    fn test_verifier_factory() {
+        assert!(VerifierFactory::create("dafny").is_some());
+        assert!(VerifierFactory::create("tlc").is_some());
+        assert!(VerifierFactory::create("crown").is_some());
+        assert!(VerifierFactory::create("marabou").is_some());
+        assert!(VerifierFactory::create("eran").is_some());
+        assert!(VerifierFactory::create("unknown").is_none());
+    }
+}

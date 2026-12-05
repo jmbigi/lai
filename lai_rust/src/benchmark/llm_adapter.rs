@@ -313,6 +313,14 @@ pub fn is_local_llm_capability(capability_id: &str) -> bool {
 pub fn real_adapter_for(capability_id: &str) -> Option<std::sync::Arc<dyn CapabilityAdapter>> {
     if is_local_llm_capability(capability_id) {
         Some(std::sync::Arc::new(LocalLlmAdapter::from_env()))
+    } else if crate::benchmark::retrieval_adapter::is_hybrid_rag_capability(capability_id) {
+        Some(
+            crate::benchmark::retrieval_adapter::real_adapter_for_retrieval(capability_id).unwrap(),
+        )
+    } else if crate::benchmark::cpg_adapter::is_joern_cpg_capability(capability_id) {
+        Some(crate::benchmark::cpg_adapter::real_adapter_for_cpg(capability_id).unwrap())
+    } else if crate::benchmark::property_adapter::is_hypothesis_testing_capability(capability_id) {
+        Some(crate::benchmark::property_adapter::real_adapter_for_property(capability_id).unwrap())
     } else {
         None
     }
@@ -345,8 +353,13 @@ mod tests {
 
     #[test]
     fn unknown_capability_has_no_real_adapter() {
-        assert!(real_adapter_for("lai.retrieval.hybrid").is_none());
+        // Use a truly unknown capability (not one of the registered ones)
+        assert!(real_adapter_for("lai.unknown.capability").is_none());
         assert!(real_adapter_for(LLM_INFERENCE_CAPABILITY).is_some());
+        // Verify the new adapters are registered
+        assert!(real_adapter_for("lai.retrieval.hybrid").is_some());
+        assert!(real_adapter_for("lai.code_analysis.cpg").is_some());
+        assert!(real_adapter_for("lai.testing.property").is_some());
     }
 
     #[tokio::test]

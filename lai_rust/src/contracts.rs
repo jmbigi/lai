@@ -86,6 +86,17 @@ impl ExternalVerdict {
     }
 }
 
+impl std::fmt::Display for ExternalVerdict {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ExternalVerdict::Safe => write!(f, "SAFE"),
+            ExternalVerdict::Unsafe => write!(f, "UNSAFE"),
+            ExternalVerdict::Timeout => write!(f, "TIMEOUT"),
+            ExternalVerdict::Unknown => write!(f, "UNKNOWN"),
+        }
+    }
+}
+
 /// Una medición de admisión: compara la herramienta candidata contra la línea
 /// base en una métrica concreta.
 #[derive(Debug, Clone, Serialize, Deserialize)]

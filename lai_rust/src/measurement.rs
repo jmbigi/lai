@@ -3,6 +3,7 @@
 //! Ejecuta benchmarks reales, persiste métricas y actualiza ModelProfile.
 //! Regla 11/12: solo datos medidos, Wilson 95% para SWE-bench, no cifras inventadas.
 
+use crate::benchmark::rapl::measure_with_rapl;
 use crate::llm::{LlmClient, Message};
 use crate::routing::{ModelProfile, ModelRegistry, TaskClass};
 use crate::telemetry::{end_task_span, record_llm_call, task_span};
@@ -123,6 +124,9 @@ impl MeasurementEngine {
     }
 
     /// Ejecuta una medición completa para un modelo y clase de tarea.
+    ///
+    /// Incluye medición real de energía via RAPL si está disponible en el sistema.
+    /// Regla 11: si RAPL no está disponible, energy_wh_estimate = None (no se inventa).
     pub async fn measure(
         &self,
         model_id: &str,
@@ -136,107 +140,113 @@ impl MeasurementEngine {
             .find(|p| p.id == model_id)
             .ok_or_else(|| format!("Modelo '{}' no encontrado en registro", model_id))?;
 
-        let mut runs = Vec::new();
+        // Ejecutar medición con RAPL wrapping
+        let (runs, rapl_energy_wh) = measure_with_rapl(|| async {
+            let mut local_runs = Vec::new();
 
-        // Warmup runs
-        for _ in 0..self.config.warmup_runs {
-            let _ = self.run_single_measurement(profile, task_class).await;
-        }
+            // Warmup runs
+            for _ in 0..self.config.warmup_runs {
+                let _ = self.run_single_measurement(profile, task_class).await;
+            }
 
-        // Actual measurement runs
-        for i in 0..n_runs {
-            let run_id = format!("{}-{}-{}", model_id, task_class.name(), Uuid::new_v4());
-            let start_time = Instant::now();
-            task_span(
-                &run_id,
-                "measurement_run",
-                &format!("{} run {}", model_id, i + 1),
-            );
+            // Actual measurement runs
+            for i in 0..n_runs {
+                let run_id = format!("{}-{}-{}", model_id, task_class.name(), Uuid::new_v4());
+                let start_time = Instant::now();
+                task_span(
+                    &run_id,
+                    "measurement_run",
+                    &format!("{} run {}", model_id, i + 1),
+                );
 
-            let prompt = self
-                .config
-                .prompt_template
-                .clone()
-                .unwrap_or_else(|| default_prompt_for_class(task_class));
+                let prompt = self
+                    .config
+                    .prompt_template
+                    .clone()
+                    .unwrap_or_else(|| default_prompt_for_class(task_class));
 
-            let llm_client = LlmClient::new(profile.endpoint.clone(), profile.model.clone())
-                .with_allow_remote(false);
+                let llm_client = LlmClient::new(profile.endpoint.clone(), profile.model.clone())
+                    .with_allow_remote(false);
 
-            let run_result = match tokio::time::timeout(
-                Duration::from_secs(self.config.timeout_secs),
-                self.run_single_measurement_with_client(&llm_client, &prompt),
-            )
-            .await
-            {
-                Ok(Ok(run_result)) => run_result,
-                Ok(Err(e)) => {
-                    let latency = start_time.elapsed().as_millis() as u64;
-                    let run = MeasurementRun {
-                        run_id: run_id.clone(),
-                        timestamp: chrono::Utc::now().to_rfc3339(),
-                        prompt_tokens: 0,
-                        completion_tokens: 0,
-                        latency_ms: latency,
-                        success: false,
-                        error: Some(e.to_string()),
-                    };
-                    runs.push(run);
-                    end_task_span(
-                        &run_id,
-                        false,
-                        start_time.elapsed(),
-                        &format!("Error: {}", e),
-                    );
-                    continue;
-                }
-                Err(_) => {
-                    let latency = self.config.timeout_secs * 1000;
-                    let run = MeasurementRun {
-                        run_id: run_id.clone(),
-                        timestamp: chrono::Utc::now().to_rfc3339(),
-                        prompt_tokens: 0,
-                        completion_tokens: 0,
-                        latency_ms: latency,
-                        success: false,
-                        error: Some("Timeout".to_string()),
-                    };
-                    runs.push(run);
-                    end_task_span(&run_id, false, start_time.elapsed(), "Timeout");
-                    continue;
-                }
-            };
+                let run_result = match tokio::time::timeout(
+                    Duration::from_secs(self.config.timeout_secs),
+                    self.run_single_measurement_with_client(&llm_client, &prompt),
+                )
+                .await
+                {
+                    Ok(Ok(run_result)) => run_result,
+                    Ok(Err(e)) => {
+                        let latency = start_time.elapsed().as_millis() as u64;
+                        let run = MeasurementRun {
+                            run_id: run_id.clone(),
+                            timestamp: chrono::Utc::now().to_rfc3339(),
+                            prompt_tokens: 0,
+                            completion_tokens: 0,
+                            latency_ms: latency,
+                            success: false,
+                            error: Some(e.to_string()),
+                        };
+                        local_runs.push(run);
+                        end_task_span(
+                            &run_id,
+                            false,
+                            start_time.elapsed(),
+                            &format!("Error: {}", e),
+                        );
+                        continue;
+                    }
+                    Err(_) => {
+                        let latency = self.config.timeout_secs * 1000;
+                        let run = MeasurementRun {
+                            run_id: run_id.clone(),
+                            timestamp: chrono::Utc::now().to_rfc3339(),
+                            prompt_tokens: 0,
+                            completion_tokens: 0,
+                            latency_ms: latency,
+                            success: false,
+                            error: Some("Timeout".to_string()),
+                        };
+                        local_runs.push(run);
+                        end_task_span(&run_id, false, start_time.elapsed(), "Timeout");
+                        continue;
+                    }
+                };
 
-            let latency = start_time.elapsed().as_millis() as u64;
-            let prompt_tokens = run_result.prompt_tokens;
-            let completion_tokens = run_result.completion_tokens;
+                let latency = start_time.elapsed().as_millis() as u64;
+                let prompt_tokens = run_result.prompt_tokens;
+                let completion_tokens = run_result.completion_tokens;
 
-            record_llm_call(
-                &run_id,
-                &profile.model,
-                Some(prompt_tokens as u64),
-                Some(completion_tokens as u64),
-                Duration::from_millis(latency),
-                true,
-                None,
-            );
+                record_llm_call(
+                    &run_id,
+                    &profile.model,
+                    Some(prompt_tokens as u64),
+                    Some(completion_tokens as u64),
+                    Duration::from_millis(latency),
+                    true,
+                    None,
+                );
 
-            let run = MeasurementRun {
-                run_id: run_id.clone(),
-                timestamp: chrono::Utc::now().to_rfc3339(),
-                prompt_tokens,
-                completion_tokens,
-                latency_ms: latency,
-                success: true,
-                error: None,
-            };
-            runs.push(run);
-            end_task_span(
-                &run_id.clone(),
-                true,
-                start_time.elapsed(),
-                "Measurement run completed",
-            );
-        }
+                let run = MeasurementRun {
+                    run_id: run_id.clone(),
+                    timestamp: chrono::Utc::now().to_rfc3339(),
+                    prompt_tokens,
+                    completion_tokens,
+                    latency_ms: latency,
+                    success: true,
+                    error: None,
+                };
+                local_runs.push(run);
+                end_task_span(
+                    &run_id.clone(),
+                    true,
+                    start_time.elapsed(),
+                    "Measurement run completed",
+                );
+            }
+
+            local_runs
+        })
+        .await?;
 
         // Calcular agregados
         let successful: Vec<&MeasurementRun> = runs.iter().filter(|r| r.success).collect();
@@ -266,10 +276,12 @@ impl MeasurementEngine {
             / sample_size as u64) as u32;
         let success_rate = sample_size as f32 / n_runs as f32;
 
-        // Estimar energía si el perfil tiene coeficiente
-        let energy_wh_estimate = profile.energy_wh_per_1k_tokens.map(|coeff| {
-            let total_tokens = prompt_tokens_avg + completion_tokens_avg;
-            coeff * total_tokens as f64 / 1000.0
+        // Energía real medida por RAPL (preferida sobre coeficiente del perfil)
+        let energy_wh_estimate = rapl_energy_wh.or_else(|| {
+            profile.energy_wh_per_1k_tokens.map(|coeff| {
+                let total_tokens = prompt_tokens_avg + completion_tokens_avg;
+                coeff * total_tokens as f64 / 1000.0
+            })
         });
 
         let result = MeasurementResult {

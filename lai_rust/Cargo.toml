@@ -46,18 +46,20 @@ lru = { version = "0.18", optional = true }
 # Reemplazar atty (unmaintained RUSTSEC-2024-0375) por is-terminal
 is-terminal = "0.4"
 
-# OpenTelemetry (opcional: feature "otel") - DESHABILITADO temporalmente por conflictos de versiones
-# opentelemetry = { version = "0.26", features = ["trace"], optional = true }
-# opentelemetry-otlp = { version = "0.16", optional = true }
-# opentelemetry_sdk = { version = "0.26", features = ["rt-tokio", "trace"], optional = true }
-# tracing-opentelemetry = { version = "0.25", optional = true }
-# tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
+# OpenTelemetry (opcional: feature "otel")
+# All aligned to 0.33 series for compatibility with tracing-opentelemetry 0.34
+opentelemetry = { version = "0.33", features = ["trace"], optional = true }
+opentelemetry-otlp = { version = "0.33", optional = true }
+opentelemetry_sdk = { version = "0.33", features = ["rt-tokio", "trace"], optional = true }
+tracing-opentelemetry = { version = "0.34", optional = true }
+tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
 
 tracing = "0.1"
 bytes = "1.5"
 url = "2.5"
 percent-encoding = "2.3"
 mime = "0.3"
+urlencoding = "2.1"
 
 # lai init wizard dependencies
 ratatui = { version = "0.28", features = ["crossterm"] }
@@ -71,6 +73,28 @@ futures-util = { version = "0.3", features = ["sink"] }
 # Difference for diff generation
 difference = "2.0"
 
+# Fuzzy finder for command palette (opencode-style Ctrl+P) - optional feature
+skim = { version = "0.11", optional = true }
+# Fuzzy matcher for command palette (used by skim)
+fuzzy-matcher = { version = "0.3", optional = true }
+
+# Optuna for hyperparameter optimization
+optuna = { version = "0.5", optional = true }
+# MLflow client for experiment tracking
+mlflow = { version = "0.4", optional = true }
+# Candle for ML operations
+candle-core = { version = "0.7", optional = true }
+candle-nn = { version = "0.7", optional = true }
+candle-transformers = { version = "0.7", optional = true }
+# Tokenizers for tokenization
+tokenizers = { version = "0.19", optional = true }
+# Safetensors for model serialization
+safetensors = { version = "0.5", optional = true }
+# Arrow for data processing
+arrow = { version = "50", optional = true }
+# Parquet for data storage
+parquet = { version = "50", optional = true }
+
 # Entrenamiento y cuantización se delegan a los binarios de llama.cpp
 # (`llama-finetune`, `llama-quantize`), no se enlazan librerías ML pesadas.
 [profile.release]
@@ -80,9 +104,27 @@ strip = true
 
 [features]
 default = []
-# Declared so `cfg(feature = "otel")` is valid; the module is inert until the
-# optional OpenTelemetry dependencies are wired in.
-otel = []
+# OpenTelemetry feature enables optional dependencies
+otel = [
+    "dep:opentelemetry",
+    "dep:opentelemetry-otlp",
+    "dep:opentelemetry_sdk",
+    "dep:tracing-opentelemetry",
+    "dep:tracing-subscriber",
+]
+# Fuzzy finder for command palette (opencode-style Ctrl+P)
+fuzzy = ["dep:skim", "dep:fuzzy-matcher"]
+# Specialization pipeline features
+specialization = [
+    "dep:optuna",
+    "dep:candle-core",
+    "dep:candle-nn",
+    "dep:candle-transformers",
+    "dep:tokenizers",
+    "dep:safetensors",
+    "dep:arrow",
+    "dep:parquet",
+]
 
 [profile.dev]
 opt-level = 1

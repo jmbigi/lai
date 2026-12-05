@@ -10,6 +10,10 @@ use crossterm::{
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
+#[cfg(feature = "fuzzy")]
+use fuzzy_matcher::skim::SkimMatcherV2;
+#[cfg(feature = "fuzzy")]
+use fuzzy_matcher::FuzzyMatcher;
 use ratatui::{
     backend::CrosstermBackend,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
@@ -30,12 +34,52 @@ use crate::tools::{AgentEvent, ModelCost};
 
 // ==================== CORE DATA STRUCTURES ====================
 
-/// Agent mode for Plan/Act workflow
+/// Agent mode for Plan/Act/Debug workflow (opencode parity: build/plan/debug)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AgentMode {
     #[default]
-    Plan,
-    Act,
+    Plan, // Read-only exploration (opencode 'plan' agent)
+    Act,   // Full-auto coding agent (opencode 'build' agent)
+    Debug, // Inspection only - logs, metrics, no tools (opencode 'debug' concept)
+}
+
+impl AgentMode {
+    /// Cycle to next mode (Plan -> Act -> Debug -> Plan)
+    pub fn next(&self) -> Self {
+        match self {
+            AgentMode::Plan => AgentMode::Act,
+            AgentMode::Act => AgentMode::Debug,
+            AgentMode::Debug => AgentMode::Plan,
+        }
+    }
+
+    /// Get display name for status bar
+    pub fn display_name(&self) -> &'static str {
+        match self {
+            AgentMode::Plan => "PLAN",
+            AgentMode::Act => "ACT",
+            AgentMode::Debug => "DEBUG",
+        }
+    }
+
+    /// Get color for status bar
+    pub fn color(&self) -> Color {
+        match self {
+            AgentMode::Plan => Color::Yellow,
+            AgentMode::Act => Color::Green,
+            AgentMode::Debug => Color::Cyan,
+        }
+    }
+
+    /// Whether this mode allows tool execution
+    pub fn allows_tools(&self) -> bool {
+        matches!(self, AgentMode::Act)
+    }
+
+    /// Whether this mode is read-only
+    pub fn is_read_only(&self) -> bool {
+        matches!(self, AgentMode::Plan | AgentMode::Debug)
+    }
 }
 
 /// Plan step for Plan mode
@@ -247,6 +291,9 @@ pub struct TuiApp {
     pub session_meta: Option<SessionMeta>,
     pub cost_tracker: ModelCost,
 
+    // Command palette
+    pub command_palette: CommandPaletteState,
+
     // Data
     pub project_root: PathBuf,
     pub sessions: Vec<SessionMeta>,
@@ -357,6 +404,227 @@ pub struct SessionPanelState {
     pub filter: String,
 }
 
+/// Command palette item
+#[derive(Debug, Clone)]
+pub struct CommandPaletteItem {
+    pub name: String,
+    pub description: String,
+    pub action: CommandAction,
+}
+
+/// Available command palette actions
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CommandAction {
+    NewSession,
+    OpenFile,
+    RunTests,
+    TogglePlanAct,
+    ToggleLayout,
+    ShowHelp,
+    ShowGitDiff,
+    RunBenchmark,
+    ValidateCode,
+    RepairCode,
+    DiagnoseError,
+    CreateCheckpoint,
+    RollbackCheckpoint,
+    OpenSettings,
+    SessionsList,
+    ForkSession,
+    RunSpecialistPipeline,
+    RunSweBench,
+    MeasureModel,
+    Quit,
+}
+
+/// Command palette state with fuzzy matching (opencode-style Ctrl+P)
+#[derive(Default)]
+pub struct CommandPaletteState {
+    pub items: Vec<CommandPaletteItem>,
+    pub filtered_items: Vec<CommandPaletteItem>,
+    pub selected_index: usize,
+    pub input: String,
+    pub visible: bool,
+    /// Skim fuzzy matcher for opencode-style fuzzy search
+    #[cfg(feature = "fuzzy")]
+    matcher: Option<SkimMatcherV2>,
+}
+
+impl CommandPaletteState {
+    pub fn new() -> Self {
+        let items = vec![
+            CommandPaletteItem {
+                name: "New Session".to_string(),
+                description: "Create a new session".to_string(),
+                action: CommandAction::NewSession,
+            },
+            CommandPaletteItem {
+                name: "Open File".to_string(),
+                description: "Open a file in the editor".to_string(),
+                action: CommandAction::OpenFile,
+            },
+            CommandPaletteItem {
+                name: "Run Tests".to_string(),
+                description: "Run project tests".to_string(),
+                action: CommandAction::RunTests,
+            },
+            CommandPaletteItem {
+                name: "Toggle Plan/Act/Debug".to_string(),
+                description: "Cycle through Plan/Act/Debug modes".to_string(),
+                action: CommandAction::TogglePlanAct,
+            },
+            CommandPaletteItem {
+                name: "Toggle Layout".to_string(),
+                description: "Cycle through layout modes".to_string(),
+                action: CommandAction::ToggleLayout,
+            },
+            CommandPaletteItem {
+                name: "Show Help".to_string(),
+                description: "Show help screen".to_string(),
+                action: CommandAction::ShowHelp,
+            },
+            CommandPaletteItem {
+                name: "Show Git Diff".to_string(),
+                description: "Show git diff for selected file".to_string(),
+                action: CommandAction::ShowGitDiff,
+            },
+            CommandPaletteItem {
+                name: "Run Benchmark".to_string(),
+                description: "Run benchmark suite".to_string(),
+                action: CommandAction::RunBenchmark,
+            },
+            CommandPaletteItem {
+                name: "Validate Code".to_string(),
+                description: "Run code verification".to_string(),
+                action: CommandAction::ValidateCode,
+            },
+            CommandPaletteItem {
+                name: "Repair Code".to_string(),
+                description: "Run automated repair".to_string(),
+                action: CommandAction::RepairCode,
+            },
+            CommandPaletteItem {
+                name: "Diagnose Error".to_string(),
+                description: "Diagnose an error message".to_string(),
+                action: CommandAction::DiagnoseError,
+            },
+            CommandPaletteItem {
+                name: "Create Checkpoint".to_string(),
+                description: "Create a new checkpoint".to_string(),
+                action: CommandAction::CreateCheckpoint,
+            },
+            CommandPaletteItem {
+                name: "Rollback Checkpoint".to_string(),
+                description: "Rollback to a checkpoint".to_string(),
+                action: CommandAction::RollbackCheckpoint,
+            },
+            CommandPaletteItem {
+                name: "Open Settings".to_string(),
+                description: "Open settings panel".to_string(),
+                action: CommandAction::OpenSettings,
+            },
+            CommandPaletteItem {
+                name: "Sessions List".to_string(),
+                description: "List and manage sessions".to_string(),
+                action: CommandAction::SessionsList,
+            },
+            CommandPaletteItem {
+                name: "Fork Session".to_string(),
+                description: "Fork current session to new one".to_string(),
+                action: CommandAction::ForkSession,
+            },
+            CommandPaletteItem {
+                name: "Run Specialist Pipeline".to_string(),
+                description: "Train LoRA/QLoRA specialist model".to_string(),
+                action: CommandAction::RunSpecialistPipeline,
+            },
+            CommandPaletteItem {
+                name: "Run SWE-bench".to_string(),
+                description: "Run SWE-bench evaluation".to_string(),
+                action: CommandAction::RunSweBench,
+            },
+            CommandPaletteItem {
+                name: "Measure Model".to_string(),
+                description: "Measure model latency/tokens/energy".to_string(),
+                action: CommandAction::MeasureModel,
+            },
+            CommandPaletteItem {
+                name: "Quit".to_string(),
+                description: "Exit the application".to_string(),
+                action: CommandAction::Quit,
+            },
+        ];
+        Self {
+            items: items.clone(),
+            filtered_items: items,
+            selected_index: 0,
+            input: String::new(),
+            visible: false,
+            #[cfg(feature = "fuzzy")]
+            matcher: Some(SkimMatcherV2::default()),
+        }
+    }
+
+    pub fn filter(&mut self) {
+        if self.input.is_empty() {
+            self.filtered_items = self.items.clone();
+        } else {
+            #[cfg(feature = "fuzzy")]
+            {
+                if let Some(matcher) = &self.matcher {
+                    let mut scored: Vec<(i64, CommandPaletteItem)> = self
+                        .items
+                        .iter()
+                        .filter_map(|item| {
+                            let haystack = format!("{} {}", item.name, item.description);
+                            // fuzzy_matcher returns Option<i64>
+                            matcher
+                                .fuzzy_match(&haystack, &self.input)
+                                .map(|score| (score, item.clone()))
+                        })
+                        .collect();
+                    scored.sort_by(|a, b| b.0.cmp(&a.0)); // Higher score first
+                    self.filtered_items = scored.into_iter().map(|(_, item)| item).collect();
+                } else {
+                    self.filtered_items = self.items.clone();
+                }
+            }
+            #[cfg(not(feature = "fuzzy"))]
+            {
+                let input_lower = self.input.to_lowercase();
+                self.filtered_items = self
+                    .items
+                    .iter()
+                    .filter(|item| {
+                        item.name.to_lowercase().contains(&input_lower)
+                            || item.description.to_lowercase().contains(&input_lower)
+                    })
+                    .cloned()
+                    .collect();
+            }
+        }
+        self.selected_index = 0;
+    }
+
+    pub fn select_next(&mut self) {
+        if !self.filtered_items.is_empty() {
+            self.selected_index = (self.selected_index + 1).min(self.filtered_items.len() - 1);
+        }
+    }
+
+    pub fn select_prev(&mut self) {
+        if self.selected_index > 0 {
+            self.selected_index -= 1;
+        }
+    }
+
+    pub fn execute_selected(&mut self) -> Option<CommandAction> {
+        self.filtered_items
+            .get(self.selected_index)
+            .map(|item| item.action)
+    }
+}
+
 /// Comprueba que la entrada y la salida son terminales interactivas.
 ///
 /// Se separa de `atty` para poder probar los dos casos sin depender de cómo se
@@ -396,6 +664,7 @@ impl TuiApp {
             context_budget: ContextBudgetState::default(),
             session_meta: None,
             cost_tracker: ModelCost::default(),
+            command_palette: CommandPaletteState::new(),
             project_root,
             sessions: Vec::new(),
             layout_ratios: [20, 55, 25],
@@ -829,6 +1098,11 @@ impl TuiApp {
     }
 
     fn handle_key(&mut self, key: KeyEvent) -> Result<bool> {
+        // Command palette handling (takes priority when visible)
+        if self.command_palette.visible {
+            return self.handle_command_palette_key(key);
+        }
+
         // Global shortcuts
         match (key.modifiers, key.code) {
             (KeyModifiers::CONTROL, KeyCode::Char('c')) => return Ok(true), // Exit
@@ -869,10 +1143,14 @@ impl TuiApp {
                 return Ok(false);
             }
             (_, KeyCode::Tab) => {
-                self.agent_mode = match self.agent_mode {
-                    AgentMode::Plan => AgentMode::Act,
-                    AgentMode::Act => AgentMode::Plan,
-                };
+                self.agent_mode = self.agent_mode.next();
+                return Ok(false);
+            }
+            // Command palette trigger
+            (KeyModifiers::CONTROL, KeyCode::Char('p')) => {
+                self.command_palette.visible = true;
+                self.command_palette.input.clear();
+                self.command_palette.filter();
                 return Ok(false);
             }
             _ => {}
@@ -902,6 +1180,192 @@ impl TuiApp {
                 // Would enter filter mode
             }
             _ => {}
+        }
+        Ok(false)
+    }
+
+    fn handle_command_palette_key(&mut self, key: KeyEvent) -> Result<bool> {
+        match key.code {
+            KeyCode::Esc => {
+                self.command_palette.visible = false;
+                self.command_palette.input.clear();
+                self.command_palette.filter();
+                return Ok(false);
+            }
+            KeyCode::Enter => {
+                if let Some(action) = self.command_palette.execute_selected() {
+                    self.execute_command_palette_action(action)?;
+                }
+                self.command_palette.visible = false;
+                self.command_palette.input.clear();
+                self.command_palette.filter();
+                return Ok(false);
+            }
+            KeyCode::Up => {
+                self.command_palette.select_prev();
+                return Ok(false);
+            }
+            KeyCode::Down => {
+                self.command_palette.select_next();
+                return Ok(false);
+            }
+            KeyCode::Char(c) => {
+                self.command_palette.input.push(c);
+                self.command_palette.filter();
+                return Ok(false);
+            }
+            KeyCode::Backspace => {
+                self.command_palette.input.pop();
+                self.command_palette.filter();
+                return Ok(false);
+            }
+            _ => {}
+        }
+        Ok(false)
+    }
+
+    fn execute_command_palette_action(&mut self, action: CommandAction) -> Result<bool> {
+        match action {
+            CommandAction::NewSession => {
+                self.sessions_new()?;
+            }
+            CommandAction::OpenFile => {
+                // Open file in editor - for now switch to file tree
+                self.active_panel = ActivePanel::FileTree;
+            }
+            CommandAction::RunTests => {
+                // Run tests - would need to integrate with auto mode
+                // For now, show a message
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: "Test running not yet integrated in TUI. Use `lai auto --verify` in terminal.".to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::TogglePlanAct => {
+                self.agent_mode = self.agent_mode.next();
+            }
+            CommandAction::ToggleLayout => {
+                self.layout_mode = match self.layout_mode {
+                    LayoutMode::ThreePane => LayoutMode::TwoPaneMain,
+                    LayoutMode::TwoPaneMain => LayoutMode::TwoPaneRight,
+                    LayoutMode::TwoPaneRight => LayoutMode::FullMain,
+                    LayoutMode::FullMain => LayoutMode::ThreePane,
+                };
+            }
+            CommandAction::ShowHelp => {
+                self.show_help = !self.show_help;
+            }
+            CommandAction::ShowGitDiff => {
+                self.active_panel = ActivePanel::Git;
+            }
+            CommandAction::RunBenchmark => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content:
+                        "Benchmark running not yet integrated in TUI. Use `lai bench` in terminal."
+                            .to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::ValidateCode => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: "Validation not yet integrated in TUI. Use `lai verify` in terminal."
+                        .to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::RepairCode => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: "Repair not yet integrated in TUI. Use `lai repair` in terminal."
+                        .to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::DiagnoseError => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: "Diagnose not yet integrated in TUI. Use `lai diagnose` in terminal."
+                        .to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::CreateCheckpoint => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: "Checkpoint creation not yet integrated in TUI. Use `lai checkpoint create` in terminal.".to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::RollbackCheckpoint => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: "Rollback not yet integrated in TUI. Use `lai checkpoint rollback` in terminal.".to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::OpenSettings => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: "Settings panel not yet implemented.".to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::SessionsList => {
+                self.active_panel = ActivePanel::Sessions;
+            }
+            CommandAction::ForkSession => {
+                self.sessions_new()?;
+            }
+            CommandAction::RunSpecialistPipeline => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: "Specialist pipeline: use `lai specialist pipeline` in terminal for full train→quantize→validate.".to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::RunSweBench => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: "SWE-bench: use `lai bench-swe` in terminal for evaluation."
+                        .to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::MeasureModel => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: "Measure model: use `lai measure <model> --class <class> --n <n>` in terminal.".to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::Quit => {
+                return Ok(true); // Signal to exit
+            }
         }
         Ok(false)
     }
@@ -2001,6 +2465,7 @@ impl TuiApp {
         let mode_indicator = match self.agent_mode {
             AgentMode::Plan => "📋 PLAN",
             AgentMode::Act => "⚡ ACT",
+            AgentMode::Debug => "🔍 DEBUG",
         };
 
         if self.plan_panel.steps.is_empty() {
@@ -2196,10 +2661,11 @@ impl TuiApp {
         let mode_indicator = match self.agent_mode {
             AgentMode::Plan => " [PLAN]",
             AgentMode::Act => " [ACT]",
+            AgentMode::Debug => " [DEBUG]",
         };
 
         let shortcuts =
-            "Ctrl+1:Archivos  Ctrl+2:Chat  Ctrl+3:Diff  Ctrl+4:Tools  Ctrl+5:Git  Ctrl+6:Plan  Ctrl+7:Sesiones  Tab:Plan/Act  Ctrl+H:Ayuda  Ctrl+C:Salir  Git:u/U/R";
+            "Ctrl+1:Archivos  Ctrl+2:Chat  Ctrl+3:Diff  Ctrl+4:Tools  Ctrl+5:Git  Ctrl+6:Plan  Ctrl+7:Sesiones  Tab:Plan/Act/Debug  Ctrl+P:Palette  Ctrl+H:Ayuda  Ctrl+C:Salir  Git:u/U/R";
 
         let status = Paragraph::new(format!(
             " lai | Panel: {}{mode_indicator} | {}",
@@ -2232,7 +2698,8 @@ impl TuiApp {
             Line::from("  Ctrl+5    Panel de Git"),
             Line::from("  Ctrl+6    Panel de Plan"),
             Line::from("  Ctrl+7    Panel de Sesiones"),
-            Line::from("  Tab       Alternar Plan/Act"),
+            Line::from("  Tab       Alternar Plan/Act/Debug"),
+            Line::from("  Ctrl+P    Command Palette (fuzzy search)"),
             Line::from("  Ctrl+H    Mostrar/Ocultar esta ayuda"),
             Line::from("  Ctrl+C    Salir"),
             Line::from(""),
