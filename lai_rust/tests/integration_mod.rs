@@ -4,3 +4,4 @@
 
 mod benchmarks;
 mod infrastructure;
+mod integration_services;
