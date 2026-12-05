@@ -165,9 +165,7 @@ fn arg_usize(args: &HashMap<String, Value>, key: &str, default: usize) -> usize 
 }
 
 fn arg_u64(args: &HashMap<String, Value>, key: &str, default: u64) -> u64 {
-    args.get(key)
-        .and_then(|v| v.as_u64())
-        .unwrap_or(default)
+    args.get(key).and_then(|v| v.as_u64()).unwrap_or(default)
 }
 
 fn arg_bool(args: &HashMap<String, Value>, key: &str, default: bool) -> bool {
@@ -1590,7 +1588,7 @@ async fn run_web_search(query: &str, num_results: u64) -> Result<String> {
 
     let client = Client::new();
     let url = format!("https://html.duckduckgo.com/html/?q={}", encode(query));
-    
+
     let response = client
         .get(&url)
         .header("User-Agent", "Mozilla/5.0 (compatible; lai-web-search/1.0)")
@@ -1599,13 +1597,16 @@ async fn run_web_search(query: &str, num_results: u64) -> Result<String> {
         .await
         .map_err(|e| anyhow::anyhow!("Web search request failed: {}", e))?;
 
-    let html = response.text().await.map_err(|e| anyhow::anyhow!("Failed to read response: {}", e))?;
+    let html = response
+        .text()
+        .await
+        .map_err(|e| anyhow::anyhow!("Failed to read response: {}", e))?;
 
     // Parse HTML to extract search results
     let mut results = Vec::new();
     let mut in_result = false;
     let mut current_result = String::new();
-    
+
     // Simple HTML parsing for DuckDuckGo results
     for line in html.lines() {
         if line.contains("class=\"result__snippet\"") || line.contains("class=\"result__title\"") {
@@ -1650,7 +1651,7 @@ async fn run_web_search(query: &str, num_results: u64) -> Result<String> {
 /// Fetch content from a URL.
 async fn fetch_url(url: &str) -> Result<String> {
     use reqwest::Client;
-    
+
     let client = Client::new();
     let response = client
         .get(url)
@@ -1667,9 +1668,15 @@ async fn fetch_url(url: &str) -> Result<String> {
         .unwrap_or("unknown")
         .to_string();
 
-    let text = response.text().await.map_err(|e| anyhow::anyhow!("Failed to read response: {}", e))?;
-    
-    Ok(format!("URL: {}\nContent-Type: {}\n\n{}", url, content_type, text))
+    let text = response
+        .text()
+        .await
+        .map_err(|e| anyhow::anyhow!("Failed to read response: {}", e))?;
+
+    Ok(format!(
+        "URL: {}\nContent-Type: {}\n\n{}",
+        url, content_type, text
+    ))
 }
 ///
 /// Delega en `repomap::extract_symbols` para que `lai repo-map` y la
@@ -2182,7 +2189,9 @@ impl ToolRegistry {
             let path = arg_str(&args, "path", ".");
             let name = arg_str(&args, "name", "");
             if name.is_empty() {
-                return Err(anyhow::anyhow!("git_worktree_add requires a 'name' argument"));
+                return Err(anyhow::anyhow!(
+                    "git_worktree_add requires a 'name' argument"
+                ));
             }
             run_git(path, &["worktree", "add", name]).map(|s| ToolResponseType::Text {
                 content: s,
@@ -2201,7 +2210,9 @@ impl ToolRegistry {
             let worktree_id = arg_str(&args, "worktree_id", "");
             let force = arg_bool(&args, "force", false);
             if worktree_id.is_empty() {
-                return Err(anyhow::anyhow!("git_worktree_remove requires a 'worktree_id' argument"));
+                return Err(anyhow::anyhow!(
+                    "git_worktree_remove requires a 'worktree_id' argument"
+                ));
             }
             let mut args_vec = vec!["worktree", "remove"];
             if force {
@@ -2213,16 +2224,38 @@ impl ToolRegistry {
                 metadata: None,
             })
         });
+        self.register_tool("git_blame", |args, _ctx| async move {
+            let path = arg_str(&args, "path", ".");
+            let file = arg_str(&args, "file", "");
+            if file.is_empty() {
+                return Err(anyhow::anyhow!("git_blame requires a 'file' argument"));
+            }
+            let start_line = arg_u64(&args, "start_line", 1);
+            let end_line = arg_u64(&args, "end_line", 0);
+            let range = if end_line > 0 {
+                format!("{},{}", start_line, end_line)
+            } else {
+                format!("{},$", start_line)
+            };
+            let args_vec = vec!["blame", "-L", range.as_str(), &file];
+            run_git(path, &args_vec).map(|s| ToolResponseType::Text {
+                content: s,
+                metadata: None,
+            })
+        });
         self.register_tool("web_search", |args, _ctx| async move {
             let query = arg_str(&args, "query", "");
             if query.is_empty() {
                 return Err(anyhow::anyhow!("web_search requires a 'query' argument"));
             }
             let num_results = arg_u64(&args, "num_results", 10).min(50);
-            let output = run_web_search(query, num_results).await.map(|s| ToolResponseType::Text {
-                content: s,
-                metadata: None,
-            })?;
+            let output =
+                run_web_search(query, num_results)
+                    .await
+                    .map(|s| ToolResponseType::Text {
+                        content: s,
+                        metadata: None,
+                    })?;
             Ok(output)
         });
         self.register_tool("web_fetch", |args, _ctx| async move {
@@ -2359,6 +2392,7 @@ impl ToolRegistry {
                         | "git_diff"
                         | "git_rollback"
                         | "git_undo"
+                        | "git_blame"
                 )
             })
             .collect()
@@ -2477,6 +2511,11 @@ impl ToolRegistry {
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"worktree_id":{"type":"string"},"force":{"type":"boolean"}},"required":["path","worktree_id"]}),
             },
             ToolSchema {
+                name: "git_blame".into(),
+                description: "Git blame — show author and revision per line for a file. Optional start_line and end_line to limit range.".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"file":{"type":"string"},"start_line":{"type":"integer","default":1},"end_line":{"type":"integer","default":0}},"required":["path","file"]}),
+            },
+            ToolSchema {
                 name: "web_search".into(),
                 description: "Search the web using a search engine and return formatted results".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"query":{"type":"string","description":"Search query"},"num_results":{"type":"integer","description":"Number of results to return (default 10, max 50)"}},"required":["query"]}),
@@ -2489,7 +2528,7 @@ impl ToolRegistry {
             ToolSchema {
                 name: "load_tools".into(),
                 description: "Load additional tool schemas on demand. Use when you need capabilities not in the initial toolset (grep, find_files, repo_map, run_python, apply_patch, git_*). Args: tools (array of tool names to load). Returns the loaded tool schemas.".into(),
-                parameters: serde_json::json!({"type":"object","properties":{"tools":{"type":"array","items":{"type":"string"},"description":"Names of tools to load: grep, find_files, repo_map, run_python, apply_patch, git_add, git_commit, git_status, git_diff, git_rollback, git_undo, git_worktree_add, git_worktree_list, git_worktree_remove"}},"required":["tools"]}),
+                parameters: serde_json::json!({"type":"object","properties":{"tools":{"type":"array","items":{"type":"string"},"description":"Names of tools to load: grep, find_files, repo_map, run_python, apply_patch, git_add, git_commit, git_status, git_diff, git_rollback, git_undo, git_worktree_add, git_worktree_list, git_worktree_remove, git_blame"}},"required":["tools"]}),
             },
         ]
     }

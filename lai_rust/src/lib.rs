@@ -2,6 +2,7 @@
 //!
 //! v5.0 Architecture: Deterministic engineering, controlled autonomy, supply-chain security, bounded verifiability, measured efficiency.
 
+pub mod acp_server;
 pub mod adaptation;
 pub mod adaptive_routing;
 pub mod aggregation;
@@ -12,9 +13,9 @@ pub mod commands;
 pub mod context;
 pub mod context_budget;
 pub mod contracts;
+pub mod dataset_pipeline;
 pub mod decomposition;
 pub mod diagnostic_engine;
-pub mod dataset_pipeline;
 pub mod estimate;
 pub mod external_verifiers;
 pub mod hierarchy;
@@ -45,4 +46,3 @@ pub mod training_pipeline;
 pub mod tui;
 pub mod verification;
 pub mod verification_engine;
-pub mod acp_server;

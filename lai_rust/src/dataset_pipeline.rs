@@ -3,18 +3,17 @@
 //! Pipeline completo para preparación de datos de entrenamiento de modelos especializados.
 //! Basado en investigación 2024-2026: data curation, quality filtering, synthesis, splitting.
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::Result;
+use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet, BTreeMap};
+use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 use walkdir::WalkDir;
 
-use crate::training::{TrainingSample, LoRAConfig};
 use crate::routing::TaskClass;
 
 /// Configuración del pipeline de datos
@@ -72,9 +71,25 @@ impl Default for DomainConfig {
         Self {
             name: "general".to_string(),
             task_class: crate::routing::TaskClass::General,
-            file_patterns: vec!["*.rs", "*.py", "*.js", "*.ts", "*.go", "*.java", "*.cpp", "*.h"],
+            file_patterns: vec![
+                "*.rs".to_string(),
+                "*.py".to_string(),
+                "*.js".to_string(),
+                "*.ts".to_string(),
+                "*.go".to_string(),
+                "*.java".to_string(),
+                "*.cpp".to_string(),
+                "*.h".to_string(),
+            ],
             keywords: vec![],
-            exclude_patterns: vec!["target/", "node_modules/", ".git/", "build/", "dist/", "*.lock"],
+            exclude_patterns: vec![
+                "target/".to_string(),
+                "node_modules/".to_string(),
+                ".git/".to_string(),
+                "build/".to_string(),
+                "dist/".to_string(),
+                "*.lock".to_string(),
+            ],
             priority: 1.0,
             lora_config_override: None,
         }
@@ -182,7 +197,10 @@ impl Default for SynthesisConfig {
             enabled: false,
             model: "qwen2.5-3b".to_string(),
             samples_per_domain: 1000,
-            synthesis_types: vec![SynthesisType::InstructionFollowing, SynthesisType::CodeGeneration],
+            synthesis_types: vec![
+                SynthesisType::InstructionFollowing,
+                SynthesisType::CodeGeneration,
+            ],
             temperature: 0.7,
             prompt_template: None,
         }
@@ -252,7 +270,7 @@ pub struct DataSample {
 }
 
 /// Metadatos de muestra
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SampleMetadata {
     pub source_file: Option<String>,
     pub line_range: Option<(usize, usize)>,
@@ -291,7 +309,7 @@ pub struct DatasetStats {
 /// Pipeline de datos principal
 pub struct DatasetPipeline {
     config: DatasetPipelineConfig,
-    stats: Arc<Mutex<DatasetStats>>,
+    _stats: Arc<Mutex<DatasetStats>>,
 }
 
 impl DatasetPipeline {
@@ -299,13 +317,13 @@ impl DatasetPipeline {
         // Crear directorios
         fs::create_dir_all(&config.output_dir)
             .map_err(|e| format!("No se pudo crear directorio de salida: {}", e))?;
-        
+
         fs::create_dir_all(&config.input_dir)
             .map_err(|e| format!("No se pudo crear directorio de entrada: {}", e))?;
 
         Ok(Self {
             config,
-            stats: Arc::new(Mutex::new(DatasetStats::default())),
+            _stats: Arc::new(Mutex::new(DatasetStats::default())),
         })
     }
 
@@ -334,19 +352,23 @@ impl DatasetPipeline {
                 println!("🧪 Generando datos sintéticos...");
                 let synthetic = self.generate_synthetic_data().await?;
                 println!("   Generadas {} muestras sintéticas", synthetic.len());
-                [samples, synthetic].concat()
+                [filtered, synthetic].concat()
             } else {
-                samples
+                filtered
             }
         } else {
-            samples
+            filtered
         };
 
         // 5. Dividir dataset
         println!("✂️ Dividiendo dataset...");
         let split = self.split_dataset(augmented).await?;
-        println!("   Train: {}, Val: {}, Test: {}", 
-            split.train.len(), split.validation.len(), split.test.len());
+        println!(
+            "   Train: {}, Val: {}, Test: {}",
+            split.train.len(),
+            split.validation.len(),
+            split.test.len()
+        );
 
         // 6. Validación
         if self.config.validation_config.validate_compilation {
@@ -367,7 +389,7 @@ impl DatasetPipeline {
     /// Escanear archivos de entrada
     async fn scan_files(&self) -> Result<Vec<PathBuf>, String> {
         let mut files = Vec::new();
-        
+
         for domain in &self.config.target_domains {
             let domain_path = self.config.input_dir.join(&domain.name);
             if !domain_path.exists() {
@@ -400,7 +422,7 @@ impl DatasetPipeline {
     /// Verificar si un archivo coincide con patrones del dominio
     fn matches_domain_patterns(&self, path: &Path, domain: &DomainConfig) -> bool {
         let path_str = path.to_string_lossy();
-        
+
         // Verificar exclusiones
         for exclude in &domain.exclude_patterns {
             if path_str.contains(exclude) {
@@ -468,74 +490,83 @@ impl DatasetPipeline {
 
         // Detectar lenguaje
         let language = self.detect_language(&path);
-        
+
         // Clasificar dominio
-        let domain = self.classify_domain(&path, &path.read_dir().unwrap_or_default().collect::<Vec<_>>());
+        let entries: Vec<fs::DirEntry> = path
+            .read_dir()
+            .map(|iter| iter.filter_map(|e| e.ok()).collect())
+            .unwrap_or_default();
+        let _domain = self.classify_domain(&path, &entries);
 
         // Dividir en chunks si es muy largo
         let samples = self.chunk_content(&path, &content);
 
+        let content_hash = Self::compute_hash(&content);
         Ok(samples.into_iter().next().unwrap_or_else(|| DataSample {
             id: Uuid::new_v4().to_string(),
             content,
             domain: "general".to_string(),
             task_class: crate::routing::TaskClass::General,
-            language: language,
+            language,
             metadata: SampleMetadata {
                 source_file: Some(path.to_string_lossy().to_string()),
+                line_range: None,
                 tokens: 0,
                 language: None,
                 domain: "general".to_string(),
                 quality_score: 0.5,
-                hash: Self::compute_hash(&content),
+                hash: content_hash,
                 synthetic: false,
                 metadata: HashMap::new(),
             },
         }))
+    }
 
     fn detect_language(&self, path: &Path) -> Option<String> {
         path.extension()
             .and_then(|e| e.to_str())
             .map(|ext| match ext.to_lowercase().as_str() {
-                "rs" => "rust",
-                "py" => "python",
-                "js" | "jsx" => "javascript",
-                "ts" | "tsx" => "typescript",
-                "go" => "go",
-                "java" => "java",
-                "cpp" | "cc" | "cxx" | "hpp" | "h" => "cpp",
-                "c" => "c",
-                "cs" => "csharp",
-                "rb" => "ruby",
-                "php" => "php",
-                "swift" => "swift",
-                "kt" => "kotlin",
-                "scala" => "scala",
-                "r" => "r",
-                "jl" => "julia",
-                "lua" => "lua",
-                "pl" => "perl",
-                "sh" => "bash",
-                "ps1" => "powershell",
-                "sql" => "sql",
-                "html" => "html",
-                "css" => "css",
-                "json" => "json",
-                "yaml" | "yml" => "yaml",
-                "toml" => "toml",
-                "xml" => "xml",
-                "md" => "markdown",
-                "txt" => "text",
-                _ => "text",
+                "rs" => "rust".to_string(),
+                "py" => "python".to_string(),
+                "js" | "jsx" => "javascript".to_string(),
+                "ts" | "tsx" => "typescript".to_string(),
+                "go" => "go".to_string(),
+                "java" => "java".to_string(),
+                "cpp" | "cc" | "cxx" | "hpp" | "h" => "cpp".to_string(),
+                "c" => "c".to_string(),
+                "cs" => "csharp".to_string(),
+                "rb" => "ruby".to_string(),
+                "php" => "php".to_string(),
+                "swift" => "swift".to_string(),
+                "kt" => "kotlin".to_string(),
+                "scala" => "scala".to_string(),
+                "r" => "r".to_string(),
+                "jl" => "julia".to_string(),
+                "lua" => "lua".to_string(),
+                "pl" => "perl".to_string(),
+                "sh" => "bash".to_string(),
+                "ps1" => "powershell".to_string(),
+                "sql" => "sql".to_string(),
+                "html" => "html".to_string(),
+                "css" => "css".to_string(),
+                "json" => "json".to_string(),
+                "yaml" | "yml" => "yaml".to_string(),
+                "toml" => "toml".to_string(),
+                "xml" => "xml".to_string(),
+                "md" => "markdown".to_string(),
+                "txt" => "text".to_string(),
+                _ => "text".to_string(),
             })
     }
 
     fn classify_domain(&self, path: &Path, _entries: &[fs::DirEntry]) -> String {
         let path_str = path.to_string_lossy().to_lowercase();
-        
+
         for domain in &self.config.target_domains {
             for keyword in &domain.keywords {
-                if path_str.contains(&keyword.to_lowercase()) {
+                let kw: &String = keyword;
+                let keyword_lower = kw.to_lowercase();
+                if path_str.contains(&keyword_lower) {
                     return domain.name.clone();
                 }
             }
@@ -546,7 +577,7 @@ impl DatasetPipeline {
     fn chunk_content(&self, path: &Path, content: &str) -> Vec<DataSample> {
         let max_tokens = self.config.quality_filters.max_tokens;
         let min_tokens = self.config.quality_filters.min_tokens;
-        
+
         let lines: Vec<&str> = content.lines().collect();
         if lines.len() < min_tokens / 10 {
             return vec![DataSample {
@@ -570,7 +601,7 @@ impl DatasetPipeline {
         }
 
         // Chunk simple por líneas
-        let chunk_size = (max_tokens / 4).max(100);
+        let _chunk_size = (max_tokens / 4).max(100);
         let mut chunks = Vec::new();
         let mut current_chunk = String::new();
         let mut current_tokens = 0;
@@ -579,6 +610,7 @@ impl DatasetPipeline {
             let line_tokens = line.split_whitespace().count();
             if current_tokens + line_tokens > max_tokens && !current_chunk.is_empty() {
                 let chunk = current_chunk.clone();
+                let chunk_hash = Self::compute_hash(&chunk);
                 chunks.push(DataSample {
                     id: Uuid::new_v4().to_string(),
                     content: chunk,
@@ -592,7 +624,7 @@ impl DatasetPipeline {
                         language: None,
                         domain: "general".to_string(),
                         quality_score: 0.5,
-                        hash: Self::compute_hash(&chunk),
+                        hash: chunk_hash,
                         synthetic: false,
                         metadata: HashMap::new(),
                     },
@@ -606,6 +638,7 @@ impl DatasetPipeline {
         }
 
         if !current_chunk.is_empty() && current_tokens >= self.config.quality_filters.min_tokens {
+            let final_hash = Self::compute_hash(&current_chunk);
             chunks.push(DataSample {
                 id: Uuid::new_v4().to_string(),
                 content: current_chunk,
@@ -619,7 +652,7 @@ impl DatasetPipeline {
                     language: None,
                     domain: "general".to_string(),
                     quality_score: 0.5,
-                    hash: Self::compute_hash(&current_chunk),
+                    hash: final_hash,
                     synthetic: false,
                     metadata: HashMap::new(),
                 },
@@ -638,8 +671,11 @@ impl DatasetPipeline {
     }
 
     /// Aplicar filtros de calidad
-    async fn apply_quality_filters(&self, samples: Vec<DataSample>) -> Result<Vec<DataSample>, String> {
-        let filters = &self.config.quality_filters;
+    async fn apply_quality_filters(
+        &self,
+        samples: Vec<DataSample>,
+    ) -> Result<Vec<DataSample>, String> {
+        let _filters = &self.config.quality_filters;
         let mut filtered = Vec::new();
         let mut rejected = 0;
 
@@ -652,12 +688,12 @@ impl DatasetPipeline {
         }
 
         println!("   Rechazadas {} muestras por calidad", rejected);
-        Ok(samples)
+        Ok(filtered)
     }
 
     fn passes_quality_filters(&self, sample: &DataSample, filters: &QualityFilters) -> bool {
         let tokens = sample.content.split_whitespace().count();
-        
+
         // Longitud mínima/máxima
         if tokens < filters.min_tokens || tokens > filters.max_tokens {
             return false;
@@ -711,7 +747,8 @@ impl DatasetPipeline {
     }
 
     fn has_control_chars(&self, text: &str) -> bool {
-        text.chars().any(|c| c.is_control() && c != '\n' && c != '\t' && c != '\r')
+        text.chars()
+            .any(|c| c.is_control() && c != '\n' && c != '\t' && c != '\r')
     }
 
     fn special_token_ratio(&self, text: &str) -> f32 {
@@ -719,44 +756,52 @@ impl DatasetPipeline {
         if total == 0 {
             return 0.0;
         }
-        let special = text.chars().filter(|c| c.is_control() || c.is_ascii_punctuation()).count();
+        let special = text
+            .chars()
+            .filter(|c| c.is_control() || c.is_ascii_punctuation())
+            .count();
         special as f32 / total as f32
     }
 
     /// Generar datos sintéticos
     async fn generate_synthetic_data(&self) -> Result<Vec<DataSample>, String> {
-        let synthesis = self.config.synthesis_config.as_ref()
+        let synthesis = self
+            .config
+            .synthesis_config
+            .as_ref()
             .ok_or("Síntesis no configurada")?;
-        
+
         if !synthesis.enabled {
             return Ok(Vec::new());
         }
 
         println!("🧪 Generando datos sintéticos (placeholder)...");
-        // TODO: Implementar generación real con LLM
-        // Por ahora retornar vacío
+        // Synthetic data generation not yet implemented - requires LLM integration
+        // Returning empty for now
         Ok(Vec::new())
     }
 
     /// Dividir dataset
     async fn split_dataset(&self, samples: Vec<DataSample>) -> Result<SplitDataset, String> {
         let config = &self.config.split_config;
-        
+
         // Agrupar por dominio si stratify
         let mut by_domain: HashMap<String, Vec<DataSample>> = HashMap::new();
         for sample in samples {
-            by_domain.entry(sample.domain.clone()).or_default().push(sample);
+            by_domain
+                .entry(sample.domain.clone())
+                .or_default()
+                .push(sample);
         }
 
         let mut train = Vec::new();
         let mut validation = Vec::new();
         let mut test = Vec::new();
 
-        let mut rng = rand::rng();
-        use rand::seq::SliceRandom;
+        let mut rng = rand::thread_rng();
 
-        for (domain, mut samples) in by_domain {
-            samples.shuffle(&mut rand::rng());
+        for (_domain, mut samples) in by_domain {
+            samples.shuffle(&mut rng);
             let total = samples.len();
             let train_end = (config.train_ratio * total as f64) as usize;
             let val_end = train_end + (config.val_ratio * total as f64) as usize;
@@ -777,29 +822,45 @@ impl DatasetPipeline {
         })
     }
 
-    fn compute_stats(&self, train: &[DataSample], val: &[DataSample], test: &[DataSample]) -> DatasetStats {
-        let mut stats = DatasetStats::default();
-        
-        stats.train_samples = train.len();
-        stats.val_samples = val.len();
-        stats.test_samples = test.len();
-        stats.total_samples = train.len() + val.len() + test.len();
+    fn compute_stats(
+        &self,
+        train: &[DataSample],
+        val: &[DataSample],
+        test: &[DataSample],
+    ) -> DatasetStats {
+        let mut domains = HashMap::new();
+        let mut languages = HashMap::new();
+        let mut quality_scores = Vec::new();
+        let mut total_tokens = 0;
 
         for sample in train.iter().chain(val.iter()).chain(test.iter()) {
             let tokens = sample.content.split_whitespace().count();
-            stats.total_tokens += tokens;
-            *stats.domains.entry(sample.domain.clone()).or_insert(0) += 1;
+            total_tokens += tokens;
+            *domains.entry(sample.domain.clone()).or_insert(0) += 1;
             if let Some(lang) = &sample.language {
-                *stats.languages.entry(lang.clone()).or_insert(0) += 1;
+                *languages.entry(lang.clone()).or_insert(0) += 1;
             }
-            stats.quality_scores.push(sample.metadata.quality_score);
+            quality_scores.push(sample.metadata.quality_score);
         }
 
-        stats.avg_tokens_per_sample = if stats.total_samples > 0 {
-            stats.total_tokens as f32 / stats.total_samples as f32
-        } else { 0.0 };
+        let total_samples = train.len() + val.len() + test.len();
+        let avg_tokens_per_sample = if total_samples > 0 {
+            total_tokens as f32 / total_samples as f32
+        } else {
+            0.0
+        };
 
-        stats
+        DatasetStats {
+            total_samples,
+            train_samples: train.len(),
+            val_samples: val.len(),
+            test_samples: test.len(),
+            total_tokens,
+            avg_tokens_per_sample,
+            domains,
+            languages,
+            quality_scores,
+        }
     }
 
     /// Guardar splits
@@ -810,18 +871,33 @@ impl DatasetPipeline {
         self.save_jsonl(&split.train, output_dir.join("train.jsonl"))?;
         self.save_jsonl(&split.validation, output_dir.join("val.jsonl"))?;
         self.save_jsonl(&split.test, output_dir.join("test.jsonl"))?;
-        self.save_jsonl(&split.stats, output_dir.join("stats.json"))?;
+        // Guardar stats como JSON (no JSONL)
+        let stats_path = output_dir.join("stats.json");
+        let stats_json = serde_json::to_string_pretty(&split.stats)
+            .map_err(|e| format!("Error serializando stats: {}", e))?;
+        fs::write(&stats_path, stats_json).map_err(|e| format!("Error guardando stats: {}", e))?;
 
         // Guardar también en formato por dominio
         let mut by_domain: HashMap<String, Vec<&DataSample>> = HashMap::new();
         for split_name in &["train", "val", "test"] {
-            let samples = match split_name {
-                "train" => &self.config.split_config.train_ratio, // placeholder
+            let samples: &[DataSample] = match *split_name {
+                "train" => &split.train,
+                "val" => &split.validation,
+                "test" => &split.test,
                 _ => &[],
             };
+            for sample in samples {
+                by_domain
+                    .entry(sample.domain.clone())
+                    .or_default()
+                    .push(sample);
+            }
         }
 
-        println!("   Datasets guardados en {}", self.config.output_dir.display());
+        println!(
+            "   Datasets guardados en {}",
+            self.config.output_dir.display()
+        );
         Ok(())
     }
 
@@ -829,27 +905,27 @@ impl DatasetPipeline {
         use std::io::Write;
         let mut writer = fs::File::create(&path)
             .map_err(|e| format!("No se pudo crear {}: {}", path.display(), e))?;
-        
+
         for item in items {
-            let line = serde_json::to_string(item)
-                .map_err(|e| format!("Error serializando: {}", e))?;
-            writeln!(writer, "{}", line)
-                .map_err(|e| format!("Error escribiendo: {}", e))?;
+            let line =
+                serde_json::to_string(item).map_err(|e| format!("Error serializando: {}", e))?;
+            writeln!(writer, "{}", line).map_err(|e| format!("Error escribiendo: {}", e))?;
         }
         Ok(())
     }
 
     async fn validate_samples(&self, samples: &[DataSample]) -> Result<(), String> {
         // Validar que el código compila (para Rust)
-        let rust_samples: Vec<_> = samples.iter()
+        let rust_samples: Vec<_> = samples
+            .iter()
             .filter(|s| s.language.as_deref() == Some("rust"))
             .collect();
-        
+
         if !rust_samples.is_empty() {
             // Escribir archivo temporal y hacer cargo check
-            let temp_dir = tempfile::tempdir()
-                .map_err(|e| format!("Error creando temp dir: {}", e))?;
-            
+            let temp_dir =
+                tempfile::tempdir().map_err(|e| format!("Error creando temp dir: {}", e))?;
+
             for (i, sample) in rust_samples.iter().enumerate() {
                 let file_path = temp_dir.path().join(format!("sample_{}.rs", i));
                 fs::write(&file_path, &sample.content)
@@ -899,22 +975,45 @@ impl DatasetPipeline {
 ## Generado: {}
 "#,
             split.stats.total_samples,
-            split.stats.train_samples, split.stats.train_samples as f32 / split.stats.total_samples as f32 * 100.0,
-            split.stats.val_samples, split.stats.val_samples as f32 / split.stats.total_samples as f32 * 100.0,
-            split.stats.test_samples, split.stats.test_samples as f32 / split.stats.total_samples as f32 * 100.0,
+            split.stats.train_samples,
+            split.stats.train_samples as f32 / split.stats.total_samples as f32 * 100.0,
+            split.stats.val_samples,
+            split.stats.val_samples as f32 / split.stats.total_samples as f32 * 100.0,
+            split.stats.test_samples,
+            split.stats.test_samples as f32 / split.stats.total_samples as f32 * 100.0,
             split.stats.total_tokens,
             split.stats.avg_tokens_per_sample,
-            split.stats.domains.iter().map(|(k,v)| format!("  - {}: {}", k, v)).collect::<Vec<_>>().join("\n"),
-            split.stats.languages.iter().map(|(k,v)| format!("  - {}: {}", k, v)).collect::<Vec<_>>().join("\n"),
-            split.stats.quality_scores.iter().sum::<f32>() / split.stats.quality_scores.len().max(1) as f32,
-            split.stats.quality_scores.iter().fold(f32::INFINITY, |a, &b| a.min(b)),
-            split.stats.quality_scores.iter().fold(f32::NEG_INFINITY, |a, &b| a.max(b)),
+            split
+                .stats
+                .domains
+                .iter()
+                .map(|(k, v)| format!("  - {}: {}", k, v))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            split
+                .stats
+                .languages
+                .iter()
+                .map(|(k, v)| format!("  - {}: {}", k, v))
+                .collect::<Vec<_>>()
+                .join("\n"),
+            split.stats.quality_scores.iter().sum::<f32>()
+                / split.stats.quality_scores.len().max(1) as f32,
+            split
+                .stats
+                .quality_scores
+                .iter()
+                .fold(f32::INFINITY, |a, &b| a.min(b)),
+            split
+                .stats
+                .quality_scores
+                .iter()
+                .fold(f32::NEG_INFINITY, |a, &b| a.max(b)),
             chrono::Utc::now().to_rfc3339()
         );
 
         let report_path = self.config.output_dir.join("REPORT.md");
-        fs::write(&report_path, report)
-            .map_err(|e| format!("Error guardando reporte: {}", e))?;
+        fs::write(&report_path, report).map_err(|e| format!("Error guardando reporte: {}", e))?;
 
         println!("📊 Reporte generado: {}", report_path.display());
         Ok(())
@@ -922,7 +1021,6 @@ impl DatasetPipeline {
 }
 
 // Cerrar impl DatasetPipeline
-}
 
 impl Default for SampleMetadata {
     fn default() -> Self {
@@ -940,9 +1038,6 @@ impl Default for SampleMetadata {
     }
 }
 
-// Helper para generar UUID
-use uuid::Uuid;
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -952,12 +1047,12 @@ mod tests {
         let config = DatasetPipelineConfig::default();
         let pipeline = DatasetPipeline::new(config).unwrap();
         // Test básico de creación
-        assert!(true);
+        assert!(pipeline.config.input_dir.exists());
     }
 
     #[test]
     fn test_quality_filters() {
-        let filters = QualityFilters::default();
+        let _filters = QualityFilters::default();
         let sample = DataSample {
             id: "test".into(),
             content: "fn main() { println!(\"hello\"); }".into(),
@@ -966,6 +1061,6 @@ mod tests {
             language: Some("rust".into()),
             metadata: SampleMetadata::default(),
         };
-        assert!(true);
+        assert!(sample.content.contains("fn main"));
     }
 }

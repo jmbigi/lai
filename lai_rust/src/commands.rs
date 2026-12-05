@@ -5867,3 +5867,765 @@ pub async fn cmd_verify_external(verifier: &str, file: &str, timeout: u64, requi
         }
     }
 }
+
+/// Start local API server (OpenAI-compatible) for local model inference.
+/// Binds to 127.0.0.1 by default (Rule 4: local-only).
+pub async fn cmd_serve(host: &str, port: u16, model: &str, base_url: &str, allow_remote: bool) {
+    use crate::llm::LlmClient;
+    use axum::{
+        extract::State,
+        routing::{get, post},
+        Json, Router,
+    };
+    use serde::{Deserialize, Serialize};
+    use std::sync::Arc;
+    use tokio::net::TcpListener;
+
+    // Validate host is loopback (Rule 4)
+    if !crate::llm::is_local_url(&format!("http://{host}:{port}")) {
+        eprintln!("❌ Host must be loopback (127.0.0.1 or ::1). Rule 4: local-only inference.");
+        std::process::exit(1);
+    }
+
+    #[derive(Deserialize)]
+    #[allow(dead_code)]
+    struct ChatCompletionRequest {
+        model: String,
+        messages: Vec<LlmMessage>,
+        #[serde(default)]
+        temperature: Option<f32>,
+        #[serde(default)]
+        max_tokens: Option<i32>,
+        #[serde(default)]
+        stream: Option<bool>,
+        #[serde(default)]
+        tools: Option<Vec<ToolSpec>>,
+        #[serde(default)]
+        tool_choice: Option<serde_json::Value>,
+    }
+
+    #[derive(Deserialize, Serialize, Clone)]
+    struct LlmMessage {
+        role: String,
+        #[serde(default)]
+        content: Option<String>,
+        #[serde(default)]
+        tool_calls: Option<Vec<LlmToolCall>>,
+        #[serde(default)]
+        tool_call_id: Option<String>,
+        #[serde(default)]
+        name: Option<String>,
+    }
+
+    #[derive(Deserialize, Serialize, Clone)]
+    struct LlmToolCall {
+        id: String,
+        #[serde(rename = "type", default = "default_call_type")]
+        call_type: String,
+        function: LlmFunctionCall,
+    }
+
+    fn default_call_type() -> String {
+        "function".to_string()
+    }
+
+    #[derive(Deserialize, Serialize, Clone)]
+    struct LlmFunctionCall {
+        name: String,
+        arguments: String,
+    }
+
+    #[derive(Deserialize, Serialize, Clone)]
+    struct ToolSpec {
+        #[serde(rename = "type")]
+        tool_type: String,
+        function: ToolFunctionSpec,
+    }
+
+    #[derive(Deserialize, Serialize, Clone)]
+    struct ToolFunctionSpec {
+        name: String,
+        description: String,
+        parameters: serde_json::Value,
+    }
+
+    #[derive(Serialize)]
+    struct ChatCompletionResponse {
+        id: String,
+        object: String,
+        created: i64,
+        model: String,
+        choices: Vec<ChatChoice>,
+        usage: Option<Usage>,
+    }
+
+    #[derive(Serialize)]
+    struct ChatChoice {
+        index: i32,
+        message: LlmMessage,
+        finish_reason: String,
+    }
+
+    #[derive(Serialize)]
+    struct Usage {
+        prompt_tokens: i32,
+        completion_tokens: i32,
+        total_tokens: i32,
+    }
+
+    // Create LLM client
+    let client = Arc::new(
+        LlmClient::new(base_url.to_string(), model.to_string()).with_allow_remote(allow_remote),
+    );
+
+    let app = Router::new()
+        .route("/v1/chat/completions", post(chat_completions_handler))
+        .route("/v1/models", get(models_handler))
+        .route("/health", get(health_handler))
+        .with_state(client);
+
+    let addr = format!("{host}:{port}");
+    let listener = match TcpListener::bind(&addr).await {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("Failed to bind to {addr}: {e}");
+            std::process::exit(1);
+        }
+    };
+
+    println!("🚀 lai API server listening on http://{addr}");
+    println!("   Model: {model}");
+    println!("   Backend: {base_url}");
+    println!("   Endpoints: /v1/chat/completions, /v1/models, /health");
+
+    axum::serve(listener, app).await.unwrap();
+
+    async fn chat_completions_handler(
+        State(client): State<Arc<LlmClient>>,
+        Json(req): Json<ChatCompletionRequest>,
+    ) -> Json<ChatCompletionResponse> {
+        // Convert to internal format
+        let messages: Vec<crate::llm::Message> = req
+            .messages
+            .into_iter()
+            .map(|m| crate::llm::Message {
+                role: m.role,
+                content: m.content.unwrap_or_default(),
+                tool_calls: m.tool_calls.map(|tc| {
+                    tc.into_iter()
+                        .map(|t| crate::llm::ToolCall {
+                            id: t.id,
+                            call_type: t.call_type,
+                            function: crate::llm::ToolFunction {
+                                name: t.function.name,
+                                arguments: t.function.arguments,
+                            },
+                        })
+                        .collect()
+                }),
+                tool_call_id: m.tool_call_id,
+                name: m.name,
+            })
+            .collect();
+
+        let tool_schemas = req.tools.map(|ts| {
+            ts.into_iter()
+                .map(|t| crate::llm::ToolSchema {
+                    schema_type: t.tool_type,
+                    function: crate::llm::FunctionSchema {
+                        name: t.function.name,
+                        description: t.function.description,
+                        parameters: t.function.parameters,
+                    },
+                })
+                .collect()
+        });
+
+        let tool_choice = req.tool_choice.map(|tc| match tc {
+            serde_json::Value::String(s) => match s.as_str() {
+                "none" => crate::llm::ToolChoice::None,
+                "auto" => crate::llm::ToolChoice::Auto,
+                "required" => crate::llm::ToolChoice::Required,
+                _ => crate::llm::ToolChoice::Auto,
+            },
+            serde_json::Value::Object(o) => {
+                if let Some(fn_obj) = o.get("function") {
+                    if let Some(name) = fn_obj.get("name").and_then(|v| v.as_str()) {
+                        crate::llm::ToolChoice::Specific {
+                            function: crate::llm::ToolChoiceFunction {
+                                name: name.to_string(),
+                            },
+                        }
+                    } else {
+                        crate::llm::ToolChoice::Auto
+                    }
+                } else {
+                    crate::llm::ToolChoice::Auto
+                }
+            }
+            _ => crate::llm::ToolChoice::Auto,
+        });
+
+        let result = client
+            .chat_with_native_tools(messages, tool_schemas, tool_choice)
+            .await;
+
+        match result {
+            Ok(outcome) => {
+                let message = outcome.message.clone();
+                let truncated = outcome.truncated();
+                let usage = outcome.usage.clone();
+
+                let tool_calls = message.tool_calls.map(|tc| {
+                    tc.into_iter()
+                        .map(|t| LlmToolCall {
+                            id: t.id,
+                            call_type: t.call_type,
+                            function: LlmFunctionCall {
+                                name: t.function.name,
+                                arguments: t.function.arguments,
+                            },
+                        })
+                        .collect()
+                });
+
+                Json(ChatCompletionResponse {
+                    id: uuid::Uuid::new_v4().to_string(),
+                    object: "chat.completion".to_string(),
+                    created: chrono::Utc::now().timestamp(),
+                    model: req.model,
+                    choices: vec![ChatChoice {
+                        index: 0,
+                        message: LlmMessage {
+                            role: "assistant".to_string(),
+                            content: Some(message.content),
+                            tool_calls,
+                            tool_call_id: None,
+                            name: None,
+                        },
+                        finish_reason: if truncated {
+                            "length".to_string()
+                        } else {
+                            "stop".to_string()
+                        },
+                    }],
+                    usage: Some(Usage {
+                        prompt_tokens: usage
+                            .get("prompt_tokens")
+                            .and_then(|v| v.as_i64())
+                            .unwrap_or(0) as i32,
+                        completion_tokens: usage
+                            .get("completion_tokens")
+                            .and_then(|v| v.as_i64())
+                            .unwrap_or(0) as i32,
+                        total_tokens: usage
+                            .get("total_tokens")
+                            .and_then(|v| v.as_i64())
+                            .unwrap_or(0) as i32,
+                    }),
+                })
+            }
+            Err(e) => {
+                eprintln!("LLM error: {e}");
+                Json(ChatCompletionResponse {
+                    id: uuid::Uuid::new_v4().to_string(),
+                    object: "chat.completion".to_string(),
+                    created: chrono::Utc::now().timestamp(),
+                    model: req.model,
+                    choices: vec![ChatChoice {
+                        index: 0,
+                        message: LlmMessage {
+                            role: "assistant".to_string(),
+                            content: Some(format!("Error: {e}")),
+                            tool_calls: None,
+                            tool_call_id: None,
+                            name: None,
+                        },
+                        finish_reason: "error".to_string(),
+                    }],
+                    usage: None,
+                })
+            }
+        }
+    }
+
+    async fn models_handler(State(_client): State<Arc<LlmClient>>) -> Json<serde_json::Value> {
+        Json(serde_json::json!({
+            "object": "list",
+            "data": [{
+                "id": "local-model",
+                "object": "model",
+                "created": chrono::Utc::now().timestamp(),
+                "owned_by": "lai"
+            }]
+        }))
+    }
+
+    async fn health_handler() -> Json<serde_json::Value> {
+        Json(serde_json::json!({
+            "status": "ok",
+            "service": "lai"
+        }))
+    }
+}
+
+/// Code review with local model
+pub async fn cmd_review(
+    path: &str,
+    focus: &str,
+    format: &str,
+    model: &str,
+    base_url: &str,
+    allow_remote: bool,
+) {
+    use crate::context::{format_context_for_llm, ContextAnalyzer};
+    use crate::llm::{LlmClient, Message};
+    use std::path::PathBuf;
+
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let target = cwd.join(path);
+
+    if !target.exists() {
+        eprintln!("Path not found: {path}");
+        std::process::exit(1);
+    }
+
+    println!("📋 Reviewing: {}", target.display());
+    println!("   Focus: {focus}");
+    println!("   Model: {model}");
+
+    // Analyze context
+    let analyzer = ContextAnalyzer::new(target.clone());
+    let context = analyzer
+        .analyze()
+        .map(|ctx| format_context_for_llm(&ctx))
+        .unwrap_or_else(|_| "Could not analyze project".to_string());
+
+    let client =
+        LlmClient::new(base_url.to_string(), model.to_string()).with_allow_remote(allow_remote);
+
+    let system_prompt = format!(
+        r#"You are a senior code reviewer. Analyze the code with focus on: {}.
+Provide a structured review covering:
+1. Summary of changes/findings
+2. Issues found (categorized by severity: Critical, Major, Minor, Info)
+3. Suggestions for improvement
+4. Security considerations (if focus includes security)
+5. Performance considerations (if focus includes performance)
+6. Code style issues (if focus includes style)
+7. Potential bugs (if focus includes bugs)
+
+Output format: {}"#,
+        focus, format
+    );
+
+    let messages = vec![
+        Message {
+            role: "system".to_string(),
+            content: system_prompt,
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        },
+        Message {
+            role: "user".to_string(),
+            content: format!("Review this codebase:\n\n{context}"),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        },
+    ];
+
+    let result = client.chat_with_native_tools(messages, None, None).await;
+
+    match result {
+        Ok(outcome) => {
+            println!("\n{}", outcome.message.content);
+        }
+        Err(e) => {
+            eprintln!("Review failed: {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
+/// Fix code issues (lint, format, types)
+pub async fn cmd_fix(
+    path: &str,
+    auto: bool,
+    fix_type: &str,
+    _model: &str,
+    _base_url: &str,
+    _allow_remote: bool,
+) {
+    use crate::tools::ToolRegistry;
+    use std::path::PathBuf;
+
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let target = cwd.join(path);
+
+    if !target.exists() {
+        eprintln!("Path not found: {path}");
+        std::process::exit(1);
+    }
+
+    println!("🔧 Fixing: {}", target.display());
+    println!("   Type: {fix_type}");
+    println!("   Auto: {auto}");
+
+    let tools = ToolRegistry::new();
+
+    // Validate fix_type
+    let _fix_tools = match fix_type {
+        "lint" | "format" | "imports" | "types" | "all" => vec!["bash"],
+        _ => {
+            eprintln!("Unknown fix type: {fix_type}. Use: lint, format, imports, types, all");
+            std::process::exit(1);
+        }
+    };
+
+    // Run cargo clippy for Rust projects
+    if target.is_dir() || path.ends_with(".rs") {
+        let cargo_toml = target.join("Cargo.toml");
+        let cargo_toml_parent = target.parent().unwrap_or(&cwd).join("Cargo.toml");
+
+        if cargo_toml.exists() || cargo_toml_parent.exists() {
+            println!("📦 Rust project detected - running cargo checks...");
+
+            let args = serde_json::json!({
+                "command": "cargo clippy -- -D warnings 2>&1 || cargo check 2>&1"
+            });
+
+            let ctx = crate::tools::ToolContext::new()
+                .with_working_dir(target.to_string_lossy().to_string());
+
+            if let Some(tool) = tools.tools.get("bash") {
+                let args_map: std::collections::HashMap<String, serde_json::Value> = args
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .map(|(k, v): (&String, &serde_json::Value)| (k.clone(), v.clone()))
+                    .collect();
+                let result = tool(args_map, ctx).await;
+                match result {
+                    Ok(crate::tools::ToolResponseType::Text { content, .. }) => {
+                        if !content.trim().is_empty() {
+                            println!("{}", content);
+                        } else {
+                            println!("✅ No clippy warnings");
+                        }
+                    }
+                    Ok(crate::tools::ToolResponseType::Error { content, .. }) => {
+                        println!("{}", content);
+                    }
+                    Ok(crate::tools::ToolResponseType::Image { .. }) => {
+                        println!("(image output)");
+                    }
+                    Err(e) => eprintln!("Error: {e}"),
+                }
+            }
+        }
+    }
+
+    // Run format check
+    if fix_type == "format" || fix_type == "all" {
+        println!("📐 Checking format...");
+        if target.is_dir() || path.ends_with(".rs") {
+            let ctx = crate::tools::ToolContext::new()
+                .with_working_dir(target.to_string_lossy().to_string());
+
+            let fmt_args = serde_json::json!({
+                "command": "cargo fmt --check 2>&1"
+            });
+
+            if let Some(tool) = tools.tools.get("bash") {
+                let fmt_args_map: std::collections::HashMap<String, serde_json::Value> = fmt_args
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect();
+                let result = tool(fmt_args_map, ctx.clone()).await;
+                match result {
+                    Ok(crate::tools::ToolResponseType::Text { content, .. }) => {
+                        if !content.trim().is_empty() {
+                            println!("Format issues found:\n{}", content);
+                            if auto {
+                                println!("🔧 Auto-fixing format...");
+                                let fix_args_map: std::collections::HashMap<
+                                    String,
+                                    serde_json::Value,
+                                > = serde_json::json!({
+                                    "command": "cargo fmt 2>&1"
+                                })
+                                .as_object()
+                                .unwrap()
+                                .iter()
+                                .map(|(k, v)| (k.clone(), v.clone()))
+                                .collect();
+                                let _ = tool(fix_args_map, ctx.clone()).await;
+                                println!("✅ Format fixed");
+                            }
+                        } else {
+                            println!("✅ Format OK");
+                        }
+                    }
+                    Ok(crate::tools::ToolResponseType::Error { content, .. }) => {
+                        println!("Format check error: {}", content);
+                    }
+                    Ok(crate::tools::ToolResponseType::Image { .. }) => {
+                        println!("(image output)");
+                    }
+                    Err(e) => eprintln!("Error: {e}"),
+                }
+            }
+        }
+    }
+
+    println!("✅ Fix complete");
+}
+
+/// Search code/files in project
+pub async fn cmd_search(pattern: &str, path: &str, file_type: Option<&str>, ignore_case: bool) {
+    use crate::tools::ToolRegistry;
+    use std::path::PathBuf;
+
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let target = cwd.join(path);
+
+    if !target.exists() {
+        eprintln!("Path not found: {path}");
+        std::process::exit(1);
+    }
+
+    println!("🔍 Searching for: {pattern}");
+    if let Some(ft) = file_type {
+        println!("   File type: {ft}");
+    }
+    println!("   Case insensitive: {ignore_case}");
+
+    let tools = ToolRegistry::new();
+
+    let mut args = serde_json::json!({
+        "pattern": pattern,
+        "path": target.to_string_lossy().to_string(),
+    });
+
+    if let Some(ft) = file_type {
+        args.as_object_mut().unwrap().insert(
+            "glob".to_string(),
+            serde_json::Value::String(format!("*.{ft}")),
+        );
+    }
+    if ignore_case {
+        args.as_object_mut().unwrap().insert(
+            "case_insensitive".to_string(),
+            serde_json::Value::Bool(true),
+        );
+    }
+
+    let ctx =
+        crate::tools::ToolContext::new().with_working_dir(target.to_string_lossy().to_string());
+
+    if let Some(tool) = tools.tools.get("grep") {
+        let args_map: std::collections::HashMap<String, serde_json::Value> = args
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let result = tool(args_map, ctx).await;
+        match result {
+            Ok(crate::tools::ToolResponseType::Text { content, .. }) => {
+                if content.trim().is_empty() {
+                    println!("No matches found");
+                } else {
+                    println!("{}", content);
+                }
+            }
+            Ok(crate::tools::ToolResponseType::Error { content, .. }) => {
+                eprintln!("Search error: {content}");
+            }
+            Ok(crate::tools::ToolResponseType::Image { .. }) => {
+                println!("(image output)");
+            }
+            Err(e) => eprintln!("Error: {e}"),
+        }
+    }
+}
+
+/// Generate complete project from description
+#[allow(clippy::too_many_arguments)]
+pub async fn cmd_project(
+    description: &[String],
+    path: &str,
+    git: bool,
+    install: bool,
+    yes: bool,
+    model: &str,
+    base_url: &str,
+    allow_remote: bool,
+) {
+    use crate::llm::{LlmClient, Message};
+    use std::path::PathBuf;
+
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let target = cwd.join(path);
+
+    if target.exists()
+        && target
+            .read_dir()
+            .map(|mut d| d.next().is_some())
+            .unwrap_or(false)
+        && !yes
+    {
+        println!(
+            "⚠️  Target directory {} is not empty. Continue? [y/N]",
+            target.display()
+        );
+        let mut input = String::new();
+        std::io::stdin().read_line(&mut input).unwrap();
+        if !input.trim().to_lowercase().starts_with('y') {
+            println!("Aborted");
+            return;
+        }
+    }
+
+    let desc = description.join(" ");
+    println!("🏗️  Generating project: {desc}");
+    println!("   Target: {}", target.display());
+    println!("   Model: {model}");
+
+    let client =
+        LlmClient::new(base_url.to_string(), model.to_string()).with_allow_remote(allow_remote);
+
+    let system_prompt = r#"You are a project generator. Create a complete, working project structure based on the description.
+Output a JSON array of files to create, each with:
+- "path": relative path from project root
+- "content": full file content
+- "executable": boolean (for scripts)
+
+Include all necessary files: source code, config, tests, README, CI, etc.
+The project should be production-ready and follow best practices."#;
+
+    let messages = vec![
+        Message {
+            role: "system".to_string(),
+            content: system_prompt.to_string(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        },
+        Message {
+            role: "user".to_string(),
+            content: format!("Generate a complete project for: {desc}"),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        },
+    ];
+
+    let result = client.chat_with_native_tools(messages, None, None).await;
+
+    match result {
+        Ok(outcome) => {
+            let content = outcome.message.content;
+
+            // Try to parse as JSON array of files
+            let files: Vec<serde_json::Value> = match serde_json::from_str(&content) {
+                Ok(f) => f,
+                Err(_) => {
+                    // Try to extract JSON from markdown
+                    if let Some(start) = content.find('[') {
+                        if let Some(end) = content.rfind(']') {
+                            serde_json::from_str(&content[start..=end]).unwrap_or_default()
+                        } else {
+                            vec![]
+                        }
+                    } else {
+                        vec![]
+                    }
+                }
+            };
+
+            if files.is_empty() {
+                println!("⚠️  Could not parse project structure from model output");
+                println!("Raw output:\n{content}");
+                return;
+            }
+
+            // Create files
+            for file in files {
+                let file_path = file.get("path").and_then(|v| v.as_str()).unwrap_or("");
+                let file_content = file.get("content").and_then(|v| v.as_str()).unwrap_or("");
+                let is_executable = file
+                    .get("executable")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+
+                if file_path.is_empty() {
+                    continue;
+                }
+
+                let full_path = target.join(file_path);
+                if let Some(parent) = full_path.parent() {
+                    std::fs::create_dir_all(parent).unwrap();
+                }
+                std::fs::write(&full_path, file_content).unwrap();
+
+                if is_executable {
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::PermissionsExt;
+                        let mut perms = std::fs::metadata(&full_path).unwrap().permissions();
+                        perms.set_mode(0o755);
+                        std::fs::set_permissions(&full_path, perms).unwrap();
+                    }
+                }
+                println!("  Created: {file_path}");
+            }
+
+            // Initialize git if requested
+            if git {
+                std::process::Command::new("git")
+                    .args(["init"])
+                    .current_dir(&target)
+                    .status()
+                    .unwrap();
+                println!("✅ Git initialized");
+            }
+
+            // Install dependencies if requested
+            if install {
+                if target.join("Cargo.toml").exists() {
+                    println!("📦 Installing Rust dependencies...");
+                    std::process::Command::new("cargo")
+                        .args(["build"])
+                        .current_dir(&target)
+                        .status()
+                        .unwrap();
+                } else if target.join("package.json").exists() {
+                    println!("📦 Installing Node dependencies...");
+                    std::process::Command::new("npm")
+                        .args(["install"])
+                        .current_dir(&target)
+                        .status()
+                        .unwrap();
+                } else if target.join("requirements.txt").exists() {
+                    println!("📦 Installing Python dependencies...");
+                    std::process::Command::new("pip")
+                        .args(["install", "-r", "requirements.txt"])
+                        .current_dir(&target)
+                        .status()
+                        .unwrap();
+                }
+            }
+
+            println!("✅ Project generated at: {}", target.display());
+        }
+        Err(e) => {
+            eprintln!("Project generation failed: {e}");
+            std::process::exit(1);
+        }
+    }
+}

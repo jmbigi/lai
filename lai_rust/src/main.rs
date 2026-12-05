@@ -220,6 +220,71 @@ enum Commands {
         #[arg(long, default_value = "0.5", help = "Target utilization fraction")]
         target_utilization: f32,
     },
+    /// Start local API server (OpenAI-compatible)
+    Serve {
+        #[arg(
+            long,
+            default_value = "127.0.0.1",
+            help = "Bind address (loopback only)"
+        )]
+        host: String,
+        #[arg(long, default_value = "8082", help = "Port (default: 8082)")]
+        port: u16,
+    },
+    /// Code review with local model
+    Review {
+        #[arg(help = "File or directory to review")]
+        path: String,
+        #[arg(
+            long,
+            default_value = "all",
+            help = "Focus: security, performance, style, bugs, all"
+        )]
+        focus: String,
+        #[arg(
+            long,
+            default_value = "text",
+            help = "Output format: text, json, markdown, sarif"
+        )]
+        format: String,
+    },
+    /// Fix code issues (lint, format, types)
+    Fix {
+        #[arg(help = "File or directory to fix")]
+        path: String,
+        #[arg(long, help = "Auto-fix without confirmation")]
+        auto: bool,
+        #[arg(
+            long,
+            default_value = "all",
+            help = "Type: lint, format, imports, types, all"
+        )]
+        fix_type: String,
+    },
+    /// Search code/files in project
+    Search {
+        #[arg(help = "Pattern to search")]
+        pattern: String,
+        #[arg(help = "Path to search", default_value = ".")]
+        path: String,
+        #[arg(long, help = "File type filter (e.g. rs, py, js)")]
+        file_type: Option<String>,
+        #[arg(short = 'i', long, help = "Case insensitive")]
+        ignore_case: bool,
+    },
+    /// Generate complete project from description
+    Project {
+        #[arg(help = "Project description")]
+        description: Vec<String>,
+        #[arg(long, default_value = ".", help = "Target directory")]
+        path: String,
+        #[arg(long, help = "Initialize git repo")]
+        git: bool,
+        #[arg(long, help = "Install dependencies after generation")]
+        install: bool,
+        #[arg(long, short = 'y', help = "Skip confirmation prompt")]
+        yes: bool,
+    },
     /// Generate DOCS/MODELOS_LOCALES.md from registry (Regla 13)
     ModelosLocales,
     /// Estimate SWE-bench capability from an evaluated report.json (Regla 12)
@@ -376,7 +441,10 @@ async fn cmd_git_worktree_add(name: String, path: Option<String>) {
     if output.status.success() {
         println!("Worktree created: {}", name);
     } else {
-        eprintln!("Failed to create worktree: {}", String::from_utf8_lossy(&output.stderr));
+        eprintln!(
+            "Failed to create worktree: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         std::process::exit(1);
     }
 }
@@ -391,7 +459,10 @@ async fn cmd_git_worktree_list(path: Option<String>) {
     if output.status.success() {
         println!("{}", String::from_utf8_lossy(&output.stdout));
     } else {
-        eprintln!("Failed to list worktrees: {}", String::from_utf8_lossy(&output.stderr));
+        eprintln!(
+            "Failed to list worktrees: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         std::process::exit(1);
     }
 }
@@ -411,7 +482,10 @@ async fn cmd_git_worktree_remove(worktree_id: String, force: bool, path: Option<
     if output.status.success() {
         println!("Worktree removed: {}", worktree_id);
     } else {
-        eprintln!("Failed to remove worktree: {}", String::from_utf8_lossy(&output.stderr));
+        eprintln!(
+            "Failed to remove worktree: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         std::process::exit(1);
     }
 }
@@ -637,6 +711,66 @@ async fn main() -> anyhow::Result<()> {
         Some(Commands::ModelosLocales) => {
             commands::cmd_modelos_locales().await;
         }
+        Some(Commands::Serve { host, port }) => {
+            commands::cmd_serve(&host, port, &cli.model, &cli.base_url, cli.allow_remote).await;
+        }
+        Some(Commands::Review {
+            path,
+            focus,
+            format,
+        }) => {
+            commands::cmd_review(
+                &path,
+                &focus,
+                &format,
+                &cli.model,
+                &cli.base_url,
+                cli.allow_remote,
+            )
+            .await;
+        }
+        Some(Commands::Fix {
+            path,
+            auto,
+            fix_type,
+        }) => {
+            commands::cmd_fix(
+                &path,
+                auto,
+                &fix_type,
+                &cli.model,
+                &cli.base_url,
+                cli.allow_remote,
+            )
+            .await;
+        }
+        Some(Commands::Search {
+            pattern,
+            path,
+            file_type,
+            ignore_case,
+        }) => {
+            commands::cmd_search(&pattern, &path, file_type.as_deref(), ignore_case).await;
+        }
+        Some(Commands::Project {
+            description,
+            path,
+            git,
+            install,
+            yes,
+        }) => {
+            commands::cmd_project(
+                &description,
+                &path,
+                git,
+                install,
+                yes,
+                &cli.model,
+                &cli.base_url,
+                cli.allow_remote,
+            )
+            .await;
+        }
         Some(Commands::Routing { command }) => match command {
             RoutingCommands::Adapt {
                 history,
@@ -662,7 +796,11 @@ async fn main() -> anyhow::Result<()> {
             GitCommands::WorktreeList { path } => {
                 cmd_git_worktree_list(path).await;
             }
-            GitCommands::WorktreeRemove { worktree_id, force, path } => {
+            GitCommands::WorktreeRemove {
+                worktree_id,
+                force,
+                path,
+            } => {
                 cmd_git_worktree_remove(worktree_id, force, path).await;
             }
         },
@@ -670,7 +808,7 @@ async fn main() -> anyhow::Result<()> {
             let project_root = std::env::current_dir()?;
             let server = lai::acp_server::AcpServer::new(project_root);
             server.run().await?;
-        },
+        }
         None => {
             println!("lai - Local AI Code Assistant v{}", VERSION);
             println!("Use `lai --help` for usage.");

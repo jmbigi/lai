@@ -298,9 +298,20 @@ struct PromptContent {
 #[serde(tag = "type", rename_all = "lowercase")]
 #[allow(dead_code)]
 enum PromptPart {
-    Text { #[allow(dead_code)] text: String },
-    Image { #[allow(dead_code)] data: String, #[allow(dead_code)] mime_type: String },
-    Resource { #[allow(dead_code)] uri: String },
+    Text {
+        #[allow(dead_code)]
+        text: String,
+    },
+    Image {
+        #[allow(dead_code)]
+        data: String,
+        #[allow(dead_code)]
+        mime_type: String,
+    },
+    Resource {
+        #[allow(dead_code)]
+        uri: String,
+    },
 }
 
 /// Prompt config
@@ -567,7 +578,10 @@ impl AcpServer {
             protocol_version: 1,
             server_capabilities: ServerCapabilities {
                 load_session: true,
-                mcp_capabilities: McpCapabilities { http: true, sse: false },
+                mcp_capabilities: McpCapabilities {
+                    http: true,
+                    sse: false,
+                },
                 prompt_capabilities: PromptCapabilities {
                     embedded_context: true,
                     image: true,
@@ -629,7 +643,11 @@ impl AcpServer {
 
     async fn handle_initialize(&self, params: Value) -> Result<Value> {
         let _req: InitializeRequest = serde_json::from_value(params)?;
-        Ok(self.build_initialize_response().get("result").unwrap().clone())
+        Ok(self
+            .build_initialize_response()
+            .get("result")
+            .unwrap()
+            .clone())
     }
 
     async fn handle_session_new(&self, params: Value) -> Result<Value> {
@@ -638,7 +656,10 @@ impl AcpServer {
         let now = chrono::Utc::now();
 
         let config = req.config.clone();
-        let model = config.model.clone().unwrap_or_else(|| "qwen3-8b".to_string());
+        let model = config
+            .model
+            .clone()
+            .unwrap_or_else(|| "qwen3-8b".to_string());
         let agent = config.agent.clone().unwrap_or_else(|| "build".to_string());
         let mode = config.mode.clone().unwrap_or_else(|| "primary".to_string());
         let session = AcpSession {
@@ -657,7 +678,10 @@ impl AcpServer {
             depth: 0,
         };
 
-        self.sessions.write().await.insert(session_id.clone(), session);
+        self.sessions
+            .write()
+            .await
+            .insert(session_id.clone(), session);
 
         let response = SessionNewResponse {
             session_id: session_id.clone(),
@@ -731,7 +755,15 @@ impl AcpServer {
         let req: SessionForkRequest = serde_json::from_value(params)?;
 
         // First, get the parent session data
-        let (parent_config, parent_model, parent_agent, parent_mode, parent_title, parent_messages, parent_depth) = {
+        let (
+            parent_config,
+            parent_model,
+            parent_agent,
+            parent_mode,
+            parent_title,
+            parent_messages,
+            parent_depth,
+        ) = {
             let sessions = self.sessions.read().await;
             if let Some(parent) = sessions.get(&req.session_id) {
                 (
@@ -768,7 +800,13 @@ impl AcpServer {
         };
 
         // Add to parent's child sessions
-        self.sessions.write().await.get_mut(&req.session_id).unwrap().child_sessions.push(new_id.clone());
+        self.sessions
+            .write()
+            .await
+            .get_mut(&req.session_id)
+            .unwrap()
+            .child_sessions
+            .push(new_id.clone());
         self.sessions.write().await.insert(new_id.clone(), forked);
 
         let response = SessionNewResponse {
@@ -851,7 +889,10 @@ impl AcpServer {
         if output.status.success() {
             Ok(json!({ "worktree_id": req.name }))
         } else {
-            Err(anyhow!("Failed to create worktree: {}", String::from_utf8_lossy(&output.stderr)))
+            Err(anyhow!(
+                "Failed to create worktree: {}",
+                String::from_utf8_lossy(&output.stderr)
+            ))
         }
     }
 
@@ -884,28 +925,52 @@ impl AcpServer {
         if output.status.success() {
             Ok(json!({}))
         } else {
-            Err(anyhow!("Failed to remove worktree: {}", String::from_utf8_lossy(&output.stderr)))
+            Err(anyhow!(
+                "Failed to remove worktree: {}",
+                String::from_utf8_lossy(&output.stderr)
+            ))
         }
     }
 
     fn get_available_commands(&self) -> Vec<AvailableCommand> {
         vec![
-            AvailableCommand { name: "compact".to_string(), description: "Compact the session".to_string() },
-            AvailableCommand { name: "review".to_string(), description: "Review code for correctness".to_string() },
-            AvailableCommand { name: "plan".to_string(), description: "Plan a task".to_string() },
+            AvailableCommand {
+                name: "compact".to_string(),
+                description: "Compact the session".to_string(),
+            },
+            AvailableCommand {
+                name: "review".to_string(),
+                description: "Review code for correctness".to_string(),
+            },
+            AvailableCommand {
+                name: "plan".to_string(),
+                description: "Plan a task".to_string(),
+            },
         ]
     }
 
     fn get_available_skills(&self) -> Vec<AvailableSkill> {
-        vec![
-            AvailableSkill { id: "reviewer".to_string(), name: "Code Reviewer".to_string(), description: "Reviews code for correctness and regressions".to_string() },
-        ]
+        vec![AvailableSkill {
+            id: "reviewer".to_string(),
+            name: "Code Reviewer".to_string(),
+            description: "Reviews code for correctness and regressions".to_string(),
+        }]
     }
 
     fn get_available_agents(&self) -> Vec<AvailableAgent> {
         vec![
-            AvailableAgent { id: "build".to_string(), name: "Build".to_string(), description: "Default coding agent".to_string(), mode: "primary".to_string() },
-            AvailableAgent { id: "plan".to_string(), name: "Plan".to_string(), description: "Read-only planning agent".to_string(), mode: "primary".to_string() },
+            AvailableAgent {
+                id: "build".to_string(),
+                name: "Build".to_string(),
+                description: "Default coding agent".to_string(),
+                mode: "primary".to_string(),
+            },
+            AvailableAgent {
+                id: "plan".to_string(),
+                name: "Plan".to_string(),
+                description: "Read-only planning agent".to_string(),
+                mode: "primary".to_string(),
+            },
         ]
     }
 

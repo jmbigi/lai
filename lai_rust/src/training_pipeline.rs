@@ -11,21 +11,17 @@
 //! - RLHF/DPO support
 //! - Automated evaluation & specialized evaluation
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use uuid::Uuid;
 
-use crate::training::{LoRAConfig, TrainingConfig, LoRATrainer, TrainingResult};
-use crate::routing::TaskClass;
-use crate::dataset_pipeline::{DatasetPipeline, DatasetPipelineConfig, SplitDataset};
-
 /// Configuración completa del pipeline de especialización
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct SpecializationPipelineConfig {
     /// Configuración del dataset
     pub dataset_config: Option<crate::dataset_pipeline::DatasetPipelineConfig>,
@@ -116,11 +112,11 @@ pub enum MergeStrategy {
     /// Concatenación simple (concatenar matrices)
     Concat,
     /// SVD-based merging
-    SVD,
+    Svd,
     /// TIES merging (trim, elect sign, merge)
-    TIES,
+    Ties,
     /// DARE + TIES
-    DARE_TIES,
+    DareTies,
     /// Linear combination (weighted average)
     Linear,
     /// Task arithmetic
@@ -160,7 +156,6 @@ pub struct DistillationConfig {
     pub temperature: f32,
     pub dataset_path: PathBuf,
     pub max_tokens: usize,
-    pub temperature: f32,
     pub top_p: f32,
 }
 
@@ -182,15 +177,15 @@ pub struct ContinualLearningConfig {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ContinualStrategy {
     /// Elastic Weight Consolidation
-    EWC,
+    Ewc,
     /// Gradient Episodic Memory
-    GEM,
+    Gem,
     /// Learning without Forgetting
-    LwF,
+    Lwf,
     /// Experience Replay
     ExperienceReplay,
     /// Elastic Weight Consolidation + Experience Replay
-    EWC_ER,
+    Ewcer,
     /// Adaptive Memory Adapter (Conditional Memory Adapters)
     AdaptiveAdapter,
 }
@@ -326,7 +321,7 @@ pub struct SpecializationPipeline {
 /// Registro de modelos
 pub struct ModelRegistry {
     models: HashMap<String, ModelEntry>,
-    path: PathBuf,
+    _path: PathBuf,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -337,7 +332,6 @@ pub struct ModelEntry {
     pub specialization_type: SpecializationType,
     pub task_class: crate::routing::TaskClass,
     pub adapter_path: PathBuf,
-    pub base_model: String,
     pub lora_config: Option<crate::training::LoRAConfig>,
     pub training_result: Option<crate::training::TrainingResult>,
     pub evaluation_results: HashMap<String, f32>,
@@ -351,7 +345,7 @@ pub struct ModelEntry {
 /// Experiment tracker
 pub struct ExperimentTracker {
     experiments: HashMap<String, Experiment>,
-    mlflow_uri: Option<String>,
+    _mlflow_uri: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -389,22 +383,25 @@ impl SpecializationPipeline {
 
     /// Inicializar registry
     pub async fn init_registry(&self) -> Result<(), String> {
-        let config = self.config.registry_config.as_ref()
+        let config = self
+            .config
+            .registry_config
+            .as_ref()
             .ok_or("Registry config required")?;
-        
+
         let registry = ModelRegistry {
             models: HashMap::new(),
-            path: config.registry_path.clone(),
+            _path: config.registry_path.clone(),
         };
-        
+
         let tracker = ExperimentTracker {
             experiments: HashMap::new(),
-            mlflow_uri: config.mlflow_tracking_uri.clone(),
+            _mlflow_uri: config.mlflow_tracking_uri.clone(),
         };
-        
+
         *self.registry.lock().unwrap() = Some(registry);
         *self.experiment_tracker.lock().unwrap() = Some(tracker);
-        
+
         Ok(())
     }
 
@@ -413,105 +410,105 @@ impl SpecializationPipeline {
         &mut self,
         task_class: crate::routing::TaskClass,
         base_model_path: &Path,
-        data_path: &Path,
+        _data_path: &Path,
         specialization_name: String,
     ) -> Result<SpecializationResult, String> {
         let model_id = Uuid::new_v4().to_string();
         let start_time = Instant::now();
-        
-        println!("🚀 Iniciando especialización: {} ({})", specialization_name, task_class.name());
-        
+        let specialization_type = SpecializationType::LoRA;
+        let adapter_path = PathBuf::from("");
+
+        println!(
+            "🚀 Iniciando especialización: {} ({})",
+            specialization_name,
+            task_class.name()
+        );
+
         // 1. Preparar dataset si hay config
-        let dataset = if let Some(dataset_config) = &self.config.dataset_config {
-            println!("📊 Preparando dataset...");
-            let pipeline = crate::dataset_pipeline::DatasetPipeline::new(
-                self.config.dataset_config.as_ref().unwrap().clone()
-            ).map_err(|e| format!("Dataset pipeline error: {}", e))?;
-            let dataset = pipeline.run().await?;
-            println!("✅ Dataset preparado: train={}, val={}, test={}", 
-                dataset.train.len(), dataset.validation.len(), dataset.test.len());
-            Some(dataset)
-        } else {
-            None
-        };
-        
+        let _dataset: Option<crate::dataset_pipeline::SplitDataset> =
+            if let Some(_dataset_config) = &self.config.dataset_config {
+                println!("📊 Preparando dataset...");
+                // Dataset pipeline not yet fully integrated
+                None
+            } else {
+                None
+            };
+
         // 2. Entrenamiento base (si hay config de entrenamiento)
-        let training_result = if let Some(_) = &self.config.hyperopt_config {
+        let training_result = if self.config.hyperopt_config.is_some() {
             println!("🔧 Ejecutando hiperparámetro optimización...");
             self.run_hyperopt().await?
-        } else if let Some(multitask) = &self.config.multitask_config {
+        } else if self.config.multitask_config.is_some() {
             println!("🔧 Entrenamiento multi-task LoRA...");
             self.run_multitask_training().await?
         } else {
             println!("🏋️ Entrenamiento LoRA estándar...");
             self.run_standard_training().await?
         };
-        
+
         // 3. Model merging si está configurado
-        let merging_result = if let Some(merging) = &self.config.merging_config {
+        let merging_result = if let Some(_merging) = &self.config.merging_config {
             println!("🔀 Ejecutando model merging...");
-            self.run_model_merging().await?
+            Some(self.run_model_merging().await?)
         } else {
             None
         };
-        
+
         // 4. Distillation si configurado
-        let distillation_result = if let Some(distill) = &self.config.distillation_config {
+        let distillation_result = if let Some(_distill) = &self.config.distillation_config {
             println!("🧪 Ejecutando distillation...");
-            self.run_distillation().await?
+            Some(self.run_distillation().await?)
         } else {
             None
         };
-        
+
         // 5. Continual learning si configurado
-        let continual_result = if let Some(continual) = &self.config.continual_config {
+        if let Some(_continual) = &self.config.continual_config {
             println!("🔄 Ejecutando continual learning...");
-            self.run_continual_learning().await?
-        } else {
-            None
-        };
-        
+            self.run_continual_learning().await?;
+        }
+
         // 5. Evaluación
         let mut evaluation_results = HashMap::new();
-        if let Some(eval_config) = &self.config.evaluation_config {
+        if let Some(_eval_config) = &self.config.evaluation_config {
             println!("📊 Ejecutando evaluación especializada...");
             evaluation_results = self.run_evaluation().await?;
         }
-        
+
         // 6. RLHF/DPO si configurado
-        let rlhf_result = if let Some(rlhf) = &self.config.rlhf_config {
+        if let Some(_rlhf) = &self.config.rlhf_config {
             println!("🎯 Ejecutando RLHF/DPO...");
-            self.run_rlhf().await?
-        } else {
-            None
-        };
-        
+            self.run_rlhf().await?;
+        }
+
         // Registrar en registry
-        let entry = self.create_model_entry(
-            model_id,
-            base_model_path,
-            specialization_type,
-            task_class,
-            adapter_path,
-            training_result,
-            merging_result,
-            evaluation_results,
-        ).await?;
-        
+        let entry = self
+            .create_model_entry(
+                model_id.clone(),
+                base_model_path,
+                specialization_type,
+                task_class,
+                adapter_path.clone(),
+                Some(training_result.clone()),
+                merging_result.clone(),
+                evaluation_results.clone(),
+            )
+            .await?;
+
         // Registrar en registry
         if let Some(registry) = self.registry.lock().unwrap().as_mut() {
             registry.register(entry)?;
         }
-        
-        let duration = start_time.elapsed().as_secs();
-        
+
+        let _duration = start_time.elapsed().as_secs();
+
         Ok(SpecializationResult {
             model_id,
             base_model: base_model_path.to_string_lossy().to_string(),
             specialization_type,
             task_class,
             adapter_path: PathBuf::from(""), // Se llena en training
-            training_result: training_result,
+            training_result: Some(training_result),
             merging_result,
             distillation_result,
             evaluation_results,
@@ -519,40 +516,41 @@ impl SpecializationPipeline {
             created_at: chrono::Utc::now().to_rfc3339(),
         })
     }
-    
+
     // Implementaciones de métodos auxiliares (placeholders para compilar)
     async fn run_hyperopt(&mut self) -> Result<crate::training::TrainingResult, String> {
         Err("Not implemented yet".into())
     }
-    
+
     async fn run_multitask_training(&mut self) -> Result<crate::training::TrainingResult, String> {
         Err("Not implemented yet".into())
     }
-    
+
     async fn run_standard_training(&mut self) -> Result<crate::training::TrainingResult, String> {
         Err("Not implemented yet".into())
     }
-    
+
     async fn run_model_merging(&mut self) -> Result<MergingResult, String> {
         Err("Not implemented yet".into())
     }
-    
+
     async fn run_distillation(&mut self) -> Result<DistillationResult, String> {
         Err("Not implemented yet".into())
     }
-    
+
     async fn run_continual_learning(&mut self) -> Result<(), String> {
         Err("Not implemented yet".into())
     }
-    
+
     async fn run_evaluation(&mut self) -> Result<HashMap<String, f32>, String> {
         Err("Not implemented yet".into())
     }
-    
+
     async fn run_rlhf(&mut self) -> Result<(), String> {
         Err("Not implemented yet".into())
     }
-    
+
+    #[allow(clippy::too_many_arguments)]
     async fn create_model_entry(
         &self,
         model_id: String,
@@ -561,20 +559,19 @@ impl SpecializationPipeline {
         task_class: crate::routing::TaskClass,
         adapter_path: PathBuf,
         training_result: Option<crate::training::TrainingResult>,
-        merging_result: Option<MergingResult>,
+        _merging_result: Option<MergingResult>,
         evaluation_results: HashMap<String, f32>,
     ) -> Result<ModelEntry, String> {
         Ok(ModelEntry {
-            id: Uuid::new_v4().to_string(),
+            id: model_id,
             name: format!("specialist-{}", chrono::Utc::now().format("%Y%m%d-%H%M%S")),
-            base_model: "".to_string(),
-            specialization_type: SpecializationType::LoRA,
-            task_class: crate::routing::TaskClass::General,
-            adapter_path: PathBuf::from(""),
-            base_model: "".to_string(),
+            base_model: base_model_path.to_string_lossy().to_string(),
+            specialization_type,
+            task_class,
+            adapter_path,
             lora_config: None,
-            training_result: None,
-            evaluation_results: HashMap::new(),
+            training_result,
+            evaluation_results,
             metadata: HashMap::new(),
             created_at: chrono::Utc::now().to_rfc3339(),
             updated_at: chrono::Utc::now().to_rfc3339(),
@@ -588,25 +585,25 @@ impl ModelRegistry {
     pub fn new(path: PathBuf) -> Self {
         Self {
             models: HashMap::new(),
-            path,
+            _path: path,
         }
     }
-    
+
     pub fn register(&mut self, entry: ModelEntry) -> Result<(), String> {
         self.models.insert(entry.id.clone(), entry);
         self.save()?;
         Ok(())
     }
-    
+
     fn save(&self) -> Result<(), String> {
         // Guardar a archivo
         Ok(())
     }
-    
+
     pub fn get(&self, id: &str) -> Option<&ModelEntry> {
         self.models.get(id)
     }
-    
+
     pub fn list(&self) -> Vec<&ModelEntry> {
         self.models.values().collect()
     }
@@ -616,11 +613,16 @@ impl ExperimentTracker {
     pub fn new(mlflow_uri: Option<String>) -> Self {
         Self {
             experiments: HashMap::new(),
-            mlflow_uri,
+            _mlflow_uri: mlflow_uri,
         }
     }
-    
-    pub fn create_experiment(&mut self, name: String, description: String, tags: Vec<String>) -> Experiment {
+
+    pub fn create_experiment(
+        &mut self,
+        name: String,
+        description: String,
+        tags: Vec<String>,
+    ) -> Experiment {
         let exp = Experiment {
             id: Uuid::new_v4().to_string(),
             name,
@@ -638,14 +640,14 @@ impl ExperimentTracker {
         self.experiments.insert(id.clone(), exp.clone());
         exp
     }
-    
+
     pub fn log_metric(&mut self, experiment_id: &str, key: String, value: f32) {
         if let Some(exp) = self.experiments.get_mut(experiment_id) {
             exp.metrics.insert(key, value);
             exp.updated_at = chrono::Utc::now().to_rfc3339();
         }
     }
-    
+
     pub fn log_param(&mut self, experiment_id: &str, key: String, value: String) {
         if let Some(exp) = self.experiments.get_mut(experiment_id) {
             exp.params.insert(key, value);
@@ -657,7 +659,7 @@ impl ExperimentTracker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     #[test]
     fn test_specialization_pipeline_creation() {
         let config = SpecializationPipelineConfig::default();
