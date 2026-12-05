@@ -2264,7 +2264,9 @@ Do not reply with analysis or questions — act."
                                 eprintln!("  ⚠ Syntax validation failed:\n{joined}");
                                 post_tool_feedback.push(format!(
                                     "SYNTAX ERROR after your edit:\n{joined}\n\n\
-                                     Fix the syntax error before doing anything else."
+                                     Fix the syntax error before doing anything else.\n\
+                                     Tip: Use read_file with start_line/end_line to see the exact context,\n\
+                                     then use replace_lines with the exact 1-based line range."
                                 ));
                                 // Decrement edits_made since we're asking for a fix
                                 edits_made = edits_made.saturating_sub(1);
@@ -2344,7 +2346,9 @@ Do not reply with analysis or questions — act."
                         eprintln!("  ⚠ Syntax validation failed after shell edit:\n{joined}");
                         post_tool_feedback.push(format!(
                             "SYNTAX ERROR after your shell command:\n{joined}\n\n\
-                             Fix the syntax error before doing anything else."
+                             Fix the syntax error before doing anything else.\n\
+                             Tip: Use read_file with start_line/end_line to see the exact context,\n\
+                             then use replace_lines with the exact 1-based line range."
                         ));
                         edits_made += 1;
                     }
