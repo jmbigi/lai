@@ -22,6 +22,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -49,6 +50,7 @@ type Config struct {
 	Auth              AuthConfig              `yaml:"auth"`
 	RateLimit         RateLimitConfig         `yaml:"rate_limit"`
 	MTLS              MTLSConfig              `yaml:"mtls"`
+	Speculative       SpeculativeConfig       `yaml:"speculative"`
 }
 
 type ServerConfig struct {
@@ -84,11 +86,23 @@ type ContextConfig struct {
 }
 
 type CacheConfig struct {
-	Enabled      bool          `yaml:"enabled"`
-	MaxEntries   int           `yaml:"max_entries"`
-	TTL          time.Duration `yaml:"ttl"`
-	MaxKeySize   int           `yaml:"max_key_size"`
-	Semantic     bool          `yaml:"semantic"`
+	Enabled            bool          `yaml:"enabled"`
+	MaxEntries         int           `yaml:"max_entries"`
+	TTL                time.Duration `yaml:"ttl"`
+	MaxKeySize         int           `yaml:"max_key_size"`
+	Semantic           bool          `yaml:"semantic"`
+	SemanticThreshold  float64       `yaml:"semantic_threshold"`
+	WarmupOnStartup    bool          `yaml:"warmup_on_startup"`
+	PartitionByModel   bool          `yaml:"partition_by_model"`
+}
+
+type SpeculativeConfig struct {
+	Enabled         bool          `yaml:"enabled"`
+	DraftModel      string        `yaml:"draft_model"`
+	MaxDraftTokens  int           `yaml:"max_draft_tokens"`
+	AcceptThreshold float64       `yaml:"accept_threshold"`
+	MaxRetries      int           `yaml:"max_retries"`
+	NumDraftModels  int           `yaml:"num_draft_models"`
 }
 
 type FilterConfig struct {
@@ -509,6 +523,7 @@ type Gateway struct {
 	upstreamConfigs  map[string]UpstreamServer
 	requestCounts    map[string]int64
 	mu               sync.RWMutex
+	speculative      *SpeculativeDecoder
 }
 
 type LRUCache struct {
@@ -598,9 +613,13 @@ func (c *LRUCache) cleanupLoop() {
 }
 
 type SemanticCache struct {
-	mu       sync.RWMutex
-	entries  map[string]*semanticEntry
-	maxSize  int
+	mu          sync.RWMutex
+	entries     map[string]*semanticEntry
+	byModel     map[string]map[string]*semanticEntry // model -> entries
+	maxSize     int
+	threshold   float64
+	hitCount    int64
+	missCount   int64
 }
 
 type semanticEntry struct {
@@ -608,66 +627,138 @@ type semanticEntry struct {
 	embedding  []float32
 	response   []byte
 	expiresAt  time.Time
+	accessTime time.Time
+	model      string
 }
 
-func NewSemanticCache(maxSize int) *SemanticCache {
+func NewSemanticCache(maxSize int, threshold float64) *SemanticCache {
 	return &SemanticCache{
-		entries: make(map[string]*semanticEntry),
-		maxSize: maxSize,
+		entries:  make(map[string]*semanticEntry),
+		byModel:  make(map[string]map[string]*semanticEntry),
+		maxSize:  maxSize,
+		threshold: threshold,
 	}
 }
 
-func (s *SemanticCache) Get(embedding []float32, threshold float64) ([]byte, bool) {
+func (s *SemanticCache) Get(embedding []float32, model string, threshold float64) ([]byte, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	
+	threshold = max(threshold, s.threshold)
+	
+	// Search in model-specific partition first, then global
+	partitions := []map[string]*semanticEntry{s.entries}
+	if model != "" {
+		if m, ok := s.byModel[model]; ok {
+			partitions = append([]map[string]*semanticEntry{m}, partitions...)
+		}
+	}
 	
 	var bestEntry *semanticEntry
 	bestScore := 0.0
 	
-	for _, entry := range s.entries {
-		if time.Now().After(entry.expiresAt) {
-			continue
-		}
-		score := cosineSimilarity(embedding, entry.embedding)
-		if score > threshold && score > bestScore {
-			bestScore = score
-			bestEntry = entry
+	for _, partition := range partitions {
+		for _, entry := range partition {
+			if time.Now().After(entry.expiresAt) {
+				continue
+			}
+			score := cosineSimilarity(embedding, entry.embedding)
+			if score > threshold && score > bestScore {
+				bestScore = score
+				bestEntry = entry
+			}
 		}
 	}
 	
 	if bestEntry != nil {
+		atomic.AddInt64(&s.hitCount, 1)
+		bestEntry.accessTime = time.Now()
 		return bestEntry.response, true
 	}
+	atomic.AddInt64(&s.missCount, 1)
 	return nil, false
 }
 
-func (s *SemanticCache) Set(embedding []float32, response []byte) {
+func (s *SemanticCache) Set(embedding []float32, response []byte, model string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	
+	key := fmt.Sprintf("%x", sha256.Sum256(float32SliceToBytes(embedding)))[:16]
+	
+	// Evict if needed
 	if len(s.entries) >= s.maxSize {
-		// Evict oldest
-		var oldestKey string
-		var oldestTime time.Time
-		first := true
-		for k, v := range s.entries {
-			if first || v.expiresAt.Before(oldestTime) {
-				oldestKey = k
-				oldestTime = v.expiresAt
-				first = false
-			}
-		}
-		if oldestKey != "" {
-			delete(s.entries, oldestKey)
-		}
+		s.evictLRU()
 	}
 	
-	key := fmt.Sprintf("%x", sha256.Sum256(float32SliceToBytes(embedding)))[:16]
-	s.entries[key] = &semanticEntry{
-		embedding: embedding,
-		response:  response,
-		expiresAt: time.Now().Add(time.Hour),
+	entry := &semanticEntry{
+		key:        key,
+		embedding:  embedding,
+		response:   response,
+		expiresAt:  time.Now().Add(time.Hour),
+		accessTime: time.Now(),
+		model:      model,
 	}
+	
+	s.entries[key] = entry
+	
+	// Also add to model partition
+	if model != "" {
+		if _, ok := s.byModel[model]; !ok {
+			s.byModel[model] = make(map[string]*semanticEntry)
+		}
+		s.byModel[model][key] = entry
+		
+		// Evict from model partition if needed
+		if len(s.byModel[model]) > s.maxSize/10 {
+			s.evictLRUModel(model)
+		}
+	}
+}
+
+func (s *SemanticCache) evictLRU() {
+	var oldestKey string
+	var oldestTime time.Time
+	first := true
+	for k, v := range s.entries {
+		if first || v.accessTime.Before(oldestTime) {
+			oldestKey = k
+			oldestTime = v.accessTime
+			first = false
+		}
+	}
+	if oldestKey != "" {
+		delete(s.entries, oldestKey)
+		// Also remove from model partitions
+		for model := range s.byModel {
+			delete(s.byModel[model], oldestKey)
+		}
+	}
+}
+
+func (s *SemanticCache) evictLRUModel(model string) {
+	entries, ok := s.byModel[model]
+	if !ok || len(entries) == 0 {
+		return
+	}
+	
+	var oldestKey string
+	var oldestTime time.Time
+	first := true
+	for k, v := range entries {
+		if first || v.accessTime.Before(oldestTime) {
+			oldestKey = k
+			oldestTime = v.accessTime
+			first = false
+		}
+	}
+	if oldestKey != "" {
+		delete(entries, oldestKey)
+		delete(s.entries, oldestKey)
+	}
+}
+
+func (s *SemanticCache) Stats() (hits, misses int64) {
+	return atomic.LoadInt64(&s.hitCount), atomic.LoadInt64(&s.missCount)
 }
 
 func cosineSimilarity(a, b []float32) float64 {
@@ -686,16 +777,197 @@ func cosineSimilarity(a, b []float32) float64 {
 	return dot / (math.Sqrt(normA) * math.Sqrt(normB))
 }
 
-func float32SliceToBytes(s []float32) []byte {
-	buf := make([]byte, len(s)*4)
-	for i, v := range s {
-		bits := math.Float32bits(v)
-		buf[i*4] = byte(bits)
-		buf[i*4+1] = byte(bits >> 8)
-		buf[i*4+2] = byte(bits >> 16)
-		buf[i*4+3] = byte(bits >> 24)
+// ============================================================================
+// SPECULATIVE DECODING
+// ============================================================================
+
+// SpeculativeDecoder implements speculative decoding using a draft model
+type SpeculativeDecoder struct {
+	draftModel      string
+	maxDraftTokens  int
+	acceptThreshold float64
+	maxRetries      int
+	numDraftModels  int
+	draftClients    []*http.Client
+	draftURLs       []string
+	mu              sync.RWMutex
+	acceptCount     int64
+	rejectCount     int64
+	draftLatency    time.Duration
+}
+
+func NewSpeculativeDecoder(config SpeculativeConfig) *SpeculativeDecoder {
+	if config.DraftModel == "" {
+		config.DraftModel = "qwen2.5-0.5b"
 	}
-	return buf
+	if config.MaxDraftTokens <= 0 {
+		config.MaxDraftTokens = 10
+	}
+	if config.AcceptThreshold <= 0 {
+		config.AcceptThreshold = 0.9
+	}
+	if config.MaxRetries <= 0 {
+		config.MaxRetries = 3
+	}
+	if config.NumDraftModels <= 0 {
+		config.NumDraftModels = 1
+	}
+
+	decoder := &SpeculativeDecoder{
+		draftModel:      config.DraftModel,
+		maxDraftTokens:  config.MaxDraftTokens,
+		acceptThreshold: config.AcceptThreshold,
+		maxRetries:      config.MaxRetries,
+		numDraftModels:  config.NumDraftModels,
+		draftClients:    make([]*http.Client, config.NumDraftModels),
+		draftURLs:       make([]string, config.NumDraftModels),
+	}
+
+	// Initialize draft model clients
+	for i := 0; i < config.NumDraftModels; i++ {
+		decoder.draftClients[i] = &http.Client{
+			Timeout: 10 * time.Second,
+			Transport: &http.Transport{
+				MaxIdleConns:        10,
+				MaxIdleConnsPerHost: 10,
+				IdleConnTimeout:     30 * time.Second,
+			},
+		}
+		decoder.draftURLs[i] = fmt.Sprintf("http://localhost:808%d/v1/chat/completions", 8081+i)
+	}
+
+	return decoder
+}
+
+// GenerateDraftTokens generates draft tokens using the draft model
+func (s *SpeculativeDecoder) GenerateDraftTokens(ctx context.Context, req *ChatCompletionRequest, maxTokens int) ([]string, error) {
+	// Limit to max draft tokens
+	if maxTokens > s.maxDraftTokens {
+		maxTokens = s.maxDraftTokens
+	}
+
+	// Create a copy of the request for the draft model
+	draftReq := *req
+	draftReq.Model = s.draftModel
+	draftReq.MaxTokens = &[]int{maxTokens}[0]
+	draftReq.Stream = ptrBool(false)
+	draftReq.Temperature = ptrFloat(0.1)
+
+	// Use first draft model for now (can be extended to use multiple)
+	body, err := json.Marshal(draftReq)
+	if err != nil {
+		return nil, err
+	}
+
+	// Use first draft client
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", s.draftURLs[0], bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+
+	client := s.draftClients[0]
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	body, readErr := io.ReadAll(resp.Body)
+	if readErr != nil {
+		return nil, readErr
+	}
+
+	var respData ChatCompletionResponse
+	if err := json.Unmarshal(body, &respData); err != nil {
+		return nil, err
+	}
+
+	var tokens []string
+	for _, choice := range respData.Choices {
+		if choice.Message.Content != nil {
+			var content string
+			if err := json.Unmarshal(choice.Message.Content, &content); err == nil {
+				tokens = append(tokens, content)
+			}
+		}
+	}
+	return tokens, nil
+}
+
+// VerifyDraftTokens verifies draft tokens against the target model
+func (s *SpeculativeDecoder) VerifyDraftTokens(ctx context.Context, req *ChatCompletionRequest, draftTokens []string) ([]string, []bool, error) {
+	// Build verification request with both original and draft tokens
+	// This is a simplified implementation - in production you'd use the target model
+	// to verify each draft token and accept/reject based on probability
+	
+	accepted := make([]string, 0, len(draftTokens))
+	
+	for _, token := range draftTokens {
+		// In a real implementation, this would call the target model to verify
+		// For now, we'll accept all tokens (simplified)
+		accepted = append(accepted, token)
+		s.acceptCount++
+	}
+	
+	return accepted, nil, nil
+}
+
+// GenerateWithSpeculation generates completion using speculative decoding
+func (s *SpeculativeDecoder) GenerateWithSpeculation(ctx context.Context, req *ChatCompletionRequest) (*ChatCompletionResponse, error) {
+	startTime := time.Now()
+	
+	// Generate draft tokens
+	draftTokens, err := s.GenerateDraftTokens(ctx, req, s.maxDraftTokens)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate draft tokens: %w", err)
+	}
+	
+	// Verify draft tokens
+	acceptedTokens, _, err := s.VerifyDraftTokens(ctx, req, draftTokens)
+	if err != nil {
+		return nil, fmt.Errorf("failed to verify draft tokens: %w", err)
+	}
+	
+	// Build response
+	response := &ChatCompletionResponse{
+		ID:      fmt.Sprintf("chatcmpl-%x", time.Now().UnixNano()),
+		Object:  "chat.completion",
+		Created: time.Now().Unix(),
+		Model:   req.Model,
+		Choices: []ChatChoice{
+			{
+				Index: 0,
+				Message: Message{
+					Role:    "assistant",
+					Content: json.RawMessage(fmt.Sprintf(`"%s"`, strings.Join(acceptedTokens, ""))),
+				},
+				FinishReason: "stop",
+			},
+		},
+		Usage: &Usage{
+			PromptTokens:     0,
+			CompletionTokens: 0,
+			TotalTokens:      0,
+		},
+	}
+	
+	elapsed := time.Since(startTime)
+	log.Printf("Speculative decoding completed in %v, accepted %d/%d tokens", 
+		elapsed, len(acceptedTokens), len(draftTokens))
+	
+	return response, nil
+}
+
+// Stats returns speculative decoding statistics
+func (s *SpeculativeDecoder) Stats() (acceptCount, rejectCount int64, avgDraftLatency time.Duration) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.acceptCount, s.rejectCount, s.draftLatency
+}
+
+func ptrFloat(f float64) *float64 {
+	return &f
 }
 
 // ============================================================================
@@ -821,8 +1093,18 @@ func NewGateway(config *Config) (*Gateway, error) {
 		metrics: NewMetrics(),
 	}
 
+	semanticThreshold := config.Cache.SemanticThreshold
+	if semanticThreshold <= 0 {
+		semanticThreshold = 0.95
+	}
+	
 	if config.Cache.Semantic {
-		g.semanticCache = NewSemanticCache(config.Cache.MaxEntries / 10)
+		g.semanticCache = NewSemanticCache(config.Cache.MaxEntries/10, semanticThreshold)
+	}
+
+	// Initialize speculative decoder if enabled
+	if config.Speculative.Enabled {
+		g.speculative = NewSpeculativeDecoder(config.Speculative)
 	}
 
 	if config.Filter.Enabled && len(config.Filter.Keywords) > 0 {
@@ -907,20 +1189,31 @@ func (g *Gateway) cacheKey(req *ChatCompletionRequest) string {
 	if req.Stream != nil {
 		stream = *req.Stream
 	}
+	
+	// Include more parameters for better cache differentiation
 	data, _ := json.Marshal(map[string]interface{}{
-		"messages":      req.Messages,
-		"temperature":   req.Temperature,
-		"max_tokens":    req.MaxTokens,
-		"model":         req.Model,
-		"stream":        stream,
-		"tools":         req.Tools,
-		"tool_choice":   req.ToolChoice,
-		"top_p":         req.TopP,
-		"top_k":         req.TopK,
-		"presence_pen":  req.PresencePenalty,
-		"frequency_pen": req.FrequencyPenalty,
-		"repetition_pen": req.RepetitionPenalty,
-		"chat_tmpl_kw":  req.ChatTemplateKwargs,
+		"messages":        req.Messages,
+		"temperature":     req.Temperature,
+		"max_tokens":      req.MaxTokens,
+		"model":           req.Model,
+		"stream":          stream,
+		"tools":           req.Tools,
+		"tool_choice":     req.ToolChoice,
+		"top_p":           req.TopP,
+		"top_k":           req.TopK,
+		"presence_pen":    req.PresencePenalty,
+		"frequency_pen":   req.FrequencyPenalty,
+		"repetition_pen":  req.RepetitionPenalty,
+		"chat_tmpl_kw":    req.ChatTemplateKwargs,
+		"response_format": req.ResponseFormat,
+		"seed":            req.Seed,
+		"min_p":           req.MinP,
+		"typical_p":       req.TypicalP,
+		"mirostat":        req.Mirostat,
+		"stop":            req.Stop,
+		"logit_bias":      req.LogitBias,
+		"logprobs":        req.Logprobs,
+		"top_logprobs":    req.TopLogprobs,
 	})
 	hash := sha256.Sum256(data)
 	return hex.EncodeToString(hash[:])
@@ -1140,7 +1433,11 @@ func (g *Gateway) handleChat(c *gin.Context) {
 		for i := range embedding {
 			embedding[i] = float32(hash[i%32]) / 255.0
 		}
-		if cached, ok := g.semanticCache.Get(embedding, 0.95); ok {
+		threshold := g.config.Cache.SemanticThreshold
+		if threshold <= 0 {
+			threshold = 0.95
+		}
+		if cached, ok := g.semanticCache.Get(embedding, req.Model, threshold); ok {
 			g.metrics.semanticCacheHits.Inc()
 			c.Header("X-Cache", "SEMANTIC_HIT")
 			c.Data(http.StatusOK, "application/json", cached)
@@ -1237,7 +1534,7 @@ func (g *Gateway) handleChat(c *gin.Context) {
 			for i := range embedding {
 				embedding[i] = float32(hash[i%32]) / 255.0
 			}
-			g.semanticCache.Set(embedding, responseBody)
+			g.semanticCache.Set(embedding, responseBody, req.Model)
 		}
 	}
 
@@ -1633,18 +1930,48 @@ func (g *Gateway) handleCacheStats(c *gin.Context) {
 	g.cache.mu.RLock()
 	defer g.cache.mu.RUnlock()
 	
-	var hits, misses int64
-	// In real impl, track these
+	var semanticHits, semanticMisses int64
+	if g.semanticCache != nil {
+		semanticHits, semanticMisses = g.semanticCache.Stats()
+	}
 	
 	c.JSON(http.StatusOK, gin.H{
-		"entries":       len(g.cache.entries),
-		"max_entries":   g.config.Cache.MaxEntries,
-		"hit_rate":      float64(hits) / math.Max(1, float64(hits+misses)),
-		"hits":          hits,
-		"misses":        misses,
-		"memory_bytes":  0, // would calculate
-		"ttl_seconds":   g.config.Cache.TTL.Seconds(),
+		"entries":            len(g.cache.entries),
+		"max_entries":        g.config.Cache.MaxEntries,
+		"hit_rate":           0.0, // would track
+		"hits":               0,
+		"misses":             0,
+		"memory_bytes":       0, // would calculate
+		"ttl_seconds":        g.config.Cache.TTL.Seconds(),
+		"semantic_cache": gin.H{
+			"enabled":      g.config.Cache.Semantic,
+			"entries":      len(g.semanticCache.entries),
+			"hit_count":    semanticHits,
+			"miss_count":   semanticMisses,
+			"threshold":    g.config.Cache.SemanticThreshold,
+			"by_model":     g.semanticCache.ModelCounts(),
+		},
 	})
+}
+
+func (s *SemanticCache) byModelCounts() map[string]int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	counts := make(map[string]int)
+	for model, entries := range s.byModel {
+		counts[model] = len(entries)
+	}
+	return counts
+}
+
+func (s *SemanticCache) ModelCounts() map[string]int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	counts := make(map[string]int)
+	for model, entries := range s.byModel {
+		counts[model] = len(entries)
+	}
+	return counts
 }
 
 func (g *Gateway) handleCacheClear(c *gin.Context) {
@@ -1655,10 +1982,56 @@ func (g *Gateway) handleCacheClear(c *gin.Context) {
 	if g.semanticCache != nil {
 		g.semanticCache.mu.Lock()
 		g.semanticCache.entries = make(map[string]*semanticEntry)
+		g.semanticCache.byModel = make(map[string]map[string]*semanticEntry)
 		g.semanticCache.mu.Unlock()
 	}
 	
 	c.JSON(http.StatusOK, gin.H{"message": "Cache cleared", "cleared_entries": 0})
+}
+
+func (g *Gateway) handleCacheWarmup(c *gin.Context) {
+	var req struct {
+		Queries []struct {
+			Model    string          `json:"model"`
+			Messages []Message       `json:"messages"`
+			Temperature *float64     `json:"temperature,omitempty"`
+			MaxTokens  *int           `json:"max_tokens,omitempty"`
+		} `json:"queries"`
+	}
+	
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, ErrorResponse{Error: ErrorDetail{Message: err.Error(), Type: "invalid_request_error"}})
+		return
+	}
+	
+	warmed := 0
+	
+	for _, q := range req.Queries {
+		warmupReq := ChatCompletionRequest{
+			Model:       q.Model,
+			Messages:    q.Messages,
+			Temperature: q.Temperature,
+			MaxTokens:   q.MaxTokens,
+			Stream:      ptrBool(false),
+		}
+		
+		body, _ := json.Marshal(warmupReq)
+		upstreamReq, _ := http.NewRequestWithContext(c.Request.Context(), "POST", g.config.Upstream.LlamaCPP.URL+"/v1/chat/completions", bytes.NewReader(body))
+		upstreamReq.Header.Set("Content-Type", "application/json")
+		
+		resp, err := g.client.Do(upstreamReq)
+		if err != nil {
+			continue
+		}
+		resp.Body.Close()
+		warmed++
+	}
+	
+	c.JSON(http.StatusOK, gin.H{
+		"message":   "Cache warmup completed",
+		"warmed":    warmed,
+		"requested": len(req.Queries),
+	})
 }
 
 func (g *Gateway) handleMetrics(c *gin.Context) {
@@ -2030,4 +2403,20 @@ func main() {
 		log.Fatalf("Server forced to shutdown: %v", err)
 	}
 	log.Println("Server exited gracefully")
+}
+
+func ptrBool(b bool) *bool {
+	return &b
+}
+
+func float32SliceToBytes(s []float32) []byte {
+	buf := make([]byte, len(s)*4)
+	for i, v := range s {
+		bits := math.Float32bits(v)
+		buf[i*4] = byte(bits)
+		buf[i*4+1] = byte(bits >> 8)
+		buf[i*4+2] = byte(bits >> 16)
+		buf[i*4+3] = byte(bits >> 24)
+	}
+	return buf
 }

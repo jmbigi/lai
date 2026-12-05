@@ -72,10 +72,12 @@ atty = "0.2"
 futures-util = { version = "0.3", features = ["sink"] }
 
 # Landlock and seccomp support for sandbox
-landlock = { version = "0.4", optional = true }
-seccomp = { version = "0.1", optional = true }
+landlock = { version = "0.4" }
+seccomp = { version = "0.1" }
 # libseccomp for low-level seccomp operations
-libseccomp = { version = "0.3", optional = true }
+libseccomp = { version = "0.3" }
+# nix for Landlock syscall wrappers
+nix = { version = "0.28" }
 
 # Difference for diff generation
 difference = "2.0"
@@ -137,6 +139,8 @@ specialization = [
     "dep:arrow",
     "dep:parquet",
 ]
+# Sandbox features (Landlock + seccomp are always available)
+sandbox = []
 
 [profile.dev]
 opt-level = 1

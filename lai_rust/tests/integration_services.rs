@@ -74,7 +74,7 @@ async fn test_llama_cpp_inference() {
     });
 
     let response = client
-        .post(&format!("{}/chat/completions", LLAMA_CPP_URL))
+        .post(format!("{}/chat/completions", LLAMA_CPP_URL))
         .json(&request)
         .timeout(Duration::from_secs(30))
         .send()
@@ -131,7 +131,7 @@ async fn test_llama_cpp_tool_calling() {
     });
 
     let response = client
-        .post(&format!("{}/chat/completions", LLAMA_CPP_URL))
+        .post(format!("{}/chat/completions", LLAMA_CPP_URL))
         .json(&request)
         .timeout(Duration::from_secs(30))
         .send()
@@ -192,7 +192,7 @@ async fn test_gateway_routing() {
     });
 
     let response = client
-        .post(&format!("{}/chat/completions", GATEWAY_URL))
+        .post(format!("{}/chat/completions", GATEWAY_URL))
         .json(&request)
         .timeout(Duration::from_secs(30))
         .send()
@@ -249,7 +249,7 @@ async fn test_gateway_tool_calling() {
     });
 
     let response = client
-        .post(&format!("{}/chat/completions", GATEWAY_URL))
+        .post(format!("{}/chat/completions", GATEWAY_URL))
         .json(&request)
         .timeout(Duration::from_secs(30))
         .send()
@@ -277,7 +277,7 @@ async fn test_gateway_models_endpoint() {
 
     let client = reqwest::Client::new();
     let resp = client
-        .get(&format!("{}/models", GATEWAY_URL))
+        .get(format!("{}/models", GATEWAY_URL))
         .timeout(Duration::from_secs(10))
         .send()
         .await
@@ -286,7 +286,8 @@ async fn test_gateway_models_endpoint() {
     assert!(resp.status().is_success(), "Gateway /models failed");
 
     let body: serde_json::Value = resp.json().await.expect("Failed to parse models response");
-    let models = body["data"].as_array().unwrap_or(&vec![]);
+    let empty_vec = vec![];
+    let models = body["data"].as_array().unwrap_or(&empty_vec);
 
     assert!(!models.is_empty(), "No models listed in gateway");
     println!("✅ Gateway models endpoint: {} models found", models.len());
@@ -320,7 +321,7 @@ async fn test_kv_cache_reuse() {
     });
 
     let response1 = client
-        .post(&format!("{}/chat/completions", LLAMA_CPP_URL))
+        .post(format!("{}/chat/completions", LLAMA_CPP_URL))
         .json(&request)
         .timeout(Duration::from_secs(30))
         .send()
@@ -346,7 +347,7 @@ async fn test_kv_cache_reuse() {
     });
 
     let response2 = client
-        .post(&format!("{}/chat/completions", LLAMA_CPP_URL))
+        .post(format!("{}/chat/completions", LLAMA_CPP_URL))
         .json(&request2)
         .timeout(Duration::from_secs(30))
         .send()
