@@ -34,12 +34,12 @@ use crate::tools::{AgentEvent, ModelCost};
 
 // ==================== CORE DATA STRUCTURES ====================
 
-/// Agent mode for Plan/Act/Debug workflow (opencode parity: build/plan/debug)
+/// Agent mode for Build/Plan/Debug workflow (opencode parity: build/plan/debug)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AgentMode {
     #[default]
-    Plan, // Read-only exploration (opencode 'plan' agent)
-    Act,   // Full-auto coding agent (opencode 'build' agent)
+    Plan,  // Read-only exploration (opencode 'plan' agent)
+    Build, // Full-auto coding agent (opencode 'build' agent)
     Debug, // Inspection only - logs, metrics, no tools (opencode 'debug' concept)
 }
 
@@ -47,8 +47,8 @@ impl AgentMode {
     /// Cycle to next mode (Plan -> Act -> Debug -> Plan)
     pub fn next(&self) -> Self {
         match self {
-            AgentMode::Plan => AgentMode::Act,
-            AgentMode::Act => AgentMode::Debug,
+            AgentMode::Plan => AgentMode::Build,
+            AgentMode::Build => AgentMode::Debug,
             AgentMode::Debug => AgentMode::Plan,
         }
     }
@@ -57,7 +57,7 @@ impl AgentMode {
     pub fn display_name(&self) -> &'static str {
         match self {
             AgentMode::Plan => "PLAN",
-            AgentMode::Act => "ACT",
+            AgentMode::Build => "BUILD",
             AgentMode::Debug => "DEBUG",
         }
     }
@@ -66,14 +66,14 @@ impl AgentMode {
     pub fn color(&self) -> Color {
         match self {
             AgentMode::Plan => Color::Yellow,
-            AgentMode::Act => Color::Green,
+            AgentMode::Build => Color::Green,
             AgentMode::Debug => Color::Cyan,
         }
     }
 
     /// Whether this mode allows tool execution
     pub fn allows_tools(&self) -> bool {
-        matches!(self, AgentMode::Act)
+        matches!(self, AgentMode::Build)
     }
 
     /// Whether this mode is read-only
@@ -299,6 +299,15 @@ pub struct TuiApp {
     pub sessions: Vec<SessionMeta>,
     pub layout_ratios: [u16; 3], // [tree, main, right]
     pub last_tick: Instant,
+
+    // Layout resizing state
+    pub drag_state: Option<DragState>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DragState {
+    ResizingLeftDivider,  // Between tree and main
+    ResizingRightDivider, // Between main and right
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -434,6 +443,7 @@ pub enum CommandAction {
     RunSpecialistPipeline,
     RunSweBench,
     MeasureModel,
+    ShowGitBlame,
     Quit,
 }
 
@@ -487,6 +497,11 @@ impl CommandPaletteState {
                 name: "Show Git Diff".to_string(),
                 description: "Show git diff for selected file".to_string(),
                 action: CommandAction::ShowGitDiff,
+            },
+            CommandPaletteItem {
+                name: "Show Git Blame".to_string(),
+                description: "Show git blame for selected file".to_string(),
+                action: CommandAction::ShowGitBlame,
             },
             CommandPaletteItem {
                 name: "Run Benchmark".to_string(),
@@ -669,6 +684,7 @@ impl TuiApp {
             sessions: Vec::new(),
             layout_ratios: [20, 55, 25],
             last_tick: Instant::now(),
+            drag_state: None,
         }
     }
 
@@ -811,6 +827,9 @@ impl TuiApp {
         let mut last_tick = Instant::now();
         let mut last_git_check = Instant::now();
 
+        // Enable mouse events for drag-to-resize
+        execute!(std::io::stdout(), crossterm::event::EnableMouseCapture)?;
+
         loop {
             // Process streaming events from agent - collect events first, then handle
             let mut events = Vec::new();
@@ -832,10 +851,16 @@ impl TuiApp {
             // Handle events with timeout for periodic updates
             let timeout = Duration::from_millis(50).saturating_sub(last_tick.elapsed());
             if event::poll(timeout)? {
-                if let Event::Key(key) = event::read()? {
-                    if self.handle_key(key)? {
-                        break; // Exit requested
+                match event::read()? {
+                    Event::Key(key) => {
+                        if self.handle_key(key)? {
+                            break; // Exit requested
+                        }
                     }
+                    Event::Mouse(mouse) => {
+                        self.handle_mouse(mouse)?;
+                    }
+                    _ => {}
                 }
             }
 
@@ -852,6 +877,9 @@ impl TuiApp {
                 self.load_git_status().ok();
             }
         }
+
+        // Disable mouse capture on exit
+        let _ = execute!(std::io::stdout(), crossterm::event::DisableMouseCapture);
         Ok(())
     }
 
@@ -1153,6 +1181,28 @@ impl TuiApp {
                 self.command_palette.filter();
                 return Ok(false);
             }
+            // Git blame (Ctrl+B) - global shortcut
+            (KeyModifiers::CONTROL, KeyCode::Char('b')) => {
+                self.show_git_blame()?;
+                return Ok(false);
+            }
+            // Layout resize shortcuts (Ctrl+Shift+arrows)
+            (KeyModifiers::CONTROL | KeyModifiers::SHIFT, KeyCode::Left) => {
+                self.resize_left_divider(-2);
+                return Ok(false);
+            }
+            (KeyModifiers::CONTROL | KeyModifiers::SHIFT, KeyCode::Right) => {
+                self.resize_left_divider(2);
+                return Ok(false);
+            }
+            (KeyModifiers::CONTROL | KeyModifiers::SHIFT, KeyCode::Up) => {
+                self.resize_right_divider(-2);
+                return Ok(false);
+            }
+            (KeyModifiers::CONTROL | KeyModifiers::SHIFT, KeyCode::Down) => {
+                self.resize_right_divider(2);
+                return Ok(false);
+            }
             _ => {}
         }
 
@@ -1168,17 +1218,151 @@ impl TuiApp {
         }
     }
 
-    fn handle_file_tree_key(&mut self, key: KeyEvent) -> Result<bool> {
-        match key.code {
-            KeyCode::Up => self.file_tree_prev(),
-            KeyCode::Down => self.file_tree_next(),
-            KeyCode::Left => self.file_tree_collapse(),
-            KeyCode::Right => self.file_tree_expand(),
-            KeyCode::Enter => self.file_tree_open(),
-            KeyCode::Char('/') => {
-                self.file_tree.filter.clear();
-                // Would enter filter mode
+    // Layout resize via mouse drag
+    fn handle_mouse(&mut self, mouse: crossterm::event::MouseEvent) -> Result<()> {
+        use crossterm::event::{MouseEventKind, MouseButton};
+
+        let area = if let Some(term) = &self.terminal {
+            term.size()?
+        } else {
+            return Ok(());
+        };
+
+        let total_width = area.width;
+        let left_divider_x = (total_width as f32 * self.layout_ratios[0] as f32 / 100.0) as u16;
+        let right_divider_x = left_divider_x + (total_width as f32 * self.layout_ratios[1] as f32 / 100.0) as u16;
+
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                // Check if clicking on left divider (between tree and main)
+                if mouse.column.abs_diff(left_divider_x) <= 1 {
+                    self.drag_state = Some(DragState::ResizingLeftDivider);
+                }
+                // Check if clicking on right divider (between main and right)
+                else if mouse.column.abs_diff(right_divider_x) <= 1 {
+                    self.drag_state = Some(DragState::ResizingRightDivider);
+                }
             }
+            MouseEventKind::Drag(MouseButton::Left) => {
+                if let Some(drag) = self.drag_state {
+                    match drag {
+                        DragState::ResizingLeftDivider => {
+                            let new_ratio = ((mouse.column as f32 / total_width as f32) * 100.0) as u16;
+                            let clamped = new_ratio.clamp(5, 45);
+                            if clamped != self.layout_ratios[0] {
+                                let diff = clamped as i16 - self.layout_ratios[0] as i16;
+                                self.layout_ratios[0] = clamped;
+                                self.layout_ratios[1] = (self.layout_ratios[1] as i16 - diff).clamp(30, 80) as u16;
+                                // Normalize to 100
+                                let sum: u16 = self.layout_ratios.iter().sum();
+                                if sum != 100 {
+                                    self.layout_ratios[2] = 100 - self.layout_ratios[0] - self.layout_ratios[1];
+                                }
+                            }
+                        }
+                        DragState::ResizingRightDivider => {
+                            let new_main_width = (mouse.column as i16 - left_divider_x as i16).max(30) as u16;
+                            let new_main_ratio = (new_main_width as f32 / total_width as f32 * 100.0) as u16;
+                            let clamped = new_main_ratio.clamp(30, 80);
+                            if clamped != self.layout_ratios[1] {
+                                let diff = clamped as i16 - self.layout_ratios[1] as i16;
+                                self.layout_ratios[1] = clamped;
+                                self.layout_ratios[2] = (self.layout_ratios[2] as i16 - diff).clamp(10, 50) as u16;
+                                // Normalize to 100
+                                let sum: u16 = self.layout_ratios.iter().sum();
+                                if sum != 100 {
+                                    self.layout_ratios[0] = 100 - self.layout_ratios[1] - self.layout_ratios[2];
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            MouseEventKind::Up(MouseButton::Left) => {
+                self.drag_state = None;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    // Keyboard resize helpers
+    fn resize_left_divider(&mut self, delta: i16) {
+        let new_left = (self.layout_ratios[0] as i16 + delta).clamp(5, 45) as u16;
+        let diff = new_left as i16 - self.layout_ratios[0] as i16;
+        self.layout_ratios[0] = new_left;
+        self.layout_ratios[1] = (self.layout_ratios[1] as i16 - diff).clamp(30, 80) as u16;
+        // Normalize
+        let sum: u16 = self.layout_ratios.iter().sum();
+        if sum != 100 {
+            self.layout_ratios[2] = 100 - self.layout_ratios[0] - self.layout_ratios[1];
+        }
+    }
+
+    fn resize_right_divider(&mut self, delta: i16) {
+        let new_main = (self.layout_ratios[1] as i16 + delta).clamp(30, 80) as u16;
+        let diff = new_main as i16 - self.layout_ratios[1] as i16;
+        self.layout_ratios[1] = new_main;
+        self.layout_ratios[2] = (self.layout_ratios[2] as i16 - diff).clamp(10, 50) as u16;
+        // Normalize
+        let sum: u16 = self.layout_ratios.iter().sum();
+        if sum != 100 {
+            self.layout_ratios[0] = 100 - self.layout_ratios[1] - self.layout_ratios[2];
+        }
+    }
+
+    fn render_divider_indicators(&self, f: &mut ratatui::Frame, area: Rect, drag: DragState) {
+        let total_width = area.width;
+        let left_divider_x = (total_width as f32 * self.layout_ratios[0] as f32 / 100.0) as u16;
+        let right_divider_x = left_divider_x + (total_width as f32 * self.layout_ratios[1] as f32 / 100.0) as u16;
+
+        let indicator_style = Style::default()
+            .fg(Color::Yellow)
+            .add_modifier(Modifier::BOLD);
+
+        match drag {
+            DragState::ResizingLeftDivider => {
+                // Highlight left divider
+                for y in area.y..area.y + area.height - 1 {
+                    f.buffer_mut().set_string(
+                        left_divider_x,
+                        y,
+                        "▌",
+                        indicator_style,
+                    );
+                }
+            }
+            DragState::ResizingRightDivider => {
+                // Highlight right divider
+                for y in area.y..area.y + area.height - 1 {
+                    f.buffer_mut().set_string(
+                        right_divider_x,
+                        y,
+                        "▌",
+                        indicator_style,
+                    );
+                }
+            }
+        }
+    }
+
+    fn handle_file_tree_key(&mut self, key: KeyEvent) -> Result<bool> {
+        match (key.modifiers, key.code) {
+            // Vim-style navigation
+            (_, KeyCode::Char('j')) => self.file_tree_next(),
+            (_, KeyCode::Char('k')) => self.file_tree_prev(),
+            (_, KeyCode::Char('g')) => self.file_tree_first(),
+            (_, KeyCode::Char('G')) => self.file_tree_last(),
+            (KeyModifiers::CONTROL, KeyCode::Char('u')) => self.file_tree_page_up(),
+            (KeyModifiers::CONTROL, KeyCode::Char('d')) => self.file_tree_page_down(),
+            // Standard keys
+            (_, KeyCode::Up) => self.file_tree_prev(),
+            (_, KeyCode::Down) => self.file_tree_next(),
+            (_, KeyCode::Left) => self.file_tree_collapse(),
+            (_, KeyCode::Right) => self.file_tree_expand(),
+            (_, KeyCode::Enter) => self.file_tree_open(),
+            (_, KeyCode::PageUp) => self.file_tree_page_up(),
+            (_, KeyCode::PageDown) => self.file_tree_page_down(),
             _ => {}
         }
         Ok(false)
@@ -1260,6 +1444,9 @@ impl TuiApp {
             }
             CommandAction::ShowGitDiff => {
                 self.active_panel = ActivePanel::Git;
+            }
+            CommandAction::ShowGitBlame => {
+                self.show_git_blame()?;
             }
             CommandAction::RunBenchmark => {
                 self.chat_panel.messages.push(ChatMessage {
@@ -1391,14 +1578,27 @@ impl TuiApp {
                 _ => {}
             }
         } else {
-            match key.code {
-                KeyCode::Char('i') => {
+            match (key.modifiers, key.code) {
+                // Vim-style navigation
+                (_, KeyCode::Char('j')) => self.chat_scroll_down(),
+                (_, KeyCode::Char('k')) => self.chat_scroll_up(),
+                (_, KeyCode::Char('g')) => self.chat_scroll_top(),
+                (_, KeyCode::Char('G')) => self.chat_scroll_bottom(),
+                (KeyModifiers::CONTROL, KeyCode::Char('u')) => self.chat_page_up(),
+                (KeyModifiers::CONTROL, KeyCode::Char('d')) => self.chat_page_down(),
+                // Search
+                (_, KeyCode::Char('/')) => self.chat_start_search(),
+                (_, KeyCode::Char('n')) => self.chat_search_next(),
+                (_, KeyCode::Char('N')) => self.chat_search_prev(),
+                // Enter insert mode
+                (_, KeyCode::Char('i')) => {
                     self.chat_panel.input_mode = true;
                 }
-                KeyCode::Up => self.chat_scroll_up(),
-                KeyCode::Down => self.chat_scroll_down(),
-                KeyCode::PageUp => self.chat_page_up(),
-                KeyCode::PageDown => self.chat_page_down(),
+                // Standard keys
+                (_, KeyCode::Up) => self.chat_scroll_up(),
+                (_, KeyCode::Down) => self.chat_scroll_down(),
+                (_, KeyCode::PageUp) => self.chat_page_up(),
+                (_, KeyCode::PageDown) => self.chat_page_down(),
                 _ => {}
             }
         }
@@ -1406,24 +1606,40 @@ impl TuiApp {
     }
 
     fn handle_diff_key(&mut self, key: KeyEvent) -> Result<bool> {
-        match key.code {
-            KeyCode::Up => self.diff_prev(),
-            KeyCode::Down => self.diff_next(),
-            KeyCode::Left => self.diff_prev_file(),
-            KeyCode::Right => self.diff_next_file(),
-            KeyCode::PageUp => self.diff_page_up(),
-            KeyCode::PageDown => self.diff_page_down(),
+        match (key.modifiers, key.code) {
+            // Vim-style navigation
+            (_, KeyCode::Char('j')) => self.diff_next(),
+            (_, KeyCode::Char('k')) => self.diff_prev(),
+            (_, KeyCode::Char('g')) => self.diff_scroll_top(),
+            (_, KeyCode::Char('G')) => self.diff_scroll_bottom(),
+            (KeyModifiers::CONTROL, KeyCode::Char('u')) => self.diff_page_up(),
+            (KeyModifiers::CONTROL, KeyCode::Char('d')) => self.diff_page_down(),
+            // Standard keys
+            (_, KeyCode::Up) => self.diff_prev(),
+            (_, KeyCode::Down) => self.diff_next(),
+            (_, KeyCode::Left) => self.diff_prev_file(),
+            (_, KeyCode::Right) => self.diff_next_file(),
+            (_, KeyCode::PageUp) => self.diff_page_up(),
+            (_, KeyCode::PageDown) => self.diff_page_down(),
             _ => {}
         }
         Ok(false)
     }
 
     fn handle_tool_log_key(&mut self, key: KeyEvent) -> Result<bool> {
-        match key.code {
-            KeyCode::Up => self.tool_log_prev(),
-            KeyCode::Down => self.tool_log_next(),
-            KeyCode::PageUp => self.tool_log_page_up(),
-            KeyCode::PageDown => self.tool_log_page_down(),
+        match (key.modifiers, key.code) {
+            // Vim-style navigation
+            (_, KeyCode::Char('j')) => self.tool_log_next(),
+            (_, KeyCode::Char('k')) => self.tool_log_prev(),
+            (_, KeyCode::Char('g')) => self.tool_log_scroll_top(),
+            (_, KeyCode::Char('G')) => self.tool_log_scroll_bottom(),
+            (KeyModifiers::CONTROL, KeyCode::Char('u')) => self.tool_log_page_up(),
+            (KeyModifiers::CONTROL, KeyCode::Char('d')) => self.tool_log_page_down(),
+            // Standard keys
+            (_, KeyCode::Up) => self.tool_log_prev(),
+            (_, KeyCode::Down) => self.tool_log_next(),
+            (_, KeyCode::PageUp) => self.tool_log_page_up(),
+            (_, KeyCode::PageDown) => self.tool_log_page_down(),
             _ => {}
         }
         Ok(false)
@@ -1478,6 +1694,33 @@ impl TuiApp {
         }
     }
 
+    fn file_tree_first(&mut self) {
+        if !self.file_tree.flat_nodes.is_empty() {
+            self.file_tree.list_state.select(Some(0));
+        }
+    }
+
+    fn file_tree_last(&mut self) {
+        if !self.file_tree.flat_nodes.is_empty() {
+            self.file_tree.list_state.select(Some(self.file_tree.flat_nodes.len() - 1));
+        }
+    }
+
+    fn file_tree_page_up(&mut self) {
+        let i = self.file_tree.list_state.selected().unwrap_or(0);
+        if i >= 10 {
+            self.file_tree.list_state.select(Some(i - 10));
+        } else {
+            self.file_tree.list_state.select(Some(0));
+        }
+    }
+
+    fn file_tree_page_down(&mut self) {
+        let i = self.file_tree.list_state.selected().unwrap_or(0);
+        let new_i = (i + 10).min(self.file_tree.flat_nodes.len().saturating_sub(1));
+        self.file_tree.list_state.select(Some(new_i));
+    }
+
     fn chat_scroll_up(&mut self) {
         if self.chat_panel.scroll_offset > 0 {
             self.chat_panel.scroll_offset -= 1;
@@ -1494,6 +1737,34 @@ impl TuiApp {
 
     fn chat_page_down(&mut self) {
         self.chat_panel.scroll_offset += 10;
+    }
+
+    fn chat_scroll_top(&mut self) {
+        self.chat_panel.scroll_offset = 0;
+    }
+
+    fn chat_scroll_bottom(&mut self) {
+        self.chat_panel.scroll_offset = self.chat_panel.messages.len().saturating_sub(1);
+    }
+
+    fn chat_start_search(&mut self) {
+        // Enter search mode - for now just toggle a flag
+        // In a full implementation, this would show a search input at the bottom
+        self.chat_panel.input_mode = true;
+        self.chat_panel.input_buffer.clear();
+        self.chat_panel.input_buffer.push('/');
+    }
+
+    fn chat_search_next(&mut self) {
+        // Search forward for the last search term
+        // Simplified: just scroll down for now
+        self.chat_scroll_down();
+    }
+
+    fn chat_search_prev(&mut self) {
+        // Search backward for the last search term
+        // Simplified: just scroll up for now
+        self.chat_scroll_up();
     }
 
     fn diff_prev(&mut self) {
@@ -1528,6 +1799,15 @@ impl TuiApp {
         self.diff_viewer.scroll_offset += 20;
     }
 
+    fn diff_scroll_top(&mut self) {
+        self.diff_viewer.scroll_offset = 0;
+    }
+
+    fn diff_scroll_bottom(&mut self) {
+        // Approximate bottom - set to a large value that will be clamped
+        self.diff_viewer.scroll_offset = 10000;
+    }
+
     fn tool_log_prev(&mut self) {
         let i = self.tool_log.list_state.selected().unwrap_or(0);
         if i > 0 {
@@ -1550,26 +1830,33 @@ impl TuiApp {
         self.tool_log.scroll_offset += 10;
     }
 
+    fn tool_log_scroll_top(&mut self) {
+        self.tool_log.scroll_offset = 0;
+    }
+
+    fn tool_log_scroll_bottom(&mut self) {
+        self.tool_log.scroll_offset = 10000;
+    }
+
     // Git panel handlers
     fn handle_git_key(&mut self, key: KeyEvent) -> Result<bool> {
-        match key.code {
-            KeyCode::Up => {
-                self.git_prev()?;
-                Ok(false)
-            }
-            KeyCode::Down => {
-                self.git_next()?;
-                Ok(false)
-            }
-            KeyCode::Left => {
-                self.git_diff_prev()?;
-                Ok(false)
-            }
-            KeyCode::Right => {
-                self.git_diff_next()?;
-                Ok(false)
-            }
-            KeyCode::Char('s') => {
+        match (key.modifiers, key.code) {
+            // Vim-style navigation
+            (_, KeyCode::Char('j')) => { self.git_next()?; Ok(false) }
+            (_, KeyCode::Char('k')) => { self.git_prev()?; Ok(false) }
+            (_, KeyCode::Char('g')) => { self.git_first()?; Ok(false) }
+            (_, KeyCode::Char('G')) => { self.git_last()?; Ok(false) }
+            (KeyModifiers::CONTROL, KeyCode::Char('u')) => { self.git_page_up()?; Ok(false) }
+            (KeyModifiers::CONTROL, KeyCode::Char('d')) => { self.git_page_down()?; Ok(false) }
+            // Standard keys
+            (_, KeyCode::Up) => { self.git_prev()?; Ok(false) }
+            (_, KeyCode::Down) => { self.git_next()?; Ok(false) }
+            (_, KeyCode::Left) => { self.git_diff_prev()?; Ok(false) }
+            (_, KeyCode::Right) => { self.git_diff_next()?; Ok(false) }
+            (_, KeyCode::PageUp) => { self.git_page_up()?; Ok(false) }
+            (_, KeyCode::PageDown) => { self.git_page_down()?; Ok(false) }
+            // Actions
+            (_, KeyCode::Char('s')) => {
                 self.git_panel.diff_view = match self.git_panel.diff_view {
                     GitDiffView::Unstaged => GitDiffView::Staged,
                     GitDiffView::Staged => GitDiffView::Both,
@@ -1578,38 +1865,15 @@ impl TuiApp {
                 self.git_panel.diff_scroll = 0;
                 Ok(false)
             }
-            KeyCode::Char('d') => {
+            (_, KeyCode::Char('d')) => {
                 self.git_panel.show_staged = !self.git_panel.show_staged;
                 Ok(false)
             }
-            KeyCode::Enter => {
-                self.git_stage_file()?;
-                Ok(false)
-            }
-            KeyCode::Char('u') => {
-                self.git_undo_file()?;
-                Ok(false)
-            }
-            KeyCode::Char('U') => {
-                self.git_rollback_file()?;
-                Ok(false)
-            }
-            KeyCode::Char('x') => {
-                self.git_unstage_file()?;
-                Ok(false)
-            }
-            KeyCode::Char('c') => {
-                self.git_commit()?;
-                Ok(false)
-            }
-            KeyCode::PageUp => {
-                self.git_page_up()?;
-                Ok(false)
-            }
-            KeyCode::PageDown => {
-                self.git_page_down()?;
-                Ok(false)
-            }
+            (_, KeyCode::Enter) => { self.git_stage_file()?; Ok(false) }
+            (_, KeyCode::Char('u')) => { self.git_undo_file()?; Ok(false) }
+            (_, KeyCode::Char('U')) => { self.git_rollback_file()?; Ok(false) }
+            (_, KeyCode::Char('x')) => { self.git_unstage_file()?; Ok(false) }
+            (_, KeyCode::Char('b')) => { self.show_git_blame()?; Ok(false) }
             _ => Ok(false),
         }
     }
@@ -1651,6 +1915,47 @@ impl TuiApp {
 
     fn git_page_down(&mut self) -> Result<bool> {
         self.git_panel.diff_scroll += 20;
+        Ok(false)
+    }
+
+    fn git_first(&mut self) -> Result<bool> {
+        if !self.git_panel.statuses.is_empty() {
+            self.git_panel.list_state.select(Some(0));
+            self.git_panel.diff_scroll = 0;
+        }
+        Ok(false)
+    }
+
+    fn git_last(&mut self) -> Result<bool> {
+        if !self.git_panel.statuses.is_empty() {
+            self.git_panel.list_state.select(Some(self.git_panel.statuses.len() - 1));
+            self.git_panel.diff_scroll = 0;
+        }
+        Ok(false)
+    }
+
+    fn show_git_blame(&mut self) -> Result<bool> {
+        if let Some(status) = self.git_panel.statuses.get(self.git_panel.selected_file) {
+            // Get the file path
+            let file_path = &status.path;
+            // Run git blame and display in diff viewer or a new panel
+            use std::process::Command;
+            let output = Command::new("git")
+                .args(["blame", "-L", "1,50", &file_path.to_string_lossy()])
+                .current_dir(&self.project_root)
+                .output()?;
+            if output.status.success() {
+                let blame_text = String::from_utf8_lossy(&output.stdout);
+                // For now, add to chat panel as a system message
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: format!("Git blame for {}:\n{}", file_path.display(), blame_text),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+        }
         Ok(false)
     }
 
@@ -1718,7 +2023,7 @@ impl TuiApp {
             KeyCode::Down => self.plan_next(),
             KeyCode::Enter => self.plan_toggle_step(),
             KeyCode::Char('a') => {
-                self.agent_mode = AgentMode::Act;
+                self.agent_mode = AgentMode::Build;
             }
             KeyCode::Char('p') => {
                 self.agent_mode = AgentMode::Plan;
@@ -1790,37 +2095,28 @@ impl TuiApp {
 
     // Sessions panel handlers
     fn handle_sessions_key(&mut self, key: KeyEvent) -> Result<bool> {
-        match key.code {
-            KeyCode::Up => {
-                self.sessions_prev()?;
-            }
-            KeyCode::Down => {
-                self.sessions_next()?;
-            }
-            KeyCode::Enter => {
-                self.sessions_load()?;
-            }
-            KeyCode::Char('d') => {
-                self.sessions_delete()?;
-            }
-            KeyCode::Char('n') => {
-                self.sessions_new()?;
-            }
-            KeyCode::PageUp => {
-                self.sessions_page_up()?;
-            }
-            KeyCode::PageDown => {
-                self.sessions_page_down()?;
-            }
-            KeyCode::Home => {
-                self.sessions_go_top()?;
-            }
-            KeyCode::End => {
-                self.sessions_go_bottom()?;
-            }
-            _ => {}
+        match (key.modifiers, key.code) {
+            // Vim-style navigation
+            (_, KeyCode::Char('j')) => { self.sessions_next()?; Ok(false) }
+            (_, KeyCode::Char('k')) => { self.sessions_prev()?; Ok(false) }
+            (_, KeyCode::Char('g')) => { self.sessions_go_top()?; Ok(false) }
+            (_, KeyCode::Char('G')) => { self.sessions_go_bottom()?; Ok(false) }
+            (KeyModifiers::CONTROL, KeyCode::Char('u')) => { self.sessions_page_up()?; Ok(false) }
+            (KeyModifiers::CONTROL, KeyCode::Char('d')) => { self.sessions_page_down()?; Ok(false) }
+            // Standard keys
+            (_, KeyCode::Up) => { self.sessions_prev()?; Ok(false) }
+            (_, KeyCode::Down) => { self.sessions_next()?; Ok(false) }
+            (_, KeyCode::Enter) => { self.sessions_load()?; Ok(false) }
+            (_, KeyCode::PageUp) => { self.sessions_page_up()?; Ok(false) }
+            (_, KeyCode::PageDown) => { self.sessions_page_down()?; Ok(false) }
+            (_, KeyCode::Home) => { self.sessions_go_top()?; Ok(false) }
+            (_, KeyCode::End) => { self.sessions_go_bottom()?; Ok(false) }
+            // Actions
+            (_, KeyCode::Char('d')) => { self.sessions_delete()?; Ok(false) }
+            (_, KeyCode::Char('n')) => { self.sessions_new()?; Ok(false) }
+            (_, KeyCode::Char('f')) => { self.sessions_fork()?; Ok(false) }
+            _ => Ok(false),
         }
-        Ok(false)
     }
 
     fn sessions_prev(&mut self) -> Result<bool> {
@@ -1890,7 +2186,34 @@ impl TuiApp {
             total_cost_usd: 0.0,
             status: SessionStatus::Active,
         });
-        self.active_panel = ActivePanel::Chat;
+        Ok(())
+    }
+
+    fn sessions_fork(&mut self) -> Result<()> {
+        if let Some(session) = self.session_panel.sessions.get(self.session_panel.selected_session) {
+            // Fork the session: copy its state and create a new session
+            let forked_session = SessionMeta {
+                id: Uuid::new_v4().to_string(),
+                task: format!("{} (fork)", session.task),
+                model: session.model.clone(),
+                created_at: chrono::Local::now().to_rfc3339(),
+                updated_at: chrono::Local::now().to_rfc3339(),
+                iterations: session.iterations,
+                edits_made: session.edits_made,
+                total_cost_usd: session.total_cost_usd,
+                status: SessionStatus::Active,
+            };
+            let worktree_id = forked_session.id[..8].to_string();
+            self.session_meta = Some(forked_session);
+            // Also create a git worktree for the fork
+            use std::process::Command;
+            let worktree_name = format!("fork-{}", worktree_id);
+            let _ = Command::new("git")
+                .args(["worktree", "add", &worktree_name])
+                .current_dir(&self.project_root)
+                .status();
+            self.load_sessions().ok();
+        }
         Ok(())
     }
 
@@ -1947,13 +2270,13 @@ impl TuiApp {
             return;
         }
 
-        // Main layout: 3 columns (file tree | chat/diff | tool log)
+        // Use layout_ratios for resizable panels
         let main_chunks = Layout::default()
             .direction(Direction::Horizontal)
             .constraints([
-                Constraint::Percentage(20), // File tree
-                Constraint::Percentage(55), // Chat or Diff
-                Constraint::Percentage(25), // Tool log
+                Constraint::Percentage(self.layout_ratios[0]), // File tree
+                Constraint::Percentage(self.layout_ratios[1]), // Chat or Diff
+                Constraint::Percentage(self.layout_ratios[2]), // Tool log
             ])
             .split(area);
 
@@ -1973,6 +2296,11 @@ impl TuiApp {
         // Tool log panel
         if self.active_panel != ActivePanel::Sessions {
             self.render_tool_log(f, main_chunks[2]);
+        }
+
+        // Draw divider lines for visual feedback during resize
+        if let Some(drag) = self.drag_state {
+            self.render_divider_indicators(f, area, drag);
         }
 
         // Status bar at bottom
@@ -2464,7 +2792,7 @@ impl TuiApp {
     fn render_plan(&mut self, f: &mut ratatui::Frame, area: Rect) {
         let mode_indicator = match self.agent_mode {
             AgentMode::Plan => "📋 PLAN",
-            AgentMode::Act => "⚡ ACT",
+            AgentMode::Build => "⚡ BUILD",
             AgentMode::Debug => "🔍 DEBUG",
         };
 
@@ -2660,12 +2988,12 @@ impl TuiApp {
 
         let mode_indicator = match self.agent_mode {
             AgentMode::Plan => " [PLAN]",
-            AgentMode::Act => " [ACT]",
+            AgentMode::Build => " [BUILD]",
             AgentMode::Debug => " [DEBUG]",
         };
 
         let shortcuts =
-            "Ctrl+1:Archivos  Ctrl+2:Chat  Ctrl+3:Diff  Ctrl+4:Tools  Ctrl+5:Git  Ctrl+6:Plan  Ctrl+7:Sesiones  Tab:Plan/Act/Debug  Ctrl+P:Palette  Ctrl+H:Ayuda  Ctrl+C:Salir  Git:u/U/R";
+            "Ctrl+1:Archivos  Ctrl+2:Chat  Ctrl+3:Diff  Ctrl+4:Tools  Ctrl+5:Git  Ctrl+6:Plan  Ctrl+7:Sesiones  Tab:Plan/Build/Debug  Ctrl+P:Palette  Ctrl+H:Ayuda  Ctrl+C:Salir  Git:u/U/R";
 
         let status = Paragraph::new(format!(
             " lai | Panel: {}{mode_indicator} | {}",
@@ -2698,7 +3026,7 @@ impl TuiApp {
             Line::from("  Ctrl+5    Panel de Git"),
             Line::from("  Ctrl+6    Panel de Plan"),
             Line::from("  Ctrl+7    Panel de Sesiones"),
-            Line::from("  Tab       Alternar Plan/Act/Debug"),
+            Line::from("  Tab       Alternar Plan/Build/Debug"),
             Line::from("  Ctrl+P    Command Palette (fuzzy search)"),
             Line::from("  Ctrl+H    Mostrar/Ocultar esta ayuda"),
             Line::from("  Ctrl+C    Salir"),

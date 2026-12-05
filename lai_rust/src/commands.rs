@@ -1701,6 +1701,56 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             });
         }
 
+        // Multi-step bug spec refinement: Iteration 1 = Planning phase
+        // If this is a bug task and we're at iteration 1, add planning directive
+        if iteration == 1 && task.to_lowercase().contains("bug") || task.to_lowercase().contains("fix") || task.to_lowercase().contains("error") {
+            println!("📝 Bug Spec Refinement: Planning phase (iteration 1)");
+            messages.push(crate::llm::Message {
+                role: "user".into(),
+                content: format!(
+                    "PHASE 2: PLANNING\n\n\
+                     Based on your analysis in Phase 1, now create a concrete plan:\n\n\
+                     1. Which SPECIFIC file(s) will you edit?\n\
+                     2. What is the EXACT change (old -> new)?\n\
+                     3. How will you VERIFY the fix works?\n\
+                     4. What could go wrong? (edge cases, regressions)\n\n\
+                     Respond with your plan in this format:\n\
+                     TARGET_FILE: <path>\n\
+                     CHANGE: <description of exact change>\n\
+                     VERIFICATION: <test command to run>\n\
+                     RISKS: <potential issues>\n\n\
+                     After this, proceed to Phase 3: Implementation.\n\n\
+                     TASK:\n{}",
+                    task
+                ),
+                tool_calls: None,
+                tool_call_id: None,
+                name: None,
+            });
+        }
+
+        // Multi-step bug spec refinement: Iteration 2 = Execution phase
+        if iteration == 2 && task.to_lowercase().contains("bug") || task.to_lowercase().contains("fix") || task.to_lowercase().contains("error") {
+            println!("🔧 Bug Spec Refinement: Execution phase (iteration 2)");
+            messages.push(crate::llm::Message {
+                role: "user".into(),
+                content: format!(
+                    "PHASE 3: EXECUTION\n\n\
+                     You've analyzed the bug (Phase 1) and planned the fix (Phase 2).\n\
+                     Now IMPLEMENT the fix:\n\n\
+                     1. Use the exact change from your plan\n\
+                     2. Run the verification test immediately\n\
+                     3. If test fails, iterate on the fix\n\n\
+                     Do not re-analyze or re-plan. Execute the plan.\n\n\
+                     TASK:\n{}",
+                    task
+                ),
+                tool_calls: None,
+                tool_call_id: None,
+                name: None,
+            });
+        }
+
         if !final_escalation_sent && edits_made == 0 && iteration > final_escalation_at {
             final_escalation_sent = true;
             let remaining = max_iterations.saturating_sub(iteration) + 1;

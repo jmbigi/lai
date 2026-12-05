@@ -2243,6 +2243,30 @@ impl ToolRegistry {
                 metadata: None,
             })
         });
+        self.register_tool("session_fork", |args, _ctx| async move {
+            let session_id = arg_str(&args, "session_id", "");
+            if session_id.is_empty() {
+                return Err(anyhow::anyhow!("session_fork requires a 'session_id' argument"));
+            }
+            let _new_task = arg_str(&args, "new_task", "");
+            let worktree_name_default = format!("fork-{}", &session_id[..8.min(session_id.len())]);
+            let worktree_name = arg_str(&args, "worktree_name", &worktree_name_default);
+            
+            // Create git worktree
+            use std::process::Command;
+            let output = Command::new("git")
+                .args(["worktree", "add", &worktree_name])
+                .output()?;
+            if !output.status.success() {
+                return Err(anyhow::anyhow!("Failed to create worktree: {}", String::from_utf8_lossy(&output.stderr)));
+            }
+            
+            // Return success with worktree path
+            Ok(ToolResponseType::Text {
+                content: format!("Session forked successfully. Worktree created at: {}. Session ID: {}", worktree_name, session_id),
+                metadata: None,
+            })
+        });
         self.register_tool("web_search", |args, _ctx| async move {
             let query = arg_str(&args, "query", "");
             if query.is_empty() {
@@ -2516,6 +2540,11 @@ impl ToolRegistry {
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"file":{"type":"string"},"start_line":{"type":"integer","default":1},"end_line":{"type":"integer","default":0}},"required":["path","file"]}),
             },
             ToolSchema {
+                name: "session_fork".into(),
+                description: "Fork a session by creating a git worktree. Creates a new working tree linked to the repo with the session's state. Args: session_id (string, required), new_task (string, optional), worktree_name (string, optional).".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"session_id":{"type":"string"},"new_task":{"type":"string"},"worktree_name":{"type":"string"}},"required":["session_id"]}),
+            },
+            ToolSchema {
                 name: "web_search".into(),
                 description: "Search the web using a search engine and return formatted results".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"query":{"type":"string","description":"Search query"},"num_results":{"type":"integer","description":"Number of results to return (default 10, max 50)"}},"required":["query"]}),
@@ -2528,7 +2557,7 @@ impl ToolRegistry {
             ToolSchema {
                 name: "load_tools".into(),
                 description: "Load additional tool schemas on demand. Use when you need capabilities not in the initial toolset (grep, find_files, repo_map, run_python, apply_patch, git_*). Args: tools (array of tool names to load). Returns the loaded tool schemas.".into(),
-                parameters: serde_json::json!({"type":"object","properties":{"tools":{"type":"array","items":{"type":"string"},"description":"Names of tools to load: grep, find_files, repo_map, run_python, apply_patch, git_add, git_commit, git_status, git_diff, git_rollback, git_undo, git_worktree_add, git_worktree_list, git_worktree_remove, git_blame"}},"required":["tools"]}),
+                parameters: serde_json::json!({"type":"object","properties":{"tools":{"type":"array","items":{"type":"string"},"description":"Names of tools to load: grep, find_files, repo_map, run_python, apply_patch, git_add, git_commit, git_status, git_diff, git_rollback, git_undo, git_worktree_add, git_worktree_list, git_worktree_remove, git_blame, session_fork"}},"required":["tools"]}),
             },
         ]
     }
