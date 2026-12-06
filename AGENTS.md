@@ -69,6 +69,8 @@ lai_rust/
     ├── repair_router.rs     # clasifica fallos de verificación y propone estrategia de reparación
     ├── sandbox.rs           # bubblewrap isolation: preflight + fail-closed wrapper
     ├── contracts.rs         # external verifier contracts + admission gate
+    ├── contract.rs          # contrato ejecutable de aceptación derivado de la especificación
+    ├── specialist_data.rs   # síntesis de datos de entrenamiento verificados (rejection sampling)
     ├── quality.rs           # quality checks
     ├── repomap.rs           # repository symbol map
     ├── services.rs          # local service management (llama.cpp, gateway, ollama)

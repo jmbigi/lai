@@ -247,13 +247,18 @@ pub fn run_contract(
         .file_stem()
         .and_then(|s| s.to_str())
         .context("el módulo no tiene nombre de archivo válido")?;
-    let dir = module_path.parent().unwrap_or(Path::new("."));
+    // `Path::parent()` de un nombre relativo ("x.py") es `Some("")`, y
+    // `current_dir("")` falla con ENOENT. Se normaliza a ".".
+    let dir = match module_path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+        _ => PathBuf::from("."),
+    };
     let harness_path = dir.join(format!(".lai_contract_{stem}.py"));
     std::fs::write(&harness_path, contract.harness(stem))
         .with_context(|| format!("escribiendo el arnés en {}", harness_path.display()))?;
 
     let mut cmd = std::process::Command::new(python);
-    cmd.arg(&harness_path).current_dir(dir);
+    cmd.arg(&harness_path).current_dir(&dir);
     let output = crate::tools::run_with_timeout(cmd, timeout)
         .map_err(|e| anyhow::anyhow!("no se pudo ejecutar el contrato: {e}"))?;
     let _ = std::fs::remove_file(&harness_path);
@@ -482,6 +487,31 @@ mod tests {
         .unwrap();
         assert!(!run.passed);
         assert!(run.output.contains("LOAD_ERROR"), "{}", run.output);
+    }
+
+    #[test]
+    fn relative_module_path_works() {
+        // Regresión: `Path::parent()` de "x.py" es Some("") y `current_dir("")`
+        // fallaba con ENOENT. Debe evaluarse desde el directorio actual.
+        let dir = tempfile::TempDir::new().unwrap();
+        std::fs::write(dir.path().join("rel.py"), "def f():\n    return 7\n").unwrap();
+        let cwd = std::env::current_dir().unwrap();
+        std::env::set_current_dir(dir.path()).unwrap();
+        let contract = Contract {
+            cases: vec![Case {
+                call: "f()".into(),
+                expected: "7".into(),
+            }],
+        };
+        let run = run_contract(
+            &contract,
+            Path::new("rel.py"),
+            "python3",
+            std::time::Duration::from_secs(30),
+        );
+        std::env::set_current_dir(cwd).unwrap();
+        let run = run.unwrap();
+        assert!(run.passed, "{}", run.output);
     }
 
     #[test]
