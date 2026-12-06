@@ -27,16 +27,23 @@ This file provides guidance for AI agents working on the lai codebase.
 
 ## Architecture (Rust)
 
-`lai_rust/src/` (module list taken from `lib.rs`, 2026-11-26):
+`lai_rust/src/` (module list taken from `lib.rs`, 2026-12-06):
+
+<!-- GENERATED:STATS:START -->
+| Métrica | Valor |
+|---|---|
+| Subcomandos Rust | 33 |
+| Herramientas del agente | 27 |
+<!-- GENERATED:STATS:END -->
 
 ```
 lai_rust/
 ├── Cargo.toml
 └── src/
-    ├── main.rs              # clap CLI: 21 subcommands (chat, code, auto, verify, repair, plan, bench, init, doctor, tui, mcp…)
+    ├── main.rs              # clap CLI: 33 subcommands (chat, code, auto, verify, repair, plan, bench, init, doctor, tui, mcp…)
     ├── commands.rs          # implementations of the CLI subcommands
     ├── llm.rs               # HTTP client for llama.cpp / Ollama; Rule 4 local-only guard
-    ├── tools.rs             # ToolRegistry (17 tools) + JSON schemas + perfiles (full/bash)
+    ├── tools.rs             # ToolRegistry (27 tools) + JSON schemas + perfiles (full/bash)
     ├── context_budget.rs    # presupuesto de contexto: elide salidas antiguas
     ├── context.rs           # project understanding (structure, docs, patterns, objectives)
     ├── planner.rs           # DAG planner + SPEC.md + PLAN_TREE.json

@@ -168,9 +168,16 @@ cargo test --test swe_bench
 
 ## Commands
 
-> **Vigencia (2026-11-27).** La tabla de abajo describe el CLI **Python
-> legado** (`lai.py`), en mantenimiento. La implementación principal es
-> **Rust** (`lai_rust/`), con 21 subcomandos:
+La implementación principal es **Rust** (`lai_rust/`). `lai --help` es la
+fuente de verdad de la interfaz; la tabla siguiente resume los subcomandos
+principales.
+
+<!-- GENERATED:STATS:START -->
+| Métrica | Valor |
+|---|---|
+| Subcomandos Rust | 33 |
+| Herramientas del agente | 27 |
+<!-- GENERATED:STATS:END -->
 
 | Comando Rust | Descripción |
 |---|---|
@@ -190,13 +197,13 @@ cargo test --test swe_bench
 | `bench` / `bench-swe` | Benchmarks de capacidad y estilo SWE-bench |
 | `swe-estimate` | Estimación de capacidad SWE (Wilson 95 %, tamaño de muestra) desde un `report.json` |
 | `specialist` | Especialistas LoRA/QLoRA: `train`, `quantize`, `validate`, `list` (feature `ml`) |
+| `init` / `doctor` | Asistente de instalación y diagnóstico |
+| `tui` | Interfaz de terminal |
+| `mcp` | Servidor MCP (stdio o `127.0.0.1`) |
 
 Registro histórico del SWE de modelos locales: [`DOCS/REGISTRO_SWE.md`](DOCS/REGISTRO_SWE.md)
 (generado desde `swebench/data/registry.jsonl`, Regla 13) e inventario en
 [`DOCS/MODELOS_LOCALES.md`](DOCS/MODELOS_LOCALES.md).
-| `init` / `doctor` | Asistente de instalación y diagnóstico |
-| `tui` | Interfaz de terminal |
-| `mcp` | Servidor MCP (stdio o `127.0.0.1`) |
 
 Ejemplo para equipos con poca memoria (una sola herramienta `bash`, prompt
 corto y contexto ajustado):
@@ -204,6 +211,10 @@ corto y contexto ajustado):
 ```bash
 LAI_CONTEXT_WINDOW=8192 lai auto "arregla el bug" --profile bash --max-iterations 12
 ```
+
+### CLI Python legado
+
+La tabla siguiente describe el CLI **Python** (`lai.py`), en mantenimiento:
 
 | Command | Description |
 |---------|-------------|
