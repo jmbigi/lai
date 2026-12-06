@@ -38,15 +38,22 @@ pub fn extract_symbols(content: &str, language: Option<&str>) -> Vec<SymbolInfo>
     match language {
         Some("rust") => extract_symbols_tree_sitter(content, tree_sitter_rust::LANGUAGE.into()),
         Some("python") => extract_symbols_tree_sitter(content, tree_sitter_python::LANGUAGE.into()),
-        Some("javascript") | Some("typescript") => extract_symbols_tree_sitter(content, tree_sitter_javascript::LANGUAGE.into()),
+        Some("javascript") | Some("typescript") => {
+            extract_symbols_tree_sitter(content, tree_sitter_javascript::LANGUAGE.into())
+        }
         Some("go") => extract_symbols_tree_sitter(content, tree_sitter_go::LANGUAGE.into()),
-        Some("cpp") | Some("c") => extract_symbols_tree_sitter(content, tree_sitter_cpp::LANGUAGE.into()),
+        Some("cpp") | Some("c") => {
+            extract_symbols_tree_sitter(content, tree_sitter_cpp::LANGUAGE.into())
+        }
         _ => extract_symbols_regex(content),
     }
 }
 
 /// Extrae símbolos usando tree-sitter para un lenguaje específico
-pub fn extract_symbols_tree_sitter(content: &str, language: tree_sitter::Language) -> Vec<SymbolInfo> {
+pub fn extract_symbols_tree_sitter(
+    content: &str,
+    language: tree_sitter::Language,
+) -> Vec<SymbolInfo> {
     let mut parser = tree_sitter::Parser::new();
     if parser.set_language(&language).is_err() {
         return extract_symbols_regex(content);
@@ -64,9 +71,13 @@ pub fn extract_symbols_tree_sitter(content: &str, language: tree_sitter::Languag
 }
 
 #[allow(unreachable_patterns)]
-fn extract_symbols_from_node(node: &tree_sitter::Node, source: &str, symbols: &mut Vec<SymbolInfo>) {
+fn extract_symbols_from_node(
+    node: &tree_sitter::Node,
+    source: &str,
+    symbols: &mut Vec<SymbolInfo>,
+) {
     let node_type = node.kind();
-    
+
     // Define which node types represent symbols we want to extract
     let (kind, name) = match node_type {
         // Rust

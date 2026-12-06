@@ -18,14 +18,14 @@ use std::collections::HashMap;
 
 /// Hybrid RAG context budget - combines recency with semantic relevance
 /// Hybrid RAG context budget - combines recency with semantic relevance
-/// 
+///
 /// This module provides a hybrid approach to context budget management that
 /// combines:
 /// 1. Recency-based retention (recent messages always kept)
 /// 2. Semantic relevance scoring using lightweight embeddings
 /// 3. Key entity preservation (file paths, function names, error messages)
 /// 4. Token budget awareness
-/// 
+///
 /// Simple embedding using feature hashing for lightweight semantic similarity.
 /// This avoids needing a full embedding model while still providing useful signals.
 #[derive(Debug, Clone, Default)]
@@ -58,7 +58,7 @@ impl HybridRagBudget {
         for word in words {
             let word_lower = word.to_lowercase();
             let hash = Self::hash_string(&word_lower);
-            
+
             // Multiple hash functions for better distribution
             for i in 0..self.num_hashes {
                 let idx = ((hash.wrapping_mul(i as u64 + 1)) % self.dim as u64) as usize;
@@ -103,7 +103,7 @@ impl HybridRagBudget {
     /// Score message relevance to a query
     pub fn score_relevance(&mut self, message_idx: usize, message: &Message, query: &str) -> f32 {
         let query_embedding = self.embed_text(query);
-        
+
         let message_embedding = if let Some(emb) = self.embeddings.get(&message_idx) {
             emb.clone()
         } else {
@@ -118,24 +118,37 @@ impl HybridRagBudget {
     /// Extract key entities from text (file paths, function names, etc.)
     pub fn extract_key_entities(text: &str) -> Vec<String> {
         let mut entities = Vec::new();
-        
+
         // File paths (simple heuristic)
         for part in text.split_whitespace() {
-            if part.contains('/') && (part.ends_with(".py") || part.ends_with(".rs") || 
-                part.ends_with(".js") || part.ends_with(".ts") || part.ends_with(".go") ||
-                part.ends_with(".cpp") || part.ends_with(".c") || part.ends_with(".h") ||
-                part.ends_with(".hpp") || part.ends_with(".json") || part.ends_with(".toml") ||
-                part.ends_with(".yaml") || part.ends_with(".yml")) {
+            if part.contains('/')
+                && (part.ends_with(".py")
+                    || part.ends_with(".rs")
+                    || part.ends_with(".js")
+                    || part.ends_with(".ts")
+                    || part.ends_with(".go")
+                    || part.ends_with(".cpp")
+                    || part.ends_with(".c")
+                    || part.ends_with(".h")
+                    || part.ends_with(".hpp")
+                    || part.ends_with(".json")
+                    || part.ends_with(".toml")
+                    || part.ends_with(".yaml")
+                    || part.ends_with(".yml"))
+            {
                 entities.push(part.to_string());
             }
         }
-        
+
         // Function/method calls (simple regex-like matching)
         for line in text.lines() {
             let trimmed = line.trim();
-            if trimmed.starts_with("fn ") || trimmed.starts_with("def ") || 
-               trimmed.starts_with("function ") || trimmed.starts_with("pub fn ") ||
-               trimmed.starts_with("async fn ") {
+            if trimmed.starts_with("fn ")
+                || trimmed.starts_with("def ")
+                || trimmed.starts_with("function ")
+                || trimmed.starts_with("pub fn ")
+                || trimmed.starts_with("async fn ")
+            {
                 // Extract function name
                 let parts: Vec<&str> = trimmed.split_whitespace().collect();
                 if parts.len() > 1 {
@@ -144,16 +157,20 @@ impl HybridRagBudget {
                 }
             }
         }
-        
+
         // Error messages
         for line in text.lines() {
-            if line.contains("error") || line.contains("Error") || 
-               line.contains("panic") || line.contains("Exception") ||
-               line.contains("failed") || line.contains("Failed") {
+            if line.contains("error")
+                || line.contains("Error")
+                || line.contains("panic")
+                || line.contains("Exception")
+                || line.contains("failed")
+                || line.contains("Failed")
+            {
                 entities.push(line.trim().to_string());
             }
         }
-        
+
         entities
     }
 }
@@ -166,15 +183,15 @@ pub fn condense_hybrid(
     current_task: Option<&str>,
 ) -> CondenseStats {
     let mut rag = HybridRagBudget::new(256);
-    
+
     // First, run the standard condense to get a baseline
     let stats = condense(messages, max_chars, keep_recent);
-    
+
     // If we have a current task, we can do relevance-based refinement
     if let Some(task) = current_task {
         // Extract key entities from the task
         let task_entities = HybridRagBudget::extract_key_entities(task);
-        
+
         // Score all messages for relevance
         let mut scored_messages: Vec<(usize, f32)> = Vec::new();
         for (idx, msg) in messages.iter().enumerate() {
@@ -182,7 +199,7 @@ pub fn condense_hybrid(
             if idx == 0 || (idx == 1 && msg.role == "user") {
                 continue;
             }
-            
+
             // Score based on task entities
             let mut relevance = 0.0f32;
             for entity in &task_entities {
@@ -190,17 +207,17 @@ pub fn condense_hybrid(
                     relevance += 1.0;
                 }
             }
-            
+
             // Also use semantic similarity
             let semantic_score = rag.score_relevance(idx, msg, task);
             relevance += semantic_score;
-            
+
             scored_messages.push((idx, relevance));
         }
-        
+
         // Sort by relevance (ascending - least relevant first)
         scored_messages.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
-        
+
         // If we still need to reduce, we can consider removing low-relevance messages
         // But we're conservative - only do this if we're still over budget after standard condense
         let current_chars = total_chars(messages);
@@ -215,11 +232,12 @@ pub fn condense_hybrid(
                     continue;
                 }
                 // Replace with summary marker
-                messages[idx].content = format!("[Message removed for budget: low relevance to '{}']", task);
+                messages[idx].content =
+                    format!("[Message removed for budget: low relevance to '{}']", task);
             }
         }
     }
-    
+
     stats
 }
 
@@ -232,23 +250,28 @@ pub fn condense_rag_preserving(
 ) -> CondenseStats {
     // First run standard condense
     let mut stats = condense(messages, max_chars, keep_recent);
-    
+
     // If we have a task, enhance with RAG
     if let Some(task) = current_task {
         let task_entities = HybridRagBudget::extract_key_entities(task);
-        
+
         // Find messages with high technical relevance (file paths, functions, errors)
         let mut technical_messages: Vec<usize> = Vec::new();
         for (idx, msg) in messages.iter().enumerate() {
             let msg_entities = HybridRagBudget::extract_key_entities(&msg.content);
-            let overlap = task_entities.iter()
-                .filter(|e| msg_entities.iter().any(|me| me.contains(e.as_str()) || e.contains(me.as_str())))
+            let overlap = task_entities
+                .iter()
+                .filter(|e| {
+                    msg_entities
+                        .iter()
+                        .any(|me| me.contains(e.as_str()) || e.contains(me.as_str()))
+                })
                 .count();
             if overlap > 0 {
                 technical_messages.push(idx);
             }
         }
-        
+
         // These messages are more important - ensure they're not elided
         // The standard condense already protects recent messages, but we can also
         // mark these as important
@@ -259,14 +282,14 @@ pub fn condense_rag_preserving(
             // If this message was elided, restore a summary
             if messages[idx].role == "tool" && messages[idx].content.contains("elidida") {
                 // Keep the elided version but note it's technically relevant
-                messages[idx].content.push_str(
-                    &format!("\n[Note: This output contains references to: {}]", 
-                        task_entities.join(", "))
-                );
+                messages[idx].content.push_str(&format!(
+                    "\n[Note: This output contains references to: {}]",
+                    task_entities.join(", ")
+                ));
             }
         }
     }
-    
+
     stats.chars_after = total_chars(messages);
     stats
 }
