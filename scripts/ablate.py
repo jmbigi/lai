@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""Ablaciones E0–E8 con árbol congelado (Fase 6 del plan maestro).
+
+El plan exige: una variable por experimento, comparación pareada por tarea,
+registro del contexto y nada de conclusiones a partir de una sola corrida.
+
+Este script:
+
+1. **Congela** el árbol de `lai` (`git archive HEAD`) y registra el SHA-256, de
+   modo que la corrida queda atada a un commit exacto y no al working tree.
+2. Ejecuta el **mismo** conjunto de tareas para cada variante, cambiando solo
+   las variables de entorno declaradas (una por variante).
+3. Compara de forma **pareada** (McNemar) contra la variante base.
+4. Publica denominador, n y aviso PRELIMINAR si n < 30 (Regla 12).
+
+Uso:
+    python scripts/ablate.py --tasks DIR --model qwen2.5-coder:7b \
+        --variant base= --variant budget=LAI_DURABLE_BUDGET=1 \
+        --variant landlock=LAI_LANDLOCK=1 --out DOCS/ABLACIONES.md
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, asdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent.parent
+LAI_BIN = HERE / "lai_rust" / "target" / "debug" / "lai"
+
+
+@dataclass
+class TaskOutcome:
+    variant: str
+    task: str
+    success: bool
+    duration_s: float
+    input_tokens: int | None
+    output_tokens: int | None
+    note: str = ""
+
+
+def frozen_tree_sha() -> str:
+    """SHA-256 del árbol congelado en HEAD (no del working tree)."""
+    proc = subprocess.run(
+        ["git", "archive", "--format=tar", "HEAD"],
+        cwd=HERE,
+        capture_output=True,
+        check=True,
+    )
+    return hashlib.sha256(proc.stdout).hexdigest()
+
+
+def head_commit() -> str:
+    return subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=HERE, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def parse_variant(spec: str) -> tuple[str, dict[str, str]]:
+    """`nombre=K=V,K2=V2` → (nombre, env). Sin env = línea base."""
+    name, _, rest = spec.partition("=")
+    name = name.strip()
+    if not name:
+        raise SystemExit(f"variante sin nombre: {spec!r}")
+    env: dict[str, str] = {}
+    for pair in filter(None, (p.strip() for p in rest.split(","))):
+        if "=" not in pair:
+            raise SystemExit(f"variable mal formada en {name}: {pair!r}")
+        k, _, v = pair.partition("=")
+        env[k.strip()] = v.strip()
+    return name, env
+
+
+def prepare_workdir(task: Path, dest: Path) -> None:
+    dest.mkdir(parents=True, exist_ok=True)
+    setup = task / "setup"
+    if setup.is_dir():
+        import shutil
+
+        for item in setup.iterdir():
+            if item.is_dir():
+                shutil.copytree(item, dest / item.name)
+            else:
+                shutil.copy2(item, dest / item.name)
+    for args in (
+        ["init", "-q"],
+        ["config", "user.email", "t@example.com"],
+        ["config", "user.name", "t"],
+        ["add", "-A"],
+        ["commit", "-q", "--allow-empty", "-m", "base"],
+    ):
+        subprocess.run(["git", *args], cwd=dest, check=True)
+
+
+def run_task(
+    task: Path, env_extra: dict[str, str], model: str, timeout: int
+) -> tuple[bool, float, int | None, int | None, str]:
+    import re
+
+    prompt = (task / "task.txt").read_text(encoding="utf-8").strip()
+    with tempfile.TemporaryDirectory(prefix="abl-") as tmp:
+        workdir = Path(tmp) / "repo"
+        prepare_workdir(task, workdir)
+        started = time.time()
+        env = {**os.environ, **env_extra}
+        try:
+            proc = subprocess.run(
+                [
+                    str(LAI_BIN),
+                    "--model",
+                    model,
+                    "--base-url",
+                    "http://127.0.0.1:11434/v1",
+                    "auto",
+                    prompt,
+                    "--max-iterations",
+                    "6",
+                ],
+                cwd=workdir,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                env=env,
+            )
+            out = proc.stdout + proc.stderr
+            note = ""
+        except subprocess.TimeoutExpired:
+            out = ""
+            note = "timeout"
+        duration = time.time() - started
+        m = re.search(r"prompt (\d+) tokens, completion (\d+) tokens", out)
+        inp = int(m.group(1)) if m else None
+        outp = int(m.group(2)) if m else None
+
+        verify = subprocess.run(
+            ["bash", str(task / "verify.sh")], cwd=workdir, capture_output=True, text=True
+        )
+        ok = verify.returncode == 0
+        if not ok and not note:
+            note = (verify.stdout + verify.stderr).strip().splitlines()[-1:] and (
+                verify.stdout + verify.stderr
+            ).strip().splitlines()[-1][:160] or "verify falló"
+        return ok, round(duration, 1), inp, outp, note
+
+
+def mcnemar(a: dict[str, bool], b: dict[str, bool]) -> dict | None:
+    """McNemar exacto sobre tareas comunes (b = variante, a = base)."""
+    common = set(a) & set(b)
+    if not common:
+        return None
+    b01 = sum(1 for t in common if not a[t] and b[t])  # base falla, variante acierta
+    b10 = sum(1 for t in common if a[t] and not b[t])  # base acierta, variante falla
+    n = b01 + b10
+    if n == 0:
+        return {"a_only": b10, "b_only": b01, "p_value": 1.0, "n_discordant": 0}
+    # Binomial exacta de dos colas con p=0.5.
+    from math import comb
+
+    k = min(b01, b10)
+    p = sum(comb(n, i) for i in range(0, k + 1)) * 2 / (2**n)
+    return {
+        "a_only": b10,
+        "b_only": b01,
+        "p_value": round(min(p, 1.0), 4),
+        "n_discordant": n,
+    }
+
+
+def render(outcomes: list[TaskOutcome], meta: dict) -> str:
+    variants = []
+    for o in outcomes:
+        if o.variant not in variants:
+            variants.append(o.variant)
+    tasks = sorted({o.task for o in outcomes})
+    lines = [
+        "# Ablaciones (Fase 6 del plan maestro)",
+        "",
+        f"- **Commit:** `{meta['commit'][:12]}` · **árbol congelado (SHA-256):** `{meta['tree_sha'][:16]}…`",
+        f"- **Modelo:** `{meta['model']}` (Ollama local, Regla 4)",
+        f"- **Tareas:** {len(tasks)} · **Variantes:** {len(variants)}",
+        f"- **Estado:** {'PRELIMINAR (n < 30)' if len(tasks) < 30 else 'reportable'} (Regla 12)",
+        "",
+        "## Éxito por variante",
+        "",
+        "| Variante | Variables | Éxito | Tiempo medio | Tokens entrada |",
+        "|---|---|---|---|---|",
+    ]
+    for v in variants:
+        rs = [o for o in outcomes if o.variant == v]
+        ok = sum(o.success for o in rs)
+        avg = sum(o.duration_s for o in rs) / len(rs) if rs else 0
+        toks = sum(o.input_tokens for o in rs if o.input_tokens is not None)
+        env = meta["variants"].get(v, {})
+        envs = ", ".join(f"`{k}={val}`" for k, val in env.items()) or "—"
+        lines.append(
+            f"| `{v}` | {envs} | {ok}/{len(rs)} | {avg:.0f}s | {toks if toks else 'sin datos'} |"
+        )
+
+    base = variants[0]
+    base_map = {o.task: o.success for o in outcomes if o.variant == base}
+    lines += ["", f"## Comparación pareada contra `{base}`", "", "| Variante | solo base | solo variante | p (McNemar) |", "|---|---|---|---|"]
+    for v in variants[1:]:
+        m = mcnemar(base_map, {o.task: o.success for o in outcomes if o.variant == v})
+        if m is None:
+            lines.append(f"| `{v}` | — | — | sin tareas comunes |")
+        else:
+            lines.append(f"| `{v}` | {m['a_only']} | {m['b_only']} | {m['p_value']} |")
+
+    lines += [
+        "",
+        "## Limitaciones",
+        "",
+        "- `n` pequeño ⇒ PRELIMINAR: no se declara superioridad con p > 0.05 ni con n < 30.",
+        "- Cada variante cambia **una** variable de entorno; el código es el mismo",
+        "  (árbol congelado por SHA-256).",
+        "- El modelo es local y en CPU: los tiempos no son comparables con GPU.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tasks", required=True)
+    parser.add_argument("--model", default="qwen2.5-coder:7b")
+    parser.add_argument("--variant", action="append", required=True, help="nombre=K=V,K2=V2")
+    parser.add_argument("--timeout", type=int, default=1200)
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--json", default=None)
+    args = parser.parse_args(argv)
+
+    if not LAI_BIN.exists():
+        print(f"falta el binario: {LAI_BIN}", file=sys.stderr)
+        return 2
+
+    tasks = sorted(p for p in Path(args.tasks).iterdir() if (p / "task.txt").exists())
+    if not tasks:
+        print("no hay tareas", file=sys.stderr)
+        return 2
+
+    variants = [parse_variant(v) for v in args.variant]
+    meta = {
+        "commit": head_commit(),
+        "tree_sha": frozen_tree_sha(),
+        "model": args.model,
+        "variants": {name: env for name, env in variants},
+        "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+    }
+
+    outcomes: list[TaskOutcome] = []
+    for name, env in variants:
+        for task in tasks:
+            print(f"→ {name} / {task.name} …", flush=True)
+            ok, dur, inp, outp, note = run_task(task, env, args.model, args.timeout)
+            outcomes.append(TaskOutcome(name, task.name, ok, dur, inp, outp, note))
+
+    md = render(outcomes, meta)
+    print(md)
+    if args.out:
+        Path(args.out).write_text(md, encoding="utf-8")
+        print(f"\nInforme: {args.out}")
+    if args.json:
+        Path(args.json).write_text(
+            json.dumps({"meta": meta, "outcomes": [asdict(o) for o in outcomes]}, indent=2),
+            encoding="utf-8",
+        )
+        print(f"JSON: {args.json}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

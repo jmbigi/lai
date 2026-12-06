@@ -1,0 +1,1 @@
+Edit shipping.py: shipping_cost(weight_kg, express=False) must raise ValueError if weight_kg is negative or not a number (int/float). Keep the existing pricing behaviour for valid input.

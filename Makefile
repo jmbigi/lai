@@ -10,6 +10,8 @@ help:
 	@echo "  tests-privileged  Run lib tests that need Landlock/bubblewrap (--ignored)"
 	@echo "  tests-rapl    Run the real RAPL test (needs readable powercap)"
 	@echo "  tests-services  Run integration tests against llama.cpp/gateway"
+	@echo "  compare-agents  Real lai vs opencode comparison (same local model)"
+	@echo "  ablate        E0-E8 ablations with a frozen tree"
 	@echo "  docs-fix     Rewrite the generated stats blocks after an intentional CLI change"
 	@echo "  vuln-check   Check Rust dependencies for known vulnerabilities (RustSec via GitHub API)"
 	@echo "  lint         Run ruff linter"
@@ -57,6 +59,14 @@ tests-privileged:
 # Fallan si los servicios no están levantados: es intencionado.
 tests-services:
 	cd lai_rust && cargo test --test integration_services -- --ignored
+
+# Comparación real lai vs opencode con el mismo modelo local (Oleada 4.4)
+compare-agents:
+	python3 scripts/compare_agents.py --tasks scripts/tasks_compare --model qwen2.5-coder:7b --out DOCS/COMPARATIVA_AGENTES_2026-12-06.md
+
+# Ablaciones E0-E8 con árbol congelado (Fase 6 del plan maestro)
+ablate:
+	python3 scripts/ablate.py --tasks scripts/tasks_compare --model qwen2.5-coder:7b --variant base= --variant landlock=LAI_LANDLOCK=1 --out DOCS/ABLACIONES.md
 
 # Requiere `/sys/class/powercap/*/energy_uj` legible (root). Falla si no lo es:
 # es un test real, no un skip disfrazado.

@@ -1,0 +1,1 @@
+Create rle.py with rle_encode(s) that returns run-length encoding as a list of [char, count] pairs. Example: 'aaabb' -> [['a',3],['b',2]]. Empty string -> [].

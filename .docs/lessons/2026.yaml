@@ -492,3 +492,22 @@
     probado": solo lo segundo cierra un pendiente.
   estado: implementada
   fecha: 2026-12-06
+
+- id: L-2026-027
+  proyecto: lai
+  fase: fase6-ablaciones
+  categoria: evaluacion
+  problema: >-
+    La Fase 6 del plan maestro (ablaciones E0-E8) no tenía herramienta: correr
+    variantes a mano mezclaba commits, entorno y working tree, así que los
+    resultados no eran atribuibles a una variable. Además, mi primer script de
+    verificación del dataset daba 0/3 en muestras correctas porque usaba
+    `eval` con locals en vez de importar el módulo.
+  recomendacion: >-
+    Congelar el árbol con `git archive HEAD` y registrar su SHA-256 antes de
+    medir; cambiar una sola variable de entorno por variante; comparar pareado
+    con McNemar y marcar PRELIMINAR si n<30. Para verificar código generado,
+    importar el módulo (importlib) en lugar de `eval` con locals: el segundo no
+    resuelve nombres y produce falsos negativos que parecen fallos del modelo.
+  estado: implementada
+  fecha: 2026-12-06

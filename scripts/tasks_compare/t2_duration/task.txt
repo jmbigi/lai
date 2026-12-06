@@ -1,0 +1,1 @@
+Create parse_duration.py with parse_duration(s) that converts strings like '1h30m', '90s', '2h' into total seconds. Empty string returns 0. Raise ValueError on unknown unit or malformed input.

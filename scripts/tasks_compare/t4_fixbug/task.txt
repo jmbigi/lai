@@ -1,0 +1,1 @@
+The file stats.py has a bug: mean() returns a wrong result and mean([]) does not raise. Fix stats.py so that all tests in test_stats.py pass. Run python3 -m pytest test_stats.py to check.
