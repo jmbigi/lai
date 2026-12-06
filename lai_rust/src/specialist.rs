@@ -710,6 +710,33 @@ pub enum SpecialistCommands {
         #[arg(help = "Ruta a datos de validación", long)]
         validation_data: Option<String>,
     },
+    /// Sintetizar datos de entrenamiento verificados por contrato (rejection sampling)
+    Synthesize {
+        #[arg(help = "JSONL de tareas: {\"id\",\"task\",\"contract\":[\"f(x) == y\"]}")]
+        tasks_path: String,
+        #[arg(help = "Directorio de salida (train.jsonl, val.jsonl, manifest.json)")]
+        output_dir: String,
+        #[arg(long, help = "Modelo local que genera los candidatos")]
+        model: String,
+        #[arg(
+            long,
+            default_value = "http://localhost:11434/v1",
+            help = "Base URL local"
+        )]
+        base_url: String,
+        #[arg(long, default_value = "4", help = "Candidatos por tarea")]
+        candidates: usize,
+        #[arg(long, default_value = "0.15", help = "Fracción de validación (0-1)")]
+        val_fraction: f64,
+        #[arg(long, default_value = "42", help = "Semilla del split determinista")]
+        seed: u64,
+        #[arg(
+            long,
+            default_value = "2",
+            help = "Máximo de muestras aceptadas por tarea"
+        )]
+        max_per_task: usize,
+    },
     /// Pipeline completo: train -> quantize -> validate
     Pipeline {
         #[arg(help = "Ruta al modelo base")]
@@ -901,6 +928,28 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
                 Err(e) => eprintln!("Error cuantizando: {}", e),
             }
         }
+        SpecialistCommands::Synthesize {
+            tasks_path,
+            output_dir,
+            model,
+            base_url,
+            candidates,
+            val_fraction,
+            seed,
+            max_per_task,
+        } => {
+            cmd_synthesize(
+                &tasks_path,
+                &output_dir,
+                &model,
+                &base_url,
+                candidates,
+                val_fraction,
+                seed,
+                max_per_task,
+            )
+            .await;
+        }
         SpecialistCommands::Train {
             base_model_path,
             adapter_output,
@@ -1084,6 +1133,144 @@ fn save_registry(registry: &SpecialistRegistry) {
     let profiles_map: BTreeMap<String, SpecialistProfile> = registry.profiles.clone();
     let json = serde_json::to_string_pretty(&profiles_map).unwrap_or_default();
     let _ = std::fs::write("specialist_registry.json", json);
+}
+
+/// Generador que usa un LLM local (Ollama/llama.cpp) para sintetizar datos.
+struct LlmGenerator {
+    client: crate::llm::LlmClient,
+}
+
+#[async_trait::async_trait]
+impl crate::specialist_data::CandidateGenerator for LlmGenerator {
+    async fn generate(&self, prompt: &str) -> anyhow::Result<String> {
+        // `/no_think` evita que los modelos con razonamiento gasten el turno
+        // pensando en vez de emitiendo código.
+        let content = self
+            .client
+            .chat(&format!("/no_think {prompt}"))
+            .await
+            .map_err(|e| anyhow::anyhow!("generación fallida: {e}"))?;
+        Ok(extract_python_block(&content))
+    }
+}
+
+/// Extrae el bloque de código de una respuesta; si no hay vallas, devuelve el
+/// texto tal cual (el contrato decidirá si sirve).
+fn extract_python_block(content: &str) -> String {
+    if let Some(start) = content.find("```python") {
+        let after = &content[start + "```python".len()..];
+        if let Some(end) = after.find("```") {
+            return after[..end].trim().to_string();
+        }
+    }
+    if let Some(start) = content.find("```") {
+        let after = &content[start + 3..];
+        if let Some(end) = after.find("```") {
+            let body = after[..end].trim();
+            // Quita una posible etiqueta de lenguaje en la primera línea.
+            if let Some((first, rest)) = body.split_once('\n') {
+                if !first.contains(' ') && first.chars().all(|c| c.is_alphanumeric()) {
+                    return rest.trim().to_string();
+                }
+            }
+            return body.to_string();
+        }
+    }
+    content.trim().to_string()
+}
+
+/// `lai specialist synthesize`: genera datos SOLO de candidatos que pasan el
+/// contrato. Un modelo débil produce menos datos, no datos peores.
+#[allow(clippy::too_many_arguments)]
+async fn cmd_synthesize(
+    tasks_path: &str,
+    output_dir: &str,
+    model: &str,
+    base_url: &str,
+    candidates: usize,
+    val_fraction: f64,
+    seed: u64,
+    max_per_task: usize,
+) {
+    use crate::specialist_data::{load_tasks, synthesize, SynthesisConfig};
+
+    let tasks = match load_tasks(std::path::Path::new(tasks_path)) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("No se pudieron cargar las tareas: {e}");
+            std::process::exit(1);
+        }
+    };
+    if tasks.is_empty() {
+        eprintln!("El archivo de tareas está vacío: {tasks_path}");
+        std::process::exit(1);
+    }
+
+    let config = SynthesisConfig {
+        candidates_per_task: candidates.max(1),
+        val_fraction: val_fraction.clamp(0.0, 1.0),
+        seed,
+        max_accepted_per_task: max_per_task.max(1),
+    };
+    let generator = LlmGenerator {
+        client: crate::llm::LlmClient::new(base_url.to_string(), model.to_string()),
+    };
+
+    println!(
+        "Sintetizando {} tareas con {} ({} candidatos/tarea)…",
+        tasks.len(),
+        model,
+        config.candidates_per_task
+    );
+
+    match synthesize(
+        &tasks,
+        &config,
+        &generator,
+        std::path::Path::new(output_dir),
+    )
+    .await
+    {
+        Ok(report) => {
+            println!("Tareas:              {}", report.tasks);
+            println!("Candidatos generados: {}", report.candidates_generated);
+            println!("Aceptados (contrato): {}", report.accepted);
+            println!("Rechazados:           {}", report.rejected);
+            println!("Duplicados:           {}", report.duplicates_removed);
+            println!("Decontaminados:       {}", report.decontaminated);
+            println!("train.jsonl:          {}", report.train_samples);
+            println!("val.jsonl:            {}", report.val_samples);
+            println!(
+                "Tasa de aceptación:   {:.1}%",
+                report.acceptance_rate * 100.0
+            );
+            println!("train_sha256:         {}", report.train_sha256);
+            println!("Manifiesto:           {output_dir}/manifest.json");
+
+            for t in &report.per_task {
+                if t.accepted == 0 && !t.discard_reasons.is_empty() {
+                    println!(
+                        "  ⚠ {}: 0/{} aceptados — {}",
+                        t.task_id,
+                        t.attempts,
+                        t.discard_reasons.join("; ")
+                    );
+                }
+            }
+
+            if report.accepted == 0 {
+                eprintln!(
+                    "\n❌ Ningún candidato superó su contrato: no se generó dataset. \
+                     Un dataset vacío es mejor que uno con datos incorrectos."
+                );
+                std::process::exit(1);
+            }
+        }
+        Err(e) => {
+            eprintln!("Síntesis fallida: {e}");
+            std::process::exit(1);
+        }
+    }
 }
 
 #[cfg(test)]
