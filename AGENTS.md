@@ -77,6 +77,7 @@ lai_rust/
     ├── telemetry.rs         # local observability
     ├── token_budget.rs      # presupuesto de contexto por tokens (C - sistema - tools - respuesta)
     ├── token_audit.rs       # Regla 14: audita el coste fijo por perfil y elige el que cabe
+    ├── best_of_n.rs         # pass@N vs best@N con selector determinista (contrato)
     ├── tui.rs               # terminal UI (diff viewer, file tree, chat, tool log)
     ├── init_wizard.rs       # interactive local setup
     ├── mcp_server.rs        # MCP (JSON-RPC 2.0) server exposing lai tools
@@ -104,6 +105,11 @@ lai_rust/
     la corrección. El perfil de herramientas se deriva de la ventana real
     (`auto`), no se envía siempre el máximo. Verificación: `lai tokens` (falla si
     el coste fijo no cabe). Ver `DOCS/REGLA14_TOKENS.md`.
+11. **Regla 15**: Los tests deben ser eficientes, veraces y efectivos; **un test
+    que nunca falla no es un test**. Sin aserciones o con `return` silencioso se
+    marcan `#[ignore = "motivo"]` y se ejecutan con `make tests-privileged`.
+    Verificación: `python scripts/check_tests.py` (en `make check`). Ver
+    `DOCS/REGLA15_TESTS.md`.
 
 ## Planning and local routing
 

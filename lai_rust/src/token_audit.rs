@@ -160,6 +160,68 @@ pub fn suggest_profile(context_window: usize) -> ToolProfile {
     ToolProfile::for_window(context_window)
 }
 
+/// Clase de tarea inferida del texto, para elegir el perfil mínimo (C3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TaskKind {
+    /// Solo ejecutar comandos/inspeccionar: el perfil `bash` basta.
+    Shell,
+    /// Leer y editar código: `lazy` es suficiente.
+    CodeEdit,
+    /// Ejecutar y depurar tests.
+    TestRun,
+    /// Sin señal clara: se usa el perfil que quepa.
+    Unknown,
+}
+
+impl TaskKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            TaskKind::Shell => "shell",
+            TaskKind::CodeEdit => "code-edit",
+            TaskKind::TestRun => "test-run",
+            TaskKind::Unknown => "unknown",
+        }
+    }
+}
+
+/// Clasifica la tarea por palabras clave. Es deliberadamente simple y
+/// explicable: no pretende entender el lenguaje natural, solo evitar enviar 27
+/// esquemas cuando la tarea solo necesita uno.
+pub fn classify_task(task: &str) -> TaskKind {
+    let t = task.to_ascii_lowercase();
+    let has = |words: &[&str]| words.iter().any(|w| t.contains(w));
+    if has(&["test", "pytest", "cargo test", "failing test"]) {
+        return TaskKind::TestRun;
+    }
+    if has(&[
+        "edit",
+        "refactor",
+        "rename",
+        "implement",
+        "add function",
+        "fix bug",
+    ]) {
+        return TaskKind::CodeEdit;
+    }
+    if has(&["run ", "execute", "list files", "show", "grep", "search"]) {
+        return TaskKind::Shell;
+    }
+    TaskKind::Unknown
+}
+
+/// Perfil sugerido combinando la tarea y la ventana (C3).
+///
+/// Nunca devuelve un perfil que no quepa; y si la tarea es puramente de shell,
+/// prefiere `bash` aunque la ventana permita más.
+pub fn suggest_profile_for_task(task: &str, context_window: usize) -> ToolProfile {
+    let by_window = ToolProfile::for_window(context_window);
+    match classify_task(task) {
+        TaskKind::Shell => ToolProfile::BashOnly,
+        // Para edición/tests el perfil de ventana es el correcto.
+        _ => by_window,
+    }
+}
+
 /// Audita un perfil concreto.
 pub fn audit(
     context_window: usize,
@@ -208,6 +270,17 @@ pub fn audit_all(
         .into_iter()
         .map(|p| audit(context_window, p, system_prompt, response_reserve))
         .collect()
+}
+
+/// Ratio de reutilización de caché (C2): `cached / prompt`.
+///
+/// Se mide sobre las cifras del runtime, no se supone. Devuelve `None` si el
+/// prompt es 0 (no hay base para un ratio).
+pub fn cache_reuse_ratio(cached_tokens: u64, prompt_tokens: u64) -> Option<f64> {
+    if prompt_tokens == 0 {
+        return None;
+    }
+    Some((cached_tokens as f64 / prompt_tokens as f64).clamp(0.0, 1.0))
 }
 
 #[cfg(test)]
@@ -298,6 +371,58 @@ mod tests {
         let a = audit(4096, ToolProfile::Full, "", 1024);
         let text = a.render();
         assert!(text.contains("no cabe"), "{text}");
+    }
+
+    #[test]
+    fn shell_tasks_use_the_minimal_profile_even_with_a_large_window() {
+        let p = suggest_profile_for_task("run the build and show the output", 131_072);
+        assert_eq!(
+            p.as_str(),
+            "bash",
+            "una tarea de shell no necesita 27 esquemas"
+        );
+    }
+
+    #[test]
+    fn code_edit_tasks_keep_the_window_profile() {
+        let p = suggest_profile_for_task("refactor the parser and add a function", 32_768);
+        assert_eq!(p.as_str(), "full");
+        let small = suggest_profile_for_task("implement a function", 2048);
+        assert_eq!(small.as_str(), "bash", "en 2048 no cabe más");
+    }
+
+    #[test]
+    fn task_profile_never_overflows() {
+        for window in [1024, 2048, 4096, 8192, 32768] {
+            for task in ["run tests", "edit code", "list files", "something else"] {
+                let p = suggest_profile_for_task(task, window);
+                let a = audit(window, p, "", window / 4);
+                assert!(
+                    !a.overflows,
+                    "window={window} task={task} perfil={:?}",
+                    p.as_str()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn classify_task_is_explainable() {
+        assert_eq!(
+            classify_task("run pytest on the project"),
+            TaskKind::TestRun
+        );
+        assert_eq!(classify_task("refactor the module"), TaskKind::CodeEdit);
+        assert_eq!(classify_task("list files in src"), TaskKind::Shell);
+        assert_eq!(classify_task("xyz"), TaskKind::Unknown);
+    }
+
+    #[test]
+    fn cache_ratio_is_measured_from_runtime_numbers() {
+        assert_eq!(cache_reuse_ratio(0, 0), None);
+        assert_eq!(cache_reuse_ratio(500, 1000), Some(0.5));
+        // No puede superar 1 aunque el runtime informe de más.
+        assert_eq!(cache_reuse_ratio(2000, 1000), Some(1.0));
     }
 
     #[test]

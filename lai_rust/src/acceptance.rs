@@ -153,6 +153,58 @@ pub fn decide(
     }
 }
 
+/// Evidencia de una ejecución `auto`, para aplicar la puerta al terminar (D6).
+///
+/// `auto` no produce un parche verificable por `verify-clean`, así que la puerta
+/// se aplica sobre los hechos que sí conoce: si los tests pasaron, si se tocó
+/// algo protegido y si el presupuesto se agotó. No sustituye a `verify-clean`
+/// (que prueba el parche en un worktree limpio); evita declarar éxito sin
+/// evidencia.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AutoEvidence {
+    pub tests_passed: bool,
+    pub scope_violations: usize,
+    pub budget_blocked: bool,
+    pub edits_made: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AutoDecision {
+    Accepted,
+    Rejected(Vec<String>),
+}
+
+impl AutoDecision {
+    pub fn is_accepted(&self) -> bool {
+        matches!(self, Self::Accepted)
+    }
+}
+
+/// Decide si una corrida `auto` puede declararse terminada con éxito.
+pub fn decide_auto(evidence: &AutoEvidence) -> AutoDecision {
+    let mut reasons = Vec::new();
+    if evidence.budget_blocked {
+        reasons.push("el presupuesto de sesión se agotó".to_string());
+    }
+    if evidence.scope_violations > 0 {
+        reasons.push(format!(
+            "{} violación(es) de scope de escritura",
+            evidence.scope_violations
+        ));
+    }
+    if evidence.edits_made == 0 {
+        reasons.push("no se realizó ninguna edición".to_string());
+    }
+    if !evidence.tests_passed {
+        reasons.push("los tests no pasaron o no se ejecutaron".to_string());
+    }
+    if reasons.is_empty() {
+        AutoDecision::Accepted
+    } else {
+        AutoDecision::Rejected(reasons)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,6 +241,44 @@ mod tests {
 
     fn request() -> AcceptanceRequest {
         AcceptanceRequest::strict("d".repeat(64), "abc", "1")
+    }
+
+    #[test]
+    fn auto_gate_accepts_only_with_edits_and_passing_tests() {
+        let ok = AutoEvidence {
+            tests_passed: true,
+            scope_violations: 0,
+            budget_blocked: false,
+            edits_made: 1,
+        };
+        assert!(decide_auto(&ok).is_accepted());
+
+        let no_edits = AutoEvidence {
+            edits_made: 0,
+            ..ok
+        };
+        assert!(!decide_auto(&no_edits).is_accepted());
+
+        let failing = AutoEvidence {
+            tests_passed: false,
+            ..ok
+        };
+        assert!(!decide_auto(&failing).is_accepted());
+
+        let blocked = AutoEvidence {
+            budget_blocked: true,
+            ..ok
+        };
+        assert!(!decide_auto(&blocked).is_accepted());
+
+        let scoped = AutoEvidence {
+            scope_violations: 2,
+            ..ok
+        };
+        match decide_auto(&scoped) {
+            AutoDecision::Rejected(r) => assert!(r.iter().any(|s| s.contains("scope"))),
+            AutoDecision::Accepted => panic!("debe rechazar con violaciones de scope"),
+        }
     }
 
     #[test]

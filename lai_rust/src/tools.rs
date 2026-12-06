@@ -3196,15 +3196,14 @@ async def go():\n\
 
     #[cfg(target_os = "linux")]
     #[tokio::test]
+    #[ignore = "requiere Landlock (Linux 5.13+); ejecutar con --ignored"]
     async fn run_command_with_landlock_blocks_writes_outside_the_workspace() {
-        // Solo se ejecuta si el kernel soporta Landlock.
-        if crate::landlock_guard::WriteConfiner::new(&[])
-            .unwrap()
-            .is_none()
-        {
-            eprintln!("Landlock no disponible; test omitido");
-            return;
-        }
+        assert!(
+            crate::landlock_guard::WriteConfiner::new(&[])
+                .unwrap()
+                .is_some(),
+            "Landlock debe estar disponible al ejecutar este test explícitamente"
+        );
         let inside = tempfile::TempDir::new().unwrap();
         let base = std::env::var("HOME")
             .map(std::path::PathBuf::from)
@@ -3390,9 +3389,10 @@ async def go():\n\
     #[test]
     fn apply_patch_rejects_replacing_a_whole_manifest() {
         let dir = tempfile::tempdir().unwrap();
-        if !init_git_repo(dir.path()) {
-            return;
-        }
+        assert!(
+            init_git_repo(dir.path()),
+            "git debe estar disponible: estos tests verifican el guardarraíl de manifiestos sobre un repo real"
+        );
         let manifest = dir.path().join("Cargo.toml");
         fs::write(
             &manifest,
@@ -3415,9 +3415,10 @@ async def go():\n\
     #[test]
     fn apply_patch_allows_a_targeted_manifest_change() {
         let dir = tempfile::tempdir().unwrap();
-        if !init_git_repo(dir.path()) {
-            return;
-        }
+        assert!(
+            init_git_repo(dir.path()),
+            "git debe estar disponible: estos tests verifican el guardarraíl de manifiestos sobre un repo real"
+        );
         let manifest = dir.path().join("Cargo.toml");
         fs::write(
             &manifest,
@@ -3438,9 +3439,10 @@ async def go():\n\
     #[test]
     fn apply_patch_rejects_deleting_a_manifest() {
         let dir = tempfile::tempdir().unwrap();
-        if !init_git_repo(dir.path()) {
-            return;
-        }
+        assert!(
+            init_git_repo(dir.path()),
+            "git debe estar disponible: estos tests verifican el guardarraíl de manifiestos sobre un repo real"
+        );
         let manifest = dir.path().join("package.json");
         fs::write(&manifest, "{\n  \"name\": \"demo\"\n}\n").unwrap();
 
@@ -3458,9 +3460,10 @@ async def go():\n\
     #[test]
     fn apply_patch_allows_replacing_a_manifest_with_opt_in() {
         let dir = tempfile::tempdir().unwrap();
-        if !init_git_repo(dir.path()) {
-            return;
-        }
+        assert!(
+            init_git_repo(dir.path()),
+            "git debe estar disponible: estos tests verifican el guardarraíl de manifiestos sobre un repo real"
+        );
         let manifest = dir.path().join("Cargo.toml");
         fs::write(&manifest, "[package]\nname = \"demo\"\n").unwrap();
 
@@ -3506,11 +3509,13 @@ async def go():\n\
         assert!(out.contains("sandbox-ok"), "{out}");
     }
 
+    #[ignore = "requiere bubblewrap (sandbox real); ejecutar con --ignored"]
     #[test]
     fn sandbox_blocks_network_access() {
-        if !crate::sandbox::preflight().available {
-            return;
-        }
+        assert!(
+            crate::sandbox::preflight().available,
+            "bubblewrap debe estar disponible al ejecutar este test explícitamente"
+        );
         let out = run_shell_tool_with(
             &args(json!({
                 "command": "getent hosts example.com >/dev/null 2>&1 && echo NET_UP || echo NO_NET",
@@ -3664,11 +3669,13 @@ async def go():\n\
         assert!(indentation_agnostic_span("alpha\nbeta\n", "gamma").is_none());
     }
 
+    #[ignore = "requiere bubblewrap (sandbox real); ejecutar con --ignored"]
     #[test]
     fn sandbox_hides_home_directory_files() {
-        if !crate::sandbox::preflight().available {
-            return;
-        }
+        assert!(
+            crate::sandbox::preflight().available,
+            "bubblewrap debe estar disponible al ejecutar este test explícitamente"
+        );
         let Some(home) = std::env::var_os("HOME") else {
             return;
         };
@@ -3695,11 +3702,13 @@ async def go():\n\
         );
     }
 
+    #[ignore = "requiere bubblewrap (sandbox real); ejecutar con --ignored"]
     #[test]
     fn sandbox_scrubs_secret_environment_variables() {
-        if !crate::sandbox::preflight().available {
-            return;
-        }
+        assert!(
+            crate::sandbox::preflight().available,
+            "bubblewrap debe estar disponible al ejecutar este test explícitamente"
+        );
         let out = run_shell_tool_with(
             &args(json!({
                 "command": "echo \"tok=[$GITHUB_TOKEN] ssh=[$SSH_AUTH_SOCK]\"",
@@ -3745,11 +3754,13 @@ async def go():\n\
         assert_eq!(schemas[0].name, "bash");
     }
 
+    #[ignore = "requiere bubblewrap (sandbox real); ejecutar con --ignored"]
     #[test]
     fn sandbox_blocks_writes_outside_the_workspace() {
-        if !crate::sandbox::preflight().available {
-            return;
-        }
+        assert!(
+            crate::sandbox::preflight().available,
+            "bubblewrap debe estar disponible al ejecutar este test explícitamente"
+        );
         let out = run_shell_tool_with(
             &args(json!({
                 "command": "touch /etc/lai-sandbox-was-here 2>/dev/null && echo WROTE || echo READONLY",
@@ -3764,11 +3775,13 @@ async def go():\n\
         );
     }
 
+    #[ignore = "requiere bubblewrap (sandbox real); ejecutar con --ignored"]
     #[test]
     fn sandbox_masks_run_directory() {
-        if !crate::sandbox::preflight().available {
-            return;
-        }
+        assert!(
+            crate::sandbox::preflight().available,
+            "bubblewrap debe estar disponible al ejecutar este test explícitamente"
+        );
         let out = run_shell_tool_with(
             &args(json!({
                 "command": "ls -A /run 2>/dev/null | head -5",
@@ -3900,9 +3913,10 @@ async def go():\n\
     #[test]
     fn git_commit_with_nothing_to_commit_is_an_error() {
         let dir = tempfile::tempdir().unwrap();
-        if !init_git_repo(dir.path()) {
-            return;
-        }
+        assert!(
+            init_git_repo(dir.path()),
+            "git debe estar disponible: estos tests verifican el guardarraíl de manifiestos sobre un repo real"
+        );
         // Sin configuración de usuario, git commit falla; con ella, falla por
         // "nothing to commit". En ambos casos debe ser un Err.
         let err = run_git(dir.path().to_str().unwrap(), &["commit", "-m", "x"])
@@ -3914,18 +3928,21 @@ async def go():\n\
     #[test]
     fn git_status_in_a_repo_returns_output() {
         let dir = tempfile::tempdir().unwrap();
-        if !init_git_repo(dir.path()) {
-            return;
-        }
+        assert!(
+            init_git_repo(dir.path()),
+            "git debe estar disponible: estos tests verifican el guardarraíl de manifiestos sobre un repo real"
+        );
         let out = run_git(dir.path().to_str().unwrap(), &["status"]).unwrap();
         assert!(!out.is_empty(), "git status debería devolver algo");
     }
 
+    #[ignore = "requiere bubblewrap (sandbox real); ejecutar con --ignored"]
     #[test]
     fn run_python_works_under_sandbox_with_private_tmp() {
-        if !crate::sandbox::preflight().available {
-            return;
-        }
+        assert!(
+            crate::sandbox::preflight().available,
+            "bubblewrap debe estar disponible al ejecutar este test explícitamente"
+        );
         let out = run_python_tool_with(
             &args(json!({"code": "import os; print('PY_OK', os.path.exists('/tmp/lai_script.py'))", "sandbox": true})),
             true,
@@ -3934,11 +3951,13 @@ async def go():\n\
         assert!(out.contains("PY_OK True"), "{out}");
     }
 
+    #[ignore = "requiere bubblewrap (sandbox real); ejecutar con --ignored"]
     #[test]
     fn sandbox_private_tmp_is_not_the_host_tmp() {
-        if !crate::sandbox::preflight().available {
-            return;
-        }
+        assert!(
+            crate::sandbox::preflight().available,
+            "bubblewrap debe estar disponible al ejecutar este test explícitamente"
+        );
         let host_marker = std::path::PathBuf::from("/tmp/lai-host-tmp-marker");
         if fs::write(&host_marker, "host").is_err() {
             return;
@@ -3958,11 +3977,13 @@ async def go():\n\
         );
     }
 
+    #[ignore = "requiere bubblewrap (sandbox real); ejecutar con --ignored"]
     #[test]
     fn sandbox_works_when_the_workspace_is_under_tmp() {
-        if !crate::sandbox::preflight().available {
-            return;
-        }
+        assert!(
+            crate::sandbox::preflight().available,
+            "bubblewrap debe estar disponible al ejecutar este test explícitamente"
+        );
         // Regresión: con --tmpfs /tmp aplicado después del bind, un workspace
         // dentro de /tmp quedaba tapado y bwrap fallaba con "Can't chdir".
         let dir = tempfile::tempdir().unwrap();

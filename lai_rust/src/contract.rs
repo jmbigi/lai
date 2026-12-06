@@ -66,6 +66,21 @@ impl Contract {
                 in_block = true;
                 continue;
             }
+            // B1: caso de comando, independiente del lenguaje:
+            //   !cargo test --quiet == 0
+            if let Some(rest) = line.strip_prefix('!') {
+                if let Some((cmd, code)) = rest.rsplit_once("==") {
+                    let cmd = cmd.trim();
+                    let code = code.trim();
+                    if !cmd.is_empty() && code.parse::<i32>().is_ok() {
+                        cases.push(Case {
+                            call: format!("!{cmd}"),
+                            expected: code.to_string(),
+                        });
+                        continue;
+                    }
+                }
+            }
             // Un caso es válido si tiene ` == ` fuera de paréntesis/corchetes,
             // o si declara una excepción esperada: `f(x) raises ValueError`.
             if let Some((call, expected)) = split_top_level_eq(line) {
@@ -80,6 +95,14 @@ impl Contract {
                     cases.push(Case {
                         call: call.trim().to_string(),
                         expected: format!("raises {exc}"),
+                    });
+                }
+            } else if let Some((call, prop)) = split_property(line) {
+                // B2: propiedades, no solo igualdad de resultados.
+                if in_block || looks_like_call(&call) {
+                    cases.push(Case {
+                        call: call.trim().to_string(),
+                        expected: format!("property {prop}"),
                     });
                 }
             }
@@ -123,6 +146,14 @@ import sys
 CASES = [
 {cases_src}]
 
+def _nest_call(call_src):
+    """Convierte `f(args)` en `f(f(args))` para comprobar idempotencia."""
+    open_idx = call_src.find("(")
+    close_idx = call_src.rfind(")")
+    if open_idx < 0 or close_idx < open_idx:
+        return call_src
+    return call_src[:open_idx + 1] + call_src + call_src[close_idx:]
+
 def _load(path, name):
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
@@ -139,6 +170,23 @@ def main():
     namespace = {{name: getattr(mod, name) for name in dir(mod) if not name.startswith("_")}}
     failures = []
     for call_src, expected_src in CASES:
+        if expected_src.startswith("property "):
+            prop = expected_src[len("property "):].strip()
+            try:
+                if prop == "idempotent":
+                    # f(f(x)) == f(x): se anida la llamada sobre sí misma.
+                    nested = _nest_call(call_src)
+                    first = eval(nested, {{}}, dict(namespace))
+                    second = eval(call_src, {{}}, dict(namespace))
+                else:  # deterministic
+                    first = eval(call_src, {{}}, dict(namespace))
+                    second = eval(call_src, {{}}, dict(namespace))
+            except Exception as exc:
+                failures.append((call_src, f"EXC {{type(exc).__name__}}: {{exc}}", expected_src))
+                continue
+            if first != second:
+                failures.append((call_src, f"{{first!r}} vs {{second!r}}", expected_src))
+            continue
         wants_raise = expected_src.startswith("raises ")
         if wants_raise:
             exc_name = expected_src[len("raises "):].strip()
@@ -248,6 +296,24 @@ fn split_top_level_eq(line: &str) -> Option<(String, String)> {
     None
 }
 
+/// Propiedades soportadas por el contrato (B2).
+pub const PROPERTIES: &[&str] = &["idempotent", "deterministic"];
+
+/// Divide `f(x) idempotent` en (`f(x)`, `idempotent`).
+fn split_property(line: &str) -> Option<(String, String)> {
+    let lower = line.to_ascii_lowercase();
+    for prop in PROPERTIES {
+        let needle = format!(" {prop}");
+        if lower.ends_with(&needle) {
+            let call = line[..line.len() - needle.len()].trim();
+            if !call.is_empty() {
+                return Some((call.to_string(), (*prop).to_string()));
+            }
+        }
+    }
+    None
+}
+
 /// Divide `f(x) raises ValueError` en (`f(x)`, `ValueError`).
 fn split_raises(line: &str) -> Option<(String, String)> {
     let lower = line.to_ascii_lowercase();
@@ -266,6 +332,110 @@ fn looks_like_call(call: &str) -> bool {
     t.contains('(') && t.ends_with(')') && !t.starts_with("assert ")
 }
 
+/// Intérprete Python del proyecto, si existe (B3).
+///
+/// Un contrato que se ejecuta con el `python3` del sistema puede fallar por
+/// dependencias que el proyecto sí tiene en su venv, y eso se confundiría con un
+/// fallo del código. Se prefiere, en este orden:
+///
+/// 1. `LAI_PYTHON` (decisión explícita del operador).
+/// 2. `<workspace>/.venv/bin/python`, `<workspace>/venv/bin/python`.
+/// 3. `python3` del PATH.
+pub fn python_interpreter_for(workspace: &Path) -> String {
+    if let Ok(explicit) = std::env::var("LAI_PYTHON") {
+        let explicit = explicit.trim();
+        if !explicit.is_empty() {
+            return explicit.to_string();
+        }
+    }
+    for candidate in [".venv/bin/python", "venv/bin/python"] {
+        let path = workspace.join(candidate);
+        if path.is_file() {
+            return path.to_string_lossy().to_string();
+        }
+    }
+    "python3".to_string()
+}
+
+impl Contract {
+    /// ¿El contrato incluye casos de comando (`!cmd == código`)?
+    pub fn has_commands(&self) -> bool {
+        self.cases.iter().any(|c| c.call.starts_with('!'))
+    }
+}
+
+/// Ejecuta los casos de comando de un contrato en `workspace` (B1).
+///
+/// Permite verificar cualquier lenguaje sin escribir un arnés: la condición es
+/// el código de salida del comando. Un timeout cuenta como fallo explícito con
+/// su motivo, no como aprobado.
+pub fn run_command_contract(
+    contract: &Contract,
+    workspace: &Path,
+    timeout: std::time::Duration,
+) -> Result<ContractRun> {
+    let cases: Vec<&Case> = contract
+        .cases
+        .iter()
+        .filter(|c| c.call.starts_with('!'))
+        .collect();
+    if cases.is_empty() {
+        anyhow::bail!("el contrato no tiene casos de comando");
+    }
+
+    let mut output = String::new();
+    let mut passed_cases = 0usize;
+    for case in &cases {
+        let cmd = case.call.trim_start_matches('!');
+        let expected: i32 = case
+            .expected
+            .trim()
+            .parse()
+            .map_err(|_| anyhow::anyhow!("código esperado inválido: {}", case.expected))?;
+        let mut command = std::process::Command::new("sh");
+        command.arg("-c").arg(cmd).current_dir(workspace);
+        match crate::tools::run_with_timeout(command, timeout) {
+            Ok(out) => {
+                let code = out.status.code().unwrap_or(-1);
+                if code == expected {
+                    passed_cases += 1;
+                } else {
+                    output.push_str(&format!(
+                        "  case:     !{cmd}
+  expected: {expected}
+  got:      {code}
+"
+                    ));
+                    output.push_str(&format!(
+                        "  stderr:   {}
+",
+                        String::from_utf8_lossy(&out.stderr).trim()
+                    ));
+                }
+            }
+            Err(e) => {
+                output.push_str(&format!(
+                    "  case:     !{cmd}
+  error:    {e}
+"
+                ));
+            }
+        }
+    }
+
+    let total = cases.len();
+    Ok(ContractRun {
+        passed: passed_cases == total,
+        total,
+        passed_cases,
+        output: if passed_cases == total {
+            format!("CONTRACT_PASSED {total}/{total}\n")
+        } else {
+            format!("CONTRACT_FAILED {}/{total}\n{output}", total - passed_cases)
+        },
+    })
+}
+
 /// Escribe el arnés junto al módulo y lo ejecuta con el intérprete indicado.
 pub fn run_contract(
     contract: &Contract,
@@ -275,6 +445,13 @@ pub fn run_contract(
 ) -> Result<ContractRun> {
     if contract.is_empty() {
         anyhow::bail!("el contrato no tiene casos");
+    }
+    if contract.has_commands() {
+        let dir = match module_path.parent() {
+            Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+            _ => PathBuf::from("."),
+        };
+        return run_command_contract(contract, &dir, timeout);
     }
     let stem = module_path
         .file_stem()
@@ -548,6 +725,65 @@ mod tests {
     }
 
     #[test]
+    fn command_cases_are_language_agnostic() {
+        let c = Contract::from_description(
+            "CONTRACT:\n!test -f marker.txt == 0\n!test -f missing.txt == 0\n",
+        );
+        assert_eq!(c.cases.len(), 2);
+        assert!(c.has_commands());
+
+        let dir = tempfile::TempDir::new().unwrap();
+        std::fs::write(dir.path().join("marker.txt"), "x").unwrap();
+        let module = dir.path().join("any.txt");
+        std::fs::write(&module, "").unwrap();
+        let run = run_contract(&c, &module, "python3", std::time::Duration::from_secs(30)).unwrap();
+        assert!(!run.passed, "el segundo comando falla: {}", run.output);
+        assert_eq!(run.passed_cases, 1);
+        assert_eq!(run.total, 2);
+    }
+
+    #[test]
+    fn passing_command_contract_reports_success() {
+        let c = Contract::from_description("CONTRACT:\n!true == 0\n");
+        let dir = tempfile::TempDir::new().unwrap();
+        let module = dir.path().join("x.txt");
+        std::fs::write(&module, "").unwrap();
+        let run = run_contract(&c, &module, "python3", std::time::Duration::from_secs(30)).unwrap();
+        assert!(run.passed);
+        assert_eq!(run.passed_cases, 1);
+    }
+
+    #[test]
+    fn properties_are_parsed_and_enforced() {
+        let c = Contract::from_description(
+            "CONTRACT:\nnormalize(' A ') == 'A'\nnormalize(' A ') idempotent\nnext_id(1) deterministic\n",
+        );
+        assert_eq!(c.cases.len(), 3);
+        assert_eq!(c.cases[1].expected, "property idempotent");
+        assert_eq!(c.cases[2].expected, "property deterministic");
+
+        let dir = tempfile::TempDir::new().unwrap();
+        let module = dir.path().join("impl.py");
+        // Idempotente y determinista.
+        std::fs::write(
+            &module,
+            "def normalize(s):\n    return s.strip().upper()\n\ndef next_id(x):\n    return x + 1\n",
+        )
+        .unwrap();
+        let run = run_contract(&c, &module, "python3", std::time::Duration::from_secs(30)).unwrap();
+        assert!(run.passed, "{}", run.output);
+
+        // No idempotente: añade un sufijo cada vez.
+        std::fs::write(
+            &module,
+            "def normalize(s):\n    return s + '!'\n\ndef next_id(x):\n    return x + 1\n",
+        )
+        .unwrap();
+        let run = run_contract(&c, &module, "python3", std::time::Duration::from_secs(30)).unwrap();
+        assert!(!run.passed, "debía fallar la idempotencia: {}", run.output);
+    }
+
+    #[test]
     fn raises_cases_are_parsed_and_enforced() {
         let c = Contract::from_description(
             "CONTRACT:\nparse('1h') == 3600\nparse('bad') raises ValueError\n",
@@ -650,15 +886,27 @@ pub fn decompose(contract: &Contract) -> Vec<SubGoal> {
     for (symbol, cases) in groups {
         // Separa casos de error de casos de resultado: son sub-objetivos
         // distintos (una cosa es calcular, otra rechazar entradas inválidas).
-        let (errors, results): (Vec<Case>, Vec<Case>) = cases
+        let (errors, rest): (Vec<Case>, Vec<Case>) = cases
             .into_iter()
             .partition(|c| c.expected.contains("raises") || c.expected.starts_with("EXC"));
+        let (properties, results): (Vec<Case>, Vec<Case>) = rest
+            .into_iter()
+            .partition(|c| c.expected.starts_with("property "));
 
         if !results.is_empty() {
             goals.push(SubGoal {
                 name: symbol.clone(),
                 description: format!("Implementar el comportamiento normal de `{symbol}`"),
                 cases: results,
+            });
+        }
+        if !properties.is_empty() {
+            goals.push(SubGoal {
+                name: format!("{symbol}__properties"),
+                description: format!(
+                    "Cumplir las propiedades de `{symbol}` (idempotencia, determinismo)"
+                ),
+                cases: properties,
             });
         }
         if !errors.is_empty() {
@@ -678,6 +926,8 @@ pub fn decompose(contract: &Contract) -> Vec<SubGoal> {
 pub fn render_case(case: &Case) -> String {
     if let Some(exc) = case.expected.strip_prefix("raises ") {
         format!("{} raises {}", case.call, exc)
+    } else if let Some(prop) = case.expected.strip_prefix("property ") {
+        format!("{} {prop}", case.call)
     } else {
         format!("{} == {}", case.call, case.expected)
     }

@@ -736,6 +736,11 @@ pub enum SpecialistCommands {
             help = "Máximo de muestras aceptadas por tarea"
         )]
         max_per_task: usize,
+        #[arg(
+            long,
+            help = "Descomponer el contrato en sub-objetivos cuando la tarea completa falla"
+        )]
+        decompose: bool,
     },
     /// Pipeline completo: train -> quantize -> validate
     Pipeline {
@@ -937,6 +942,7 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
             val_fraction,
             seed,
             max_per_task,
+            decompose,
         } => {
             cmd_synthesize(
                 &tasks_path,
@@ -947,6 +953,7 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
                 val_fraction,
                 seed,
                 max_per_task,
+                decompose,
             )
             .await;
         }
@@ -1191,8 +1198,9 @@ async fn cmd_synthesize(
     val_fraction: f64,
     seed: u64,
     max_per_task: usize,
+    decompose: bool,
 ) {
-    use crate::specialist_data::{load_tasks, synthesize, SynthesisConfig};
+    use crate::specialist_data::{load_tasks, synthesize, synthesize_decomposed, SynthesisConfig};
 
     let tasks = match load_tasks(std::path::Path::new(tasks_path)) {
         Ok(t) => t,
@@ -1223,14 +1231,24 @@ async fn cmd_synthesize(
         config.candidates_per_task
     );
 
-    match synthesize(
-        &tasks,
-        &config,
-        &generator,
-        std::path::Path::new(output_dir),
-    )
-    .await
-    {
+    let outcome = if decompose {
+        synthesize_decomposed(
+            &tasks,
+            &config,
+            &generator,
+            std::path::Path::new(output_dir),
+        )
+        .await
+    } else {
+        synthesize(
+            &tasks,
+            &config,
+            &generator,
+            std::path::Path::new(output_dir),
+        )
+        .await
+    };
+    match outcome {
         Ok(report) => {
             println!("Tareas:              {}", report.tasks);
             println!("Candidatos generados: {}", report.candidates_generated);
@@ -1258,7 +1276,7 @@ async fn cmd_synthesize(
                 }
             }
 
-            if report.accepted == 0 {
+            if report.accepted == 0 && report.sub_goal_samples == 0 {
                 eprintln!(
                     "\n❌ Ningún candidato superó su contrato: no se generó dataset. \
                      Un dataset vacío es mejor que uno con datos incorrectos."

@@ -319,10 +319,52 @@ where
 mod tests {
     use super::*;
 
+    /// E2: medición real de energía. Requiere `/sys/class/powercap/intel-rapl:*`
+    /// legible (habitualmente root). Se ejecuta con `--ignored`; en la suite
+    /// normal aparece como `ignored`, no como `ok` sin haber medido nada.
     #[test]
-    fn rapl_monitor_new_works_or_fails_gracefully() {
-        // En CI puede no haber RAPL; la prueba verifica que no panic
-        let _ = RaplMonitor::new();
+    #[ignore = "requiere RAPL legible (root o permisos en powercap); ejecutar con --ignored"]
+    fn real_rapl_energy_increases_with_work() {
+        let can_read = std::fs::read_dir("/sys/class/powercap")
+            .ok()
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .any(|e| std::fs::read_to_string(e.path().join("energy_uj")).is_ok())
+            })
+            .unwrap_or(false);
+        assert!(
+            can_read,
+            "RAPL no legible: ejecuta con permisos adecuados o no pidas este test"
+        );
+
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let (_, energy) = rt
+            .block_on(measure_with_rapl(|| async {
+                let mut acc: u64 = 0;
+                for i in 0..5_000_000u64 {
+                    acc = acc.wrapping_add(i.wrapping_mul(7));
+                }
+                std::hint::black_box(acc);
+            }))
+            .unwrap();
+        assert!(
+            energy.map(|e| e > 0.0).unwrap_or(false),
+            "con RAPL legible y trabajo real, la energía debe ser > 0: {energy:?}"
+        );
+    }
+
+    #[test]
+    fn rapl_monitor_new_reports_why_it_failed() {
+        // Con RAPL disponible debe construirse; sin él, el error debe explicar
+        // el motivo (no un fallo opaco). Ambos caminos son verificables.
+        match RaplMonitor::new() {
+            Ok(_) => {}
+            Err(e) => assert!(
+                !e.trim().is_empty(),
+                "el error de RAPL debe explicar el motivo, no estar vacío"
+            ),
+        }
     }
 
     #[test]

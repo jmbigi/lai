@@ -58,6 +58,28 @@ pub struct BudgetStore {
     conn: Connection,
 }
 
+/// CPU consumida por el proceso en milisegundos (D5).
+///
+/// Se mide con `getrusage` (user+system), no se estima. En plataformas sin
+/// `getrusage` devuelve `None` para no inventar una cifra.
+pub fn cpu_time_ms() -> Option<u64> {
+    #[cfg(unix)]
+    {
+        let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
+        let rc = unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut usage) };
+        if rc != 0 {
+            return None;
+        }
+        let user = usage.ru_utime.tv_sec as u64 * 1000 + usage.ru_utime.tv_usec as u64 / 1000;
+        let sys = usage.ru_stime.tv_sec as u64 * 1000 + usage.ru_stime.tv_usec as u64 / 1000;
+        Some(user + sys)
+    }
+    #[cfg(not(unix))]
+    {
+        None
+    }
+}
+
 fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -341,6 +363,37 @@ impl BudgetStore {
         Ok(to_u64(reserved))
     }
 
+    /// Consumo agregado de **todas** las sesiones del almacén (D4).
+    ///
+    /// Permite imponer un límite por workspace, no solo por sesión. Devuelve
+    /// (tokens_usados, coste_centavos_usado).
+    pub fn workspace_total(&self) -> Result<(u64, u64)> {
+        let row: (i64, i64) = self.conn.query_row(
+            "SELECT COALESCE(SUM(tokens_used),0), COALESCE(SUM(cost_cents_used),0)
+             FROM session_budget",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        Ok((to_u64(row.0), to_u64(row.1)))
+    }
+
+    /// Comprueba un tope de workspace antes de reservar (D4).
+    pub fn check_workspace_cap(&self, max_tokens: u64, reserve_tokens: u64) -> Result<()> {
+        if max_tokens == 0 {
+            return Ok(());
+        }
+        let (used, _) = self.workspace_total()?;
+        if used.saturating_add(reserve_tokens) > max_tokens {
+            anyhow::bail!(
+                "tope de workspace excedido: {} usados + {} reservados > {}",
+                used,
+                reserve_tokens,
+                max_tokens
+            );
+        }
+        Ok(())
+    }
+
     pub fn snapshot(&self, session_id: &str) -> Result<Option<BudgetSnapshot>> {
         let mut stmt = self.conn.prepare(
             "SELECT session_id, tokens_used, tokens_reserved, cost_cents_used,
@@ -467,19 +520,33 @@ impl DurableBudget {
         })
     }
 
+    /// El presupuesto durable está **activo por defecto** (D3): un límite que
+    /// hay que recordar activar no protege. Se desactiva explícitamente con
+    /// `LAI_DURABLE_BUDGET=0` (p. ej. en tests o entornos efímeros).
     pub fn enabled() -> bool {
-        matches!(
+        !matches!(
             std::env::var("LAI_DURABLE_BUDGET")
                 .unwrap_or_default()
                 .trim()
                 .to_ascii_lowercase()
                 .as_str(),
-            "1" | "true" | "yes" | "on"
+            "0" | "false" | "no" | "off"
         )
     }
 
     pub fn reserve(&mut self, tokens: u64, cost_cents: u64) -> Result<ReserveOutcome> {
+        // D4: tope agregado por workspace, si el operador lo define.
+        let cap = std::env::var("LAI_WORKSPACE_MAX_TOKENS")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .unwrap_or(0);
+        self.store.check_workspace_cap(cap, tokens)?;
         self.store.reserve(&self.session_id, tokens, cost_cents)
+    }
+
+    /// CPU consumida por el proceso (D5), si el SO la expone.
+    pub fn cpu_ms(&self) -> Option<u64> {
+        cpu_time_ms()
     }
 
     pub fn settle(
@@ -632,6 +699,7 @@ mod tests {
             let child = std::process::Command::new(&exe)
                 .args([
                     "--exact",
+                    "--ignored",
                     "budget_store::tests::budget_child_reserve",
                     "--nocapture",
                 ])
@@ -649,10 +717,12 @@ mod tests {
             .filter(|ok| *ok)
             .count();
 
-        // Cada hijo reserva 600 de 1000: como mucho uno puede conseguirlo.
-        assert!(
-            granted <= 1,
-            "se concedieron {granted} reservas de 600 sobre 1000; debe ser <= 1"
+        // Cada hijo reserva 600 de 1000: exactamente uno debe conseguirlo.
+        // `<= 1` solo pasaría trivialmente si ningún hijo llegara a reservar;
+        // exigir 1 demuestra que el mecanismo funciona *y* que no sobreconcede.
+        assert_eq!(
+            granted, 1,
+            "de 4 procesos pidiendo 600/1000 debe concederse exactamente 1, no {granted}"
         );
         let snap = BudgetStore::open(&db)
             .unwrap()
@@ -666,13 +736,16 @@ mod tests {
         );
     }
 
-    /// Cuerpo del proceso hijo. Sin la variable de entorno no hace nada, así
-    /// que ejecutarse como parte de la suite normal es inocuo.
+    /// Cuerpo del proceso hijo del test de concurrencia.
+    ///
+    /// No es un test en sí: es el programa que ejecuta el hijo. Se marca
+    /// `#[ignore]` para que la suite normal lo reporte como *ignored* en lugar
+    /// de *ok* sin haber comprobado nada, y el padre lo invoca con `--ignored`.
     #[test]
+    #[ignore = "cuerpo del proceso hijo; lo lanza concurrent_processes_cannot_oversubscribe con --ignored"]
     fn budget_child_reserve() {
-        let Ok(spec) = std::env::var("LAI_BUDGET_CHILD") else {
-            return;
-        };
+        let spec = std::env::var("LAI_BUDGET_CHILD")
+            .expect("LAI_BUDGET_CHILD debe estar definido al invocar este hijo");
         let (db, session) = spec.rsplit_once('#').expect("formato db#sesion");
         let mut store = BudgetStore::open(Path::new(db)).unwrap();
         let ok = matches!(
@@ -684,6 +757,45 @@ mod tests {
             std::process::exit(0);
         }
         std::process::exit(3);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cpu_time_is_measured_not_estimated() {
+        // Debe devolver un valor y no decrecer tras trabajo real.
+        let before = cpu_time_ms().expect("getrusage disponible en Unix");
+        let mut acc = 0u64;
+        for i in 0..200_000u64 {
+            acc = acc.wrapping_add(i.wrapping_mul(3));
+        }
+        std::hint::black_box(acc);
+        let after = cpu_time_ms().unwrap();
+        assert!(after >= before, "el tiempo de CPU no debe retroceder");
+    }
+
+    #[test]
+    fn workspace_total_sums_every_session() {
+        let (mut s, _d) = store();
+        s.ensure_session("a", 1000, 0, 0).unwrap();
+        s.ensure_session("b", 1000, 0, 0).unwrap();
+        s.reserve("a", 100, 0).unwrap();
+        s.settle("a", 100, 0, 100, 0).unwrap();
+        s.reserve("b", 50, 0).unwrap();
+        s.settle("b", 50, 0, 50, 0).unwrap();
+        let (used, _) = s.workspace_total().unwrap();
+        assert_eq!(used, 150, "debe sumar ambas sesiones");
+    }
+
+    #[test]
+    fn workspace_cap_blocks_over_the_aggregate() {
+        let (mut s, _d) = store();
+        s.ensure_session("a", 1000, 0, 0).unwrap();
+        s.reserve("a", 100, 0).unwrap();
+        s.settle("a", 100, 0, 100, 0).unwrap();
+        assert!(s.check_workspace_cap(150, 40).is_ok());
+        assert!(s.check_workspace_cap(150, 60).is_err());
+        // 0 = sin tope.
+        assert!(s.check_workspace_cap(0, 10_000).is_ok());
     }
 
     #[test]

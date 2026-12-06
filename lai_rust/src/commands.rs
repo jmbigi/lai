@@ -630,7 +630,9 @@ pub async fn cmd_code(
                 match crate::contract::run_contract(
                     &contract,
                     file_path,
-                    "python3",
+                    &crate::contract::python_interpreter_for(
+                        &std::env::current_dir().unwrap_or_default(),
+                    ),
                     std::time::Duration::from_secs(120),
                 ) {
                     Ok(run) if run.passed => {
@@ -1067,7 +1069,7 @@ fn run_step_contract(
         crate::contract::run_contract(
             &contract,
             &module,
-            "python3",
+            &crate::contract::python_interpreter_for(workspace),
             std::time::Duration::from_secs(120),
         )
         .map_err(|e| e.to_string()),
@@ -1510,7 +1512,8 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     // costumbre. `auto` (por defecto) usa el perfil más capaz que quepa; así un
     // modelo con 4 096 tokens no recibe 27 esquemas que no caben.
     let tool_profile = if profile.eq_ignore_ascii_case("auto") {
-        crate::token_audit::suggest_profile(context_window)
+        // C3: la tarea también cuenta, no solo la ventana.
+        crate::token_audit::suggest_profile_for_task(task, context_window)
     } else {
         match crate::tools::ToolProfile::from_str(profile) {
             Some(p) => p,
@@ -1520,7 +1523,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
                      (opciones: auto, full, bash, lazy).",
                     profile
                 );
-                crate::token_audit::suggest_profile(context_window)
+                crate::token_audit::suggest_profile_for_task(task, context_window)
             }
         }
     };
@@ -3049,6 +3052,28 @@ Do not reply with analysis or questions — act."
             session_budget.summary()
         );
         std::process::exit(3);
+    }
+
+    // D6: puerta de aceptación al terminar `auto`. No sustituye a
+    // `verify-clean` (que prueba el parche en limpio), pero impide declarar
+    // éxito sin edición y sin tests en verde.
+    let evidence = crate::acceptance::AutoEvidence {
+        tests_passed: last_tests_passed == Some(true),
+        scope_violations: 0,
+        budget_blocked,
+        edits_made,
+    };
+    match crate::acceptance::decide_auto(&evidence) {
+        crate::acceptance::AutoDecision::Accepted => {
+            println!("✅ Aceptación de `auto`: edición verificada y tests en verde.");
+        }
+        crate::acceptance::AutoDecision::Rejected(reasons) => {
+            eprintln!("⛔ `auto` NO puede declararse exitoso:");
+            for reason in reasons {
+                eprintln!("   - {reason}");
+            }
+            std::process::exit(1);
+        }
     }
 }
 
@@ -6450,7 +6475,17 @@ pub async fn cmd_routing_load_history(path: Option<String>) {
 ///
 /// Sale con código 1 si el perfil por defecto (`full`) no cabe en la ventana:
 /// así la regla es verificable en CI y no solo una recomendación.
-pub async fn cmd_tokens(window: Option<usize>, response: Option<usize>, json: bool) {
+#[allow(clippy::too_many_arguments)]
+pub async fn cmd_tokens(
+    window: Option<usize>,
+    response: Option<usize>,
+    json: bool,
+    exact: bool,
+    base_url: &str,
+    model: &str,
+    cache_cached: Option<u64>,
+    cache_prompt: Option<u64>,
+) {
     use crate::token_audit;
 
     let window = window.unwrap_or_else(crate::context_budget::context_window_from_env);
@@ -6477,6 +6512,40 @@ pub async fn cmd_tokens(window: Option<usize>, response: Option<usize>, json: bo
             println!("{}", "─".repeat(46));
         }
         println!("Perfil sugerido para esta ventana: {}", suggested.as_str());
+    }
+
+    // C1: medición exacta del coste de esquemas con el tokenizador del runtime.
+    if exact {
+        let registry = crate::tools::ToolRegistry::new();
+        let tools = registry.get_tools_schema_for(suggested);
+        match serde_json::to_string(&tools) {
+            Ok(json_tools) => {
+                let client = crate::llm::LlmClient::new(base_url.to_string(), model.to_string());
+                match client.count_tokens(&json_tools).await {
+                    Ok(n) => println!(
+                        "\nTokenizador real ({model}): {} tokens para {} esquemas del perfil '{}'",
+                        n,
+                        tools.len(),
+                        suggested.as_str()
+                    ),
+                    Err(e) => eprintln!(
+                        "\n⚠ No se pudo medir con /tokenize ({e}); se mantiene la estimación."
+                    ),
+                }
+            }
+            Err(e) => eprintln!("No se pudo serializar los esquemas: {e}"),
+        }
+    }
+
+    // C2: reutilización real de caché, si el operador aporta las cifras.
+    if let (Some(cached), Some(prompt)) = (cache_cached, cache_prompt) {
+        match token_audit::cache_reuse_ratio(cached, prompt) {
+            Some(ratio) => println!(
+                "Reutilización de caché: {:.1}% ({cached}/{prompt} tokens)",
+                ratio * 100.0
+            ),
+            None => eprintln!("No se puede calcular el ratio: prompt_tokens = 0"),
+        }
     }
 
     // Falla si el perfil que se usa por defecto no cabe: la regla se comprueba.

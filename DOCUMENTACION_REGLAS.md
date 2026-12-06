@@ -183,6 +183,25 @@ modelo local de 8B o menos, cada token de prompt desplaza un token de contexto
   empeora la resolución. El objetivo es el par (corrección, tokens), no solo el
   segundo.
 
+### Regla 15: Los tests deben ser eficientes, veraces y efectivos
+
+**Un test que nunca falla no es un test.** Un test que no puede fallar no
+demuestra nada, ocupa tiempo de ejecución y da una falsa sensación de cobertura.
+
+- **Efectivo:** cada test contiene al menos una aserción que puede fallar. Si el
+  código se rompe, el test debe romperse.
+- **Veraz:** un test que no puede ejecutarse en este entorno se marca
+  `#[ignore = "motivo"]` y aparece como *ignored*, nunca como *ok* tras un
+  `return` silencioso.
+- **Eficiente:** los tests no dependen de la red, de modelos ni de hardware
+  ausente. Lo que necesite entorno real se marca `#[ignore]` y se ejecuta
+  explícitamente (`cargo test -- --ignored`).
+- **Falsable:** una aserción de la forma `x <= 1` que también se cumple con
+  `x == 0` no demuestra nada; se exige el valor concreto (`x == 1`).
+- **Verificación determinista:** `python scripts/check_tests.py` detecta tests
+  sin aserciones y skips silenciosos, y **falla** si los hay. Se ejecuta en
+  `make check`.
+
 ---
 
 ## 2. Definiciones para evitar ambigüedades

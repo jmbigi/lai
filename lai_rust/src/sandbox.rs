@@ -501,13 +501,42 @@ mod tests {
         }
     }
 
+    /// Estado de sandbox simulado como disponible: el argv se construye igual
+    /// que con bwrap real, así el test no depende de la máquina.
+    fn available_status() -> SandboxStatus {
+        SandboxStatus {
+            available: true,
+            mechanism: "bubblewrap".to_string(),
+            detail: "simulado para el test".to_string(),
+            probe_executed: true,
+        }
+    }
+
+    fn argv_with_net(command: &str, allow_net: bool) -> Vec<String> {
+        match build_command_full(
+            command,
+            Path::new("/tmp"),
+            false,
+            allow_net,
+            &available_status(),
+        ) {
+            Ok(Some(cmd)) => {
+                let mut out = vec![cmd.get_program().to_string_lossy().to_string()];
+                out.extend(
+                    cmd.get_args()
+                        .map(|a| a.to_string_lossy().to_string())
+                        .collect::<Vec<_>>(),
+                );
+                out
+            }
+            other => panic!("se esperaba un comando de sandbox, llegó {other:?}"),
+        }
+    }
+
     #[test]
     fn wrap_argv_has_isolation_flags() {
-        let argv = wrapped_argv("echo hi", Path::new("/tmp"));
-        if argv.is_empty() {
-            // Sin bwrap disponible no hay nada que comprobar.
-            return;
-        }
+        let argv = argv_with_net("echo hi", false);
+        assert!(!argv.is_empty(), "el argv no puede quedar vacío");
         assert_eq!(argv[0], "bwrap");
         for flag in [
             "--unshare-all",
@@ -550,20 +579,16 @@ mod tests {
 
     #[test]
     fn network_is_blocked_by_default() {
-        let argv = wrapped_argv_with_net("echo hi", Path::new("/tmp"), false);
-        if argv.is_empty() {
-            return;
-        }
+        let argv = argv_with_net("echo hi", false);
+        assert!(!argv.is_empty());
         assert!(argv.iter().any(|a| a == "--unshare-all"), "{argv:?}");
         assert!(!argv.iter().any(|a| a == "--share-net"), "{argv:?}");
     }
 
     #[test]
     fn network_can_be_allowed_explicitly() {
-        let argv = wrapped_argv_with_net("echo hi", Path::new("/tmp"), true);
-        if argv.is_empty() {
-            return;
-        }
+        let argv = argv_with_net("echo hi", true);
+        assert!(!argv.is_empty());
         assert!(argv.iter().any(|a| a == "--share-net"), "{argv:?}");
         // `--unshare-all` sigue presente, pero `--share-net` lo anula solo para
         // la red; el resto de namespaces permanece aislado.

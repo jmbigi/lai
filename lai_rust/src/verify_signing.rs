@@ -73,6 +73,36 @@ pub fn verify_signed_artifact(artifact: &SignedArtifact) -> Result<()> {
         .map_err(|_| anyhow::anyhow!("firma Ed25519 inválida"))
 }
 
+/// Comprueba que la clave privada no sea legible por otros usuarios (D2).
+///
+/// Una firma con una clave que cualquier proceso puede leer no aporta
+/// procedencia. Se exige en Unix que el archivo no tenga permisos de grupo/otros
+/// (`mode & 0o077 == 0`) y que sea un archivo regular.
+pub fn check_key_custody(key_path: &Path) -> Result<()> {
+    let meta = std::fs::metadata(key_path)
+        .with_context(|| format!("no se pudo leer la clave {}", key_path.display()))?;
+    if !meta.is_file() {
+        anyhow::bail!(
+            "la clave de firma no es un archivo regular: {}",
+            key_path.display()
+        );
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let mode = meta.mode() & 0o777;
+        if mode & 0o077 != 0 {
+            anyhow::bail!(
+                "la clave {} es accesible por grupo/otros (modo {:o}); \
+                 usa `chmod 600` antes de firmar",
+                key_path.display(),
+                mode
+            );
+        }
+    }
+    Ok(())
+}
+
 /// Firma el JSON de un `VerificationResult` si `LAI_VERIFIER_SIGNING_KEY` está
 /// definida. Devuelve `Ok(None)` si la firma no está configurada (no es un
 /// fallback silencioso: el llamador debe mostrar que no está firmado).
@@ -85,8 +115,10 @@ pub fn maybe_sign(
     if key_path.is_empty() {
         return Ok(None);
     }
+    let key = Path::new(&key_path);
+    check_key_custody(key)?;
     let payload = serde_json::to_vec(result).context("serializando resultado para firmar")?;
-    sign_payload(&payload, Path::new(&key_path)).map(Some)
+    sign_payload(&payload, key).map(Some)
 }
 
 #[cfg(test)]
@@ -98,7 +130,35 @@ mod tests {
         let (pkcs8, _) = generate_keypair().unwrap();
         let path = dir.join("verifier.key");
         std::fs::write(&path, pkcs8).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        }
         path
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn custody_rejects_a_world_readable_key() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = TempDir::new().unwrap();
+        let (pkcs8, _) = generate_keypair().unwrap();
+        let path = dir.path().join("k");
+        std::fs::write(&path, pkcs8).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert!(
+            check_key_custody(&path).is_err(),
+            "una clave 0644 no debe aceptarse"
+        );
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(check_key_custody(&path).is_ok());
+    }
+
+    #[test]
+    fn custody_rejects_a_missing_key() {
+        let dir = TempDir::new().unwrap();
+        assert!(check_key_custody(&dir.path().join("nope")).is_err());
     }
 
     #[test]

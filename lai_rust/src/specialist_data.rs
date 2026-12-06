@@ -27,7 +27,7 @@
 //! La generación se inyecta como función, de modo que el pipeline es testeable
 //! sin modelo y el mismo código sirve para cualquier LLM local.
 
-use crate::contract::{Case, Contract};
+use crate::contract::Contract;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -47,6 +47,10 @@ pub struct TaskSpec {
     /// Nombre del archivo/módulo donde se evaluará (sin extensión).
     #[serde(default = "default_entry")]
     pub entry: String,
+    /// Casos **ocultos**: NO filtran; solo se evalúan sobre lo aceptado para
+    /// medir si el contrato se quedó corto (B4). Un holdout que nunca filtró.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hidden: Vec<String>,
 }
 
 fn default_language() -> String {
@@ -57,21 +61,21 @@ fn default_entry() -> String {
 }
 
 impl TaskSpec {
+    /// Contrato de la tarea.
+    ///
+    /// Usa el **mismo parser** que el resto del sistema (`Contract::from_description`),
+    /// para que `f(x) raises Error` no se descarte. Antes se partía solo por
+    /// `==` y los casos de excepción se perdían en silencio.
     pub fn contract(&self) -> Contract {
-        let mut cases = Vec::new();
-        for line in &self.contract {
-            if let Some((call, expected)) = line.split_once("==") {
-                let call = call.trim();
-                let expected = expected.trim();
-                if !call.is_empty() && !expected.is_empty() {
-                    cases.push(Case {
-                        call: call.to_string(),
-                        expected: expected.to_string(),
-                    });
-                }
-            }
+        Contract::from_description(&format!("CONTRACT:\n{}\n", self.contract.join("\n")))
+    }
+
+    /// Contrato de los casos ocultos (B4), si los hay.
+    pub fn hidden_contract(&self) -> Contract {
+        if self.hidden.is_empty() {
+            return Contract::default();
         }
-        Contract { cases }
+        Contract::from_description(&format!("CONTRACT:\n{}\n", self.hidden.join("\n")))
     }
 }
 
@@ -110,6 +114,13 @@ pub struct AcceptedSample {
     pub contract_sha256: String,
     /// Intento (1-based) en que se aceptó.
     pub attempt: usize,
+    /// Sub-objetivo que verifica esta muestra. `full` = contrato completo.
+    #[serde(default = "default_sub_goal")]
+    pub sub_goal: String,
+}
+
+fn default_sub_goal() -> String {
+    "full".into()
 }
 
 /// Estadísticas por tarea, para poder publicar la tasa de aceptación real.
@@ -134,6 +145,17 @@ pub struct SynthesisReport {
     pub train_samples: usize,
     pub val_samples: usize,
     pub acceptance_rate: f64,
+    /// Holdout: casos ocultos evaluados sobre lo aceptado (B4). No filtraron.
+    #[serde(default)]
+    pub holdout_checked: usize,
+    #[serde(default)]
+    pub holdout_passed: usize,
+    /// Muestras parciales por sub-objetivo (A4), en `subgoals.jsonl`.
+    #[serde(default)]
+    pub sub_goal_samples: usize,
+    /// Tasa de aceptación por sub-objetivo (nombre → [intentos, aceptados]).
+    #[serde(default)]
+    pub per_sub_goal: std::collections::BTreeMap<String, [usize; 2]>,
     pub per_task: Vec<TaskStats>,
     pub config: SynthesisConfigReport,
     /// SHA-256 del conjunto de entrenamiento, para verificar que no cambió.
@@ -203,10 +225,14 @@ fn verify_candidate(
     let dir = tempfile::TempDir::new().context("creando directorio temporal")?;
     let module = dir.path().join(format!("{entry}.py"));
     std::fs::write(&module, code).context("escribiendo candidato")?;
+    // B3: usa el intérprete del proyecto si existe.
+    let python = crate::contract::python_interpreter_for(
+        &std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
+    );
     crate::contract::run_contract(
         contract,
         &module,
-        "python3",
+        &python,
         std::time::Duration::from_secs(60),
     )
 }
@@ -297,6 +323,7 @@ pub async fn synthesize(
                         task_id: spec.id.clone(),
                         contract_sha256: digest.clone(),
                         attempt,
+                        sub_goal: "full".into(),
                     });
                     stats.accepted += 1;
                 }
@@ -319,6 +346,29 @@ pub async fn synthesize(
         }
 
         per_task.push(stats);
+    }
+
+    // B4: evaluar los casos ocultos sobre las muestras aceptadas. Mide si el
+    // contrato se quedó corto; no filtra (ya están aceptadas).
+    let (mut holdout_checked, mut holdout_passed) = (0usize, 0usize);
+    for sample in &accepted {
+        let Some(spec) = tasks.iter().find(|t| t.id == sample.task_id) else {
+            continue;
+        };
+        if spec.hidden.is_empty() {
+            continue;
+        }
+        let hidden =
+            Contract::from_description(&format!("CONTRACT:\n{}\n", spec.hidden.join("\n")));
+        if hidden.is_empty() {
+            continue;
+        }
+        holdout_checked += 1;
+        if let Ok(run) = verify_candidate(&spec.entry, &sample.completion, &hidden) {
+            if run.passed {
+                holdout_passed += 1;
+            }
+        }
     }
 
     // Split determinista por hash del id.
@@ -355,6 +405,10 @@ pub async fn synthesize(
         } else {
             (train.len() + val.len()) as f64 / total_attempts as f64
         },
+        holdout_checked,
+        holdout_passed,
+        sub_goal_samples: 0,
+        per_sub_goal: std::collections::BTreeMap::new(),
         per_task,
         config: SynthesisConfigReport {
             candidates_per_task: config.candidates_per_task,
@@ -372,15 +426,100 @@ pub async fn synthesize(
     Ok(report)
 }
 
+/// Síntesis con descomposición (A4).
+///
+/// Primero intenta la tarea completa. Solo para las tareas que **no** consiguen
+/// ninguna muestra válida, descompone el contrato en sub-objetivos y prueba cada
+/// uno por separado. Así se obtiene:
+///
+/// - datos parciales utilizables para entrenamiento por paso, y
+/// - una medición de **qué** parte falla (p. ej. el comportamiento normal sí,
+///   la validación de errores no), en vez de un 0/4 opaco.
+///
+/// Las muestras parciales NO entran en `train.jsonl` (no son soluciones
+/// completas): van a `subgoals.jsonl` con su propio contrato.
+pub async fn synthesize_decomposed(
+    tasks: &[TaskSpec],
+    config: &SynthesisConfig,
+    generator: &dyn CandidateGenerator,
+    output_dir: &Path,
+) -> Result<SynthesisReport> {
+    let mut report = synthesize(tasks, config, generator, output_dir).await?;
+
+    let mut sub_samples: Vec<AcceptedSample> = Vec::new();
+    let mut per_sub: std::collections::BTreeMap<String, [usize; 2]> =
+        std::collections::BTreeMap::new();
+
+    for spec in tasks {
+        let failed = report
+            .per_task
+            .iter()
+            .any(|t| t.task_id == spec.id && t.accepted == 0);
+        if !failed {
+            continue;
+        }
+        let contract = spec.contract();
+        for goal in crate::contract::decompose(&contract) {
+            let name = format!("{}::{}", spec.id, goal.name);
+            let goal_contract = goal.contract();
+            let mut attempts = 0usize;
+            let mut accepted = 0usize;
+            for _ in 0..config.candidates_per_task {
+                if accepted >= config.max_accepted_per_task {
+                    break;
+                }
+                let prompt = build_prompt_with(&spec.task, &goal_contract);
+                let Ok(code) = generator.generate(&prompt).await else {
+                    continue;
+                };
+                attempts += 1;
+                match verify_candidate(&spec.entry, &code, &goal_contract) {
+                    Ok(run) if run.passed => {
+                        sub_samples.push(AcceptedSample {
+                            prompt: format!("{} [{}]", spec.task, goal.description),
+                            completion: code,
+                            task_id: spec.id.clone(),
+                            contract_sha256: contract_digest(&goal_contract),
+                            attempt: accepted + 1,
+                            sub_goal: name.clone(),
+                        });
+                        accepted += 1;
+                    }
+                    _ => {}
+                }
+            }
+            per_sub.insert(name, [attempts, accepted]);
+        }
+    }
+
+    sub_samples.sort_by(|a, b| (&a.task_id, &a.sub_goal).cmp(&(&b.task_id, &b.sub_goal)));
+    if !sub_samples.is_empty() {
+        let path = output_dir.join("subgoals.jsonl");
+        std::fs::write(&path, to_jsonl(&sub_samples)?)
+            .with_context(|| format!("escribiendo {}", path.display()))?;
+    }
+
+    report.sub_goal_samples = sub_samples.len();
+    report.per_sub_goal = per_sub;
+    let manifest = output_dir.join("manifest.json");
+    std::fs::write(&manifest, serde_json::to_string_pretty(&report)?)
+        .with_context(|| format!("escribiendo {}", manifest.display()))?;
+    Ok(report)
+}
+
 fn normalize_completion(code: &str) -> String {
     code.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Prompt de síntesis: pide solo código y enumera los casos del contrato.
 pub fn build_prompt(spec: &TaskSpec) -> String {
+    build_prompt_with(&spec.task, &spec.contract())
+}
+
+/// Prompt para una parte de la tarea (sub-objetivo) con su contrato.
+pub fn build_prompt_with(task: &str, contract: &Contract) -> String {
     let mut p = String::from("Write ONLY valid Python code, no markdown, no explanations.\n");
-    p.push_str(&format!("Task: {}\n", spec.task));
-    let contract = spec.contract();
+    p.push_str(&format!("Task: {}\n", task));
     if !contract.is_empty() {
         p.push_str(&contract.as_prompt_section());
     }
@@ -397,6 +536,7 @@ fn to_jsonl(samples: &[AcceptedSample]) -> Result<String> {
             "completion": s.completion,
             "task_id": s.task_id,
             "contract_sha256": s.contract_sha256,
+            "sub_goal": s.sub_goal,
         });
         out.push_str(&serde_json::to_string(&line)?);
         out.push('\n');
@@ -432,6 +572,7 @@ mod tests {
             contract: cases.iter().map(|s| s.to_string()).collect(),
             language: "python".into(),
             entry: "solution".into(),
+            hidden: Vec::new(),
         }
     }
 
@@ -603,6 +744,116 @@ mod tests {
         let tasks = load_tasks(&path).unwrap();
         assert_eq!(tasks.len(), 1);
         assert_eq!(tasks[0].id, "a");
+    }
+
+    #[tokio::test]
+    async fn holdout_cases_are_evaluated_but_do_not_filter() {
+        // Contrato acepta cualquier f que devuelva 2 para f(1). El caso oculto
+        // exige f(2)==4, que el contrato no comprobó.
+        let mut t = spec("t", "Return something", &["f(1) == 2"]);
+        t.hidden = vec!["f(2) == 4".into()];
+        // Implementación que acierta el contrato pero falla el holdout.
+        let gen = QueueGenerator::new(vec!["def f(x):\n    return 2\n"]);
+        let dir = tempfile::TempDir::new().unwrap();
+        let cfg = SynthesisConfig {
+            candidates_per_task: 1,
+            val_fraction: 0.0,
+            ..Default::default()
+        };
+        let report = synthesize(&[t], &cfg, &gen, dir.path()).await.unwrap();
+        assert_eq!(report.accepted, 1, "el holdout no debe filtrar");
+        assert_eq!(report.holdout_checked, 1);
+        assert_eq!(report.holdout_passed, 0, "la muestra falla el holdout");
+    }
+
+    #[tokio::test]
+    async fn holdout_passes_when_the_implementation_generalises() {
+        let mut t = spec("t", "Double", &["f(1) == 2"]);
+        t.hidden = vec!["f(2) == 4".into(), "f(0) == 0".into()];
+        let gen = QueueGenerator::new(vec!["def f(x):\n    return x * 2\n"]);
+        let dir = tempfile::TempDir::new().unwrap();
+        let cfg = SynthesisConfig {
+            candidates_per_task: 1,
+            val_fraction: 0.0,
+            ..Default::default()
+        };
+        let report = synthesize(&[t], &cfg, &gen, dir.path()).await.unwrap();
+        assert_eq!(report.holdout_checked, 1);
+        assert_eq!(report.holdout_passed, 1);
+    }
+
+    #[tokio::test]
+    async fn decomposition_recovers_partial_data_when_the_full_task_fails() {
+        // Contrato completo: comportamiento normal + validación de errores.
+        // El modelo solo sabe hacer el comportamiento normal.
+        let t = spec(
+            "parse",
+            "parse_duration converts '1h' to seconds and rejects bad input",
+            &[
+                "parse_duration('1h') == 3600",
+                "parse_duration('bad') raises ValueError",
+            ],
+        );
+        let gen = QueueGenerator::new(vec![
+            // Contrato completo: devuelve 3600 siempre; no valida -> falla el
+            // caso `raises ValueError`.
+            "def parse_duration(s):\n    return 3600\n",
+            // Sub-objetivo normal: '1h' -> 3600, pasa.
+            "def parse_duration(s):\n    return 3600\n",
+            // Sub-objetivo de errores: no lanza -> falla.
+            "def parse_duration(s):\n    return 0\n",
+        ]);
+        let dir = tempfile::TempDir::new().unwrap();
+        let cfg = SynthesisConfig {
+            candidates_per_task: 1,
+            val_fraction: 0.0,
+            ..Default::default()
+        };
+        let report = synthesize_decomposed(&[t], &cfg, &gen, dir.path())
+            .await
+            .unwrap();
+
+        assert_eq!(report.accepted, 0, "la tarea completa no se resolvió");
+        assert_eq!(
+            report.sub_goal_samples, 1,
+            "se recuperó el sub-objetivo normal"
+        );
+        // Se identifica qué sub-objetivo falla.
+        let errors = report
+            .per_sub_goal
+            .iter()
+            .find(|(k, _)| k.contains("__errors"))
+            .map(|(_, v)| *v)
+            .expect("debe existir el sub-objetivo de errores");
+        assert_eq!(errors, [1, 0], "el sub-objetivo de errores no se aceptó");
+        let normal = report
+            .per_sub_goal
+            .iter()
+            .find(|(k, _)| k.ends_with("::parse_duration"))
+            .map(|(_, v)| *v)
+            .expect("debe existir el sub-objetivo normal");
+        assert_eq!(normal, [1, 1], "el sub-objetivo normal sí se aceptó");
+
+        let subgoals = std::fs::read_to_string(dir.path().join("subgoals.jsonl")).unwrap();
+        assert!(subgoals.contains("parse::parse_duration"));
+    }
+
+    #[tokio::test]
+    async fn decomposition_does_nothing_when_the_task_already_succeeds() {
+        let t = spec("double", "Return double", &["f(2) == 4"]);
+        let gen = QueueGenerator::new(vec!["def f(x):\n    return x * 2\n"]);
+        let dir = tempfile::TempDir::new().unwrap();
+        let cfg = SynthesisConfig {
+            candidates_per_task: 1,
+            val_fraction: 0.0,
+            ..Default::default()
+        };
+        let report = synthesize_decomposed(&[t], &cfg, &gen, dir.path())
+            .await
+            .unwrap();
+        assert_eq!(report.accepted, 1);
+        assert_eq!(report.sub_goal_samples, 0);
+        assert!(!dir.path().join("subgoals.jsonl").exists());
     }
 
     #[test]

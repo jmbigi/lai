@@ -124,6 +124,23 @@ enum Commands {
         response: Option<usize>,
         #[arg(long, help = "Print JSON instead of text")]
         json: bool,
+        #[arg(
+            long,
+            help = "Ask the local runtime for exact token counts (/tokenize)"
+        )]
+        exact: bool,
+        #[arg(
+            long,
+            default_value = "http://localhost:11434/v1",
+            help = "Local base URL used by --exact"
+        )]
+        base_url: String,
+        #[arg(long, default_value = "qwen3:8b", help = "Model used by --exact")]
+        model: String,
+        #[arg(long, help = "Cached prompt tokens reported by the runtime (C2)")]
+        cache_cached: Option<u64>,
+        #[arg(long, help = "Total prompt tokens reported by the runtime (C2)")]
+        cache_prompt: Option<u64>,
     },
     /// Inspect an executable contract and split it into verifiable sub-goals
     Contract {
@@ -620,8 +637,23 @@ async fn main() -> anyhow::Result<()> {
             window,
             response,
             json,
+            exact,
+            base_url,
+            model,
+            cache_cached,
+            cache_prompt,
         }) => {
-            commands::cmd_tokens(window, response, json).await;
+            commands::cmd_tokens(
+                window,
+                response,
+                json,
+                exact,
+                &base_url,
+                &model,
+                cache_cached,
+                cache_prompt,
+            )
+            .await;
         }
         Some(Commands::Contract { spec, json }) => {
             commands::cmd_contract(&spec, json).await;

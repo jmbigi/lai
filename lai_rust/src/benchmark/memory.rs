@@ -273,13 +273,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn memory_metrics_current_works_or_returns_default() {
-        // En cualquier Linux debería funcionar
+    fn memory_metrics_current_reports_plausible_values() {
+        // Un proceso vivo siempre tiene RSS y memoria virtual > 0. Si el
+        // sistema no expone las métricas, los campos son `None` y el test lo
+        // declara en lugar de pasar sin comprobar nada.
         let m = MemoryMetrics::current();
-        // No panic, puede ser Some o None según permisos
-        let _ = m.rss_mb;
-        let _ = m.vms_mb;
-        let _ = m.hwm_mb;
+        match (m.rss_mb, m.vms_mb) {
+            (Some(rss), Some(vms)) => {
+                assert!(rss > 0, "RSS de un proceso vivo debe ser > 0: {rss}");
+                assert!(vms > 0, "VM size de un proceso vivo debe ser > 0: {vms}");
+                assert!(
+                    vms >= rss,
+                    "la memoria virtual ({vms}) no puede ser menor que la residente ({rss})"
+                );
+            }
+            (None, None) => {
+                // Plataforma sin /proc: se declara, no se finge un aprobado.
+                eprintln!("memory metrics no disponibles en esta plataforma");
+            }
+            other => panic!("métricas inconsistentes: {other:?}"),
+        }
     }
 
     #[test]

@@ -6,6 +6,10 @@ help:
 	@echo "  check        Run all quality checks (compile + ruff + pytest + metarules + vuln-check)"
 	@echo "  metarules    Verify thinker/better-ai/better-project artifacts and guardrails"
 	@echo "  docs-check   Verify README/AGENTS stats against lai --help and tools.rs"
+	@echo "  tests-check  Verify no vacuous tests or silent skips (Regla 15)"
+	@echo "  tests-privileged  Run lib tests that need Landlock/bubblewrap (--ignored)"
+	@echo "  tests-rapl    Run the real RAPL test (needs readable powercap)"
+	@echo "  tests-services  Run integration tests against llama.cpp/gateway"
 	@echo "  docs-fix     Rewrite the generated stats blocks after an intentional CLI change"
 	@echo "  vuln-check   Check Rust dependencies for known vulnerabilities (RustSec via GitHub API)"
 	@echo "  lint         Run ruff linter"
@@ -24,7 +28,7 @@ help:
 	@echo "  clean        Remove build artifacts and caches"
 
 # Quality checks
-check: compile lint test rust-check docs-check metarules vuln-check
+check: compile lint test rust-check docs-check tests-check metarules vuln-check
 
 # Vulnerability check (RustSec advisories for high-profile crates)
 vuln-check:
@@ -37,6 +41,27 @@ metarules:
 # Documented CLI stats must match the binary and tools.rs (no hand-typed counts).
 docs-check:
 	python3 scripts/check_docs_stats.py
+
+# Regla 15: ningún test vacío ni skip silencioso
+tests-check:
+	python3 scripts/check_tests.py
+
+# Ejecuta los tests que requieren entorno real (Landlock, bubblewrap, RAPL).
+# `budget_child_reserve` se excluye: es el cuerpo de un proceso hijo, no un test.
+# El test de RAPL exige `/sys/class/powercap/*/energy_uj` legible (normalmente
+# root); si no lo está, falla en voz alta en lugar de fingir un aprobado.
+tests-privileged:
+	cd lai_rust && cargo test --lib -- --ignored --skip budget_child_reserve --skip real_rapl_energy
+
+# Tests de integración con servicios reales (llama.cpp :8080, gateway :8081).
+# Fallan si los servicios no están levantados: es intencionado.
+tests-services:
+	cd lai_rust && cargo test --test integration_services -- --ignored
+
+# Requiere `/sys/class/powercap/*/energy_uj` legible (root). Falla si no lo es:
+# es un test real, no un skip disfrazado.
+tests-rapl:
+	cd lai_rust && cargo test -- --ignored real_rapl_energy
 
 docs-fix:
 	python3 scripts/check_docs_stats.py --fix

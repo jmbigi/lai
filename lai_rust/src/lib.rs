@@ -9,6 +9,7 @@ pub mod adaptive_routing;
 pub mod aggregation;
 pub mod baseline;
 pub mod benchmark;
+pub mod best_of_n;
 pub mod budget_store;
 pub mod change_engine;
 pub mod commands;

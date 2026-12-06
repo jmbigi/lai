@@ -282,9 +282,13 @@ mod tests {
     }
 
     #[test]
-    fn abi_detection_does_not_panic() {
-        // Puede ser None en kernels antiguos o en contenedores restringidos.
-        let _ = abi_version();
+    fn abi_detection_returns_a_valid_version_or_none() {
+        // Si hay Landlock, la ABI mínima es 1 (v1 introdujo la funcionalidad).
+        // `None` es legítimo en kernels antiguos, pero no un valor absurdo.
+        match abi_version() {
+            Some(v) => assert!(v >= 1, "una ABI detectada debe ser >= 1, no {v}"),
+            None => eprintln!("Landlock no disponible en este kernel"),
+        }
     }
 
     #[test]
@@ -295,14 +299,17 @@ mod tests {
         assert_ne!(write_mask(3) & ACCESS_FS_TRUNCATE, 0);
     }
 
+    /// Requiere Landlock (Linux 5.13+). Se ejecuta con `--ignored`; en la
+    /// suite normal aparece como `ignored`, nunca como `ok` sin haber probado
+    /// nada. Si se pide explícitamente y Landlock falta, **falla**.
     #[test]
+    #[ignore = "requiere Landlock (Linux 5.13+); ejecutar con --ignored"]
     fn confine_allows_workspace_and_denies_outside() {
         let inside = tempfile::TempDir::new().unwrap();
         let outside = outside_dir();
-        let Some(confiner) = WriteConfiner::new(&[inside.path().to_path_buf()]).unwrap() else {
-            eprintln!("Landlock no disponible; test omitido");
-            return;
-        };
+        let confiner = WriteConfiner::new(&[inside.path().to_path_buf()])
+            .unwrap()
+            .expect("Landlock debe estar disponible al ejecutar este test explícitamente");
 
         let ok_file = inside.path().join("ok.txt");
         let mut ok = Command::new("sh");
@@ -329,12 +336,13 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requiere Landlock (Linux 5.13+); ejecutar con --ignored"]
     fn confine_blocks_symlink_escape() {
         let inside = tempfile::TempDir::new().unwrap();
         let outside = outside_dir();
-        let Some(confiner) = WriteConfiner::new(&[inside.path().to_path_buf()]).unwrap() else {
-            return;
-        };
+        let confiner = WriteConfiner::new(&[inside.path().to_path_buf()])
+            .unwrap()
+            .expect("Landlock debe estar disponible al ejecutar este test explícitamente");
         let target = outside.path().join("target.txt");
         let link = inside.path().join("link");
         std::os::unix::fs::symlink(&target, &link).unwrap();
@@ -348,12 +356,13 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requiere Landlock (Linux 5.13+); ejecutar con --ignored"]
     fn confine_does_not_affect_the_parent() {
         let inside = tempfile::TempDir::new().unwrap();
         let outside = outside_dir();
-        let Some(confiner) = WriteConfiner::new(&[inside.path().to_path_buf()]).unwrap() else {
-            return;
-        };
+        let confiner = WriteConfiner::new(&[inside.path().to_path_buf()])
+            .unwrap()
+            .expect("Landlock debe estar disponible al ejecutar este test explícitamente");
         let mut cmd = Command::new("true");
         confiner.attach(&mut cmd).unwrap();
         assert!(cmd.status().unwrap().success());

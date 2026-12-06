@@ -71,6 +71,11 @@ repos:
         pass_filenames: false
 
       # Metarules: gobernanza, guardarraíles, trazabilidad y secretos.
+      - id: check-tests
+        name: check tests (Regla 15)
+        entry: python scripts/check_tests.py
+        language: system
+        pass_filenames: false
       - id: check-metarules
         name: check metarules
         entry: python scripts/check_metarules.py
