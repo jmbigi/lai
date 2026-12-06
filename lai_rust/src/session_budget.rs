@@ -24,6 +24,7 @@ pub struct SessionBudgetConfig {
     pub max_tokens: u64,
     pub max_cost_cents: u64,
     pub max_duration: Duration,
+    pub max_cpu_seconds: Option<u64>,
     pub warn_percent: u8,
 }
 
@@ -33,6 +34,7 @@ impl Default for SessionBudgetConfig {
             max_tokens: 1_000_000,
             max_cost_cents: 500,
             max_duration: Duration::from_secs(30 * 60),
+            max_cpu_seconds: None,
             warn_percent: 80,
         }
     }
@@ -51,6 +53,9 @@ impl SessionBudgetConfig {
             cfg.max_cost_cents = v;
         }
         if let Some(v) = env_u64("LAI_SESSION_MAX_SECS") {
+        if let Some(v) = env_u64("LAI_SESSION_MAX_CPU_SECS") {
+            cfg.max_cpu_seconds = Some(v.max(1));
+        }
             cfg.max_duration = Duration::from_secs(v.max(1));
         }
         if let Some(v) = env_u64("LAI_SESSION_WARN_PCT") {
@@ -110,6 +115,7 @@ pub struct SessionBudget {
     cost_cents_reserved: u64,
     warned_tokens: bool,
     warned_cost: bool,
+    cpu_seconds_used: u64,
     warned_time: bool,
     blocked: Option<String>,
 }
@@ -133,6 +139,7 @@ impl SessionBudget {
             cost_cents_reserved: 0,
             warned_tokens: false,
             warned_cost: false,
+            cpu_seconds_used: 0,
             warned_time: false,
             blocked: None,
         }
@@ -235,6 +242,18 @@ impl SessionBudget {
             return BudgetDecision::Blocked(reason);
         }
 
+
+        if let Some(max_cpu) = self.config.max_cpu_seconds {
+            if self.cpu_seconds_used >= max_cpu {
+                let reason = format!(
+                    "CPU-seconds agotados: {}s usados de {}s",
+                    self.cpu_seconds_used, max_cpu
+                );
+                self.blocked = Some(reason.clone());
+                return BudgetDecision::Blocked(reason);
+            }
+        }
+
         // Reserva atómica (en el proceso): el peor caso queda comprometido
         // hasta que `settle`/`release` lo reconcilien.
         self.tokens_reserved = self.tokens_reserved.saturating_add(reserve_tokens);
@@ -314,6 +333,19 @@ impl SessionBudget {
         self.cost_cents_used = self.cost_cents_used.saturating_add(cost_cents);
     }
 
+    /// Actualiza el consumo de CPU-seconds medido (desde getrusage o similar).
+    /// Debe llamarse antes de cada check_call para que el presupuesto de CPU
+    /// pueda bloquear cuando se exceda el límite.
+    pub fn set_cpu_seconds_used(&mut self, cpu_seconds: u64) {
+        self.cpu_seconds_used = cpu_seconds;
+    }
+
+    /// CPU-seconds restantes según el presupuesto configurado.
+    pub fn remaining_cpu_seconds(&self) -> Option<u64> {
+        self.config.max_cpu_seconds.map(|max| max.saturating_sub(self.cpu_seconds_used))
+    }
+
+
     /// Comprueba solo el reloj (útil antes de una herramienta sin LLM).
     pub fn check_time(&mut self) -> BudgetDecision {
         self.check_at(Instant::now(), 0, 0)
@@ -322,13 +354,15 @@ impl SessionBudget {
     /// Resumen legible para logs y para el mensaje de bloqueo.
     pub fn summary(&self) -> String {
         format!(
-            "tokens {}/{}; coste {}c/{}c; tiempo {}s/{}s",
+            "tokens {}/{}; coste {}c/{}c; tiempo {}s/{}s; cpu {}s/{}",
             self.tokens_used,
             self.config.max_tokens,
             self.cost_cents_used,
             self.config.max_cost_cents,
             self.elapsed().as_secs(),
-            self.config.max_duration.as_secs()
+            self.config.max_duration.as_secs(),
+            self.cpu_seconds_used,
+            self.config.max_cpu_seconds.map(|m| m.to_string()).unwrap_or_else(|| "-".to_string())
         )
     }
 }
@@ -399,6 +433,7 @@ mod tests {
             max_cost_cents: max_cost,
             max_duration: Duration::from_secs(max_secs),
             warn_percent: 80,
+            max_cpu_seconds: None,
         };
         (SessionBudget::new_at(cfg, started), started)
     }

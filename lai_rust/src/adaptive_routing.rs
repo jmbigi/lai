@@ -672,13 +672,27 @@ impl AdaptiveModelRegistry {
             candidates.clone()
         };
 
+        // Calcular coste máximo entre candidatos para normalizar
+        let max_cost_usd: f64 = pool
+            .iter()
+            .filter_map(|p| p.estimate_cost(1000, 1000).usd)
+            .fold(0.0f64, f64::max);
+
         let scores: BTreeMap<String, f32> = pool
             .iter()
             .map(|profile| {
-                (
-                    profile.id.clone(),
-                    self.router.score(&request.task_class, &profile.id),
-                )
+                let base_score = self.router.score(&request.task_class, &profile.id);
+                // Factor de tasa de aceptación observada (measured_success_rate)
+                let acceptance = profile.measured_success_rate.unwrap_or(1.0);
+                // Factor de coste: modelos más baratos obtienen mayor score
+                let cost_usd = profile.estimate_cost(1000, 1000).usd.unwrap_or(0.0);
+                let cost_factor = if max_cost_usd > 0.0 {
+                    1.0 - (cost_usd / max_cost_usd) * 0.3
+                } else {
+                    1.0
+                };
+                let adjusted = base_score * acceptance * cost_factor as f32;
+                (profile.id.clone(), adjusted)
             })
             .collect();
 
