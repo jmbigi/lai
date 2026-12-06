@@ -38,6 +38,7 @@ This directory contains technical documentation for lai.
 | [ESTADO_2026-11-30.md](ESTADO_2026-11-30.md) | Project state, verified capabilities and the full pending list (2026-11-30) |
 | [ESTADO_2026-12-04.md](ESTADO_2026-12-04.md) | **Current** project state: phases 0–5 done, verified specialist pipeline and real benchmarks, and the explicit pending list (2026-12-04) |
 | [CAMBIOS_2026-12-04_FASE4_ENTRENAMIENTO_REAL.md](CAMBIOS_2026-12-04_FASE4_ENTRENAMIENTO_REAL.md) | Before/after record: real specialist train/quantize/validate with llama.cpp, end-to-end evidence (Regla 10) |
+| [MEDICION_A4_HOLDOUT_2026-12-06.md](MEDICION_A4_HOLDOUT_2026-12-06.md) | Measured synthesis with holdout cases: 18/18 contract, 8/8 hidden, and the verification bug that was fixed |
 | [PLAN_MAESTRO_ESTADO.md](PLAN_MAESTRO_ESTADO.md) | **Master plan execution status**: audit of PLAN_SUPERAR_OPENCODE, SLM plan and PLAN_MEJORAS, with evidence per item |
 | [PENDIENTES_2026-12-06.md](PENDIENTES_2026-12-06.md) | **Current** pending table: every open item verified against the code, with evidence and corrections to earlier claims |
 | [REGLA15_TESTS.md](REGLA15_TESTS.md) | Rule 15: tests must be able to fail; audit of 23 vacuous tests and the deterministic checker |
