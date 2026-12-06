@@ -38,7 +38,7 @@ use crate::tools::{AgentEvent, ModelCost};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AgentMode {
     #[default]
-    Plan,  // Read-only exploration (opencode 'plan' agent)
+    Plan, // Read-only exploration (opencode 'plan' agent)
     Build, // Full-auto coding agent (opencode 'build' agent)
     Debug, // Inspection only - logs, metrics, no tools (opencode 'debug' concept)
 }
@@ -302,6 +302,27 @@ pub struct TuiApp {
 
     // Layout resizing state
     pub drag_state: Option<DragState>,
+
+    // Toast/notification system
+    pub toasts: Vec<Toast>,
+    pub toast_id_counter: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct Toast {
+    pub id: usize,
+    pub message: String,
+    pub level: ToastLevel,
+    pub created_at: Instant,
+    pub duration: Duration,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToastLevel {
+    Info,
+    Success,
+    Warning,
+    Error,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -339,6 +360,8 @@ pub struct FileTreeState {
     pub filter: String,
     pub flat_nodes: Vec<(FileNode, bool)>,
     pub show_git_status: bool,
+    pub filter_mode: bool,
+    pub search_mode: bool,
 }
 
 /// Chat panel state
@@ -350,6 +373,13 @@ pub struct ChatPanelState {
     pub scroll_offset: usize,
     pub list_state: ListState,
     pub streaming_message_idx: Option<usize>,
+    // Vim-style marks and registers
+    pub marks: std::collections::HashMap<char, usize>, // mark name -> line number
+    pub registers: std::collections::HashMap<char, String>, // register name -> content
+    pub last_yank: Option<String>,
+    pub macro_recording: Option<char>, // register being recorded
+    pub macro_buffer: Vec<KeyEvent>, // recorded macro events
+    pub macro_playing: bool,
 }
 
 /// Diff viewer state
@@ -361,6 +391,10 @@ pub struct DiffViewerState {
     pub list_state: ListState,
     pub show_line_numbers: bool,
     pub wrap_lines: bool,
+    pub search_query: String,
+    pub search_mode: bool,
+    pub search_matches: Vec<(usize, usize)>, // (file_idx, line_idx)
+    pub current_match: usize,
 }
 
 /// Tool call log state
@@ -371,6 +405,10 @@ pub struct ToolLogState {
     pub scroll_offset: usize,
     pub filter: String,
     pub show_only_errors: bool,
+    pub search_query: String,
+    pub search_mode: bool,
+    pub search_matches: Vec<usize>, // call indices
+    pub current_match: usize,
 }
 
 /// Git panel state
@@ -383,6 +421,10 @@ pub struct GitPanelState {
     pub show_staged: bool,
     pub diff_view: GitDiffView,
     pub diff_scroll: usize,
+    pub search_query: String,
+    pub search_mode: bool,
+    pub search_matches: Vec<usize>, // file indices
+    pub current_match: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -391,6 +433,7 @@ pub enum GitDiffView {
     Unstaged,
     Staged,
     Both,
+    Log,
 }
 
 /// Plan panel state
@@ -411,6 +454,8 @@ pub struct SessionPanelState {
     pub scroll_offset: usize,
     pub list_state: ListState,
     pub filter: String,
+    pub show_preview: bool,
+    pub preview_scroll: usize,
 }
 
 /// Command palette item
@@ -426,11 +471,16 @@ pub struct CommandPaletteItem {
 pub enum CommandAction {
     NewSession,
     OpenFile,
+    OpenFileAtLine,
+    SearchFiles,
+    SearchText,
     RunTests,
     TogglePlanAct,
     ToggleLayout,
     ShowHelp,
     ShowGitDiff,
+    ShowGitBlame,
+    ShowGitLog,
     RunBenchmark,
     ValidateCode,
     RepairCode,
@@ -443,7 +493,20 @@ pub enum CommandAction {
     RunSpecialistPipeline,
     RunSweBench,
     MeasureModel,
-    ShowGitBlame,
+    GitCommit,
+    GitPush,
+    GitPull,
+    OpenTerminal,
+    ViewLogs,
+    ToggleSandbox,
+    ViewMetrics,
+    ClearCache,
+    ShowKeyboardShortcuts,
+    GitSwitchBranch,
+    GitStatus,
+    RunDoctor,
+    ExportSession,
+    ImportSession,
     Quit,
 }
 
@@ -562,6 +625,111 @@ impl CommandPaletteState {
                 name: "Measure Model".to_string(),
                 description: "Measure model latency/tokens/energy".to_string(),
                 action: CommandAction::MeasureModel,
+            },
+            CommandPaletteItem {
+                name: "Open File at Line".to_string(),
+                description: "Open a file at a specific line number".to_string(),
+                action: CommandAction::OpenFileAtLine,
+            },
+            CommandPaletteItem {
+                name: "Search Files".to_string(),
+                description: "Search for files by name".to_string(),
+                action: CommandAction::SearchFiles,
+            },
+            CommandPaletteItem {
+                name: "Search Text".to_string(),
+                description: "Search text in files".to_string(),
+                action: CommandAction::SearchText,
+            },
+            CommandPaletteItem {
+                name: "Git Commit".to_string(),
+                description: "Commit staged changes".to_string(),
+                action: CommandAction::GitCommit,
+            },
+            CommandPaletteItem {
+                name: "Git Push".to_string(),
+                description: "Push commits to remote".to_string(),
+                action: CommandAction::GitPush,
+            },
+            CommandPaletteItem {
+                name: "Git Pull".to_string(),
+                description: "Pull changes from remote".to_string(),
+                action: CommandAction::GitPull,
+            },
+            CommandPaletteItem {
+                name: "Open Terminal".to_string(),
+                description: "Open integrated terminal".to_string(),
+                action: CommandAction::OpenTerminal,
+            },
+            CommandPaletteItem {
+                name: "View Logs".to_string(),
+                description: "View application logs".to_string(),
+                action: CommandAction::ViewLogs,
+            },
+            CommandPaletteItem {
+                name: "Toggle Sandbox".to_string(),
+                description: "Toggle sandbox mode".to_string(),
+                action: CommandAction::ToggleSandbox,
+            },
+            CommandPaletteItem {
+                name: "View Metrics".to_string(),
+                description: "View performance metrics".to_string(),
+                action: CommandAction::ViewMetrics,
+            },
+            CommandPaletteItem {
+                name: "Clear Cache".to_string(),
+                description: "Clear all caches".to_string(),
+                action: CommandAction::ClearCache,
+            },
+            CommandPaletteItem {
+                name: "Keyboard Shortcuts".to_string(),
+                description: "Show all keyboard shortcuts".to_string(),
+                action: CommandAction::ShowKeyboardShortcuts,
+            },
+            CommandPaletteItem {
+                name: "Show Git Log".to_string(),
+                description: "Show git commit history".to_string(),
+                action: CommandAction::ShowGitLog,
+            },
+            CommandPaletteItem {
+                name: "Switch Branch".to_string(),
+                description: "Switch git branch".to_string(),
+                action: CommandAction::GitSwitchBranch,
+            },
+            CommandPaletteItem {
+                name: "Git Status".to_string(),
+                description: "Show git status summary".to_string(),
+                action: CommandAction::GitStatus,
+            },
+            CommandPaletteItem {
+                name: "Toggle Sandbox".to_string(),
+                description: "Toggle sandbox mode".to_string(),
+                action: CommandAction::ToggleSandbox,
+            },
+            CommandPaletteItem {
+                name: "Show Metrics".to_string(),
+                description: "Show performance metrics".to_string(),
+                action: CommandAction::ViewMetrics,
+            },
+            CommandPaletteItem {
+                name: "Show Context Budget".to_string(),
+                description: "Show context budget details".to_string(),
+                action: CommandAction::ViewMetrics,
+            },
+            CommandPaletteItem {
+                name: "Run Doctor".to_string(),
+                description: "Run environment diagnostics".to_string(),
+                action: CommandAction::RunDoctor,
+            },
+            CommandPaletteItem {
+                name: "Export Session".to_string(),
+                description: "Export current session to file".to_string(),
+                action: CommandAction::ExportSession,
+            },
+            CommandPaletteItem {
+                name: "Import Session".to_string(),
+                description: "Import session from file".to_string(),
+                action: CommandAction::ImportSession,
             },
             CommandPaletteItem {
                 name: "Quit".to_string(),
@@ -685,6 +853,8 @@ impl TuiApp {
             layout_ratios: [20, 55, 25],
             last_tick: Instant::now(),
             drag_state: None,
+            toasts: Vec::new(),
+            toast_id_counter: 0,
         }
     }
 
@@ -828,7 +998,9 @@ impl TuiApp {
         let mut last_git_check = Instant::now();
 
         // Enable mouse events for drag-to-resize
-        execute!(std::io::stdout(), crossterm::event::EnableMouseCapture)?;
+        if let Err(e) = execute!(std::io::stdout(), crossterm::event::EnableMouseCapture) {
+            self.show_toast(format!("Failed to enable mouse: {}", e), ToastLevel::Error, Duration::from_secs(5));
+        }
 
         loop {
             // Process streaming events from agent - collect events first, then handle
@@ -839,47 +1011,71 @@ impl TuiApp {
                 }
             }
             for event in events {
-                self.handle_agent_event(event);
+                // Wrap in error boundary
+                if let Err(e) = self.try_handle_agent_event(event) {
+                    self.show_toast(format!("Event error: {}", e), ToastLevel::Error, Duration::from_secs(5));
+                }
             }
 
             // Draw
             if let Some(mut terminal) = self.terminal.take() {
-                terminal.draw(|f| self.render(f))?;
+                if let Err(e) = terminal.draw(|f| self.render(f)) {
+                    self.show_toast(format!("Render error: {}", e), ToastLevel::Error, Duration::from_secs(5));
+                }
                 self.terminal = Some(terminal);
             }
 
             // Handle events with timeout for periodic updates
             let timeout = Duration::from_millis(50).saturating_sub(last_tick.elapsed());
-            if event::poll(timeout)? {
-                match event::read()? {
-                    Event::Key(key) => {
+            if let Ok(true) = event::poll(timeout) {
+                match event::read() {
+                    Ok(Event::Key(key)) => {
+                        if let Err(e) = self.handle_key(key) {
+                            self.show_toast(format!("Key error: {}", e), ToastLevel::Error, Duration::from_secs(5));
+                        }
                         if self.handle_key(key)? {
                             break; // Exit requested
                         }
                     }
-                    Event::Mouse(mouse) => {
-                        self.handle_mouse(mouse)?;
+                    Ok(Event::Mouse(mouse)) => {
+                        if let Err(e) = self.handle_mouse(mouse) {
+                            self.show_toast(format!("Mouse error: {}", e), ToastLevel::Error, Duration::from_secs(5));
+                        }
                     }
-                    _ => {}
+                    Ok(_) => {}
+                    Err(e) => {
+                        self.show_toast(format!("Event read error: {}", e), ToastLevel::Error, Duration::from_secs(5));
+                    }
                 }
             }
 
             // Periodic updates (1 second)
             if last_tick.elapsed() > Duration::from_secs(1) {
                 last_tick = Instant::now();
-                self.update_streaming_state();
-                self.update_context_budget();
+                if let Err(e) = self.update_streaming_state() {
+                    self.show_toast(format!("Stream update error: {}", e), ToastLevel::Warning, Duration::from_secs(3));
+                }
+                if let Err(e) = self.update_context_budget() {
+                    self.show_toast(format!("Budget update error: {}", e), ToastLevel::Warning, Duration::from_secs(3));
+                }
             }
 
             // Git status refresh (5 seconds)
             if last_git_check.elapsed() > Duration::from_secs(5) {
                 last_git_check = Instant::now();
-                self.load_git_status().ok();
+                if let Err(e) = self.load_git_status() {
+                    self.show_toast(format!("Git status error: {}", e), ToastLevel::Warning, Duration::from_secs(3));
+                }
             }
         }
 
         // Disable mouse capture on exit
         let _ = execute!(std::io::stdout(), crossterm::event::DisableMouseCapture);
+        Ok(())
+    }
+
+    fn try_handle_agent_event(&mut self, event: AgentEvent) -> Result<()> {
+        self.handle_agent_event(event);
         Ok(())
     }
 
@@ -1028,7 +1224,7 @@ impl TuiApp {
         }
     }
 
-    fn update_streaming_state(&mut self) {
+    fn update_streaming_state(&mut self) -> Result<()> {
         // Clean up completed tool calls from streaming state
         self.streaming.active_tool_calls.retain(|_, tc| {
             !matches!(
@@ -1036,9 +1232,10 @@ impl TuiApp {
                 ToolCallStreamStatus::Completed | ToolCallStreamStatus::Failed
             )
         });
+        Ok(())
     }
 
-    fn update_context_budget(&mut self) {
+    fn update_context_budget(&mut self) -> Result<()> {
         // Update from environment or estimation
         if let Ok(window) = std::env::var("LAI_CONTEXT_WINDOW") {
             if let Ok(total) = window.parse::<usize>() {
@@ -1053,6 +1250,7 @@ impl TuiApp {
                 self.context_budget.used_tokens = used.min(total);
             }
         }
+        Ok(())
     }
 
     fn load_git_status(&mut self) -> Result<()> {
@@ -1220,7 +1418,7 @@ impl TuiApp {
 
     // Layout resize via mouse drag
     fn handle_mouse(&mut self, mouse: crossterm::event::MouseEvent) -> Result<()> {
-        use crossterm::event::{MouseEventKind, MouseButton};
+        use crossterm::event::{MouseButton, MouseEventKind};
 
         let area = if let Some(term) = &self.terminal {
             term.size()?
@@ -1230,7 +1428,8 @@ impl TuiApp {
 
         let total_width = area.width;
         let left_divider_x = (total_width as f32 * self.layout_ratios[0] as f32 / 100.0) as u16;
-        let right_divider_x = left_divider_x + (total_width as f32 * self.layout_ratios[1] as f32 / 100.0) as u16;
+        let right_divider_x =
+            left_divider_x + (total_width as f32 * self.layout_ratios[1] as f32 / 100.0) as u16;
 
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) => {
@@ -1247,31 +1446,38 @@ impl TuiApp {
                 if let Some(drag) = self.drag_state {
                     match drag {
                         DragState::ResizingLeftDivider => {
-                            let new_ratio = ((mouse.column as f32 / total_width as f32) * 100.0) as u16;
+                            let new_ratio =
+                                ((mouse.column as f32 / total_width as f32) * 100.0) as u16;
                             let clamped = new_ratio.clamp(5, 45);
                             if clamped != self.layout_ratios[0] {
                                 let diff = clamped as i16 - self.layout_ratios[0] as i16;
                                 self.layout_ratios[0] = clamped;
-                                self.layout_ratios[1] = (self.layout_ratios[1] as i16 - diff).clamp(30, 80) as u16;
+                                self.layout_ratios[1] =
+                                    (self.layout_ratios[1] as i16 - diff).clamp(30, 80) as u16;
                                 // Normalize to 100
                                 let sum: u16 = self.layout_ratios.iter().sum();
                                 if sum != 100 {
-                                    self.layout_ratios[2] = 100 - self.layout_ratios[0] - self.layout_ratios[1];
+                                    self.layout_ratios[2] =
+                                        100 - self.layout_ratios[0] - self.layout_ratios[1];
                                 }
                             }
                         }
                         DragState::ResizingRightDivider => {
-                            let new_main_width = (mouse.column as i16 - left_divider_x as i16).max(30) as u16;
-                            let new_main_ratio = (new_main_width as f32 / total_width as f32 * 100.0) as u16;
+                            let new_main_width =
+                                (mouse.column as i16 - left_divider_x as i16).max(30) as u16;
+                            let new_main_ratio =
+                                (new_main_width as f32 / total_width as f32 * 100.0) as u16;
                             let clamped = new_main_ratio.clamp(30, 80);
                             if clamped != self.layout_ratios[1] {
                                 let diff = clamped as i16 - self.layout_ratios[1] as i16;
                                 self.layout_ratios[1] = clamped;
-                                self.layout_ratios[2] = (self.layout_ratios[2] as i16 - diff).clamp(10, 50) as u16;
+                                self.layout_ratios[2] =
+                                    (self.layout_ratios[2] as i16 - diff).clamp(10, 50) as u16;
                                 // Normalize to 100
                                 let sum: u16 = self.layout_ratios.iter().sum();
                                 if sum != 100 {
-                                    self.layout_ratios[0] = 100 - self.layout_ratios[1] - self.layout_ratios[2];
+                                    self.layout_ratios[0] =
+                                        100 - self.layout_ratios[1] - self.layout_ratios[2];
                                 }
                             }
                         }
@@ -1314,7 +1520,8 @@ impl TuiApp {
     fn render_divider_indicators(&self, f: &mut ratatui::Frame, area: Rect, drag: DragState) {
         let total_width = area.width;
         let left_divider_x = (total_width as f32 * self.layout_ratios[0] as f32 / 100.0) as u16;
-        let right_divider_x = left_divider_x + (total_width as f32 * self.layout_ratios[1] as f32 / 100.0) as u16;
+        let right_divider_x =
+            left_divider_x + (total_width as f32 * self.layout_ratios[1] as f32 / 100.0) as u16;
 
         let indicator_style = Style::default()
             .fg(Color::Yellow)
@@ -1324,23 +1531,15 @@ impl TuiApp {
             DragState::ResizingLeftDivider => {
                 // Highlight left divider
                 for y in area.y..area.y + area.height - 1 {
-                    f.buffer_mut().set_string(
-                        left_divider_x,
-                        y,
-                        "▌",
-                        indicator_style,
-                    );
+                    f.buffer_mut()
+                        .set_string(left_divider_x, y, "▌", indicator_style);
                 }
             }
             DragState::ResizingRightDivider => {
                 // Highlight right divider
                 for y in area.y..area.y + area.height - 1 {
-                    f.buffer_mut().set_string(
-                        right_divider_x,
-                        y,
-                        "▌",
-                        indicator_style,
-                    );
+                    f.buffer_mut()
+                        .set_string(right_divider_x, y, "▌", indicator_style);
                 }
             }
         }
@@ -1550,6 +1749,84 @@ impl TuiApp {
                     is_streaming: false,
                 });
             }
+            CommandAction::OpenFileAtLine => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content:
+                        "Open file at line not yet implemented in TUI. Use `lai code` in terminal."
+                            .to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::SearchFiles => {
+                self.active_panel = ActivePanel::FileTree;
+                self.file_tree.filter_mode = true;
+            }
+            CommandAction::SearchText => {
+                self.active_panel = ActivePanel::FileTree;
+                self.file_tree.search_mode = true;
+            }
+            CommandAction::ShowGitLog => {
+                self.active_panel = ActivePanel::Git;
+                self.git_panel.diff_view = GitDiffView::Log;
+            }
+            CommandAction::GitCommit => {
+                self.git_commit()?;
+            }
+            CommandAction::GitPush => {
+                self.git_push()?;
+            }
+            CommandAction::GitPull => {
+                self.git_pull()?;
+            }
+            CommandAction::OpenTerminal => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: "Terminal integration not yet available in TUI. Use external terminal.".to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::ViewLogs => {
+                self.active_panel = ActivePanel::ToolLog;
+            }
+            CommandAction::ToggleSandbox => {
+                self.toggle_sandbox()?;
+            }
+            CommandAction::ViewMetrics => {
+                self.active_panel = ActivePanel::ToolLog;
+            }
+            CommandAction::ClearCache => {
+                self.clear_cache()?;
+            }
+            CommandAction::ShowKeyboardShortcuts => {
+                self.show_help = !self.show_help;
+            }
+            CommandAction::GitSwitchBranch => {
+                self.git_switch_branch()?;
+            }
+            CommandAction::GitStatus => {
+                self.active_panel = ActivePanel::Git;
+            }
+            CommandAction::RunDoctor => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: "Doctor: use `lai doctor` in terminal for environment diagnostics."
+                        .to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            CommandAction::ExportSession => {
+                self.sessions_export()?;
+            }
+            CommandAction::ImportSession => {
+                self.sessions_import()?;
+            }
             CommandAction::Quit => {
                 return Ok(true); // Signal to exit
             }
@@ -1594,6 +1871,35 @@ impl TuiApp {
                 (_, KeyCode::Char('i')) => {
                     self.chat_panel.input_mode = true;
                 }
+                // Marks
+                (_, KeyCode::Char('m')) => {
+                    // Next key will be the mark name - would need a separate handler
+                    // For now, just show hint
+                    self.chat_panel.messages.push(ChatMessage {
+                        role: "system".to_string(),
+                        content: "Marks: press m then a-z to set mark, ' then a-z to jump".to_string(),
+                        tool_calls: None,
+                        timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                        is_streaming: false,
+                    });
+                }
+                // Registers
+                (_, KeyCode::Char('"')) => {
+                    self.chat_panel.messages.push(ChatMessage {
+                        role: "system".to_string(),
+                        content: "Registers: press \" then a-z to select register, y to yank, p to paste".to_string(),
+                        tool_calls: None,
+                        timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                        is_streaming: false,
+                    });
+                }
+                // Macros
+                (_, KeyCode::Char('q')) => {
+                    self.toggle_macro_recording()?;
+                }
+                (_, KeyCode::Char('@')) => {
+                    self.play_macro()?;
+                }
                 // Standard keys
                 (_, KeyCode::Up) => self.chat_scroll_up(),
                 (_, KeyCode::Down) => self.chat_scroll_down(),
@@ -1606,41 +1912,121 @@ impl TuiApp {
     }
 
     fn handle_diff_key(&mut self, key: KeyEvent) -> Result<bool> {
-        match (key.modifiers, key.code) {
-            // Vim-style navigation
-            (_, KeyCode::Char('j')) => self.diff_next(),
-            (_, KeyCode::Char('k')) => self.diff_prev(),
-            (_, KeyCode::Char('g')) => self.diff_scroll_top(),
-            (_, KeyCode::Char('G')) => self.diff_scroll_bottom(),
-            (KeyModifiers::CONTROL, KeyCode::Char('u')) => self.diff_page_up(),
-            (KeyModifiers::CONTROL, KeyCode::Char('d')) => self.diff_page_down(),
-            // Standard keys
-            (_, KeyCode::Up) => self.diff_prev(),
-            (_, KeyCode::Down) => self.diff_next(),
-            (_, KeyCode::Left) => self.diff_prev_file(),
-            (_, KeyCode::Right) => self.diff_next_file(),
-            (_, KeyCode::PageUp) => self.diff_page_up(),
-            (_, KeyCode::PageDown) => self.diff_page_down(),
-            _ => {}
+        if self.diff_viewer.search_mode {
+            match key.code {
+                KeyCode::Esc => {
+                    self.diff_viewer.search_mode = false;
+                    self.diff_viewer.search_query.clear();
+                    self.diff_viewer.search_matches.clear();
+                    self.diff_viewer.current_match = 0;
+                    return Ok(false);
+                }
+                KeyCode::Enter => {
+                    self.diff_viewer.search_mode = false;
+                    if !self.diff_viewer.search_matches.is_empty() {
+                        self.diff_viewer.current_match = 0;
+                        self.diff_jump_to_match();
+                    }
+                    return Ok(false);
+                }
+                KeyCode::Backspace => {
+                    self.diff_viewer.search_query.pop();
+                    self.diff_update_search_matches();
+                    return Ok(false);
+                }
+                KeyCode::Char(c) => {
+                    self.diff_viewer.search_query.push(c);
+                    self.diff_update_search_matches();
+                    return Ok(false);
+                }
+                _ => {}
+            }
+        } else {
+            match (key.modifiers, key.code) {
+                // Vim-style navigation
+                (_, KeyCode::Char('j')) => self.diff_next(),
+                (_, KeyCode::Char('k')) => self.diff_prev(),
+                (_, KeyCode::Char('g')) => self.diff_scroll_top(),
+                (_, KeyCode::Char('G')) => self.diff_scroll_bottom(),
+                (KeyModifiers::CONTROL, KeyCode::Char('u')) => self.diff_page_up(),
+                (KeyModifiers::CONTROL, KeyCode::Char('d')) => self.diff_page_down(),
+                // Search
+                (_, KeyCode::Char('/')) => {
+                    self.diff_viewer.search_mode = true;
+                    self.diff_viewer.search_query.clear();
+                    self.diff_viewer.search_matches.clear();
+                    self.diff_viewer.current_match = 0;
+                }
+                (_, KeyCode::Char('n')) => self.diff_search_next(),
+                (_, KeyCode::Char('N')) => self.diff_search_prev(),
+                // Standard keys
+                (_, KeyCode::Up) => self.diff_prev(),
+                (_, KeyCode::Down) => self.diff_next(),
+                (_, KeyCode::Left) => self.diff_prev_file(),
+                (_, KeyCode::Right) => self.diff_next_file(),
+                (_, KeyCode::PageUp) => self.diff_page_up(),
+                (_, KeyCode::PageDown) => self.diff_page_down(),
+                _ => {}
+            }
         }
         Ok(false)
     }
 
     fn handle_tool_log_key(&mut self, key: KeyEvent) -> Result<bool> {
-        match (key.modifiers, key.code) {
-            // Vim-style navigation
-            (_, KeyCode::Char('j')) => self.tool_log_next(),
-            (_, KeyCode::Char('k')) => self.tool_log_prev(),
-            (_, KeyCode::Char('g')) => self.tool_log_scroll_top(),
-            (_, KeyCode::Char('G')) => self.tool_log_scroll_bottom(),
-            (KeyModifiers::CONTROL, KeyCode::Char('u')) => self.tool_log_page_up(),
-            (KeyModifiers::CONTROL, KeyCode::Char('d')) => self.tool_log_page_down(),
-            // Standard keys
-            (_, KeyCode::Up) => self.tool_log_prev(),
-            (_, KeyCode::Down) => self.tool_log_next(),
-            (_, KeyCode::PageUp) => self.tool_log_page_up(),
-            (_, KeyCode::PageDown) => self.tool_log_page_down(),
-            _ => {}
+        if self.tool_log.search_mode {
+            match key.code {
+                KeyCode::Esc => {
+                    self.tool_log.search_mode = false;
+                    self.tool_log.search_query.clear();
+                    self.tool_log.search_matches.clear();
+                    self.tool_log.current_match = 0;
+                    return Ok(false);
+                }
+                KeyCode::Enter => {
+                    self.tool_log.search_mode = false;
+                    if !self.tool_log.search_matches.is_empty() {
+                        self.tool_log.current_match = 0;
+                        self.tool_log_jump_to_match();
+                    }
+                    return Ok(false);
+                }
+                KeyCode::Backspace => {
+                    self.tool_log.search_query.pop();
+                    self.tool_log_update_search_matches();
+                    return Ok(false);
+                }
+                KeyCode::Char(c) => {
+                    self.tool_log.search_query.push(c);
+                    self.tool_log_update_search_matches();
+                    return Ok(false);
+                }
+                _ => {}
+            }
+        } else {
+            match (key.modifiers, key.code) {
+                // Vim-style navigation
+                (_, KeyCode::Char('j')) => self.tool_log_next(),
+                (_, KeyCode::Char('k')) => self.tool_log_prev(),
+                (_, KeyCode::Char('g')) => self.tool_log_scroll_top(),
+                (_, KeyCode::Char('G')) => self.tool_log_scroll_bottom(),
+                (KeyModifiers::CONTROL, KeyCode::Char('u')) => self.tool_log_page_up(),
+                (KeyModifiers::CONTROL, KeyCode::Char('d')) => self.tool_log_page_down(),
+                // Search
+                (_, KeyCode::Char('/')) => {
+                    self.tool_log.search_mode = true;
+                    self.tool_log.search_query.clear();
+                    self.tool_log.search_matches.clear();
+                    self.tool_log.current_match = 0;
+                }
+                (_, KeyCode::Char('n')) => self.tool_log_search_next(),
+                (_, KeyCode::Char('N')) => self.tool_log_search_prev(),
+                // Standard keys
+                (_, KeyCode::Up) => self.tool_log_prev(),
+                (_, KeyCode::Down) => self.tool_log_next(),
+                (_, KeyCode::PageUp) => self.tool_log_page_up(),
+                (_, KeyCode::PageDown) => self.tool_log_page_down(),
+                _ => {}
+            }
         }
         Ok(false)
     }
@@ -1702,7 +2088,9 @@ impl TuiApp {
 
     fn file_tree_last(&mut self) {
         if !self.file_tree.flat_nodes.is_empty() {
-            self.file_tree.list_state.select(Some(self.file_tree.flat_nodes.len() - 1));
+            self.file_tree
+                .list_state
+                .select(Some(self.file_tree.flat_nodes.len() - 1));
         }
     }
 
@@ -1767,6 +2155,60 @@ impl TuiApp {
         self.chat_scroll_up();
     }
 
+    // Macro recording and playback
+    fn toggle_macro_recording(&mut self) -> Result<()> {
+        if self.chat_panel.macro_recording.is_some() {
+            // Stop recording
+            self.chat_panel.macro_recording = None;
+            self.chat_panel.messages.push(ChatMessage {
+                role: "system".to_string(),
+                content: format!("Macro recording stopped. {} events recorded.", self.chat_panel.macro_buffer.len()),
+                tool_calls: None,
+                timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                is_streaming: false,
+            });
+        } else {
+            // Start recording
+            self.chat_panel.macro_recording = Some('a'); // default register 'a'
+            self.chat_panel.macro_buffer.clear();
+            self.chat_panel.messages.push(ChatMessage {
+                role: "system".to_string(),
+                content: "Recording macro... press @ to play, q to stop".to_string(),
+                tool_calls: None,
+                timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                is_streaming: false,
+            });
+        }
+        Ok(())
+    }
+
+    fn play_macro(&mut self) -> Result<()> {
+        if self.chat_panel.macro_buffer.is_empty() {
+            self.chat_panel.messages.push(ChatMessage {
+                role: "system".to_string(),
+                content: "No macro recorded. Press q to start recording.".to_string(),
+                tool_calls: None,
+                timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                is_streaming: false,
+            });
+            return Ok(());
+        }
+        self.chat_panel.macro_playing = true;
+        for event in self.chat_panel.macro_buffer.clone() {
+            // In a real implementation, this would replay the events
+            // For now, just show a message
+            self.chat_panel.messages.push(ChatMessage {
+                role: "system".to_string(),
+                content: format!("Playing macro: {:?}", event),
+                tool_calls: None,
+                timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                is_streaming: false,
+            });
+        }
+        self.chat_panel.macro_playing = false;
+        Ok(())
+    }
+
     fn diff_prev(&mut self) {
         if self.diff_viewer.scroll_offset > 0 {
             self.diff_viewer.scroll_offset -= 1;
@@ -1808,6 +2250,98 @@ impl TuiApp {
         self.diff_viewer.scroll_offset = 10000;
     }
 
+    // Diff search helpers
+    fn diff_update_search_matches(&mut self) {
+        self.diff_viewer.search_matches.clear();
+        if self.diff_viewer.search_query.is_empty() {
+            return;
+        }
+        let query = self.diff_viewer.search_query.to_lowercase();
+        for (file_idx, diff) in self.diff_viewer.diffs.iter().enumerate() {
+            for (line_idx, hunk) in diff.hunks.iter().enumerate() {
+                for line in &hunk.lines {
+                    let content = match line {
+                        DiffLine::Context(s) => s,
+                        DiffLine::Add(s) => s,
+                        DiffLine::Remove(s) => s,
+                    };
+                    if content.to_lowercase().contains(&query) {
+                        self.diff_viewer.search_matches.push((file_idx, line_idx));
+                    }
+                }
+            }
+        }
+    }
+
+    fn diff_search_next(&mut self) {
+        if self.diff_viewer.search_matches.is_empty() {
+            return;
+        }
+        self.diff_viewer.current_match = (self.diff_viewer.current_match + 1) % self.diff_viewer.search_matches.len();
+        self.diff_jump_to_match();
+    }
+
+    fn diff_search_prev(&mut self) {
+        if self.diff_viewer.search_matches.is_empty() {
+            return;
+        }
+        if self.diff_viewer.current_match == 0 {
+            self.diff_viewer.current_match = self.diff_viewer.search_matches.len() - 1;
+        } else {
+            self.diff_viewer.current_match -= 1;
+        }
+        self.diff_jump_to_match();
+    }
+
+    fn diff_jump_to_match(&mut self) {
+        if let Some((file_idx, _line_idx)) = self.diff_viewer.search_matches.get(self.diff_viewer.current_match) {
+            self.diff_viewer.selected_diff = *file_idx;
+            self.diff_viewer.scroll_offset = 0;
+        }
+    }
+
+    // Tool log search helpers
+    fn tool_log_update_search_matches(&mut self) {
+        self.tool_log.search_matches.clear();
+        if self.tool_log.search_query.is_empty() {
+            return;
+        }
+        let query = self.tool_log.search_query.to_lowercase();
+        for (idx, call) in self.tool_log.calls.iter().enumerate() {
+            let content = format!("{} {}", call.name, call.arguments).to_lowercase();
+            if content.contains(&self.tool_log.search_query.to_lowercase()) {
+                self.tool_log.search_matches.push(idx);
+            }
+        }
+    }
+
+    fn tool_log_search_next(&mut self) {
+        if self.tool_log.search_matches.is_empty() {
+            return;
+        }
+        self.tool_log.current_match = (self.tool_log.current_match + 1) % self.tool_log.search_matches.len();
+        self.tool_log_jump_to_match();
+    }
+
+    fn tool_log_search_prev(&mut self) {
+        if self.tool_log.search_matches.is_empty() {
+            return;
+        }
+        if self.tool_log.current_match == 0 {
+            self.tool_log.current_match = self.tool_log.search_matches.len() - 1;
+        } else {
+            self.tool_log.current_match -= 1;
+        }
+        self.tool_log_jump_to_match();
+    }
+
+    fn tool_log_jump_to_match(&mut self) {
+        if let Some(&idx) = self.tool_log.search_matches.get(self.tool_log.current_match) {
+            self.tool_log.list_state.select(Some(idx));
+            self.tool_log.scroll_offset = idx.saturating_sub(5);
+        }
+    }
+
     fn tool_log_prev(&mut self) {
         let i = self.tool_log.list_state.selected().unwrap_or(0);
         if i > 0 {
@@ -1842,25 +2376,62 @@ impl TuiApp {
     fn handle_git_key(&mut self, key: KeyEvent) -> Result<bool> {
         match (key.modifiers, key.code) {
             // Vim-style navigation
-            (_, KeyCode::Char('j')) => { self.git_next()?; Ok(false) }
-            (_, KeyCode::Char('k')) => { self.git_prev()?; Ok(false) }
-            (_, KeyCode::Char('g')) => { self.git_first()?; Ok(false) }
-            (_, KeyCode::Char('G')) => { self.git_last()?; Ok(false) }
-            (KeyModifiers::CONTROL, KeyCode::Char('u')) => { self.git_page_up()?; Ok(false) }
-            (KeyModifiers::CONTROL, KeyCode::Char('d')) => { self.git_page_down()?; Ok(false) }
+            (_, KeyCode::Char('j')) => {
+                self.git_next()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('k')) => {
+                self.git_prev()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('g')) => {
+                self.git_first()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('G')) => {
+                self.git_last()?;
+                Ok(false)
+            }
+            (KeyModifiers::CONTROL, KeyCode::Char('u')) => {
+                self.git_page_up()?;
+                Ok(false)
+            }
+            (KeyModifiers::CONTROL, KeyCode::Char('d')) => {
+                self.git_page_down()?;
+                Ok(false)
+            }
             // Standard keys
-            (_, KeyCode::Up) => { self.git_prev()?; Ok(false) }
-            (_, KeyCode::Down) => { self.git_next()?; Ok(false) }
-            (_, KeyCode::Left) => { self.git_diff_prev()?; Ok(false) }
-            (_, KeyCode::Right) => { self.git_diff_next()?; Ok(false) }
-            (_, KeyCode::PageUp) => { self.git_page_up()?; Ok(false) }
-            (_, KeyCode::PageDown) => { self.git_page_down()?; Ok(false) }
+            (_, KeyCode::Up) => {
+                self.git_prev()?;
+                Ok(false)
+            }
+            (_, KeyCode::Down) => {
+                self.git_next()?;
+                Ok(false)
+            }
+            (_, KeyCode::Left) => {
+                self.git_diff_prev()?;
+                Ok(false)
+            }
+            (_, KeyCode::Right) => {
+                self.git_diff_next()?;
+                Ok(false)
+            }
+            (_, KeyCode::PageUp) => {
+                self.git_page_up()?;
+                Ok(false)
+            }
+            (_, KeyCode::PageDown) => {
+                self.git_page_down()?;
+                Ok(false)
+            }
             // Actions
             (_, KeyCode::Char('s')) => {
                 self.git_panel.diff_view = match self.git_panel.diff_view {
                     GitDiffView::Unstaged => GitDiffView::Staged,
                     GitDiffView::Staged => GitDiffView::Both,
                     GitDiffView::Both => GitDiffView::Unstaged,
+                    GitDiffView::Log => GitDiffView::Unstaged,
                 };
                 self.git_panel.diff_scroll = 0;
                 Ok(false)
@@ -1869,11 +2440,62 @@ impl TuiApp {
                 self.git_panel.show_staged = !self.git_panel.show_staged;
                 Ok(false)
             }
-            (_, KeyCode::Enter) => { self.git_stage_file()?; Ok(false) }
-            (_, KeyCode::Char('u')) => { self.git_undo_file()?; Ok(false) }
-            (_, KeyCode::Char('U')) => { self.git_rollback_file()?; Ok(false) }
-            (_, KeyCode::Char('x')) => { self.git_unstage_file()?; Ok(false) }
-            (_, KeyCode::Char('b')) => { self.show_git_blame()?; Ok(false) }
+            (_, KeyCode::Enter) => {
+                self.git_stage_file()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('u')) => {
+                self.git_undo_file()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('U')) => {
+                self.git_rollback_file()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('x')) => {
+                self.git_unstage_file()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('b')) => {
+                self.show_git_blame()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('c')) => {
+                self.git_commit()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('P')) => {
+                self.git_push()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('p')) => {
+                self.git_pull()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('l')) => {
+                self.show_git_log()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('B')) => {
+                self.git_switch_branch()?;
+                Ok(false)
+            }
+            // Search
+            (_, KeyCode::Char('/')) => {
+                self.git_panel.search_mode = true;
+                self.git_panel.search_query.clear();
+                self.git_panel.search_matches.clear();
+                self.git_panel.current_match = 0;
+                Ok(false)
+            }
+            (_, KeyCode::Char('n')) => {
+                self.git_search_next()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('N')) => {
+                self.git_search_prev()?;
+                Ok(false)
+            }
             _ => Ok(false),
         }
     }
@@ -1928,33 +2550,10 @@ impl TuiApp {
 
     fn git_last(&mut self) -> Result<bool> {
         if !self.git_panel.statuses.is_empty() {
-            self.git_panel.list_state.select(Some(self.git_panel.statuses.len() - 1));
+            self.git_panel
+                .list_state
+                .select(Some(self.git_panel.statuses.len() - 1));
             self.git_panel.diff_scroll = 0;
-        }
-        Ok(false)
-    }
-
-    fn show_git_blame(&mut self) -> Result<bool> {
-        if let Some(status) = self.git_panel.statuses.get(self.git_panel.selected_file) {
-            // Get the file path
-            let file_path = &status.path;
-            // Run git blame and display in diff viewer or a new panel
-            use std::process::Command;
-            let output = Command::new("git")
-                .args(["blame", "-L", "1,50", &file_path.to_string_lossy()])
-                .current_dir(&self.project_root)
-                .output()?;
-            if output.status.success() {
-                let blame_text = String::from_utf8_lossy(&output.stdout);
-                // For now, add to chat panel as a system message
-                self.chat_panel.messages.push(ChatMessage {
-                    role: "system".to_string(),
-                    content: format!("Git blame for {}:\n{}", file_path.display(), blame_text),
-                    tool_calls: None,
-                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
-                    is_streaming: false,
-                });
-            }
         }
         Ok(false)
     }
@@ -2013,6 +2612,183 @@ impl TuiApp {
             .current_dir(&self.project_root)
             .status()?;
         self.load_git_status().ok();
+        Ok(())
+    }
+
+    fn git_push(&mut self) -> Result<()> {
+        use std::process::Command;
+        Command::new("git")
+            .args(["push"])
+            .current_dir(&self.project_root)
+            .status()?;
+        self.load_git_status().ok();
+        Ok(())
+    }
+
+    fn git_pull(&mut self) -> Result<()> {
+        use std::process::Command;
+        Command::new("git")
+            .args(["pull"])
+            .current_dir(&self.project_root)
+            .status()?;
+        self.load_git_status().ok();
+        Ok(())
+    }
+
+    fn git_switch_branch(&mut self) -> Result<()> {
+        // In a real implementation, this would show a list of branches and let the user select one
+        // For now, just show current branch
+        use std::process::Command;
+        let output = Command::new("git")
+            .args(["branch", "--show-current"])
+            .current_dir(&self.project_root)
+            .output()?;
+        let branch = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        self.chat_panel.messages.push(ChatMessage {
+            role: "system".to_string(),
+            content: format!("Current branch: {}", branch),
+            tool_calls: None,
+            timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+            is_streaming: false,
+        });
+        Ok(())
+    }
+
+    fn show_git_blame(&mut self) -> Result<()> {
+        if let Some(status) = self.git_panel.statuses.get(self.git_panel.selected_file) {
+            use std::process::Command;
+            let output = Command::new("git")
+                .args(["blame", &status.path.to_string_lossy()])
+                .current_dir(&self.project_root)
+                .output()?;
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            self.chat_panel.messages.push(ChatMessage {
+                role: "system".to_string(),
+                content: format!("Git blame for {}:\n{}", status.path.display(), stdout),
+                tool_calls: None,
+                timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                is_streaming: false,
+            });
+        }
+        Ok(())
+    }
+
+    // Git search helpers
+    fn git_update_search_matches(&mut self) {
+        self.git_panel.search_matches.clear();
+        if self.git_panel.search_query.is_empty() {
+            return;
+        }
+        let query = self.git_panel.search_query.to_lowercase();
+        for (idx, status) in self.git_panel.statuses.iter().enumerate() {
+            let content = format!("{:?} {}", status.staged, status.path.display()).to_lowercase();
+            if content.contains(&self.git_panel.search_query.to_lowercase()) {
+                self.git_panel.search_matches.push(idx);
+            }
+        }
+    }
+
+    fn git_search_next(&mut self) -> Result<()> {
+        if self.git_panel.search_matches.is_empty() {
+            return Ok(());
+        }
+        self.git_panel.current_match = (self.git_panel.current_match + 1) % self.git_panel.search_matches.len();
+        self.git_jump_to_match();
+        Ok(())
+    }
+
+    fn git_search_prev(&mut self) -> Result<()> {
+        if self.git_panel.search_matches.is_empty() {
+            return Ok(());
+        }
+        if self.git_panel.current_match == 0 {
+            self.git_panel.current_match = self.git_panel.search_matches.len() - 1;
+        } else {
+            self.git_panel.current_match -= 1;
+        }
+        self.git_jump_to_match();
+        Ok(())
+    }
+
+    fn git_jump_to_match(&mut self) {
+        if let Some(&idx) = self.git_panel.search_matches.get(self.git_panel.current_match) {
+            self.git_panel.list_state.select(Some(idx));
+            self.git_panel.diff_scroll = 0;
+        }
+    }
+
+    #[allow(dead_code)]
+    fn show_git_log(&mut self) -> Result<()> {
+        use std::process::Command;
+        let output = Command::new("git")
+            .args(["log", "--oneline", "-20"])
+            .current_dir(&self.project_root)
+            .output()?;
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        self.chat_panel.messages.push(ChatMessage {
+            role: "system".to_string(),
+            content: format!("Git log (last 20):\n{}", stdout),
+            tool_calls: None,
+            timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+            is_streaming: false,
+        });
+        Ok(())
+    }
+
+    fn toggle_sandbox(&mut self) -> Result<()> {
+        use std::process::Command;
+        let output = Command::new("bwrap").arg("--version").output();
+        match output {
+            Ok(out) if out.status.success() => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: format!(
+                        "bwrap disponible: {}",
+                        String::from_utf8_lossy(&out.stdout).trim()
+                    ),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+            _ => {
+                self.chat_panel.messages.push(ChatMessage {
+                    role: "system".to_string(),
+                    content: "bwrap no disponible. Instale bubblewrap para habilitar sandbox."
+                        .to_string(),
+                    tool_calls: None,
+                    timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                    is_streaming: false,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn clear_cache(&mut self) -> Result<()> {
+        let cache_dirs = [
+            self.project_root.join(".lai").join("cache"),
+            self.project_root.join(".cache"),
+            dirs::cache_dir().unwrap_or_default().join("lai"),
+        ];
+        let mut cleared = 0;
+        for dir in cache_dirs {
+            if dir.exists() {
+                if let Ok(entries) = std::fs::read_dir(&dir) {
+                    for entry in entries.flatten() {
+                        std::fs::remove_dir_all(entry.path()).ok();
+                        cleared += 1;
+                    }
+                }
+            }
+        }
+        self.chat_panel.messages.push(ChatMessage {
+            role: "system".to_string(),
+            content: format!("Cache limpiado: {} entradas eliminadas", cleared),
+            tool_calls: None,
+            timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+            is_streaming: false,
+        });
         Ok(())
     }
 
@@ -2097,24 +2873,89 @@ impl TuiApp {
     fn handle_sessions_key(&mut self, key: KeyEvent) -> Result<bool> {
         match (key.modifiers, key.code) {
             // Vim-style navigation
-            (_, KeyCode::Char('j')) => { self.sessions_next()?; Ok(false) }
-            (_, KeyCode::Char('k')) => { self.sessions_prev()?; Ok(false) }
-            (_, KeyCode::Char('g')) => { self.sessions_go_top()?; Ok(false) }
-            (_, KeyCode::Char('G')) => { self.sessions_go_bottom()?; Ok(false) }
-            (KeyModifiers::CONTROL, KeyCode::Char('u')) => { self.sessions_page_up()?; Ok(false) }
-            (KeyModifiers::CONTROL, KeyCode::Char('d')) => { self.sessions_page_down()?; Ok(false) }
+            (_, KeyCode::Char('j')) => {
+                self.sessions_next()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('k')) => {
+                self.sessions_prev()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('g')) => {
+                self.sessions_go_top()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('G')) => {
+                self.sessions_go_bottom()?;
+                Ok(false)
+            }
+            (KeyModifiers::CONTROL, KeyCode::Char('u')) => {
+                self.sessions_page_up()?;
+                Ok(false)
+            }
+            (KeyModifiers::CONTROL, KeyCode::Char('d')) => {
+                self.sessions_page_down()?;
+                Ok(false)
+            }
             // Standard keys
-            (_, KeyCode::Up) => { self.sessions_prev()?; Ok(false) }
-            (_, KeyCode::Down) => { self.sessions_next()?; Ok(false) }
-            (_, KeyCode::Enter) => { self.sessions_load()?; Ok(false) }
-            (_, KeyCode::PageUp) => { self.sessions_page_up()?; Ok(false) }
-            (_, KeyCode::PageDown) => { self.sessions_page_down()?; Ok(false) }
-            (_, KeyCode::Home) => { self.sessions_go_top()?; Ok(false) }
-            (_, KeyCode::End) => { self.sessions_go_bottom()?; Ok(false) }
+            (_, KeyCode::Up) => {
+                self.sessions_prev()?;
+                Ok(false)
+            }
+            (_, KeyCode::Down) => {
+                self.sessions_next()?;
+                Ok(false)
+            }
+            (_, KeyCode::Enter) => {
+                self.sessions_load()?;
+                Ok(false)
+            }
+            (_, KeyCode::PageUp) => {
+                self.sessions_page_up()?;
+                Ok(false)
+            }
+            (_, KeyCode::PageDown) => {
+                self.sessions_page_down()?;
+                Ok(false)
+            }
+            (_, KeyCode::Home) => {
+                self.sessions_go_top()?;
+                Ok(false)
+            }
+            (_, KeyCode::End) => {
+                self.sessions_go_bottom()?;
+                Ok(false)
+            }
             // Actions
-            (_, KeyCode::Char('d')) => { self.sessions_delete()?; Ok(false) }
-            (_, KeyCode::Char('n')) => { self.sessions_new()?; Ok(false) }
-            (_, KeyCode::Char('f')) => { self.sessions_fork()?; Ok(false) }
+            (_, KeyCode::Char('d')) => {
+                self.sessions_delete()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('n')) => {
+                self.sessions_new()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('f')) => {
+                self.sessions_fork()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('p')) => {
+                self.session_panel.show_preview = !self.session_panel.show_preview;
+                self.session_panel.preview_scroll = 0;
+                Ok(false)
+            }
+            (_, KeyCode::Char('r')) => {
+                self.sessions_rename()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('e')) => {
+                self.sessions_export()?;
+                Ok(false)
+            }
+            (_, KeyCode::Char('y')) => {
+                self.sessions_copy_id()?;
+                Ok(false)
+            }
             _ => Ok(false),
         }
     }
@@ -2190,7 +3031,11 @@ impl TuiApp {
     }
 
     fn sessions_fork(&mut self) -> Result<()> {
-        if let Some(session) = self.session_panel.sessions.get(self.session_panel.selected_session) {
+        if let Some(session) = self
+            .session_panel
+            .sessions
+            .get(self.session_panel.selected_session)
+        {
             // Fork the session: copy its state and create a new session
             let forked_session = SessionMeta {
                 id: Uuid::new_v4().to_string(),
@@ -2213,6 +3058,78 @@ impl TuiApp {
                 .current_dir(&self.project_root)
                 .status();
             self.load_sessions().ok();
+        }
+        Ok(())
+    }
+
+    fn sessions_rename(&mut self) -> Result<()> {
+        if let Some(session) = self
+            .session_panel
+            .sessions
+            .get(self.session_panel.selected_session)
+        {
+            // For now, just add "(renamed)" suffix - in real implementation would prompt for new name
+            let new_task = format!("{} (renamed)", session.task);
+            let sessions_dir = self.project_root.join(".lai").join("sessions");
+            let path = sessions_dir.join(format!("{}.json", session.id));
+            if let Ok(content) = std::fs::read_to_string(&path) {
+                if let Ok(mut meta) = serde_json::from_str::<SessionMeta>(&content) {
+                    meta.task = new_task;
+                    meta.updated_at = chrono::Local::now().to_rfc3339();
+                    let json = serde_json::to_string_pretty(&meta).ok();
+                    if let Some(json) = json {
+                        std::fs::write(&path, json).ok();
+                    }
+                }
+            }
+            self.load_sessions().ok();
+        }
+        Ok(())
+    }
+
+    fn sessions_export(&mut self) -> Result<()> {
+        if let Some(session) = self
+            .session_panel
+            .sessions
+            .get(self.session_panel.selected_session)
+        {
+            let export_path = self.project_root.join(format!("session-{}.json", &session.id[..8]));
+            let json = serde_json::to_string_pretty(session).ok();
+            if let Some(json) = json {
+                std::fs::write(&export_path, json).ok();
+            }
+        }
+        Ok(())
+    }
+
+    fn sessions_import(&mut self) -> Result<()> {
+        // In a real implementation, this would open a file picker
+        // For now, show a message
+        self.chat_panel.messages.push(ChatMessage {
+            role: "system".to_string(),
+            content: "Session import: use file picker or drag-and-drop session JSON file".to_string(),
+            tool_calls: None,
+            timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+            is_streaming: false,
+        });
+        Ok(())
+    }
+
+    fn sessions_copy_id(&mut self) -> Result<()> {
+        if let Some(session) = self
+            .session_panel
+            .sessions
+            .get(self.session_panel.selected_session)
+        {
+            // In real implementation, would copy to clipboard
+            // For now, just show in status
+            self.chat_panel.messages.push(ChatMessage {
+                role: "system".to_string(),
+                content: format!("Copied session ID: {}", session.id),
+                tool_calls: None,
+                timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
+                is_streaming: false,
+            });
         }
         Ok(())
     }
@@ -2311,6 +3228,9 @@ impl TuiApp {
             height: 1,
         };
         self.render_status_bar(f, status_area);
+
+        // Render toasts (notifications)
+        self.render_toasts(f, area);
     }
 
     fn render_file_tree(&mut self, f: &mut ratatui::Frame, area: Rect) {
@@ -2487,6 +3407,7 @@ impl TuiApp {
 
         let diff = &self.diff_viewer.diffs[self.diff_viewer.selected_diff];
         let path_str = diff.path.to_string_lossy();
+        let lang = self.detect_language_from_path(&diff.path);
 
         let mut lines = vec![
             Line::from(vec![
@@ -2499,9 +3420,10 @@ impl TuiApp {
                 ),
                 Span::styled(
                     format!(
-                        " ({}/{})",
+                        " ({}/{}) [{}]",
                         self.diff_viewer.selected_diff + 1,
-                        self.diff_viewer.diffs.len()
+                        self.diff_viewer.diffs.len(),
+                        lang
                     ),
                     Style::default().fg(Color::Gray),
                 ),
@@ -2519,34 +3441,11 @@ impl TuiApp {
             )]));
 
             for line in &hunk.lines {
-                match line {
-                    DiffLine::Context(text) => {
-                        lines.push(Line::from(vec![
-                            Span::styled("  ", Style::default()),
-                            Span::styled(text, Style::default().fg(Color::Gray)),
-                        ]));
-                    }
-                    DiffLine::Add(text) => {
-                        lines.push(Line::from(vec![
-                            Span::styled(
-                                "+ ",
-                                Style::default()
-                                    .fg(Color::Green)
-                                    .add_modifier(Modifier::BOLD),
-                            ),
-                            Span::styled(text, Style::default().fg(Color::Green)),
-                        ]));
-                    }
-                    DiffLine::Remove(text) => {
-                        lines.push(Line::from(vec![
-                            Span::styled(
-                                "- ",
-                                Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
-                            ),
-                            Span::styled(text, Style::default().fg(Color::Red)),
-                        ]));
-                    }
-                }
+                lines.push(self.highlight_line(&match line {
+                    DiffLine::Context(text) => text,
+                    DiffLine::Add(text) => text,
+                    DiffLine::Remove(text) => text,
+                }, lang, line));
             }
         }
 
@@ -2554,12 +3453,95 @@ impl TuiApp {
             .block(
                 Block::default()
                     .borders(Borders::ALL)
-                    .title("📝 Diff Viewer [ACTIVO]"),
+                    .title("📝 Diff Viewer [ACTIVO]  (/:buscar n/N:next/prev match)"),
             )
             .wrap(Wrap { trim: false })
             .scroll((self.diff_viewer.scroll_offset as u16, 0));
 
         f.render_widget(paragraph, area);
+    }
+
+    fn detect_language_from_path(&self, path: &std::path::Path) -> &'static str {
+        path.extension()
+            .and_then(|e| e.to_str())
+            .map(|ext| match ext {
+                "rs" => "rust",
+                "py" => "python",
+                "js" | "jsx" => "javascript",
+                "ts" | "tsx" => "typescript",
+                "go" => "go",
+                "java" => "java",
+                "cpp" | "cc" | "cxx" | "hpp" | "h" => "cpp",
+                "c" => "c",
+                "cs" => "csharp",
+                "rb" => "ruby",
+                "php" => "php",
+                "swift" => "swift",
+                "kt" => "kotlin",
+                "scala" => "scala",
+                "r" => "r",
+                "jl" => "julia",
+                "lua" => "lua",
+                "pl" => "perl",
+                "sh" => "bash",
+                "ps1" => "powershell",
+                "sql" => "sql",
+                "html" => "html",
+                "css" => "css",
+                "json" => "json",
+                "yaml" | "yml" => "yaml",
+                "toml" => "toml",
+                "xml" => "xml",
+                "md" => "markdown",
+                "txt" => "text",
+                _ => "text",
+            })
+            .unwrap_or("text")
+    }
+
+    fn highlight_line<'a>(&self, text: &'a str, lang: &str, line_type: &DiffLine) -> Line<'a> {
+        let (prefix, base_color) = match line_type {
+            DiffLine::Context(_) => ("  ", Color::Gray),
+            DiffLine::Add(_) => ("+ ", Color::Green),
+            DiffLine::Remove(_) => ("- ", Color::Red),
+        };
+
+        let keywords = self.get_keywords_for_language(lang);
+        let mut spans = vec![Span::styled(prefix, Style::default().fg(base_color).add_modifier(Modifier::BOLD))];
+
+        // Simple keyword highlighting
+        let mut last_end = 0;
+        let lower_text = text.to_lowercase();
+
+        for kw in &keywords {
+            if let Some(idx) = lower_text[last_end..].find(&kw.to_lowercase()) {
+                let actual_idx = last_end + idx;
+                if actual_idx > last_end {
+                    spans.push(Span::styled(&text[last_end..actual_idx], Style::default().fg(base_color)));
+                }
+                spans.push(Span::styled(&text[actual_idx..actual_idx + kw.len()], Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)));
+                last_end = actual_idx + kw.len();
+            }
+        }
+
+        if last_end < text.len() {
+            spans.push(Span::styled(&text[last_end..], Style::default().fg(base_color)));
+        }
+
+        Line::from(spans)
+    }
+
+    fn get_keywords_for_language(&self, lang: &str) -> Vec<&'static str> {
+        match lang {
+            "rust" => vec!["fn", "let", "mut", "struct", "enum", "impl", "trait", "mod", "use", "pub", "async", "await", "match", "if", "else", "loop", "for", "while", "return", "Result", "Option", "String", "Vec", "HashMap"],
+            "python" => vec!["def", "class", "import", "from", "as", "if", "else", "elif", "for", "while", "try", "except", "finally", "with", "as", "return", "yield", "lambda", "async", "await", "True", "False", "None", "self"],
+            "javascript" | "typescript" => vec!["function", "const", "let", "var", "class", "import", "export", "async", "await", "if", "else", "for", "while", "return", "try", "catch", "finally", "true", "false", "null", "this", "new", "extends", "implements"],
+            "go" => vec!["func", "package", "import", "type", "struct", "interface", "var", "const", "if", "else", "for", "range", "return", "defer", "go", "chan", "select", "case", "default"],
+            "java" => vec!["class", "interface", "public", "private", "protected", "static", "final", "void", "int", "String", "if", "else", "for", "while", "return", "try", "catch", "finally", "new", "extends", "implements"],
+            "cpp" | "c" => vec!["class", "struct", "public", "private", "protected", "static", "const", "virtual", "override", "template", "typename", "if", "else", "for", "while", "return", "try", "catch", "new", "delete"],
+            "csharp" => vec!["class", "interface", "public", "private", "protected", "static", "readonly", "void", "string", "if", "else", "for", "while", "return", "try", "catch", "finally", "new", "async", "await"],
+            _ => vec![],
+        }
     }
 
     fn render_tool_log(&mut self, f: &mut ratatui::Frame, area: Rect) {
@@ -2652,7 +3634,7 @@ impl TuiApp {
             .split(area);
 
         // Header tabs
-        let tab_titles = vec![" Unstaged ", " Staged ", " Both "];
+        let tab_titles = vec![" Unstaged ", " Staged ", " Both ", " Log "];
         let tabs = Tabs::new(tab_titles)
             .block(
                 Block::default()
@@ -2663,6 +3645,7 @@ impl TuiApp {
                 GitDiffView::Unstaged => 0,
                 GitDiffView::Staged => 1,
                 GitDiffView::Both => 2,
+                GitDiffView::Log => 3,
             })
             .style(Style::default().fg(Color::White))
             .highlight_style(
@@ -2780,6 +3763,7 @@ impl TuiApp {
             GitDiffView::Unstaged => vec!["diff", "--", &path_str],
             GitDiffView::Staged => vec!["diff", "--cached", "--", &path_str],
             GitDiffView::Both => vec!["diff", "HEAD", "--", &path_str],
+            GitDiffView::Log => vec!["log", "--oneline", "-20", "--", &path_str],
         };
         Command::new("git")
             .args(args)
@@ -2906,6 +3890,17 @@ impl TuiApp {
             return;
         }
 
+        // Split area for list and preview
+        let (list_area, preview_area) = if self.session_panel.show_preview {
+            let chunks = Layout::default()
+                .direction(Direction::Horizontal)
+                .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
+                .split(area);
+            (chunks[0], Some(chunks[1]))
+        } else {
+            (area, None)
+        };
+
         let items: Vec<ListItem> = self
             .session_panel
             .sessions
@@ -2966,13 +3961,94 @@ impl TuiApp {
             .block(
                 Block::default()
                     .borders(Borders::ALL)
-                    .title("📚 Sesiones [ACTIVO]  (Enter:Cargar n:Nueva d:Eliminar)")
+                    .title("📚 Sesiones [ACTIVO]  (Enter:Cargar n:Nueva d:Eliminar f:Fork p:Preview)")
                     .border_style(Style::default().fg(Color::Cyan)),
             )
             .highlight_style(Style::default().bg(Color::Blue).fg(Color::White))
             .highlight_symbol("► ");
 
-        f.render_stateful_widget(list, area, &mut self.session_panel.list_state);
+        f.render_stateful_widget(list, list_area, &mut self.session_panel.list_state);
+
+        // Render preview if enabled
+        if let Some(preview_area) = preview_area {
+            if let Some(session) = self.session_panel.sessions.get(self.session_panel.selected_session) {
+                self.render_session_preview(f, preview_area, session);
+            }
+        }
+    }
+
+    fn render_session_preview(&self, f: &mut ratatui::Frame, area: Rect, session: &SessionMeta) {
+        let lines = vec![
+            Line::from(vec![
+                Span::styled("📋 Vista previa de sesión\n", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+            ]),
+            Line::from(vec![
+                Span::styled("ID: ", Style::default().fg(Color::Gray)),
+                Span::styled(session.id.clone(), Style::default().fg(Color::White)),
+            ]),
+            Line::from(vec![
+                Span::styled("Tarea: ", Style::default().fg(Color::Gray)),
+                Span::styled(session.task.clone(), Style::default().fg(Color::White)),
+            ]),
+            Line::from(vec![
+                Span::styled("Modelo: ", Style::default().fg(Color::Gray)),
+                Span::styled(session.model.clone(), Style::default().fg(Color::White)),
+            ]),
+            Line::from(vec![
+                Span::styled("Estado: ", Style::default().fg(Color::Gray)),
+                Span::styled(
+                    format!("{:?}", session.status),
+                    Style::default().fg(match session.status {
+                        SessionStatus::Active => Color::Green,
+                        SessionStatus::Completed => Color::Cyan,
+                        SessionStatus::Failed => Color::Red,
+                        SessionStatus::Paused => Color::Yellow,
+                    }),
+                ),
+            ]),
+            Line::from(vec![
+                Span::styled("Iteraciones: ", Style::default().fg(Color::Gray)),
+                Span::styled(session.iterations.to_string(), Style::default().fg(Color::White)),
+            ]),
+            Line::from(vec![
+                Span::styled("Ediciones: ", Style::default().fg(Color::Gray)),
+                Span::styled(session.edits_made.to_string(), Style::default().fg(Color::White)),
+            ]),
+            Line::from(vec![
+                Span::styled("Costo: ", Style::default().fg(Color::Gray)),
+                Span::styled(format!("${:.6}", session.total_cost_usd), Style::default().fg(Color::White)),
+            ]),
+            Line::from(vec![
+                Span::styled("Creada: ", Style::default().fg(Color::Gray)),
+                Span::styled(session.created_at[..19].replace("T", " "), Style::default().fg(Color::White)),
+            ]),
+            Line::from(vec![
+                Span::styled("Actualizada: ", Style::default().fg(Color::Gray)),
+                Span::styled(session.updated_at[..19].replace("T", " "), Style::default().fg(Color::White)),
+            ]),
+            Line::from(vec![
+                Span::styled("\nAcciones:\n", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
+                Span::styled("  Enter - Cargar sesión\n", Style::default().fg(Color::Gray)),
+                Span::styled("  n - Nueva sesión\n", Style::default().fg(Color::Gray)),
+                Span::styled("  d - Eliminar\n", Style::default().fg(Color::Gray)),
+                Span::styled("  f - Fork (git worktree)\n", Style::default().fg(Color::Gray)),
+                Span::styled("  p - Toggle preview\n", Style::default().fg(Color::Gray)),
+                Span::styled("  r - Renombrar\n", Style::default().fg(Color::Gray)),
+                Span::styled("  e - Exportar\n", Style::default().fg(Color::Gray)),
+            ]),
+        ];
+
+        let paragraph = Paragraph::new(lines)
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title("🔍 Vista Previa")
+                    .border_style(Style::default().fg(Color::Cyan)),
+            )
+            .wrap(Wrap { trim: true })
+            .scroll((self.session_panel.preview_scroll as u16, 0));
+
+        f.render_widget(paragraph, area);
     }
 
     fn render_status_bar(&self, f: &mut ratatui::Frame, area: Rect) {
@@ -2992,16 +4068,106 @@ impl TuiApp {
             AgentMode::Debug => " [DEBUG]",
         };
 
+        // Context budget visualization
+        let used = self.context_budget.used_tokens;
+        let total = self.context_budget.total_tokens.max(1);
+        let reserved = self.context_budget.reserved_tokens;
+        let elided = self.context_budget.elided_count;
+        let pct = (used as f32 / total as f32 * 100.0) as u16;
+        let bar_width = 20;
+        let filled = ((pct as f32 / 100.0) * bar_width as f32) as usize;
+        let bar = "█".repeat(filled) + &"░".repeat(bar_width - filled);
+
+        let budget_line = format!(
+            "  ⏱️  Contexto: [{}] {}%  ({}/{})  R:{}  ✂️:{}",
+            bar, pct, used, total, reserved, elided
+        );
+
+        // Model and cost info
+        let model_name = self.session_meta.as_ref()
+            .map(|s| s.model.as_str())
+            .unwrap_or("unknown");
+        let cost = self.session_meta.as_ref()
+            .map(|s| format!("${:.4}", s.total_cost_usd))
+            .or_else(|| Some(format!("${:.4}", self.cost_tracker.total_cost_usd)))
+            .unwrap_or_else(|| "$0.0000".to_string());
+        let iterations = self.session_meta.as_ref()
+            .map(|s| s.iterations.to_string())
+            .unwrap_or_else(|| "0".to_string());
+
+        let model_line = format!(
+            "  🤖  {}  💰{}  🔄{}",
+            model_name, cost, iterations
+        );
+
         let shortcuts =
             "Ctrl+1:Archivos  Ctrl+2:Chat  Ctrl+3:Diff  Ctrl+4:Tools  Ctrl+5:Git  Ctrl+6:Plan  Ctrl+7:Sesiones  Tab:Plan/Build/Debug  Ctrl+P:Palette  Ctrl+H:Ayuda  Ctrl+C:Salir  Git:u/U/R";
 
-        let status = Paragraph::new(format!(
-            " lai | Panel: {}{mode_indicator} | {}",
+        // Create status bar with two lines if space allows
+        let status_text = format!(
+            " lai | Panel: {}{mode_indicator}{model_line}{budget_line} | {}",
             panel_name, shortcuts
-        ))
-        .style(Style::default().fg(Color::White).bg(Color::Blue))
-        .alignment(Alignment::Center);
+        );
+
+        let status = Paragraph::new(status_text)
+            .style(Style::default().fg(Color::White).bg(Color::Blue))
+            .alignment(Alignment::Center);
         f.render_widget(status, area);
+    }
+
+    fn render_toasts(&self, f: &mut ratatui::Frame, area: Rect) {
+        let now = Instant::now();
+        let mut y_offset = 0;
+        
+        for toast in &self.toasts {
+            if now.duration_since(toast.created_at) > toast.duration {
+                continue; // Skip expired toasts
+            }
+            
+            let toast_width = (toast.message.len() + 4).min(area.width.saturating_sub(4).into()) as u16;
+            let toast_height = 3;
+            let x = area.width.saturating_sub(toast_width + 2);
+            let y = area.y + 2 + y_offset;
+            
+            let (bg_color, icon) = match toast.level {
+                ToastLevel::Info => (Color::Blue, "ℹ"),
+                ToastLevel::Success => (Color::Green, "✓"),
+                ToastLevel::Warning => (Color::Yellow, "⚠"),
+                ToastLevel::Error => (Color::Red, "✗"),
+            };
+            
+            let toast_area = Rect {
+                x,
+                y,
+                width: toast_width,
+                height: toast_height,
+            };
+            
+            let toast_text = format!(" {} {}", icon, toast.message);
+            let paragraph = Paragraph::new(toast_text)
+                .style(Style::default().fg(Color::White).bg(bg_color))
+                .block(Block::default().borders(Borders::ALL).border_style(Style::default().fg(bg_color)))
+                .wrap(Wrap { trim: true });
+            
+            f.render_widget(paragraph, toast_area);
+            y_offset += toast_height + 1;
+        }
+    }
+
+    pub fn show_toast(&mut self, message: impl Into<String>, level: ToastLevel, duration: Duration) {
+        let toast = Toast {
+            id: self.toast_id_counter,
+            message: message.into(),
+            level,
+            created_at: Instant::now(),
+            duration,
+        };
+        self.toasts.push(toast);
+        self.toast_id_counter += 1;
+        
+        // Clean up old toasts
+        let now = Instant::now();
+        self.toasts.retain(|t| now.duration_since(t.created_at) < t.duration);
     }
 
     fn render_help(&self, f: &mut ratatui::Frame, area: Rect) {

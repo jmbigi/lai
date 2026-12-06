@@ -32,6 +32,15 @@ glob = "0.3"
 regex = "1.10"
 tempfile = "3.8"
 sha2 = "0.10"
+# tree-sitter for advanced symbol extraction
+tree-sitter = { version = "0.27", features = ["std"] }
+tree-sitter-rust = "0.24"
+tree-sitter-python = "0.23"
+tree-sitter-javascript = "0.23"
+tree-sitter-typescript = "0.23"
+tree-sitter-go = "0.23"
+tree-sitter-cpp = "0.23"
+tree-sitter-c = "0.23"
 uuid = { version = "1.10", features = ["v4", "serde"] }
 dirs = "5.0"
 rand = "0.8"
