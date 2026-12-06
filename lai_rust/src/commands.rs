@@ -2189,7 +2189,14 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         // el primer `read_file` grande expulsa la tarea y el modelo deja de
         // editar código. Se conservan sistema, tarea y los 4 turnos recientes.
         let budget = crate::context_budget::budget_chars_from_window(context_window);
-        let condensed = crate::context_budget::condense(&mut messages, budget, 4);
+        // RRF (Oleada 2.2): fusiona recencia, similitud semántica y entidades de
+        // la tarea. Sin tarea cae a recencia pura, que es el comportamiento
+        // anterior. `LAI_CONTEXT_RRF=0` restaura `condense` simple.
+        let condensed = if crate::sandbox::env_flag("LAI_CONTEXT_RRF_OFF") {
+            crate::context_budget::condense(&mut messages, budget, 4)
+        } else {
+            crate::context_budget::condense_rrf(&mut messages, budget, 4, Some(task), 60.0)
+        };
         if condensed.changed() {
             println!(
                 "  🧹 Contexto condensado: {} → {} caracteres ({} salidas elididas, ventana {} tokens)",

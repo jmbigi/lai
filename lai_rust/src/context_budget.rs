@@ -287,6 +287,122 @@ pub fn condense_hybrid(
     stats
 }
 
+/// Fusión por rangos recíprocos (Reciprocal Rank Fusion, RRF).
+///
+/// Combina varias ordenaciones sin necesidad de normalizar sus puntuaciones,
+/// que es el problema de mezclar coseno (0..1) con recuentos de entidades
+/// (0..n). Para cada mensaje: `score = Σ 1/(k + rank_i)`, donde `k` amortigua
+/// la influencia de los primeros puestos (valor habitual 60).
+///
+/// Ordenaciones que se fusionan (Oleada 2.2 del plan maestro):
+/// 1. **Recencia** — lo más nuevo primero.
+/// 2. **Similitud semántica** con la tarea (embeddings por feature hashing).
+/// 3. **Entidades** de la tarea presentes en el mensaje (rutas, símbolos, errores).
+///
+/// Ventaja frente a sumar puntuaciones: si un mensaje es el mejor en una sola
+/// señal pero malo en las demás, RRF lo penaliza menos que una media ponderada,
+/// y si es consistentemente bueno, sube. Es el criterio que usa la recuperación
+/// híbrida estándar.
+pub fn condense_rrf(
+    messages: &mut [Message],
+    max_chars: usize,
+    keep_recent: usize,
+    current_task: Option<&str>,
+    rrf_k: f32,
+) -> CondenseStats {
+    let chars_before = total_chars(messages);
+    let mut stats = CondenseStats {
+        chars_before,
+        chars_after: chars_before,
+        elided: 0,
+    };
+    if chars_before <= max_chars || messages.is_empty() {
+        return stats;
+    }
+
+    let n = messages.len();
+    let protected = |idx: usize| -> bool {
+        // Sistema, primer mensaje de usuario y la cola reciente no se tocan.
+        idx == 0
+            || (idx == 1 && messages[idx].role == "user")
+            || idx >= n.saturating_sub(keep_recent)
+            // Un resultado de herramienta debe seguir emparejado con su tool_call.
+            || messages[idx].role == "tool"
+    };
+
+    // 1) Recencia: el índice mayor es el más reciente.
+    let mut recency: Vec<usize> = (0..n).collect();
+    recency.sort_by(|a, b| b.cmp(a));
+
+    // 2) Similitud semántica.
+    let mut semantic_rank: Vec<usize> = (0..n).collect();
+    let mut entity_rank: Vec<usize> = (0..n).collect();
+    if let Some(task) = current_task {
+        let mut rag = HybridRagBudget::from_env();
+        let entities = HybridRagBudget::extract_key_entities(task);
+        let mut sem: Vec<(usize, f32)> = (0..n)
+            .map(|i| (i, rag.score_relevance(i, &messages[i], task)))
+            .collect();
+        sem.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        semantic_rank = sem.into_iter().map(|(i, _)| i).collect();
+
+        let mut ent: Vec<(usize, usize)> = (0..n)
+            .map(|i| {
+                let hits = entities
+                    .iter()
+                    .filter(|e| messages[i].content.contains(e.as_str()))
+                    .count();
+                (i, hits)
+            })
+            .collect();
+        ent.sort_by_key(|(_, hits)| std::cmp::Reverse(*hits));
+        entity_rank = ent.into_iter().map(|(i, _)| i).collect();
+    }
+
+    // 3) Fusión RRF.
+    let mut fused = vec![0.0f32; n];
+    let mut add_ranking = |order: &[usize]| {
+        for (rank, &idx) in order.iter().enumerate() {
+            fused[idx] += 1.0 / (rrf_k + rank as f32);
+        }
+    };
+    add_ranking(&recency);
+    if current_task.is_some() {
+        add_ranking(&semantic_rank);
+        add_ranking(&entity_rank);
+    }
+
+    // 4) Eliminar los de menor puntuación fusionada hasta caber.
+    let mut removable: Vec<usize> = (0..n).filter(|i| !protected(*i)).collect();
+    removable.sort_by(|a, b| {
+        fused[*a]
+            .partial_cmp(&fused[*b])
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+
+    // Marcador corto a propósito: sustituir un mensaje de 40 caracteres por un
+    // aviso de 90 no reduce nada y podía dejar el total por encima del
+    // presupuesto (bug detectado por `rrf_keeps_messages_relevant_to_the_task`).
+    const MARKER: &str = "[elided]";
+    let mut chars = chars_before;
+    for idx in removable {
+        if chars <= max_chars {
+            break;
+        }
+        let len = messages[idx].content.chars().count();
+        let marker_len = MARKER.chars().count();
+        // Solo se sustituye si de verdad ahorra espacio.
+        if len <= marker_len {
+            continue;
+        }
+        chars = chars.saturating_sub(len).saturating_add(marker_len);
+        messages[idx].content = MARKER.to_string();
+        stats.elided += 1;
+    }
+    stats.chars_after = total_chars(messages);
+    stats
+}
+
 /// Condense with RAG that also preserves key technical content
 pub fn condense_rag_preserving(
     messages: &mut [Message],
@@ -701,6 +817,142 @@ mod tests {
         let rag = HybridRagBudget::with_hashes(0, 0);
         assert_eq!(rag.dim(), 1);
         assert_eq!(rag.num_hashes(), 1);
+    }
+
+    fn msg(role: &str, content: &str) -> Message {
+        Message {
+            role: role.into(),
+            content: content.into(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        }
+    }
+
+    #[test]
+    fn rrf_keeps_messages_relevant_to_the_task() {
+        let mut messages = vec![
+            msg("system", "You are a coding agent."),
+            msg("user", "Fix the parser in src/parser.rs"),
+            msg("assistant", "irrelevant chatter about weather and holidays"),
+            msg(
+                "assistant",
+                "looking at src/parser.rs to understand tokenization",
+            ),
+            msg("assistant", "more unrelated text about cooking recipes"),
+            msg("user", "latest message"),
+        ];
+        // Total ≈209; con 140 solo hay que quitar dos mensajes, así que el
+        // relevante (índice 3) debe sobrevivir.
+        let stats = condense_rrf(
+            &mut messages,
+            140,
+            1,
+            Some("src/parser.rs tokenization bug"),
+            60.0,
+        );
+        assert!(stats.changed(), "debe reducir al superar el presupuesto");
+        // El sistema y el primer usuario nunca se tocan.
+        assert_eq!(messages[0].content, "You are a coding agent.");
+        assert_eq!(messages[1].content, "Fix the parser in src/parser.rs");
+        // El mensaje con la ruta de la tarea debe sobrevivir.
+        assert!(
+            messages[3].content.contains("src/parser.rs"),
+            "el mensaje relevante no debe eliminarse: {:?}",
+            messages[3].content
+        );
+        // El más reciente está protegido.
+        assert_eq!(messages[5].content, "latest message");
+    }
+
+    #[test]
+    fn rrf_elides_irrelevant_messages_first() {
+        let mut messages = vec![
+            msg("system", "sys"),
+            msg("user", "task"),
+            msg("assistant", "zzz completely unrelated zzz"),
+            msg("assistant", "target_symbol is here"),
+            msg("user", "recent"),
+        ];
+        condense_rrf(&mut messages, 60, 1, Some("target_symbol"), 60.0);
+        assert!(
+            messages[2].content == "[elided]",
+            "el mensaje irrelevante debe eliminarse primero: {:?}",
+            messages[2].content
+        );
+        assert!(messages[3].content.contains("target_symbol"));
+    }
+
+    #[test]
+    fn rrf_does_nothing_when_under_budget() {
+        let mut messages = vec![msg("system", "s"), msg("user", "u")];
+        let before: Vec<String> = messages.iter().map(|m| m.content.clone()).collect();
+        let stats = condense_rrf(&mut messages, 10_000, 1, Some("task"), 60.0);
+        assert!(!stats.changed());
+        let after: Vec<String> = messages.iter().map(|m| m.content.clone()).collect();
+        assert_eq!(before, after);
+    }
+
+    #[test]
+    fn rrf_never_elides_tool_results() {
+        // Un resultado de herramienta debe seguir emparejado con su tool_call.
+        let mut messages = vec![
+            msg("system", "s"),
+            msg("user", "task about alpha"),
+            msg("tool", "x".repeat(200).as_str()),
+            msg("user", "recent"),
+        ];
+        condense_rrf(&mut messages, 50, 1, Some("alpha"), 60.0);
+        assert!(
+            messages[2].content.starts_with("xxxx"),
+            "el mensaje tool no debe eliminarse"
+        );
+    }
+
+    #[test]
+    fn rrf_without_task_uses_recency_only() {
+        let mut messages = vec![
+            msg("system", "s"),
+            msg("user", "u"),
+            msg("assistant", "old message with plenty of text to remove"),
+            msg("assistant", "newer message also long enough to be elided"),
+            msg("user", "recent"),
+        ];
+        // Total ≈100; con 40 hay que elidir hasta dos mensajes.
+        condense_rrf(&mut messages, 40, 1, None, 60.0);
+        // Sin tarea, lo más reciente se protege y lo más antiguo cae primero.
+        assert_eq!(messages[4].content, "recent");
+        assert_eq!(messages[2].content, "[elided]");
+    }
+
+    #[test]
+    fn rrf_stats_are_consistent() {
+        let mut messages = vec![
+            msg("system", "s"),
+            msg("user", "task"),
+            msg("assistant", "a".repeat(500).as_str()),
+            msg("user", "recent"),
+        ];
+        let stats = condense_rrf(&mut messages, 100, 1, Some("task"), 60.0);
+        assert_eq!(stats.chars_after, total_chars(&messages));
+        assert!(stats.elided >= 1);
+        assert!(stats.chars_after <= stats.chars_before);
+    }
+
+    #[test]
+    fn rrf_elided_message_is_marked_not_silently_dropped() {
+        let mut messages = vec![
+            msg("system", "s"),
+            msg("user", "task"),
+            msg("assistant", "filler ".repeat(50).as_str()),
+            msg("user", "recent"),
+        ];
+        condense_rrf(&mut messages, 80, 1, Some("task"), 60.0);
+        assert!(
+            messages[2].content == "[elided]",
+            "el hueco debe declararse, no quedar vacío: {:?}",
+            messages[2].content
+        );
     }
 
     #[test]

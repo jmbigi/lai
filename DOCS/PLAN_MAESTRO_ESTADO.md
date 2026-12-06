@@ -27,7 +27,7 @@ Este documento audita qué está hecho, qué no, y con qué evidencia.
 | # | Mejora | Estado | Evidencia |
 |---|---|---|---|
 | 2.1 | RepoMap semántico (tree-sitter) | ✅ | 8 lenguajes, caché incremental SHA-256 |
-| 2.2 | Context budget inteligente | ⚠️ | `token_budget.rs` (tokens, no chars) + `condense_hybrid`; **falta** RRF con FTS5/ONNX |
+| 2.2 | Context budget inteligente | ✅ | `token_budget.rs` (tokens) + `condense_rrf` (fusión de recencia + similitud + entidades, 7 tests); `LAI_CONTEXT_RRF_OFF=1` restaura el modo simple. Sin FTS5/ONNX: usa el embedding por feature hashing ya existente |
 | 2.3 | Planner spec-first + DAG | ✅ | `SPEC.md` + `PLAN.json` + validador; **añadido** contrato por paso |
 | 2.4 | Subagent executor con presupuesto | ✅ | sandbox + token/time budget + verificación por nodo + rollback |
 

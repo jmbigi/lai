@@ -511,3 +511,20 @@
     resuelve nombres y produce falsos negativos que parecen fallos del modelo.
   estado: implementada
   fecha: 2026-12-06
+
+- id: L-2026-028
+  proyecto: lai
+  fase: oleada2-rrf
+  categoria: correccion
+  problema: >-
+    Al implementar el marcador de mensajes elididos en `condense_rrf`, el aviso
+    era más largo que algunos mensajes (40-90 caracteres), así que "eliminar"
+    un mensaje corto AUMENTABA el total y el presupuesto no se respetaba. Lo
+    detectaron dos tests con presupuestos realistas.
+  recomendacion: >-
+    Usar un marcador corto y comprobar que la sustitución ahorra espacio antes
+    de aplicarla (`len > marker_len`). Probar el condicionador con presupuestos
+    que obliguen a elidir de verdad, no solo con mensajes más cortos que el
+    marcador.
+  estado: implementada
+  fecha: 2026-12-06
