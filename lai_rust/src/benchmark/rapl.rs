@@ -353,4 +353,105 @@ mod tests {
         let delta = current.package_uj.saturating_sub(baseline.package_uj);
         assert_eq!(delta, 0); // saturating_sub devuelve 0 si current < baseline
     }
+
+    /// Crea un árbol `powercap` falso con las zonas indicadas y su energía.
+    fn fake_powercap(dir: &Path, zones: &[(&str, &str, u64)]) {
+        for (zone_dir, name, energy) in zones {
+            let path = dir.join(zone_dir);
+            std::fs::create_dir_all(&path).unwrap();
+            std::fs::write(path.join("name"), format!("{name}\n")).unwrap();
+            std::fs::write(path.join("energy_uj"), format!("{energy}\n")).unwrap();
+        }
+    }
+
+    #[test]
+    fn from_base_path_discovers_and_sums_zones() {
+        let tmp = tempfile::tempdir().unwrap();
+        fake_powercap(
+            tmp.path(),
+            &[
+                ("intel-rapl:0", "package-0", 1_000),
+                ("intel-rapl:1", "package-1", 2_000),
+                ("intel-rapl:0:0", "core", 9_999),
+                ("intel-rapl:2", "dram", 500),
+            ],
+        );
+
+        let monitor = RaplMonitor::from_base_path(tmp.path()).unwrap();
+        let snapshot = monitor.read().unwrap();
+        assert_eq!(snapshot.package_uj, 3_000);
+        assert_eq!(snapshot.dram_uj, 500);
+    }
+
+    #[test]
+    fn missing_base_path_is_an_error() {
+        let tmp = tempfile::tempdir().unwrap();
+        let err = RaplMonitor::from_base_path(&tmp.path().join("nope")).unwrap_err();
+        assert!(err.contains("no existe"), "{err}");
+    }
+
+    #[test]
+    fn empty_powercap_tree_is_an_error() {
+        let tmp = tempfile::tempdir().unwrap();
+        let err = RaplMonitor::from_base_path(tmp.path()).unwrap_err();
+        assert!(err.contains("no se encontraron zonas"), "{err}");
+    }
+
+    #[test]
+    fn stop_without_start_fails() {
+        let tmp = tempfile::tempdir().unwrap();
+        fake_powercap(tmp.path(), &[("intel-rapl:0", "package-0", 10)]);
+        let mut monitor = RaplMonitor::from_base_path(tmp.path()).unwrap();
+        let err = monitor.stop().unwrap_err();
+        assert!(err.contains("sin start"), "{err}");
+    }
+
+    #[test]
+    fn stop_computes_wh_delta_from_counters() {
+        let tmp = tempfile::tempdir().unwrap();
+        fake_powercap(tmp.path(), &[("intel-rapl:0", "package-0", 1_000_000_000)]);
+        let mut monitor = RaplMonitor::from_base_path(tmp.path()).unwrap();
+        monitor.start().unwrap();
+
+        // +3.6e9 µJ = +1 Wh
+        std::fs::write(
+            tmp.path().join("intel-rapl:0").join("energy_uj"),
+            "4600000000\n",
+        )
+        .unwrap();
+
+        let (package_wh, dram_wh, _secs) = monitor.stop().unwrap();
+        assert!((package_wh - 1.0).abs() < 1e-9, "package_wh={package_wh}");
+        assert_eq!(dram_wh, 0.0);
+    }
+
+    #[test]
+    fn zones_filter_excludes_dram() {
+        let tmp = tempfile::tempdir().unwrap();
+        fake_powercap(
+            tmp.path(),
+            &[
+                ("intel-rapl:0", "package-0", 100),
+                ("intel-rapl:1", "dram", 200),
+            ],
+        );
+        let monitor = RaplMonitor::with_config(RaplConfig {
+            base_path: tmp.path().to_path_buf(),
+            include_package: true,
+            include_dram: false,
+        })
+        .unwrap();
+        let snapshot = monitor.read().unwrap();
+        assert_eq!(snapshot.package_uj, 100);
+        assert_eq!(snapshot.dram_uj, 0);
+    }
+
+    #[test]
+    fn measure_returns_closure_result_and_energy() {
+        let tmp = tempfile::tempdir().unwrap();
+        fake_powercap(tmp.path(), &[("intel-rapl:0", "package-0", 0)]);
+        let mut monitor = RaplMonitor::from_base_path(tmp.path()).unwrap();
+        let (value, _pkg, _dram, _secs) = monitor.measure(|| 42).unwrap();
+        assert_eq!(value, 42);
+    }
 }

@@ -177,17 +177,24 @@ impl HybridRagBudget {
         // Function/method calls (simple regex-like matching)
         for line in text.lines() {
             let trimmed = line.trim();
-            if trimmed.starts_with("fn ")
+            let keyword_index = if trimmed.starts_with("fn ")
                 || trimmed.starts_with("def ")
                 || trimmed.starts_with("function ")
-                || trimmed.starts_with("pub fn ")
-                || trimmed.starts_with("async fn ")
             {
-                // Extract function name
+                Some(1)
+            } else if trimmed.starts_with("pub fn ") || trimmed.starts_with("async fn ") {
+                // "pub fn" / "async fn": el nombre está tras el segundo token.
+                Some(2)
+            } else {
+                None
+            };
+            if let Some(index) = keyword_index {
                 let parts: Vec<&str> = trimmed.split_whitespace().collect();
-                if parts.len() > 1 {
-                    let name = parts[1].split('(').next().unwrap_or(parts[1]);
-                    entities.push(name.to_string());
+                if let Some(part) = parts.get(index) {
+                    let name = part.split('(').next().unwrap_or(part);
+                    if !name.is_empty() {
+                        entities.push(name.to_string());
+                    }
                 }
             }
         }
@@ -261,8 +268,13 @@ pub fn condense_hybrid(
                 if total_chars(messages) <= max_chars {
                     break;
                 }
-                // Don't remove if it's a tool result paired with a tool_call
-                if messages[idx].role == "tool" && messages[idx].tool_call_id.is_some() {
+                // No tocar los mensajes recientes protegidos por recencia.
+                if idx >= messages.len().saturating_sub(keep_recent) {
+                    continue;
+                }
+                // Don't remove if it's a tool result: el protocolo de function
+                // calling exige que siga emparejado con su tool_call.
+                if messages[idx].role == "tool" {
                     continue;
                 }
                 // Replace with summary marker
@@ -631,5 +643,96 @@ mod tests {
         let out = truncate_keep_ends(&text, 100);
         assert!(out.chars().count() < 1_000);
         assert!(out.contains("omitidos"));
+    }
+
+    #[test]
+    fn embedding_is_normalized_and_zero_for_empty_text() {
+        let mut rag = HybridRagBudget::with_hashes(64, 4);
+        let embedding = rag.embed_text("parse the token stream");
+        assert_eq!(embedding.len(), 64);
+        let norm: f32 = embedding.iter().map(|x| x * x).sum::<f32>().sqrt();
+        assert!((norm - 1.0).abs() < 1e-5, "norm = {norm}");
+
+        let empty = rag.embed_text("   ...   ");
+        assert!(empty.iter().all(|x| *x == 0.0));
+    }
+
+    #[test]
+    fn cosine_similarity_handles_identity_orthogonality_and_length_mismatch() {
+        let mut rag = HybridRagBudget::with_hashes(32, 4);
+        let a = rag.embed_text("parser token error");
+        let b = rag.embed_text("parser token error");
+        assert!((HybridRagBudget::cosine_similarity(&a, &b) - 1.0).abs() < 1e-5);
+
+        let zero = vec![0.0; 32];
+        assert_eq!(HybridRagBudget::cosine_similarity(&a, &zero), 0.0);
+        assert_eq!(HybridRagBudget::cosine_similarity(&a, &[1.0; 8]), 0.0);
+    }
+
+    #[test]
+    fn score_relevance_ranks_matching_text_higher_and_caches_embeddings() {
+        let mut rag = HybridRagBudget::with_hashes(128, 4);
+        let matching = message("assistant", "fix parser token overflow");
+        let unrelated = message("assistant", "update the changelog typography");
+        let query = "parser token overflow";
+
+        let high = rag.score_relevance(0, &matching, query);
+        let low = rag.score_relevance(1, &unrelated, query);
+        assert!(high > low, "high={high} low={low}");
+
+        // Segunda llamada usa la caché y devuelve el mismo valor.
+        let cached = rag.score_relevance(0, &matching, query);
+        assert_eq!(high, cached);
+        assert_eq!(rag.embeddings.len(), 2);
+    }
+
+    #[test]
+    fn extract_key_entities_finds_paths_functions_and_errors() {
+        let text =
+            "see src/parser/token.rs\npub fn parse_token() {\n}\nerror[E0308]: mismatched types";
+        let entities = HybridRagBudget::extract_key_entities(text);
+        assert!(entities.iter().any(|e| e == "src/parser/token.rs"));
+        assert!(entities.iter().any(|e| e == "parse_token"));
+        assert!(entities.iter().any(|e| e.contains("E0308")));
+    }
+
+    #[test]
+    fn with_hashes_never_accepts_zero() {
+        let rag = HybridRagBudget::with_hashes(0, 0);
+        assert_eq!(rag.dim(), 1);
+        assert_eq!(rag.num_hashes(), 1);
+    }
+
+    #[test]
+    fn condense_hybrid_respects_budget_and_keeps_task() {
+        let big = "z".repeat(6_000);
+        let mut paired_tool = message("tool", &big);
+        paired_tool.tool_call_id = Some("call-1".into());
+        let mut messages = vec![
+            message("system", "reglas del proyecto"),
+            message("user", "arregla el parser"),
+            message("assistant", &big),
+            message("assistant", "otro turno largo"),
+            message("assistant", &big),
+            paired_tool,
+            message("assistant", "reciente"),
+        ];
+        let stats = condense_hybrid(&mut messages, 4_000, 2, Some("arregla el parser"));
+
+        assert_eq!(messages[0].content, "reglas del proyecto");
+        assert_eq!(messages[1].content, "arregla el parser");
+        assert!(stats.changed(), "debe haber reducido el historial");
+        assert!(
+            stats.chars_after < stats.chars_before,
+            "chars_after={} chars_before={}",
+            stats.chars_after,
+            stats.chars_before
+        );
+        // El resultado de herramienta reciente (protegido por recencia) se
+        // conserva; el mensaje de asistente de baja relevancia puede elidirse.
+        assert!(
+            messages[5].content.contains("zzz"),
+            "el tool reciente no debe elidirse por completo"
+        );
     }
 }

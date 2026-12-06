@@ -125,7 +125,13 @@ fn extract_symbols_from_node(
         // Python
         "function_definition" => {
             let name = extract_python_name(node, source, "function");
-            ("def", name)
+            if name.is_empty() {
+                // C/C++ usan el mismo kind; probar el declarador de C++.
+                let name = extract_cpp_name(node, source, "function");
+                ("fn", name)
+            } else {
+                ("def", name)
+            }
         }
         "class_definition" => {
             let name = extract_python_name(node, source, "class");
@@ -214,9 +220,10 @@ fn extract_symbols_from_node(
 }
 
 fn extract_rust_name(node: &tree_sitter::Node, source: &str, _kind: &str) -> String {
-    // For Rust, the name is typically the first identifier after the keyword
+    // For Rust, el nombre de fn es `identifier`; struct/enum/trait usan
+    // `type_identifier`.
     for child in node.children(&mut node.walk()) {
-        if child.kind() == "identifier" {
+        if child.kind() == "identifier" || child.kind() == "type_identifier" {
             return source[child.byte_range()].to_string();
         }
     }
@@ -244,22 +251,47 @@ fn extract_js_name(node: &tree_sitter::Node, source: &str, _kind: &str) -> Strin
 }
 
 fn extract_go_name(node: &tree_sitter::Node, source: &str, _kind: &str) -> String {
-    // For Go, the name is typically an identifier
+    // For Go, the name is typically an identifier; en `type X struct{}` el
+    // nombre vive dentro de `type_spec`.
     for child in node.children(&mut node.walk()) {
         if child.kind() == "identifier" || child.kind() == "type_identifier" {
             return source[child.byte_range()].to_string();
+        }
+        if child.kind() == "type_spec" {
+            for grandchild in child.children(&mut child.walk()) {
+                if grandchild.kind() == "type_identifier" || grandchild.kind() == "identifier" {
+                    return source[grandchild.byte_range()].to_string();
+                }
+            }
         }
     }
     String::new()
 }
 
 fn extract_cpp_name(node: &tree_sitter::Node, source: &str, _kind: &str) -> String {
-    // For C/C++, the name is in declarator or field_declarator
+    // For C/C++, the name is in declarator, function_declarator or field_declarator;
+    // en class/struct el nombre es un type_identifier directo.
     for child in node.children(&mut node.walk()) {
-        if child.kind() == "field_declarator" || child.kind() == "declarator" {
+        if child.kind() == "type_identifier" {
+            return source[child.byte_range()].to_string();
+        }
+        if matches!(
+            child.kind(),
+            "field_declarator" | "declarator" | "function_declarator" | "pointer_declarator"
+        ) {
             for grandchild in child.children(&mut child.walk()) {
                 if grandchild.kind() == "identifier" {
                     return source[grandchild.byte_range()].to_string();
+                }
+                // `int (*fn)()`: el identifier puede estar más profundo.
+                if grandchild.kind() == "function_declarator"
+                    || grandchild.kind() == "pointer_declarator"
+                {
+                    for great in grandchild.children(&mut grandchild.walk()) {
+                        if great.kind() == "identifier" {
+                            return source[great.byte_range()].to_string();
+                        }
+                    }
                 }
             }
         }
@@ -765,5 +797,101 @@ mod tests {
             "defs.rs debe ir antes que caller.rs:\n{text}"
         );
         assert!(!map.to_text(20).is_empty());
+    }
+
+    fn names(content: &str, language: &str) -> Vec<String> {
+        extract_symbols(content, Some(language))
+            .into_iter()
+            .map(|s| s.name)
+            .collect()
+    }
+
+    #[test]
+    fn tree_sitter_extracts_symbols_for_each_language() {
+        let rust = "pub struct Token {}\npub fn parse() {}\nimpl Token { fn new() {} }\n";
+        let rust_names = names(rust, "rust");
+        assert!(rust_names.contains(&"Token".to_string()), "{rust_names:?}");
+        assert!(rust_names.contains(&"parse".to_string()), "{rust_names:?}");
+        assert!(rust_names.contains(&"new".to_string()), "{rust_names:?}");
+
+        let python = "class Parser:\n    def parse(self):\n        pass\n";
+        let python_names = names(python, "python");
+        assert!(
+            python_names.contains(&"Parser".to_string()),
+            "{python_names:?}"
+        );
+        assert!(
+            python_names.contains(&"parse".to_string()),
+            "{python_names:?}"
+        );
+
+        let js = "function parse() {}\nclass Token {}\n";
+        let js_names = names(js, "javascript");
+        assert!(js_names.contains(&"parse".to_string()), "{js_names:?}");
+        assert!(js_names.contains(&"Token".to_string()), "{js_names:?}");
+
+        let go = "package p\nfunc Parse() {}\ntype Token struct{}\n";
+        let go_names = names(go, "go");
+        assert!(go_names.contains(&"Parse".to_string()), "{go_names:?}");
+        assert!(go_names.contains(&"Token".to_string()), "{go_names:?}");
+
+        let cpp = "class Token {};\nint parse() { return 0; }\n";
+        let cpp_names = names(cpp, "cpp");
+        assert!(cpp_names.contains(&"Token".to_string()), "{cpp_names:?}");
+        assert!(cpp_names.contains(&"parse".to_string()), "{cpp_names:?}");
+    }
+
+    #[test]
+    fn unknown_language_falls_back_to_regex() {
+        let source = "def hello():\n    pass\nclass Thing:\n    pass\n";
+        let symbols = extract_symbols(source, Some("cobol"));
+        let names: Vec<_> = symbols.iter().map(|s| s.name.as_str()).collect();
+        assert!(names.contains(&"hello"), "{names:?}");
+        assert!(names.contains(&"Thing"), "{names:?}");
+    }
+
+    #[test]
+    fn builds_a_multi_language_repository_map() {
+        let dir = TempDir::new().unwrap();
+        std::fs::write(dir.path().join("lib.rs"), "pub fn rust_entry() {}\n").unwrap();
+        std::fs::write(dir.path().join("app.py"), "def python_entry():\n    pass\n").unwrap();
+        std::fs::write(dir.path().join("web.js"), "function jsEntry() {}\n").unwrap();
+        std::fs::write(
+            dir.path().join("main.go"),
+            "package main\nfunc goEntry() {}\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("native.cpp"),
+            "int cppEntry() { return 0; }\n",
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("README.md"), "# not code\n").unwrap();
+
+        let map = RepoMap::build(dir.path());
+        for symbol in [
+            "rust_entry",
+            "python_entry",
+            "jsEntry",
+            "goEntry",
+            "cppEntry",
+        ] {
+            assert!(
+                !map.find_symbol(symbol).is_empty(),
+                "missing {symbol}: {:#?}",
+                map.files
+                    .iter()
+                    .map(|f| (&f.path, &f.symbols))
+                    .collect::<Vec<_>>()
+            );
+        }
+        assert_eq!(map.files_by_language("rust").len(), 1);
+        assert_eq!(map.files_by_language("python").len(), 1);
+        assert_eq!(map.files_by_language("go").len(), 1);
+        assert_eq!(map.files_by_language("cpp").len(), 1);
+
+        let text = map.to_text_with_query(10_000, Some("python_entry"));
+        assert!(text.contains("app.py"), "{text}");
+        assert!(text.contains("python_entry"), "{text}");
     }
 }

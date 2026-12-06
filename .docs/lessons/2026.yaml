@@ -369,3 +369,26 @@
     y validar con `pyflakes` que no quedan nombres indefinidos.
   estado: implementada
   fecha: 2026-12-06
+
+- id: L-2026-021
+  proyecto: lai
+  fase: pendientes-tests
+  categoria: calidad
+  problema: >-
+    Al escribir los tests que faltaban aparecieron tres defectos que ninguna
+    prueba cubría: el RepoMap no extraía structs/enums/traits de Rust porque
+    solo buscaba `identifier` y no `type_identifier`; extract_key_entities
+    registraba "fn" en vez del nombre para `pub fn`; y VerifyDraftTokens del
+    gateway construía JSON con fmt.Sprintf, así que un prompt con saltos de
+    línea rompía el Marshal y el verificador aceptaba todos los borradores en
+    silencio (fallback que ocultaba el error).
+  recomendacion: >-
+    Escribir el test antes de declarar un componente cubierto y comprobar que
+    falla con el comportamiento defectuoso. No construir JSON a mano con
+    fmt.Sprintf: usar json.Marshal y propagar el error. En los fallbacks de
+    verificación, no aceptar por defecto: devolver error o marcar Inconclusive,
+    porque "aceptar todo" convierte un fallo de serialización en un falso
+    positivo. Extraer nombres con los kinds reales de cada parser
+    (type_identifier, function_declarator, type_spec) y cubrirlos por lenguaje.
+  estado: implementada
+  fecha: 2026-12-06

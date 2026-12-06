@@ -1013,10 +1013,17 @@ func (s *SpeculativeDecoder) VerifyDraftTokens(ctx context.Context, req *ChatCom
 	}
 	prompt += draftText
 	
+	// json.RawMessage debe contener JSON válido: un prompt con saltos de línea
+	// o comillas rompía el Marshal y el verificador aceptaba todo en silencio.
+	promptJSON, err := json.Marshal(prompt)
+	if err != nil {
+		return nil, nil, fmt.Errorf("marshal verification prompt: %w", err)
+	}
+
 	// Create verification request to target model
 	verifyReq := ChatCompletionRequest{
 		Model:       req.Model, // Use target model
-		Messages:    []Message{{Role: "user", Content: json.RawMessage(fmt.Sprintf(`"%s"`, prompt))}},
+		Messages:    []Message{{Role: "user", Content: json.RawMessage(promptJSON)}},
 		MaxTokens:   &[]int{1}[0],
 		Temperature: ptrFloat(0.0), // Deterministic for verification
 		Logprobs:    ptrBool(true),
@@ -1183,9 +1190,13 @@ func (s *SpeculativeDecoder) GenerateWithSpeculation(ctx context.Context, req *C
 		
 		// Build request for remaining tokens using target model
 		remainingReq := *req
+		acceptedJSON, err := json.Marshal(strings.Join(acceptedTokens, ""))
+		if err != nil {
+			return nil, fmt.Errorf("marshal accepted tokens: %w", err)
+		}
 		remainingReq.Messages = append(remainingReq.Messages, Message{
 			Role:    "assistant",
-			Content: json.RawMessage(fmt.Sprintf(`"%s"`, strings.Join(acceptedTokens, ""))),
+			Content: json.RawMessage(acceptedJSON),
 		})
 		remainingReq.MaxTokens = ptrInt(s.maxDraftTokens - len(acceptedTokens))
 		
@@ -1209,6 +1220,10 @@ func (s *SpeculativeDecoder) GenerateWithSpeculation(ctx context.Context, req *C
 		elapsed, len(draftTokens), len(acceptedTokens), tokensPerSec)
 	
 	// Build response
+	finalJSON, err := json.Marshal(strings.Join(finalTokens, ""))
+	if err != nil {
+		return nil, fmt.Errorf("marshal final tokens: %w", err)
+	}
 	response := &ChatCompletionResponse{
 		ID:      fmt.Sprintf("chatcmpl-%x", time.Now().UnixNano()),
 		Object:  "chat.completion",
@@ -1219,7 +1234,7 @@ func (s *SpeculativeDecoder) GenerateWithSpeculation(ctx context.Context, req *C
 				Index: 0,
 				Message: Message{
 					Role:    "assistant",
-					Content: json.RawMessage(fmt.Sprintf(`"%s"`, strings.Join(finalTokens, ""))),
+					Content: json.RawMessage(finalJSON),
 				},
 				FinishReason: "stop",
 			},
