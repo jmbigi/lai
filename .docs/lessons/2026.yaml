@@ -413,3 +413,23 @@
     un aprobado significa algo.
   estado: implementada
   fecha: 2026-12-06
+
+- id: L-2026-023
+  proyecto: lai
+  fase: analisis-entrenamiento
+  categoria: metodologia
+  problema: >-
+    Verificación independiente del dataset sintetizado: 6/6 muestras superaban
+    los casos declarados del contrato, pero 1 de 6 (`is_balanced`) fallaba un
+    caso no declarado (`'a(b)c'`), porque metía en la pila cualquier carácter
+    que no fuese de cierre. La tasa de aceptación de qwen3:1.7b fue 66.7 % y
+    falló 3/3 intentos en la tarea con validación de entrada.
+  recomendacion: >-
+    Tratar la cobertura del contrato como el techo real de calidad: el contrato
+    garantiza solidez (lo aceptado cumple lo declarado), no completitud. Medir
+    siempre con casos reservados que no estén en el filtro, y ampliar el
+    contrato cuando aparezca una brecha (al añadir `'a(b)c'` la muestra pasa a
+    5/6 y se rechaza). Publicar la tasa de aceptación para no ocultar que el
+    modelo apenas acierta en tareas con validación.
+  estado: implementada
+  fecha: 2026-12-06
