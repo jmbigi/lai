@@ -525,29 +525,48 @@ pub async fn cmd_code(
         String::new()
     };
 
+    // Contrato ejecutable derivado de la ESPECIFICACIÓN (no del modelo).
+    // Si la descripción declara casos, el código debe pasarlos para aceptarse.
+    let contract = crate::contract::Contract::from_description(description);
+    let contract_section = contract.as_prompt_section();
+    if !contract.is_empty() {
+        println!(
+            "Contrato: {} casos de aceptación (la calidad la decide la especificación, no el modelo)",
+            contract.cases.len()
+        );
+    } else {
+        println!(
+            "⚠ Sin contrato: solo se validará la sintaxis. Un modelo débil puede \
+             devolver código incorrecto que compile. Añade un bloque CONTRACT: para \
+             aceptar por comportamiento."
+        );
+    }
+
     let base_prompt = if file_exists {
         format!(
             "You are editing an existing Python file. Generate ONLY the new method code to add.\n\n\
              File: {}\n\
              Current content:\n```python\n{}\n```\n\n\
-             Task: {}\n\n\
+             Task: {}\n{}\n\
              Output format: Start with METHOD_START and end with METHOD_END.\n\
              Between them, write ONLY the method definition (with 'def ').\n\
              No class, no imports, no explanations, no markdown.\n\n\
              METHOD_START\n    def raiz_cuadrada(self, x):\n        return math.sqrt(x)\nMETHOD_END",
-            filename, existing_content, description
+            filename, existing_content, description, contract_section
         )
     } else {
         format!(
             "Generate ONLY valid Python code. No markdown, no explanations.\n\
-             Task: {}\nOutput ONLY the code.",
-            description
+             Task: {}\n{}\nOutput ONLY the code.",
+            description, contract_section
         )
     };
 
     let mut prompt = format!("/no_think {}", base_prompt);
     let mut new_method = String::new();
     let mut success = false;
+    // Última ejecución del contrato, para el resumen final.
+    let mut last_contract: Option<crate::contract::ContractRun> = None;
 
     for iteration in 0..max_iterations {
         println!("Iteration {} of {}", iteration + 1, max_iterations);
@@ -555,7 +574,6 @@ pub async fn cmd_code(
         let result = client.chat(&prompt).await;
         match result {
             Ok(content) => {
-                // Extract method between METHOD_START and METHOD_END markers
                 new_method = if let Some(start) = content.find("METHOD_START") {
                     let after_start = &content[start + "METHOD_START".len()..];
                     if let Some(end) = after_start.find("METHOD_END") {
@@ -567,7 +585,6 @@ pub async fn cmd_code(
                     extract_code(&content)
                 };
 
-                // For existing files, validate the new method syntax by embedding in a minimal class
                 let test_code = if file_exists {
                     format!(
                         "class Test:\n{}",
@@ -581,24 +598,72 @@ pub async fn cmd_code(
                     new_method.clone()
                 };
 
-                match validate_code(&test_code) {
-                    Ok(()) => {
-                        println!("Validation passed.");
+                // Paso 1: sintaxis. Es condición necesaria, no suficiente.
+                if let Err(e) = validate_code(&test_code) {
+                    eprintln!("Validation error (iteration {}): {}", iteration + 1, e);
+                    if iteration < max_iterations - 1 {
+                        prompt = format!(
+                            "/no_think Fix the following syntax error:\n\n\
+                            Code:\n{}\n\nError: {}\n\nOutput format: Start with METHOD_START and end with METHOD_END.\n\
+                            Between them, write ONLY the corrected method definition.\n\n\
+                            METHOD_START\n{}\nMETHOD_END",
+                            new_method, e, new_method
+                        );
+                        continue;
+                    }
+                    break;
+                }
+
+                // Paso 2: comportamiento, solo si hay contrato.
+                if contract.is_empty() {
+                    println!("Validation passed (syntax only; no contract declared).");
+                    success = true;
+                    break;
+                }
+
+                let rendered = render_candidate(file_exists, &existing_content, &new_method);
+                if let Err(e) = fs::write(file_path, &rendered) {
+                    eprintln!("No se pudo escribir el candidato para evaluarlo: {e}");
+                    break;
+                }
+
+                match crate::contract::run_contract(
+                    &contract,
+                    file_path,
+                    "python3",
+                    std::time::Duration::from_secs(120),
+                ) {
+                    Ok(run) if run.passed => {
+                        println!("Contrato superado: {}", run.summary());
+                        last_contract = Some(run);
                         success = true;
                         break;
                     }
-                    Err(e) => {
-                        eprintln!("Validation error (iteration {}): {}", iteration + 1, e);
+                    Ok(run) => {
+                        eprintln!(
+                            "Contrato NO superado (iteration {}): {}",
+                            iteration + 1,
+                            run.summary()
+                        );
+                        let feedback = run.output.clone();
+                        last_contract = Some(run);
                         if iteration < max_iterations - 1 {
                             prompt = format!(
-                                "/no_think Fix the following syntax error:\n\n\
-                                Code:\n{}\n\nError: {}\n\nOutput format: Start with METHOD_START and end with METHOD_END.\n\
-                                Between them, write ONLY the corrected method definition.\n\n\
-                                METHOD_START\n{}\nMETHOD_END",
-                                new_method, e, new_method
+                                "/no_think The code compiles but FAILS the acceptance cases. \
+                                 Fix the behaviour, do not special-case the inputs.\n\n\
+                                 Current code:\n{}\n\n\
+                                 Contract failures:\n{}\n\n\
+                                 Output format: Start with METHOD_START and end with METHOD_END.\n\
+                                 Between them, write ONLY the corrected method definition.\n\n\
+                                 METHOD_START\n{}\nMETHOD_END",
+                                new_method, feedback, new_method
                             );
                             continue;
                         }
+                    }
+                    Err(e) => {
+                        eprintln!("No se pudo evaluar el contrato: {e}");
+                        break;
                     }
                 }
             }
@@ -612,123 +677,108 @@ pub async fn cmd_code(
         }
     }
 
-    if success || yolo {
-        if file_exists {
-            // Insert new method before the last line of the class (before the closing)
-            let mut lines: Vec<String> = existing_content.lines().map(|s| s.to_string()).collect();
-
-            // Find the last non-empty line that's not just whitespace (end of class)
-            let mut insert_idx = lines.len();
-            for (i, line) in lines.iter().enumerate().rev() {
-                let trimmed = line.trim();
-                if !trimmed.is_empty() && !trimmed.starts_with('#') {
-                    insert_idx = i + 1;
-                    break;
-                }
-            }
-
-            // Normalize indentation: first line (def) gets 4 spaces, body gets 8 spaces
-            let indented_method: Vec<String> = new_method
-                .lines()
-                .enumerate()
-                .map(|(i, l)| {
-                    let trimmed = l.trim();
-                    if trimmed.is_empty() {
-                        String::new()
-                    } else if i == 0 {
-                        // First line (def): 4 spaces
-                        format!("    {}", trimmed)
-                    } else {
-                        // Body lines: 8 spaces (4 for class + 4 for method body)
-                        format!("        {}", trimmed)
-                    }
-                })
-                .collect();
-
-            // Insert blank line before new method if needed
-            if insert_idx > 0 && !lines[insert_idx - 1].trim().is_empty() {
-                lines.insert(insert_idx, String::new());
-                insert_idx += 1;
-            }
-
-            // Insert the new method lines
-            for (i, method_line) in indented_method.into_iter().enumerate() {
-                lines.insert(insert_idx + i, method_line);
-            }
-
-            let new_content = lines.join("\n");
-
-            // Create tool context for file writing (outside if/else to be available in both)
-            let tool_ctx = crate::tools::ToolContext::new()
-                .with_session(session_id.clone())
-                .with_task(task_id.clone())
-                .with_working_dir(cwd.to_string_lossy().to_string())
-                .with_iteration(max_iterations as u32);
-
-            // Write the updated file
-            let args = serde_json::json!({
-                "path": filename,
-                "content": new_content
-            });
-
-            if let Some(func) = tools.tools.get("write_file") {
-                let args_map: HashMap<String, Value> =
-                    serde_json::from_value(args).unwrap_or_default();
-                match func(args_map, tool_ctx.clone()).await {
-                    Ok(result) => {
-                        let result_str = match &result {
-                            crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
-                            crate::tools::ToolResponseType::Error { content, .. } => {
-                                content.clone()
-                            }
-                            crate::tools::ToolResponseType::Image { content, .. } => {
-                                content.clone()
-                            }
-                        };
-                        println!("{}", result_str);
-                    }
-                    Err(e) => {
-                        eprintln!("Error writing file: {}", e);
-                    }
-                }
-            } else {
-                eprintln!("write_file tool not available");
-            }
-        } else {
-            // Write new file
-            let args = serde_json::json!({
-                "path": filename,
-                "content": new_method
-            });
-            if let Some(func) = tools.tools.get("write_file") {
-                let args_map: HashMap<String, Value> =
-                    serde_json::from_value(args).unwrap_or_default();
-                match func(args_map, tool_ctx).await {
-                    Ok(result) => {
-                        let result_str = match &result {
-                            crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
-                            crate::tools::ToolResponseType::Error { content, .. } => {
-                                content.clone()
-                            }
-                            crate::tools::ToolResponseType::Image { content, .. } => {
-                                content.clone()
-                            }
-                        };
-                        println!("{}", result_str);
-                    }
-                    Err(e) => {
-                        eprintln!("Error writing file: {}", e);
-                    }
-                }
-            } else {
-                eprintln!("write_file tool not available");
-            }
+    if success {
+        let rendered = render_candidate(file_exists, &existing_content, &new_method);
+        write_candidate(&tools, &tool_ctx, filename, &rendered, max_iterations).await;
+        if let Some(run) = &last_contract {
+            println!("✅ Aceptado por contrato: {}", run.summary());
         }
+    } else if yolo && contract.is_empty() {
+        // Comportamiento histórico: `--yolo` guarda aunque no pase. Solo se
+        // permite sin contrato, porque con contrato guardar algo incorrecto
+        // sería un falso positivo.
+        let rendered = render_candidate(file_exists, &existing_content, &new_method);
+        write_candidate(&tools, &tool_ctx, filename, &rendered, max_iterations).await;
     } else {
+        // No se deja un archivo incorrecto en el destino.
+        if !file_exists {
+            let _ = fs::remove_file(file_path);
+        } else {
+            let _ = fs::write(file_path, &existing_content);
+        }
         eprintln!(
-            "Failed to generate valid code after {} iterations",
+            "❌ No se generó código que cumpla el contrato tras {} iteraciones.",
             max_iterations
         );
+        if let Some(run) = &last_contract {
+            eprintln!("   Último resultado: {}", run.summary());
+        }
+        std::process::exit(1);
+    }
+}
+
+/// Construye el contenido final que se escribiría para un candidato.
+///
+/// Se extrae para poder evaluar el contrato sobre exactamente el mismo texto
+/// que se va a guardar (no sobre una aproximación).
+fn render_candidate(file_exists: bool, existing_content: &str, new_method: &str) -> String {
+    if !file_exists {
+        return new_method.to_string();
+    }
+    let mut lines: Vec<String> = existing_content.lines().map(|s| s.to_string()).collect();
+
+    let mut insert_idx = lines.len();
+    for (i, line) in lines.iter().enumerate().rev() {
+        let trimmed = line.trim();
+        if !trimmed.is_empty() && !trimmed.starts_with('#') {
+            insert_idx = i + 1;
+            break;
+        }
+    }
+
+    let indented_method: Vec<String> = new_method
+        .lines()
+        .enumerate()
+        .map(|(i, l)| {
+            let trimmed = l.trim();
+            if trimmed.is_empty() {
+                String::new()
+            } else if i == 0 {
+                format!("    {}", trimmed)
+            } else {
+                format!("        {}", trimmed)
+            }
+        })
+        .collect();
+
+    if insert_idx > 0 && !lines[insert_idx - 1].trim().is_empty() {
+        lines.insert(insert_idx, String::new());
+        insert_idx += 1;
+    }
+
+    for (i, method_line) in indented_method.into_iter().enumerate() {
+        lines.insert(insert_idx + i, method_line);
+    }
+
+    lines.join("\n")
+}
+
+/// Escribe el contenido final usando `write_file` (respeta las guardas del
+/// registro de herramientas: manifiestos, shrink, etc.).
+async fn write_candidate(
+    tools: &crate::tools::ToolRegistry,
+    tool_ctx: &crate::tools::ToolContext,
+    filename: &str,
+    content: &str,
+    max_iterations: i32,
+) {
+    let ctx = tool_ctx.clone().with_iteration(max_iterations as u32);
+    let args = serde_json::json!({ "path": filename, "content": content });
+    let Some(func) = tools.tools.get("write_file") else {
+        eprintln!("write_file tool not available");
+        return;
+    };
+    let args_map: HashMap<String, Value> = serde_json::from_value(args).unwrap_or_default();
+    match func(args_map, ctx).await {
+        Ok(result) => {
+            let result_str = match &result {
+                crate::tools::ToolResponseType::Text { content, .. } => content.clone(),
+                crate::tools::ToolResponseType::Error { content, .. } => content.clone(),
+                crate::tools::ToolResponseType::Image { content, .. } => content.clone(),
+            };
+            println!("{}", result_str);
+        }
+        Err(e) => eprintln!("Error writing file: {}", e),
     }
 }
 
