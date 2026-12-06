@@ -19,6 +19,10 @@ pub struct AcceptanceRequest {
     pub allow_new_tests: bool,
     /// Exige firma Ed25519 verificable.
     pub require_signature: bool,
+    /// Exige que el verificador haya corrido con un usuario distinto al dueño
+    /// del repositorio (D1). Sin separación de privilegios, `same-user` es
+    /// evidencia reproducible pero no autoridad independiente.
+    pub require_separate_authority: bool,
 }
 
 impl AcceptanceRequest {
@@ -34,6 +38,7 @@ impl AcceptanceRequest {
             required_profile: None,
             allow_new_tests: false,
             require_signature: false,
+            require_separate_authority: false,
         }
     }
 }
@@ -108,6 +113,12 @@ pub fn decide(
     }
     if !result.tests_passed {
         reasons.push("los tests no pasaron".to_string());
+    }
+    if request.require_separate_authority && result.authority_model != "separate-user" {
+        reasons.push(format!(
+            "se exige autoridad separada y el verificador corrió como '{}'",
+            result.authority_model
+        ));
     }
     if !result.violations.is_empty() {
         reasons.push(format!("violaciones: {}", result.violations.join("; ")));
@@ -220,6 +231,7 @@ mod tests {
             patch_applied: true,
             original_repo_untouched: true,
             isolated: true,
+            authority_model: "same-user".into(),
             compile_passed: true,
             tests_passed: true,
             base_test_manifest_sha256: "m".into(),
@@ -316,6 +328,23 @@ mod tests {
         let mut relaxed = request();
         relaxed.allow_new_tests = true;
         assert_eq!(decide(&r, &relaxed, None), AcceptanceDecision::Accepted);
+    }
+
+    #[test]
+    fn separate_authority_is_enforced_when_required() {
+        let mut req = request();
+        req.require_separate_authority = true;
+        // El fixture declara same-user: debe rechazarse.
+        match decide(&result(), &req, None) {
+            AcceptanceDecision::Rejected(r) => {
+                assert!(r.iter().any(|s| s.contains("autoridad separada")), "{r:?}")
+            }
+            AcceptanceDecision::Accepted => panic!("debe rechazar sin autoridad separada"),
+        }
+        // Con autoridad separada sí se acepta.
+        let mut separated = result();
+        separated.authority_model = "separate-user".into();
+        assert!(decide(&separated, &req, None).is_accepted());
     }
 
     #[test]

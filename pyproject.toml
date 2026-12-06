@@ -103,7 +103,6 @@ exclude = [
     "lai_rust/test_hello.py",
     "lai_rust/test_factorial.py",
     "test_project",
-    "lai_fixed.py",
     "fastapi_server.py",
     "lai_self_improve.py",
 ]

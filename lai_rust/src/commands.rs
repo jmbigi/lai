@@ -6751,6 +6751,7 @@ pub async fn cmd_verify_clean(
         required_profile: Some(result.profile.clone()),
         allow_new_tests: true,
         require_signature: crate::sandbox::env_flag("LAI_REQUIRE_SIGNATURE"),
+        require_separate_authority: crate::sandbox::env_flag("LAI_REQUIRE_SEPARATE_AUTHORITY"),
     };
     match crate::acceptance::decide(&result, &acceptance_request, signed_artifact.as_ref()) {
         crate::acceptance::AcceptanceDecision::Accepted => {

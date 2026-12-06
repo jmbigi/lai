@@ -1,5 +1,9 @@
 # Estado del proyecto lai - 2026-12-02 (v3 - actualizada tras robustez gpt-oss)
 
+> **Histórico.** Este documento describe un estado anterior. El estado
+> vigente está en [`ESTADO_2026-12-06.md`](ESTADO_2026-12-06.md) y los pendientes en
+> [`PENDIENTES_2026-12-06.md`](PENDIENTES_2026-12-06.md). Se conserva como registro (Regla 10).
+
 Registro según **Regla 10**. Continúa `DOCS/CAMBIOS_2026-12-02_MEJORAS_HARNESS.md`.
 
 > **Actualización 2026-12-02 (post-robustez):** la sección 4 original medía

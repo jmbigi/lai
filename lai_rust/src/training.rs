@@ -430,6 +430,51 @@ loss 0.75\n";
         assert!(txt.contains("assistant: respuesta"));
     }
 
+    /// F2: si `llama-finetune` no está instalado, el error debe ser explícito
+    /// y accionable (nombrar el binario y `LAI_FINETUNE_BIN`), nunca un éxito
+    /// silencioso ni un adaptador inventado.
+    #[test]
+    fn train_fails_explicitly_when_finetune_binary_is_missing() {
+        use std::sync::Mutex;
+        static ENV_LOCK: Mutex<()> = Mutex::new(());
+        let _guard = ENV_LOCK.lock().unwrap();
+
+        let dir = tempfile::tempdir().unwrap();
+        let model = dir.path().join("model.gguf");
+        std::fs::write(&model, b"not a real gguf").unwrap();
+        let data = dir.path().join("train.jsonl");
+        std::fs::write(&data, "{\"prompt\":\"a\",\"completion\":\"b\"}\n").unwrap();
+
+        let previous = std::env::var("LAI_FINETUNE_BIN").ok();
+        std::env::set_var("LAI_FINETUNE_BIN", "/nonexistent/llama-finetune-xyz");
+
+        let mut trainer = LoRATrainer::new(TrainingConfig {
+            base_model_path: model,
+            adapter_output: dir.path().join("adapter.gguf"),
+            data_path: data,
+            ..Default::default()
+        })
+        .unwrap();
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let err = rt.block_on(trainer.train()).unwrap_err();
+
+        match previous {
+            Some(v) => std::env::set_var("LAI_FINETUNE_BIN", v),
+            None => std::env::remove_var("LAI_FINETUNE_BIN"),
+        }
+
+        assert!(
+            err.contains("No se pudo ejecutar"),
+            "el error debe decir que no se pudo ejecutar: {err}"
+        );
+        assert!(
+            err.contains("LAI_FINETUNE_BIN"),
+            "el error debe indicar cómo resolverlo: {err}"
+        );
+        // No debe quedar un adaptador falso.
+        assert!(!dir.path().join("adapter.gguf").exists());
+    }
+
     #[test]
     fn train_fails_explicitly_without_base_model() {
         let trainer_config = TrainingConfig {

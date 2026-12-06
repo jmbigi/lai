@@ -84,6 +84,14 @@ pub struct VerificationResult {
     pub original_repo_untouched: bool,
     /// La verificación se ejecutó dentro de un sandbox real.
     pub isolated: bool,
+    /// Modelo de autoridad bajo el que corrió el verificador (D1).
+    ///
+    /// `same-user` significa que el verificador comparte usuario con el worker:
+    /// la evidencia es reproducible, pero **no** hay separación de privilegios.
+    /// Se declara en el artefacto para no implicar una independencia que no
+    /// existe. `separate-user` solo si el UID difiere del dueño del repo.
+    #[serde(default = "default_authority")]
+    pub authority_model: String,
     pub compile_passed: bool,
     pub tests_passed: bool,
 
@@ -104,6 +112,32 @@ pub struct VerificationResult {
 impl VerificationResult {
     pub fn to_json(&self) -> String {
         serde_json::to_string_pretty(self).unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}"))
+    }
+}
+
+fn default_authority() -> String {
+    "unknown".into()
+}
+
+/// Determina si el verificador corre con un usuario distinto al dueño del repo.
+///
+/// No cambia privilegios (eso requiere root); solo **declara** el modelo de
+/// autoridad para que el artefacto no prometa una independencia inexistente.
+pub fn authority_model(repo: &Path) -> String {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let euid = unsafe { libc::geteuid() };
+        match std::fs::metadata(repo) {
+            Ok(meta) if meta.uid() != euid => "separate-user".to_string(),
+            Ok(_) => "same-user".to_string(),
+            Err(_) => "unknown".to_string(),
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = repo;
+        "unknown".to_string()
     }
 }
 
@@ -148,13 +182,14 @@ fn git(repo: &Path, args: &[&str]) -> Result<std::process::Output> {
 /// ser reutilizable.
 pub fn environment_fingerprint(request: &VerificationRequest, tool_versions: &str) -> String {
     let manifest = format!(
-        "base={}\npatch={}\nprofile={}\npolicy={}\ncommands={}\ntools={}",
+        "base={}\npatch={}\nprofile={}\npolicy={}\ncommands={}\ntools={}\nauthority={}",
         request.base_commit,
         request.patch_sha256,
         request.profile,
         request.policy_version,
         request.commands.join("\n"),
-        tool_versions
+        tool_versions,
+        authority_model(&request.repo)
     );
     sha256_hex(manifest.as_bytes())
 }
@@ -226,6 +261,7 @@ pub fn run_clean_verification(request: &VerificationRequest) -> VerificationResu
         patch_applied: false,
         original_repo_untouched: false,
         isolated: false,
+        authority_model: authority_model(&request.repo),
         compile_passed: false,
         tests_passed: false,
         base_test_manifest_sha256: String::new(),
@@ -780,6 +816,45 @@ mod tests {
             );
             assert!(result.violations.iter().any(|v| v.contains("aislamiento")));
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn authority_model_is_declared_not_assumed() {
+        let dir = tempfile::TempDir::new().unwrap();
+        // El test corre como el dueño del directorio: same-user.
+        let model = authority_model(dir.path());
+        assert_eq!(
+            model, "same-user",
+            "sin separación de privilegios debe declararse same-user, no implicar independencia"
+        );
+        // Un directorio inexistente no se inventa.
+        assert_eq!(authority_model(Path::new("/nonexistent-xyz")), "unknown");
+    }
+
+    #[test]
+    fn authority_model_is_part_of_the_environment_fingerprint() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let req = VerificationRequest {
+            repo: dir.path().to_path_buf(),
+            base_commit: "abc".into(),
+            patch_path: dir.path().join("p"),
+            patch_sha256: "1".repeat(64),
+            commands: vec!["true".into()],
+            timeout_per_command: Duration::from_secs(1),
+            profile: "unit".into(),
+            policy_version: "1".into(),
+            require_isolation: false,
+        };
+        let fp = environment_fingerprint(&req, "tools");
+        assert_eq!(fp.len(), 64);
+        // El artefacto declara el modelo de autoridad.
+        let result = run_clean_verification(&req);
+        assert!(
+            result.authority_model == "same-user" || result.authority_model == "unknown",
+            "authority_model inesperado: {}",
+            result.authority_model
+        );
     }
 
     #[test]

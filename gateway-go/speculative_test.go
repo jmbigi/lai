@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"math/rand"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -207,5 +209,108 @@ func TestGenerateWithSpeculationAllAccepted(t *testing.T) {
 	}
 	if resp.Usage == nil || resp.Usage.CompletionTokens != 2 {
 		t.Fatalf("usage = %#v", resp.Usage)
+	}
+}
+
+// E2E: aceptación PARCIAL. El primer token se acepta (logprob del draft por
+// encima del umbral) y el segundo se rechaza. Es el caso que faltaba: los
+// tests previos cubrían "todo aceptado" y "nada que borrar", pero no la mezcla,
+// que es donde vive la lógica de `min(1, p_target/p_draft)`.
+func TestGenerateWithSpeculationPartialAcceptance(t *testing.T) {
+	draft := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(t, w, chatResponse("ab", []TokenLogProb{
+			// AceptThreshold = 0.5: "a" tiene p = exp(-0.1) ≈ 0.90 (acepta),
+			// "b" tiene p = exp(-2.0) ≈ 0.135 (rechaza).
+			{Token: "a", Logprob: -0.1},
+			{Token: "b", Logprob: -2.0},
+		}))
+	}))
+	defer draft.Close()
+
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(t, w, chatResponse("aZ", []TokenLogProb{
+			{Token: "a", Logprob: -0.1},
+			{Token: "Z", Logprob: -0.1},
+		}))
+	}))
+	defer target.Close()
+
+	decoder := newTestDecoder(t, draft.URL, target.URL)
+	resp, err := decoder.GenerateWithSpeculation(context.Background(), newTestRequest())
+	if err != nil {
+		t.Fatalf("GenerateWithSpeculation: %v", err)
+	}
+	var content string
+	if err := json.Unmarshal(resp.Choices[0].Message.Content, &content); err != nil {
+		t.Fatalf("decode content: %v", err)
+	}
+	// El primer borrador se acepta y el segundo se descarta: la respuesta no
+	// puede contener el token rechazado del draft.
+	if strings.Contains(content, "b") {
+		t.Fatalf("el token rechazado del draft no debe aparecer: %q", content)
+	}
+	if content == "" {
+		t.Fatalf("la respuesta no puede quedar vacía tras un rechazo parcial")
+	}
+	if resp.Usage == nil || resp.Usage.CompletionTokens == 0 {
+		t.Fatalf("usage debe reflejar tokens generados: %#v", resp.Usage)
+	}
+}
+
+// El objetivo no incluye el token del borrador en su distribución: debe
+// rechazarse. Antes se aceptaba porque se comparaba con otro token.
+func TestTargetLogProbForRejectsUnknownTokens(t *testing.T) {
+	entry := TokenLogProb{
+		Token:   "a",
+		Logprob: -0.1,
+		TopLogprobs: []TopLogProb{
+			{Token: "b", Logprob: -0.5},
+		},
+	}
+	if lp, ok := targetLogProbFor(entry, "a"); !ok || lp != -0.1 {
+		t.Fatalf("token elegido: got (%v,%v)", lp, ok)
+	}
+	if lp, ok := targetLogProbFor(entry, "b"); !ok || lp != -0.5 {
+		t.Fatalf("token en top_logprobs: got (%v,%v)", lp, ok)
+	}
+	if _, ok := targetLogProbFor(entry, "zzz"); ok {
+		t.Fatalf("un token ausente no debe tener probabilidad conocida")
+	}
+}
+
+// Regla de aceptación min(1, p_target/p_draft) con umbral opcional.
+func TestShouldAcceptFollowsTheSpeculativeRule(t *testing.T) {
+	// Umbral 0 = algoritmo puro.
+	d := &SpeculativeDecoder{acceptThreshold: 0, rng: rand.New(rand.NewSource(1))}
+	// p_target >= p_draft: probabilidad de aceptación 1.
+	for i := 0; i < 20; i++ {
+		if !d.shouldAccept(0.5, 0.9) {
+			t.Fatalf("ratio > 1 debe aceptarse siempre")
+		}
+	}
+	// p_target << p_draft: probabilidad ~0.
+	accepted := 0
+	for i := 0; i < 200; i++ {
+		if d.shouldAccept(1.0, 0.001) {
+			accepted++
+		}
+	}
+	if accepted > 5 {
+		t.Fatalf("ratio 0.001 aceptó %d/200 veces", accepted)
+	}
+	// p_draft = 0 no es aceptable.
+	if d.shouldAccept(0, 0.5) {
+		t.Fatalf("p_draft=0 no debe aceptarse")
+	}
+}
+
+// El umbral endurece el criterio: con threshold=0.9, un ratio de 0.5 se rechaza
+// aunque el muestreo pudiera aceptarlo.
+func TestAcceptThresholdTightensTheRule(t *testing.T) {
+	d := &SpeculativeDecoder{acceptThreshold: 0.9, rng: rand.New(rand.NewSource(1))}
+	for i := 0; i < 50; i++ {
+		if d.shouldAccept(1.0, 0.5) {
+			t.Fatalf("ratio 0.5 con umbral 0.9 debe rechazarse")
+		}
 	}
 }

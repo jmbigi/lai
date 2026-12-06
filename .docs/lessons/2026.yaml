@@ -454,3 +454,41 @@
     correcto (4/4 casos).
   estado: implementada
   fecha: 2026-12-06
+
+- id: L-2026-025
+  proyecto: lai
+  fase: ataque-pendientes
+  categoria: correccion
+  problema: >-
+    Un test E2E de aceptación parcial en el decodificador especulativo (Go)
+    falló y destapó un bug real: `VerifyDraftTokens` comparaba
+    `targetLogProbs[i]` —la probabilidad del token que generó el objetivo— con
+    `draftTokens[i]`, que es otro token distinto. Comparar distribuciones de
+    tokens diferentes no mide nada. Además usaba un umbral fijo en lugar de la
+    regla `min(1, p_target/p_draft)`.
+  recomendacion: >-
+    Escribir primero el caso que falta (aceptación parcial) en lugar de asumir
+    que "todo aceptado" y "nada que borrar" cubren la lógica. Buscar el logprob
+    del token del borrador dentro de `top_logprobs` del objetivo y aplicar la
+    regla de Leviathan/Chen con muestreo de Bernoulli; inyectar el RNG para que
+    el test sea determinista. Un test que falla es información, no un estorbo.
+  estado: implementada
+  fecha: 2026-12-06
+
+- id: L-2026-026
+  proyecto: lai
+  fase: ataque-pendientes
+  categoria: honestidad
+  problema: >-
+    Tres pendientes estaban mal clasificados: se decía que `write_scope` no
+    estaba cableado a subagentes, que `stagnation` no se usaba en `auto` y que
+    `verify-clean` no tenía firma ni aislamiento. Los tres ya estaban hechos.
+    A la vez, otros pendientes se declaraban resueltos por la existencia del
+    módulo, no por una prueba que lo demostrara.
+  recomendacion: >-
+    Verificar el estado de cada pendiente contra el código (grep del símbolo y
+    del llamador) antes de listarlo, y exigir una prueba concreta para marcarlo
+    como resuelto. Distinguir "el módulo existe" de "el comportamiento está
+    probado": solo lo segundo cierra un pendiente.
+  estado: implementada
+  fecha: 2026-12-06

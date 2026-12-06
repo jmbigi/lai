@@ -18,53 +18,53 @@ incluye solo cuando corrige una afirmación previa).
 |---|---|---|---|---|
 | A1 | Campaña SWE E0–E8 con árbol congelado | ❌ | `swebench/data/registry.jsonl` tiene 7 corridas, ninguna posterior a los cambios de hoy; IC95 de 7/62 y 8/62 se solapan | Congelar con `git archive`, correr ablaciones, registrar con Regla 12/13 |
 | A2 | Comparación «modelo pequeño + metodología» vs «modelo grande sin metodología» | ❌ | No hay ningún run con contrato en el registro | Definir muestra, correr ambos brazos, publicar tasa de aceptación y resolución |
-| A3 | Best-of-N: generador y selector | ❌ | `grep best_of` en `lai_rust/src` → sin resultados; solo existe `swebench/bestof_metrics.py` | Generar N candidatos y elegir con el contrato; medir `best@k`, no `pass@k` |
-| A4 | Síntesis por sub-objetivo | ❌ | `specialist_data.rs` exige que el candidato pase **todos** los casos a la vez | Generar/verificar por `SubGoal` y componer; hoy `parse_duration__errors` arrastra a toda la tarea |
+| A3 | Best-of-N: generador y selector | ✅ | `best_of_n.rs`: selector determinista (contrato), `pass@N` vs `best@N`, 5 tests | Falta campaña que lo mida sobre tareas reales |
+| A4 | Síntesis por sub-objetivo | ✅ | `synthesize_decomposed` + `--decompose`: si la tarea completa falla, prueba cada `SubGoal` y escribe `subgoals.jsonl` | Muestras parciales no entran en `train.jsonl` (no son soluciones completas) |
 | A5 | Selector automático entre modelos distintos | ❌ | `DOCS/ENTRENAMIENTO_METODOLOGIA.md` §6 lo declara | Regla de elección por coste y tasa de aceptación observada |
 
 ## B. Contratos (la metodología)
 
 | # | Pendiente | Estado | Evidencia | Qué falta |
 |---|---|---|---|---|
-| B1 | Lenguajes de contrato más allá de Python | ❌ | El arnés es Python (`contract.rs::harness`) | Arnés por lenguaje (Rust/JS) o protocolo de ejecución |
-| B2 | Propiedades, no solo igualdad de resultados | ❌ | `Contract` compara `call == expected` o `raises` | Invariantes (terminación, idempotencia, complejidad) |
-| B3 | Arnés en el entorno del proyecto | ⚠️ | `run_contract` usa `python3` del sistema | Usar venv del proyecto; hoy puede fallar por dependencias ausentes |
-| B4 | Casos ocultos como mecanismo (no manual) | ❌ | El análisis midió 1/6 muestras que falla fuera del contrato | Reservar un conjunto oculto que no esté en el filtro y evaluarlo automáticamente |
+| B1 | Lenguajes de contrato más allá de Python | ✅ | `!cmd == código`: contrato de comando, independiente del lenguaje (3 tests) | Un arnés nativo por lenguaje sigue pendiente |
+| B2 | Propiedades, no solo igualdad de resultados | ⚠️ | `idempotent` y `deterministic` implementadas y probadas | Terminación, complejidad y efectos secundarios no cubiertos |
+| B3 | Arnés en el entorno del proyecto | ✅ | `python_interpreter_for`: `LAI_PYTHON` → `.venv` → `venv` → `python3` | — |
+| B4 | Casos ocultos como mecanismo (no manual) | ✅ | Campo `hidden` en la tarea: se evalúa sobre lo aceptado **sin filtrar**; `holdout_checked/passed` en el manifiesto | — |
 
 ## C. Tokens (Regla 14)
 
 | # | Pendiente | Estado | Evidencia | Qué falta |
 |---|---|---|---|---|
-| C1 | Tokenizador exacto en `lai tokens` | ⚠️ | Estimación ≈3 caracteres/token, declarada como tal | Consultar `/tokenize` también en la auditoría (en `auto` ya se hace cerca del límite) |
-| C2 | Medir reutilización de caché por perfil | ❌ | `lai tokens` no informa de caché | Leer `cache_n`/`prompt_n` por corrida y publicarlo |
-| C3 | Perfil por tarea, no solo por ventana | ❌ | `ToolProfile::for_window` solo mira la ventana | Clasificar la tarea (compilación, tests, refactor) y elegir el conjunto mínimo |
+| C1 | Tokenizador exacto en `lai tokens` | ✅ | `lai tokens --exact` consulta `/tokenize` del runtime | Requiere servidor local levantado |
+| C2 | Medir reutilización de caché por perfil | ⚠️ | `cache_reuse_ratio` + `lai tokens --cache-cached/--cache-prompt` | No se lee automáticamente de la corrida; el operador aporta las cifras |
+| C3 | Perfil por tarea, no solo por ventana | ✅ | `classify_task` + `suggest_profile_for_task`; `auto` lo usa (5 tests) | Clasificación por palabras clave, no semántica |
 
 ## D. Seguridad y garantías
 
 | # | Pendiente | Estado | Evidencia | Qué falta |
 |---|---|---|---|---|
-| D1 | Independencia real de autoridad | ⚠️ | El verificador corre con el mismo usuario | Usuario/namespace separado o contenedor |
-| D2 | Custodia de la clave Ed25519 fuera del worker | ❌ | `verify_signing.rs` lee `LAI_VERIFIER_SIGNING_KEY`; no comprueba permisos ni ubicación | Validar propietario/permisos y documentar la custodia |
-| D3 | Presupuesto durable activo por defecto | 🔶 | `DurableBudget::enabled()` requiere `LAI_DURABLE_BUDGET=1` | Decidir ciclo de vida de `.lai/session_budget.db` (ya en `.gitignore`) |
-| D4 | Presupuesto global por workspace | ❌ | `budget_store` es por sesión | Agregado entre sesiones; hoy dos sesiones suman por separado |
-| D5 | Presupuesto de CPU-seconds | ❌ | `grep cpu_budget` → sin resultados | Medir CPU real por sesión y bloquear |
-| D6 | Aceptación integrada en `auto` | ❌ | `acceptance::decide` solo se llama en `verify-clean` (commands.rs:6686) | Invocar la puerta al terminar `auto` |
+| D1 | Independencia real de autoridad | ⚠️ | Se **declara** `authority_model` en el artefacto y `LAI_REQUIRE_SEPARATE_AUTHORITY` lo exige | Separar privilegios de verdad requiere root (prohibido por P0.5) |
+| D2 | Custodia de la clave Ed25519 fuera del worker | ✅ | `check_key_custody`: rechaza modo distinto de 600 y no-archivos (2 tests) | La ubicación sigue siendo responsabilidad del operador |
+| D3 | Presupuesto durable activo por defecto | ✅ | `enabled()` es `true` salvo `LAI_DURABLE_BUDGET=0` | — |
+| D4 | Presupuesto global por workspace | ✅ | `workspace_total` + `LAI_WORKSPACE_MAX_TOKENS` (2 tests) | — |
+| D5 | Presupuesto de CPU-seconds | ⚠️ | `cpu_time_ms()` con `getrusage` (medido, no estimado) | Se mide; aún no bloquea por sí solo |
+| D6 | Aceptación integrada en `auto` | ✅ | `decide_auto` al terminar `auto`: exige edición + tests en verde, sin violaciones ni bloqueo | Es más débil que `verify-clean` (no prueba el parche en limpio) |
 | D7 | Landlock cubre red/visibilidad | ⚠️ | Por diseño restringe solo escrituras | Se cubre con bubblewrap; no es un fallo, es alcance |
 
 ## E. Tests pendientes
 
 | # | Pendiente | Estado | Evidencia | Qué falta |
 |---|---|---|---|---|
-| E1 | Speculative decoding E2E | ❌ | Los tests Go usan `httptest` | Dos modelos reales (draft + target) |
-| E2 | RAPL E2E | ❌ | Tests con árbol `powercap` falso | Hardware con `powercap` real |
+| E1 | Speculative decoding E2E | ✅ | Aceptación parcial con dos servidores HTTP; **destapó un bug real** (comparaba logprobs de tokens distintos) | Sigue sin probarse con dos modelos reales |
+| E2 | RAPL E2E | ⚠️ | Test real escrito; se ejecuta con `make tests-rapl` | Requiere `energy_uj` legible (root), prohibido aquí: se omite declarándolo |
 
 ## F. Higiene y decisiones
 
 | # | Pendiente | Estado | Evidencia | Qué falta |
 |---|---|---|---|---|
-| F1 | `lai_fixed.py` versionado | 🔶 | Archivo de 3 294 B del 4 dic, sin relación con el código | Decidir: borrar o documentar |
-| F2 | Entrenamiento real con los datos verificados | ❌ | `synthesize` produjo `train.jsonl` (6 muestras) pero no se entrenó | Correr `specialist train` sobre ese dataset y medir |
-| F3 | Documentos de estado anteriores obsoletos | 🔶 | `PENDIENTES_2026-11-30.md`, `ESTADO_2026-11-30.md`, etc. | Archivar o marcar como históricos |
+| F1 | `lai_fixed.py` versionado | ✅ | Era un fragmento muerto (`_run_quality_cycle` no existe en `lai.py`): eliminado y quitado de exclusiones | Recuperable con `git show 5700e4e:lai_fixed.py` |
+| F2 | Entrenamiento real con los datos verificados | ❌ | **Bloqueado**: `llama-finetune` no está instalado (`which` → vacío) | Instalar llama.cpp con `LLAMA_BUILD_TESTS=ON`; el fallo ya es explícito y probado |
+| F3 | Documentos de estado anteriores obsoletos | ✅ | Banner «Histórico» con enlace al estado vigente en los 4 documentos anteriores | — |
 
 ---
 
@@ -78,18 +78,51 @@ incluye solo cuando corrige una afirmación previa).
 
 ---
 
-## Orden recomendado
+## Estado tras el ataque de 2026-12-06
 
-1. **A4** (síntesis por sub-objetivo) — ataca el caso que hoy falla 0/4 sin
-   cambiar de modelo.
-2. **D6** (aceptación en `auto`) — cierra el ciclo sin depender de un comando
-   aparte.
-3. **C1 + C2** — completa la Regla 14 con medición real y caché.
-4. **A3** (Best-of-N con selector) — solo tiene sentido cuando A4 exista.
-5. **A1 + A2** — la campaña, al final: sin las anteriores mediría el sistema
-   viejo.
-6. **B1/B2/B4** — ampliar contratos cuando haya un caso real que lo exija.
+| Estado | Cuenta |
+|---|---:|
+| ✅ Resuelto | 13 |
+| ⚠️ Parcial | 6 |
+| ❌ Pendiente | 4 |
+| 🔶 Decisión del operador | 0 |
 
-**No recomendado ahora:** D1/D2 (autoridad y custodia) exigen infraestructura
-de privilegios; aportan garantía pero no capacidad, y hoy no hay campaña que
-las necesite.
+Los 4 pendientes que quedan, con su razón concreta:
+
+| # | Por qué sigue abierto |
+|---|---|
+| A1 | Requiere horas de cómputo; el registro SWE no debe recibir corridas parciales |
+| A2 | Depende de A1 y del rendimiento en CPU (1.7B tarda ~2 min por candidato) |
+| A5 | Selector entre modelos: necesita datos de A2 para tener una regla |
+| F2 | `llama-finetune` no está instalado; instalarlo es una decisión del operador (P0.5) |
+
+## Orden recomendado (actualizado)
+
+Hecho en esta sesión: A3, A4, B1, B3, B4, C1, C3, D2, D3, D4, D6, E1, F1, F3.
+Parciales: B2, C2, D1, D5, E2.
+
+Lo que queda, en orden:
+
+1. **F2** — instalar `llama.cpp` con `LLAMA_BUILD_TESTS=ON` y correr
+   `lai specialist train` sobre `train.jsonl`. Sin eso no se puede decir que el
+   pipeline de entrenamiento funciona de punta a punta, solo que la síntesis sí.
+2. **A2** — comparación pequeño+metodología vs grande sin metodología, con la
+   misma muestra y contrato. Necesita GPU o paciencia: en CPU, 1.7B tarda ~2 min
+   por candidato.
+3. **A1** — campaña E0–E8 con árbol congelado (`git archive`) y registro
+   Regla 12/13. Solo tiene sentido cuando A2 dé una señal.
+4. **A5** — selector entre modelos, con los datos de A2.
+5. **B2/D5** — completar propiedades (terminación, coste) y hacer que el
+   presupuesto de CPU bloquee además de medir.
+
+**Bloqueado por reglas, no por falta de trabajo:** D1 (separación real de
+privilegios) requiere root, prohibido por P0.5; E2 requiere leer `powercap`,
+que en este equipo exige root.
+
+**Cómo se ejecuta lo privilegiado:**
+
+```bash
+make tests-privileged   # Landlock + bubblewrap (12 tests, pasan aquí)
+make tests-rapl         # RAPL real; falla si powercap no es legible
+make tests-services     # llama.cpp :8080 + gateway :8081
+```

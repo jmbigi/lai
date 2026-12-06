@@ -811,6 +811,8 @@ type SpeculativeDecoder struct {
 	rejectCount     int64
 	totalDraftTokens int64
 	draftLatency    time.Duration
+	// rng permite inyectar un generador determinista en tests. nil = math/rand.
+	rng *rand.Rand
 }
 
 func NewSpeculativeDecoder(config SpeculativeConfig, targetURL string) *SpeculativeDecoder {
@@ -1097,40 +1099,54 @@ func (s *SpeculativeDecoder) VerifyDraftTokens(ctx context.Context, req *ChatCom
 		return accepted, acceptance, nil
 	}
 	
-	// Extract target model probabilities for each draft token
-	// This is a simplified verification - in production you'd do proper probabilistic acceptance
+	// Extract target model probabilities for each draft token.
+	//
+	// Corrección (encontrada por TestGenerateWithSpeculationPartialAcceptance):
+	// la versión anterior comparaba `targetLogProbs[i]` —la probabilidad del
+	// token que generó el OBJETIVO— con `draftTokens[i]`, que es otro token
+	// distinto. Eso no mide nada: son distribuciones sobre tokens diferentes.
+	// Ahora se busca el logprob del **token del borrador** dentro de la
+	// distribución del objetivo (`top_logprobs`) y se aplica la regla de
+	// muestreo especulativo: aceptar con probabilidad `min(1, p_t/p_d)`.
 	if len(verifyResp.Choices) > 0 && verifyResp.Choices[0].Logprobs != nil && verifyResp.Choices[0].Logprobs.Content != nil {
 		targetLogProbs := verifyResp.Choices[0].Logprobs.Content
 		
-		// Compare draft and target probabilities for each token
 		for i, dt := range draftTokens {
-			if i < len(targetLogProbs) {
-				targetLP := targetLogProbs[i].Logprob
-				
-				// Accept if target probability is close to or higher than draft probability
-				// Using the acceptance threshold
-				ratio := math.Exp(targetLP - dt.LogProb)
-				if ratio >= s.acceptThreshold || targetLP >= dt.LogProb {
-					accepted = append(accepted, dt.TokenText)
-					acceptance = append(acceptance, true)
-					s.mu.Lock()
-					s.acceptCount++
-					s.mu.Unlock()
-				} else {
-					// Reject this and all subsequent tokens
-					acceptance = append(acceptance, false)
-					s.mu.Lock()
-					s.rejectCount++
-					s.mu.Unlock()
-					break
-				}
-			} else {
-				// Can't verify, accept conservatively
+			if i >= len(targetLogProbs) {
+				// No hay distribución del objetivo para esta posición: no se
+				// puede verificar, así que no se acepta (antes se aceptaba).
+				acceptance = append(acceptance, false)
+				s.mu.Lock()
+				s.rejectCount++
+				s.mu.Unlock()
+				break
+			}
+			targetLP, ok := targetLogProbFor(targetLogProbs[i], dt.TokenText)
+			if !ok {
+				// El objetivo no incluye el token del borrador en su top-k:
+				// su probabilidad es muy baja, se rechaza.
+				acceptance = append(acceptance, false)
+				s.mu.Lock()
+				s.rejectCount++
+				s.mu.Unlock()
+				break
+			}
+			pDraft := math.Exp(dt.LogProb)
+			pTarget := math.Exp(targetLP)
+			if s.shouldAccept(pDraft, pTarget) {
 				accepted = append(accepted, dt.TokenText)
 				acceptance = append(acceptance, true)
 				s.mu.Lock()
 				s.acceptCount++
 				s.mu.Unlock()
+			} else {
+				// Se rechaza este y todos los siguientes: el resto de la
+				// secuencia deja de ser válida bajo el modelo objetivo.
+				acceptance = append(acceptance, false)
+				s.mu.Lock()
+				s.rejectCount++
+				s.mu.Unlock()
+				break
 			}
 		}
 	} else {
@@ -1145,6 +1161,49 @@ func (s *SpeculativeDecoder) VerifyDraftTokens(ctx context.Context, req *ChatCom
 	}
 	
 	return accepted, acceptance, nil
+}
+
+// targetLogProbFor busca el log-probability que el modelo objetivo asigna al
+// token `text` en la posición dada. Devuelve `false` si el token no aparece ni
+// como token elegido ni en `top_logprobs`: en ese caso su probabilidad es
+// desconocida y no debe tratarse como alta.
+func targetLogProbFor(t TokenLogProb, text string) (float64, bool) {
+	if t.Token == text {
+		return t.Logprob, true
+	}
+	for _, top := range t.TopLogprobs {
+		if top.Token == text {
+			return top.Logprob, true
+		}
+	}
+	return 0, false
+}
+
+// shouldAccept aplica la regla de muestreo especulativo (Leviathan et al. 2023;
+// Chen et al. 2023): aceptar el token del borrador con probabilidad
+// min(1, p_target/p_draft).
+//
+// Con `acceptThreshold` en (0,1] el operador puede endurecer el criterio: el
+// token solo se acepta si la probabilidad de aceptación supera ese umbral. Un
+// umbral de 0 equivale al algoritmo puro. Se documenta porque cambia el
+// comportamiento respecto a la referencia.
+func (s *SpeculativeDecoder) shouldAccept(pDraft, pTarget float64) bool {
+	if pDraft <= 0 {
+		// Sin probabilidad de borrador no hay nada que aceptar.
+		return false
+	}
+	acceptProb := math.Min(1.0, pTarget/pDraft)
+	if s.acceptThreshold > 0 && acceptProb < s.acceptThreshold {
+		return false
+	}
+	// Muestreo de Bernoulli con probabilidad `acceptProb`. El RNG se usa bajo
+	// el lock: `rand.Rand` no es seguro para uso concurrente.
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.rng != nil {
+		return s.rng.Float64() < acceptProb
+	}
+	return rand.Float64() < acceptProb
 }
 
 // GenerateWithSpeculation generates completion using speculative decoding
