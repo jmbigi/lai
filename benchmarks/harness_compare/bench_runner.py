@@ -305,8 +305,8 @@ def parse_lai_steps(text: str) -> int:
 def parse_opencode_json(text: str):
     """Devuelve (prompt_tokens, completion_tokens, tool_calls, steps)."""
     prompt = completion = tools = steps = 0
-    for line in text.splitlines():
-        line = line.strip()
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
         if not line.startswith("{"):
             continue
         try:

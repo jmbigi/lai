@@ -17,14 +17,14 @@ Uso:
 from __future__ import annotations
 
 import json
+import os
 import re
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 FIXTURES = ROOT / "fixtures"
 RESULTS = ROOT / "results.jsonl"
-import os
-import tempfile
 
 RUNS = Path(
     os.environ.get("LAI_BENCH_RUNS")
@@ -141,8 +141,8 @@ def replay_opencode(
 ) -> tuple[dict[str, str], list[str]]:
     files: dict[str, str] = dict(seed)
     warnings: list[str] = []
-    for line in log_text.splitlines():
-        line = line.strip()
+    for raw_line in log_text.splitlines():
+        line = raw_line.strip()
         if not line.startswith("{"):
             continue
         try:
@@ -170,7 +170,7 @@ def replay_opencode(
 
 
 def main() -> int:
-    rows = [json.loads(l) for l in RESULTS.read_text(encoding="utf-8").splitlines() if l.strip()]
+    rows = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines() if line.strip()]
     ok = suspicious = 0
     print(f'{"run":42} {"replay":10} {"en disco":10} resultado')
     print("-" * 88)

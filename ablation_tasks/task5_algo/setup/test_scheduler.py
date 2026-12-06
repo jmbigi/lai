@@ -1,6 +1,6 @@
-import pytest
-
 from scheduler import CycleError, UnknownDependency, resolve
+
+import pytest
 
 
 def test_empty_graph():

@@ -38,6 +38,7 @@ This directory contains technical documentation for lai.
 | [ESTADO_2026-11-30.md](ESTADO_2026-11-30.md) | Project state, verified capabilities and the full pending list (2026-11-30) |
 | [ESTADO_2026-12-04.md](ESTADO_2026-12-04.md) | **Current** project state: phases 0–5 done, verified specialist pipeline and real benchmarks, and the explicit pending list (2026-12-04) |
 | [CAMBIOS_2026-12-04_FASE4_ENTRENAMIENTO_REAL.md](CAMBIOS_2026-12-04_FASE4_ENTRENAMIENTO_REAL.md) | Before/after record: real specialist train/quantize/validate with llama.cpp, end-to-end evidence (Regla 10) |
+| [GPU_ESTADO_2026-12-06.md](GPU_ESTADO_2026-12-06.md) | GPU diagnostic: RTX 3070 Mobile present but unused (kernel module 580.178 vs libs 580.196); why small specialised models do not depend on it |
 | [CORRECCIONES_MEDICION_2026-12-06.md](CORRECCIONES_MEDICION_2026-12-06.md) | Two real bugs found by measuring: bare-JSON tool calls (Ollama emits no native tool_calls) and Dafny reporting a rejected program as SAFE |
 | [MEDICION_A4_HOLDOUT_2026-12-06.md](MEDICION_A4_HOLDOUT_2026-12-06.md) | Measured synthesis with holdout cases: 18/18 contract, 8/8 hidden, and the verification bug that was fixed |
 | [PLAN_MAESTRO_ESTADO.md](PLAN_MAESTRO_ESTADO.md) | **Master plan execution status**: audit of PLAN_SUPERAR_OPENCODE, SLM plan and PLAN_MEJORAS, with evidence per item |

@@ -1,7 +1,7 @@
-import pytest
-
 from pkg import available, build
 from pkg.handlers import EmailHandler, SmsHandler
+
+import pytest
 
 
 def test_available_sorted():
