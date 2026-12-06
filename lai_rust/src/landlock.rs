@@ -13,7 +13,7 @@
 //! - Reglas de capabilities (desde ABI v12)
 //! - Reglas de namespace (desde ABI v12)
 
-use serde::{Serialize, Deserialize};
+use serde::{Deserialize, Serialize};
 
 #[cfg(target_os = "linux")]
 pub mod sys {
@@ -142,10 +142,19 @@ pub mod sys {
 #[cfg(not(target_os = "linux"))]
 mod sys {
     // Stub for non-Linux platforms
-    pub fn landlock_create_ruleset(_attr: *const std::ffi::c_void, _size: usize, _flags: u32) -> Result<i32, nix::Error> {
+    pub fn landlock_create_ruleset(
+        _attr: *const std::ffi::c_void,
+        _size: usize,
+        _flags: u32,
+    ) -> Result<i32, nix::Error> {
         Err(nix::Error::from_errno(libc::ENOSYS))
     }
-    pub fn landlock_add_rule(_ruleset_fd: i32, _rule_type: i32, _rule_attr: *const std::ffi::c_void, _flags: u32) -> Result<(), nix::Error> {
+    pub fn landlock_add_rule(
+        _ruleset_fd: i32,
+        _rule_type: i32,
+        _rule_attr: *const std::ffi::c_void,
+        _flags: u32,
+    ) -> Result<(), nix::Error> {
         Err(nix::Error::from_errno(libc::ENOSYS))
     }
     pub fn landlock_restrict_self(_ruleset_fd: i32, _flags: u32) -> Result<(), nix::Error> {
@@ -162,8 +171,8 @@ pub use sys::*;
 pub mod abi {
     use crate::landlock::sys;
     use anyhow::Result;
+    use serde::{Deserialize, Serialize};
     use std::sync::OnceLock;
-    use serde::{Serialize, Deserialize};
 
     #[repr(C)]
     #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
@@ -408,25 +417,24 @@ pub mod abi {
 /// Landlock ruleset management (Linux only)
 #[cfg(target_os = "linux")]
 pub mod ruleset {
+    use super::abi::LandlockRulesetAttr;
     use super::{
-        LANDLOCK_ACCESS_FS_EXECUTE, LANDLOCK_ACCESS_FS_WRITE_FILE, LANDLOCK_ACCESS_FS_READ_FILE,
-        LANDLOCK_ACCESS_FS_READ_DIR, LANDLOCK_ACCESS_FS_REMOVE_DIR, LANDLOCK_ACCESS_FS_REMOVE_FILE,
-        LANDLOCK_ACCESS_FS_MAKE_CHAR, LANDLOCK_ACCESS_FS_MAKE_DIR, LANDLOCK_ACCESS_FS_MAKE_REG,
-        LANDLOCK_ACCESS_FS_MAKE_SOCK, LANDLOCK_ACCESS_FS_MAKE_FIFO, LANDLOCK_ACCESS_FS_MAKE_BLOCK,
-        LANDLOCK_ACCESS_FS_MAKE_SYM, LANDLOCK_ACCESS_FS_REFER, LANDLOCK_ACCESS_FS_TRUNCATE,
-        LANDLOCK_ACCESS_FS_IOCTL_DEV,
-        LANDLOCK_ACCESS_NET_BIND_TCP, LANDLOCK_ACCESS_NET_CONNECT_TCP,
-        LANDLOCK_ACCESS_NET_BIND_UDP, LANDLOCK_ACCESS_NET_CONNECT_SEND_UDP,
+        LANDLOCK_ACCESS_FS_EXECUTE, LANDLOCK_ACCESS_FS_IOCTL_DEV, LANDLOCK_ACCESS_FS_MAKE_BLOCK,
+        LANDLOCK_ACCESS_FS_MAKE_CHAR, LANDLOCK_ACCESS_FS_MAKE_DIR, LANDLOCK_ACCESS_FS_MAKE_FIFO,
+        LANDLOCK_ACCESS_FS_MAKE_REG, LANDLOCK_ACCESS_FS_MAKE_SOCK, LANDLOCK_ACCESS_FS_MAKE_SYM,
+        LANDLOCK_ACCESS_FS_READ_DIR, LANDLOCK_ACCESS_FS_READ_FILE, LANDLOCK_ACCESS_FS_REFER,
+        LANDLOCK_ACCESS_FS_REMOVE_DIR, LANDLOCK_ACCESS_FS_REMOVE_FILE, LANDLOCK_ACCESS_FS_TRUNCATE,
+        LANDLOCK_ACCESS_FS_WRITE_FILE, LANDLOCK_ACCESS_NET_BIND_TCP, LANDLOCK_ACCESS_NET_BIND_UDP,
+        LANDLOCK_ACCESS_NET_CONNECT_SEND_UDP, LANDLOCK_ACCESS_NET_CONNECT_TCP,
         LANDLOCK_PERMISSION_CAPABILITY_USE, LANDLOCK_PERMISSION_NAMESPACE_USE,
-        LANDLOCK_RULE_PATH_BENEATH, LANDLOCK_RULE_NET_PORT,
-        LANDLOCK_RULE_CAPABILITY, LANDLOCK_RULE_NAMESPACE,
+        LANDLOCK_RULE_CAPABILITY, LANDLOCK_RULE_NAMESPACE, LANDLOCK_RULE_NET_PORT,
+        LANDLOCK_RULE_PATH_BENEATH,
     };
     use crate::landlock::sys;
-    use super::abi::LandlockRulesetAttr;
     use anyhow::Result;
+    use serde::{Deserialize, Serialize};
     use std::os::fd::{AsRawFd, OwnedFd};
     use std::path::PathBuf;
-    use serde::{Serialize, Deserialize};
 
     #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
     pub enum LandlockRule {
@@ -466,22 +474,54 @@ pub mod ruleset {
     impl FsAccess {
         pub fn to_bits(&self, abi_version: super::abi::LandlockAbiVersion) -> u64 {
             let mut bits = 0u64;
-            if self.execute { bits |= LANDLOCK_ACCESS_FS_EXECUTE as u64; }
-            if self.write_file { bits |= LANDLOCK_ACCESS_FS_WRITE_FILE as u64; }
-            if self.read_file { bits |= LANDLOCK_ACCESS_FS_READ_FILE as u64; }
-            if self.read_dir { bits |= LANDLOCK_ACCESS_FS_READ_DIR as u64; }
-            if self.remove_dir { bits |= LANDLOCK_ACCESS_FS_REMOVE_DIR as u64; }
-            if self.remove_file { bits |= LANDLOCK_ACCESS_FS_REMOVE_FILE as u64; }
-            if self.make_char { bits |= LANDLOCK_ACCESS_FS_MAKE_CHAR as u64; }
-            if self.make_dir { bits |= LANDLOCK_ACCESS_FS_MAKE_DIR as u64; }
-            if self.make_reg { bits |= LANDLOCK_ACCESS_FS_MAKE_REG as u64; }
-            if self.make_sock { bits |= LANDLOCK_ACCESS_FS_MAKE_SOCK as u64; }
-            if self.make_fifo { bits |= LANDLOCK_ACCESS_FS_MAKE_FIFO as u64; }
-            if self.make_block { bits |= LANDLOCK_ACCESS_FS_MAKE_BLOCK as u64; }
-            if self.make_sym { bits |= LANDLOCK_ACCESS_FS_MAKE_SYM as u64; }
-            if self.refer && abi_version.supports_fs_refer() { bits |= LANDLOCK_ACCESS_FS_REFER as u64; }
-            if self.truncate && abi_version.supports_fs_truncate() { bits |= LANDLOCK_ACCESS_FS_TRUNCATE as u64; }
-            if self.ioctl_dev && abi_version.supports_fs_ioctl_dev() { bits |= LANDLOCK_ACCESS_FS_IOCTL_DEV as u64; }
+            if self.execute {
+                bits |= LANDLOCK_ACCESS_FS_EXECUTE as u64;
+            }
+            if self.write_file {
+                bits |= LANDLOCK_ACCESS_FS_WRITE_FILE as u64;
+            }
+            if self.read_file {
+                bits |= LANDLOCK_ACCESS_FS_READ_FILE as u64;
+            }
+            if self.read_dir {
+                bits |= LANDLOCK_ACCESS_FS_READ_DIR as u64;
+            }
+            if self.remove_dir {
+                bits |= LANDLOCK_ACCESS_FS_REMOVE_DIR as u64;
+            }
+            if self.remove_file {
+                bits |= LANDLOCK_ACCESS_FS_REMOVE_FILE as u64;
+            }
+            if self.make_char {
+                bits |= LANDLOCK_ACCESS_FS_MAKE_CHAR as u64;
+            }
+            if self.make_dir {
+                bits |= LANDLOCK_ACCESS_FS_MAKE_DIR as u64;
+            }
+            if self.make_reg {
+                bits |= LANDLOCK_ACCESS_FS_MAKE_REG as u64;
+            }
+            if self.make_sock {
+                bits |= LANDLOCK_ACCESS_FS_MAKE_SOCK as u64;
+            }
+            if self.make_fifo {
+                bits |= LANDLOCK_ACCESS_FS_MAKE_FIFO as u64;
+            }
+            if self.make_block {
+                bits |= LANDLOCK_ACCESS_FS_MAKE_BLOCK as u64;
+            }
+            if self.make_sym {
+                bits |= LANDLOCK_ACCESS_FS_MAKE_SYM as u64;
+            }
+            if self.refer && abi_version.supports_fs_refer() {
+                bits |= LANDLOCK_ACCESS_FS_REFER as u64;
+            }
+            if self.truncate && abi_version.supports_fs_truncate() {
+                bits |= LANDLOCK_ACCESS_FS_TRUNCATE as u64;
+            }
+            if self.ioctl_dev && abi_version.supports_fs_ioctl_dev() {
+                bits |= LANDLOCK_ACCESS_FS_IOCTL_DEV as u64;
+            }
             bits
         }
     }
@@ -510,10 +550,18 @@ pub mod ruleset {
     impl NetAccess {
         pub fn to_bits(&self, abi_version: super::abi::LandlockAbiVersion) -> u64 {
             let mut bits = 0u64;
-            if self.bind_tcp { bits |= LANDLOCK_ACCESS_NET_BIND_TCP as u64; }
-            if self.connect_tcp { bits |= LANDLOCK_ACCESS_NET_CONNECT_TCP as u64; }
-            if self.bind_udp && abi_version.supports_udp() { bits |= LANDLOCK_ACCESS_NET_BIND_UDP as u64; }
-            if self.connect_send_udp && abi_version.supports_udp() { bits |= LANDLOCK_ACCESS_NET_CONNECT_SEND_UDP as u64; }
+            if self.bind_tcp {
+                bits |= LANDLOCK_ACCESS_NET_BIND_TCP as u64;
+            }
+            if self.connect_tcp {
+                bits |= LANDLOCK_ACCESS_NET_CONNECT_TCP as u64;
+            }
+            if self.bind_udp && abi_version.supports_udp() {
+                bits |= LANDLOCK_ACCESS_NET_BIND_UDP as u64;
+            }
+            if self.connect_send_udp && abi_version.supports_udp() {
+                bits |= LANDLOCK_ACCESS_NET_CONNECT_SEND_UDP as u64;
+            }
             bits
         }
     }
@@ -603,7 +651,8 @@ pub mod ruleset {
                 LandlockRule::Capability(rule) => {
                     if self.abi_version >= super::abi::LandlockAbiVersion::V12 {
                         self.add_capability_rule(rule)?;
-                        self.handled_access_capabilities |= LANDLOCK_PERMISSION_CAPABILITY_USE as u64;
+                        self.handled_access_capabilities |=
+                            LANDLOCK_PERMISSION_CAPABILITY_USE as u64;
                     }
                 }
                 LandlockRule::Namespace(rule) => {
@@ -696,7 +745,11 @@ pub mod ruleset {
 
             let rule_attr = LandlockRuleCapability {
                 rule_type: LANDLOCK_RULE_CAPABILITY as u16,
-                allowed_access: if rule.allowed { LANDLOCK_PERMISSION_CAPABILITY_USE as u64 } else { 0 },
+                allowed_access: if rule.allowed {
+                    LANDLOCK_PERMISSION_CAPABILITY_USE as u64
+                } else {
+                    0
+                },
                 capability: cap_value,
             };
 
@@ -781,7 +834,11 @@ pub mod ruleset {
 
             let rule_attr = LandlockRuleNamespace {
                 rule_type: LANDLOCK_RULE_NAMESPACE as u16,
-                allowed_access: if rule.allowed { LANDLOCK_PERMISSION_NAMESPACE_USE as u64 } else { 0 },
+                allowed_access: if rule.allowed {
+                    LANDLOCK_PERMISSION_NAMESPACE_USE as u64
+                } else {
+                    0
+                },
                 namespace_type: ns_type as u16,
             };
 
@@ -836,9 +893,9 @@ pub mod ruleset {
 pub mod manager {
     use super::*;
     use anyhow::Result;
-    use std::sync::{Arc, Mutex, OnceLock};
+    use serde::{Deserialize, Serialize};
     use std::path::PathBuf;
-    use serde::{Serialize, Deserialize};
+    use std::sync::{Arc, Mutex, OnceLock};
 
     /// Configuration for Landlock manager
     #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -912,7 +969,10 @@ pub mod manager {
             Ok(())
         }
 
-        fn add_filesystem_rules(&self, ruleset: &mut ruleset::LandlockRuleset) -> anyhow::Result<()> {
+        fn add_filesystem_rules(
+            &self,
+            ruleset: &mut ruleset::LandlockRuleset,
+        ) -> anyhow::Result<()> {
             // Add read-only paths
             for path in &self.config.fs_read_only_paths {
                 let rule = ruleset::FilesystemRule {
@@ -1003,7 +1063,9 @@ pub mod manager {
     static LANLOCK_MANAGER: OnceLock<Arc<Mutex<Option<LandlockManager>>>> = OnceLock::new();
 
     pub fn get_landlock_manager() -> Arc<Mutex<Option<LandlockManager>>> {
-        LANLOCK_MANAGER.get_or_init(|| Arc::new(Mutex::new(None::<LandlockManager>))).clone()
+        LANLOCK_MANAGER
+            .get_or_init(|| Arc::new(Mutex::new(None::<LandlockManager>)))
+            .clone()
     }
 
     pub fn initialize_landlock(config: LandlockConfig) -> anyhow::Result<()> {
@@ -1037,7 +1099,7 @@ pub mod seccomp {
     use std::os::fd::{AsRawFd, RawFd};
 
     #[cfg(target_os = "linux")]
-    use libseccomp::{ScmpFilterContext, ScmpAction, ScmpArch, ScmpCompareOp};
+    use libseccomp::{ScmpAction, ScmpArch, ScmpCompareOp, ScmpFilterContext};
 
     #[cfg(target_os = "linux")]
     pub struct SeccompFilter {
@@ -1052,9 +1114,15 @@ pub mod seccomp {
             Ok(Self { ctx })
         }
 
-        pub fn add_rule(&mut self, action: ScmpAction, syscall: i32, args: &[(u32, ScmpCompareOp, u64, u64)]) -> Result<()> {
+        pub fn add_rule(
+            &mut self,
+            action: ScmpAction,
+            syscall: i32,
+            args: &[(u32, ScmpCompareOp, u64, u64)],
+        ) -> Result<()> {
             for (arg_num, op, val1, val2) in args {
-                self.ctx.rule_add(action, syscall, *arg_num, *op, val1, val2)
+                self.ctx
+                    .rule_add(action, syscall, *arg_num, *op, val1, val2)
                     .context("Failed to add seccomp rule")?;
             }
             Ok(())
@@ -1065,7 +1133,8 @@ pub mod seccomp {
         }
 
         pub fn add_rule_syscall(&mut self, action: ScmpAction, syscall: i32) -> Result<()> {
-            self.ctx.rule_add(action, syscall, 0, 0, 0, 0)
+            self.ctx
+                .rule_add(action, syscall, 0, 0, 0, 0)
                 .context("Failed to add seccomp rule")?;
             Ok(())
         }
@@ -1102,7 +1171,12 @@ pub mod seccomp {
             Ok(Self)
         }
 
-        pub fn add_rule(&mut self, _action: (), _syscall: i32, _args: &[(u32, u32, u64, u64)]) -> Result<()> {
+        pub fn add_rule(
+            &mut self,
+            _action: (),
+            _syscall: i32,
+            _args: &[(u32, u32, u64, u64)],
+        ) -> Result<()> {
             Ok(())
         }
 
@@ -1537,7 +1611,10 @@ impl Sandbox {
         };
 
         let seccomp = if config.seccomp_enabled {
-            config.seccomp_profile.clone().or_else(|| Some(seccomp::SandboxSeccompProfile::new()))
+            config
+                .seccomp_profile
+                .clone()
+                .or_else(|| Some(seccomp::SandboxSeccompProfile::new()))
         } else {
             None
         };
@@ -1564,8 +1641,15 @@ impl Sandbox {
     }
 
     pub fn is_active(&self) -> bool {
-        self.landlock.as_ref().map(|l| l.is_enabled()).unwrap_or(false) ||
-        self.seccomp.as_ref().map(|s| s.filter.is_some()).unwrap_or(false)
+        self.landlock
+            .as_ref()
+            .map(|l| l.is_enabled())
+            .unwrap_or(false)
+            || self
+                .seccomp
+                .as_ref()
+                .map(|s| s.filter.is_some())
+                .unwrap_or(false)
     }
 }
 
@@ -1573,11 +1657,14 @@ impl Sandbox {
 #[cfg(target_os = "linux")]
 pub use self::abi::{LandlockAbi, LandlockAbiVersion, LandlockRulesetAttr};
 #[cfg(target_os = "linux")]
-pub use self::ruleset::{LandlockRuleset, LandlockRule, FilesystemRule, NetworkRule, CapabilityRule, NamespaceRule, FsAccess, NetAccess};
+pub use self::manager::{LandlockConfig, LandlockManager};
 #[cfg(target_os = "linux")]
-pub use self::manager::{LandlockManager, LandlockConfig};
+pub use self::ruleset::{
+    CapabilityRule, FilesystemRule, FsAccess, LandlockRule, LandlockRuleset, NamespaceRule,
+    NetAccess, NetworkRule,
+};
 #[cfg(all(feature = "sandbox", target_os = "linux"))]
-pub use self::seccomp::{SeccompFilter, SandboxSeccompProfile, default_seccomp_filter};
+pub use self::seccomp::{default_seccomp_filter, SandboxSeccompProfile, SeccompFilter};
 
 #[cfg(test)]
 #[cfg(feature = "sandbox")]

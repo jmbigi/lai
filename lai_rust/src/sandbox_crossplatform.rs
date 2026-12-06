@@ -104,7 +104,7 @@ pub trait SandboxBackend: Send + Sync {
 #[cfg(target_os = "linux")]
 pub mod linux {
     use super::*;
-    use crate::landlock::manager::{LandlockManager, LandlockConfig};
+    use crate::landlock::manager::{LandlockConfig, LandlockManager};
     use anyhow::{anyhow, Result};
     use std::path::Path;
     use std::process::Command;
@@ -163,7 +163,9 @@ pub mod linux {
                 return Ok(None);
             }
 
-            let workspace = workspace.canonicalize().context("Failed to canonicalize workspace")?;
+            let workspace = workspace
+                .canonicalize()
+                .context("Failed to canonicalize workspace")?;
             let ws = workspace.to_string_lossy().to_string();
 
             let mut cmd = Command::new("bwrap");
@@ -218,12 +220,15 @@ pub mod linux {
             }
 
             cmd.args([
-                "--proc", "/proc",
-                "--dev", "/dev",
+                "--proc",
+                "/proc",
+                "--dev",
+                "/dev",
                 "--unshare-all",
                 "--die-with-parent",
                 "--new-session",
-                "--cap-drop", "ALL",
+                "--cap-drop",
+                "ALL",
             ]);
 
             // Clean environment
@@ -243,7 +248,12 @@ pub mod linux {
             Ok(Some(cmd))
         }
 
-        fn wrapped_argv(&self, command: &str, workspace: &Path, config: &SandboxConfig) -> Vec<String> {
+        fn wrapped_argv(
+            &self,
+            command: &str,
+            workspace: &Path,
+            config: &SandboxConfig,
+        ) -> Vec<String> {
             match self.build_command(command, workspace, config) {
                 Ok(Some(cmd)) => {
                     let mut out = vec![cmd.get_program().to_string_lossy().to_string()];
@@ -294,9 +304,9 @@ pub mod linux {
 pub mod windows {
     use super::*;
     use anyhow::{anyhow, Context, Result};
+    use std::os::windows::process::CommandExt;
     use std::path::Path;
     use std::process::Command;
-    use std::os::windows::process::CommandExt;
 
     /// AppContainer sandbox backend for Windows
     pub struct AppContainerBackend;
@@ -317,9 +327,9 @@ pub mod windows {
             // Check if we can create an AppContainer
             #[cfg(windows)]
             {
+                use std::ptr;
                 use winapi::um::securityappcontainer::CreateAppContainerProfile;
                 use winapi::um::winbase::APP_CONTAINER_PROFILE_FLAG_NONE;
-                use std::ptr;
 
                 // Try to create a test profile to verify capability
                 let name = "lai_test_sandbox\0".encode_utf16().collect::<Vec<_>>();
@@ -364,7 +374,9 @@ pub mod windows {
             // This is a simplified implementation - full AppContainer setup
             // requires creating a profile, capabilities, etc.
 
-            let workspace = workspace.canonicalize().context("Failed to canonicalize workspace")?;
+            let workspace = workspace
+                .canonicalize()
+                .context("Failed to canonicalize workspace")?;
             let ws = workspace.to_string_lossy().to_string();
 
             let mut cmd = Command::new("cmd.exe");
@@ -388,7 +400,12 @@ pub mod windows {
             Ok(Some(cmd))
         }
 
-        fn wrapped_argv(&self, command: &str, workspace: &Path, config: &SandboxConfig) -> Vec<String> {
+        fn wrapped_argv(
+            &self,
+            command: &str,
+            workspace: &Path,
+            config: &SandboxConfig,
+        ) -> Vec<String> {
             match self.build_command(command, workspace, config) {
                 Ok(Some(cmd)) => {
                     let mut out = vec![cmd.get_program().to_string_lossy().to_string()];
@@ -448,12 +465,16 @@ pub mod macos {
         ) -> Result<Option<Command>> {
             if !self.is_available() {
                 if config.required {
-                    return Err(anyhow!("seatbelt (sandbox-exec) not available but required"));
+                    return Err(anyhow!(
+                        "seatbelt (sandbox-exec) not available but required"
+                    ));
                 }
                 return Ok(None);
             }
 
-            let workspace = workspace.canonicalize().context("Failed to canonicalize workspace")?;
+            let workspace = workspace
+                .canonicalize()
+                .context("Failed to canonicalize workspace")?;
             let ws = workspace.to_string_lossy().to_string();
 
             // Create a sandbox profile
@@ -465,7 +486,10 @@ pub mod macos {
             profile.push_str("(allow mach*)\n");
 
             // Allow filesystem access to workspace
-            profile.push_str(&format!("(allow file-read* file-write* (subpath \"{}\"))\n", ws));
+            profile.push_str(&format!(
+                "(allow file-read* file-write* (subpath \"{}\"))\n",
+                ws
+            ));
 
             // Allow read access to system directories
             for dir in ["/usr", "/bin", "/etc", "/System", "/Library"] {
@@ -489,7 +513,10 @@ pub mod macos {
             cmd.current_dir(&ws);
 
             // Set environment
-            cmd.env("PATH", std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin".into()));
+            cmd.env(
+                "PATH",
+                std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin".into()),
+            );
             if let Some(home) = std::env::var_os("HOME") {
                 cmd.env("HOME", home);
             }
@@ -497,7 +524,12 @@ pub mod macos {
             Ok(Some(cmd))
         }
 
-        fn wrapped_argv(&self, command: &str, workspace: &Path, config: &SandboxConfig) -> Vec<String> {
+        fn wrapped_argv(
+            &self,
+            command: &str,
+            workspace: &Path,
+            config: &SandboxConfig,
+        ) -> Vec<String> {
             match self.build_command(command, workspace, config) {
                 Ok(Some(cmd)) => {
                     let mut out = vec![cmd.get_program().to_string_lossy().to_string()];
@@ -561,7 +593,12 @@ pub mod fallback {
             Ok(None)
         }
 
-        fn wrapped_argv(&self, _command: &str, _workspace: &Path, _config: &SandboxConfig) -> Vec<String> {
+        fn wrapped_argv(
+            &self,
+            _command: &str,
+            _workspace: &Path,
+            _config: &SandboxConfig,
+        ) -> Vec<String> {
             Vec::new()
         }
     }
@@ -677,7 +714,11 @@ impl CrossPlatformSandbox {
     }
 
     /// Build a sandboxed command
-    pub fn build_command(&self, command: &str, workspace: &Path) -> anyhow::Result<Option<Command>> {
+    pub fn build_command(
+        &self,
+        command: &str,
+        workspace: &Path,
+    ) -> anyhow::Result<Option<Command>> {
         self.backend.build_command(command, workspace, &self.config)
     }
 

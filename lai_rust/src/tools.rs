@@ -1681,8 +1681,10 @@ async fn fetch_url(url: &str) -> Result<String> {
 ///
 /// Delega en `repomap::extract_symbols` para que `lai repo-map` y la
 /// herramienta `repo_map` del agente no diverjan.
+#[allow(dead_code)]
 fn symbols_in_source(content: &str) -> Vec<String> {
-    extract_symbols(content)
+    // Detect language from content or use regex fallback
+    extract_symbols(content, None)
         .into_iter()
         .map(|symbol| format!("  {} {}", symbol.kind, symbol.name))
         .collect()
@@ -2092,14 +2094,32 @@ impl ToolRegistry {
                     continue;
                 }
                 let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
-                if ext != "py" && ext != "rs" {
+                let language = match ext {
+                    "py" => Some("python"),
+                    "rs" => Some("rust"),
+                    "js" | "jsx" => Some("javascript"),
+                    "ts" | "tsx" => Some("typescript"),
+                    "go" => Some("go"),
+                    "cpp" | "cc" | "cxx" | "hpp" | "hh" => Some("cpp"),
+                    "c" | "h" => Some("c"),
+                    _ => None,
+                };
+                if language.is_none() {
                     continue;
                 }
                 if let Ok(content) = fs::read_to_string(p) {
-                    let symbols = symbols_in_source(&content);
+                    let symbols = crate::repomap::extract_symbols(&content, language);
                     if !symbols.is_empty() {
                         let rel = p.strip_prefix(path).unwrap_or(p);
-                        let block = format!("{}:\n{}", rel.display(), symbols.join("\n"));
+                        let block = format!(
+                            "{}:\n{}",
+                            rel.display(),
+                            symbols
+                                .iter()
+                                .map(|s| format!("  {} {}", s.kind, s.name))
+                                .collect::<Vec<_>>()
+                                .join("\n")
+                        );
                         let bl = block.len();
                         if used + bl > max_chars {
                             blocks.push("... (truncated)".into());
@@ -2246,24 +2266,32 @@ impl ToolRegistry {
         self.register_tool("session_fork", |args, _ctx| async move {
             let session_id = arg_str(&args, "session_id", "");
             if session_id.is_empty() {
-                return Err(anyhow::anyhow!("session_fork requires a 'session_id' argument"));
+                return Err(anyhow::anyhow!(
+                    "session_fork requires a 'session_id' argument"
+                ));
             }
             let _new_task = arg_str(&args, "new_task", "");
             let worktree_name_default = format!("fork-{}", &session_id[..8.min(session_id.len())]);
             let worktree_name = arg_str(&args, "worktree_name", &worktree_name_default);
-            
+
             // Create git worktree
             use std::process::Command;
             let output = Command::new("git")
-                .args(["worktree", "add", &worktree_name])
+                .args(["worktree", "add", worktree_name])
                 .output()?;
             if !output.status.success() {
-                return Err(anyhow::anyhow!("Failed to create worktree: {}", String::from_utf8_lossy(&output.stderr)));
+                return Err(anyhow::anyhow!(
+                    "Failed to create worktree: {}",
+                    String::from_utf8_lossy(&output.stderr)
+                ));
             }
-            
+
             // Return success with worktree path
             Ok(ToolResponseType::Text {
-                content: format!("Session forked successfully. Worktree created at: {}. Session ID: {}", worktree_name, session_id),
+                content: format!(
+                    "Session forked successfully. Worktree created at: {}. Session ID: {}",
+                    worktree_name, session_id
+                ),
                 metadata: None,
             })
         });

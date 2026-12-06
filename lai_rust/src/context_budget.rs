@@ -14,6 +14,262 @@
 //! `tool_call_id` o el protocolo de function calling se rompe.
 
 use crate::llm::Message;
+use std::collections::HashMap;
+
+/// Hybrid RAG context budget - combines recency with semantic relevance
+/// Hybrid RAG context budget - combines recency with semantic relevance
+/// 
+/// This module provides a hybrid approach to context budget management that
+/// combines:
+/// 1. Recency-based retention (recent messages always kept)
+/// 2. Semantic relevance scoring using lightweight embeddings
+/// 3. Key entity preservation (file paths, function names, error messages)
+/// 4. Token budget awareness
+/// 
+/// Simple embedding using feature hashing for lightweight semantic similarity.
+/// This avoids needing a full embedding model while still providing useful signals.
+#[derive(Debug, Clone, Default)]
+pub struct HybridRagBudget {
+    /// Cache of message embeddings
+    embeddings: HashMap<usize, Vec<f32>>,
+    /// Embedding dimension
+    dim: usize,
+    /// Number of hash functions
+    num_hashes: usize,
+}
+
+impl HybridRagBudget {
+    pub fn new(dim: usize) -> Self {
+        Self {
+            embeddings: HashMap::new(),
+            dim,
+            num_hashes: 4,
+        }
+    }
+
+    /// Compute a lightweight embedding for a text using feature hashing
+    pub fn embed_text(&mut self, text: &str) -> Vec<f32> {
+        let mut embedding = vec![0.0; self.dim];
+        let words: Vec<&str> = text
+            .split(|c: char| c.is_whitespace() || c.is_ascii_punctuation())
+            .filter(|w| !w.is_empty() && w.len() > 2)
+            .collect();
+
+        for word in words {
+            let word_lower = word.to_lowercase();
+            let hash = Self::hash_string(&word_lower);
+            
+            // Multiple hash functions for better distribution
+            for i in 0..self.num_hashes {
+                let idx = ((hash.wrapping_mul(i as u64 + 1)) % self.dim as u64) as usize;
+                embedding[idx] += 1.0;
+            }
+        }
+
+        // Normalize
+        let norm: f32 = embedding.iter().map(|x| x * x).sum::<f32>().sqrt();
+        if norm > 0.0 {
+            for x in &mut embedding {
+                *x /= norm;
+            }
+        }
+        embedding
+    }
+
+    fn hash_string(s: &str) -> u64 {
+        let mut hash = 0xcbf29ce484222325u64; // FNV offset basis
+        for byte in s.bytes() {
+            hash ^= byte as u64;
+            hash = hash.wrapping_mul(0x100000001b3u64); // FNV prime
+        }
+        hash
+    }
+
+    /// Compute cosine similarity between two embeddings
+    pub fn cosine_similarity(a: &[f32], b: &[f32]) -> f32 {
+        if a.len() != b.len() {
+            return 0.0;
+        }
+        let dot: f32 = a.iter().zip(b.iter()).map(|(x, y)| x * y).sum();
+        let norm_a: f32 = a.iter().map(|x| x * x).sum::<f32>().sqrt();
+        let norm_b: f32 = b.iter().map(|x| x * x).sum::<f32>().sqrt();
+        if norm_a > 0.0 && norm_b > 0.0 {
+            dot / (norm_a * norm_b)
+        } else {
+            0.0
+        }
+    }
+
+    /// Score message relevance to a query
+    pub fn score_relevance(&mut self, message_idx: usize, message: &Message, query: &str) -> f32 {
+        let query_embedding = self.embed_text(query);
+        
+        let message_embedding = if let Some(emb) = self.embeddings.get(&message_idx) {
+            emb.clone()
+        } else {
+            let emb = self.embed_text(&message.content);
+            self.embeddings.insert(message_idx, emb.clone());
+            emb
+        };
+
+        Self::cosine_similarity(&query_embedding, &message_embedding)
+    }
+
+    /// Extract key entities from text (file paths, function names, etc.)
+    pub fn extract_key_entities(text: &str) -> Vec<String> {
+        let mut entities = Vec::new();
+        
+        // File paths (simple heuristic)
+        for part in text.split_whitespace() {
+            if part.contains('/') && (part.ends_with(".py") || part.ends_with(".rs") || 
+                part.ends_with(".js") || part.ends_with(".ts") || part.ends_with(".go") ||
+                part.ends_with(".cpp") || part.ends_with(".c") || part.ends_with(".h") ||
+                part.ends_with(".hpp") || part.ends_with(".json") || part.ends_with(".toml") ||
+                part.ends_with(".yaml") || part.ends_with(".yml")) {
+                entities.push(part.to_string());
+            }
+        }
+        
+        // Function/method calls (simple regex-like matching)
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with("fn ") || trimmed.starts_with("def ") || 
+               trimmed.starts_with("function ") || trimmed.starts_with("pub fn ") ||
+               trimmed.starts_with("async fn ") {
+                // Extract function name
+                let parts: Vec<&str> = trimmed.split_whitespace().collect();
+                if parts.len() > 1 {
+                    let name = parts[1].split('(').next().unwrap_or(parts[1]);
+                    entities.push(name.to_string());
+                }
+            }
+        }
+        
+        // Error messages
+        for line in text.lines() {
+            if line.contains("error") || line.contains("Error") || 
+               line.contains("panic") || line.contains("Exception") ||
+               line.contains("failed") || line.contains("Failed") {
+                entities.push(line.trim().to_string());
+            }
+        }
+        
+        entities
+    }
+}
+
+/// RAG-enhanced condense that uses semantic relevance
+pub fn condense_hybrid(
+    messages: &mut [Message],
+    max_chars: usize,
+    keep_recent: usize,
+    current_task: Option<&str>,
+) -> CondenseStats {
+    let mut rag = HybridRagBudget::new(256);
+    
+    // First, run the standard condense to get a baseline
+    let stats = condense(messages, max_chars, keep_recent);
+    
+    // If we have a current task, we can do relevance-based refinement
+    if let Some(task) = current_task {
+        // Extract key entities from the task
+        let task_entities = HybridRagBudget::extract_key_entities(task);
+        
+        // Score all messages for relevance
+        let mut scored_messages: Vec<(usize, f32)> = Vec::new();
+        for (idx, msg) in messages.iter().enumerate() {
+            // Skip system and first user message (always kept)
+            if idx == 0 || (idx == 1 && msg.role == "user") {
+                continue;
+            }
+            
+            // Score based on task entities
+            let mut relevance = 0.0f32;
+            for entity in &task_entities {
+                if msg.content.contains(entity) {
+                    relevance += 1.0;
+                }
+            }
+            
+            // Also use semantic similarity
+            let semantic_score = rag.score_relevance(idx, msg, task);
+            relevance += semantic_score;
+            
+            scored_messages.push((idx, relevance));
+        }
+        
+        // Sort by relevance (ascending - least relevant first)
+        scored_messages.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+        
+        // If we still need to reduce, we can consider removing low-relevance messages
+        // But we're conservative - only do this if we're still over budget after standard condense
+        let current_chars = total_chars(messages);
+        if current_chars > max_chars {
+            // Remove lowest relevance messages until we fit
+            for (idx, _) in scored_messages {
+                if total_chars(messages) <= max_chars {
+                    break;
+                }
+                // Don't remove if it's a tool result paired with a tool_call
+                if messages[idx].role == "tool" && messages[idx].tool_call_id.is_some() {
+                    continue;
+                }
+                // Replace with summary marker
+                messages[idx].content = format!("[Message removed for budget: low relevance to '{}']", task);
+            }
+        }
+    }
+    
+    stats
+}
+
+/// Condense with RAG that also preserves key technical content
+pub fn condense_rag_preserving(
+    messages: &mut [Message],
+    max_chars: usize,
+    keep_recent: usize,
+    current_task: Option<&str>,
+) -> CondenseStats {
+    // First run standard condense
+    let mut stats = condense(messages, max_chars, keep_recent);
+    
+    // If we have a task, enhance with RAG
+    if let Some(task) = current_task {
+        let task_entities = HybridRagBudget::extract_key_entities(task);
+        
+        // Find messages with high technical relevance (file paths, functions, errors)
+        let mut technical_messages: Vec<usize> = Vec::new();
+        for (idx, msg) in messages.iter().enumerate() {
+            let msg_entities = HybridRagBudget::extract_key_entities(&msg.content);
+            let overlap = task_entities.iter()
+                .filter(|e| msg_entities.iter().any(|me| me.contains(e.as_str()) || e.contains(me.as_str())))
+                .count();
+            if overlap > 0 {
+                technical_messages.push(idx);
+            }
+        }
+        
+        // These messages are more important - ensure they're not elided
+        // The standard condense already protects recent messages, but we can also
+        // mark these as important
+        for idx in technical_messages {
+            if idx >= messages.len().saturating_sub(keep_recent) {
+                continue; // Already protected by recency
+            }
+            // If this message was elided, restore a summary
+            if messages[idx].role == "tool" && messages[idx].content.contains("elidida") {
+                // Keep the elided version but note it's technically relevant
+                messages[idx].content.push_str(
+                    &format!("\n[Note: This output contains references to: {}]", 
+                        task_entities.join(", "))
+                );
+            }
+        }
+    }
+    
+    stats.chars_after = total_chars(messages);
+    stats
+}
 
 /// Estimación conservadora de tokens: ~3 caracteres por token en código.
 ///

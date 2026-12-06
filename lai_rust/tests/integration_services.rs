@@ -149,7 +149,10 @@ async fn test_llama_cpp_tool_calling() {
 
     // Check if tool_calls are present
     let has_tool_calls = message.get("tool_calls").is_some();
-    println!("✅ Tool calling response received, has_tool_calls: {}", has_tool_calls);
+    println!(
+        "✅ Tool calling response received, has_tool_calls: {}",
+        has_tool_calls
+    );
     println!("   Content: {:?}", message.get("content"));
     println!("   Tool calls: {:?}", message.get("tool_calls"));
 }
@@ -266,7 +269,10 @@ async fn test_gateway_tool_calling() {
     let message = &body["choices"][0]["message"];
 
     let has_tool_calls = message.get("tool_calls").is_some();
-    println!("✅ Gateway tool calling, has_tool_calls: {}", has_tool_calls);
+    println!(
+        "✅ Gateway tool calling, has_tool_calls: {}",
+        has_tool_calls
+    );
 }
 
 /// Test gateway models endpoint
@@ -358,9 +364,15 @@ async fn test_kv_cache_reuse() {
     let body2: serde_json::Value = response2.json().await.unwrap();
     let cache_read2 = body2["usage"]["cache_read_tokens"].as_u64().unwrap_or(0);
 
-    println!("✅ KV cache test: first request cache_read={}, second request cache_read={}", cache_read1, cache_read2);
+    println!(
+        "✅ KV cache test: first request cache_read={}, second request cache_read={}",
+        cache_read1, cache_read2
+    );
     // Second request should have cache hits for the system prompt
-    assert!(cache_read2 >= cache_read1, "Second request should reuse KV cache");
+    assert!(
+        cache_read2 >= cache_read1,
+        "Second request should reuse KV cache"
+    );
 }
 
 /// Test lai CLI with auto mode via gateway (end-to-end)
@@ -409,13 +421,18 @@ mod tests {
     // Run lai auto via gateway
     let output = std::process::Command::new("cargo")
         .args([
-            "run", "--",
-            "--base-url", GATEWAY_URL,
-            "--model", "qwen3-8b",
+            "run",
+            "--",
+            "--base-url",
+            GATEWAY_URL,
+            "--model",
+            "qwen3-8b",
             "auto",
             "Add a subtract function that takes two integers and returns the difference",
-            "--max-iterations", "3",
-            "--profile", "bash"
+            "--max-iterations",
+            "3",
+            "--profile",
+            "bash",
         ])
         .current_dir(&project_dir)
         .output()
@@ -448,12 +465,15 @@ async fn test_lai_code_generation() {
 
     let output = std::process::Command::new("cargo")
         .args([
-            "run", "--",
-            "--base-url", GATEWAY_URL,
-            "--model", "qwen3-8b",
+            "run",
+            "--",
+            "--base-url",
+            GATEWAY_URL,
+            "--model",
+            "qwen3-8b",
             "code",
             "Generate a Rust function that calculates fibonacci numbers iteratively",
-            output_file.to_str().unwrap()
+            output_file.to_str().unwrap(),
         ])
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output()

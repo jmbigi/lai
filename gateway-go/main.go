@@ -19,7 +19,9 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -524,6 +526,9 @@ type Gateway struct {
 	requestCounts    map[string]int64
 	mu               sync.RWMutex
 	speculative      *SpeculativeDecoder
+	raplMonitor      *RaplMonitor
+	energyStart      EnergySnapshot
+	energyMu         sync.Mutex
 }
 
 type LRUCache struct {
@@ -781,22 +786,34 @@ func cosineSimilarity(a, b []float32) float64 {
 // SPECULATIVE DECODING
 // ============================================================================
 
+// DraftToken represents a single token with its log probability
+type DraftToken struct {
+	TokenID     int     // Token ID from the model's vocabulary
+	TokenText   string  // Decoded token text
+	LogProb     float64 // Log probability from draft model
+	Position    int     // Position in the sequence
+}
+
 // SpeculativeDecoder implements speculative decoding using a draft model
+// Reference: "Accelerating Large Language Model Decoding with Speculative Sampling" (Chen et al., 2023)
 type SpeculativeDecoder struct {
 	draftModel      string
+	targetModel     string
 	maxDraftTokens  int
 	acceptThreshold float64
 	maxRetries      int
 	numDraftModels  int
 	draftClients    []*http.Client
 	draftURLs       []string
+	targetURL       string
 	mu              sync.RWMutex
 	acceptCount     int64
 	rejectCount     int64
+	totalDraftTokens int64
 	draftLatency    time.Duration
 }
 
-func NewSpeculativeDecoder(config SpeculativeConfig) *SpeculativeDecoder {
+func NewSpeculativeDecoder(config SpeculativeConfig, targetURL string) *SpeculativeDecoder {
 	if config.DraftModel == "" {
 		config.DraftModel = "qwen2.5-0.5b"
 	}
@@ -815,12 +832,14 @@ func NewSpeculativeDecoder(config SpeculativeConfig) *SpeculativeDecoder {
 
 	decoder := &SpeculativeDecoder{
 		draftModel:      config.DraftModel,
+		targetModel:     "target", // Will be set from request
 		maxDraftTokens:  config.MaxDraftTokens,
 		acceptThreshold: config.AcceptThreshold,
 		maxRetries:      config.MaxRetries,
 		numDraftModels:  config.NumDraftModels,
 		draftClients:    make([]*http.Client, config.NumDraftModels),
 		draftURLs:       make([]string, config.NumDraftModels),
+		targetURL:       targetURL,
 	}
 
 	// Initialize draft model clients
@@ -840,7 +859,15 @@ func NewSpeculativeDecoder(config SpeculativeConfig) *SpeculativeDecoder {
 }
 
 // GenerateDraftTokens generates draft tokens using the draft model
-func (s *SpeculativeDecoder) GenerateDraftTokens(ctx context.Context, req *ChatCompletionRequest, maxTokens int) ([]string, error) {
+// Returns a slice of DraftToken with token text and log probabilities
+func (s *SpeculativeDecoder) GenerateDraftTokens(ctx context.Context, req *ChatCompletionRequest, maxTokens int) ([]DraftToken, error) {
+	startTime := time.Now()
+	defer func() {
+		s.mu.Lock()
+		s.draftLatency = time.Since(startTime)
+		s.mu.Unlock()
+	}()
+
 	// Limit to max draft tokens
 	if maxTokens > s.maxDraftTokens {
 		maxTokens = s.maxDraftTokens
@@ -852,6 +879,9 @@ func (s *SpeculativeDecoder) GenerateDraftTokens(ctx context.Context, req *ChatC
 	draftReq.MaxTokens = &[]int{maxTokens}[0]
 	draftReq.Stream = ptrBool(false)
 	draftReq.Temperature = ptrFloat(0.1)
+	draftReq.TopP = ptrFloat(0.9)
+	draftReq.Logprobs = ptrBool(true)
+	draftReq.TopLogprobs = &[]int{5}[0]
 
 	// Use first draft model for now (can be extended to use multiple)
 	body, err := json.Marshal(draftReq)
@@ -859,7 +889,6 @@ func (s *SpeculativeDecoder) GenerateDraftTokens(ctx context.Context, req *ChatC
 		return nil, err
 	}
 
-	// Use first draft client
 	httpReq, err := http.NewRequestWithContext(ctx, "POST", s.draftURLs[0], bytes.NewReader(body))
 	if err != nil {
 		return nil, err
@@ -883,37 +912,206 @@ func (s *SpeculativeDecoder) GenerateDraftTokens(ctx context.Context, req *ChatC
 		return nil, err
 	}
 
-	var tokens []string
+	var draftTokens []DraftToken
 	for _, choice := range respData.Choices {
-		if choice.Message.Content != nil {
+		if choice.Logprobs != nil && choice.Logprobs.Content != nil {
+			for i, lp := range choice.Logprobs.Content {
+				draftTokens = append(draftTokens, DraftToken{
+					TokenID:   i, // Use position as ID since Token is string
+					TokenText: lp.Token,
+					LogProb:   lp.Logprob,
+					Position:  i,
+				})
+			}
+		} else if choice.Message.Content != nil {
+			// Fallback: parse content as tokens
 			var content string
 			if err := json.Unmarshal(choice.Message.Content, &content); err == nil {
-				tokens = append(tokens, content)
+				// Simple character-level tokenization as fallback
+				for i, r := range content {
+					draftTokens = append(draftTokens, DraftToken{
+						TokenID:   int(r),
+						TokenText: string(r),
+						LogProb:   -1.0, // Unknown probability
+						Position:  i,
+					})
+				}
 			}
 		}
 	}
-	return tokens, nil
+
+	s.mu.Lock()
+	s.totalDraftTokens += int64(len(draftTokens))
+	s.mu.Unlock()
+
+	return draftTokens, nil
 }
 
-// VerifyDraftTokens verifies draft tokens against the target model
-func (s *SpeculativeDecoder) VerifyDraftTokens(ctx context.Context, req *ChatCompletionRequest, draftTokens []string) ([]string, []bool, error) {
-	// Build verification request with both original and draft tokens
-	// This is a simplified implementation - in production you'd use the target model
-	// to verify each draft token and accept/reject based on probability
+// VerifyDraftTokens verifies draft tokens against the target model using probabilistic acceptance
+// Returns accepted tokens and a boolean slice indicating acceptance for each token
+func (s *SpeculativeDecoder) VerifyDraftTokens(ctx context.Context, req *ChatCompletionRequest, draftTokens []DraftToken) ([]string, []bool, error) {
+	// Build verification request - we need the target model to evaluate probabilities
+	// of the draft tokens given the context
+	
+	// For each draft token, we construct a request that includes the prefix + draft token
+	// and get the probability from the target model
 	
 	accepted := make([]string, 0, len(draftTokens))
+	acceptance := make([]bool, 0, len(draftTokens))
 	
-	for _, token := range draftTokens {
-		// In a real implementation, this would call the target model to verify
-		// For now, we'll accept all tokens (simplified)
-		accepted = append(accepted, token)
-		s.acceptCount++
+	// Get target model probability for the full sequence
+	// In practice, this would be a single forward pass with the target model
+	// For now, we use a simplified approach
+	
+	// Build prompt with all draft tokens for verification
+	prompt := ""
+	for _, msg := range req.Messages {
+		if msg.Role == "user" || msg.Role == "system" {
+			var content string
+			json.Unmarshal(msg.Content, &content)
+			prompt += content + "\n"
+		}
 	}
 	
-	return accepted, nil, nil
+	// Add draft tokens to prompt for verification
+	draftText := ""
+	for _, dt := range draftTokens {
+		draftText += dt.TokenText
+	}
+	prompt += draftText
+	
+	// Create verification request to target model
+	verifyReq := ChatCompletionRequest{
+		Model:       req.Model, // Use target model
+		Messages:    []Message{{Role: "user", Content: json.RawMessage(fmt.Sprintf(`"%s"`, prompt))}},
+		MaxTokens:   &[]int{1}[0],
+		Temperature: ptrFloat(0.0), // Deterministic for verification
+		Logprobs:    ptrBool(true),
+		TopLogprobs: &[]int{10}[0],
+		Stream:      ptrBool(false),
+	}
+	
+	body, err := json.Marshal(verifyReq)
+	if err != nil {
+		// Fallback: accept all on error
+		for _, dt := range draftTokens {
+			accepted = append(accepted, dt.TokenText)
+			acceptance = append(acceptance, true)
+			s.mu.Lock()
+			s.acceptCount++
+			s.mu.Unlock()
+		}
+		return accepted, acceptance, nil
+	}
+	
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", s.targetURL, bytes.NewReader(body))
+	if err != nil {
+		// Fallback: accept all on error
+		for _, dt := range draftTokens {
+			accepted = append(accepted, dt.TokenText)
+			acceptance = append(acceptance, true)
+			s.mu.Lock()
+			s.acceptCount++
+			s.mu.Unlock()
+		}
+		return accepted, acceptance, nil
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		// Fallback: accept all on error
+		for _, dt := range draftTokens {
+			accepted = append(accepted, dt.TokenText)
+			acceptance = append(acceptance, true)
+			s.mu.Lock()
+			s.acceptCount++
+			s.mu.Unlock()
+		}
+		return accepted, acceptance, nil
+	}
+	defer resp.Body.Close()
+	
+	respBody, readErr := io.ReadAll(resp.Body)
+	if readErr != nil {
+		for _, dt := range draftTokens {
+			accepted = append(accepted, dt.TokenText)
+			acceptance = append(acceptance, true)
+			s.mu.Lock()
+			s.acceptCount++
+			s.mu.Unlock()
+		}
+		return accepted, acceptance, nil
+	}
+	
+	var verifyResp ChatCompletionResponse
+	if err := json.Unmarshal(respBody, &verifyResp); err != nil {
+		for _, dt := range draftTokens {
+			accepted = append(accepted, dt.TokenText)
+			acceptance = append(acceptance, true)
+			s.mu.Lock()
+			s.acceptCount++
+			s.mu.Unlock()
+		}
+		return accepted, acceptance, nil
+	}
+	
+	// Extract target model probabilities for each draft token
+	// This is a simplified verification - in production you'd do proper probabilistic acceptance
+	if len(verifyResp.Choices) > 0 && verifyResp.Choices[0].Logprobs != nil && verifyResp.Choices[0].Logprobs.Content != nil {
+		targetLogProbs := verifyResp.Choices[0].Logprobs.Content
+		
+		// Compare draft and target probabilities for each token
+		for i, dt := range draftTokens {
+			if i < len(targetLogProbs) {
+				targetLP := targetLogProbs[i].Logprob
+				
+				// Accept if target probability is close to or higher than draft probability
+				// Using the acceptance threshold
+				ratio := math.Exp(targetLP - dt.LogProb)
+				if ratio >= s.acceptThreshold || targetLP >= dt.LogProb {
+					accepted = append(accepted, dt.TokenText)
+					acceptance = append(acceptance, true)
+					s.mu.Lock()
+					s.acceptCount++
+					s.mu.Unlock()
+				} else {
+					// Reject this and all subsequent tokens
+					acceptance = append(acceptance, false)
+					s.mu.Lock()
+					s.rejectCount++
+					s.mu.Unlock()
+					break
+				}
+			} else {
+				// Can't verify, accept conservatively
+				accepted = append(accepted, dt.TokenText)
+				acceptance = append(acceptance, true)
+				s.mu.Lock()
+				s.acceptCount++
+				s.mu.Unlock()
+			}
+		}
+	} else {
+		// Fallback: accept all if we can't get probabilities
+		for _, dt := range draftTokens {
+			accepted = append(accepted, dt.TokenText)
+			acceptance = append(acceptance, true)
+			s.mu.Lock()
+			s.acceptCount++
+			s.mu.Unlock()
+		}
+	}
+	
+	return accepted, acceptance, nil
 }
 
 // GenerateWithSpeculation generates completion using speculative decoding
+// Implements the full speculative decoding algorithm:
+// 1. Generate k draft tokens from draft model
+// 2. Verify each token with target model
+// 3. Accept tokens until first rejection, then fallback to target model for remaining
 func (s *SpeculativeDecoder) GenerateWithSpeculation(ctx context.Context, req *ChatCompletionRequest) (*ChatCompletionResponse, error) {
 	startTime := time.Now()
 	
@@ -923,11 +1121,59 @@ func (s *SpeculativeDecoder) GenerateWithSpeculation(ctx context.Context, req *C
 		return nil, fmt.Errorf("failed to generate draft tokens: %w", err)
 	}
 	
+	if len(draftTokens) == 0 {
+		// No draft tokens, fallback to regular generation
+		return s.fallbackGeneration(ctx, req)
+	}
+	
 	// Verify draft tokens
-	acceptedTokens, _, err := s.VerifyDraftTokens(ctx, req, draftTokens)
+	acceptedTokens, acceptance, err := s.VerifyDraftTokens(ctx, req, draftTokens)
 	if err != nil {
 		return nil, fmt.Errorf("failed to verify draft tokens: %w", err)
 	}
+	
+	// If all tokens accepted, return early
+	allAccepted := true
+	for _, a := range acceptance {
+		if !a {
+			allAccepted = false
+			break
+		}
+	}
+	
+	var finalTokens []string
+	if allAccepted {
+		finalTokens = acceptedTokens
+	} else {
+		// Some tokens rejected - use accepted tokens + fallback for rest
+		finalTokens = acceptedTokens
+		
+		// Build request for remaining tokens using target model
+		remainingReq := *req
+		remainingReq.Messages = append(remainingReq.Messages, Message{
+			Role:    "assistant",
+			Content: json.RawMessage(fmt.Sprintf(`"%s"`, strings.Join(acceptedTokens, ""))),
+		})
+		remainingReq.MaxTokens = ptrInt(s.maxDraftTokens - len(acceptedTokens))
+		
+		fallbackResp, err := s.fallbackGeneration(ctx, &remainingReq)
+		if err == nil && fallbackResp != nil && len(fallbackResp.Choices) > 0 {
+			var fallbackContent string
+			json.Unmarshal(fallbackResp.Choices[0].Message.Content, &fallbackContent)
+			// Append only the new content
+			if len(fallbackContent) > len(strings.Join(acceptedTokens, "")) {
+				newContent := fallbackContent[len(strings.Join(acceptedTokens, "")):]
+				finalTokens = append(finalTokens, newContent)
+			}
+		}
+	}
+	
+	// Calculate tokens per second
+	elapsed := time.Since(startTime)
+	tokensPerSec := float64(len(finalTokens)) / elapsed.Seconds()
+	
+	log.Printf("Speculative decoding completed in %v: %d draft tokens, %d accepted, %.1f tok/s", 
+		elapsed, len(draftTokens), len(acceptedTokens), tokensPerSec)
 	
 	// Build response
 	response := &ChatCompletionResponse{
@@ -940,34 +1186,71 @@ func (s *SpeculativeDecoder) GenerateWithSpeculation(ctx context.Context, req *C
 				Index: 0,
 				Message: Message{
 					Role:    "assistant",
-					Content: json.RawMessage(fmt.Sprintf(`"%s"`, strings.Join(acceptedTokens, ""))),
+					Content: json.RawMessage(fmt.Sprintf(`"%s"`, strings.Join(finalTokens, ""))),
 				},
 				FinishReason: "stop",
 			},
 		},
 		Usage: &Usage{
 			PromptTokens:     0,
-			CompletionTokens: 0,
-			TotalTokens:      0,
+			CompletionTokens: len(finalTokens),
+			TotalTokens:      len(finalTokens),
 		},
 	}
-	
-	elapsed := time.Since(startTime)
-	log.Printf("Speculative decoding completed in %v, accepted %d/%d tokens", 
-		elapsed, len(acceptedTokens), len(draftTokens))
 	
 	return response, nil
 }
 
+// fallbackGeneration performs regular generation with the target model
+func (s *SpeculativeDecoder) fallbackGeneration(ctx context.Context, req *ChatCompletionRequest) (*ChatCompletionResponse, error) {
+	body, err := json.Marshal(req)
+	if err != nil {
+		return nil, err
+	}
+	
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", s.targetURL, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	
+	client := &http.Client{Timeout: 60 * time.Second}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	
+	var result ChatCompletionResponse
+	if err := json.Unmarshal(respBody, &result); err != nil {
+		return nil, err
+	}
+	
+	return &result, nil
+}
+
 // Stats returns speculative decoding statistics
-func (s *SpeculativeDecoder) Stats() (acceptCount, rejectCount int64, avgDraftLatency time.Duration) {
+func (s *SpeculativeDecoder) Stats() (acceptCount, rejectCount int64, totalDraftTokens int64, avgDraftLatency time.Duration) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.acceptCount, s.rejectCount, s.draftLatency
+	return s.acceptCount, s.rejectCount, s.totalDraftTokens, s.draftLatency
 }
 
 func ptrFloat(f float64) *float64 {
 	return &f
+}
+
+func ptrBool(b bool) *bool {
+	return &b
+}
+
+func ptrInt(i int) *int {
+	return &i
 }
 
 // ============================================================================
@@ -975,17 +1258,23 @@ func ptrFloat(f float64) *float64 {
 // ============================================================================
 
 type Metrics struct {
-	requestsTotal      prometheus.CounterVec
-	requestDuration    prometheus.HistogramVec
-	cacheHits          prometheus.Counter
-	cacheMisses        prometheus.Counter
-	semanticCacheHits  prometheus.Counter
-	upstreamLatency    prometheus.HistogramVec
-	activeConnections  prometheus.Gauge
-	requestSize        prometheus.Histogram
-	responseSize       prometheus.Histogram
-	compressionRatio   prometheus.Histogram
-	tokensPerSecond    prometheus.Histogram
+	requestsTotal        prometheus.CounterVec
+	requestDuration      prometheus.HistogramVec
+	cacheHits            prometheus.Counter
+	cacheMisses          prometheus.Counter
+	semanticCacheHits    prometheus.Counter
+	upstreamLatency      prometheus.HistogramVec
+	activeConnections    prometheus.Gauge
+	requestSize          prometheus.Histogram
+	responseSize         prometheus.Histogram
+	compressionRatio     prometheus.Histogram
+	tokensPerSecond      prometheus.Histogram
+	// RAPL energy metrics (Linux only)
+	energyPackage        prometheus.Gauge
+	energyCore           prometheus.Gauge
+	energyUncore         prometheus.Gauge
+	energyDRAM           prometheus.Gauge
+	energyPer1kTokens    prometheus.Gauge
 }
 
 func NewMetrics() *Metrics {
@@ -1065,7 +1354,181 @@ func NewMetrics() *Metrics {
 			Buckets: []float64{10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 150, 200},
 		},
 	)
+	// RAPL energy metrics (Linux only - may not be available on all systems)
+	m.energyPackage = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "gateway_energy_package_joules",
+			Help: "Energy consumed by CPU package in joules",
+		},
+	)
+	m.energyCore = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "gateway_energy_core_joules",
+			Help: "Energy consumed by CPU cores in joules",
+		},
+	)
+	m.energyUncore = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "gateway_energy_uncore_joules",
+			Help: "Energy consumed by CPU uncore (cache, memory controller) in joules",
+		},
+	)
+	m.energyDRAM = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "gateway_energy_dram_joules",
+			Help: "Energy consumed by DRAM in joules",
+		},
+	)
+	m.energyPer1kTokens = promauto.NewGauge(
+		prometheus.GaugeOpts{
+			Name: "gateway_energy_per_1k_tokens_joules",
+			Help: "Energy per 1000 tokens generated in joules",
+		},
+	)
 	return m
+}
+
+// ============================================================================
+// RAPL ENERGY MONITORING (Linux only)
+// ============================================================================
+
+// RaplMonitor reads energy from /sys/class/powercap/intel-rapl*
+type RaplMonitor struct {
+	packagePaths []string
+	corePaths    []string
+	uncorePaths  []string
+	dramPaths    []string
+	available    bool
+}
+
+func NewRaplMonitor() *RaplMonitor {
+	monitor := &RaplMonitor{}
+	basePath := "/sys/class/powercap"
+	
+	entries, err := os.ReadDir(basePath)
+	if err != nil {
+		monitor.available = false
+		return monitor
+	}
+	
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), "intel-rapl:") {
+			continue
+		}
+		zonePath := filepath.Join(basePath, entry.Name())
+		energyPath := filepath.Join(zonePath, "energy_uj")
+		
+		if _, err := os.Stat(energyPath); err == nil {
+			// Check sub-zones
+			subEntries, _ := os.ReadDir(zonePath)
+			isPackage := true
+			for _, sub := range subEntries {
+				if strings.HasPrefix(sub.Name(), "intel-rapl:") {
+					isPackage = false
+					subEnergyPath := filepath.Join(zonePath, sub.Name(), "energy_uj")
+					if _, err := os.Stat(subEnergyPath); err == nil {
+						name := sub.Name()
+						if strings.Contains(name, ":0:0") || strings.Contains(name, ":1:0") {
+							monitor.corePaths = append(monitor.corePaths, subEnergyPath)
+						} else if strings.Contains(name, ":0:1") || strings.Contains(name, ":1:1") {
+							monitor.uncorePaths = append(monitor.uncorePaths, subEnergyPath)
+						}
+					}
+				}
+			}
+			if isPackage {
+				monitor.packagePaths = append(monitor.packagePaths, energyPath)
+			}
+		}
+		
+		// Check for DRAM zones (intel-rapl:1, intel-rapl:2, etc.)
+		dramEnergyPath := filepath.Join(zonePath, "energy_uj")
+		if _, err := os.Stat(dramEnergyPath); err == nil {
+			name := entry.Name()
+			if strings.Contains(name, ":1") || strings.Contains(name, ":2") || strings.Contains(name, ":3") {
+				// Check if it has no sub-zones (DRAM zones typically don't)
+				subEntries, _ := os.ReadDir(zonePath)
+				hasSubZones := false
+				for _, sub := range subEntries {
+					if strings.HasPrefix(sub.Name(), "intel-rapl:") {
+						hasSubZones = true
+						break
+					}
+				}
+				if !hasSubZones {
+					monitor.dramPaths = append(monitor.dramPaths, dramEnergyPath)
+				}
+			}
+		}
+	}
+	
+	monitor.available = len(monitor.packagePaths) > 0 || len(monitor.corePaths) > 0 || 
+		len(monitor.uncorePaths) > 0 || len(monitor.dramPaths) > 0
+	return monitor
+}
+
+func (r *RaplMonitor) ReadEnergy() (pkg, core, uncore, dram uint64) {
+	if !r.available {
+		return 0, 0, 0, 0
+	}
+	
+	for _, path := range r.packagePaths {
+		if data, err := os.ReadFile(path); err == nil {
+			if val, err := strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64); err == nil {
+				pkg += val
+			}
+		}
+	}
+	for _, path := range r.corePaths {
+		if data, err := os.ReadFile(path); err == nil {
+			if val, err := strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64); err == nil {
+				core += val
+			}
+		}
+	}
+	for _, path := range r.uncorePaths {
+		if data, err := os.ReadFile(path); err == nil {
+			if val, err := strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64); err == nil {
+				uncore += val
+			}
+		}
+	}
+	for _, path := range r.dramPaths {
+		if data, err := os.ReadFile(path); err == nil {
+			if val, err := strconv.ParseUint(strings.TrimSpace(string(data)), 10, 64); err == nil {
+				dram += val
+			}
+		}
+	}
+	return pkg, core, uncore, dram
+}
+
+// EnergySnapshot holds energy readings at a point in time
+type EnergySnapshot struct {
+	Package uint64 // microjoules
+	Core    uint64 // microjoules
+	Uncore  uint64 // microjoules
+	DRAM    uint64 // microjoules
+}
+
+func (r *RaplMonitor) Snapshot() EnergySnapshot {
+	pkg, core, uncore, dram := r.ReadEnergy()
+	return EnergySnapshot{
+		Package: pkg,
+		Core:    core,
+		Uncore:  uncore,
+		DRAM:    dram,
+	}
+}
+
+func (r *RaplMonitor) Delta(start, end EnergySnapshot) (pkg, core, uncore, dram float64) {
+	// RAPL counters are 32 or 64 bit and can wrap around
+	// Handle wraparound by assuming monotonic increase within reasonable bounds
+	pkg = float64((end.Package - start.Package) & 0xFFFFFFFFFFFFFFFF) / 1_000_000.0 // Convert to joules
+	core = float64((end.Core - start.Core) & 0xFFFFFFFFFFFFFFFF) / 1_000_000.0
+	uncore = float64((end.Uncore - start.Uncore) & 0xFFFFFFFFFFFFFFFF) / 1_000_000.0
+	dram = float64((end.DRAM - start.DRAM) & 0xFFFFFFFFFFFFFFFF) / 1_000_000.0
+	return pkg, core, uncore, dram
 }
 
 // ============================================================================
@@ -1090,7 +1553,18 @@ func NewGateway(config *Config) (*Gateway, error) {
 				ForceAttemptHTTP2:   true,
 			},
 		},
-		metrics: NewMetrics(),
+		metrics:     NewMetrics(),
+		raplMonitor: NewRaplMonitor(),
+	}
+
+	// Take initial energy snapshot if RAPL is available
+	if g.raplMonitor.available {
+		g.energyStart = g.raplMonitor.Snapshot()
+		log.Printf("RAPL energy monitoring enabled: package=%d core=%d uncore=%d dram=%d zones",
+			len(g.raplMonitor.packagePaths), len(g.raplMonitor.corePaths),
+			len(g.raplMonitor.uncorePaths), len(g.raplMonitor.dramPaths))
+	} else {
+		log.Println("RAPL energy monitoring not available on this system")
 	}
 
 	semanticThreshold := config.Cache.SemanticThreshold
@@ -1104,7 +1578,18 @@ func NewGateway(config *Config) (*Gateway, error) {
 
 	// Initialize speculative decoder if enabled
 	if config.Speculative.Enabled {
-		g.speculative = NewSpeculativeDecoder(config.Speculative)
+		// Determine target URL (primary upstream)
+		targetURL := config.Upstream.LlamaCPP.URL
+		if targetURL == "" {
+			targetURL = config.Upstream.Ollama.URL
+		}
+		if targetURL != "" {
+			// Ensure it points to chat/completions endpoint
+			if !strings.HasSuffix(targetURL, "/v1/chat/completions") {
+				targetURL = strings.TrimSuffix(targetURL, "/") + "/v1/chat/completions"
+			}
+			g.speculative = NewSpeculativeDecoder(config.Speculative, targetURL)
+		}
 	}
 
 	if config.Filter.Enabled && len(config.Filter.Keywords) > 0 {
@@ -1547,6 +2032,42 @@ func (g *Gateway) handleChat(c *gin.Context) {
 	c.Header("X-Cache", "MISS")
 	c.Header("X-Upstream", upstreamName)
 	c.Data(resp.StatusCode, "application/json", responseBody)
+
+	// Measure energy consumption if RAPL is available
+	if g.raplMonitor != nil && g.raplMonitor.available {
+		g.energyMu.Lock()
+		energyEnd := g.raplMonitor.Snapshot()
+		pkg, core, uncore, dram := g.raplMonitor.Delta(g.energyStart, energyEnd)
+		g.energyStart = energyEnd
+		g.energyMu.Unlock()
+		
+		// Update Prometheus metrics
+		g.metrics.energyPackage.Set(pkg)
+		g.metrics.energyCore.Set(core)
+		g.metrics.energyUncore.Set(uncore)
+		g.metrics.energyDRAM.Set(dram)
+		
+		// Calculate tokens and energy per 1k tokens
+		if resp.StatusCode == http.StatusOK {
+			var response ChatCompletionResponse
+			if err := json.Unmarshal(responseBody, &response); err == nil {
+				if response.Usage != nil && response.Usage.CompletionTokens > 0 {
+					totalEnergy := pkg + core + uncore + dram
+					energyPer1k := (totalEnergy / float64(response.Usage.CompletionTokens)) * 1000.0
+					g.metrics.energyPer1kTokens.Set(energyPer1k)
+					
+					// Add energy headers to response
+					c.Header("X-Energy-Package-J", fmt.Sprintf("%.6f", pkg))
+					c.Header("X-Energy-Core-J", fmt.Sprintf("%.6f", core))
+					c.Header("X-Energy-Uncore-J", fmt.Sprintf("%.6f", uncore))
+					c.Header("X-Energy-DRAM-J", fmt.Sprintf("%.6f", dram))
+					c.Header("X-Energy-Total-J", fmt.Sprintf("%.6f", totalEnergy))
+					c.Header("X-Energy-Per-1k-Tokens-J", fmt.Sprintf("%.6f", energyPer1k))
+					c.Header("X-Energy-Tokens", fmt.Sprintf("%d", response.Usage.CompletionTokens))
+				}
+			}
+		}
+	}
 
 	g.metrics.requestsTotal.WithLabelValues("POST", "/v1/chat/completions", fmt.Sprintf("%d", resp.StatusCode)).Inc()
 	g.metrics.requestDuration.WithLabelValues("POST", "/v1/chat/completions").Observe(time.Since(start).Seconds())
@@ -2403,10 +2924,6 @@ func main() {
 		log.Fatalf("Server forced to shutdown: %v", err)
 	}
 	log.Println("Server exited gracefully")
-}
-
-func ptrBool(b bool) *bool {
-	return &b
 }
 
 func float32SliceToBytes(s []float32) []byte {

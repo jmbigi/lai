@@ -1703,7 +1703,10 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
 
         // Multi-step bug spec refinement: Iteration 1 = Planning phase
         // If this is a bug task and we're at iteration 1, add planning directive
-        if iteration == 1 && task.to_lowercase().contains("bug") || task.to_lowercase().contains("fix") || task.to_lowercase().contains("error") {
+        if iteration == 1 && task.to_lowercase().contains("bug")
+            || task.to_lowercase().contains("fix")
+            || task.to_lowercase().contains("error")
+        {
             println!("📝 Bug Spec Refinement: Planning phase (iteration 1)");
             messages.push(crate::llm::Message {
                 role: "user".into(),
@@ -1730,7 +1733,10 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         }
 
         // Multi-step bug spec refinement: Iteration 2 = Execution phase
-        if iteration == 2 && task.to_lowercase().contains("bug") || task.to_lowercase().contains("fix") || task.to_lowercase().contains("error") {
+        if iteration == 2 && task.to_lowercase().contains("bug")
+            || task.to_lowercase().contains("fix")
+            || task.to_lowercase().contains("error")
+        {
             println!("🔧 Bug Spec Refinement: Execution phase (iteration 2)");
             messages.push(crate::llm::Message {
                 role: "user".into(),
