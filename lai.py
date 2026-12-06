@@ -1,43 +1,123 @@
-from fibonacci import fibonacci, fibonacci_sequence, fibonacci_iterative
+#!/usr/bin/env python3
+"""
+lai - Local AI Code Assistant
+A comprehensive CLI tool for reviewing, repairing, and improving any code project
+using local LLMs (Qwen3-8B via llama.cpp)
+"""
+
+import argparse
+import fnmatch
+import glob
+import http.server
+import ipaddress
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, Generator, List, Optional
+from urllib.parse import urlparse
+
+import httpx
+
+# Make sibling modules importable no matter where the CLI is launched from.
+# Console-script installs run with sys.path[0] set to the bin directory, so
+# `lai` used to fail with ModuleNotFoundError outside the repo checkout.
+_THIS_DIR = Path(__file__).resolve().parent
+for _path in (_THIS_DIR, _THIS_DIR / "scripts"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
+
+from code_completion import get_completer  # noqa: E402, I001
+from lai_agents import get_orchestrator  # noqa: E402
+from lai_automode import AutoMode  # noqa: E402
+from lai_tools import ToolRegistry  # noqa: E402
+from rag_local import get_rag  # noqa: E402
+from deguro import DiscoveredModel  # noqa: E402
 
 
-def fibonacci(n):
-    """Return the nth Fibonacci number using memoization."""
-    if n < 0:
-        raise ValueError("n must be a non-negative integer")
-    if n == 0:
-        return 0
-    if n == 1:
-        return 1
-    return fibonacci(n - 1) + fibonacci(n - 2)
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
 
 
-def fibonacci_sequence(n):
-    """Return the first n Fibonacci numbers as a list."""
-    if n < 0:
-        raise ValueError("n must be a non-negative integer")
-    if n == 0:
-        return []
-    if n == 1:
-        return [0]
-    sequence = [0, 1]
-    while len(sequence) < n:
-        sequence.append(sequence[-1] + sequence[-2])
-    return sequence
-
-
-def fibonacci_iterative(n):
-    """Return the nth Fibonacci number using an iterative approach."""
-    if n < 0:
-        raise ValueError("n must be a non-negative integer")
-    if n == 0:
-        return 0
-    if n == 1:
-        return 1
-    a, b = 0, 1
-    for _ in range(2, n + 1):
-        a, b = b, a + b
-    return b
+def analyze_project_context(project_path: str = None) -> str:
+    """Analyze the project and return context including README, AGENTS.md, structure, etc."""
+    if project_path is None:
+        project_path = os.getcwd()
+    
+    project_path = os.path.abspath(project_path)
+    context_parts = []
+    
+    context_parts.append(f"=== PROJECT CONTEXT: {os.path.basename(project_path)} ===")
+    context_parts.append(f"Path: {project_path}")
+    context_parts.append("")
+    
+    # Read README files
+    readme_files = ["README.md", "README.txt", "README.rst", "readme.md", "readme.txt"]
+    for readme in readme_files:
+        readme_path = os.path.join(project_path, readme)
+        if os.path.exists(readme_path):
+            try:
+                with open(readme_path, "r", encoding="utf-8", errors="ignore") as f:
+                    content = f.read()[:5000]  # Limit to 5000 chars
+                context_parts.append(f"=== {readme} ===")
+                context_parts.append(content)
+                context_parts.append("")
+                break  # Only read the first README found
+            except Exception:
+                pass
+    
+    # Read AGENTS.md if exists
+    agents_path = os.path.join(project_path, "AGENTS.md")
+    if os.path.exists(agents_path):
+        try:
+            with open(agents_path, "r", encoding="utf-8", errors="ignore") as f:
+                content = f.read()[:5000]
+            context_parts.append("=== AGENTS.md ===")
+            context_parts.append(content)
+            context_parts.append("")
+        except Exception:
+            pass
+    
+    # Read CLAUDE.md if exists (for Claude Code compatibility)
+    claude_path = os.path.join(project_path, "CLAUDE.md")
+    if os.path.exists(claude_path):
+        try:
+            with open(claude_path, "r", encoding="utf-8", errors="ignore") as f:
+                content = f.read()[:5000]
+            context_parts.append("=== CLAUDE.md ===")
+            context_parts.append(content)
+            context_parts.append("")
+        except Exception:
+            pass
+    
+    # Get project structure (key files)
+    key_files = [
+        "pyproject.toml", "setup.py", "setup.cfg", "requirements.txt",
+        "Cargo.toml", "go.mod", "package.json", "pom.xml",
+        "Dockerfile", "docker-compose.yml", "docker-compose.yaml",
+        "Makefile", "makefile",
+        ".gitignore", ".env.example",
+    ]
+    
+    context_parts.append("=== KEY PROJECT FILES ===")
+    for kf in key_files:
+        kf_path = os.path.join(project_path, kf)
+        if os.path.exists(kf_path):
+            try:
+                with open(kf_path, "r", encoding="utf-8", errors="ignore") as f:
+                    content = f.read()[:2000]
+                context_parts.append(f"--- {kf} ---")
+                context_parts.append(content)
+                context_parts.append("")
+            except Exception:
+                pass
+    
+    # Get directory structure (top level)
     context_parts.append("=== PROJECT STRUCTURE (top level) ===")
     try:
         entries = sorted(os.listdir(project_path))
