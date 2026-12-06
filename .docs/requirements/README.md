@@ -19,9 +19,9 @@
 | REQ-015 | Entrenamiento LoRA/QLoRA en CPU con candle-rs | Aprobado | P1 |
 | REQ-016 | Cuantización AWQ/GPTQ post-entrenamiento | Aprobado | P1 |
 | REQ-017 | Pipeline CLI completo specialist train/quantize/validate en CPU | Aprobado | P1 |
-| REQ-033 | Verificación de estado de servicios locales | Aprobado | P1 |
-| REQ-034 | Índice de símbolos del repositorio (RepoMap) | Aprobado | P1 |
-| REQ-035 | Medición de línea base y detección de regresiones | Aprobado | P1 |
+| REQ-033 | Verificación de estado de servicios locales | Deprecado | P1 |
+| REQ-034 | Índice de símbolos del repositorio (RepoMap) | Deprecado | P1 |
+| REQ-035 | Medición de línea base y detección de regresiones | Deprecado | P1 |
 | REQ-036 | Verificación multi-nivel de código | Aprobado | P0 |
 | REQ-037 | Diagnóstico automático de errores | Aprobado | P1 |
 | REQ-038 | Reparación automática multi-estrategia | Aprobado | P0 |
