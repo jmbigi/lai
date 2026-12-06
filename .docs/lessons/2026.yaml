@@ -310,3 +310,22 @@
     de búsqueda, cablear entrada de texto y matcher en el mismo cambio.
   estado: implementada
   fecha: 2026-12-06
+
+- id: L-2026-018
+  proyecto: lai
+  fase: fase2-verificador-presupuesto
+  categoria: seguridad
+  problema: >-
+    `SessionBudget::check_call` proyectaba el peor caso pero no acumulaba la
+    reserva, así que dos llamadas consecutivas podían superar el límite por
+    separado (el test `warns_at_eighty_percent…` lo demostró). Además, el árbol
+    de trabajo se editaba en paralelo durante la auditoría y pasó por tres
+    estados rotos distintos, lo que invalidaba cualquier medición tomada en él.
+  recomendacion: >-
+    Tratar toda reserva como estado: sumarla al proyectar, reconciliarla con
+    `settle` en éxito y liberarla con `release` en error, y probar dos reservas
+    consecutivas. Medir siempre sobre una copia limpia (`git archive` a un
+    directorio temporal) cuando el árbol pueda estar en edición; declarar el
+    estado real en vez de mezclar mediciones de momentos distintos.
+  estado: implementada
+  fecha: 2026-12-06
