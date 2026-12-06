@@ -5,6 +5,21 @@
 - **Fecha:** 2026-12-06
 - **Verificación:** el `verify.sh` de cada tarea (puede fallar de verdad, Regla 15)
 
+## Advertencia: qué mide esta corrida (y qué no)
+
+Este modelo **no emite `tool_calls` nativos**: devuelve el JSON como texto
+(verificado con `curl`, ver `DOCS/MODELOS_LOCALES.md`). Consecuencia medida:
+
+| Agente | Archivos creados (5 tareas) |
+|---|---|
+| lai | 1–2 por tarea (ejecuta las llamadas vía su fallback JSON) |
+| opencode | **0** en las 5 tareas (no las ejecuta) |
+
+Por tanto esta tabla **no mide qué agente es mejor**: mide qué agente sobrevive
+a un modelo sin tool calling. `qwen3:1.7b` y `qwen3:8b` sí lo soportan; la
+comparación con ellos requiere horas de CPU (en este equipo, ~10–15 min por
+tarea) y queda pendiente.
+
 ## Resultado por tarea
 
 | Tarea | lai | opencode |

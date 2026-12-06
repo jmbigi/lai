@@ -34,7 +34,8 @@ conversar, y **no** se puede suponer.
 
 | Modelo | `tool_calls` en `/v1/chat/completions` | Qué devuelve en su lugar |
 |---|---|---|
-| `qwen3:8b` | ✅ **sí** | — |
+| `qwen3:8b` | ✅ **sí** | — (lento en CPU: ~15 min por tarea) |
+| `qwen3:1.7b` | ✅ **sí** | — (rápido en CPU: el elegido para medir agentes) |
 | `qwen2.5-coder:7b` | ❌ no | JSON en el texto: `{"name": ..., "arguments": {...}}` |
 | `qwen3-coder:latest` | ❌ no | XML en el texto: `<function=write_file><parameter=path>...` |
 
