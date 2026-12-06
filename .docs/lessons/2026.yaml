@@ -433,3 +433,24 @@
     modelo apenas acierta en tareas con validación.
   estado: implementada
   fecha: 2026-12-06
+
+- id: L-2026-024
+  proyecto: lai
+  fase: regla-14-tokens
+  categoria: eficiencia
+  problema: >-
+    El perfil `full` enviaba 27 esquemas de herramientas en cada turno:
+    12 584 caracteres ≈ 4 195 tokens, más que una ventana de 4096 (102 %). El
+    modelo no tenía espacio para razonar ni para el historial, y el rendimiento
+    en modelos pequeños se atribuía al modelo cuando parte del problema era el
+    prompt. Además `auto` usaba `full` por defecto independientemente de la
+    ventana.
+  recomendacion: >-
+    Medir el coste fijo antes de optimizar (`lai tokens`), elegir el perfil más
+    capaz que quepa (full 4 195 / lazy 2 226 / bash 258 tokens) y hacer que
+    `auto` derive el perfil de la ventana real. Publicar la estimación como
+    estimación (≈3 caracteres/token), no como medición exacta. Verificado:
+    con ventana 4096 el perfil pasa a `lazy` y qwen3:1.7b genera rle_encode
+    correcto (4/4 casos).
+  estado: implementada
+  fecha: 2026-12-06

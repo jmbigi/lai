@@ -77,6 +77,7 @@ pub mod subagent_executor;
 pub mod swebench_cli;
 pub mod telemetry;
 pub mod test_manifest;
+pub mod token_audit;
 pub mod token_budget;
 pub mod tools;
 pub mod training;

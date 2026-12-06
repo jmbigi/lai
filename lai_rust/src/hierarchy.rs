@@ -898,6 +898,7 @@ mod tests {
             verification_scope: scope(),
             estimated_tokens: tokens,
             risk_level: "medium".to_string(),
+            contract: Vec::new(),
         }
     }
 

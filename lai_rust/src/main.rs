@@ -69,8 +69,8 @@ enum Commands {
         output: Option<String>,
         #[arg(
             long,
-            default_value = "full",
-            help = "Tool profile: full (16 tools) or bash (one shell tool, better for small models)"
+            default_value = "auto",
+            help = "Tool profile: auto (chosen from the context window, Regla 14), full, lazy or bash (one shell tool)"
         )]
         profile: String,
         #[arg(
@@ -112,6 +112,25 @@ enum Commands {
             help = "Treat the external result as required (fail-closed on unsafe/timeout/unknown)"
         )]
         required: bool,
+    },
+    /// Audit token usage per tool profile and suggest the one that fits (Regla 14)
+    Tokens {
+        #[arg(
+            long,
+            help = "Context window in tokens (default: LAI_CONTEXT_WINDOW or 32768)"
+        )]
+        window: Option<usize>,
+        #[arg(long, help = "Response reserve in tokens (default: window/4)")]
+        response: Option<usize>,
+        #[arg(long, help = "Print JSON instead of text")]
+        json: bool,
+    },
+    /// Inspect an executable contract and split it into verifiable sub-goals
+    Contract {
+        #[arg(help = "File with the spec text containing a CONTRACT: block")]
+        spec: String,
+        #[arg(long, help = "Print JSON instead of text")]
+        json: bool,
     },
     /// Verify a patch in a clean worktree (independent verifier, Fase 3)
     VerifyClean {
@@ -596,6 +615,16 @@ async fn main() -> anyhow::Result<()> {
             required,
         }) => {
             commands::cmd_verify(&path, level, external.as_deref(), required).await;
+        }
+        Some(Commands::Tokens {
+            window,
+            response,
+            json,
+        }) => {
+            commands::cmd_tokens(window, response, json).await;
+        }
+        Some(Commands::Contract { spec, json }) => {
+            commands::cmd_contract(&spec, json).await;
         }
         Some(Commands::VerifyClean {
             repo,

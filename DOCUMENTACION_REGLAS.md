@@ -159,6 +159,30 @@ Todo decisión técnica, de arquitectura o de producto debe evaluarse bajo este 
     - **Prohibido:** publicar una tasa SWE que no esté en el registro, o
       presentar como «progreso» una diferencia entre corridas no comparables.
 
+### Regla 14: Optimizar el número de tokens
+
+Toda IA y todo modelo del proyecto deben **minimizar los tokens necesarios**
+para una tarea, sin degradar la corrección. El token es el recurso escaso: en un
+modelo local de 8B o menos, cada token de prompt desplaza un token de contexto
+útil.
+
+- **Medir antes de optimizar.** Ninguna afirmación de ahorro se publica sin
+  medición (`lai tokens`); una estimación por caracteres se marca como tal.
+- **El coste fijo se audita.** Esquemas de herramientas, prompt de sistema e
+  instrucciones se cuentan en cada perfil. `lai tokens` falla si el coste fijo
+  supera la ventana disponible.
+- **Perfil de herramientas proporcional a la ventana.** No se envían 27
+  esquemas a un modelo con 4 096 tokens de contexto: se elige el perfil mínimo
+  que cubra la tarea (`bash` < `lazy` < `full`).
+- **No se repite lo que ya está en el contexto.** Si el prefijo es estable, se
+  reutiliza (caché de prompt) y se mide la reutilización real, no se supone.
+- **Salidas acotadas.** Toda salida de herramienta tiene un presupuesto en
+  tokens derivado de la ventana, con marcador explícito de truncamiento.
+- **Prohibido:** inflar el prompt con documentación no solicitada, repetir
+  esquemas entre turnos, o presentar como «mejora» una reducción de tokens que
+  empeora la resolución. El objetivo es el par (corrección, tokens), no solo el
+  segundo.
+
 ---
 
 ## 2. Definiciones para evitar ambigüedades

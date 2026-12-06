@@ -66,12 +66,20 @@ impl Contract {
                 in_block = true;
                 continue;
             }
-            // Un caso es válido si tiene ` == ` fuera de paréntesis/corchetes.
+            // Un caso es válido si tiene ` == ` fuera de paréntesis/corchetes,
+            // o si declara una excepción esperada: `f(x) raises ValueError`.
             if let Some((call, expected)) = split_top_level_eq(line) {
                 if in_block || looks_like_call(&call) {
                     cases.push(Case {
                         call: call.trim().to_string(),
                         expected: expected.trim().to_string(),
+                    });
+                }
+            } else if let Some((call, exc)) = split_raises(line) {
+                if in_block || looks_like_call(&call) {
+                    cases.push(Case {
+                        call: call.trim().to_string(),
+                        expected: format!("raises {exc}"),
                     });
                 }
             }
@@ -89,7 +97,7 @@ impl Contract {
              (inputs are evaluated and compared for equality):\n",
         );
         for case in &self.cases {
-            out.push_str(&format!("  {}  ==>  {}\n", case.call, case.expected));
+            out.push_str(&format!("  {}\n", render_case(case)));
         }
         out.push_str("Do not hardcode the examples; implement the general behaviour.\n");
         out
@@ -131,6 +139,19 @@ def main():
     namespace = {{name: getattr(mod, name) for name in dir(mod) if not name.startswith("_")}}
     failures = []
     for call_src, expected_src in CASES:
+        wants_raise = expected_src.startswith("raises ")
+        if wants_raise:
+            exc_name = expected_src[len("raises "):].strip()
+            try:
+                eval(call_src, {{}}, dict(namespace))
+            except Exception as exc:
+                if type(exc).__name__ != exc_name:
+                    failures.append(
+                        (call_src, f"raised {{type(exc).__name__}}", expected_src)
+                    )
+            else:
+                failures.append((call_src, "no exception", expected_src))
+            continue
         try:
             got = eval(call_src, {{}}, dict(namespace))
             want = eval(expected_src, {{}}, dict(namespace))
@@ -225,6 +246,18 @@ fn split_top_level_eq(line: &str) -> Option<(String, String)> {
         i += 1;
     }
     None
+}
+
+/// Divide `f(x) raises ValueError` en (`f(x)`, `ValueError`).
+fn split_raises(line: &str) -> Option<(String, String)> {
+    let lower = line.to_ascii_lowercase();
+    let idx = lower.find(" raises ")?;
+    let call = line[..idx].trim();
+    let exc = line[idx + " raises ".len()..].trim();
+    if call.is_empty() || exc.is_empty() {
+        return None;
+    }
+    Some((call.to_string(), exc.to_string()))
 }
 
 /// Heurística mínima para aceptar líneas de caso sin el marcador `CONTRACT:`.
@@ -515,6 +548,31 @@ mod tests {
     }
 
     #[test]
+    fn raises_cases_are_parsed_and_enforced() {
+        let c = Contract::from_description(
+            "CONTRACT:\nparse('1h') == 3600\nparse('bad') raises ValueError\n",
+        );
+        assert_eq!(c.cases.len(), 2);
+        assert_eq!(c.cases[1].expected, "raises ValueError");
+
+        let dir = tempfile::TempDir::new().unwrap();
+        let module = dir.path().join("impl.py");
+        // Correcto: acepta '1h' y rechaza 'bad'.
+        std::fs::write(
+            &module,
+            "def parse(s):\n    if not s.endswith('h'):\n        raise ValueError('bad')\n    return int(s[:-1]) * 3600\n",
+        )
+        .unwrap();
+        let run = run_contract(&c, &module, "python3", std::time::Duration::from_secs(30)).unwrap();
+        assert!(run.passed, "{}", run.output);
+
+        // Incorrecto: no valida, así que no lanza la excepción esperada.
+        std::fs::write(&module, "def parse(s):\n    return 0\n").unwrap();
+        let run = run_contract(&c, &module, "python3", std::time::Duration::from_secs(30)).unwrap();
+        assert!(!run.passed, "debía fallar el caso raises: {}", run.output);
+    }
+
+    #[test]
     fn harness_file_is_removed_after_the_run() {
         let dir = tempfile::TempDir::new().unwrap();
         let module = dir.path().join("impl.py");
@@ -547,5 +605,218 @@ mod tests {
             std::time::Duration::from_secs(10)
         )
         .is_err());
+    }
+}
+
+/// Un sub-objetivo: una parte de la tarea con sus propios casos de aceptación.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubGoal {
+    /// Nombre corto del sub-objetivo (p. ej. `parse_units`).
+    pub name: String,
+    /// Qué debe conseguir, en lenguaje natural.
+    pub description: String,
+    /// Casos que debe cumplir ESTE sub-objetivo.
+    pub cases: Vec<Case>,
+}
+
+/// Descompone un contrato en sub-objetivos verificables por separado.
+///
+/// La idea: cuando una tarea completa falla de forma consistente (p. ej.
+/// validación de entrada), el problema no suele ser el filtro sino que el
+/// modelo no concibe todos los requisitos a la vez. Partir el contrato en
+/// grupos hace que cada paso tenga un criterio estrecho y comprobable.
+///
+/// La agrupación es determinista y conservadora: agrupa por **prefijo de
+/// función** y, dentro de cada función, separa los casos de **error**
+/// (`raises`) de los de **resultado**. No inventa sub-objetivos que el
+/// operador no haya declarado.
+pub fn decompose(contract: &Contract) -> Vec<SubGoal> {
+    use std::collections::BTreeMap;
+
+    let mut groups: BTreeMap<String, Vec<Case>> = BTreeMap::new();
+    for case in &contract.cases {
+        let symbol = case
+            .call
+            .split('(')
+            .next()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("main")
+            .to_string();
+        groups.entry(symbol).or_default().push(case.clone());
+    }
+
+    let mut goals = Vec::new();
+    for (symbol, cases) in groups {
+        // Separa casos de error de casos de resultado: son sub-objetivos
+        // distintos (una cosa es calcular, otra rechazar entradas inválidas).
+        let (errors, results): (Vec<Case>, Vec<Case>) = cases
+            .into_iter()
+            .partition(|c| c.expected.contains("raises") || c.expected.starts_with("EXC"));
+
+        if !results.is_empty() {
+            goals.push(SubGoal {
+                name: symbol.clone(),
+                description: format!("Implementar el comportamiento normal de `{symbol}`"),
+                cases: results,
+            });
+        }
+        if !errors.is_empty() {
+            goals.push(SubGoal {
+                name: format!("{symbol}__errors"),
+                description: format!(
+                    "Hacer que `{symbol}` rechace entradas inválidas (ValueError y similares)"
+                ),
+                cases: errors,
+            });
+        }
+    }
+    goals
+}
+
+/// Línea `call == valor` o `call raises Error`, según el caso.
+pub fn render_case(case: &Case) -> String {
+    if let Some(exc) = case.expected.strip_prefix("raises ") {
+        format!("{} raises {}", case.call, exc)
+    } else {
+        format!("{} == {}", case.call, case.expected)
+    }
+}
+
+impl SubGoal {
+    /// Contrato independiente para este sub-objetivo.
+    pub fn contract(&self) -> Contract {
+        Contract {
+            cases: self.cases.clone(),
+        }
+    }
+
+    /// Bloque `CONTRACT:` listo para pegar en una especificación o en un
+    /// `PlanStep`, de modo que el sub-objetivo sea verificable por separado.
+    pub fn as_contract_block(&self) -> String {
+        let mut out = String::from("CONTRACT:\n");
+        for case in &self.cases {
+            out.push_str(&render_case(case));
+            out.push('\n');
+        }
+        out
+    }
+}
+
+impl Contract {
+    /// Presentación legible de la descomposición, para `lai contract split`.
+    pub fn render_decomposition(&self) -> String {
+        let goals = decompose(self);
+        if goals.is_empty() {
+            return "El contrato no tiene casos: no hay nada que descomponer.".into();
+        }
+        let mut out = String::new();
+        out.push_str(&format!(
+            "{} sub-objetivo(s) a partir de {} caso(s):\n\n",
+            goals.len(),
+            self.cases.len()
+        ));
+        for (i, goal) in goals.iter().enumerate() {
+            out.push_str(&format!(
+                "{}. {} — {}\n",
+                i + 1,
+                goal.name,
+                goal.description
+            ));
+            for case in &goal.cases {
+                out.push_str(&format!("     {}\n", render_case(case)));
+            }
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod decomposition_tests {
+    use super::*;
+
+    fn contract(lines: &[&str]) -> Contract {
+        Contract::from_description(&format!("CONTRACT:\n{}\n", lines.join("\n")))
+    }
+
+    #[test]
+    fn one_function_becomes_one_goal() {
+        let c = contract(&["f(1) == 1", "f(2) == 2"]);
+        let goals = decompose(&c);
+        assert_eq!(goals.len(), 1);
+        assert_eq!(goals[0].name, "f");
+        assert_eq!(goals[0].cases.len(), 2);
+    }
+
+    #[test]
+    fn different_functions_are_separate_goals() {
+        let c = contract(&["f(1) == 1", "g(2) == 4"]);
+        let goals = decompose(&c);
+        assert_eq!(goals.len(), 2);
+        let names: Vec<&str> = goals.iter().map(|g| g.name.as_str()).collect();
+        assert!(names.contains(&"f"));
+        assert!(names.contains(&"g"));
+    }
+
+    #[test]
+    fn error_cases_become_their_own_goal() {
+        let c = contract(&["parse('1h') == 3600", "parse('bad') raises ValueError"]);
+        let goals = decompose(&c);
+        assert_eq!(goals.len(), 2, "{goals:?}");
+        let normal = goals.iter().find(|g| g.name == "parse").unwrap();
+        let errors = goals.iter().find(|g| g.name == "parse__errors").unwrap();
+        assert_eq!(normal.cases.len(), 1);
+        assert_eq!(errors.cases.len(), 1);
+        assert!(errors.description.contains("rechace"));
+    }
+
+    #[test]
+    fn decomposition_preserves_every_case() {
+        let c = contract(&["f(1) == 1", "f(2) raises ValueError", "g() == 0"]);
+        let goals = decompose(&c);
+        let total: usize = goals.iter().map(|g| g.cases.len()).sum();
+        assert_eq!(
+            total,
+            c.cases.len(),
+            "no se debe perder ni duplicar ningún caso"
+        );
+    }
+
+    #[test]
+    fn renders_raises_cases_without_equality_sign() {
+        let c = contract(&["f(1) == 1", "f('x') raises ValueError"]);
+        let text = c.render_decomposition();
+        assert!(text.contains("f(1) == 1"));
+        assert!(text.contains("f('x') raises ValueError"));
+        assert!(!text.contains("== raises"), "no debe mostrarse '== raises'");
+    }
+
+    #[test]
+    fn sub_goal_block_round_trips_through_the_parser() {
+        let c = contract(&["f(1) == 1", "f('x') raises ValueError"]);
+        for goal in decompose(&c) {
+            let block = goal.as_contract_block();
+            let reparsed = Contract::from_description(&block);
+            assert_eq!(
+                reparsed.cases.len(),
+                goal.cases.len(),
+                "el bloque debe poder reutilizarse como contrato: {block}"
+            );
+        }
+    }
+
+    #[test]
+    fn empty_contract_yields_no_goals() {
+        assert!(decompose(&Contract::default()).is_empty());
+    }
+
+    #[test]
+    fn sub_goal_contract_contains_only_its_cases() {
+        let c = contract(&["f(1) == 1", "g(2) == 2"]);
+        let goals = decompose(&c);
+        let f = goals.iter().find(|g| g.name == "f").unwrap();
+        let fc = f.contract();
+        assert_eq!(fc.cases.len(), 1);
+        assert_eq!(fc.cases[0].call, "f(1)");
     }
 }

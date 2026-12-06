@@ -1,0 +1,310 @@
+//! Auditoría de tokens (Regla 14).
+//!
+//! La regla exige **medir antes de optimizar**. Este módulo descompone el
+//! prompt real de una llamada y señala el desperdicio:
+//!
+//! ```text
+//! ventana
+//!  ├── esquemas de herramientas   (coste fijo por turno)
+//!  ├── prompt de sistema          (coste fijo por turno)
+//!  ├── respuesta reservada
+//!  ├── margen
+//!  └── disponible para historial
+//! ```
+//!
+//! Dos consecuencias que se pueden comprobar sin modelo:
+//!
+//! 1. Si el coste fijo supera la ventana, la llamada **no cabe** y hay que
+//!    reducir el perfil de herramientas.
+//! 2. Si el perfil `full` ocupa casi toda la ventana, el modelo no tiene sitio
+//!    para razonar: el perfil debe elegirse según la ventana, no por costumbre.
+//!
+//! Las cifras son **estimaciones por caracteres** (≈3 caracteres/token) salvo
+//! que se indique lo contrario; se declaran como tales y nunca se presentan como
+//! medición exacta del tokenizador.
+
+use crate::context_budget::estimate_tokens;
+use crate::tools::{ToolProfile, ToolRegistry};
+
+/// Desglose del coste de una llamada.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TokenAudit {
+    pub context_window: usize,
+    pub profile: String,
+    pub tool_count: usize,
+    pub tool_tokens: usize,
+    pub system_tokens: usize,
+    pub response_reserve: usize,
+    pub safety_reserve: usize,
+    /// Tokens libres para historial y contexto recuperado.
+    pub available: usize,
+    /// Fracción de la ventana consumida por el coste fijo (esquemas + sistema).
+    pub fixed_ratio: f64,
+    /// La llamada no cabe aunque el historial esté vacío.
+    pub overflows: bool,
+}
+
+impl TokenAudit {
+    pub fn render(&self) -> String {
+        let pct = |n: usize| {
+            if self.context_window == 0 {
+                0.0
+            } else {
+                100.0 * n as f64 / self.context_window as f64
+            }
+        };
+        let mut out = String::new();
+        out.push_str(&format!(
+            "Ventana: {}\nPerfil:  {} ({} herramientas)\n\n",
+            self.context_window, self.profile, self.tool_count
+        ));
+        out.push_str(&format!(
+            "  esquemas de herramientas {:6} tok  {:5.1}%\n",
+            self.tool_tokens,
+            pct(self.tool_tokens)
+        ));
+        out.push_str(&format!(
+            "  prompt de sistema        {:6} tok  {:5.1}%\n",
+            self.system_tokens,
+            pct(self.system_tokens)
+        ));
+        out.push_str(&format!(
+            "  respuesta reservada      {:6} tok  {:5.1}%\n",
+            self.response_reserve,
+            pct(self.response_reserve)
+        ));
+        out.push_str(&format!(
+            "  margen de seguridad      {:6} tok  {:5.1}%\n",
+            self.safety_reserve,
+            pct(self.safety_reserve)
+        ));
+        out.push_str(&format!(
+            "  ─────────────────────────────────\n  disponible para historial {:5} tok  {:5.1}%\n",
+            self.available,
+            pct(self.available)
+        ));
+        out.push_str(&format!(
+            "\nCoste fijo: {:.1}% de la ventana\n",
+            self.fixed_ratio * 100.0
+        ));
+        if self.overflows {
+            out.push_str(
+                "\n❌ El coste fijo no cabe en la ventana: reduce el perfil \
+                 (bash < lazy < full) o usa un contexto mayor.\n",
+            );
+        } else if self.fixed_ratio > 0.5 {
+            out.push_str(&format!(
+                "\n⚠ Más de la mitad de la ventana es coste fijo. \
+                 Sugerencia: perfil '{}'.\n",
+                suggest_profile(self.context_window).as_str()
+            ));
+        }
+        out.push_str("\n(Estimación ≈3 caracteres/token; no es el tokenizador exacto.)\n");
+        out
+    }
+
+    /// JSON estable para comparar perfiles entre versiones.
+    pub fn to_json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "context_window": self.context_window,
+            "profile": self.profile,
+            "tool_count": self.tool_count,
+            "tool_tokens": self.tool_tokens,
+            "system_tokens": self.system_tokens,
+            "response_reserve": self.response_reserve,
+            "safety_reserve": self.safety_reserve,
+            "available": self.available,
+            "fixed_ratio": self.fixed_ratio,
+            "overflows": self.overflows,
+            "estimated": true,
+        })
+    }
+}
+
+impl ToolProfile {
+    /// Nombre estable para informes.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ToolProfile::Full => "full",
+            ToolProfile::Lazy => "lazy",
+            ToolProfile::BashOnly => "bash",
+        }
+    }
+
+    /// Perfil mínimo que cabe en la ventana.
+    ///
+    /// El orden es deliberado: se prefiere el perfil más capaz que **quepa**,
+    /// no el más pequeño. Reducir el perfil solo es una optimización si el
+    /// perfil grande no cabe o consume más de la mitad de la ventana.
+    pub fn for_window(context_window: usize) -> ToolProfile {
+        let registry = ToolRegistry::new();
+        let fits = |profile: ToolProfile| -> bool {
+            let tools = registry.get_tools_schema_for(profile);
+            let json = serde_json::to_string(&tools).unwrap_or_default();
+            // Se exige que el coste fijo deje al menos el 40 % de la ventana
+            // para historial y respuesta.
+            estimate_tokens(&json) <= context_window.saturating_mul(60) / 100
+        };
+        if fits(ToolProfile::Full) {
+            ToolProfile::Full
+        } else if fits(ToolProfile::Lazy) {
+            ToolProfile::Lazy
+        } else {
+            ToolProfile::BashOnly
+        }
+    }
+}
+
+/// Perfil sugerido para una ventana dada.
+pub fn suggest_profile(context_window: usize) -> ToolProfile {
+    ToolProfile::for_window(context_window)
+}
+
+/// Audita un perfil concreto.
+pub fn audit(
+    context_window: usize,
+    profile: ToolProfile,
+    system_prompt: &str,
+    response_reserve: usize,
+) -> TokenAudit {
+    let registry = ToolRegistry::new();
+    let tools = registry.get_tools_schema_for(profile);
+    let tools_json = serde_json::to_string(&tools).unwrap_or_default();
+    let tool_tokens = estimate_tokens(&tools_json);
+    let system_tokens = estimate_tokens(system_prompt);
+    let safety_reserve = context_window.saturating_mul(5) / 100;
+
+    let fixed = tool_tokens + system_tokens;
+    let available = context_window
+        .saturating_sub(fixed)
+        .saturating_sub(response_reserve)
+        .saturating_sub(safety_reserve);
+
+    TokenAudit {
+        context_window,
+        profile: profile.as_str().to_string(),
+        tool_count: tools.len(),
+        tool_tokens,
+        system_tokens,
+        response_reserve,
+        safety_reserve,
+        available,
+        fixed_ratio: if context_window == 0 {
+            0.0
+        } else {
+            fixed as f64 / context_window as f64
+        },
+        overflows: fixed + response_reserve + safety_reserve > context_window,
+    }
+}
+
+/// Audita los tres perfiles para una ventana (para comparar).
+pub fn audit_all(
+    context_window: usize,
+    system_prompt: &str,
+    response_reserve: usize,
+) -> Vec<TokenAudit> {
+    [ToolProfile::Full, ToolProfile::Lazy, ToolProfile::BashOnly]
+        .into_iter()
+        .map(|p| audit(context_window, p, system_prompt, response_reserve))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn full_profile_is_larger_than_lazy_which_is_larger_than_bash() {
+        let full = audit(32768, ToolProfile::Full, "", 4096);
+        let lazy = audit(32768, ToolProfile::Lazy, "", 4096);
+        let bash = audit(32768, ToolProfile::BashOnly, "", 4096);
+        assert!(full.tool_tokens > lazy.tool_tokens);
+        assert!(lazy.tool_tokens > bash.tool_tokens);
+        assert!(full.tool_count > lazy.tool_count);
+        assert!(lazy.tool_count > bash.tool_count);
+    }
+
+    #[test]
+    fn a_4096_window_cannot_hold_the_full_profile() {
+        // Regresión del hallazgo: 27 esquemas ≈ 4.2k tokens > ventana 4096.
+        let audit = audit(4096, ToolProfile::Full, "", 1024);
+        assert!(
+            audit.overflows,
+            "el perfil full no debe caber en 4096: {} tok fijos",
+            audit.tool_tokens
+        );
+    }
+
+    #[test]
+    fn bash_profile_fits_a_small_window() {
+        let audit = audit(4096, ToolProfile::BashOnly, "", 1024);
+        assert!(!audit.overflows);
+        assert!(audit.available > 0);
+    }
+
+    #[test]
+    fn profile_selection_prefers_the_most_capable_that_fits() {
+        assert_eq!(
+            ToolProfile::for_window(131_072).as_str(),
+            "full",
+            "con ventana grande debe usarse full"
+        );
+        // Medido: full ≈ 4 195 tok (no cabe en 4096), lazy ≈ 2 226 tok (sí
+        // cabe), bash ≈ 258 tok. Se elige el más capaz que quepa.
+        assert_eq!(
+            ToolProfile::for_window(4096).as_str(),
+            "lazy",
+            "full no cabe en 4096, pero lazy sí"
+        );
+        // Una ventana realmente diminuta no admite ni lazy.
+        assert_eq!(
+            ToolProfile::for_window(2048).as_str(),
+            "bash",
+            "en 2048 solo cabe el perfil de una herramienta"
+        );
+    }
+
+    #[test]
+    fn profile_selection_never_returns_a_profile_that_does_not_fit() {
+        for window in [2048, 4096, 8192, 16384, 32768, 65536] {
+            let profile = ToolProfile::for_window(window);
+            let a = audit(window, profile, "", window / 4);
+            assert!(
+                !a.overflows,
+                "ventana {window}: el perfil elegido ({}) no cabe",
+                profile.as_str()
+            );
+        }
+    }
+
+    #[test]
+    fn available_is_never_negative_and_overflow_is_explicit() {
+        let a = audit(1024, ToolProfile::Full, &"s".repeat(50_000), 1024);
+        assert_eq!(a.available, 0);
+        assert!(a.overflows);
+    }
+
+    #[test]
+    fn system_prompt_count_is_included_in_fixed_cost() {
+        let without = audit(32768, ToolProfile::Lazy, "", 4096);
+        let with = audit(32768, ToolProfile::Lazy, &"x".repeat(3000), 4096);
+        assert!(with.fixed_ratio > without.fixed_ratio);
+        assert!(with.available < without.available);
+    }
+
+    #[test]
+    fn render_reports_overflow_clearly() {
+        let a = audit(4096, ToolProfile::Full, "", 1024);
+        let text = a.render();
+        assert!(text.contains("no cabe"), "{text}");
+    }
+
+    #[test]
+    fn json_marks_values_as_estimated() {
+        let a = audit(8192, ToolProfile::Lazy, "", 2048);
+        let json = a.to_json();
+        assert_eq!(json["estimated"], true);
+        assert_eq!(json["profile"], "lazy");
+    }
+}

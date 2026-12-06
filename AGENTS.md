@@ -32,7 +32,7 @@ This file provides guidance for AI agents working on the lai codebase.
 <!-- GENERATED:STATS:START -->
 | Métrica | Valor |
 |---|---|
-| Subcomandos Rust | 34 |
+| Subcomandos Rust | 36 |
 | Herramientas del agente | 27 |
 <!-- GENERATED:STATS:END -->
 
@@ -76,6 +76,7 @@ lai_rust/
     ├── services.rs          # local service management (llama.cpp, gateway, ollama)
     ├── telemetry.rs         # local observability
     ├── token_budget.rs      # presupuesto de contexto por tokens (C - sistema - tools - respuesta)
+    ├── token_audit.rs       # Regla 14: audita el coste fijo por perfil y elige el que cabe
     ├── tui.rs               # terminal UI (diff viewer, file tree, chat, tool log)
     ├── init_wizard.rs       # interactive local setup
     ├── mcp_server.rs        # MCP (JSON-RPC 2.0) server exposing lai tools
@@ -99,6 +100,10 @@ lai_rust/
 7. **Regla 10**: Every change must have a before/after record in a change document (see `DOCS/CAMBIOS_2026-11-26.md`).
 8. **Regla 12**: Any SWE-bench capability claim must be a measured estimate with an explicit denominator, Wilson 95% interval, sample size and run context. `n < 30` is PRELIMINAR; zero resolved is published as an upper bound (≈ 3/n), never as 0 %. Tool: `swebench/estimate.py` / `lai swe-estimate`.
 9. **Regla 13**: Every SWE run must be registered in `swebench/data/registry.jsonl`; `DOCS/REGISTRO_SWE.md` is generated from it (`--doc`), never hand-edited. One immutable row per `run_id`, full run context, `null` for unknown values. Local model inventory lives in `DOCS/MODELOS_LOCALES.md`. Tool: `swebench/registry.py`, `make swe-register` / `make swe-registry`.
+10. **Regla 14**: Toda IA del proyecto debe **minimizar los tokens** sin degradar
+    la corrección. El perfil de herramientas se deriva de la ventana real
+    (`auto`), no se envía siempre el máximo. Verificación: `lai tokens` (falla si
+    el coste fijo no cabe). Ver `DOCS/REGLA14_TOKENS.md`.
 
 ## Planning and local routing
 

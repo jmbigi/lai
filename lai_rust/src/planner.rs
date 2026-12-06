@@ -161,6 +161,14 @@ pub struct PlanStep {
     pub verification_scope: VerificationScope,
     pub estimated_tokens: u32,
     pub risk_level: String,
+    /// Casos de aceptación ejecutables de ESTE paso (`expr == esperado`).
+    ///
+    /// Si está vacío, el paso solo se somete a la verificación estática. Con
+    /// casos, el paso no se considera completado hasta que pasan: es lo que
+    /// convierte un plan en una cadena de sub-objetivos verificables en vez de
+    /// una sola promesa al final.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contract: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -526,6 +534,14 @@ No markdown, no explanations, only JSON."#,
                         .as_str()
                         .unwrap_or("medium")
                         .to_string(),
+                    contract: step_val["contract"]
+                        .as_array()
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(|v| v.as_str().map(|s| s.to_string()))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
                 };
                 total_tokens += step.estimated_tokens;
                 steps.push(step);

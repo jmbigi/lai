@@ -1009,6 +1009,71 @@ pub struct AutoOptions<'a> {
 /// Devuelve los paths que un paso de plan puede modificar. Solo se aceptan
 /// rutas relativas al workspace (sin `..`) para que el rollback acotado no
 /// pueda escapar del proyecto.
+/// Ejecuta el contrato declarado por un paso del plan.
+///
+/// Los casos se evalúan contra los módulos Python del workspace: cada caso
+/// (`f(x) == y`) se resuelve buscando `f` en los `.py` de primer nivel. Si el
+/// paso no declara contrato, devuelve `None` y el paso solo pasa por la
+/// verificación estática.
+fn run_step_contract(
+    step: &crate::planner::PlanStep,
+    workspace: &std::path::Path,
+) -> Option<Result<crate::contract::ContractRun, String>> {
+    if step.contract.is_empty() {
+        return None;
+    }
+    let contract = crate::contract::Contract::from_description(&format!(
+        "CONTRACT:\n{}\n",
+        step.contract.join("\n")
+    ));
+    if contract.is_empty() {
+        return Some(Err(
+            "el paso declara un contrato que no se pudo interpretar".to_string(),
+        ));
+    }
+
+    // Localiza el módulo que define el primer símbolo de la primera llamada.
+    let first_symbol = contract.cases[0]
+        .call
+        .split('(')
+        .next()
+        .map(str::trim)
+        .unwrap_or("");
+    if first_symbol.is_empty() {
+        return Some(Err("caso de contrato sin función a evaluar".to_string()));
+    }
+    let mut module: Option<std::path::PathBuf> = None;
+    if let Ok(entries) = std::fs::read_dir(workspace) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("py") {
+                continue;
+            }
+            if let Ok(text) = std::fs::read_to_string(&path) {
+                if text.contains(&format!("def {first_symbol}(")) {
+                    module = Some(path);
+                    break;
+                }
+            }
+        }
+    }
+    let Some(module) = module else {
+        return Some(Err(format!(
+            "ningún .py del workspace define '{first_symbol}', que el contrato del paso requiere"
+        )));
+    };
+
+    Some(
+        crate::contract::run_contract(
+            &contract,
+            &module,
+            "python3",
+            std::time::Duration::from_secs(120),
+        )
+        .map_err(|e| e.to_string()),
+    )
+}
+
 fn plan_step_snapshot_paths(
     step: &crate::planner::PlanStep,
     workspace: &std::path::Path,
@@ -1268,6 +1333,29 @@ async fn execute_plan_steps(
             }
         }
 
+        // Contrato por paso: un plan es una cadena de sub-objetivos, no una
+        // promesa única al final. Si el paso declara casos, debe pasarlos.
+        if !step_failed {
+            if let Some(outcome) = run_step_contract(&step, &working_dir) {
+                match outcome {
+                    Ok(run) if run.passed => {
+                        println!("   ✅ Contrato del paso superado: {}", run.summary());
+                    }
+                    Ok(run) => {
+                        println!("   ❌ Contrato del paso NO superado: {}", run.summary());
+                        println!("{}", run.output);
+                        step_failed = true;
+                        step_failure_reason = Some(format!("contrato del paso: {}", run.summary()));
+                    }
+                    Err(e) => {
+                        println!("   ❌ No se pudo evaluar el contrato del paso: {e}");
+                        step_failed = true;
+                        step_failure_reason = Some(format!("contrato del paso: {e}"));
+                    }
+                }
+            }
+        }
+
         if step_failed {
             if let Some(id) = &checkpoint_id {
                 match change_engine.rollback_paths(id) {
@@ -1396,17 +1484,64 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     println!("   Base URL: {}", base_url);
     println!("   Structured planning: {}", structured_planning);
 
-    let tool_profile = match crate::tools::ToolProfile::from_str(profile) {
-        Some(profile) => profile,
-        None => {
-            eprintln!(
-                "Aviso: perfil '{}' desconocido; se usa 'full' (opciones: full, bash, lazy).",
-                profile
-            );
-            crate::tools::ToolProfile::Full
+    // Ventana real del servidor: si el operador no fija LAI_CONTEXT_WINDOW, se
+    // pregunta a llama.cpp (`/props`). Sin esto el presupuesto supone 32768 y
+    // un servidor con 16384 rechazaría o truncaría los prompts largos.
+    let context_window = match std::env::var("LAI_CONTEXT_WINDOW") {
+        Ok(_) => crate::context_budget::context_window_from_env(),
+        Err(_) => detect_server_context(base_url, allow_remote)
+            .await
+            .unwrap_or_else(crate::context_budget::context_window_from_env),
+    };
+    println!("   Context window: {context_window} tokens");
+    // Presupuesto por tokens (Fase 4): a partir de aquí, los topes de salida de
+    // herramientas y de contexto de proyecto se derivan de la ventana real.
+    let budget = crate::token_budget::install_for_window(context_window);
+    println!(
+        "   Token budget: {} disponibles (system {}, tools {}, respuesta {}, margen {})",
+        budget.available_tokens(),
+        budget.system_tokens,
+        budget.tool_tokens,
+        budget.response_reserve,
+        budget.safety_reserve
+    );
+
+    // Regla 14: el perfil de herramientas se elige por la ventana real, no por
+    // costumbre. `auto` (por defecto) usa el perfil más capaz que quepa; así un
+    // modelo con 4 096 tokens no recibe 27 esquemas que no caben.
+    let tool_profile = if profile.eq_ignore_ascii_case("auto") {
+        crate::token_audit::suggest_profile(context_window)
+    } else {
+        match crate::tools::ToolProfile::from_str(profile) {
+            Some(p) => p,
+            None => {
+                eprintln!(
+                    "Aviso: perfil '{}' desconocido; se elige por ventana \
+                     (opciones: auto, full, bash, lazy).",
+                    profile
+                );
+                crate::token_audit::suggest_profile(context_window)
+            }
         }
     };
-    println!("   Tool profile: {:?}", tool_profile);
+    let chosen_by_window = crate::token_audit::suggest_profile(context_window);
+    println!(
+        "   Tool profile: {:?} (sugerido por ventana: {:?})",
+        tool_profile, chosen_by_window
+    );
+    if tool_profile != chosen_by_window {
+        // No se impide elegir otro perfil, pero se avisa del coste medido.
+        let audit = crate::token_audit::audit(context_window, tool_profile, "", context_window / 4);
+        if audit.overflows {
+            eprintln!(
+                "⚠ El perfil '{}' no cabe en {} tokens (coste fijo {:.0}%). \
+                 Se continúa porque se pidió explícitamente.",
+                audit.profile,
+                context_window,
+                audit.fixed_ratio * 100.0
+            );
+        }
+    }
 
     let session_id = session_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
     let task_id = uuid::Uuid::new_v4().to_string();
@@ -1803,28 +1938,6 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     /// Marca que el agente usa para declarar la tarea terminada en el perfil
     /// bash (mini-SWE-agent). Se detecta en la salida de la herramienta.
     const SUBMIT_SENTINEL: &str = "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT";
-
-    // Ventana real del servidor: si el operador no fija LAI_CONTEXT_WINDOW, se
-    // pregunta a llama.cpp (`/props`). Sin esto el presupuesto supone 32768 y
-    // un servidor con 16384 rechazaría o truncaría los prompts largos.
-    let context_window = match std::env::var("LAI_CONTEXT_WINDOW") {
-        Ok(_) => crate::context_budget::context_window_from_env(),
-        Err(_) => detect_server_context(base_url, allow_remote)
-            .await
-            .unwrap_or_else(crate::context_budget::context_window_from_env),
-    };
-    println!("   Context window: {context_window} tokens");
-    // Presupuesto por tokens (Fase 4): a partir de aquí, los topes de salida de
-    // herramientas y de contexto de proyecto se derivan de la ventana real.
-    let budget = crate::token_budget::install_for_window(context_window);
-    println!(
-        "   Token budget: {} disponibles (system {}, tools {}, respuesta {}, margen {})",
-        budget.available_tokens(),
-        budget.system_tokens,
-        budget.tool_tokens,
-        budget.response_reserve,
-        budget.safety_reserve
-    );
 
     // Los mensajes de escalada deben ofrecer solo herramientas que existan en
     // el perfil activo. En `bash` no hay `edit`/`replace_lines`/`write_file`:
@@ -6333,6 +6446,101 @@ pub async fn cmd_routing_load_history(path: Option<String>) {
 
 /// Ejecuta un verificador externo formal (Dafny, TLA+/TLC, α,β-CROWN, Marabou, ERAN).
 /// REQ-036, REQ-037, REQ-038
+/// `lai tokens`: audita el coste fijo del prompt por perfil (Regla 14).
+///
+/// Sale con código 1 si el perfil por defecto (`full`) no cabe en la ventana:
+/// así la regla es verificable en CI y no solo una recomendación.
+pub async fn cmd_tokens(window: Option<usize>, response: Option<usize>, json: bool) {
+    use crate::token_audit;
+
+    let window = window.unwrap_or_else(crate::context_budget::context_window_from_env);
+    let response = response.unwrap_or(window / 4);
+    let audits = token_audit::audit_all(window, "", response);
+    let suggested = token_audit::suggest_profile(window);
+
+    if json {
+        let payload = serde_json::json!({
+            "context_window": window,
+            "response_reserve": response,
+            "suggested_profile": suggested.as_str(),
+            "profiles": audits.iter().map(|a| a.to_json()).collect::<Vec<_>>(),
+        });
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&payload)
+                .unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}"))
+        );
+    } else {
+        println!("Auditoría de tokens (Regla 14) — ventana {window}\n");
+        for audit in &audits {
+            print!("{}", audit.render());
+            println!("{}", "─".repeat(46));
+        }
+        println!("Perfil sugerido para esta ventana: {}", suggested.as_str());
+    }
+
+    // Falla si el perfil que se usa por defecto no cabe: la regla se comprueba.
+    if let Some(full) = audits.iter().find(|a| a.profile == "full") {
+        if full.overflows {
+            if !json {
+                eprintln!(
+                    "\n❌ El perfil 'full' no cabe en {window} tokens. \
+                     Usa --profile {} o sube el contexto.",
+                    suggested.as_str()
+                );
+            }
+            std::process::exit(1);
+        }
+    }
+}
+
+/// `lai contract <spec>`: muestra los sub-objetivos verificables del contrato.
+pub async fn cmd_contract(spec: &str, json: bool) {
+    let text = match std::fs::read_to_string(spec) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("No se pudo leer {spec}: {e}");
+            std::process::exit(1);
+        }
+    };
+    let contract = crate::contract::Contract::from_description(&text);
+    if contract.is_empty() {
+        eprintln!(
+            "No se encontró ningún caso de contrato en {spec}. \
+             Añade un bloque CONTRACT: con líneas `f(x) == valor` o `f(x) raises Error`."
+        );
+        std::process::exit(1);
+    }
+
+    if json {
+        let goals = crate::contract::decompose(&contract);
+        let payload: Vec<serde_json::Value> = goals
+            .iter()
+            .map(|g| {
+                serde_json::json!({
+                    "name": g.name,
+                    "description": g.description,
+                    "contract": g.as_contract_block(),
+                    "cases": g.cases.iter().map(|c| serde_json::json!({
+                        "call": c.call,
+                        "expected": c.expected,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "total_cases": contract.cases.len(),
+                "sub_goals": payload,
+            }))
+            .unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}"))
+        );
+    } else {
+        print!("{}", contract.render_decomposition());
+    }
+}
+
 /// Resuelve una referencia git (`HEAD`, `main`, sha corto) a SHA completo.
 /// Si falla, devuelve la entrada tal cual para que el verificador la reporte.
 fn resolve_commit(repo: &std::path::Path, reference: &str) -> String {
@@ -7333,6 +7541,7 @@ mod plan_snapshot_tests {
             verification_scope: crate::planner::VerificationScope::default(),
             estimated_tokens: 0,
             risk_level: "low".into(),
+            contract: Vec::new(),
         }
     }
 

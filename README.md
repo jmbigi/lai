@@ -180,7 +180,7 @@ principales.
 <!-- GENERATED:STATS:START -->
 | Métrica | Valor |
 |---|---|
-| Subcomandos Rust | 34 |
+| Subcomandos Rust | 36 |
 | Herramientas del agente | 27 |
 <!-- GENERATED:STATS:END -->
 
@@ -358,6 +358,18 @@ Environment variables:
 - `LAI_LANDLOCK_EXTRA_WRITE` - `:`-separated extra writable paths (e.g. `~/.cargo`)
 - `LAI_DURABLE_BUDGET` - `1` keeps the session budget in SQLite (`.lai/session_budget.db`) with atomic reservations
 - `LAI_VERIFY_SANDBOX` - `1` runs `verify-clean` commands inside bubblewrap; without it the verdict cannot be `Success`
+
+Token budget (Regla 14): the agent picks its tool profile from the real context
+window instead of always sending every schema. Audit it with:
+
+```bash
+lai tokens --window 4096     # fails if the fixed cost does not fit
+lai tokens --window 4096 --json
+```
+
+Measured on this repo: `full` = 27 tools ≈ 4 195 tokens (102 % of a 4 096
+window), `lazy` = 9 tools ≈ 2 226, `bash` = 1 tool ≈ 258. See
+`DOCS/REGLA14_TOKENS.md`.
 - `LAI_SANDBOX_ALLOW_NET` - `1` allows network inside the sandbox
 - `LAI_COMMAND_ALLOWLIST` - `1` applies the command allowlist in `auto`
 - `LAI_ALLOW_COMMANDS` - Comma-separated extra allowed commands
