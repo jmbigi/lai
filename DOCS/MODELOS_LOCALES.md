@@ -18,13 +18,37 @@ desde `swebench/data/registry.jsonl`); aquí solo se enlazan.
 | NCM-Instruct 725M | `~/models/ncm-instruct-725m.gguf` | 1.48 GiB | F16/desconocida | ❌ no medido | Variante |
 | ~~qwen3-8b-Q4_K_M~~ | `~/models/qwen3-8b-Q4_K_M.gguf` | **0 bytes** | — | — | **Descarga incompleta.** `start-llama.sh` la ignora (<100 MB) |
 
-Servidores:
+Servidores (verificado 2026-12-06):
 
 | Servicio | Estado | Uso |
 |---|---|---|
-| llama.cpp (`:8080`) | ✅ activo | Inferencia del agente y de SWE-bench |
-| Gateway Go (`:8081`) | ✅ activo | Proxy opcional; anuncia el `n_ctx` real |
-| Ollama (`:11434`) | ⛔ parado, sin modelos | Alternativa no usada en las mediciones |
+| llama.cpp (`:8080`) | ⛔ parado | Inferencia del agente y de SWE-bench cuando se levanta |
+| Gateway Go (`:8081`) | ⛔ parado | Proxy opcional; anuncia el `n_ctx` real |
+| Ollama (`:11434`) | ✅ activo | 12 modelos; usado para las mediciones de agente de esta fecha |
+
+## Soporte de *tool calling* nativo (medido)
+
+No todos los modelos emiten `tool_calls` en la respuesta, ni siquiera con
+`tools` y `tool_choice: auto`. Esto decide si un agente puede actuar o solo
+conversar, y **no** se puede suponer.
+
+| Modelo | `tool_calls` en `/v1/chat/completions` | Qué devuelve en su lugar |
+|---|---|---|
+| `qwen3:8b` | ✅ **sí** | — |
+| `qwen2.5-coder:7b` | ❌ no | JSON en el texto: `{"name": ..., "arguments": {...}}` |
+| `qwen3-coder:latest` | ❌ no | XML en el texto: `<function=write_file><parameter=path>...` |
+
+Verificado con `curl` contra Ollama (`/v1/chat/completions` y `/api/chat`); el
+resultado es el mismo en ambos endpoints para cada modelo.
+
+Consecuencias:
+
+- `lai` tiene tres fallbacks de parseo (vallas ```` ```json ````, XML y JSON
+  desnudo), así que ejecuta las llamadas en los tres casos.
+- **opencode no las ejecuta** con `qwen2.5-coder:7b`: crea 0 archivos.
+- Para medir **agentes**, usar un modelo con tool calling nativo (`qwen3:8b`);
+  con los otros se mide la capacidad del modelo para emitir el formato, no el
+  agente.
 
 ## Modelos citados en benchmarks propios (no SWE-bench)
 

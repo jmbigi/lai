@@ -9,20 +9,20 @@
 
 | Tarea | lai | opencode |
 |---|---|---|
-| `t1_merge` | ❌ 220s / 1 arch | ❌ 155s / 0 arch |
-| `t2_duration` | ❌ 246s / 1 arch | ❌ 108s / 0 arch |
-| `t3_rle` | ❌ 102s / 1 arch | ❌ 116s / 0 arch |
-| `t4_fixbug` | ❌ 112s / 1 arch | ❌ 84s / 0 arch |
-| `t5_validate` | ❌ 638s / 1 arch | ❌ 92s / 0 arch |
+| `t1_merge` | ❌ 114s / 1 arch | ❌ 110s / 0 arch |
+| `t2_duration` | ❌ 164s / 1 arch | ❌ 102s / 0 arch |
+| `t3_rle` | ❌ 167s / 1 arch | ❌ 79s / 0 arch |
+| `t4_fixbug` | ❌ 80s / 2 arch | ❌ 119s / 0 arch |
+| `t5_validate` | ❌ 199s / 1 arch | ❌ 97s / 0 arch |
 
 ## Agregado
 
 | Métrica | lai | opencode |
 |---|---|---|
 | Éxito | 0/5 | 0/5 |
-| Tiempo medio (s) | 264 | 111 |
-| Tokens entrada (total) | 82000 | sin datos |
-| Tokens salida (total) | 4348 | sin datos |
+| Tiempo medio (s) | 145 | 101 |
+| Tokens entrada (total) | 123000 | sin datos |
+| Tokens salida (total) | 4960 | sin datos |
 
 ## Limitaciones (declaradas)
 

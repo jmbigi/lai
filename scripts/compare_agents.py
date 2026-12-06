@@ -84,7 +84,16 @@ def changed_list(workdir: Path) -> list[str]:
     out = subprocess.run(
         ["git", "status", "--porcelain"], cwd=workdir, capture_output=True, text=True
     )
-    return [l[3:].strip() for l in out.stdout.splitlines() if l.strip()]
+    files = []
+    for line in out.stdout.splitlines():
+        if not line.strip():
+            continue
+        path = line[3:].strip()
+        # `.lai/` es estado interno del agente, no una edición del usuario.
+        if path == ".lai/" or path.startswith(".lai/"):
+            continue
+        files.append(path)
+    return files
 
 
 def changed_files(workdir: Path) -> int:
@@ -275,6 +284,10 @@ def render_markdown(results: list[RunResult], model: str) -> str:
         "- El modelo es el mismo, pero cada agente elige temperatura y perfil de",
         "  herramientas de forma distinta: la diferencia mide el **agente**, no el modelo.",
         "- Un fallo de red o del runtime se registra con su nota, no se descarta.",
+        "- **Tool calling nativo:** no todos los modelos lo soportan por igual.",
+        "  `qwen2.5-coder:7b` devuelve el JSON como texto (ni lai ni opencode lo",
+        "  ejecutan); `qwen3:8b` sí emite `tool_calls` nativos. Comparar agentes",
+        "  con un modelo sin tool calling mide el modelo, no el agente.",
         "",
     ]
     return "\n".join(lines)
