@@ -611,6 +611,81 @@ mod tests {
         assert_eq!(snap.tokens_reserved, 600);
     }
 
+    /// Concurrencia **entre procesos**: dos binarios `lai` distintos intentan
+    /// reservar el mismo saldo a la vez. Solo uno debe conseguirlo.
+    ///
+    /// Se usa el propio test como hijo: con `LAI_BUDGET_CHILD=<db>#<sesión>`
+    /// el proceso reserva y sale. Es la prueba que el criterio C.4 del plan
+    /// exige y que dos conexiones secuenciales no demuestran.
+    #[test]
+    fn concurrent_processes_cannot_oversubscribe() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let db = dir.path().join("budget.db");
+        {
+            let mut s = BudgetStore::open(&db).unwrap();
+            s.ensure_session("shared", 1000, 0, 0).unwrap();
+        }
+
+        let exe = std::env::current_exe().unwrap();
+        let mut children = Vec::new();
+        for _ in 0..4 {
+            let child = std::process::Command::new(&exe)
+                .args([
+                    "--exact",
+                    "budget_store::tests::budget_child_reserve",
+                    "--nocapture",
+                ])
+                .env("LAI_BUDGET_CHILD", format!("{}#shared", db.display()))
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .unwrap();
+            children.push(child);
+        }
+        let granted = children
+            .into_iter()
+            .filter(|_| true)
+            .map(|mut c| c.wait().unwrap().success())
+            .filter(|ok| *ok)
+            .count();
+
+        // Cada hijo reserva 600 de 1000: como mucho uno puede conseguirlo.
+        assert!(
+            granted <= 1,
+            "se concedieron {granted} reservas de 600 sobre 1000; debe ser <= 1"
+        );
+        let snap = BudgetStore::open(&db)
+            .unwrap()
+            .snapshot("shared")
+            .unwrap()
+            .unwrap();
+        assert!(
+            snap.tokens_reserved <= 600,
+            "reservado={}",
+            snap.tokens_reserved
+        );
+    }
+
+    /// Cuerpo del proceso hijo. Sin la variable de entorno no hace nada, así
+    /// que ejecutarse como parte de la suite normal es inocuo.
+    #[test]
+    fn budget_child_reserve() {
+        let Ok(spec) = std::env::var("LAI_BUDGET_CHILD") else {
+            return;
+        };
+        let (db, session) = spec.rsplit_once('#').expect("formato db#sesion");
+        let mut store = BudgetStore::open(Path::new(db)).unwrap();
+        let ok = matches!(
+            store.reserve(session, 600, 0).unwrap(),
+            ReserveOutcome::Granted { .. }
+        );
+        // El éxito se comunica por el código de salida del proceso.
+        if ok {
+            std::process::exit(0);
+        }
+        std::process::exit(3);
+    }
+
     #[test]
     fn events_are_recorded_for_audit() {
         let (mut s, _d) = store();

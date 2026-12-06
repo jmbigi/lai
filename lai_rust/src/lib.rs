@@ -2,6 +2,7 @@
 //!
 //! v5.0 Architecture: Deterministic engineering, controlled autonomy, supply-chain security, bounded verifiability, measured efficiency.
 
+pub mod acceptance;
 pub mod acp_server;
 pub mod adaptation;
 pub mod adaptive_routing;
@@ -22,6 +23,33 @@ pub mod external_verifiers;
 pub mod hierarchy;
 pub mod init_wizard;
 pub mod landlock;
+#[cfg(target_os = "linux")]
+pub mod landlock_guard;
+
+/// Stub para plataformas sin Landlock: misma API, no confina nada y lo declara.
+#[cfg(not(target_os = "linux"))]
+pub mod landlock_guard {
+    /// Guard inerte: en esta plataforma no hay Landlock.
+    pub struct WriteConfiner;
+
+    impl WriteConfiner {
+        pub fn new(_allowed: &[std::path::PathBuf]) -> std::io::Result<Option<Self>> {
+            Ok(None)
+        }
+
+        pub fn attach(&self, _command: &mut std::process::Command) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    pub fn enabled_from_env() -> bool {
+        false
+    }
+
+    pub fn required_from_env() -> bool {
+        false
+    }
+}
 pub mod llm;
 pub mod mcp_server;
 pub mod measurement;
@@ -46,6 +74,8 @@ pub mod stagnation;
 pub mod subagent_executor;
 pub mod swebench_cli;
 pub mod telemetry;
+pub mod test_manifest;
+pub mod token_budget;
 pub mod tools;
 pub mod training;
 pub mod training_pipeline;
@@ -53,4 +83,5 @@ pub mod tui;
 pub mod verification;
 pub mod verification_engine;
 pub mod verify_clean;
+pub mod verify_signing;
 pub mod write_scope;

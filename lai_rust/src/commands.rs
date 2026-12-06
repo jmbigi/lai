@@ -1764,6 +1764,17 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             .unwrap_or_else(crate::context_budget::context_window_from_env),
     };
     println!("   Context window: {context_window} tokens");
+    // Presupuesto por tokens (Fase 4): a partir de aquí, los topes de salida de
+    // herramientas y de contexto de proyecto se derivan de la ventana real.
+    let budget = crate::token_budget::install_for_window(context_window);
+    println!(
+        "   Token budget: {} disponibles (system {}, tools {}, respuesta {}, margen {})",
+        budget.available_tokens(),
+        budget.system_tokens,
+        budget.tool_tokens,
+        budget.response_reserve,
+        budget.safety_reserve
+    );
 
     // Los mensajes de escalada deben ofrecer solo herramientas que existan en
     // el perfil activo. En `bash` no hay `edit`/`replace_lines`/`write_file`:
@@ -1817,6 +1828,10 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     // iteraciones leyendo y terminaron sin parche; una sola no basta.
     let mut final_escalation_sent = false;
     let final_escalation_at = (max_iterations * 3 / 4).max(escalation_at + 1);
+
+    // Detección de estancamiento (Fase 5): si el mismo fallo se repite con el
+    // mismo parche o sin progreso, se detiene la rama en vez de quemar turnos.
+    let mut stagnation = crate::stagnation::StagnationDetector::new();
 
     'agent: for iteration in 1..=max_iterations {
         if let crate::session_budget::BudgetDecision::Blocked(reason) = session_budget.check_time()
@@ -2343,9 +2358,22 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                         });
                         break 'agent;
                     }
-                    Ok(TestRun::Failed) => {
+                    Ok(TestRun::Failed(output)) => {
                         last_tests_passed = Some(false);
                         println!("⚠ Tests failed after the agent stopped; asking for a fix.");
+                        if let Some(reason) = stagnation_stop(
+                            &mut stagnation,
+                            &output,
+                            &tool_batch_hash(&tool_calls),
+                            task,
+                        ) {
+                            eprintln!("⛔ {reason}");
+                            emit(crate::tools::AgentEvent::TaskComplete {
+                                success: false,
+                                summary: reason,
+                            });
+                            break 'agent;
+                        }
                         messages.push(crate::llm::Message {
                             role: "user".into(),
                             content: format!(
@@ -2403,6 +2431,8 @@ Do not reply with analysis or questions — act."
         // La retroalimentación se envía después de todos los mensajes `tool`,
         // nunca entre la tool call y su resultado (rompería el protocolo).
         let mut post_tool_feedback: Vec<String> = Vec::new();
+        // Huella del lote antes de consumirlo (se usa si los tests fallan).
+        let batch_hash = tool_batch_hash(&tool_calls);
 
         for call in tool_calls {
             let name = &call["tool"];
@@ -2762,9 +2792,19 @@ Do not reply with analysis or questions — act."
                     last_tests_passed = Some(true);
                     println!("✅ Tests passed after edits.");
                 }
-                Ok(TestRun::Failed) => {
+                Ok(TestRun::Failed(output)) => {
                     last_tests_passed = Some(false);
                     println!("⚠ Tests failed after edits; giving feedback to the model.");
+                    if let Some(reason) =
+                        stagnation_stop(&mut stagnation, &output, &batch_hash, task)
+                    {
+                        eprintln!("⛔ {reason}");
+                        emit(crate::tools::AgentEvent::TaskComplete {
+                            success: false,
+                            summary: reason,
+                        });
+                        break 'agent;
+                    }
                     messages.push(crate::llm::Message {
                         role: "user".into(),
                         content: format!(
@@ -2799,7 +2839,7 @@ Do not reply with analysis or questions — act."
             Ok(TestRun::Passed) => {
                 println!("✅ Final tests passed!");
             }
-            Ok(TestRun::Failed) => {
+            Ok(TestRun::Failed(_)) => {
                 println!(
                     "⚠ Tests failed. Consider running with --verify flag for bounded verification."
                 );
@@ -3039,19 +3079,27 @@ fn write_auto_transcript(
 /// Local models often run with a 4k-8k context window; a single `read_file` on a
 /// large source file would otherwise evict the task description and the agent
 /// would start answering questions instead of editing code.
-const MAX_TOOL_OUTPUT_CHARS: usize = 6_000;
+/// Tope absoluto (caracteres). El presupuesto real lo fija `token_budget`,
+/// que deriva de la ventana del modelo; esta constante solo evita valores
+/// absurdos si la ventana es enorme.
+const MAX_TOOL_OUTPUT_CHARS: usize = 24_000;
 
 /// Maximum characters of automatic project context injected in chat/auto.
 ///
 /// The analyzer can return README, module lists and objectives; on small models
 /// this preamble can consume most of the window before the user's task arrives.
-const MAX_PROJECT_CONTEXT_CHARS: usize = 8_000;
+/// Tope absoluto para el contexto de proyecto (ver `token_budget`).
+const MAX_PROJECT_CONTEXT_CHARS: usize = 16_000;
 
 fn truncate_project_context(context: &str) -> String {
-    if context.chars().count() <= MAX_PROJECT_CONTEXT_CHARS {
+    // Presupuesto por tokens: C - sistema - tools - respuesta - margen.
+    let limit = crate::token_budget::active()
+        .project_context_chars()
+        .min(MAX_PROJECT_CONTEXT_CHARS);
+    if context.chars().count() <= limit {
         return context.to_string();
     }
-    let keep = MAX_PROJECT_CONTEXT_CHARS / 2;
+    let keep = limit / 2;
     let head: String = context.chars().take(keep).collect();
     let tail: String = context
         .chars()
@@ -3348,12 +3396,51 @@ fn changed_source_files(
 }
 
 /// Resultado de ejecutar los tests del proyecto.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum TestRun {
     Passed,
-    Failed,
+    /// Fallo con la salida combinada, para poder calcular una huella estable.
+    Failed(String),
     /// No se detectó un framework de tests: no es un fallo del agente.
     NoFramework,
+}
+
+/// Huella estable del lote de tool calls de un turno.
+///
+/// Sirve como "hash del parche": si el modelo repite exactamente las mismas
+/// llamadas y vuelve a fallar igual, no tiene sentido seguir.
+fn tool_batch_hash(tool_calls: &[serde_json::Value]) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    for call in tool_calls {
+        hasher.update(call.to_string().as_bytes());
+        hasher.update(b"\n");
+    }
+    format!("{:x}", hasher.finalize())
+}
+
+/// Registra el fallo en el detector y devuelve un motivo si hay que detenerse.
+fn stagnation_stop(
+    detector: &mut crate::stagnation::StagnationDetector,
+    test_output: &str,
+    patch_hash: &str,
+    task: &str,
+) -> Option<String> {
+    let fingerprint =
+        crate::stagnation::FailureFingerprint::from_output(test_output, &[], &[], None);
+    // La hipótesis es el propio texto de la tarea en este turno; si el modelo
+    // cambia de enfoque, `patch_hash` cambia y se permite un reintento.
+    match detector.observe(&fingerprint, patch_hash, task) {
+        crate::stagnation::StagnationDecision::StopIdenticalPatch => Some(format!(
+            "estancamiento: el mismo fallo ({}) con el mismo parche; no se repite",
+            fingerprint.error_type
+        )),
+        crate::stagnation::StagnationDecision::StopBranch { repeated } => Some(format!(
+            "estancamiento: {} intentos con el mismo fallo ({}) sin progreso; se detiene la rama",
+            repeated, fingerprint.error_type
+        )),
+        _ => None,
+    }
 }
 
 /// ¿Debe `auto` ejecutar los tests del proyecto automáticamente?
@@ -3418,7 +3505,9 @@ fn run_tests(cwd: &Path) -> Result<TestRun, String> {
     Ok(if output.status.success() {
         TestRun::Passed
     } else {
-        TestRun::Failed
+        let mut text = String::from_utf8_lossy(&output.stdout).to_string();
+        text.push_str(&String::from_utf8_lossy(&output.stderr));
+        TestRun::Failed(text)
     })
 }
 
@@ -3435,10 +3524,13 @@ fn has_python_tests(cwd: &Path) -> bool {
 
 /// Truncate a tool result keeping the head and the tail, with a clear marker.
 fn truncate_tool_output(tool: &str, output: &str) -> String {
-    if output.chars().count() <= MAX_TOOL_OUTPUT_CHARS {
+    let limit = crate::token_budget::active()
+        .tool_output_chars()
+        .min(MAX_TOOL_OUTPUT_CHARS);
+    if output.chars().count() <= limit {
         return output.to_string();
     }
-    let keep = MAX_TOOL_OUTPUT_CHARS / 2;
+    let keep = limit / 2;
     let head: String = output.chars().take(keep).collect();
     let tail: String = output
         .chars()
@@ -6283,6 +6375,7 @@ pub async fn cmd_verify_clean(
         timeout_per_command: std::time::Duration::from_secs(timeout_secs.max(1)),
         profile: profile.to_string(),
         policy_version: policy_version.to_string(),
+        require_isolation: crate::sandbox::env_flag("LAI_VERIFY_SANDBOX"),
     };
 
     println!("Verificación limpia sobre {} …", request.base_commit);
@@ -6290,9 +6383,58 @@ pub async fn cmd_verify_clean(
     let json = result.to_json();
     println!("{json}");
 
+    // Firma opcional (integridad y procedencia, no corrección). Se calcula una
+    // sola vez y se reutiliza para la puerta de aceptación.
+    let signed_artifact = match crate::verify_signing::maybe_sign(&result) {
+        Ok(artifact) => artifact,
+        Err(e) => {
+            eprintln!("⚠ No se pudo firmar el artefacto: {e}");
+            None
+        }
+    };
+
     if let Some(path) = output {
         if let Err(e) = std::fs::write(path, &json) {
             eprintln!("No se pudo escribir {path}: {e}");
+        }
+        match signed_artifact.as_ref() {
+            Some(artifact) => {
+                let sig_path = format!("{path}.sig.json");
+                match serde_json::to_string_pretty(artifact) {
+                    Ok(sig) => match std::fs::write(&sig_path, sig) {
+                        Ok(()) => println!("🔏 Artefacto firmado (Ed25519): {sig_path}"),
+                        Err(e) => eprintln!("⚠ No se pudo escribir la firma: {e}"),
+                    },
+                    Err(e) => eprintln!("⚠ No se pudo serializar la firma: {e}"),
+                }
+            }
+            None => {
+                println!("ℹ Artefacto sin firmar (define LAI_VERIFIER_SIGNING_KEY para firmarlo)");
+            }
+        }
+    }
+
+    // Puerta de aceptación (G.1): el verificador emite evidencia; esta capa
+    // aplica la política. Los tests nuevos se permiten; los modificados o
+    // eliminados ya son violaciones y no llegan a Success.
+    let acceptance_request = crate::acceptance::AcceptanceRequest {
+        expected_patch_sha256: result.patch_sha256.clone(),
+        expected_base_commit: result.base_commit_sha.clone(),
+        expected_policy_version: result.policy_version.clone(),
+        required_profile: Some(result.profile.clone()),
+        allow_new_tests: true,
+        require_signature: crate::sandbox::env_flag("LAI_REQUIRE_SIGNATURE"),
+    };
+    match crate::acceptance::decide(&result, &acceptance_request, signed_artifact.as_ref()) {
+        crate::acceptance::AcceptanceDecision::Accepted => {
+            println!("✅ ACEPTADO por la puerta de política (evidencia + integridad).");
+        }
+        crate::acceptance::AcceptanceDecision::Rejected(reasons) => {
+            eprintln!("⛔ RECHAZADO por la puerta de política:");
+            for reason in reasons {
+                eprintln!("  - {reason}");
+            }
+            std::process::exit(1);
         }
     }
 

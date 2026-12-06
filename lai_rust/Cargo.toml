@@ -51,6 +51,8 @@ async-trait = "0.1"
 thiserror = "1.0"
 # Solo para matar el grupo de procesos al agotar un timeout en Unix.
 libc = "0.2"
+# Ed25519 para firmar el artefacto de verificación (integridad/procedencia).
+ring = "0.17"
 # lru 0.18 fixa RUSTSEC-2026-0002, RUSTSEC-2026-0253
 lru = { version = "0.18", optional = true }
 # Reemplazar atty (unmaintained RUSTSEC-2024-0375) por is-terminal

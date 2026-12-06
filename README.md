@@ -299,6 +299,17 @@ disponible.
   repositorios confiables o con `--sandbox`.
 - La guarda de manifiestos cubre `write_file`, `edit` y `apply_patch`; el perfil
   `bash` puede saltarla con `cat > Cargo.toml`.
+- **L3 opcional (Landlock).** Con `LAI_LANDLOCK=1` los comandos se ejecutan con
+  un ruleset de Landlock que solo permite escribir en el workspace, el temporal
+  y las rutas de `LAI_LANDLOCK_EXTRA_WRITE`. Se aplica en el proceso hijo, así
+  que el agente nunca queda restringido. `LAI_REQUIRE_LANDLOCK=1` falla cerrado
+  si el kernel no lo soporta. No sustituye a bubblewrap: restringe escrituras,
+  no red ni visibilidad del sistema de archivos.
+- **Verificador limpio.** `lai verify-clean` aplica un parche identificado por
+  SHA-256 en un worktree temporal del commit base y emite un artefacto con
+  estado `Success`/`Failed`/`Inconclusive`. No acepta la tarea por sí solo: la
+  autoridad sigue en el operador/`PolicyEngine`. Con `LAI_VERIFY_SANDBOX=1` los
+  comandos corren en bubblewrap; sin aislamiento no emite `Success`.
 
 ## Tool Registry — CLI Python legado (50+ tools)
 
@@ -337,6 +348,11 @@ Environment variables:
 - `LAI_NGL` - GPU layers (default: `auto`; the launcher cascades until one config fits VRAM)
 - `LAI_MODELS_DIR` - Extra directory to look for `.gguf` files (default: `$HOME/models`)
 - `LAI_REQUIRE_SANDBOX` - `1` makes bubblewrap mandatory (fail-closed)
+- `LAI_LANDLOCK` - `1` confines shell/Python writes with Landlock to the workspace (L3, applied in the child)
+- `LAI_REQUIRE_LANDLOCK` - `1` fails closed if Landlock is unavailable
+- `LAI_LANDLOCK_EXTRA_WRITE` - `:`-separated extra writable paths (e.g. `~/.cargo`)
+- `LAI_DURABLE_BUDGET` - `1` keeps the session budget in SQLite (`.lai/session_budget.db`) with atomic reservations
+- `LAI_VERIFY_SANDBOX` - `1` runs `verify-clean` commands inside bubblewrap; without it the verdict cannot be `Success`
 - `LAI_SANDBOX_ALLOW_NET` - `1` allows network inside the sandbox
 - `LAI_COMMAND_ALLOWLIST` - `1` applies the command allowlist in `auto`
 - `LAI_ALLOW_COMMANDS` - Comma-separated extra allowed commands

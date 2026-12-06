@@ -58,10 +58,14 @@ lai_rust/
     ├── memory_store.rs      # 4-tier memory with provenance and invalidation
     ├── policy.rs            # policy engine used by tools
     ├── session_budget.rs    # presupuesto duro de sesión (tokens/coste/tiempo) con reservas
+    ├── landlock_guard.rs     # Landlock L3: confina escrituras del proceso hijo (pre_exec)
     ├── budget_store.rs      # persistencia del presupuesto de sesión (SQLite/JSON)
     ├── write_scope.rs       # confinamiento de escritura por nodo (rutas, symlinks, diff)
     ├── stagnation.rs        # huella normalizada de fallos y detección de estancamiento
     ├── verify_clean.rs      # verificador independiente en worktree limpio (SHA-256)
+    ├── test_manifest.rs     # manifiesto SHA-256 de tests/oráculos contra el commit base
+    ├── verify_signing.rs    # firma Ed25519 del artefacto (integridad/procedencia)
+    ├── acceptance.rs        # puerta de aceptación: evidencia + hashes + manifiesto
     ├── repair_router.rs     # clasifica fallos de verificación y propone estrategia de reparación
     ├── sandbox.rs           # bubblewrap isolation: preflight + fail-closed wrapper
     ├── contracts.rs         # external verifier contracts + admission gate
@@ -69,6 +73,7 @@ lai_rust/
     ├── repomap.rs           # repository symbol map
     ├── services.rs          # local service management (llama.cpp, gateway, ollama)
     ├── telemetry.rs         # local observability
+    ├── token_budget.rs      # presupuesto de contexto por tokens (C - sistema - tools - respuesta)
     ├── tui.rs               # terminal UI (diff viewer, file tree, chat, tool log)
     ├── init_wizard.rs       # interactive local setup
     ├── mcp_server.rs        # MCP (JSON-RPC 2.0) server exposing lai tools
@@ -218,6 +223,11 @@ cargo install --path .
 - Service binaries are resolved from the environment, never hardcoded:
   `LAI_LLAMA_SERVER`, `LAI_GATEWAY_BIN`, `LAI_GATEWAY_DIR`, `LAI_OLLAMA_BIN`
 - Sandbox environment flags: `LAI_REQUIRE_SANDBOX=1` (mandatory, fail-closed),
+  `LAI_LANDLOCK=1` (confines shell/Python writes in the child; L3),
+  `LAI_REQUIRE_LANDLOCK=1` (fail-closed if the kernel lacks Landlock),
+  `LAI_LANDLOCK_EXTRA_WRITE=…` (`:`-separated extra writable paths),
+  `LAI_DURABLE_BUDGET=1` (SQLite session budget with atomic reservations),
+  `LAI_VERIFY_SANDBOX=1` (`verify-clean` inside bubblewrap; without it no `Success`),
   `LAI_SANDBOX_ALLOW_NET=1` (network inside the sandbox),
   `LAI_COMMAND_ALLOWLIST=1` + `LAI_ALLOW_COMMANDS=a,b` (opt-in command allowlist
   in `auto`), `LAI_PROTECTED_PATHS=…` (extra protected paths)

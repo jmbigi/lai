@@ -66,6 +66,9 @@ pub struct VerificationRequest {
     pub timeout_per_command: Duration,
     pub profile: String,
     pub policy_version: String,
+    /// Exige ejecutar los comandos dentro de bubblewrap. Si no está disponible
+    /// y esto es `true`, el resultado no puede ser `Success`.
+    pub require_isolation: bool,
 }
 
 /// Artefacto inmutable de verificación.
@@ -79,8 +82,17 @@ pub struct VerificationResult {
 
     pub patch_applied: bool,
     pub original_repo_untouched: bool,
+    /// La verificación se ejecutó dentro de un sandbox real.
+    pub isolated: bool,
     pub compile_passed: bool,
     pub tests_passed: bool,
+
+    #[serde(default)]
+    pub base_test_manifest_sha256: String,
+    #[serde(default)]
+    pub patched_test_manifest_sha256: String,
+    #[serde(default)]
+    pub protected_changes: Vec<String>,
 
     pub violations: Vec<String>,
     pub test_results: Vec<TestResult>,
@@ -213,8 +225,12 @@ pub fn run_clean_verification(request: &VerificationRequest) -> VerificationResu
         profile: request.profile.clone(),
         patch_applied: false,
         original_repo_untouched: false,
+        isolated: false,
         compile_passed: false,
         tests_passed: false,
+        base_test_manifest_sha256: String::new(),
+        patched_test_manifest_sha256: String::new(),
+        protected_changes: Vec::new(),
         violations: Vec::new(),
         test_results: Vec::new(),
         execution_time_ms: 0,
@@ -295,7 +311,19 @@ pub fn run_clean_verification(request: &VerificationRequest) -> VerificationResu
         return result;
     }
 
-    // 4. Aplicar el parche exacto.
+    // 4. Manifiesto de tests/oráculos en el commit base (antes del parche).
+    let base_manifest = match crate::test_manifest::snapshot(&worktree) {
+        Ok(manifest) => manifest,
+        Err(e) => {
+            violations.push(format!("no se pudo capturar el manifiesto de tests: {e}"));
+            result.violations = violations;
+            result.execution_time_ms = started.elapsed().as_millis() as u64;
+            return result;
+        }
+    };
+    result.base_test_manifest_sha256 = base_manifest.digest();
+
+    // 5. Aplicar el parche exacto.
     let apply = Command::new("git")
         .arg("-C")
         .arg(&worktree)
@@ -312,11 +340,78 @@ pub fn run_clean_verification(request: &VerificationRequest) -> VerificationResu
         Err(e) => violations.push(format!("git apply no ejecutó: {e}")),
     }
 
-    // 5. Comandos de verificación, solo si el parche se aplicó.
+    // 6. Manifiesto tras aplicar el parche: un test protegido modificado o
+    // eliminado es una violación; un test nuevo se declara como cambio, no se
+    // acepta como sustituto del original.
     if result.patch_applied {
+        match crate::test_manifest::snapshot(&worktree) {
+            Ok(patched) => {
+                result.patched_test_manifest_sha256 = patched.digest();
+                let changes = base_manifest.diff(&patched);
+                for change in &changes {
+                    result.protected_changes.push(change.describe());
+                    if matches!(
+                        change.kind,
+                        crate::test_manifest::ChangeKind::Modified
+                            | crate::test_manifest::ChangeKind::Removed
+                    ) {
+                        violations
+                            .push(format!("oráculo protegido alterado: {}", change.describe()));
+                    }
+                }
+            }
+            Err(e) => violations.push(format!("no se pudo verificar el manifiesto: {e}")),
+        }
+    }
+
+    // 7. Comandos de verificación, solo si el parche se aplicó.
+    //
+    // Aislamiento: si el operador lo exige (`LAI_VERIFY_SANDBOX=1` o
+    // `require_isolation`), los comandos se ejecutan dentro de bubblewrap. Un
+    // verificador que no puede demostrar aislamiento no emite `Success`.
+    let sandbox_status = crate::sandbox::preflight();
+    let want_isolation =
+        request.require_isolation || crate::sandbox::env_flag("LAI_VERIFY_SANDBOX");
+    let mut isolation_failed = false;
+    if want_isolation && !sandbox_status.available {
+        isolation_failed = true;
+        violations.push(format!(
+            "se exigió aislamiento pero bubblewrap no está disponible: {}",
+            sandbox_status.detail
+        ));
+    }
+
+    if result.patch_applied && !isolation_failed {
         for command in &request.commands {
-            let mut cmd = Command::new("sh");
-            cmd.arg("-c").arg(command).current_dir(&worktree);
+            let mut cmd = if want_isolation {
+                match crate::sandbox::build_command_full(
+                    command,
+                    &worktree,
+                    true,
+                    false,
+                    sandbox_status,
+                ) {
+                    Ok(Some(cmd)) => {
+                        result.isolated = true;
+                        cmd
+                    }
+                    Ok(None) => {
+                        isolation_failed = true;
+                        violations
+                            .push("el sandbox no se pudo construir; verificación abortada".into());
+                        break;
+                    }
+                    Err(e) => {
+                        isolation_failed = true;
+                        violations.push(format!("sandbox no disponible: {e}"));
+                        break;
+                    }
+                }
+            } else {
+                let mut cmd = Command::new("sh");
+                cmd.arg("-c").arg(command).current_dir(&worktree);
+                cmd
+            };
             // Sin red por defecto en el verificador.
             if !crate::sandbox::allow_net_from_env() {
                 cmd.env("CARGO_NET_OFFLINE", "true");
@@ -381,6 +476,12 @@ pub fn run_clean_verification(request: &VerificationRequest) -> VerificationResu
     result.tests_passed = all_passed;
 
     result.status = if !result.patch_applied {
+        VerificationStatus::Failed
+    } else if isolation_failed {
+        // Sin el aislamiento exigido no se puede afirmar nada sobre el parche.
+        VerificationStatus::Inconclusive
+    } else if !violations.is_empty() {
+        // Integridad/oráculo comprometido: no hay éxito posible.
         VerificationStatus::Failed
     } else if test_results.is_empty() {
         // Sin comandos no se demostró nada: no es éxito.
@@ -487,6 +588,7 @@ mod tests {
             timeout_per_command: Duration::from_secs(10),
             profile: "unit".into(),
             policy_version: "1".into(),
+            require_isolation: false,
         };
         let result = run_clean_verification(&request);
         assert_eq!(result.status, VerificationStatus::Success, "{result:?}");
@@ -517,6 +619,7 @@ mod tests {
             timeout_per_command: Duration::from_secs(10),
             profile: "unit".into(),
             policy_version: "1".into(),
+            require_isolation: false,
         };
         let result = run_clean_verification(&request);
         assert_eq!(result.status, VerificationStatus::Failed);
@@ -540,6 +643,7 @@ mod tests {
             timeout_per_command: Duration::from_secs(10),
             profile: "unit".into(),
             policy_version: "1".into(),
+            require_isolation: false,
         };
         let result = run_clean_verification(&request);
         assert_eq!(result.status, VerificationStatus::Failed);
@@ -562,6 +666,7 @@ mod tests {
             timeout_per_command: Duration::from_secs(1),
             profile: "unit".into(),
             policy_version: "1".into(),
+            require_isolation: false,
         };
         let result = run_clean_verification(&request);
         assert_eq!(
@@ -592,10 +697,89 @@ mod tests {
             timeout_per_command: Duration::from_secs(10),
             profile: "unit".into(),
             policy_version: "1".into(),
+            require_isolation: false,
         };
         let result = run_clean_verification(&request);
         assert_eq!(result.status, VerificationStatus::Failed);
         assert!(!result.patch_applied);
+    }
+
+    #[test]
+    fn modifying_a_protected_test_is_a_violation_and_fails() {
+        let (dir, _head) = init_repo();
+        std::fs::create_dir_all(dir.path().join("tests")).unwrap();
+        std::fs::write(dir.path().join("tests/a_test.rs"), "assert!(true);\n").unwrap();
+        git_ok(dir.path(), &["add", "."]);
+        git_ok(dir.path(), &["commit", "-q", "-m", "test"]);
+        let head = Command::new("git")
+            .arg("-C")
+            .arg(dir.path())
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .unwrap();
+        let head = String::from_utf8_lossy(&head.stdout).trim().to_string();
+
+        // Parche que cambia el test y el código.
+        std::fs::write(dir.path().join("tests/a_test.rs"), "assert!(false);\n").unwrap();
+        std::fs::write(dir.path().join("file.txt"), "two\n").unwrap();
+        let patch = dir.path().join("candidate.patch");
+        let sha = export_patch(dir.path(), &patch).unwrap();
+        git_ok(dir.path(), &["checkout", "--", "."]);
+
+        let request = VerificationRequest {
+            repo: dir.path().to_path_buf(),
+            base_commit: head,
+            patch_path: patch,
+            patch_sha256: sha,
+            commands: vec!["true".into()],
+            timeout_per_command: Duration::from_secs(10),
+            profile: "unit".into(),
+            policy_version: "1".into(),
+            require_isolation: false,
+        };
+        let result = run_clean_verification(&request);
+        assert_eq!(result.status, VerificationStatus::Failed, "{result:?}");
+        assert!(result
+            .protected_changes
+            .iter()
+            .any(|c| c.contains("tests/a_test.rs")));
+        assert!(result
+            .violations
+            .iter()
+            .any(|v| v.contains("oráculo protegido")));
+    }
+
+    #[test]
+    fn required_isolation_without_sandbox_is_inconclusive() {
+        let (dir, head) = init_repo();
+        std::fs::write(dir.path().join("file.txt"), "two\n").unwrap();
+        let patch = dir.path().join("candidate.patch");
+        let sha = export_patch(dir.path(), &patch).unwrap();
+        git_ok(dir.path(), &["checkout", "--", "file.txt"]);
+
+        let request = VerificationRequest {
+            repo: dir.path().to_path_buf(),
+            base_commit: head,
+            patch_path: patch,
+            patch_sha256: sha,
+            commands: vec!["true".into()],
+            timeout_per_command: Duration::from_secs(10),
+            profile: "unit".into(),
+            policy_version: "1".into(),
+            require_isolation: true,
+        };
+        let result = run_clean_verification(&request);
+        // Con bwrap disponible se ejecuta aislado; sin él, Inconclusive.
+        if result.isolated {
+            assert_eq!(result.status, VerificationStatus::Success, "{result:?}");
+        } else {
+            assert_eq!(
+                result.status,
+                VerificationStatus::Inconclusive,
+                "sin aislamiento exigido no se puede emitir Success: {result:?}"
+            );
+            assert!(result.violations.iter().any(|v| v.contains("aislamiento")));
+        }
     }
 
     #[test]
@@ -609,6 +793,7 @@ mod tests {
             timeout_per_command: Duration::from_secs(1),
             profile: "unit".into(),
             policy_version: "1".into(),
+            require_isolation: false,
         };
         let a = environment_fingerprint(&base, "tools");
         let mut other = base.clone();

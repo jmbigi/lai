@@ -329,3 +329,23 @@
     estado real en vez de mezclar mediciones de momentos distintos.
   estado: implementada
   fecha: 2026-12-06
+
+- id: L-2026-019
+  proyecto: lai
+  fase: cierre-brecha-plan2
+  categoria: seguridad
+  problema: >-
+    Tres garantías se declaraban por la existencia del módulo, no por su efecto:
+    `landlock.rs` no estaba cableado (L3 ausente), el aislamiento del verificador
+    no se comprobaba, y el presupuesto durable solo se probaba con conexiones
+    secuenciales. Además, un límite de escritura de Landlock sobre un archivo
+    devolvía EINVAL si incluía derechos de directorio.
+  recomendacion: >-
+    Probar la garantía con el ataque, no con la presencia del código: escritura
+    fuera del workspace denegada por el kernel, escape por symlink denegado,
+    padre no restringido, y 4 procesos compitiendo por el mismo saldo. Para
+    Landlock, aplicar los derechos MAKE_*/REMOVE_* solo a directorios y dejar
+    WRITE_FILE/TRUNCATE en archivos. El verificador debe exponer `isolated` y
+    no emitir `Success` sin el aislamiento exigido.
+  estado: implementada
+  fecha: 2026-12-06

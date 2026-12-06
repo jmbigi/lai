@@ -1,0 +1,259 @@
+//! Puerta de aceptación (Fase 3, componentes A/G).
+//!
+//! El verificador solo emite evidencia; este módulo es la autoridad técnica que
+//! decide si esa evidencia es suficiente. No confía en un booleano: comprueba
+//! hash del parche, commit base, política, estado, integridad del repositorio,
+//! manifiesto de tests y violaciones.
+
+use crate::verify_clean::{VerificationResult, VerificationStatus};
+use crate::verify_signing::SignedArtifact;
+
+/// Requisitos que el operador/política exige para aceptar.
+#[derive(Debug, Clone)]
+pub struct AcceptanceRequest {
+    pub expected_patch_sha256: String,
+    pub expected_base_commit: String,
+    pub expected_policy_version: String,
+    pub required_profile: Option<String>,
+    /// Permite tests nuevos, pero no modificados/eliminados.
+    pub allow_new_tests: bool,
+    /// Exige firma Ed25519 verificable.
+    pub require_signature: bool,
+}
+
+impl AcceptanceRequest {
+    pub fn strict(
+        patch_sha256: impl Into<String>,
+        base_commit: impl Into<String>,
+        policy_version: impl Into<String>,
+    ) -> Self {
+        Self {
+            expected_patch_sha256: patch_sha256.into().to_ascii_lowercase(),
+            expected_base_commit: base_commit.into(),
+            expected_policy_version: policy_version.into(),
+            required_profile: None,
+            allow_new_tests: false,
+            require_signature: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AcceptanceDecision {
+    Accepted,
+    Rejected(Vec<String>),
+}
+
+impl AcceptanceDecision {
+    pub fn is_accepted(&self) -> bool {
+        matches!(self, Self::Accepted)
+    }
+
+    pub fn reasons(&self) -> &[String] {
+        match self {
+            Self::Accepted => &[],
+            Self::Rejected(reasons) => reasons,
+        }
+    }
+}
+
+/// Decide con la evidencia del verificador y una firma opcional.
+pub fn decide(
+    result: &VerificationResult,
+    request: &AcceptanceRequest,
+    signature: Option<&SignedArtifact>,
+) -> AcceptanceDecision {
+    let mut reasons = Vec::new();
+
+    if !matches!(
+        result.status,
+        VerificationStatus::Success | VerificationStatus::SuccessWithDeclaredGaps
+    ) {
+        reasons.push(format!("estado no aceptable: {:?}", result.status));
+    }
+    if result.patch_sha256.to_ascii_lowercase() != request.expected_patch_sha256 {
+        reasons.push(format!(
+            "hash del parche no coincide: {} != {}",
+            result.patch_sha256, request.expected_patch_sha256
+        ));
+    }
+    if result.base_commit_sha != request.expected_base_commit {
+        reasons.push(format!(
+            "commit base no coincide: {} != {}",
+            result.base_commit_sha, request.expected_base_commit
+        ));
+    }
+    if result.policy_version != request.expected_policy_version {
+        reasons.push(format!(
+            "política no coincide: {} != {}",
+            result.policy_version, request.expected_policy_version
+        ));
+    }
+    if let Some(profile) = &request.required_profile {
+        if &result.profile != profile {
+            reasons.push(format!(
+                "perfil no coincide: {} != {}",
+                result.profile, profile
+            ));
+        }
+    }
+    if !result.patch_applied {
+        reasons.push("el parche no se aplicó".to_string());
+    }
+    if !result.original_repo_untouched {
+        reasons.push("el repositorio original cambió durante la verificación".to_string());
+    }
+    if !result.compile_passed {
+        reasons.push("la compilación no pasó".to_string());
+    }
+    if !result.tests_passed {
+        reasons.push("los tests no pasaron".to_string());
+    }
+    if !result.violations.is_empty() {
+        reasons.push(format!("violaciones: {}", result.violations.join("; ")));
+    }
+    if result.base_test_manifest_sha256 != result.patched_test_manifest_sha256 {
+        reasons.push(format!(
+            "manifiesto de tests cambió: {} != {}",
+            result.base_test_manifest_sha256, result.patched_test_manifest_sha256
+        ));
+    }
+    if !request.allow_new_tests && !result.protected_changes.is_empty() {
+        reasons.push(format!(
+            "cambios en archivos protegidos: {}",
+            result.protected_changes.join("; ")
+        ));
+    }
+
+    if request.require_signature {
+        match signature {
+            None => reasons.push("se requiere firma Ed25519 y no se proporcionó".to_string()),
+            Some(artifact) => {
+                let canonical = match serde_json::to_vec(result) {
+                    Ok(bytes) => bytes,
+                    Err(e) => {
+                        reasons.push(format!("no se pudo canonicalizar el resultado: {e}"));
+                        Vec::new()
+                    }
+                };
+                if !canonical.is_empty() && artifact.payload.as_bytes() != canonical.as_slice() {
+                    reasons.push("la firma no cubre el resultado actual".to_string());
+                }
+                if let Err(e) = crate::verify_signing::verify_signed_artifact(artifact) {
+                    reasons.push(format!("firma inválida: {e}"));
+                }
+            }
+        }
+    }
+
+    if reasons.is_empty() {
+        AcceptanceDecision::Accepted
+    } else {
+        AcceptanceDecision::Rejected(reasons)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::verify_clean::TestResult;
+
+    fn result() -> VerificationResult {
+        VerificationResult {
+            base_commit_sha: "abc".into(),
+            patch_sha256: "d".repeat(64),
+            environment_sha256: "e".repeat(64),
+            policy_version: "1".into(),
+            profile: "unit".into(),
+            patch_applied: true,
+            original_repo_untouched: true,
+            isolated: true,
+            compile_passed: true,
+            tests_passed: true,
+            base_test_manifest_sha256: "m".into(),
+            patched_test_manifest_sha256: "m".into(),
+            protected_changes: Vec::new(),
+            violations: Vec::new(),
+            test_results: vec![TestResult {
+                command: "true".into(),
+                exit_code: Some(0),
+                passed: true,
+                timed_out: false,
+                duration_ms: 1,
+                output_tail: String::new(),
+            }],
+            execution_time_ms: 1,
+            status: VerificationStatus::Success,
+        }
+    }
+
+    fn request() -> AcceptanceRequest {
+        AcceptanceRequest::strict("d".repeat(64), "abc", "1")
+    }
+
+    #[test]
+    fn accepts_complete_evidence() {
+        assert_eq!(
+            decide(&result(), &request(), None),
+            AcceptanceDecision::Accepted
+        );
+    }
+
+    #[test]
+    fn rejects_wrong_patch_hash_or_base() {
+        let mut r = result();
+        r.patch_sha256 = "f".repeat(64);
+        let d = decide(&r, &request(), None);
+        assert!(!d.is_accepted());
+        assert!(d.reasons().iter().any(|s| s.contains("hash del parche")));
+
+        let mut r = result();
+        r.base_commit_sha = "zzz".into();
+        let d = decide(&r, &request(), None);
+        assert!(d.reasons().iter().any(|s| s.contains("commit base")));
+    }
+
+    #[test]
+    fn rejects_manifest_change_and_protected_additions_by_default() {
+        let mut r = result();
+        r.patched_test_manifest_sha256 = "n".into();
+        assert!(!decide(&r, &request(), None).is_accepted());
+
+        let mut r = result();
+        r.protected_changes = vec!["tests/new_test.rs añadido".into()];
+        assert!(!decide(&r, &request(), None).is_accepted());
+
+        let mut relaxed = request();
+        relaxed.allow_new_tests = true;
+        assert_eq!(decide(&r, &relaxed, None), AcceptanceDecision::Accepted);
+    }
+
+    #[test]
+    fn accepts_a_valid_signature_when_required() {
+        use crate::verify_signing::{generate_keypair, sign_payload, verify_signed_artifact};
+        let dir = tempfile::TempDir::new().unwrap();
+        let (pkcs8, _) = generate_keypair().unwrap();
+        let key_path = dir.path().join("verifier.key");
+        std::fs::write(&key_path, pkcs8).unwrap();
+
+        let r = result();
+        let payload = serde_json::to_vec(&r).unwrap();
+        let artifact = sign_payload(&payload, &key_path).unwrap();
+        verify_signed_artifact(&artifact).unwrap();
+
+        let mut req = request();
+        req.require_signature = true;
+        assert!(decide(&r, &req, Some(&artifact)).is_accepted());
+    }
+
+    #[test]
+    fn rejects_inconclusive_and_signature_required_without_key() {
+        let mut r = result();
+        r.status = VerificationStatus::Inconclusive;
+        assert!(!decide(&r, &request(), None).is_accepted());
+
+        let mut req = request();
+        req.require_signature = true;
+        assert!(!decide(&result(), &req, None).is_accepted());
+    }
+}

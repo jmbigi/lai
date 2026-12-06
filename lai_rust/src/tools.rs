@@ -529,6 +529,17 @@ fn kill_process_tree(child: &mut std::process::Child) {
     let _ = child.wait();
 }
 
+/// Variante de [`run_with_timeout`] que mantiene vivo un guard (Landlock)
+/// hasta que el proceso hijo ha arrancado.
+pub(crate) fn run_with_timeout_confined(
+    command: Command,
+    timeout: Duration,
+    guard: Option<crate::landlock_guard::WriteConfiner>,
+) -> Result<std::process::Output> {
+    let _keep = guard;
+    run_with_timeout(command, timeout)
+}
+
 /// Ejecuta un proceso con un límite de tiempo real.
 ///
 /// `Command::output()` no tiene timeout: si un test o un servidor se cuelga,
@@ -1714,7 +1725,9 @@ fn run_python_tool_with(args: &HashMap<String, Value>, require_sandbox: bool) ->
         ));
     }
     let want_sandbox = require_sandbox || explicit_sandbox.unwrap_or(true);
-    let cmd = if want_sandbox {
+    // El guard de Landlock debe vivir hasta que el hijo arranque, así que se
+    // devuelve junto al comando y se pasa a `run_with_timeout_confined`.
+    let (cmd, confiner) = if want_sandbox {
         let workspace = std::env::current_dir()?;
         let allow_net =
             arg_bool(args, "sandbox_network", false) || crate::sandbox::allow_net_from_env();
@@ -1724,7 +1737,7 @@ fn run_python_tool_with(args: &HashMap<String, Value>, require_sandbox: bool) ->
             std::path::PathBuf::from(&temp_path),
             "/tmp/lai_script.py".to_string(),
         )];
-        crate::sandbox::build_command_with_binds(
+        let cmd = crate::sandbox::build_command_with_binds(
             "python3 /tmp/lai_script.py",
             &workspace,
             require_sandbox,
@@ -1737,13 +1750,17 @@ fn run_python_tool_with(args: &HashMap<String, Value>, require_sandbox: bool) ->
                 "sandbox solicitado pero no disponible: {}",
                 crate::sandbox::preflight().detail
             )
-        })?
+        })?;
+        (cmd, None)
     } else {
         let mut cmd = Command::new("python3");
         cmd.arg(&temp_path);
-        cmd
+        let workspace = std::env::current_dir()?;
+        let confiner = maybe_confine(&mut cmd, &workspace)?;
+        (cmd, confiner)
     };
-    let output = run_with_timeout(cmd, Duration::from_secs(timeout_secs as u64))?;
+    let output =
+        run_with_timeout_confined(cmd, Duration::from_secs(timeout_secs as u64), confiner)?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     let mut result = stdout.to_string();
@@ -1878,6 +1895,58 @@ impl ToolProfile {
     }
 }
 
+/// Aplica el confinamiento de escritura con Landlock (L3) al comando.
+///
+/// El guard devuelto debe seguir vivo hasta que el proceso hijo haya arrancado
+/// (`pre_exec` necesita el fd del ruleset). Se usa solo cuando **no** hay
+/// bubblewrap: restringir el propio `bwrap` rompería su montaje.
+fn maybe_confine(
+    cmd: &mut Command,
+    workspace: &std::path::Path,
+) -> Result<Option<crate::landlock_guard::WriteConfiner>> {
+    #[cfg(target_os = "linux")]
+    {
+        if !crate::landlock_guard::enabled_from_env() && !crate::landlock_guard::required_from_env()
+        {
+            return Ok(None);
+        }
+        let required = crate::landlock_guard::required_from_env();
+        match crate::landlock_guard::WriteConfiner::new(&[workspace.to_path_buf()]) {
+            Ok(Some(confiner)) => {
+                confiner.attach(cmd)?;
+                Ok(Some(confiner))
+            }
+            Ok(None) => {
+                if required {
+                    anyhow::bail!(
+                        "LAI_REQUIRE_LANDLOCK=1 pero Landlock no está disponible en este kernel; \
+                         se niega a ejecutar sin confinamiento de escritura"
+                    );
+                }
+                eprintln!(
+                    "⚠ LAI_LANDLOCK=1 pero Landlock no está disponible; \
+                     se ejecuta sin confinamiento de escritura"
+                );
+                Ok(None)
+            }
+            Err(e) => {
+                if required {
+                    return Err(anyhow::anyhow!(
+                        "LAI_REQUIRE_LANDLOCK=1 y Landlock falló: {e}"
+                    ));
+                }
+                eprintln!("⚠ Landlock falló ({e}); se ejecuta sin confinamiento de escritura");
+                Ok(None)
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (cmd, workspace);
+        Ok(None)
+    }
+}
+
 /// Ejecuta un comando de shell con timeout. Compartido por `run_command` y
 /// `bash` (perfil mínimo).
 ///
@@ -1953,6 +2022,12 @@ fn run_shell_tool_with(args: &HashMap<String, Value>, require_sandbox: bool) -> 
         if let Some(cwd) = cwd {
             cmd.current_dir(cwd);
         }
+        // L3: Landlock en el hijo, solo si no hay bubblewrap.
+        let workspace = match cwd {
+            Some(dir) => std::path::PathBuf::from(dir),
+            None => std::env::current_dir()?,
+        };
+        let _confiner = maybe_confine(&mut cmd, &workspace)?;
         run_with_timeout(cmd, Duration::from_secs(timeout_secs as u64))?
     };
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -3117,6 +3192,82 @@ async def go():\n\
         let ctx = ToolContext::new();
         let err = func(args(json!({"timeout": 1})), ctx).await.unwrap_err();
         assert!(err.to_string().contains("command"), "{err}");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn run_command_with_landlock_blocks_writes_outside_the_workspace() {
+        // Solo se ejecuta si el kernel soporta Landlock.
+        if crate::landlock_guard::WriteConfiner::new(&[])
+            .unwrap()
+            .is_none()
+        {
+            eprintln!("Landlock no disponible; test omitido");
+            return;
+        }
+        let inside = tempfile::TempDir::new().unwrap();
+        let base = std::env::var("HOME")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|_| std::path::PathBuf::from("/var/tmp"));
+        let outside = tempfile::Builder::new()
+            .prefix("lai-landlock-it-")
+            .tempdir_in(base)
+            .unwrap();
+
+        let registry = ToolRegistry::new();
+        let func = registry.tools.get("run_command").unwrap();
+        let ctx = ToolContext::new();
+
+        let ok_path = inside.path().join("ok.txt");
+        std::env::set_var("LAI_LANDLOCK", "1");
+        let ok = func(
+            args(json!({
+                "command": format!("echo hi > {}", ok_path.display()),
+                "cwd": inside.path().to_string_lossy(),
+                "sandbox": false
+            })),
+            ctx.clone(),
+        )
+        .await;
+        assert!(
+            ok.is_ok(),
+            "escribir dentro del workspace debe funcionar: {:?}",
+            ok.err()
+        );
+        assert!(ok_path.exists());
+
+        let bad_path = outside.path().join("bad.txt");
+        let bad = func(
+            args(json!({
+                "command": format!("echo hi > {}", bad_path.display()),
+                "cwd": inside.path().to_string_lossy(),
+                "sandbox": false
+            })),
+            ctx,
+        )
+        .await;
+        // El comando se ejecuta pero el kernel niega la escritura: el resultado
+        // contiene el código de salida distinto de cero.
+        std::env::remove_var("LAI_LANDLOCK");
+        match bad {
+            Ok(out) => {
+                let text = format!("{out:?}");
+                assert!(
+                    text.contains("EXIT CODE")
+                        || text.contains("denied")
+                        || text.contains("Permission"),
+                    "se esperaba un fallo de escritura, salida: {text}"
+                );
+            }
+            Err(e) => assert!(
+                e.to_string().contains("Permission") || e.to_string().contains("denied"),
+                "error inesperado: {e}"
+            ),
+        }
+        assert!(
+            !bad_path.exists(),
+            "el archivo no debe existir fuera del workspace"
+        );
     }
 
     #[tokio::test]
