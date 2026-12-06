@@ -349,3 +349,23 @@
     no emitir `Success` sin el aislamiento exigido.
   estado: implementada
   fecha: 2026-12-06
+
+- id: L-2026-020
+  proyecto: lai
+  fase: recuperacion-lai-py
+  categoria: integridad
+  problema: >-
+    `lai.py` quedó estructuralmente corrupto en el commit e33a406 ("auto commit
+    after replace_lines"): sus primeras líneas fueron sustituidas por un módulo
+    `fibonacci` de ejemplo y el CLI real quedó anidado dentro de una función.
+    El archivo "compilaba" porque todo el cuerpo era válido dentro de esa
+    función, así que ninguna comprobación sintáctica lo detectó; solo falló al
+    importarlo (`NameError: Optional`) y al recolectar los tests.
+  recomendacion: >-
+    Tras cualquier edición hecha por `auto`, comprobar el efecto con el
+    verificador (importar el módulo, no solo `py_compile`) y con `git diff`
+    del archivo completo. Un archivo que compila puede seguir estando
+    destruido. Recuperar el encabezado sano del historial (`git show <commit>`)
+    y validar con `pyflakes` que no quedan nombres indefinidos.
+  estado: implementada
+  fecha: 2026-12-06
