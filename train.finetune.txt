@@ -1,0 +1,64 @@
+Escribe una función Python que fusione intervalos solapados. def merge_intervals(intervals):
+    if not intervals:
+        return []
+    sorted_intervals = sorted(intervals, key=lambda x: x[0])
+    merged = [sorted_intervals[0]]
+    for current in sorted_intervals[1:]:
+        last = merged[-1]
+        if current[0] <= last[1]:
+            merged[-1] = [last[0], max(last[1], current[1])]
+        else:
+            merged.append(current)
+    return merged
+Implementa codificación RLE (run-length encoding) para una cadena. def rle_encode(s):
+    if not s:
+        return []
+    result = []
+    previous_char = s[0]
+    count = 1
+    for char in s[1:]:
+        if char == previous_char:
+            count += 1
+        else:
+            result.append([previous_char, count])
+            previous_char = char
+            count = 1
+    result.append([previous_char, count])
+    return result
+Escribe una función que verifique si una cadena de paréntesis está balanceada. def is_balanced(s):
+    stack = []
+    pairs = {')': '(', '}': '{', ']': '['}
+    for char in s:
+        if char in pairs.values():
+            stack.append(char)
+        elif char in pairs:
+            if not stack or stack.pop() != pairs[char]:
+                return False
+    return len(stack) == 0
+Implementa búsqueda binaria en una lista ordenada. def binary_search(arr, target):
+    left, right = 0, len(arr) - 1
+    while left <= right:
+        mid = (left + right) // 2
+        if arr[mid] == target:
+            return mid
+        elif arr[mid] < target:
+            left = mid + 1
+        else:
+            right = mid - 1
+    return -1
+Escribe una función que calcule el factorial de un número de forma iterativa. def factorial(n):
+    if n < 0:
+        raise ValueError("n must be non-negative")
+    result = 1
+    for i in range(2, n + 1):
+        result *= i
+    return result
+Implementa la serie de Fibonacci con memoización. def fibonacci(n, memo=None):
+    if memo is None:
+        memo = {}
+    if n in memo:
+        return memo[n]
+    if n <= 1:
+        return n
+    memo[n] = fibonacci(n - 1, memo) + fibonacci(n - 2, memo)
+    return memo[n]
