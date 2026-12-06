@@ -5,6 +5,69 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-06
+
+### Added
+- **Session budget with reservations** (`session_budget.rs`) — `check_call` now
+  projects `tokens_reserved`/`cost_cents_reserved`, so two consecutive calls
+  cannot each pass under the limit; `settle()` reconciles a reservation with the
+  real usage and `release()` frees a failed call.
+- **Durable session budget** (`budget_store.rs`) — SQLite store with
+  `BEGIN IMMEDIATE` atomic reservations, `budget_events` audit table, stale
+  reservation reconciliation and no refund on rollback. Enabled in `auto` with
+  `LAI_DURABLE_BUDGET=1`; tested with 4 competing **processes**.
+- **Write scopes L1/L2** (`write_scope.rs`) — rejects `..`, absolute paths
+  outside the workspace, symlink escapes, protected tests/lockfiles/`swebench`,
+  and validates the full diff plus `max_diff_lines`.
+- **Landlock L3** (`landlock_guard.rs`) — write-only Landlock ruleset applied in
+  the child via `pre_exec`; the kernel denies writes outside the workspace and
+  symlink escapes, and the agent process stays unrestricted. `LAI_LANDLOCK=1`,
+  `LAI_REQUIRE_LANDLOCK=1`, `LAI_LANDLOCK_EXTRA_WRITE`.
+- **Clean verifier** (`verify_clean.rs`, `lai verify-clean`) — applies a patch
+  identified by SHA-256 to a detached worktree of the base commit and emits a
+  structured artifact with `Success`/`Failed`/`Inconclusive`. A timeout is
+  `Inconclusive`, never `Failed`; the original repo is checked untouched.
+- **Test manifest** (`test_manifest.rs`) — SHA-256 manifest of tests/oracles;
+  modifying a protected test is a violation and fails verification.
+- **Ed25519 signing** (`verify_signing.rs`) — optional signature of the artifact
+  (`LAI_VERIFIER_SIGNING_KEY`); proves integrity/provenance, not correctness.
+- **Acceptance gate** (`acceptance.rs`) — enforces patch hash, base commit,
+  policy version, profile, test manifest and (optionally) a valid signature.
+- **Stagnation detection** (`stagnation.rs`) — normalized failure fingerprint;
+  same failure with the same patch stops the branch, a new hypothesis allows a
+  justified retry. Wired into `auto` when tests fail.
+- **Token-based context budget** (`token_budget.rs`) — replaces fixed character
+  limits with `C − system − tools − response − margin`, derived from the real
+  window in `auto`.
+- **Best-of-N metrics** (`swebench/bestof_metrics.py`) — `pass@k`, `best@k`,
+  `pass^k` and the selection gap, so generation can be told apart from selection.
+- **`lai verify-clean` subcommand** (34th subcommand).
+
+### Fixed
+- **`lai.py` corruption** — the Python CLI header had been replaced by an
+  example module (the whole CLI was nested inside a function); `py_compile`
+  passed but `import lai` failed. Header restored, `pyflakes` clean, `pytest
+  tests/` back to 113 passing.
+- **`ESTADO_2026-12-06.md`** — corrected test/subcommand/tool counts (the 385
+  figure was the library suite only).
+- **clippy/fmt drift** — `needless_borrow`, `redundant_closure`,
+  `field_reassign_with_default`, plus `cargo fmt` across the crate.
+- **`.gitignore`** — `models/`, `datasets/`, `tmp_repos/` no longer at risk of
+  being committed.
+
+### Changed
+- Tool output and project-context truncation now derive from the token budget
+  (absolute caps kept only as a safety net).
+- `README.md`/`AGENTS.md` stats are generated and verified by
+  `scripts/check_docs_stats.py`.
+
+### Security
+- Landlock write confinement (L3) for shell/Python when bubblewrap is not used.
+- `verify-clean` refuses to emit `Success` without the required isolation
+  (`LAI_VERIFY_SANDBOX=1`).
+
+---
+
 ## [Unreleased] - 2026-12-05
 
 ### Added
