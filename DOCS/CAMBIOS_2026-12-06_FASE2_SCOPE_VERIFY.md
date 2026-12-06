@@ -31,6 +31,9 @@
 - Nuevos módulos `write_scope.rs` (validación L1/L2, symlinks, `..`, diff),
   `stagnation.rs` (huella normalizada y decisión de rama), `budget_store.rs`
   (persistencia del presupuesto) y `verify_clean.rs`.
+- `LAI_DURABLE_BUDGET=1` activa el almacén durable en `auto`: reserva antes de
+  la llamada, reconcilia con el consumo real y libera si la llamada falla. Si
+  el almacén no se puede abrir, se avisa y se sigue con el guard en memoria.
 - `scripts/check_docs_stats.py --fix` actualiza README/AGENTS a **34**
   subcomandos y **27** herramientas.
 

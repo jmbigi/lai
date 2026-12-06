@@ -444,10 +444,73 @@ fn record_event(
     Ok(())
 }
 
+/// Espejo opcional del presupuesto durable para el bucle `auto`.
+///
+/// Se activa con `LAI_DURABLE_BUDGET=1`. Si el almacén falla, el error se
+/// propaga al llamador, que debe decidir; nunca se ignora en silencio.
+pub struct DurableBudget {
+    store: BudgetStore,
+    session_id: String,
+}
+
+impl DurableBudget {
+    /// Abre el almacén en `<workspace>/.lai/session_budget.db`.
+    pub fn open(workspace: &Path, session_id: &str) -> Result<Self> {
+        let mut store = BudgetStore::open(&BudgetStore::default_path(workspace))?;
+        let deadline = now_ms().saturating_add(30 * 60 * 1000);
+        store.ensure_session(session_id, 1_000_000, 500, deadline)?;
+        // Una reserva huérfana de un proceso anterior no debe bloquear.
+        store.reconcile_stale_reservations(session_id)?;
+        Ok(Self {
+            store,
+            session_id: session_id.to_string(),
+        })
+    }
+
+    pub fn enabled() -> bool {
+        matches!(
+            std::env::var("LAI_DURABLE_BUDGET")
+                .unwrap_or_default()
+                .trim()
+                .to_ascii_lowercase()
+                .as_str(),
+            "1" | "true" | "yes" | "on"
+        )
+    }
+
+    pub fn reserve(&mut self, tokens: u64, cost_cents: u64) -> Result<ReserveOutcome> {
+        self.store.reserve(&self.session_id, tokens, cost_cents)
+    }
+
+    pub fn settle(
+        &mut self,
+        reserved_tokens: u64,
+        reserved_cost_cents: u64,
+        actual_tokens: u64,
+        actual_cost_cents: u64,
+    ) -> Result<()> {
+        self.store.settle(
+            &self.session_id,
+            reserved_tokens,
+            reserved_cost_cents,
+            actual_tokens,
+            actual_cost_cents,
+        )
+    }
+
+    pub fn release(&mut self, reserved_tokens: u64, reserved_cost_cents: u64) -> Result<()> {
+        self.store
+            .release(&self.session_id, reserved_tokens, reserved_cost_cents)
+    }
+
+    pub fn snapshot(&self) -> Result<Option<BudgetSnapshot>> {
+        self.store.snapshot(&self.session_id)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
     fn store() -> (BudgetStore, tempfile::TempDir) {
         let dir = tempfile::TempDir::new().unwrap();
         let store = BudgetStore::open(&dir.path().join("budget.db")).unwrap();

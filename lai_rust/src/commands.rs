@@ -1365,6 +1365,28 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     let mut session_budget = crate::session_budget::SessionBudget::from_env();
     let mut budget_blocked = false;
 
+    // Presupuesto durable (P0.19): opcional con `LAI_DURABLE_BUDGET=1`. Si no
+    // se puede abrir, se avisa y se sigue con el guard en memoria; el aviso es
+    // explícito, no un fallback silencioso.
+    let mut durable_budget: Option<crate::budget_store::DurableBudget> =
+        if crate::budget_store::DurableBudget::enabled() {
+            match std::env::current_dir()
+                .map_err(anyhow::Error::from)
+                .and_then(|cwd| crate::budget_store::DurableBudget::open(&cwd, &session_id))
+            {
+                Ok(b) => Some(b),
+                Err(e) => {
+                    eprintln!(
+                        "⚠ LAI_DURABLE_BUDGET=1 pero no se pudo abrir el almacén ({e}); \
+                         se usa solo el presupuesto en memoria."
+                    );
+                    None
+                }
+            }
+        } else {
+            None
+        };
+
     // Emit event helper for TUI/logging
     let emit = |event: crate::tools::AgentEvent| {
         if let Some(tx) = &event_tx {
@@ -2038,6 +2060,41 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 }
             }
         }
+        // Reserva en el almacén durable (si está activo) antes del guard en
+        // memoria. Un fallo del almacén bloquea: no se arriesga a sobreconsumir.
+        if let Some(store) = durable_budget.as_mut() {
+            match store.reserve(reserve_tokens, 0) {
+                Ok(crate::budget_store::ReserveOutcome::Granted { .. }) => {}
+                Ok(crate::budget_store::ReserveOutcome::Denied { reason, .. }) => {
+                    eprintln!("⛔ Presupuesto durable agotado: {reason}");
+                    emit(crate::tools::AgentEvent::TaskComplete {
+                        success: false,
+                        summary: reason,
+                    });
+                    budget_blocked = true;
+                    break 'agent;
+                }
+                Ok(crate::budget_store::ReserveOutcome::Expired { .. }) => {
+                    eprintln!("⛔ Deadline de sesión excedido (presupuesto durable)");
+                    emit(crate::tools::AgentEvent::TaskComplete {
+                        success: false,
+                        summary: "deadline de sesión excedido".into(),
+                    });
+                    budget_blocked = true;
+                    break 'agent;
+                }
+                Err(e) => {
+                    eprintln!("⛔ El almacén de presupuesto falló: {e}");
+                    emit(crate::tools::AgentEvent::TaskComplete {
+                        success: false,
+                        summary: format!("almacén de presupuesto: {e}"),
+                    });
+                    budget_blocked = true;
+                    break 'agent;
+                }
+            }
+        }
+
         match session_budget.check_call(reserve_tokens, 0) {
             crate::session_budget::BudgetDecision::Allow => {}
             crate::session_budget::BudgetDecision::Warning(reason) => {
@@ -2117,6 +2174,11 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                             .unwrap_or(0),
                     );
                 session_budget.settle(reserve_tokens, 0, call_tokens, 0);
+                if let Some(store) = durable_budget.as_mut() {
+                    if let Err(e) = store.settle(reserve_tokens, 0, call_tokens, 0) {
+                        eprintln!("⚠ No se pudo reconciliar el presupuesto durable: {e}");
+                    }
+                }
                 if let Some(cached) = outcome
                     .timings
                     .as_ref()
@@ -2158,6 +2220,11 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 // La llamada no consumió: se libera la reserva previa para no
                 // bloquear la sesión con un peor caso que no ocurrió.
                 session_budget.release(reserve_tokens, 0);
+                if let Some(store) = durable_budget.as_mut() {
+                    if let Err(e) = store.release(reserve_tokens, 0) {
+                        eprintln!("⚠ No se pudo liberar la reserva durable: {e}");
+                    }
+                }
                 let err_text = e.to_string();
                 if is_tool_call_parse_error(&err_text)
                     && parse_error_retries < MAX_PARSE_ERROR_RETRIES
