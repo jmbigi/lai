@@ -36,7 +36,7 @@ Este documento audita qué está hecho, qué no, y con qué evidencia.
 | # | Mejora | Estado | Evidencia |
 |---|---|---|---|
 | 3.1 | Especialistas train→quantize→validate | ⚠️ | pipeline implementado; **bloqueado**: `llama-finetune` no instalado y no hay GGUF FP32 |
-| 3.2 | Verificación formal externa | ⚠️ | `contracts.rs` + `lai verify --external`; falta instalar Dafny/TLA+/CROWN |
+| 3.2 | Verificación formal externa | ✅ | Dafny 4.11 instalado y probado: `good.dfy` → SUCCESS (exit 0), `bad.dfy` → BLOCKED (exit 2). **Corregido un falso positivo**: un programa rechazado se reportaba SAFE |
 | 3.3 | Benchmark SWE real + Wilson | ✅ | 7 corridas en `registry.jsonl`, IC95, McNemar |
 | 3.4 | Energía RAPL + memoria real | ⚠️ | código y tests; **RAPL exige root** en este equipo |
 

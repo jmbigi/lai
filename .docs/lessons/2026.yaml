@@ -528,3 +528,27 @@
     marcador.
   estado: implementada
   fecha: 2026-12-06
+
+- id: L-2026-029
+  proyecto: lai
+  fase: comparacion-opencode
+  categoria: correccion
+  problema: >-
+    Dos bugs reales aparecieron al medir contra opencode:
+    (1) el agente respondía «No tool call emitted» aunque el modelo sí pedía la
+    acción, porque qwen2.5-coder:7b servido por Ollama no emite `tool_calls`
+    nativos (verificado con curl) sino JSON desnuro en el texto
+    (`{"name":..., "arguments":...}`), formato que ningún fallback parseaba;
+    (2) `parse_dafny_output` decidía SAFE por `contains("verified")`, y el
+    mensaje de fallo real es `0 verified, 1 error`: contenía la palabra, así que
+    un programa incorrecto se reportaba SAFE. El test existente usaba un formato
+    inventado de Dafny, por eso no lo detectó.
+  recomendacion: >-
+    Añadir un tercer fallback que parsee JSON desnuro por línea (solo objetos con
+    nombre de herramienta y argumentos, sin inventar llamadas). Para verificadores
+    externos, parsear los recuentos numéricos, no palabras clave, y escribir los
+    tests con la salida REAL del binario capturada en el equipo, no con un
+    formato supuesto. Un test con datos inventados puede aprobar mientras el
+    comportamiento es un falso positivo de seguridad.
+  estado: implementada
+  fecha: 2026-12-06

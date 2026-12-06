@@ -422,11 +422,57 @@ impl VerifierFactory {
 }
 
 /// Parsers de salida de verificadores.
+/// Extrae `(verificados, errores)` del resumen de Dafny.
+///
+/// El mensaje real es `Dafny program verifier finished with N verified, M errors`
+/// (o `... 1 error`, en singular). **No** se puede decidir por la presencia de
+/// la palabra "verified": el fallo dice `0 verified, 1 error` y también la
+/// contiene, lo que producía un falso positivo `SAFE` para programas
+/// incorrectos (detectado con `bad.dfy`).
+fn dafny_counts(output: &str) -> Option<(u32, u32)> {
+    let lower = output.to_lowercase();
+    let idx = lower.find("dafny program verifier finished with")?;
+    let rest = &lower[idx..];
+    // Busca el primer "N verified" y el primer "M error".
+    let verified = rest
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .windows(2)
+        .find(|w| w[1].starts_with("verified"))
+        .and_then(|w| w[0].parse::<u32>().ok())?;
+    let errors = rest
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .windows(2)
+        .find(|w| w[1].starts_with("error"))
+        .and_then(|w| w[0].parse::<u32>().ok())
+        .unwrap_or(0);
+    Some((verified, errors))
+}
+
 fn parse_dafny_output(output: &str) -> (ExternalVerdict, Option<String>) {
     let lower = output.to_lowercase();
-    if lower.contains("dafny program verifier finished with") && lower.contains("verified") {
-        (ExternalVerdict::Safe, None)
-    } else if lower.contains("error:") || lower.contains("error ") {
+
+    // Decisión por recuentos, no por palabras clave.
+    if let Some((verified, errors)) = dafny_counts(output) {
+        if errors > 0 {
+            let counterexample = output
+                .lines()
+                .find(|l| {
+                    let l = l.to_lowercase();
+                    l.contains("counterexample") || l.contains("error")
+                })
+                .map(|s| s.to_string());
+            return (ExternalVerdict::Unsafe, counterexample);
+        }
+        if verified > 0 {
+            return (ExternalVerdict::Safe, None);
+        }
+        // `0 verified, 0 errors` no demuestra nada.
+        return (ExternalVerdict::Unknown, None);
+    }
+
+    if lower.contains("error:") || lower.contains("error ") {
         // Extract counterexample if present
         let counterexample = if lower.contains("counterexample") {
             Some(
@@ -572,10 +618,40 @@ mod tests {
     use super::*;
 
     #[test]
+    // Salida REAL de `dafny verify` 4.11 (capturada en este equipo).
+    // El test anterior usaba un formato inventado
+    // ("finished with 0 errors, verified"), que no existe y por eso no detectó
+    // que un programa incorrecto se reportaba como SAFE.
     fn test_parse_dafny_safe() {
-        let output = "Dafny program verifier finished with 0 errors, verified";
+        let output = "Dafny program verifier finished with 1 verified, 0 errors";
         let (verdict, _) = parse_dafny_output(output);
         assert!(matches!(verdict, ExternalVerdict::Safe));
+    }
+
+    #[test]
+    fn test_parse_dafny_unsafe_with_real_output() {
+        // Formato real de fallo: contiene la palabra "verified" pero con 0.
+        let output = "Dafny program verifier finished with 0 verified, 1 error";
+        let (verdict, _) = parse_dafny_output(output);
+        assert!(
+            matches!(verdict, ExternalVerdict::Unsafe),
+            "un programa con errores no puede ser SAFE"
+        );
+    }
+
+    #[test]
+    fn test_parse_dafny_singular_error() {
+        let output = "Dafny program verifier finished with 2 verified, 1 error";
+        let (verdict, _) = parse_dafny_output(output);
+        assert!(matches!(verdict, ExternalVerdict::Unsafe));
+    }
+
+    #[test]
+    fn test_parse_dafny_zero_verified_zero_errors_is_unknown() {
+        // No se verificó nada: no es una prueba de corrección.
+        let output = "Dafny program verifier finished with 0 verified, 0 errors";
+        let (verdict, _) = parse_dafny_output(output);
+        assert!(matches!(verdict, ExternalVerdict::Unknown));
     }
 
     #[test]
@@ -584,6 +660,19 @@ mod tests {
         let (verdict, counterexample) = parse_dafny_output(output);
         assert!(matches!(verdict, ExternalVerdict::Unsafe));
         assert!(counterexample.is_some());
+    }
+
+    #[test]
+    fn dafny_counts_parses_real_summaries() {
+        assert_eq!(
+            dafny_counts("Dafny program verifier finished with 3 verified, 0 errors"),
+            Some((3, 0))
+        );
+        assert_eq!(
+            dafny_counts("Dafny program verifier finished with 0 verified, 2 errors"),
+            Some((0, 2))
+        );
+        assert_eq!(dafny_counts("no summary here"), None);
     }
 
     #[test]

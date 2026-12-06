@@ -2511,6 +2511,11 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         if tool_calls.is_empty() {
             tool_calls = parse_xml_tool_calls(&msg.content);
         }
+        if tool_calls.is_empty() {
+            // Tercer fallback: JSON desnudo, el formato más común en modelos
+            // pequeños servidos por Ollama (sin vallas ni tool_calls nativos).
+            tool_calls = parse_bare_json_tool_calls(&msg.content);
+        }
 
         if tool_calls.is_empty() {
             let has_edited = edits_made > 0;
@@ -3823,6 +3828,30 @@ fn parse_simulated_tool_calls(response: &str) -> Vec<Value> {
         }
     }
 
+    calls
+}
+
+/// Fallback para modelos que emiten tool calls como **JSON desnudo**, sin
+/// vallas de código ni `tool_calls` nativos.
+///
+/// Es el formato más común en modelos pequeños servidos por Ollama: una línea
+/// `{"name": "bash", "arguments": {"command": "touch x.py"}}`. Sin este parser
+/// el agente respondía «No tool call emitted» aunque el modelo sí había pedido
+/// la acción (medido con qwen2.5-coder:7b: 0 archivos creados en 5 tareas).
+///
+/// Solo acepta líneas que, tras recortar, empiezan por `{` y parsean a un
+/// objeto con nombre de herramienta y argumentos: no inventa llamadas.
+fn parse_bare_json_tool_calls(response: &str) -> Vec<Value> {
+    let mut calls = Vec::new();
+    for line in response.lines() {
+        let line = line.trim();
+        if !line.starts_with('{') || !line.ends_with('}') {
+            continue;
+        }
+        if let Some(call) = parse_tool_call_json(line) {
+            calls.push(call);
+        }
+    }
     calls
 }
 
@@ -5855,6 +5884,48 @@ mod normalization_tests {
     #[test]
     fn xml_tool_call_ignores_plain_text() {
         assert!(parse_xml_tool_calls("no hay llamadas aquí").is_empty());
+    }
+}
+
+#[cfg(test)]
+mod bare_json_tests {
+    use super::*;
+
+    #[test]
+    fn parses_a_bare_json_tool_call() {
+        let response = r#"{"name": "bash", "arguments": {"command": "touch hello.py"}}"#;
+        let calls = parse_bare_json_tool_calls(response);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0]["tool"], "bash");
+        assert_eq!(calls[0]["arguments"]["command"], "touch hello.py");
+    }
+
+    #[test]
+    fn parses_several_calls_one_per_line() {
+        let response = "{\"name\": \"find_files\", \"arguments\": {\"pattern\": \"a.py\"}}\n{\"name\": \"bash\", \"arguments\": {\"command\": \"ls\"}}";
+        let calls = parse_bare_json_tool_calls(response);
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[1]["tool"], "bash");
+    }
+
+    #[test]
+    fn ignores_prose_and_incomplete_json() {
+        let response = "I will create the file.\n{\"name\": \"bash\"\nnot a call";
+        assert!(parse_bare_json_tool_calls(response).is_empty());
+    }
+
+    #[test]
+    fn ignores_json_without_tool_name() {
+        let response = r#"{"result": 42}"#;
+        assert!(parse_bare_json_tool_calls(response).is_empty());
+    }
+
+    #[test]
+    fn accepts_tool_alias_instead_of_name() {
+        let response = r#"{"tool": "edit", "arguments": {"path": "a.py"}}"#;
+        let calls = parse_bare_json_tool_calls(response);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0]["tool"], "edit");
     }
 }
 
