@@ -42,9 +42,43 @@ impl HybridRagBudget {
     pub fn new(dim: usize) -> Self {
         Self {
             embeddings: HashMap::new(),
-            dim,
+            dim: dim.max(1),
             num_hashes: 4,
         }
+    }
+
+    /// Configura dimensión y número de hashes. Un cero se eleva a 1 para no
+    /// provocar división por cero ni embeddings vacíos.
+    pub fn with_hashes(dim: usize, num_hashes: usize) -> Self {
+        Self {
+            embeddings: HashMap::new(),
+            dim: dim.max(1),
+            num_hashes: num_hashes.max(1),
+        }
+    }
+
+    /// Lee `LAI_RAG_DIM` (default 256) y `LAI_RAG_HASHES` (default 4).
+    /// Valores inválidos conservan el default; no se convierten en 0.
+    pub fn from_env() -> Self {
+        let dim = std::env::var("LAI_RAG_DIM")
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .filter(|v| *v > 0)
+            .unwrap_or(256);
+        let num_hashes = std::env::var("LAI_RAG_HASHES")
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .filter(|v| *v > 0)
+            .unwrap_or(4);
+        Self::with_hashes(dim, num_hashes)
+    }
+
+    pub fn dim(&self) -> usize {
+        self.dim
+    }
+
+    pub fn num_hashes(&self) -> usize {
+        self.num_hashes
     }
 
     /// Compute a lightweight embedding for a text using feature hashing
@@ -182,7 +216,7 @@ pub fn condense_hybrid(
     keep_recent: usize,
     current_task: Option<&str>,
 ) -> CondenseStats {
-    let mut rag = HybridRagBudget::new(256);
+    let mut rag = HybridRagBudget::from_env();
 
     // First, run the standard condense to get a baseline
     let stats = condense(messages, max_chars, keep_recent);

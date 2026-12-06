@@ -133,3 +133,13 @@ semantic_cache:
   model: "sentence-transformers/all-MiniLM-L6-v2"
   threshold: 0.95
   max_entries: 500
+
+# Decodificación especulativa (opcional). Requiere un modelo borrador servido
+# en local; ver DOCS/SPECULATIVE_DECODING.md. Desactivada por defecto.
+speculative:
+  enabled: false
+  draft_model: "qwen2.5-0.5b"
+  max_draft_tokens: 10
+  accept_threshold: 0.9
+  max_retries: 3
+  num_draft_models: 1

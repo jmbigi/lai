@@ -32,6 +32,59 @@ pub struct RaplMonitor {
     baseline: Option<RaplSnapshot>,
 }
 
+/// Configuración de descubrimiento de zonas RAPL.
+#[derive(Debug, Clone)]
+pub struct RaplConfig {
+    /// Raíz del árbol `powercap` (tests y `LAI_RAPL_PATH`).
+    pub base_path: PathBuf,
+    /// Incluir dominios `package-*`.
+    pub include_package: bool,
+    /// Incluir dominios `dram*`.
+    pub include_dram: bool,
+}
+
+impl Default for RaplConfig {
+    fn default() -> Self {
+        Self {
+            base_path: PathBuf::from("/sys/class/powercap"),
+            include_package: true,
+            include_dram: true,
+        }
+    }
+}
+
+impl RaplConfig {
+    /// `LAI_RAPL_PATH` cambia la raíz; `LAI_RAPL_ZONES` filtra dominios
+    /// (`package`, `dram`, o ambos separados por comas). Una lista sin zonas
+    /// válidas conserva ambas: un error de tecleo no debe desactivar la
+    /// medición en silencio.
+    pub fn from_env() -> Self {
+        let mut config = Self::default();
+        if let Ok(path) = std::env::var("LAI_RAPL_PATH") {
+            let trimmed = path.trim();
+            if !trimmed.is_empty() {
+                config.base_path = PathBuf::from(trimmed);
+            }
+        }
+        if let Ok(zones) = std::env::var("LAI_RAPL_ZONES") {
+            let mut include_package = false;
+            let mut include_dram = false;
+            for zone in zones.split(',').map(|z| z.trim().to_ascii_lowercase()) {
+                match zone.as_str() {
+                    "package" => include_package = true,
+                    "dram" => include_dram = true,
+                    _ => {}
+                }
+            }
+            if include_package || include_dram {
+                config.include_package = include_package;
+                config.include_dram = include_dram;
+            }
+        }
+        config
+    }
+}
+
 /// Snapshot de todas las zonas RAPL en un instante.
 #[derive(Debug, Clone)]
 pub struct RaplSnapshot {
@@ -49,12 +102,25 @@ impl RaplMonitor {
     /// - `intel-rapl:0:1` = Uncore (caché, controlador memoria, etc.)
     /// - `intel-rapl:1` = DRAM (si el controlador de memoria lo expone)
     pub fn new() -> Result<Self, String> {
-        let base = Path::new("/sys/class/powercap");
+        Self::with_config(RaplConfig::from_env())
+    }
+
+    /// Construye un monitor leyendo otra raíz. Pensado para tests y para
+    /// `LAI_RAPL_PATH`.
+    pub fn from_base_path(base: &Path) -> Result<Self, String> {
+        Self::with_config(RaplConfig {
+            base_path: base.to_path_buf(),
+            ..RaplConfig::default()
+        })
+    }
+
+    pub fn with_config(config: RaplConfig) -> Result<Self, String> {
+        let base = config.base_path.as_path();
         if !base.exists() {
-            return Err(
-                "RAPL no disponible: /sys/class/powercap no existe (¿kernel sin powercap?)"
-                    .to_string(),
-            );
+            return Err(format!(
+                "RAPL no disponible: {} no existe (¿kernel sin powercap?)",
+                base.display()
+            ));
         }
 
         let mut package_paths = Vec::new();
@@ -83,10 +149,14 @@ impl RaplMonitor {
 
             match name.as_str() {
                 "package-0" | "package-1" | "package-2" | "package-3" => {
-                    package_paths.push(energy_path);
+                    if config.include_package {
+                        package_paths.push(energy_path);
+                    }
                 }
                 "dram" | "dram-0" | "dram-1" => {
-                    dram_paths.push(energy_path);
+                    if config.include_dram {
+                        dram_paths.push(energy_path);
+                    }
                 }
                 _ => {
                     // Otros dominios (core, uncore, psys) se ignoran para mantenerlo simple

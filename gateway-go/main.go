@@ -843,6 +843,7 @@ func NewSpeculativeDecoder(config SpeculativeConfig, targetURL string) *Speculat
 	}
 
 	// Initialize draft model clients
+	draftURLs := speculativeDraftURLs(config.NumDraftModels)
 	for i := 0; i < config.NumDraftModels; i++ {
 		decoder.draftClients[i] = &http.Client{
 			Timeout: 10 * time.Second,
@@ -852,10 +853,42 @@ func NewSpeculativeDecoder(config SpeculativeConfig, targetURL string) *Speculat
 				IdleConnTimeout:     30 * time.Second,
 			},
 		}
-		decoder.draftURLs[i] = fmt.Sprintf("http://localhost:808%d/v1/chat/completions", 8081+i)
+		decoder.draftURLs[i] = draftURLs[i]
 	}
 
 	return decoder
+}
+
+// speculativeDraftURLs devuelve un endpoint por modelo borrador.
+//
+// Por defecto usa localhost:8081+i. LAI_SPECULATIVE_DRAFT_URLS (lista separada
+// por comas) permite apuntar a otros puertos o a un servidor de pruebas; si la
+// lista tiene menos entradas que borradores, se reutiliza la última.
+func speculativeDraftURLs(n int) []string {
+	if n <= 0 {
+		n = 1
+	}
+	var urls []string
+	if raw := strings.TrimSpace(os.Getenv("LAI_SPECULATIVE_DRAFT_URLS")); raw != "" {
+		for _, part := range strings.Split(raw, ",") {
+			if v := strings.TrimSpace(part); v != "" {
+				urls = append(urls, v)
+			}
+		}
+	}
+	out := make([]string, n)
+	for i := 0; i < n; i++ {
+		if len(urls) > 0 {
+			if i < len(urls) {
+				out[i] = urls[i]
+			} else {
+				out[i] = urls[len(urls)-1]
+			}
+		} else {
+			out[i] = fmt.Sprintf("http://localhost:%d/v1/chat/completions", 8081+i)
+		}
+	}
+	return out
 }
 
 // GenerateDraftTokens generates draft tokens using the draft model
