@@ -94,8 +94,13 @@ Pipeline completo `lai specialist` para entrenar, cuantizar y validar especialis
 locales:
 
 ```bash
-# Entrenar especialista LoRA/QLoRA
-lai specialist train --base qwen3-8b --data train.jsonl --output adapter.safetensors --rank 16 --alpha 32 --epochs 3 --qlora --class CodeEdit
+# 1. Sintetizar datos VERIFICADOS por contrato (rejection sampling)
+#    Solo entran candidatos que pasan un oráculo ejecutable; el modelo no
+#    puede "aprobar" con código incorrecto. Ver DOCS/ENTRENAMIENTO_METODOLOGIA.md
+lai specialist synthesize tasks.jsonl data/verified --model qwen3:1.7b --candidates 6
+
+# 2. Entrenar especialista LoRA/QLoRA sobre datos verificados
+lai specialist train --base-model-path ./qwen3-1.7b.gguf --data-path data/verified/train.jsonl --adapter-output adapter.gguf --rank 16 --alpha 32 --epochs 3 --qlora
 
 # Cuantizar modelo/adaptador (AWQ/GPTQ vía llama.cpp)
 lai specialist quantize --model adapter.safetensors --method AWQ --bits 4 --group-size 128 --calib calib.jsonl --output model_q4.gguf

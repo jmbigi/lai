@@ -392,3 +392,24 @@
     (type_identifier, function_declarator, type_spec) y cubrirlos por lenguaje.
   estado: implementada
   fecha: 2026-12-06
+
+- id: L-2026-022
+  proyecto: lai
+  fase: entrenamiento-metodologia
+  categoria: metodologia
+  problema: >-
+    `lai code` consideraba "validación" a `ast.parse`, así que un modelo débil
+    podía escribir código sintácticamente válido e incorrecto y darlo por bueno
+    (`def my_method(): pass` pasaba). El dataset de especialistas se construía
+    partiendo cuerpos de funciones, sin ningún oráculo: se entrenaba a
+    autocompletar, no a acertar.
+  recomendacion: >-
+    Poner el oráculo en el centro: el operador declara casos ejecutables en la
+    especificación y el código solo se acepta si los pasa. Para datos de
+    entrenamiento, usar rejection sampling contra ese mismo contrato, de modo
+    que los errores del modelo nunca entren en el dataset. Publicar la tasa de
+    aceptación: mide la capacidad real del modelo y el coste de generar datos.
+    No afirmar que el método convierte un modelo pequeño en uno grande; sí que
+    un aprobado significa algo.
+  estado: implementada
+  fecha: 2026-12-06
