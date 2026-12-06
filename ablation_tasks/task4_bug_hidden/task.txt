@@ -1,0 +1,4 @@
+Fix the bug in pkg/handlers.py:
+The `_BaseHandler.__init__` uses a mutable default argument `events=[]` which causes all handler instances to share the same list.
+Change it to `events=None` and initialize `self.events = events or []` inside the method.
+Tests in test_handlers.py should pass after the fix.

@@ -16,9 +16,23 @@ Este modelo **no emite `tool_calls` nativos**: devuelve el JSON como texto
 | opencode | **0** en las 5 tareas (no las ejecuta) |
 
 Por tanto esta tabla **no mide qué agente es mejor**: mide qué agente sobrevive
-a un modelo sin tool calling. `qwen3:1.7b` y `qwen3:8b` sí lo soportan; la
-comparación con ellos requiere horas de CPU (en este equipo, ~10–15 min por
-tarea) y queda pendiente.
+a un modelo sin tool calling.
+
+**Corrida con `qwen3:1.7b` (sí soporta tool calling):** se completaron 8 de 10
+corridas y el proceso se cortó por el límite de 90 min de la sesión
+(`EXIT:124`). No hay cifras agregadas válidas: no se publican resultados
+parciales como si fueran completos (Regla 12).
+
+Para completarla:
+
+```bash
+python3 scripts/compare_agents.py --tasks scripts/tasks_compare \
+    --model qwen3:1.7b --timeout 900 \
+    --out DOCS/COMPARATIVA_AGENTES_QWEN3.md
+```
+
+Coste medido en este equipo: ~10 min por corrida en CPU (5 tareas × 2 agentes ≈
+100 min).
 
 ## Resultado por tarea
 

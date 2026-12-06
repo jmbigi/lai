@@ -33,7 +33,7 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-LAI_BIN = HERE / "lai_rust" / "target" / "debug" / "lai"
+LAI_BIN = HERE / "lai_rust" / "target" / "release" / "lai"
 
 
 @dataclass

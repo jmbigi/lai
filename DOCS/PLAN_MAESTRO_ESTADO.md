@@ -47,7 +47,7 @@ Este documento audita qué está hecho, qué no, y con qué evidencia.
 | 4.1 | Paridad CLI Rust/Python | ✅ | `serve`, `review`, `fix`, `search`, `project` en Rust |
 | 4.2 | Tests de integración reales | ✅ | `tests/integration_services.rs` (marcados `#[ignore]`, `make tests-services`) |
 | 4.3 | Hardening sandbox/Landlock | ✅ | `landlock_guard.rs` + 12 tests privilegiados que pasan |
-| 4.4 | Evaluación real vs opencode | 🔄 | `scripts/compare_agents.py` + 5 tareas verificables; corrida en curso |
+| 4.4 | Evaluación real vs opencode | ⚠️ | Herramienta lista (`scripts/compare_agents.py`) + 5 tareas verificables que fallan sin agente. Corrida con `qwen2.5-coder:7b` completa (0/5 ambos, pero **no comparable**: el modelo no emite tool_calls). Con `qwen3:1.7b` se cortó a 8/10 por límite de sesión. Falta la corrida completa |
 
 ---
 

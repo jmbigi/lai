@@ -552,3 +552,23 @@
     comportamiento es un falso positivo de seguridad.
   estado: implementada
   fecha: 2026-12-06
+
+- id: L-2026-030
+  proyecto: lai
+  fase: comparacion-opencode
+  categoria: evaluacion
+  problema: >-
+    La comparación de agentes con `qwen2.5-coder:7b` daba 0/5 para ambos, lo que
+    parecía "los dos son igual de malos". En realidad el modelo no emite
+    `tool_calls` nativos: opencode no ejecutaba ninguna acción (0 archivos) y
+    lai sí, por su fallback de JSON. La tabla medía el formato del modelo, no el
+    agente. Además la corrida con qwen3:1.7b se cortó a 8/10 por el límite de
+    tiempo de la sesión.
+  recomendacion: >-
+    Antes de comparar agentes, comprobar con curl si el modelo emite
+    `tool_calls`; si no, la comparación no es válida para decidir qué agente es
+    mejor. Publicar el aviso en el propio informe. No presentar corridas
+    parciales como resultados: declarar cuántas se completaron y por qué se
+    cortó.
+  estado: implementada
+  fecha: 2026-12-06
