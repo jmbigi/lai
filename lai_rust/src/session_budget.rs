@@ -53,9 +53,9 @@ impl SessionBudgetConfig {
             cfg.max_cost_cents = v;
         }
         if let Some(v) = env_u64("LAI_SESSION_MAX_SECS") {
-        if let Some(v) = env_u64("LAI_SESSION_MAX_CPU_SECS") {
-            cfg.max_cpu_seconds = Some(v.max(1));
-        }
+            if let Some(v) = env_u64("LAI_SESSION_MAX_CPU_SECS") {
+                cfg.max_cpu_seconds = Some(v.max(1));
+            }
             cfg.max_duration = Duration::from_secs(v.max(1));
         }
         if let Some(v) = env_u64("LAI_SESSION_WARN_PCT") {
@@ -242,7 +242,6 @@ impl SessionBudget {
             return BudgetDecision::Blocked(reason);
         }
 
-
         if let Some(max_cpu) = self.config.max_cpu_seconds {
             if self.cpu_seconds_used >= max_cpu {
                 let reason = format!(
@@ -342,9 +341,10 @@ impl SessionBudget {
 
     /// CPU-seconds restantes según el presupuesto configurado.
     pub fn remaining_cpu_seconds(&self) -> Option<u64> {
-        self.config.max_cpu_seconds.map(|max| max.saturating_sub(self.cpu_seconds_used))
+        self.config
+            .max_cpu_seconds
+            .map(|max| max.saturating_sub(self.cpu_seconds_used))
     }
-
 
     /// Comprueba solo el reloj (útil antes de una herramienta sin LLM).
     pub fn check_time(&mut self) -> BudgetDecision {
@@ -362,7 +362,10 @@ impl SessionBudget {
             self.elapsed().as_secs(),
             self.config.max_duration.as_secs(),
             self.cpu_seconds_used,
-            self.config.max_cpu_seconds.map(|m| m.to_string()).unwrap_or_else(|| "-".to_string())
+            self.config
+                .max_cpu_seconds
+                .map(|m| m.to_string())
+                .unwrap_or_else(|| "-".to_string())
         )
     }
 }

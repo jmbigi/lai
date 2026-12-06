@@ -297,7 +297,13 @@ fn split_top_level_eq(line: &str) -> Option<(String, String)> {
 }
 
 /// Propiedades soportadas por el contrato (B2).
-pub const PROPERTIES: &[&str] = &["idempotent", "deterministic", "termination", "complexity", "side_effects"];
+pub const PROPERTIES: &[&str] = &[
+    "idempotent",
+    "deterministic",
+    "termination",
+    "complexity",
+    "side_effects",
+];
 
 /// Divide `f(x) idempotent` en (`f(x)`, `idempotent`).
 fn split_property(line: &str) -> Option<(String, String)> {
