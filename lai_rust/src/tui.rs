@@ -2306,7 +2306,7 @@ impl TuiApp {
         if self.tool_log.search_query.is_empty() {
             return;
         }
-        let query = self.tool_log.search_query.to_lowercase();
+        let _query = self.tool_log.search_query.to_lowercase();
         for (idx, call) in self.tool_log.calls.iter().enumerate() {
             let content = format!("{} {}", call.name, call.arguments).to_lowercase();
             if content.contains(&self.tool_log.search_query.to_lowercase()) {
@@ -2679,7 +2679,7 @@ impl TuiApp {
         if self.git_panel.search_query.is_empty() {
             return;
         }
-        let query = self.git_panel.search_query.to_lowercase();
+        let _query = self.git_panel.search_query.to_lowercase();
         for (idx, status) in self.git_panel.statuses.iter().enumerate() {
             let content = format!("{:?} {}", status.staged, status.path.display()).to_lowercase();
             if content.contains(&self.git_panel.search_query.to_lowercase()) {
@@ -3441,7 +3441,7 @@ impl TuiApp {
             )]));
 
             for line in &hunk.lines {
-                lines.push(self.highlight_line(&match line {
+                lines.push(self.highlight_line(match line {
                     DiffLine::Context(text) => text,
                     DiffLine::Add(text) => text,
                     DiffLine::Remove(text) => text,
