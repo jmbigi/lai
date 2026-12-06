@@ -291,3 +291,22 @@
     externa. Implementar o eliminar stubs antes de documentarlos como hechos.
   estado: implementada
   fecha: 2026-12-04
+
+- id: L-2026-017
+  proyecto: lai
+  fase: fase1-verdad-deuda
+  categoria: honestidad
+  problema: >-
+    El commit e4a4592 afirmaba haber corregido el warning de dead code, pero
+    `git_update_search_matches` seguía sin llamadores y clippy lo marcaba; el
+    `#[allow(dead_code)]` se había aplicado a `show_git_log`. Además, README y
+    AGENTS declaraban 21 subcomandos y 17 herramientas cuando el binario tenía
+    33 y 27, y el panel Git activaba `search_mode` sin procesar texto.
+  recomendacion: >-
+    Verificar el efecto real de cada "fix" con la herramienta que lo detecta
+    (clippy/test), no con el mensaje del commit. Derivar los conteos
+    documentales de artefactos (`lai --help`, `tools.rs`) en un script y
+    bloquear la entrega si divergen; nunca escribirlos a mano. Al añadir un modo
+    de búsqueda, cablear entrada de texto y matcher en el mismo cambio.
+  estado: implementada
+  fecha: 2026-12-06
