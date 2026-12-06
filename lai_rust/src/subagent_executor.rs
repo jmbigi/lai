@@ -93,6 +93,18 @@ impl SubAgentExecutor {
         self
     }
 
+    /// Revierte, en orden inverso, los checkpoints acotados tomados antes de
+    /// cada tool call. No usa `ChangeEngine::rollback`, que recorre el
+    /// workspace completo y borraría archivos ajenos al subagente.
+    fn rollback_all(&self, checkpoints: &[String]) -> Result<(), String> {
+        for id in checkpoints.iter().rev() {
+            self.change_engine
+                .rollback_paths(id)
+                .map_err(|e| format!("Rollback falló en checkpoint {}: {}", id, e))?;
+        }
+        Ok(())
+    }
+
     /// Ejecuta un nodo hoja (Leaf) y devuelve el resultado.
     pub async fn execute_leaf(&mut self, node: &HierarchyNode) -> Result<SubAgentResult, String> {
         let task_id = format!("subagent-{}-{}", node.id, Uuid::new_v4());
@@ -123,15 +135,10 @@ impl SubAgentExecutor {
         )
         .with_allow_remote(false); // Regla 4: local-only por defecto
 
-        // Checkpoint inicial
-        let initial_checkpoint = self
-            .change_engine
-            .create_checkpoint(
-                &format!("subagent-init-{}", node.id),
-                &format!("Initial checkpoint for subagent {}", node.id),
-            )
-            .map_err(|e| format!("Error creando checkpoint inicial: {}", e))?;
-        let mut checkpoints = vec![initial_checkpoint.clone()];
+        // Checkpoint inicial: no se crea uno vacío. Los checkpoints se toman
+        // por paso, solo con los paths que el tool declara, y el rollback es
+        // acotado (nunca recorre ni borra el resto del workspace).
+        let mut checkpoints: Vec<String> = Vec::new();
 
         // Construir prompt para el subagente
         let prompt = self.build_agent_prompt(node);
@@ -144,6 +151,7 @@ impl SubAgentExecutor {
         let final_output: String;
         let mut tool_call_count = 0;
         let mut llm_calls: u32 = 0;
+        let mut session_budget = crate::session_budget::SessionBudget::from_env();
 
         // Bucle de tool calls (máx max_tool_calls)
         loop {
@@ -152,10 +160,7 @@ impl SubAgentExecutor {
                     "Límite de tool calls alcanzado ({})",
                     self.config.max_tool_calls
                 );
-                let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
-                self.change_engine
-                    .rollback(&last_checkpoint)
-                    .map_err(|e| format!("Rollback falló: {}", e))?;
+                self.rollback_all(&checkpoints)?;
                 end_task_span(&task_id, false, start_time.elapsed(), &msg);
                 return Ok(SubAgentResult {
                     success: false,
@@ -167,17 +172,43 @@ impl SubAgentExecutor {
                 });
             }
 
+            let prompt_message = Message {
+                role: "user".to_string(),
+                content: prompt.clone(),
+                tool_calls: None,
+                tool_call_id: None,
+                name: None,
+            };
+            let reserve_tokens = crate::session_budget::estimate_prompt_tokens(
+                std::slice::from_ref(&prompt_message),
+                &available_tools,
+            )
+            .saturating_add(self.config.max_tokens as u64);
+            match session_budget.check_call(reserve_tokens, 0) {
+                crate::session_budget::BudgetDecision::Allow => {}
+                crate::session_budget::BudgetDecision::Warning(reason) => {
+                    println!("⚠ Subagente {}: presupuesto: {reason}", node.id);
+                }
+                crate::session_budget::BudgetDecision::Blocked(reason) => {
+                    let msg = format!("Presupuesto de sesión agotado: {reason}");
+                    self.rollback_all(&checkpoints)?;
+                    end_task_span(&task_id, false, start_time.elapsed(), &msg);
+                    return Ok(SubAgentResult {
+                        success: false,
+                        output: msg,
+                        tool_calls,
+                        checkpoints,
+                        cost: total_cost,
+                        duration_ms: start_time.elapsed().as_millis() as u64,
+                    });
+                }
+            }
+
             // Llamada al LLM con timeout
             let outcome = match tokio::time::timeout(
                 Duration::from_secs(self.config.timeout_secs),
                 self.llm_client.chat_with_native_tools(
-                    vec![Message {
-                        role: "user".to_string(),
-                        content: prompt.clone(),
-                        tool_calls: None,
-                        tool_call_id: None,
-                        name: None,
-                    }],
+                    vec![prompt_message],
                     Some(available_tools.clone()),
                     None,
                 ),
@@ -187,10 +218,7 @@ impl SubAgentExecutor {
                 Ok(Ok(outcome)) => outcome,
                 Ok(Err(e)) => {
                     let msg = format!("Error LLM: {}", e);
-                    let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
-                    self.change_engine
-                        .rollback(&last_checkpoint)
-                        .map_err(|e| format!("Rollback falló: {}", e))?;
+                    self.rollback_all(&checkpoints)?;
                     end_task_span(&task_id, false, start_time.elapsed(), &msg);
                     return Ok(SubAgentResult {
                         success: false,
@@ -203,10 +231,7 @@ impl SubAgentExecutor {
                 }
                 Err(_) => {
                     let msg = format!("Timeout LLM ({}s)", self.config.timeout_secs);
-                    let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
-                    self.change_engine
-                        .rollback(&last_checkpoint)
-                        .map_err(|e| format!("Rollback falló: {}", e))?;
+                    self.rollback_all(&checkpoints)?;
                     end_task_span(&task_id, false, start_time.elapsed(), &msg);
                     return Ok(SubAgentResult {
                         success: false,
@@ -244,6 +269,23 @@ impl SubAgentExecutor {
                 total_cost_usd: 0.0,
             };
             total_cost.add(&step_cost);
+            session_budget.commit_tokens(
+                outcome
+                    .usage
+                    .get("prompt_tokens")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0)
+                    .saturating_add(
+                        outcome
+                            .usage
+                            .get("completion_tokens")
+                            .and_then(|v| v.as_u64())
+                            .unwrap_or(0),
+                    ),
+            );
+            session_budget.commit_cost_cents(crate::session_budget::usd_to_cents(
+                step_cost.total_cost_usd,
+            ));
             llm_calls = llm_calls.saturating_add(1);
             total_prompt_tokens = total_prompt_tokens.saturating_add(
                 outcome
@@ -285,10 +327,7 @@ impl SubAgentExecutor {
             if outcome.finish_reason.as_deref() == Some("length") {
                 let msg =
                     "Respuesta truncada (finish_reason=length), abortando tool calls".to_string();
-                let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
-                self.change_engine
-                    .rollback(&last_checkpoint)
-                    .map_err(|e| format!("Rollback falló: {}", e))?;
+                self.rollback_all(&checkpoints)?;
                 end_task_span(&task_id, false, start_time.elapsed(), &msg);
                 return Ok(SubAgentResult {
                     success: false,
@@ -345,11 +384,7 @@ impl SubAgentExecutor {
                                 false,
                                 Some(format!("Args inválidos: {}", e)),
                             );
-                            let last_checkpoint =
-                                checkpoints.last().unwrap_or(&initial_checkpoint).clone();
-                            self.change_engine
-                                .rollback(&last_checkpoint)
-                                .map_err(|e| format!("Rollback falló: {}", e))?;
+                            self.rollback_all(&checkpoints)?;
                             end_task_span(
                                 &task_id,
                                 false,
@@ -381,15 +416,50 @@ impl SubAgentExecutor {
                     session_id: Some(task_id.clone()),
                 };
 
-                // Extraer rutas modificadas ANTES de mover tool_args
-                let modified_paths: Vec<PathBuf> = match tool_name.as_str() {
-                    "write_file" | "edit" | "replace_lines" | "apply_patch" => tool_args
-                        .get("path")
-                        .and_then(|v| v.as_str())
-                        .map(|p| vec![PathBuf::from(p)])
-                        .unwrap_or_default(),
-                    _ => Vec::new(),
+                // Extraer rutas modificadas ANTES de ejecutar el tool. El
+                // checkpoint se toma antes del cambio y el rollback solo toca
+                // estos paths; nunca el workspace completo.
+                let modified_paths: Vec<PathBuf> = {
+                    use std::collections::BTreeSet;
+                    use std::path::{Component, Path};
+                    let mut raw = Vec::new();
+                    if matches!(
+                        tool_name.as_str(),
+                        "write_file" | "edit" | "replace_lines" | "apply_patch"
+                    ) {
+                        for key in ["path", "file_path", "target_file"] {
+                            if let Some(p) = tool_args.get(key).and_then(|v| v.as_str()) {
+                                raw.push(p.to_string());
+                            }
+                        }
+                        if let Some(files) = tool_args.get("files").and_then(|v| v.as_array()) {
+                            raw.extend(files.iter().filter_map(|v| v.as_str()).map(str::to_string));
+                        }
+                    }
+                    let mut paths = BTreeSet::new();
+                    for p in raw {
+                        let path = Path::new(p.trim());
+                        if path.as_os_str().is_empty()
+                            || path.is_absolute()
+                            || path.components().any(|c| matches!(c, Component::ParentDir))
+                        {
+                            continue;
+                        }
+                        paths.insert(path.to_path_buf());
+                    }
+                    paths.into_iter().collect()
                 };
+
+                if !modified_paths.is_empty() {
+                    let cp = self
+                        .change_engine
+                        .create_checkpoint_from_disk(
+                            &modified_paths,
+                            &format!("Before tool call {}", tool_name),
+                        )
+                        .map_err(|e| format!("Error creando checkpoint previo: {}", e))?;
+                    checkpoints.push(cp);
+                }
 
                 let result = self
                     .tool_registry
@@ -439,10 +509,7 @@ impl SubAgentExecutor {
                 // Si falló críticamente, rollback
                 if !success {
                     let msg = format!("Tool call falló: {} -> {:?}", tool_name, result_type);
-                    let last_checkpoint = checkpoints.last().unwrap_or(&initial_checkpoint).clone();
-                    self.change_engine
-                        .rollback(&last_checkpoint)
-                        .map_err(|e| format!("Rollback falló: {}", e))?;
+                    self.rollback_all(&checkpoints)?;
                     end_task_span(&task_id, false, start_time.elapsed(), &msg);
                     return Ok(SubAgentResult {
                         success: false,
@@ -474,11 +541,7 @@ impl SubAgentExecutor {
                             tool_name,
                             verification_result.err()
                         );
-                        let last_checkpoint =
-                            checkpoints.last().unwrap_or(&initial_checkpoint).clone();
-                        self.change_engine
-                            .rollback(&last_checkpoint)
-                            .map_err(|e| format!("Rollback falló: {}", e))?;
+                        self.rollback_all(&checkpoints)?;
                         end_task_span(&task_id, false, start_time.elapsed(), &msg);
                         return Ok(SubAgentResult {
                             success: false,
@@ -491,23 +554,8 @@ impl SubAgentExecutor {
                     }
                 }
 
-                // Checkpoint tras paso exitoso (desde estado actual en disco)
-                let cp = if modified_paths.is_empty() {
-                    self.change_engine
-                        .create_checkpoint(
-                            &format!("subagent-{}-step-{}", node.id, tool_call_count),
-                            &format!("Checkpoint after tool call {}", tool_name),
-                        )
-                        .map_err(|e| format!("Error creando checkpoint: {}", e))?
-                } else {
-                    self.change_engine
-                        .create_checkpoint_from_disk(
-                            &modified_paths,
-                            &format!("Checkpoint after tool call {}", tool_name),
-                        )
-                        .map_err(|e| format!("Error creando checkpoint: {}", e))?
-                };
-                checkpoints.push(cp);
+                // El checkpoint previo ya se registró en `checkpoints`; no se
+                // crea otro post-apply que obligaría a un rollback global.
 
                 // Registrar métricas de este paso en MeasurementEngine (Regla 11/12)
                 if let Some(engine) = &self.measurement_engine {

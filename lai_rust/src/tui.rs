@@ -378,7 +378,7 @@ pub struct ChatPanelState {
     pub registers: std::collections::HashMap<char, String>, // register name -> content
     pub last_yank: Option<String>,
     pub macro_recording: Option<char>, // register being recorded
-    pub macro_buffer: Vec<KeyEvent>, // recorded macro events
+    pub macro_buffer: Vec<KeyEvent>,   // recorded macro events
     pub macro_playing: bool,
 }
 
@@ -999,7 +999,11 @@ impl TuiApp {
 
         // Enable mouse events for drag-to-resize
         if let Err(e) = execute!(std::io::stdout(), crossterm::event::EnableMouseCapture) {
-            self.show_toast(format!("Failed to enable mouse: {}", e), ToastLevel::Error, Duration::from_secs(5));
+            self.show_toast(
+                format!("Failed to enable mouse: {}", e),
+                ToastLevel::Error,
+                Duration::from_secs(5),
+            );
         }
 
         loop {
@@ -1013,14 +1017,22 @@ impl TuiApp {
             for event in events {
                 // Wrap in error boundary
                 if let Err(e) = self.try_handle_agent_event(event) {
-                    self.show_toast(format!("Event error: {}", e), ToastLevel::Error, Duration::from_secs(5));
+                    self.show_toast(
+                        format!("Event error: {}", e),
+                        ToastLevel::Error,
+                        Duration::from_secs(5),
+                    );
                 }
             }
 
             // Draw
             if let Some(mut terminal) = self.terminal.take() {
                 if let Err(e) = terminal.draw(|f| self.render(f)) {
-                    self.show_toast(format!("Render error: {}", e), ToastLevel::Error, Duration::from_secs(5));
+                    self.show_toast(
+                        format!("Render error: {}", e),
+                        ToastLevel::Error,
+                        Duration::from_secs(5),
+                    );
                 }
                 self.terminal = Some(terminal);
             }
@@ -1031,7 +1043,11 @@ impl TuiApp {
                 match event::read() {
                     Ok(Event::Key(key)) => {
                         if let Err(e) = self.handle_key(key) {
-                            self.show_toast(format!("Key error: {}", e), ToastLevel::Error, Duration::from_secs(5));
+                            self.show_toast(
+                                format!("Key error: {}", e),
+                                ToastLevel::Error,
+                                Duration::from_secs(5),
+                            );
                         }
                         if self.handle_key(key)? {
                             break; // Exit requested
@@ -1039,12 +1055,20 @@ impl TuiApp {
                     }
                     Ok(Event::Mouse(mouse)) => {
                         if let Err(e) = self.handle_mouse(mouse) {
-                            self.show_toast(format!("Mouse error: {}", e), ToastLevel::Error, Duration::from_secs(5));
+                            self.show_toast(
+                                format!("Mouse error: {}", e),
+                                ToastLevel::Error,
+                                Duration::from_secs(5),
+                            );
                         }
                     }
                     Ok(_) => {}
                     Err(e) => {
-                        self.show_toast(format!("Event read error: {}", e), ToastLevel::Error, Duration::from_secs(5));
+                        self.show_toast(
+                            format!("Event read error: {}", e),
+                            ToastLevel::Error,
+                            Duration::from_secs(5),
+                        );
                     }
                 }
             }
@@ -1053,10 +1077,18 @@ impl TuiApp {
             if last_tick.elapsed() > Duration::from_secs(1) {
                 last_tick = Instant::now();
                 if let Err(e) = self.update_streaming_state() {
-                    self.show_toast(format!("Stream update error: {}", e), ToastLevel::Warning, Duration::from_secs(3));
+                    self.show_toast(
+                        format!("Stream update error: {}", e),
+                        ToastLevel::Warning,
+                        Duration::from_secs(3),
+                    );
                 }
                 if let Err(e) = self.update_context_budget() {
-                    self.show_toast(format!("Budget update error: {}", e), ToastLevel::Warning, Duration::from_secs(3));
+                    self.show_toast(
+                        format!("Budget update error: {}", e),
+                        ToastLevel::Warning,
+                        Duration::from_secs(3),
+                    );
                 }
             }
 
@@ -1064,7 +1096,11 @@ impl TuiApp {
             if last_git_check.elapsed() > Duration::from_secs(5) {
                 last_git_check = Instant::now();
                 if let Err(e) = self.load_git_status() {
-                    self.show_toast(format!("Git status error: {}", e), ToastLevel::Warning, Duration::from_secs(3));
+                    self.show_toast(
+                        format!("Git status error: {}", e),
+                        ToastLevel::Warning,
+                        Duration::from_secs(3),
+                    );
                 }
             }
         }
@@ -1784,7 +1820,9 @@ impl TuiApp {
             CommandAction::OpenTerminal => {
                 self.chat_panel.messages.push(ChatMessage {
                     role: "system".to_string(),
-                    content: "Terminal integration not yet available in TUI. Use external terminal.".to_string(),
+                    content:
+                        "Terminal integration not yet available in TUI. Use external terminal."
+                            .to_string(),
                     tool_calls: None,
                     timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
                     is_streaming: false,
@@ -1877,7 +1915,8 @@ impl TuiApp {
                     // For now, just show hint
                     self.chat_panel.messages.push(ChatMessage {
                         role: "system".to_string(),
-                        content: "Marks: press m then a-z to set mark, ' then a-z to jump".to_string(),
+                        content: "Marks: press m then a-z to set mark, ' then a-z to jump"
+                            .to_string(),
                         tool_calls: None,
                         timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
                         is_streaming: false,
@@ -1887,7 +1926,9 @@ impl TuiApp {
                 (_, KeyCode::Char('"')) => {
                     self.chat_panel.messages.push(ChatMessage {
                         role: "system".to_string(),
-                        content: "Registers: press \" then a-z to select register, y to yank, p to paste".to_string(),
+                        content:
+                            "Registers: press \" then a-z to select register, y to yank, p to paste"
+                                .to_string(),
                         tool_calls: None,
                         timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
                         is_streaming: false,
@@ -2162,7 +2203,10 @@ impl TuiApp {
             self.chat_panel.macro_recording = None;
             self.chat_panel.messages.push(ChatMessage {
                 role: "system".to_string(),
-                content: format!("Macro recording stopped. {} events recorded.", self.chat_panel.macro_buffer.len()),
+                content: format!(
+                    "Macro recording stopped. {} events recorded.",
+                    self.chat_panel.macro_buffer.len()
+                ),
                 tool_calls: None,
                 timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
                 is_streaming: false,
@@ -2277,7 +2321,8 @@ impl TuiApp {
         if self.diff_viewer.search_matches.is_empty() {
             return;
         }
-        self.diff_viewer.current_match = (self.diff_viewer.current_match + 1) % self.diff_viewer.search_matches.len();
+        self.diff_viewer.current_match =
+            (self.diff_viewer.current_match + 1) % self.diff_viewer.search_matches.len();
         self.diff_jump_to_match();
     }
 
@@ -2294,7 +2339,11 @@ impl TuiApp {
     }
 
     fn diff_jump_to_match(&mut self) {
-        if let Some((file_idx, _line_idx)) = self.diff_viewer.search_matches.get(self.diff_viewer.current_match) {
+        if let Some((file_idx, _line_idx)) = self
+            .diff_viewer
+            .search_matches
+            .get(self.diff_viewer.current_match)
+        {
             self.diff_viewer.selected_diff = *file_idx;
             self.diff_viewer.scroll_offset = 0;
         }
@@ -2319,7 +2368,8 @@ impl TuiApp {
         if self.tool_log.search_matches.is_empty() {
             return;
         }
-        self.tool_log.current_match = (self.tool_log.current_match + 1) % self.tool_log.search_matches.len();
+        self.tool_log.current_match =
+            (self.tool_log.current_match + 1) % self.tool_log.search_matches.len();
         self.tool_log_jump_to_match();
     }
 
@@ -2336,7 +2386,11 @@ impl TuiApp {
     }
 
     fn tool_log_jump_to_match(&mut self) {
-        if let Some(&idx) = self.tool_log.search_matches.get(self.tool_log.current_match) {
+        if let Some(&idx) = self
+            .tool_log
+            .search_matches
+            .get(self.tool_log.current_match)
+        {
             self.tool_log.list_state.select(Some(idx));
             self.tool_log.scroll_offset = idx.saturating_sub(5);
         }
@@ -2374,6 +2428,38 @@ impl TuiApp {
 
     // Git panel handlers
     fn handle_git_key(&mut self, key: KeyEvent) -> Result<bool> {
+        if self.git_panel.search_mode {
+            match key.code {
+                KeyCode::Esc => {
+                    self.git_panel.search_mode = false;
+                    self.git_panel.search_query.clear();
+                    self.git_panel.search_matches.clear();
+                    self.git_panel.current_match = 0;
+                    return Ok(false);
+                }
+                KeyCode::Enter => {
+                    self.git_panel.search_mode = false;
+                    if !self.git_panel.search_matches.is_empty() {
+                        self.git_panel.current_match = 0;
+                        self.git_jump_to_match();
+                    }
+                    return Ok(false);
+                }
+                KeyCode::Backspace => {
+                    self.git_panel.search_query.pop();
+                    self.git_update_search_matches();
+                    return Ok(false);
+                }
+                KeyCode::Char(c) => {
+                    self.git_panel.search_query.push(c);
+                    self.git_update_search_matches();
+                    return Ok(false);
+                }
+                _ => {}
+            }
+            return Ok(false);
+        }
+
         match (key.modifiers, key.code) {
             // Vim-style navigation
             (_, KeyCode::Char('j')) => {
@@ -2692,7 +2778,8 @@ impl TuiApp {
         if self.git_panel.search_matches.is_empty() {
             return Ok(());
         }
-        self.git_panel.current_match = (self.git_panel.current_match + 1) % self.git_panel.search_matches.len();
+        self.git_panel.current_match =
+            (self.git_panel.current_match + 1) % self.git_panel.search_matches.len();
         self.git_jump_to_match();
         Ok(())
     }
@@ -2711,7 +2798,11 @@ impl TuiApp {
     }
 
     fn git_jump_to_match(&mut self) {
-        if let Some(&idx) = self.git_panel.search_matches.get(self.git_panel.current_match) {
+        if let Some(&idx) = self
+            .git_panel
+            .search_matches
+            .get(self.git_panel.current_match)
+        {
             self.git_panel.list_state.select(Some(idx));
             self.git_panel.diff_scroll = 0;
         }
@@ -3093,7 +3184,9 @@ impl TuiApp {
             .sessions
             .get(self.session_panel.selected_session)
         {
-            let export_path = self.project_root.join(format!("session-{}.json", &session.id[..8]));
+            let export_path = self
+                .project_root
+                .join(format!("session-{}.json", &session.id[..8]));
             let json = serde_json::to_string_pretty(session).ok();
             if let Some(json) = json {
                 std::fs::write(&export_path, json).ok();
@@ -3107,7 +3200,8 @@ impl TuiApp {
         // For now, show a message
         self.chat_panel.messages.push(ChatMessage {
             role: "system".to_string(),
-            content: "Session import: use file picker or drag-and-drop session JSON file".to_string(),
+            content: "Session import: use file picker or drag-and-drop session JSON file"
+                .to_string(),
             tool_calls: None,
             timestamp: chrono::Local::now().format("%H:%M:%S").to_string(),
             is_streaming: false,
@@ -3441,11 +3535,15 @@ impl TuiApp {
             )]));
 
             for line in &hunk.lines {
-                lines.push(self.highlight_line(match line {
-                    DiffLine::Context(text) => text,
-                    DiffLine::Add(text) => text,
-                    DiffLine::Remove(text) => text,
-                }, lang, line));
+                lines.push(self.highlight_line(
+                    match line {
+                        DiffLine::Context(text) => text,
+                        DiffLine::Add(text) => text,
+                        DiffLine::Remove(text) => text,
+                    },
+                    lang,
+                    line,
+                ));
             }
         }
 
@@ -3507,7 +3605,10 @@ impl TuiApp {
         };
 
         let keywords = self.get_keywords_for_language(lang);
-        let mut spans = vec![Span::styled(prefix, Style::default().fg(base_color).add_modifier(Modifier::BOLD))];
+        let mut spans = vec![Span::styled(
+            prefix,
+            Style::default().fg(base_color).add_modifier(Modifier::BOLD),
+        )];
 
         // Simple keyword highlighting
         let mut last_end = 0;
@@ -3517,15 +3618,26 @@ impl TuiApp {
             if let Some(idx) = lower_text[last_end..].find(&kw.to_lowercase()) {
                 let actual_idx = last_end + idx;
                 if actual_idx > last_end {
-                    spans.push(Span::styled(&text[last_end..actual_idx], Style::default().fg(base_color)));
+                    spans.push(Span::styled(
+                        &text[last_end..actual_idx],
+                        Style::default().fg(base_color),
+                    ));
                 }
-                spans.push(Span::styled(&text[actual_idx..actual_idx + kw.len()], Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD)));
+                spans.push(Span::styled(
+                    &text[actual_idx..actual_idx + kw.len()],
+                    Style::default()
+                        .fg(Color::Yellow)
+                        .add_modifier(Modifier::BOLD),
+                ));
                 last_end = actual_idx + kw.len();
             }
         }
 
         if last_end < text.len() {
-            spans.push(Span::styled(&text[last_end..], Style::default().fg(base_color)));
+            spans.push(Span::styled(
+                &text[last_end..],
+                Style::default().fg(base_color),
+            ));
         }
 
         Line::from(spans)
@@ -3533,13 +3645,130 @@ impl TuiApp {
 
     fn get_keywords_for_language(&self, lang: &str) -> Vec<&'static str> {
         match lang {
-            "rust" => vec!["fn", "let", "mut", "struct", "enum", "impl", "trait", "mod", "use", "pub", "async", "await", "match", "if", "else", "loop", "for", "while", "return", "Result", "Option", "String", "Vec", "HashMap"],
-            "python" => vec!["def", "class", "import", "from", "as", "if", "else", "elif", "for", "while", "try", "except", "finally", "with", "as", "return", "yield", "lambda", "async", "await", "True", "False", "None", "self"],
-            "javascript" | "typescript" => vec!["function", "const", "let", "var", "class", "import", "export", "async", "await", "if", "else", "for", "while", "return", "try", "catch", "finally", "true", "false", "null", "this", "new", "extends", "implements"],
-            "go" => vec!["func", "package", "import", "type", "struct", "interface", "var", "const", "if", "else", "for", "range", "return", "defer", "go", "chan", "select", "case", "default"],
-            "java" => vec!["class", "interface", "public", "private", "protected", "static", "final", "void", "int", "String", "if", "else", "for", "while", "return", "try", "catch", "finally", "new", "extends", "implements"],
-            "cpp" | "c" => vec!["class", "struct", "public", "private", "protected", "static", "const", "virtual", "override", "template", "typename", "if", "else", "for", "while", "return", "try", "catch", "new", "delete"],
-            "csharp" => vec!["class", "interface", "public", "private", "protected", "static", "readonly", "void", "string", "if", "else", "for", "while", "return", "try", "catch", "finally", "new", "async", "await"],
+            "rust" => vec![
+                "fn", "let", "mut", "struct", "enum", "impl", "trait", "mod", "use", "pub",
+                "async", "await", "match", "if", "else", "loop", "for", "while", "return",
+                "Result", "Option", "String", "Vec", "HashMap",
+            ],
+            "python" => vec![
+                "def", "class", "import", "from", "as", "if", "else", "elif", "for", "while",
+                "try", "except", "finally", "with", "as", "return", "yield", "lambda", "async",
+                "await", "True", "False", "None", "self",
+            ],
+            "javascript" | "typescript" => vec![
+                "function",
+                "const",
+                "let",
+                "var",
+                "class",
+                "import",
+                "export",
+                "async",
+                "await",
+                "if",
+                "else",
+                "for",
+                "while",
+                "return",
+                "try",
+                "catch",
+                "finally",
+                "true",
+                "false",
+                "null",
+                "this",
+                "new",
+                "extends",
+                "implements",
+            ],
+            "go" => vec![
+                "func",
+                "package",
+                "import",
+                "type",
+                "struct",
+                "interface",
+                "var",
+                "const",
+                "if",
+                "else",
+                "for",
+                "range",
+                "return",
+                "defer",
+                "go",
+                "chan",
+                "select",
+                "case",
+                "default",
+            ],
+            "java" => vec![
+                "class",
+                "interface",
+                "public",
+                "private",
+                "protected",
+                "static",
+                "final",
+                "void",
+                "int",
+                "String",
+                "if",
+                "else",
+                "for",
+                "while",
+                "return",
+                "try",
+                "catch",
+                "finally",
+                "new",
+                "extends",
+                "implements",
+            ],
+            "cpp" | "c" => vec![
+                "class",
+                "struct",
+                "public",
+                "private",
+                "protected",
+                "static",
+                "const",
+                "virtual",
+                "override",
+                "template",
+                "typename",
+                "if",
+                "else",
+                "for",
+                "while",
+                "return",
+                "try",
+                "catch",
+                "new",
+                "delete",
+            ],
+            "csharp" => vec![
+                "class",
+                "interface",
+                "public",
+                "private",
+                "protected",
+                "static",
+                "readonly",
+                "void",
+                "string",
+                "if",
+                "else",
+                "for",
+                "while",
+                "return",
+                "try",
+                "catch",
+                "finally",
+                "new",
+                "async",
+                "await",
+            ],
             _ => vec![],
         }
     }
@@ -3961,7 +4190,9 @@ impl TuiApp {
             .block(
                 Block::default()
                     .borders(Borders::ALL)
-                    .title("📚 Sesiones [ACTIVO]  (Enter:Cargar n:Nueva d:Eliminar f:Fork p:Preview)")
+                    .title(
+                        "📚 Sesiones [ACTIVO]  (Enter:Cargar n:Nueva d:Eliminar f:Fork p:Preview)",
+                    )
                     .border_style(Style::default().fg(Color::Cyan)),
             )
             .highlight_style(Style::default().bg(Color::Blue).fg(Color::White))
@@ -3971,7 +4202,11 @@ impl TuiApp {
 
         // Render preview if enabled
         if let Some(preview_area) = preview_area {
-            if let Some(session) = self.session_panel.sessions.get(self.session_panel.selected_session) {
+            if let Some(session) = self
+                .session_panel
+                .sessions
+                .get(self.session_panel.selected_session)
+            {
                 self.render_session_preview(f, preview_area, session);
             }
         }
@@ -3979,9 +4214,12 @@ impl TuiApp {
 
     fn render_session_preview(&self, f: &mut ratatui::Frame, area: Rect, session: &SessionMeta) {
         let lines = vec![
-            Line::from(vec![
-                Span::styled("📋 Vista previa de sesión\n", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
-            ]),
+            Line::from(vec![Span::styled(
+                "📋 Vista previa de sesión\n",
+                Style::default()
+                    .fg(Color::Cyan)
+                    .add_modifier(Modifier::BOLD),
+            )]),
             Line::from(vec![
                 Span::styled("ID: ", Style::default().fg(Color::Gray)),
                 Span::styled(session.id.clone(), Style::default().fg(Color::White)),
@@ -4008,30 +4246,56 @@ impl TuiApp {
             ]),
             Line::from(vec![
                 Span::styled("Iteraciones: ", Style::default().fg(Color::Gray)),
-                Span::styled(session.iterations.to_string(), Style::default().fg(Color::White)),
+                Span::styled(
+                    session.iterations.to_string(),
+                    Style::default().fg(Color::White),
+                ),
             ]),
             Line::from(vec![
                 Span::styled("Ediciones: ", Style::default().fg(Color::Gray)),
-                Span::styled(session.edits_made.to_string(), Style::default().fg(Color::White)),
+                Span::styled(
+                    session.edits_made.to_string(),
+                    Style::default().fg(Color::White),
+                ),
             ]),
             Line::from(vec![
                 Span::styled("Costo: ", Style::default().fg(Color::Gray)),
-                Span::styled(format!("${:.6}", session.total_cost_usd), Style::default().fg(Color::White)),
+                Span::styled(
+                    format!("${:.6}", session.total_cost_usd),
+                    Style::default().fg(Color::White),
+                ),
             ]),
             Line::from(vec![
                 Span::styled("Creada: ", Style::default().fg(Color::Gray)),
-                Span::styled(session.created_at[..19].replace("T", " "), Style::default().fg(Color::White)),
+                Span::styled(
+                    session.created_at[..19].replace("T", " "),
+                    Style::default().fg(Color::White),
+                ),
             ]),
             Line::from(vec![
                 Span::styled("Actualizada: ", Style::default().fg(Color::Gray)),
-                Span::styled(session.updated_at[..19].replace("T", " "), Style::default().fg(Color::White)),
+                Span::styled(
+                    session.updated_at[..19].replace("T", " "),
+                    Style::default().fg(Color::White),
+                ),
             ]),
             Line::from(vec![
-                Span::styled("\nAcciones:\n", Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)),
-                Span::styled("  Enter - Cargar sesión\n", Style::default().fg(Color::Gray)),
+                Span::styled(
+                    "\nAcciones:\n",
+                    Style::default()
+                        .fg(Color::Cyan)
+                        .add_modifier(Modifier::BOLD),
+                ),
+                Span::styled(
+                    "  Enter - Cargar sesión\n",
+                    Style::default().fg(Color::Gray),
+                ),
                 Span::styled("  n - Nueva sesión\n", Style::default().fg(Color::Gray)),
                 Span::styled("  d - Eliminar\n", Style::default().fg(Color::Gray)),
-                Span::styled("  f - Fork (git worktree)\n", Style::default().fg(Color::Gray)),
+                Span::styled(
+                    "  f - Fork (git worktree)\n",
+                    Style::default().fg(Color::Gray),
+                ),
                 Span::styled("  p - Toggle preview\n", Style::default().fg(Color::Gray)),
                 Span::styled("  r - Renombrar\n", Style::default().fg(Color::Gray)),
                 Span::styled("  e - Exportar\n", Style::default().fg(Color::Gray)),
@@ -4084,21 +4348,24 @@ impl TuiApp {
         );
 
         // Model and cost info
-        let model_name = self.session_meta.as_ref()
+        let model_name = self
+            .session_meta
+            .as_ref()
             .map(|s| s.model.as_str())
             .unwrap_or("unknown");
-        let cost = self.session_meta.as_ref()
+        let cost = self
+            .session_meta
+            .as_ref()
             .map(|s| format!("${:.4}", s.total_cost_usd))
             .or_else(|| Some(format!("${:.4}", self.cost_tracker.total_cost_usd)))
             .unwrap_or_else(|| "$0.0000".to_string());
-        let iterations = self.session_meta.as_ref()
+        let iterations = self
+            .session_meta
+            .as_ref()
             .map(|s| s.iterations.to_string())
             .unwrap_or_else(|| "0".to_string());
 
-        let model_line = format!(
-            "  🤖  {}  💰{}  🔄{}",
-            model_name, cost, iterations
-        );
+        let model_line = format!("  🤖  {}  💰{}  🔄{}", model_name, cost, iterations);
 
         let shortcuts =
             "Ctrl+1:Archivos  Ctrl+2:Chat  Ctrl+3:Diff  Ctrl+4:Tools  Ctrl+5:Git  Ctrl+6:Plan  Ctrl+7:Sesiones  Tab:Plan/Build/Debug  Ctrl+P:Palette  Ctrl+H:Ayuda  Ctrl+C:Salir  Git:u/U/R";
@@ -4118,43 +4385,53 @@ impl TuiApp {
     fn render_toasts(&self, f: &mut ratatui::Frame, area: Rect) {
         let now = Instant::now();
         let mut y_offset = 0;
-        
+
         for toast in &self.toasts {
             if now.duration_since(toast.created_at) > toast.duration {
                 continue; // Skip expired toasts
             }
-            
-            let toast_width = (toast.message.len() + 4).min(area.width.saturating_sub(4).into()) as u16;
+
+            let toast_width =
+                (toast.message.len() + 4).min(area.width.saturating_sub(4).into()) as u16;
             let toast_height = 3;
             let x = area.width.saturating_sub(toast_width + 2);
             let y = area.y + 2 + y_offset;
-            
+
             let (bg_color, icon) = match toast.level {
                 ToastLevel::Info => (Color::Blue, "ℹ"),
                 ToastLevel::Success => (Color::Green, "✓"),
                 ToastLevel::Warning => (Color::Yellow, "⚠"),
                 ToastLevel::Error => (Color::Red, "✗"),
             };
-            
+
             let toast_area = Rect {
                 x,
                 y,
                 width: toast_width,
                 height: toast_height,
             };
-            
+
             let toast_text = format!(" {} {}", icon, toast.message);
             let paragraph = Paragraph::new(toast_text)
                 .style(Style::default().fg(Color::White).bg(bg_color))
-                .block(Block::default().borders(Borders::ALL).border_style(Style::default().fg(bg_color)))
+                .block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .border_style(Style::default().fg(bg_color)),
+                )
                 .wrap(Wrap { trim: true });
-            
+
             f.render_widget(paragraph, toast_area);
             y_offset += toast_height + 1;
         }
     }
 
-    pub fn show_toast(&mut self, message: impl Into<String>, level: ToastLevel, duration: Duration) {
+    pub fn show_toast(
+        &mut self,
+        message: impl Into<String>,
+        level: ToastLevel,
+        duration: Duration,
+    ) {
         let toast = Toast {
             id: self.toast_id_counter,
             message: message.into(),
@@ -4164,10 +4441,11 @@ impl TuiApp {
         };
         self.toasts.push(toast);
         self.toast_id_counter += 1;
-        
+
         // Clean up old toasts
         let now = Instant::now();
-        self.toasts.retain(|t| now.duration_since(t.created_at) < t.duration);
+        self.toasts
+            .retain(|t| now.duration_since(t.created_at) < t.duration);
     }
 
     fn render_help(&self, f: &mut ratatui::Frame, area: Rect) {

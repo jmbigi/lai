@@ -414,6 +414,41 @@ impl ChangeEngine {
         Ok(())
     }
 
+    /// Rollback **acotado** a los paths de un checkpoint.
+    ///
+    /// A diferencia de [`rollback`], no recorre ni borra el resto del
+    /// workspace. Es el método seguro para checkpoints creados con
+    /// `create_checkpoint_from_disk(&[paths], ...)` antes de un paso.
+    pub fn rollback_paths(&self, checkpoint_id: &str) -> Result<()> {
+        let checkpoint = self
+            .checkpoints
+            .read()
+            .unwrap()
+            .get(checkpoint_id)
+            .cloned()
+            .ok_or_else(|| anyhow::anyhow!("Checkpoint not found: {}", checkpoint_id))?;
+
+        for path in &checkpoint.created_files {
+            let full_path = self.workspace_root.join(path);
+            if full_path.is_dir() {
+                fs::remove_dir_all(&full_path)?;
+            } else if full_path.exists() {
+                fs::remove_file(&full_path)?;
+            }
+        }
+
+        for (path, content) in &checkpoint.file_snapshots {
+            let full_path = self.workspace_root.join(path);
+            if let Some(parent) = full_path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(&full_path, content)?;
+        }
+
+        self.checkpoints.write().unwrap().remove(checkpoint_id);
+        Ok(())
+    }
+
     /// Listar checkpoints disponibles
     pub fn list_checkpoints(&self) -> Vec<Checkpoint> {
         self.checkpoints.read().unwrap().values().cloned().collect()
@@ -606,5 +641,39 @@ mod tests {
             std::fs::read_to_string(temp_dir.path().join("file_b.txt")).unwrap(),
             "B v1"
         );
+    }
+
+    #[test]
+    fn rollback_paths_only_touches_snapshot_paths() {
+        let temp_dir = TempDir::new().unwrap();
+        let engine =
+            ChangeEngine::new(temp_dir.path().to_path_buf(), ChangeEngineConfig::default())
+                .unwrap();
+        std::fs::write(temp_dir.path().join("restore.txt"), "before").unwrap();
+        std::fs::write(temp_dir.path().join("unrelated.txt"), "keep").unwrap();
+
+        let cp = engine
+            .create_checkpoint_from_disk(
+                &[PathBuf::from("restore.txt"), PathBuf::from("created.txt")],
+                "pre-step",
+            )
+            .unwrap();
+
+        std::fs::write(temp_dir.path().join("restore.txt"), "after").unwrap();
+        std::fs::write(temp_dir.path().join("created.txt"), "new").unwrap();
+        std::fs::write(temp_dir.path().join("unrelated.txt"), "still keep").unwrap();
+
+        engine.rollback_paths(&cp).unwrap();
+
+        assert_eq!(
+            std::fs::read_to_string(temp_dir.path().join("restore.txt")).unwrap(),
+            "before"
+        );
+        assert!(!temp_dir.path().join("created.txt").exists());
+        assert_eq!(
+            std::fs::read_to_string(temp_dir.path().join("unrelated.txt")).unwrap(),
+            "still keep"
+        );
+        assert!(engine.list_checkpoints().is_empty());
     }
 }

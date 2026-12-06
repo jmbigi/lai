@@ -816,3 +816,49 @@ async fn main() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod docs_consistency {
+    use super::*;
+    use clap::CommandFactory;
+
+    fn generated_stat(text: &str, label: &str) -> Option<usize> {
+        let start = text.find("<!-- GENERATED:STATS:START -->")?;
+        let rest = &text[start..];
+        let end = rest.find("<!-- GENERATED:STATS:END -->")?;
+        let block = &rest[..end];
+        block.lines().find_map(|line| {
+            if line.contains(label) {
+                line.split('|')
+                    .filter_map(|cell| cell.trim().parse::<usize>().ok())
+                    .next()
+            } else {
+                None
+            }
+        })
+    }
+
+    #[test]
+    fn documented_counts_match_the_real_binary() {
+        let subcommands = Cli::command().get_subcommands().count();
+        let tools = lai::tools::ToolRegistry::new().get_tools_schema().len();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("crate is inside the repository");
+        for name in ["README.md", "AGENTS.md"] {
+            let path = root.join(name);
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("no se pudo leer {}: {e}", path.display()));
+            assert_eq!(
+                generated_stat(&text, "Subcomandos Rust"),
+                Some(subcommands),
+                "{name}: bloque GENERATED:STATS desactualizado (binario: {subcommands})"
+            );
+            assert_eq!(
+                generated_stat(&text, "Herramientas del agente"),
+                Some(tools),
+                "{name}: bloque GENERATED:STATS desactualizado (registro: {tools})"
+            );
+        }
+    }
+}

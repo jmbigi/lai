@@ -1,6 +1,14 @@
+use once_cell::sync::Lazy;
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
+
+const REPOMAP_CACHE_VERSION: u32 = 1;
+const REPOMAP_PARSER_VERSION: &str = "tree-sitter-v1";
 
 /// Directorios que nunca aportan símbolos útiles y pueden ser enormes.
 pub fn is_skipped_dir(name: &str) -> bool {
@@ -23,6 +31,7 @@ pub fn is_skipped_dir(name: &str) -> bool {
             | "build"
             | ".next"
             | ".cache"
+            | ".lai"
             | "coverage"
             | "vendor"
     )
@@ -38,15 +47,22 @@ pub fn extract_symbols(content: &str, language: Option<&str>) -> Vec<SymbolInfo>
     match language {
         Some("rust") => extract_symbols_tree_sitter(content, tree_sitter_rust::LANGUAGE.into()),
         Some("python") => extract_symbols_tree_sitter(content, tree_sitter_python::LANGUAGE.into()),
-        Some("javascript") | Some("typescript") => extract_symbols_tree_sitter(content, tree_sitter_javascript::LANGUAGE.into()),
+        Some("javascript") | Some("typescript") => {
+            extract_symbols_tree_sitter(content, tree_sitter_javascript::LANGUAGE.into())
+        }
         Some("go") => extract_symbols_tree_sitter(content, tree_sitter_go::LANGUAGE.into()),
-        Some("cpp") | Some("c") => extract_symbols_tree_sitter(content, tree_sitter_cpp::LANGUAGE.into()),
+        Some("cpp") | Some("c") => {
+            extract_symbols_tree_sitter(content, tree_sitter_cpp::LANGUAGE.into())
+        }
         _ => extract_symbols_regex(content),
     }
 }
 
 /// Extrae símbolos usando tree-sitter para un lenguaje específico
-pub fn extract_symbols_tree_sitter(content: &str, language: tree_sitter::Language) -> Vec<SymbolInfo> {
+pub fn extract_symbols_tree_sitter(
+    content: &str,
+    language: tree_sitter::Language,
+) -> Vec<SymbolInfo> {
     let mut parser = tree_sitter::Parser::new();
     if parser.set_language(&language).is_err() {
         return extract_symbols_regex(content);
@@ -64,9 +80,13 @@ pub fn extract_symbols_tree_sitter(content: &str, language: tree_sitter::Languag
 }
 
 #[allow(unreachable_patterns)]
-fn extract_symbols_from_node(node: &tree_sitter::Node, source: &str, symbols: &mut Vec<SymbolInfo>) {
+fn extract_symbols_from_node(
+    node: &tree_sitter::Node,
+    source: &str,
+    symbols: &mut Vec<SymbolInfo>,
+) {
     let node_type = node.kind();
-    
+
     // Define which node types represent symbols we want to extract
     let (kind, name) = match node_type {
         // Rust
@@ -311,22 +331,101 @@ pub fn extract_symbols_regex(content: &str) -> Vec<SymbolInfo> {
 
     symbols
 }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileInfo {
     pub path: PathBuf,
     pub language: Option<String>,
     pub symbols: Vec<SymbolInfo>,
+    /// Nombres de funciones/métodos invocados, usados para aproximar un grafo
+    /// de referencias entre archivos (no es un PageRank completo).
+    #[serde(default)]
+    pub call_names: Vec<String>,
 }
-#[derive(Debug, Clone)]
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SymbolInfo {
     pub kind: String,
     pub name: String,
     pub line: usize,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct CachedFile {
+    path: PathBuf,
+    language: Option<String>,
+    hash: String,
+    symbols: Vec<SymbolInfo>,
+    #[serde(default)]
+    call_names: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct RepoMapCache {
+    version: u32,
+    parser: String,
+    files: Vec<CachedFile>,
+}
+
 pub struct RepoMap {
     pub files: Vec<FileInfo>,
     pub root: PathBuf,
 }
+
+static CALL_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(").unwrap());
+
+fn is_call_keyword(name: &str) -> bool {
+    matches!(
+        name,
+        "if" | "for"
+            | "while"
+            | "match"
+            | "switch"
+            | "return"
+            | "fn"
+            | "def"
+            | "function"
+            | "class"
+            | "struct"
+            | "enum"
+            | "impl"
+            | "trait"
+            | "mod"
+            | "const"
+            | "static"
+            | "let"
+            | "var"
+            | "new"
+            | "sizeof"
+            | "typeof"
+            | "catch"
+            | "with"
+            | "assert"
+            | "print"
+    )
+}
+
+/// Extrae llamadas léxicas (`nombre(`) para construir un grafo aproximado de
+/// referencias. Es deliberadamente conservador: no sustituye a un analizador
+/// semántico, pero es barato, cacheable y suficiente para ordenar el mapa.
+pub fn extract_call_names(content: &str) -> Vec<String> {
+    let mut names = BTreeSet::new();
+    for capture in CALL_RE.captures_iter(content) {
+        if let Some(name) = capture.get(1) {
+            let name = name.as_str();
+            if name.len() > 1 && !is_call_keyword(name) {
+                names.insert(name.to_string());
+            }
+        }
+    }
+    names.into_iter().collect()
+}
+
+fn content_hash(content: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(content.as_bytes());
+    format!("{:x}", hasher.finalize())
+}
+
 impl RepoMap {
     pub fn new(root: &Path) -> Self {
         Self {
@@ -334,8 +433,31 @@ impl RepoMap {
             root: root.to_path_buf(),
         }
     }
+
+    /// Ruta canónica de la caché incremental dentro del workspace.
+    pub fn cache_path(root: &Path) -> PathBuf {
+        root.join(".lai").join("repomap-cache.json")
+    }
+
     pub fn build(root: &Path) -> Self {
+        Self::build_with_cache(root, None)
+    }
+
+    /// Construye el mapa reutilizando `.lai/repomap-cache.json` e invalidando
+    /// por SHA-256 del contenido y versión del parser.
+    pub fn build_cached(root: &Path) -> Self {
+        let cache_path = Self::cache_path(root);
+        Self::build_with_cache(root, Some(&cache_path))
+    }
+
+    pub fn build_with_cache(root: &Path, cache_path: Option<&Path>) -> Self {
+        let cached = cache_path.and_then(Self::load_cache);
+        let mut cache_changed = cached.is_none();
+        let cached = cached.unwrap_or_default();
+
         let mut map = Self::new(root);
+        let mut new_cache_files = Vec::new();
+
         for entry in WalkDir::new(root)
             .sort_by_file_name()
             .into_iter()
@@ -359,24 +481,184 @@ impl RepoMap {
                 "c" | "h" => Some("c"),
                 _ => None,
             };
-            if language.is_none() {
+            let Some(language) = language else {
                 continue;
-            }
-            let symbols = fs::read_to_string(p)
-                .map(|content| extract_symbols(&content, language))
-                .unwrap_or_default();
+            };
+
+            let content = match fs::read_to_string(p) {
+                Ok(content) => content,
+                Err(_) => continue,
+            };
+            let language_owned = language.to_string();
+            let relative = p.strip_prefix(root).unwrap_or(p).to_path_buf();
+            let hash = content_hash(&content);
+
+            let (symbols, call_names) = match cached.get(&relative) {
+                Some(entry)
+                    if entry.hash == hash && entry.language.as_deref() == Some(language) =>
+                {
+                    (entry.symbols.clone(), entry.call_names.clone())
+                }
+                _ => {
+                    cache_changed = true;
+                    (
+                        extract_symbols(&content, Some(language)),
+                        extract_call_names(&content),
+                    )
+                }
+            };
+
             map.files.push(FileInfo {
                 path: p.to_path_buf(),
-                language: language.map(|s| s.to_string()),
+                language: Some(language_owned.clone()),
+                symbols: symbols.clone(),
+                call_names: call_names.clone(),
+            });
+            new_cache_files.push(CachedFile {
+                path: relative,
+                language: Some(language_owned),
+                hash,
                 symbols,
+                call_names,
             });
         }
+
+        if let Some(cache_path) = cache_path {
+            if cache_changed || !cache_path.exists() {
+                let cache = RepoMapCache {
+                    version: REPOMAP_CACHE_VERSION,
+                    parser: REPOMAP_PARSER_VERSION.to_string(),
+                    files: new_cache_files,
+                };
+                if let Err(e) = Self::write_cache(cache_path, &cache) {
+                    eprintln!(
+                        "Aviso: no se pudo escribir la caché de repo map '{}': {e}",
+                        cache_path.display()
+                    );
+                }
+            }
+        }
+
         map
     }
+
+    fn load_cache(path: &Path) -> Option<HashMap<PathBuf, CachedFile>> {
+        let text = fs::read_to_string(path).ok()?;
+        let cache: RepoMapCache = serde_json::from_str(&text).ok()?;
+        if cache.version != REPOMAP_CACHE_VERSION || cache.parser != REPOMAP_PARSER_VERSION {
+            return None;
+        }
+        Some(
+            cache
+                .files
+                .into_iter()
+                .map(|file| (file.path.clone(), file))
+                .collect(),
+        )
+    }
+
+    fn write_cache(path: &Path, cache: &RepoMapCache) -> Result<(), String> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)
+                .map_err(|e| format!("creando '{}': {e}", parent.display()))?;
+        }
+        let tmp = path.with_extension("json.tmp");
+        let json = serde_json::to_string(cache).map_err(|e| format!("serializando caché: {e}"))?;
+        fs::write(&tmp, json).map_err(|e| format!("escribiendo '{}': {e}", tmp.display()))?;
+        fs::rename(&tmp, path).map_err(|e| format!("renombrando '{}': {e}", path.display()))
+    }
+
+    /// Puntuación aproximada de importancia: cuántas llamadas de otros
+    /// archivos apuntan a símbolos definidos aquí.
+    fn reference_scores(&self) -> Vec<usize> {
+        let mut definitions: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (idx, file) in self.files.iter().enumerate() {
+            let mut seen = BTreeSet::new();
+            for symbol in &file.symbols {
+                if seen.insert(symbol.name.as_str()) {
+                    definitions
+                        .entry(symbol.name.as_str())
+                        .or_default()
+                        .push(idx);
+                }
+            }
+        }
+
+        let mut scores = vec![0usize; self.files.len()];
+        for (caller_idx, file) in self.files.iter().enumerate() {
+            let mut seen = BTreeSet::new();
+            for call in &file.call_names {
+                if !seen.insert(call.as_str()) {
+                    continue;
+                }
+                if let Some(targets) = definitions.get(call.as_str()) {
+                    for &target in targets {
+                        if target != caller_idx {
+                            scores[target] = scores[target].saturating_add(1);
+                        }
+                    }
+                }
+            }
+        }
+        scores
+    }
+
+    fn query_score(&self, file: &FileInfo, query: &str) -> usize {
+        let query = query.to_lowercase();
+        let mut score = 0;
+        let rel = file
+            .path
+            .strip_prefix(&self.root)
+            .unwrap_or(&file.path)
+            .to_string_lossy()
+            .to_lowercase();
+        if rel.contains(&query) {
+            score += 5;
+        }
+        for symbol in &file.symbols {
+            if symbol.name.to_lowercase().contains(&query) {
+                score += 3;
+            }
+        }
+        if file
+            .call_names
+            .iter()
+            .any(|call| call.to_lowercase().contains(&query))
+        {
+            score += 1;
+        }
+        score
+    }
+
+    fn ranked_indices(&self, query: Option<&str>) -> Vec<usize> {
+        let references = self.reference_scores();
+        let query = query.map(str::trim).filter(|q| !q.is_empty());
+        let mut indices: Vec<usize> = (0..self.files.len()).collect();
+        indices.sort_by(|&a, &b| {
+            let file_a = &self.files[a];
+            let file_b = &self.files[b];
+            let qa = query.map_or(0, |q| self.query_score(file_a, q));
+            let qb = query.map_or(0, |q| self.query_score(file_b, q));
+            qb.cmp(&qa)
+                .then_with(|| references[b].cmp(&references[a]))
+                .then_with(|| file_b.symbols.len().cmp(&file_a.symbols.len()))
+                .then_with(|| file_a.path.cmp(&file_b.path))
+        });
+        indices
+    }
+
     pub fn to_text(&self, max_chars: usize) -> String {
+        self.to_text_with_query(max_chars, None)
+    }
+
+    /// Igual que `to_text`, pero prioriza archivos relevantes para `query`
+    /// (ruta/símbolos/llamadas) y luego por referencias entrantes. Evita que
+    /// el truncado por orden alfabético deje fuera el archivo importante.
+    pub fn to_text_with_query(&self, max_chars: usize, query: Option<&str>) -> String {
         let mut blocks = Vec::new();
-        let mut used = 0;
-        for file in &self.files {
+        let mut used = 0usize;
+        for idx in self.ranked_indices(query) {
+            let file = &self.files[idx];
             if file.symbols.is_empty() {
                 continue;
             }
@@ -390,13 +672,17 @@ impl RepoMap {
                     .collect::<Vec<_>>()
                     .join("\n")
             );
-            let bl = block.len();
-            if used + bl > max_chars {
+            let block_len = block.chars().count();
+            if used + block_len > max_chars {
+                let remaining = max_chars.saturating_sub(used);
+                if remaining > 32 {
+                    blocks.push(block.chars().take(remaining).collect::<String>());
+                }
                 blocks.push("... (truncated)".to_string());
                 break;
             }
             blocks.push(block);
-            used += bl;
+            used += block_len;
         }
         if blocks.is_empty() {
             "(no symbols found)".to_string()
@@ -404,12 +690,14 @@ impl RepoMap {
             blocks.join("\n\n")
         }
     }
+
     pub fn find_symbol(&self, name: &str) -> Vec<&FileInfo> {
         self.files
             .iter()
             .filter(|f| f.symbols.iter().any(|s| s.name == name))
             .collect()
     }
+
     pub fn files_by_language(&self, language: &str) -> Vec<&FileInfo> {
         self.files
             .iter()
@@ -420,5 +708,62 @@ impl RepoMap {
 impl Default for RepoMap {
     fn default() -> Self {
         Self::new(Path::new("."))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::TempDir;
+
+    #[test]
+    fn extracts_calls_and_filters_keywords() {
+        let names = extract_call_names("fn main() { if ready() { helper(); } }");
+        assert!(names.contains(&"main".to_string()));
+        assert!(names.contains(&"ready".to_string()));
+        assert!(names.contains(&"helper".to_string()));
+        assert!(!names.contains(&"if".to_string()));
+    }
+
+    #[test]
+    fn incremental_cache_invalidates_changed_file() {
+        let dir = TempDir::new().unwrap();
+        std::fs::write(dir.path().join("a.rs"), "pub fn first() {}\n").unwrap();
+        let cache = RepoMap::cache_path(dir.path());
+
+        let first = RepoMap::build_with_cache(dir.path(), Some(&cache));
+        assert_eq!(first.files.len(), 1);
+        assert!(first.files[0].symbols.iter().any(|s| s.name == "first"));
+        assert!(cache.exists());
+
+        std::fs::write(
+            dir.path().join("a.rs"),
+            "pub fn first() {}\npub fn second() {}\n",
+        )
+        .unwrap();
+        let second = RepoMap::build_with_cache(dir.path(), Some(&cache));
+        assert!(second.files[0].symbols.iter().any(|s| s.name == "second"));
+    }
+
+    #[test]
+    fn ranking_prioritizes_query_and_incoming_references() {
+        let dir = TempDir::new().unwrap();
+        std::fs::write(dir.path().join("defs.rs"), "pub fn helper() {}\n").unwrap();
+        std::fs::write(
+            dir.path().join("caller.rs"),
+            "fn main() { helper(); }\npub fn zzz() {}\n",
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("zzz.rs"), "pub fn unrelated() {}\n").unwrap();
+
+        let map = RepoMap::build(dir.path());
+        let text = map.to_text_with_query(10_000, Some("helper"));
+        let pos_defs = text.find("defs.rs").unwrap();
+        let pos_caller = text.find("caller.rs").unwrap();
+        assert!(
+            pos_defs < pos_caller,
+            "defs.rs debe ir antes que caller.rs:\n{text}"
+        );
+        assert!(!map.to_text(20).is_empty());
     }
 }

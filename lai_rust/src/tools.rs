@@ -2080,65 +2080,12 @@ impl ToolRegistry {
                 .get("max_chars")
                 .and_then(|v| v.as_u64())
                 .unwrap_or(8000) as usize;
-            let mut blocks = Vec::new();
-            let mut used = 0;
-            let walker = WalkDir::new(path)
-                .sort_by_file_name()
-                .into_iter()
-                .filter_entry(|e| {
-                    !e.file_type().is_dir() || !is_skipped_dir(&e.file_name().to_string_lossy())
-                });
-            for entry in walker.filter_map(|e| e.ok()) {
-                let p = entry.path();
-                if !p.is_file() {
-                    continue;
-                }
-                let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
-                let language = match ext {
-                    "py" => Some("python"),
-                    "rs" => Some("rust"),
-                    "js" | "jsx" => Some("javascript"),
-                    "ts" | "tsx" => Some("typescript"),
-                    "go" => Some("go"),
-                    "cpp" | "cc" | "cxx" | "hpp" | "hh" => Some("cpp"),
-                    "c" | "h" => Some("c"),
-                    _ => None,
-                };
-                if language.is_none() {
-                    continue;
-                }
-                if let Ok(content) = fs::read_to_string(p) {
-                    let symbols = crate::repomap::extract_symbols(&content, language);
-                    if !symbols.is_empty() {
-                        let rel = p.strip_prefix(path).unwrap_or(p);
-                        let block = format!(
-                            "{}:\n{}",
-                            rel.display(),
-                            symbols
-                                .iter()
-                                .map(|s| format!("  {} {}", s.kind, s.name))
-                                .collect::<Vec<_>>()
-                                .join("\n")
-                        );
-                        let bl = block.len();
-                        if used + bl > max_chars {
-                            blocks.push("... (truncated)".into());
-                            return Ok(ToolResponseType::Text {
-                                content: blocks.join("\n\n"),
-                                metadata: None,
-                            });
-                        }
-                        blocks.push(block);
-                        used += bl;
-                    }
-                }
-            }
+            let query = args.get("query").and_then(|v| v.as_str());
+            let root = std::path::Path::new(path);
+            let cache = crate::repomap::RepoMap::cache_path(root);
+            let map = crate::repomap::RepoMap::build_with_cache(root, Some(&cache));
             Ok(ToolResponseType::Text {
-                content: if blocks.is_empty() {
-                    "(no symbols found)".into()
-                } else {
-                    blocks.join("\n\n")
-                },
+                content: map.to_text_with_query(max_chars, query),
                 metadata: None,
             })
         });
@@ -2499,8 +2446,8 @@ impl ToolRegistry {
             },
             ToolSchema {
                 name: "repo_map".into(),
-                description: "Repo symbol map for Python/Rust files (skips build/VCS directories)".into(),
-                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"max_chars":{"type":"integer","description":"Maximum output size (default 8000)"}},"required":["path"]}),
+                description: "Repo symbol map for Python/Rust/JS/TS/Go/C/C++ files (skips build/VCS directories). Uses a SHA-256 incremental cache in .lai/repomap-cache.json and ranks files by query relevance plus approximate incoming references.".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"max_chars":{"type":"integer","description":"Maximum output size (default 8000)"},"query":{"type":"string","description":"Optional terms (symbol/path) used to prioritize the map"}},"required":["path"]}),
             },
             ToolSchema {
                 name: "run_python".into(),

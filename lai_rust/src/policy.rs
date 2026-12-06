@@ -99,11 +99,30 @@ pub enum Operation {
     PackageInstall { package: String },
     NetworkAccess { url: String },
 }
+/// Firma estable para detectar repeticiones consecutivas de la misma
+/// operación. No incluye punteros ni orden de HashMap.
+fn operation_signature(op: &Operation) -> String {
+    match op {
+        Operation::FileRead { path } => format!("read:{path}"),
+        Operation::FileWrite { path } => format!("write:{path}"),
+        Operation::FileDelete { path } => format!("delete:{path}"),
+        Operation::CommandExec { command } => format!("command:{command}"),
+        Operation::ToolCall { tool, args } => format!("tool:{tool}:{args}"),
+        Operation::GitOperation { operation } => format!("git:{operation}"),
+        Operation::PackageInstall { package } => format!("package:{package}"),
+        Operation::NetworkAccess { url } => format!("network:{url}"),
+    }
+}
+
 pub struct PolicyEngine {
     config: PolicyConfig,
     file_write_counts: HashMap<String, usize>,
     session_tokens: u64,
     session_cost: u64,
+    /// Firma de la última operación permitida y cuántas veces seguidas se
+    /// repitió. `max_consecutive_calls` se aplica aquí, no solo en `auto`.
+    last_operation: Option<String>,
+    consecutive_calls: usize,
 }
 impl Default for PolicyEngine {
     fn default() -> Self {
@@ -117,9 +136,30 @@ impl PolicyEngine {
             file_write_counts: HashMap::new(),
             session_tokens: 0,
             session_cost: 0,
+            last_operation: None,
+            consecutive_calls: 0,
         }
     }
     pub fn check(&mut self, operation: &Operation) -> PolicyDecision {
+        let signature = operation_signature(operation);
+        if self.last_operation.as_deref() == Some(signature.as_str()) {
+            self.consecutive_calls = self.consecutive_calls.saturating_add(1);
+        } else {
+            self.last_operation = Some(signature.clone());
+            self.consecutive_calls = 1;
+        }
+        if self.consecutive_calls > self.config.max_consecutive_calls {
+            return PolicyDecision {
+                allowed: false,
+                reason: format!(
+                    "Operación repetida {} veces seguidas (máximo {}): {}",
+                    self.consecutive_calls, self.config.max_consecutive_calls, signature
+                ),
+                policy: "RepeatedOperation".into(),
+                risk_level: RiskLevel::Medium,
+            };
+        }
+
         let decision = match operation {
             Operation::FileWrite { path } | Operation::FileDelete { path } => {
                 self.check_write(path)
@@ -337,10 +377,41 @@ impl PolicyEngine {
             risk_level: RiskLevel::Medium,
         }
     }
-    fn record_call(&mut self, _op: &Operation) {}
+    fn record_call(&mut self, op: &Operation) {
+        match op {
+            Operation::FileWrite { path } | Operation::FileDelete { path } => {
+                let entry = self.file_write_counts.entry(path.clone()).or_insert(0);
+                *entry = entry.saturating_add(1);
+            }
+            Operation::ToolCall { tool, args }
+                if matches!(
+                    tool.as_str(),
+                    "write_file" | "apply_patch" | "edit" | "replace_lines"
+                ) =>
+            {
+                if let Some(path) = args.get("path").and_then(|v| v.as_str()) {
+                    let entry = self.file_write_counts.entry(path.to_string()).or_insert(0);
+                    *entry = entry.saturating_add(1);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Registra consumo real del modelo. El límite duro vive en
+    /// `session_budget::SessionBudget`; aquí se conserva el acumulado para
+    /// telemetría y para que una futura política pueda consultarlo.
     pub fn add_usage(&mut self, tokens: u64, cost: u64) {
-        self.session_tokens += tokens;
-        self.session_cost += cost;
+        self.session_tokens = self.session_tokens.saturating_add(tokens);
+        self.session_cost = self.session_cost.saturating_add(cost);
+    }
+
+    pub fn session_tokens(&self) -> u64 {
+        self.session_tokens
+    }
+
+    pub fn session_cost(&self) -> u64 {
+        self.session_cost
     }
     fn is_within_workspace(&self, path: &str) -> bool {
         let p = Path::new(path);
@@ -604,6 +675,63 @@ mod tests {
             )]),
         );
         assert!(!denied.allowed);
+    }
+
+    #[test]
+    fn write_limit_is_enforced_after_the_configured_number_of_writes() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let cfg = PolicyConfig {
+            workspace_root: dir.path().to_path_buf(),
+            max_writes_per_file: 2,
+            max_consecutive_calls: 100,
+            ..Default::default()
+        };
+        let mut engine = PolicyEngine::new(cfg);
+        let write = Operation::ToolCall {
+            tool: "edit".into(),
+            args: serde_json::json!({"path": "lib.rs", "old_string": "a", "new_string": "b"}),
+        };
+        assert!(engine.check(&write).allowed);
+        assert!(engine.check(&write).allowed);
+        let denied = engine.check(&write);
+        assert!(!denied.allowed);
+        assert_eq!(denied.policy, "DuplicateWrite");
+    }
+
+    #[test]
+    fn repeated_operation_limit_is_enforced() {
+        let cfg = PolicyConfig {
+            max_consecutive_calls: 2,
+            ..Default::default()
+        };
+        let mut engine = PolicyEngine::new(cfg);
+        let read = Operation::FileRead {
+            path: "src/lib.rs".into(),
+        };
+        assert!(engine.check(&read).allowed);
+        assert!(engine.check(&read).allowed);
+        let denied = engine.check(&read);
+        assert!(!denied.allowed);
+        assert_eq!(denied.policy, "RepeatedOperation");
+    }
+
+    #[test]
+    fn different_operations_reset_the_repetition_counter() {
+        let cfg = PolicyConfig {
+            max_consecutive_calls: 1,
+            ..Default::default()
+        };
+        let mut engine = PolicyEngine::new(cfg);
+        assert!(
+            engine
+                .check(&Operation::FileRead { path: "a".into() })
+                .allowed
+        );
+        assert!(
+            engine
+                .check(&Operation::FileRead { path: "b".into() })
+                .allowed
+        );
     }
 
     #[test]

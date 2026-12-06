@@ -956,6 +956,69 @@ pub struct AutoOptions<'a> {
     pub structured_planning: bool,
 }
 
+/// Devuelve los paths que un paso de plan puede modificar. Solo se aceptan
+/// rutas relativas al workspace (sin `..`) para que el rollback acotado no
+/// pueda escapar del proyecto.
+fn plan_step_snapshot_paths(
+    step: &crate::planner::PlanStep,
+    workspace: &std::path::Path,
+) -> Vec<std::path::PathBuf> {
+    use std::collections::BTreeSet;
+    use std::path::{Component, Path};
+
+    let Some(tool) = step.tool.as_deref() else {
+        return Vec::new();
+    };
+    if !matches!(
+        tool,
+        "write_file" | "edit" | "replace_lines" | "apply_patch"
+    ) {
+        return Vec::new();
+    }
+
+    let mut raw_paths = Vec::new();
+    for key in ["path", "file_path", "target_file"] {
+        if let Some(path) = step.arguments.get(key).and_then(|v| v.as_str()) {
+            raw_paths.push(path.to_string());
+        }
+    }
+    if let Some(files) = step.arguments.get("files").and_then(|v| v.as_array()) {
+        raw_paths.extend(files.iter().filter_map(|v| v.as_str()).map(str::to_string));
+    }
+
+    let mut normalized = BTreeSet::new();
+    for raw in raw_paths {
+        let path = Path::new(raw.trim());
+        if path.as_os_str().is_empty() {
+            continue;
+        }
+        let relative = if path.is_absolute() {
+            match path.strip_prefix(workspace) {
+                Ok(relative) => relative.to_path_buf(),
+                Err(_) => continue,
+            }
+        } else {
+            if path
+                .components()
+                .any(|component| matches!(component, Component::ParentDir))
+            {
+                continue;
+            }
+            let mut normalized_path = std::path::PathBuf::new();
+            for component in path.components() {
+                if let Component::Normal(part) = component {
+                    normalized_path.push(part);
+                }
+            }
+            normalized_path
+        };
+        if !relative.as_os_str().is_empty() {
+            normalized.insert(relative);
+        }
+    }
+    normalized.into_iter().collect()
+}
+
 /// Execute the steps of an already generated plan and persist its final state.
 ///
 /// REQ-008: el estado del plan se actualiza en disco; `success` solo es true
@@ -973,9 +1036,11 @@ async fn execute_plan_steps(
     use crate::planner::{
         save_plan_to_path, topological_order, PlanStatus, VerificationLevel, VerificationScope,
     };
-    use crate::verification_engine::VerificationEngine;
+    use crate::verification_engine::{VerificationEngine, VerificationVerdict};
     use std::path::PathBuf;
+    use std::time::Instant;
 
+    let started = Instant::now();
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let working_dir = cwd.clone();
     let plan_path = working_dir.join("PLAN.json");
@@ -994,6 +1059,9 @@ async fn execute_plan_steps(
     // Step 3: Execute plan steps in topological order
     let mut completed_steps = Vec::new();
     let mut failed_step: Option<String> = None;
+    let mut failure_reason: Option<String> = None;
+    let mut budget_blocked = false;
+    let mut session_budget = crate::session_budget::SessionBudget::from_env();
     let ordered_steps = topological_order(plan);
     let total_steps = plan.steps.len();
 
@@ -1004,6 +1072,15 @@ async fn execute_plan_steps(
         let iteration = (index + 1) as u32;
         if iteration > max_iterations {
             println!("⚠ Max iterations reached ({})", max_iterations);
+            break;
+        }
+
+        if let crate::session_budget::BudgetDecision::Blocked(reason) = session_budget.check_time()
+        {
+            println!("⛔ Presupuesto de sesión agotado: {reason}");
+            println!("   {}", session_budget.summary());
+            budget_blocked = true;
+            failure_reason = Some(reason);
             break;
         }
 
@@ -1018,6 +1095,25 @@ async fn execute_plan_steps(
             iteration,
             total: max_iterations,
         });
+
+        // Snapshot acotado ANTES del paso. Si el paso falla o la verificación
+        // lo bloquea, solo se restauran estos paths; nunca se recorre ni se
+        // borra el resto del workspace.
+        let snapshot_paths = plan_step_snapshot_paths(&step, &working_dir);
+        let checkpoint_id = if snapshot_paths.is_empty() {
+            None
+        } else {
+            match change_engine.create_checkpoint_from_disk(
+                &snapshot_paths,
+                &format!("Before step: {}", step.name),
+            ) {
+                Ok(id) => Some(id),
+                Err(e) => {
+                    println!("   ⚠ No se pudo crear checkpoint previo: {e}");
+                    None
+                }
+            }
+        };
 
         // Execute step using the appropriate tool
         let tool_ctx = crate::tools::ToolContext::new()
@@ -1054,7 +1150,14 @@ async fn execute_plan_steps(
             })
         };
 
-        // Verify if needed
+        let mut step_failed = step_result.is_err();
+        let mut step_failure_reason = match &step_result {
+            Ok(_) => None,
+            Err(e) => Some(format!("tool error: {e}")),
+        };
+
+        // Verify if needed. El veredicto importa: antes se imprimía y se
+        // ignoraba, así que un paso Blocked se marcaba como completado.
         if verify && step_result.is_ok() {
             println!("   🔍 Running verification (Syntax + Lint + TypeCheck + UnitTests)...");
             let scope = VerificationScope {
@@ -1072,27 +1175,66 @@ async fn execute_plan_steps(
                 ],
                 rationale: "Default verification for each plan step".to_string(),
             };
-            let verdict = verification_engine
+            match verification_engine
                 .verify(task_id, spec_id.map(str::to_string), scope)
                 .await
-                .map_err(|e| format!("Verification failed: {}", e))?;
-            println!("   Verification: {:?}", verdict);
+            {
+                Ok(report) => {
+                    println!(
+                        "   Verification: {:?} — {}",
+                        report.overall_verdict, report.summary
+                    );
+                    if matches!(
+                        report.overall_verdict,
+                        VerificationVerdict::Blocked | VerificationVerdict::Failed
+                    ) {
+                        let signals = crate::repair_router::classify_report(&report);
+                        if !signals.is_empty() {
+                            println!("{}", crate::repair_router::render_signals(&signals));
+                        }
+                        step_failed = true;
+                        step_failure_reason = Some(format!(
+                            "verification {:?}: {}",
+                            report.overall_verdict, report.summary
+                        ));
+                    }
+                }
+                Err(e) => {
+                    println!("   ✗ Verification error: {e}");
+                    step_failed = true;
+                    step_failure_reason = Some(format!("verification error: {e}"));
+                }
+            }
         }
 
-        // Create checkpoint after successful step
-        if step_result.is_ok() {
-            let _ =
-                change_engine.create_checkpoint(&plan.id, &format!("After step: {}", step.name));
-            completed_steps.push(step.id.clone());
-        } else {
+        if step_failed {
+            if let Some(id) = &checkpoint_id {
+                match change_engine.rollback_paths(id) {
+                    Ok(()) => println!("   ↩ Rollback aplicado a los paths del paso"),
+                    Err(e) => println!("   ⚠ Rollback falló: {e}"),
+                }
+            } else if !snapshot_paths.is_empty() {
+                println!("   ⚠ Sin checkpoint previo; no se pudo revertir automáticamente");
+            } else {
+                println!(
+                    "   ℹ Paso sin paths declarados (¿bash/comando?); no hay rollback automático seguro"
+                );
+            }
             failed_step = Some(step.id.clone());
-            println!("   ❌ Step failed, stopping plan execution");
+            failure_reason = step_failure_reason;
+            println!("   ❌ Step failed or was blocked, stopping plan execution");
             break;
         }
+
+        completed_steps.push(step.id.clone());
     }
 
-    let all_completed = failed_step.is_none() && completed_steps.len() == total_steps;
-    let final_state = if failed_step.is_some() {
+    let all_completed =
+        failed_step.is_none() && !budget_blocked && completed_steps.len() == total_steps;
+    let final_state = if budget_blocked {
+        plan.status = PlanStatus::Blocked;
+        ExecutionState::Aborted
+    } else if failed_step.is_some() {
         plan.status = PlanStatus::Failed;
         ExecutionState::Failed
     } else if all_completed {
@@ -1110,8 +1252,8 @@ async fn execute_plan_steps(
         final_state,
         completed_steps,
         failed_step,
-        error: None,
-        duration: std::time::Duration::from_secs(0),
+        error: failure_reason,
+        duration: started.elapsed(),
     })
 }
 
@@ -1207,6 +1349,10 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
 
     let session_id = session_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
     let task_id = uuid::Uuid::new_v4().to_string();
+    // P0.19: límite duro de sesión. Se comprueba antes de cada llamada; el
+    // peor caso (prompt + salida máxima) debe caber en lo que queda.
+    let mut session_budget = crate::session_budget::SessionBudget::from_env();
+    let mut budget_blocked = false;
 
     // Emit event helper for TUI/logging
     let emit = |event: crate::tools::AgentEvent| {
@@ -1640,6 +1786,18 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     let final_escalation_at = (max_iterations * 3 / 4).max(escalation_at + 1);
 
     'agent: for iteration in 1..=max_iterations {
+        if let crate::session_budget::BudgetDecision::Blocked(reason) = session_budget.check_time()
+        {
+            eprintln!("⛔ Presupuesto de sesión agotado: {reason}");
+            eprintln!("   {}", session_budget.summary());
+            emit(crate::tools::AgentEvent::TaskComplete {
+                success: false,
+                summary: reason,
+            });
+            budget_blocked = true;
+            break 'agent;
+        }
+
         // Update tool context for this iteration
         let tool_ctx = crate::tools::ToolContext::new()
             .with_session(session_id.clone())
@@ -1843,6 +2001,49 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             total: max_iterations,
         });
 
+        // Reserva previa: prompt estimado + 4096 tokens de salida. Si el peor
+        // caso no cabe, no se envía la petición (P0.19).
+        let estimated_prompt =
+            crate::session_budget::estimate_prompt_tokens(&messages, &native_tool_schemas);
+        let mut reserve_tokens = estimated_prompt.saturating_add(4096);
+        // Si la estimación por caracteres se acerca al límite, se consulta el
+        // tokenizador real de llama.cpp. Un fallo se reporta y se sigue con la
+        // estimación conservadora (no se oculta).
+        if crate::session_budget::real_tokenizer_enabled()
+            && reserve_tokens >= session_budget.remaining_tokens().saturating_mul(9) / 10
+        {
+            let text = crate::session_budget::prompt_text(&messages, &native_tool_schemas);
+            match llm.count_tokens(&text).await {
+                Ok(measured) => {
+                    println!(
+                        "🔢 Tokens reales del prompt: {measured} (estimados {estimated_prompt})"
+                    );
+                    reserve_tokens = (measured as u64).saturating_add(4096);
+                }
+                Err(e) => {
+                    eprintln!(
+                        "Aviso: /tokenize no disponible ({e}); se usa la estimación por caracteres"
+                    );
+                }
+            }
+        }
+        match session_budget.check_call(reserve_tokens, 0) {
+            crate::session_budget::BudgetDecision::Allow => {}
+            crate::session_budget::BudgetDecision::Warning(reason) => {
+                println!("⚠ Presupuesto de sesión: {reason}");
+            }
+            crate::session_budget::BudgetDecision::Blocked(reason) => {
+                eprintln!("⛔ Presupuesto de sesión agotado: {reason}");
+                eprintln!("   {}", session_budget.summary());
+                emit(crate::tools::AgentEvent::TaskComplete {
+                    success: false,
+                    summary: reason,
+                });
+                budget_blocked = true;
+                break 'agent;
+            }
+        }
+
         let result = llm
             .chat_with_native_tools(
                 messages.clone(),
@@ -1891,6 +2092,20 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 {
                     completion_tokens += done;
                 }
+                // Consumo real de esta llamada para el presupuesto duro.
+                let call_tokens = outcome
+                    .usage
+                    .get("prompt_tokens")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0)
+                    .saturating_add(
+                        outcome
+                            .usage
+                            .get("completion_tokens")
+                            .and_then(|v| v.as_u64())
+                            .unwrap_or(0),
+                    );
+                session_budget.settle(reserve_tokens, 0, call_tokens, 0);
                 if let Some(cached) = outcome
                     .timings
                     .as_ref()
@@ -1929,6 +2144,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 }
             }
             Err(e) => {
+                // La llamada no consumió: se libera la reserva previa para no
+                // bloquear la sesión con un peor caso que no ocurrió.
+                session_budget.release(reserve_tokens, 0);
                 let err_text = e.to_string();
                 if is_tool_call_parse_error(&err_text)
                     && parse_error_retries < MAX_PARSE_ERROR_RETRIES
@@ -1990,6 +2208,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             // Local models: cost is 0
             0.0
         };
+        session_budget.commit_cost_cents(crate::session_budget::usd_to_cents(total_cost_usd));
 
         cost = crate::tools::ModelCost {
             input_tokens: prompt_tokens,
@@ -2492,7 +2711,8 @@ Do not reply with analysis or questions — act."
 
     // Final verification if the loop exhausted its iterations before the
     // agent stopped cleanly. Never re-run tests that already passed.
-    if (edits_made > 0 || tool_calls_made > 0)
+    if !budget_blocked
+        && (edits_made > 0 || tool_calls_made > 0)
         && last_tests_passed != Some(true)
         && auto_tests_enabled()
     {
@@ -2513,7 +2733,7 @@ Do not reply with analysis or questions — act."
         }
     }
 
-    if verify {
+    if !budget_blocked && verify {
         run_bounded_verification().await;
     }
 
@@ -2540,6 +2760,14 @@ Do not reply with analysis or questions — act."
     // Persist session to memory store
     if let Err(e) = persist_session(&session_id, task, &messages, &cost).await {
         eprintln!("Warning: failed to persist session: {}", e);
+    }
+
+    if budget_blocked {
+        eprintln!(
+            "⛔ Sesión detenida por presupuesto (P0.19): {}",
+            session_budget.summary()
+        );
+        std::process::exit(3);
     }
 }
 
@@ -4237,6 +4465,10 @@ pub async fn cmd_verify(path: &str, level: Option<u32>, external: Option<&str>, 
                 "Veredicto: {:?} en {:?}",
                 report.overall_verdict, report.total_duration
             );
+            let signals = crate::repair_router::classify_report(&report);
+            if !signals.is_empty() {
+                println!("{}", crate::repair_router::render_signals(&signals));
+            }
             if matches!(
                 report.overall_verdict,
                 VerificationVerdict::Failed | VerificationVerdict::Blocked
@@ -6687,5 +6919,57 @@ The project should be production-ready and follow best practices."#;
             eprintln!("Project generation failed: {e}");
             std::process::exit(1);
         }
+    }
+}
+
+#[cfg(test)]
+mod plan_snapshot_tests {
+    use super::*;
+
+    fn step(tool: &str, arguments: serde_json::Value) -> crate::planner::PlanStep {
+        crate::planner::PlanStep {
+            id: "s1".into(),
+            name: "step".into(),
+            description: "test".into(),
+            tool: Some(tool.into()),
+            arguments,
+            depends_on: Vec::new(),
+            verification_scope: crate::planner::VerificationScope::default(),
+            estimated_tokens: 0,
+            risk_level: "low".into(),
+        }
+    }
+
+    #[test]
+    fn snapshot_paths_reject_parent_escape_and_non_write_tools() {
+        let workspace = std::path::Path::new("/tmp/ws");
+        let write = step(
+            "write_file",
+            serde_json::json!({"path": "../outside.rs", "content": "x"}),
+        );
+        assert!(plan_step_snapshot_paths(&write, workspace).is_empty());
+
+        let read = step("read_file", serde_json::json!({"path": "src/lib.rs"}));
+        assert!(plan_step_snapshot_paths(&read, workspace).is_empty());
+    }
+
+    #[test]
+    fn snapshot_paths_normalize_relative_and_absolute_inside_workspace() {
+        let workspace = std::path::Path::new("/tmp/ws");
+        let write = step(
+            "edit",
+            serde_json::json!({
+                "path": "./src/lib.rs",
+                "file_path": "/tmp/ws/src/main.rs"
+            }),
+        );
+        let paths = plan_step_snapshot_paths(&write, workspace);
+        assert_eq!(
+            paths,
+            vec![
+                std::path::PathBuf::from("src/lib.rs"),
+                std::path::PathBuf::from("src/main.rs")
+            ]
+        );
     }
 }

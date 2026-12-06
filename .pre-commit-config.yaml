@@ -78,6 +78,14 @@ repos:
         always_run: true
         pass_filenames: false
 
+      # README/AGENTS must not drift from lai --help or tools.rs.
+      - id: check-docs-stats
+        name: check docs stats
+        entry: python3 scripts/check_docs_stats.py
+        language: system
+        always_run: true
+        pass_filenames: false
+
 ci:
   autofix_prs: false
   autoupdate_commit_msg: "chore: pre-commit autoupdate"

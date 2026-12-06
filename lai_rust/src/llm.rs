@@ -422,6 +422,31 @@ impl LlmClient {
         )
     }
 
+    /// Cuenta tokens con el tokenizador real del servidor local
+    /// (`POST /tokenize`, endpoint estándar de llama.cpp).
+    ///
+    /// No hay fallback silencioso: si el servidor no expone el endpoint o
+    /// devuelve un formato desconocido, se devuelve `Err` y el llamador decide
+    /// si usa la estimación por caracteres.
+    pub async fn count_tokens(&self, content: &str) -> Result<usize> {
+        self.check_endpoint()?;
+        let request = self
+            .client
+            .post(format!("{}/tokenize", self.base_url))
+            .json(&serde_json::json!({ "content": content }));
+        let request = match &self.api_key {
+            Some(key) => request.bearer_auth(key),
+            None => request,
+        };
+        let response = request.send().await?;
+        let status = response.status();
+        let body: serde_json::Value = response.json().await?;
+        if !status.is_success() {
+            anyhow::bail!("tokenize devolvió HTTP {}: {}", status.as_u16(), body);
+        }
+        parse_tokenize_response(&body)
+    }
+
     fn chat_request(&self) -> Result<reqwest::RequestBuilder> {
         self.check_endpoint()?;
         let request = self
@@ -664,6 +689,16 @@ fn log_timings(timings: &serde_json::Value) {
     );
 }
 
+fn parse_tokenize_response(body: &serde_json::Value) -> Result<usize> {
+    if let Some(n) = body.get("n_tokens").and_then(|v| v.as_u64()) {
+        return Ok(n as usize);
+    }
+    if let Some(tokens) = body.get("tokens").and_then(|v| v.as_array()) {
+        return Ok(tokens.len());
+    }
+    anyhow::bail!("respuesta de /tokenize sin 'n_tokens' ni 'tokens': {body}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -769,6 +804,19 @@ mod tests {
             serde_json::to_string(&ToolChoice::Required).unwrap(),
             "\"required\""
         );
+    }
+
+    #[test]
+    fn tokenize_response_accepts_both_llama_formats() {
+        assert_eq!(
+            parse_tokenize_response(&serde_json::json!({"n_tokens": 42})).unwrap(),
+            42
+        );
+        assert_eq!(
+            parse_tokenize_response(&serde_json::json!({"tokens": [1, 2, 3]})).unwrap(),
+            3
+        );
+        assert!(parse_tokenize_response(&serde_json::json!({"ok": true})).is_err());
     }
 
     #[test]

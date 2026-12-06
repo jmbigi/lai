@@ -92,6 +92,12 @@ pub struct CalibrationResult {
     pub measured: bool,
 }
 
+/// Coeficiente declarado por el perfil. No hay default: si falta, no se
+/// inventa energía (Regla 11).
+fn declared_energy_coefficient(profile: &ModelProfile) -> Option<f64> {
+    profile.energy_wh_per_1k_tokens
+}
+
 /// Motor de medición que ejecuta benchmarks y persiste resultados.
 pub struct MeasurementEngine {
     registry: ModelRegistry,
@@ -542,18 +548,9 @@ impl MeasurementEngine {
         let target_util = self.calibration_config.target_utilization.clamp(0.1, 1.0);
         let max_parameters_b = profile.parameter_count_b.map(|p| p * target_util);
 
-        // Estimar energía por 1k tokens si no está declarada
-        let energy_wh_per_1k_tokens =
-            if profile.energy_wh_per_1k_tokens.is_none() && base_result.latency_ms_avg > 0 {
-                // Estimación muy aproximada: asumir ~10W CPU para inferencia
-                let power_w = 10.0;
-                let time_s = base_result.latency_ms_avg as f64 / 1000.0;
-                let energy_wh = power_w * time_s / 3600.0;
-                let tokens_per_run = total_tokens as f64;
-                Some(energy_wh * 1000.0 / tokens_per_run)
-            } else {
-                profile.energy_wh_per_1k_tokens
-            };
+        // Regla 11: no se inventa energía. Si el perfil no declara un
+        // coeficiente medido o no hay RAPL, el resultado es `None`.
+        let energy_wh_per_1k_tokens = declared_energy_coefficient(profile);
 
         Ok(CalibrationResult {
             model_id: model_id.to_string(),
@@ -740,6 +737,15 @@ mod tests {
         let json = serde_json::to_string(&result).unwrap();
         assert!(json.contains("test-model"));
         assert!(json.contains("1500"));
+    }
+
+    #[test]
+    fn missing_energy_coefficient_is_not_invented() {
+        let profile = ModelProfile::new("m", "http://localhost:8080/v1", "m");
+        assert_eq!(declared_energy_coefficient(&profile), None);
+        let mut declared = profile;
+        declared.energy_wh_per_1k_tokens = Some(0.004);
+        assert_eq!(declared_energy_coefficient(&declared), Some(0.004));
     }
 
     #[test]
