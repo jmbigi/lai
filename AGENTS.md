@@ -32,7 +32,7 @@ This file provides guidance for AI agents working on the lai codebase.
 <!-- GENERATED:STATS:START -->
 | Métrica | Valor |
 |---|---|
-| Subcomandos Rust | 33 |
+| Subcomandos Rust | 34 |
 | Herramientas del agente | 27 |
 <!-- GENERATED:STATS:END -->
 
@@ -58,6 +58,10 @@ lai_rust/
     ├── memory_store.rs      # 4-tier memory with provenance and invalidation
     ├── policy.rs            # policy engine used by tools
     ├── session_budget.rs    # presupuesto duro de sesión (tokens/coste/tiempo) con reservas
+    ├── budget_store.rs      # persistencia del presupuesto de sesión (SQLite/JSON)
+    ├── write_scope.rs       # confinamiento de escritura por nodo (rutas, symlinks, diff)
+    ├── stagnation.rs        # huella normalizada de fallos y detección de estancamiento
+    ├── verify_clean.rs      # verificador independiente en worktree limpio (SHA-256)
     ├── repair_router.rs     # clasifica fallos de verificación y propone estrategia de reparación
     ├── sandbox.rs           # bubblewrap isolation: preflight + fail-closed wrapper
     ├── contracts.rs         # external verifier contracts + admission gate

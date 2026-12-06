@@ -1,0 +1,414 @@
+//! Detección de estancamiento (Fase 5, componente E del plan).
+//!
+//! Un modelo pequeño que entra en una hipótesis equivocada suele repetir el
+//! mismo diagnóstico con pequeñas diferencias (números de línea, rutas, tiempos,
+//! direcciones). Comparar el hash del error crudo no detecta eso. Aquí se
+//! normaliza el fallo a una huella estable y se decide si merece la pena seguir.
+//!
+//! Reglas del plan (E.2):
+//! - Mismo fallo + mismo parche → no repetir.
+//! - Mismo fallo con cambios irrelevantes → detener la rama.
+//! - Mismo fallo con hipótesis nueva → permitir un intento justificado.
+//! - Fallo nuevo → recalcular diagnóstico.
+//! - Todo pasa → pedir verificación independiente.
+
+use std::collections::HashMap;
+
+/// Huella normalizada de un fallo.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct FailureFingerprint {
+    pub error_type: String,
+    pub normalized_message: String,
+    pub relevant_symbols: Vec<String>,
+    pub failure_location: Option<String>,
+    pub failing_tests: Vec<String>,
+}
+
+impl FailureFingerprint {
+    /// Construye la huella a partir de un texto de error y contexto.
+    pub fn from_output(
+        error_text: &str,
+        symbols: &[String],
+        failing_tests: &[String],
+        location: Option<&str>,
+    ) -> Self {
+        let error_type = classify_error(error_text);
+        let mut relevant: Vec<String> = symbols.to_vec();
+        relevant.sort();
+        relevant.dedup();
+        let mut tests: Vec<String> = failing_tests.iter().map(|t| normalize_test_id(t)).collect();
+        tests.sort();
+        tests.dedup();
+        Self {
+            error_type,
+            normalized_message: normalize_message(error_text),
+            relevant_symbols: relevant,
+            failure_location: location.map(normalize_location),
+            failing_tests: tests,
+        }
+    }
+
+    /// Clave estable para comparar intentos.
+    pub fn key(&self) -> String {
+        format!(
+            "{}|{}|{}|{}|{}",
+            self.error_type,
+            self.normalized_message,
+            self.relevant_symbols.join(","),
+            self.failure_location.clone().unwrap_or_default(),
+            self.failing_tests.join(",")
+        )
+    }
+}
+
+/// Qué hacer con el siguiente intento.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StagnationDecision {
+    /// Primer intento o fallo distinto: continuar.
+    Continue,
+    /// Mismo fallo, mismo parche: no repetir.
+    StopIdenticalPatch,
+    /// Mismo fallo tras N intentos sin cambio de hipótesis: detener la rama.
+    StopBranch { repeated: usize },
+    /// Mismo fallo pero hipótesis distinta: un intento más, justificado.
+    AllowJustifiedRetry { repeated: usize },
+}
+
+/// Registro de intentos por huella de fallo.
+#[derive(Debug, Default)]
+pub struct StagnationDetector {
+    /// Huella → (nº de veces vista, hash del parche con el que se vio).
+    history: HashMap<String, (usize, Vec<String>)>,
+    /// Máximo de repeticiones de la misma huella con el mismo parche antes de
+    /// detener (por defecto 2, como recomienda el plan).
+    max_identical: usize,
+    /// Máximo de repeticiones con parches distintos antes de detener la rama.
+    max_without_progress: usize,
+}
+
+impl StagnationDetector {
+    pub fn new() -> Self {
+        Self {
+            history: HashMap::new(),
+            max_identical: 2,
+            max_without_progress: 3,
+        }
+    }
+
+    pub fn with_limits(max_identical: usize, max_without_progress: usize) -> Self {
+        Self {
+            history: HashMap::new(),
+            max_identical: max_identical.max(1),
+            max_without_progress: max_without_progress.max(1),
+        }
+    }
+
+    /// Registra un intento y decide si continuar.
+    ///
+    /// `hypothesis` es una etiqueta libre de la hipótesis de reparación (por
+    /// ejemplo, "call_site_type_mismatch"). Si cambia, el fallo repetido se
+    /// considera un intento justificado distinto.
+    pub fn observe(
+        &mut self,
+        fingerprint: &FailureFingerprint,
+        patch_hash: &str,
+        hypothesis: &str,
+    ) -> StagnationDecision {
+        let key = fingerprint.key();
+        let entry = self.history.entry(key).or_insert_with(|| (0, Vec::new()));
+        entry.0 = entry.0.saturating_add(1);
+        let patch_tag = format!("{patch_hash}#{hypothesis}");
+        let identical_patch = entry.1.iter().any(|p| p == &patch_tag);
+        entry.1.push(patch_tag);
+
+        let repeated = entry.0;
+        if identical_patch && repeated >= self.max_identical {
+            return StagnationDecision::StopIdenticalPatch;
+        }
+        if repeated > self.max_without_progress {
+            return StagnationDecision::StopBranch { repeated };
+        }
+        if repeated > 1 {
+            return StagnationDecision::AllowJustifiedRetry { repeated };
+        }
+        StagnationDecision::Continue
+    }
+
+    /// Número de veces que se ha visto una huella.
+    pub fn occurrences(&self, fingerprint: &FailureFingerprint) -> usize {
+        self.history
+            .get(&fingerprint.key())
+            .map(|(n, _)| *n)
+            .unwrap_or(0)
+    }
+
+    pub fn reset(&mut self) {
+        self.history.clear();
+    }
+}
+
+/// Clasifica el tipo de error a partir de firmas conocidas.
+pub fn classify_error(text: &str) -> String {
+    let lower = text.to_ascii_lowercase();
+    // Códigos de compilador (Rust E0308, E0599…) son la firma más estable.
+    if let Some(code) = find_rust_error_code(text) {
+        return format!("rust:{code}");
+    }
+    if lower.contains("error ts") || lower.contains("ts2") {
+        return "typescript:compile".into();
+    }
+    if lower.contains("syntaxerror") {
+        return "python:syntax".into();
+    }
+    if lower.contains("modulenotfounderror") || lower.contains("importerror") {
+        return "python:import".into();
+    }
+    if lower.contains("assertionerror") || lower.contains("assertion failed") {
+        return "test:assertion".into();
+    }
+    if lower.contains("failed") && lower.contains("test") {
+        return "test:failure".into();
+    }
+    if lower.contains("timeout") || lower.contains("timed out") {
+        return "infra:timeout".into();
+    }
+    if lower.contains("permission denied") {
+        return "io:permission".into();
+    }
+    if lower.contains("no such file") {
+        return "io:not_found".into();
+    }
+    "unknown".into()
+}
+
+fn find_rust_error_code(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'E' && i + 5 <= bytes.len() {
+            let digits = &bytes[i + 1..i + 5];
+            if digits.iter().all(|b| b.is_ascii_digit()) {
+                // Evita capturar dentro de una palabra (p. ej. "SIZE123").
+                let prev_ok = i == 0 || !bytes[i - 1].is_ascii_alphanumeric();
+                if prev_ok {
+                    return Some(format!("E{}", std::str::from_utf8(digits).ok()?));
+                }
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Normaliza el mensaje: quita ruido volátil que no cambia la causa.
+pub fn normalize_message(text: &str) -> String {
+    let mut out = String::with_capacity(text.len().min(512));
+    for token in text.split_whitespace() {
+        if token.is_empty() {
+            continue;
+        }
+        let normalized = normalize_token(token);
+        if normalized.is_empty() {
+            continue;
+        }
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(&normalized);
+        if out.len() >= 400 {
+            break;
+        }
+    }
+    out
+}
+
+fn normalize_token(token: &str) -> String {
+    // Direcciones de memoria y hashes: 0x7fff..., 0000000000abcdef.
+    if token.starts_with("0x") && token.len() > 4 {
+        return "<addr>".into();
+    }
+    // Rutas absolutas → basename, para que /tmp/x/src/a.rs == /home/y/src/a.rs.
+    // Se vuelve a normalizar el basename para quitar `:linea:columna`.
+    if token.starts_with('/') && token.len() > 1 {
+        return match token.rsplit('/').next().filter(|s| !s.is_empty()) {
+            Some(base) => format!("<path>/{}", normalize_token(base)),
+            None => "<path>".into(),
+        };
+    }
+    // `archivo.rs:12:5` → `archivo.rs:<line>`
+    if let Some(idx) = token.find(':') {
+        let (head, tail) = token.split_at(idx);
+        if !head.is_empty()
+            && tail[1..]
+                .split(':')
+                .all(|part| part.is_empty() || part.chars().all(|c| c.is_ascii_digit()))
+            && tail.len() > 1
+        {
+            return format!("{head}:<line>");
+        }
+    }
+    // Números sueltos y duraciones.
+    let trimmed = token.trim_matches(|c: char| !c.is_alphanumeric() && c != '.' && c != '_');
+    if !trimmed.is_empty() && trimmed.chars().all(|c| c.is_ascii_digit()) {
+        return "<num>".into();
+    }
+    if trimmed.ends_with("ms")
+        || trimmed.ends_with('s')
+            && trimmed[..trimmed.len() - 1]
+                .chars()
+                .all(|c| c.is_ascii_digit())
+    {
+        return "<duration>".into();
+    }
+    token.to_string()
+}
+
+fn normalize_location(location: &str) -> String {
+    let path = PathLike::new(location);
+    path.display()
+}
+
+fn normalize_test_id(test: &str) -> String {
+    // `tests/test_x.py::TestA::test_b[param]` → conserva el nombre, quita params.
+    let base = test.split('[').next().unwrap_or(test);
+    base.replace('\\', "/")
+}
+
+/// Pequeño ayudante para mostrar rutas de forma estable en la huella.
+struct PathLike<'a> {
+    raw: &'a str,
+}
+
+impl<'a> PathLike<'a> {
+    fn new(raw: &'a str) -> Self {
+        Self { raw }
+    }
+    /// Solo el nombre del archivo: los números de línea cambian cuando el
+    /// parche crece, y no deben impedir detectar el mismo fallo.
+    fn display(&self) -> String {
+        let raw = self.raw.trim();
+        if raw.is_empty() {
+            return String::new();
+        }
+        let file = match raw.rsplit_once(':') {
+            Some((f, l)) if !l.is_empty() && l.chars().all(|c| c.is_ascii_digit()) => f,
+            _ => raw,
+        };
+        file.rsplit('/').next().unwrap_or(file).to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fp(text: &str) -> FailureFingerprint {
+        FailureFingerprint::from_output(text, &[], &[], None)
+    }
+
+    #[test]
+    fn line_numbers_and_paths_do_not_change_the_fingerprint() {
+        let a = FailureFingerprint::from_output(
+            "error[E0308]: mismatched types at /tmp/a/src/lib.rs:12:5",
+            &[],
+            &[],
+            Some("src/lib.rs:12"),
+        );
+        let b = FailureFingerprint::from_output(
+            "error[E0308]: mismatched types at /home/b/src/lib.rs:98:3",
+            &[],
+            &[],
+            Some("src/lib.rs:98"),
+        );
+        assert_eq!(a.error_type, "rust:E0308");
+        assert_eq!(a.key(), b.key());
+    }
+
+    #[test]
+    fn different_errors_produce_different_fingerprints() {
+        let a = fp("error[E0308]: mismatched types");
+        let b = fp("error[E0599]: no method named `foo`");
+        assert_ne!(a.key(), b.key());
+    }
+
+    #[test]
+    fn same_patch_and_error_stops_immediately() {
+        let mut d = StagnationDetector::new();
+        let f = fp("error[E0308]: mismatched types");
+        assert_eq!(d.observe(&f, "patch1", "h1"), StagnationDecision::Continue);
+        assert_eq!(
+            d.observe(&f, "patch1", "h1"),
+            StagnationDecision::StopIdenticalPatch
+        );
+    }
+
+    #[test]
+    fn new_hypothesis_allows_a_justified_retry() {
+        let mut d = StagnationDetector::new();
+        let f = fp("error[E0308]: mismatched types");
+        d.observe(&f, "patch1", "h1");
+        assert_eq!(
+            d.observe(&f, "patch2", "h2"),
+            StagnationDecision::AllowJustifiedRetry { repeated: 2 }
+        );
+    }
+
+    #[test]
+    fn branch_stops_after_the_configured_limit() {
+        let mut d = StagnationDetector::with_limits(5, 3);
+        let f = fp("test failed: test_parse");
+        for i in 1..=3 {
+            let decision = d.observe(&f, &format!("p{i}"), &format!("h{i}"));
+            assert!(matches!(
+                decision,
+                StagnationDecision::Continue | StagnationDecision::AllowJustifiedRetry { .. }
+            ));
+        }
+        assert_eq!(
+            d.observe(&f, "p4", "h4"),
+            StagnationDecision::StopBranch { repeated: 4 }
+        );
+        assert_eq!(d.occurrences(&f), 4);
+    }
+
+    #[test]
+    fn classify_error_recognises_common_families() {
+        assert_eq!(classify_error("error[E0308]: ..."), "rust:E0308");
+        assert_eq!(
+            classify_error("SyntaxError: invalid syntax"),
+            "python:syntax"
+        );
+        assert_eq!(
+            classify_error("ModuleNotFoundError: no module"),
+            "python:import"
+        );
+        assert_eq!(classify_error("AssertionError: 1 != 2"), "test:assertion");
+        assert_eq!(classify_error("permission denied"), "io:permission");
+        assert_eq!(classify_error("something odd"), "unknown");
+    }
+
+    #[test]
+    fn normalize_message_strips_addresses_and_numbers() {
+        let msg = normalize_message("segfault at 0x7ffd1234 line 42");
+        assert!(msg.contains("<addr>"));
+        assert!(msg.contains("<num>"));
+        assert!(!msg.contains("0x7ffd1234"));
+    }
+
+    #[test]
+    fn failing_test_parameters_are_normalized() {
+        let a = FailureFingerprint::from_output(
+            "test failed",
+            &[],
+            &["tests/x.py::test_a[param1]".into()],
+            None,
+        );
+        let b = FailureFingerprint::from_output(
+            "test failed",
+            &[],
+            &["tests/x.py::test_a[param2]".into()],
+            None,
+        );
+        assert_eq!(a.key(), b.key());
+    }
+}

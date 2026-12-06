@@ -2004,6 +2004,20 @@ impl ToolRegistry {
         registry.register_core_tools();
         registry
     }
+
+    /// Acota las escrituras de esta sesión a `paths` (relativos al workspace).
+    /// `None` quita el scope. Lo usa el ejecutor de planes por nodo DAG.
+    pub fn set_write_scope(&self, paths: Option<Vec<String>>) {
+        self.policy_engine.lock().unwrap().set_write_scope(paths);
+    }
+
+    /// Protege tests durante una ejecución acotada.
+    pub fn set_protect_tests(&self, protect: bool) {
+        self.policy_engine
+            .lock()
+            .unwrap()
+            .set_protect_tests(protect);
+    }
     fn register_tool<F, Fut>(&mut self, name: &str, func: F)
     where
         F: Fn(HashMap<String, Value>, ToolContext) -> Fut + Send + Sync + 'static,

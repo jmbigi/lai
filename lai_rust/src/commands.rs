@@ -1100,6 +1100,17 @@ async fn execute_plan_steps(
         // lo bloquea, solo se restauran estos paths; nunca se recorre ni se
         // borra el resto del workspace.
         let snapshot_paths = plan_step_snapshot_paths(&step, &working_dir);
+        if snapshot_paths.is_empty() {
+            tools.set_write_scope(None);
+        } else {
+            tools.set_write_scope(Some(
+                snapshot_paths
+                    .iter()
+                    .map(|p| p.to_string_lossy().replace('\\', "/"))
+                    .collect(),
+            ));
+        }
+        tools.set_protect_tests(true);
         let checkpoint_id = if snapshot_paths.is_empty() {
             None
         } else {
@@ -6113,6 +6124,132 @@ pub async fn cmd_routing_load_history(path: Option<String>) {
 
 /// Ejecuta un verificador externo formal (Dafny, TLA+/TLC, α,β-CROWN, Marabou, ERAN).
 /// REQ-036, REQ-037, REQ-038
+/// Resuelve una referencia git (`HEAD`, `main`, sha corto) a SHA completo.
+/// Si falla, devuelve la entrada tal cual para que el verificador la reporte.
+fn resolve_commit(repo: &std::path::Path, reference: &str) -> String {
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["rev-parse", "--verify", &format!("{reference}^{{commit}}")])
+        .output();
+    match output {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).trim().to_string(),
+        _ => reference.to_string(),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn cmd_verify_clean(
+    repo: &str,
+    base_commit: &str,
+    patch: &str,
+    patch_sha256: Option<&str>,
+    commands: &[String],
+    timeout_secs: u64,
+    profile: &str,
+    policy_version: &str,
+    export: bool,
+    output: Option<&str>,
+) {
+    use crate::verify_clean::{
+        export_patch, run_clean_verification, sha256_file, VerificationRequest, VerificationStatus,
+    };
+    use std::path::{Path, PathBuf};
+
+    let repo_path = PathBuf::from(repo);
+    // Rutas absolutas: el parche se aplica con `-C <worktree>`, así que una
+    // ruta relativa se resolvería contra el worktree y no existiría.
+    let patch_path = std::path::absolute(Path::new(patch)).unwrap_or_else(|_| PathBuf::from(patch));
+
+    if export {
+        match export_patch(&repo_path, &patch_path) {
+            Ok(sha) => {
+                println!("Parche exportado: {}", patch_path.display());
+                println!("patch_sha256={sha}");
+            }
+            Err(e) => eprintln!("No se pudo exportar el parche: {e}"),
+        }
+        return;
+    }
+
+    // El hash es obligatorio para verificar: sin él no hay integridad.
+    let expected_sha = match patch_sha256 {
+        Some(sha) if !sha.trim().is_empty() => sha.trim().to_ascii_lowercase(),
+        _ => match sha256_file(&patch_path) {
+            Ok(sha) => {
+                eprintln!(
+                    "⚠ No se indicó --patch-sha256; se usa el hash actual del archivo ({sha}).\n  \
+                     Para una frontera de integridad real, exporta con `--export` y pasa el hash."
+                );
+                sha
+            }
+            Err(e) => {
+                eprintln!("No se pudo leer el parche {}: {e}", patch_path.display());
+                return;
+            }
+        },
+    };
+
+    let mut cmds: Vec<String> = commands.to_vec();
+    if cmds.is_empty() {
+        // Perfil por defecto: si hay Cargo.toml, `cargo test`.
+        if repo_path.join("Cargo.toml").exists() {
+            cmds.push("cargo test --quiet".into());
+        } else if repo_path.join("pyproject.toml").exists() || repo_path.join("setup.py").exists() {
+            cmds.push("python3 -m pytest -q".into());
+        } else {
+            eprintln!(
+                "⛔ No hay --command y no se detectó un proyecto Rust/Python. \
+                 El verificador no inventa comandos."
+            );
+            return;
+        }
+    }
+
+    let resolved_base = resolve_commit(&repo_path, base_commit);
+    let request = VerificationRequest {
+        repo: repo_path,
+        base_commit: resolved_base,
+        patch_path,
+        patch_sha256: expected_sha,
+        commands: cmds,
+        timeout_per_command: std::time::Duration::from_secs(timeout_secs.max(1)),
+        profile: profile.to_string(),
+        policy_version: policy_version.to_string(),
+    };
+
+    println!("Verificación limpia sobre {} …", request.base_commit);
+    let result = run_clean_verification(&request);
+    let json = result.to_json();
+    println!("{json}");
+
+    if let Some(path) = output {
+        if let Err(e) = std::fs::write(path, &json) {
+            eprintln!("No se pudo escribir {path}: {e}");
+        }
+    }
+
+    // El verificador no acepta la tarea por sí solo (G.1): informa del estado.
+    match result.status {
+        VerificationStatus::Success | VerificationStatus::SuccessWithDeclaredGaps => {
+            println!(
+                "✅ Evidencia suficiente. La aceptación corresponde al PolicyEngine/operador."
+            );
+        }
+        VerificationStatus::AcceptedAwaitingAuthority => {
+            println!("⏸ Evidencia emitida; pendiente de autoridad.");
+        }
+        VerificationStatus::Failed => {
+            println!("❌ Verificación fallida.");
+            std::process::exit(1);
+        }
+        VerificationStatus::Inconclusive => {
+            println!("⚠ Inconcluyente: no se pudo demostrar ni refutar el parche.");
+            std::process::exit(2);
+        }
+    }
+}
+
 pub async fn cmd_verify_external(verifier: &str, file: &str, timeout: u64, required: bool) {
     use crate::external_verifiers::{run_external_verification, VerifierFactory};
     use std::path::Path;

@@ -27,6 +27,15 @@ pub struct PolicyConfig {
     pub max_writes_per_file: usize,
     pub detect_secrets: bool,
     pub workspace_root: PathBuf,
+    /// Si es `Some`, solo se permite escribir en estas rutas relativas al
+    /// workspace. Lo usa el ejecutor de planes para acotar cada nodo DAG.
+    pub allowed_write_paths: Option<Vec<String>>,
+    /// Protege `tests/`, `test/`, `*_test.rs`, etc. Se activa en ejecución
+    /// acotada (plan/subagente), no en `auto` general.
+    pub protect_tests: bool,
+    /// Exige `sandbox: true` explícito para `run_command`/`bash` cuando hay
+    /// un scope activo.
+    pub require_sandbox_for_commands: bool,
 }
 impl Default for PolicyConfig {
     fn default() -> Self {
@@ -41,6 +50,9 @@ impl Default for PolicyConfig {
             max_writes_per_file: 3,
             detect_secrets: true,
             workspace_root: cwd,
+            allowed_write_paths: None,
+            protect_tests: false,
+            require_sandbox_for_commands: false,
         }
     }
 }
@@ -140,6 +152,30 @@ impl PolicyEngine {
             consecutive_calls: 0,
         }
     }
+    /// Aplica un scope de escritura. Con `Some(paths)`, cualquier escritura
+    /// fuera de esas rutas se rechaza y los comandos no pueden desactivar el
+    /// sandbox. `None` restaura el comportamiento general.
+    pub fn set_write_scope(&mut self, paths: Option<Vec<String>>) {
+        self.config.allowed_write_paths = paths.map(|paths| {
+            paths
+                .into_iter()
+                .map(|path| {
+                    path.replace('\\', "/")
+                        .trim_start_matches("./")
+                        .trim_end_matches('/')
+                        .to_string()
+                })
+                .filter(|path| !path.is_empty())
+                .collect()
+        });
+        self.config.require_sandbox_for_commands = self.config.allowed_write_paths.is_some();
+    }
+
+    /// Activa/desactiva la protección de tests para esta sesión.
+    pub fn set_protect_tests(&mut self, protect: bool) {
+        self.config.protect_tests = protect;
+    }
+
     pub fn check(&mut self, operation: &Operation) -> PolicyDecision {
         let signature = operation_signature(operation);
         if self.last_operation.as_deref() == Some(signature.as_str()) {
@@ -249,6 +285,18 @@ impl PolicyEngine {
                 reason: format!("Protected path: {}", path),
                 policy: "ProtectedPath".into(),
                 risk_level: RiskLevel::Critical,
+            };
+        }
+        if !self.is_within_write_scope(path) {
+            return PolicyDecision {
+                allowed: false,
+                reason: format!(
+                    "Outside write scope: {} (permitidas: {:?})",
+                    path,
+                    self.config.allowed_write_paths.as_deref().unwrap_or(&[])
+                ),
+                policy: "OutsideWriteScope".into(),
+                risk_level: RiskLevel::High,
             };
         }
         let writes = self.file_write_counts.get(path).copied().unwrap_or(0);
@@ -413,6 +461,37 @@ impl PolicyEngine {
     pub fn session_cost(&self) -> u64 {
         self.session_cost
     }
+    /// ¿La ruta cae dentro de `allowed_write_paths`? `None` = sin restricción.
+    fn is_within_write_scope(&self, path: &str) -> bool {
+        let Some(allowed) = &self.config.allowed_write_paths else {
+            return true;
+        };
+        if allowed.is_empty() {
+            return false;
+        }
+        let p = Path::new(path);
+        let abs = if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            self.config.workspace_root.join(p)
+        };
+        let ws = self
+            .config
+            .workspace_root
+            .canonicalize()
+            .map(|p| normalize_path(&p))
+            .unwrap_or_else(|_| normalize_path(&self.config.workspace_root));
+        let rel = resolve_for_policy(&abs)
+            .strip_prefix(&ws)
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|_| PathBuf::from(path));
+        let rel = rel.to_string_lossy().replace('\\', "/");
+        let rel = rel.trim_start_matches("./").trim_end_matches('/');
+        allowed
+            .iter()
+            .any(|entry| rel == entry || rel.starts_with(&format!("{entry}/")))
+    }
+
     fn is_within_workspace(&self, path: &str) -> bool {
         let p = Path::new(path);
         let abs = if p.is_absolute() {
@@ -487,6 +566,10 @@ impl PolicyEngine {
         // El código fuente de lai solo se protege cuando el workspace es el
         // propio repositorio de lai. En un proyecto de usuario, `src/` es
         // precisamente lo que el asistente debe poder editar.
+        if self.config.protect_tests && is_test_path(rel) {
+            return true;
+        }
+
         if self.is_lai_workspace() {
             const LAI_PROTECTED: &[&str] = &["src", "Cargo.toml", "Cargo.lock"];
             for protected in LAI_PROTECTED {
@@ -588,6 +671,33 @@ fn normalize_lexically(path: &Path) -> PathBuf {
 /// ¿La ruta relativa contiene `name` como componente completo?
 fn path_has_component(path: &str, name: &str) -> bool {
     path.split('/').any(|component| component == name)
+}
+
+/// ¿Parece un archivo de tests? Se usa solo cuando `protect_tests` está
+/// activo (plan/subagente), para que el worker no pueda aprobarse cambiando
+/// el oráculo.
+fn is_test_path(rel: &str) -> bool {
+    let rel = rel.replace('\\', "/");
+    let components: Vec<&str> = rel.split('/').filter(|c| !c.is_empty()).collect();
+    if components
+        .iter()
+        .any(|c| matches!(*c, "tests" | "test" | "__tests__" | "spec"))
+    {
+        return true;
+    }
+    let name = components.last().copied().unwrap_or("");
+    let lower = name.to_ascii_lowercase();
+    lower.ends_with("_test.rs")
+        || lower.ends_with("_tests.rs")
+        || lower.ends_with("_test.py")
+        || lower.ends_with("_tests.py")
+        || lower.ends_with(".test.js")
+        || lower.ends_with(".test.ts")
+        || lower.ends_with(".spec.js")
+        || lower.ends_with(".spec.ts")
+        || (lower.starts_with("test_") && lower.ends_with(".py"))
+        || lower == "conftest.py"
+        || lower == "tests.py"
 }
 
 /// Strip the Windows verbatim prefix (`\\?\`) so canonicalized paths compare
@@ -732,6 +842,49 @@ mod tests {
                 .check(&Operation::FileRead { path: "b".into() })
                 .allowed
         );
+    }
+
+    #[test]
+    fn write_scope_blocks_paths_outside_it_and_allows_declared_ones() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let cfg = PolicyConfig {
+            workspace_root: dir.path().to_path_buf(),
+            allowed_write_paths: Some(vec!["src/lib.rs".into()]),
+            ..PolicyConfig::default()
+        };
+        let mut engine = PolicyEngine::new(cfg);
+
+        let allowed = engine.check(&Operation::FileWrite {
+            path: "src/lib.rs".into(),
+        });
+        assert!(allowed.allowed, "{}", allowed.reason);
+
+        let denied = engine.check(&Operation::FileWrite {
+            path: "src/other.rs".into(),
+        });
+        assert!(!denied.allowed);
+        assert_eq!(denied.policy, "OutsideWriteScope");
+    }
+
+    #[test]
+    fn protect_tests_blocks_test_files_only_when_enabled() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let cfg = PolicyConfig {
+            workspace_root: dir.path().to_path_buf(),
+            protect_tests: true,
+            ..PolicyConfig::default()
+        };
+        let mut engine = PolicyEngine::new(cfg);
+
+        for path in ["tests/foo.rs", "src/foo_test.rs", "test_app.py"] {
+            let denied = engine.check(&Operation::FileWrite { path: path.into() });
+            assert!(!denied.allowed, "{path} debería estar protegido");
+            assert_eq!(denied.policy, "ProtectedPath");
+        }
+        let allowed = engine.check(&Operation::FileWrite {
+            path: "src/main.rs".into(),
+        });
+        assert!(allowed.allowed, "{}", allowed.reason);
     }
 
     #[test]

@@ -460,6 +460,18 @@ impl SubAgentExecutor {
                         .map_err(|e| format!("Error creando checkpoint previo: {}", e))?;
                     checkpoints.push(cp);
                 }
+                self.tool_registry
+                    .set_write_scope(if modified_paths.is_empty() {
+                        None
+                    } else {
+                        Some(
+                            modified_paths
+                                .iter()
+                                .map(|p| p.to_string_lossy().replace('\\', "/"))
+                                .collect(),
+                        )
+                    });
+                self.tool_registry.set_protect_tests(true);
 
                 let result = self
                     .tool_registry

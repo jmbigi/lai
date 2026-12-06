@@ -113,6 +113,38 @@ enum Commands {
         )]
         required: bool,
     },
+    /// Verify a patch in a clean worktree (independent verifier, Fase 3)
+    VerifyClean {
+        #[arg(long, help = "Path to the repository")]
+        repo: String,
+        #[arg(long, help = "Base commit SHA the patch applies to")]
+        base_commit: String,
+        #[arg(long, help = "Patch file produced with `git diff --binary`")]
+        patch: String,
+        #[arg(
+            long,
+            help = "Expected SHA-256 of the patch (from `lai verify-clean --export`)"
+        )]
+        patch_sha256: Option<String>,
+        #[arg(
+            long,
+            help = "Verification command (repeatable); defaults to `cargo test` in Rust repos"
+        )]
+        command: Vec<String>,
+        #[arg(long, default_value = "600", help = "Timeout per command in seconds")]
+        timeout: u64,
+        #[arg(long, default_value = "default", help = "Verification profile name")]
+        profile: String,
+        #[arg(long, default_value = "1", help = "Verification policy version")]
+        policy_version: String,
+        #[arg(
+            long,
+            help = "Export the current diff to --patch and print its SHA-256"
+        )]
+        export: bool,
+        #[arg(long, help = "Write the verification artifact as JSON to this path")]
+        output: Option<String>,
+    },
     /// Run external formal verifier (Dafny, TLA+/TLC, α,β-CROWN, Marabou, ERAN)
     VerifyExternal {
         #[arg(help = "Verifier to run: dafny, tlc, crown, marabou, eran")]
@@ -564,6 +596,32 @@ async fn main() -> anyhow::Result<()> {
             required,
         }) => {
             commands::cmd_verify(&path, level, external.as_deref(), required).await;
+        }
+        Some(Commands::VerifyClean {
+            repo,
+            base_commit,
+            patch,
+            patch_sha256,
+            command,
+            timeout,
+            profile,
+            policy_version,
+            export,
+            output,
+        }) => {
+            commands::cmd_verify_clean(
+                &repo,
+                &base_commit,
+                &patch,
+                patch_sha256.as_deref(),
+                &command,
+                timeout,
+                &profile,
+                &policy_version,
+                export,
+                output.as_deref(),
+            )
+            .await;
         }
         Some(Commands::VerifyExternal {
             verifier,
