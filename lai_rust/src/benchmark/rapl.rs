@@ -181,40 +181,38 @@ impl RaplMonitor {
     }
 
     /// Toma una lectura actual de todas las zonas.
-    pub fn read(&self) -> Result<RaplSnapshot, String> {
+    ///
+    /// Nunca falla por permisos de lectura: las zonas ilegibles se cuentan como 0.
+    pub fn read(&self) -> RaplSnapshot {
         let mut package_uj = 0u64;
         let mut dram_uj = 0u64;
 
         for path in &self.package_paths {
-            let content = std::fs::read_to_string(path)
-                .map_err(|e| format!("No se pudo leer {}: {}", path.display(), e))?;
-            let val: u64 = content
-                .trim()
-                .parse()
-                .map_err(|e| format!("Valor inválido en {}: {}", path.display(), e))?;
-            package_uj = package_uj.saturating_add(val);
+            if let Ok(content) = std::fs::read_to_string(path) {
+                if let Ok(val) = content.trim().parse::<u64>() {
+                    package_uj = package_uj.saturating_add(val);
+                }
+            }
         }
 
         for path in &self.dram_paths {
-            let content = std::fs::read_to_string(path)
-                .map_err(|e| format!("No se pudo leer {}: {}", path.display(), e))?;
-            let val: u64 = content
-                .trim()
-                .parse()
-                .map_err(|e| format!("Valor inválido en {}: {}", path.display(), e))?;
-            dram_uj = dram_uj.saturating_add(val);
+            if let Ok(content) = std::fs::read_to_string(path) {
+                if let Ok(val) = content.trim().parse::<u64>() {
+                    dram_uj = dram_uj.saturating_add(val);
+                }
+            }
         }
 
-        Ok(RaplSnapshot {
+        RaplSnapshot {
             package_uj,
             dram_uj,
             timestamp: Instant::now(),
-        })
+        }
     }
 
     /// Inicia una medición (guarda baseline).
     pub fn start(&mut self) -> Result<(), String> {
-        self.baseline = Some(self.read()?);
+        self.baseline = Some(self.read());
         Ok(())
     }
 
@@ -227,7 +225,7 @@ impl RaplMonitor {
             .baseline
             .take()
             .ok_or("RAPL: stop() llamado sin start()")?;
-        let current = self.read()?;
+        let current = self.read();
 
         let dt = current
             .timestamp
@@ -310,9 +308,25 @@ where
         }
     };
 
-    let (result, pkg_wh, dram_wh, _dt) = monitor.measure_async(f).await?;
-    let total_wh = pkg_wh + dram_wh;
-    Ok((result, if total_wh > 0.0 { Some(total_wh) } else { None }))
+    // Iniciar medición de energía (read() nunca falla por permisos ahora)
+    if let Err(e) = monitor.start() {
+        // Si start falla por cualquier razón inesperada, continuar sin energía
+        let result = f().await;
+        return Ok((result, None));
+    }
+
+    let result = f().await;
+
+    match monitor.stop() {
+        Ok((pkg_wh, dram_wh, _dt)) => {
+            let total_wh = pkg_wh + dram_wh;
+            Ok((result, if total_wh > 0.0 { Some(total_wh) } else { None }))
+        }
+        Err(_e) => {
+            // stop falló (p. ej. wrap de contador); continuar sin energía
+            Ok((result, None))
+        }
+    }
 }
 
 #[cfg(test)]
@@ -420,7 +434,7 @@ mod tests {
         );
 
         let monitor = RaplMonitor::from_base_path(tmp.path()).unwrap();
-        let snapshot = monitor.read().unwrap();
+        let snapshot = monitor.read();
         assert_eq!(snapshot.package_uj, 3_000);
         assert_eq!(snapshot.dram_uj, 500);
     }
@@ -483,7 +497,7 @@ mod tests {
             include_dram: false,
         })
         .unwrap();
-        let snapshot = monitor.read().unwrap();
+        let snapshot = monitor.read();
         assert_eq!(snapshot.package_uj, 100);
         assert_eq!(snapshot.dram_uj, 0);
     }
