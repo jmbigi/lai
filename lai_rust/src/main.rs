@@ -4,8 +4,8 @@
 use clap::Parser;
 use lai::baseline::BaselineCommands;
 use lai::benchmark::BenchCommands;
-use lai::commands::{cmd_model_recommend, ModelCommands};
 use lai::commands;
+use lai::commands::{cmd_model_recommend, ModelCommands};
 use lai::init_wizard::{cmd_doctor, cmd_init};
 use lai::mcp_server::cmd_mcp;
 use lai::memory_store::{CheckpointCommands, MemoryCommands};
@@ -730,35 +730,33 @@ async fn main() -> anyhow::Result<()> {
         }) => {
             commands::cmd_verify(&path, level, external.as_deref(), required).await;
         }
-        Some(Commands::Tokens { command }) => {
-            match command {
-                TokenCommands::Audit {
+        Some(Commands::Tokens { command }) => match command {
+            TokenCommands::Audit {
+                window,
+                response,
+                json,
+                exact,
+                base_url,
+                model,
+                cache_cached,
+                cache_prompt,
+            } => {
+                commands::cmd_tokens(
                     window,
                     response,
                     json,
                     exact,
-                    base_url,
-                    model,
+                    &base_url,
+                    &model,
                     cache_cached,
                     cache_prompt,
-                } => {
-                    commands::cmd_tokens(
-                        window,
-                        response,
-                        json,
-                        exact,
-                        &base_url,
-                        &model,
-                        cache_cached,
-                        cache_prompt,
-                    )
-                    .await;
-                }
-                TokenCommands::CacheStats { json } => {
-                    commands::cmd_tokens_cache_stats(json).await;
-                }
+                )
+                .await;
             }
-        }
+            TokenCommands::CacheStats { json } => {
+                commands::cmd_tokens_cache_stats(json).await;
+            }
+        },
         Some(Commands::Contract { spec, json }) => {
             commands::cmd_contract(&spec, json).await;
         }

@@ -40,6 +40,11 @@ pub struct ToolContext {
     pub message_id: Option<String>,
     pub working_dir: Option<String>,
     pub iteration: Option<u32>,
+    /// Exigir sandbox en esta ejecución aunque `LAI_REQUIRE_SANDBOX` no esté
+    /// puesta (p. ej. `auto` en un repo no confiable). Se pasa por contexto en
+    /// vez de mutar una variable de entorno global: `set_var` afecta a todo el
+    /// proceso y contaminaba otros usos y tests en paralelo.
+    pub require_sandbox: Option<bool>,
 }
 
 impl ToolContext {
@@ -61,6 +66,16 @@ impl ToolContext {
     pub fn with_working_dir(mut self, working_dir: String) -> Self {
         self.working_dir = Some(working_dir);
         self
+    }
+    pub fn with_require_sandbox(mut self, require: bool) -> Self {
+        self.require_sandbox = Some(require);
+        self
+    }
+    /// Resuelve si esta llamada exige sandbox: el valor del contexto (si se
+    /// fijó) gana; si no, se cae a `LAI_REQUIRE_SANDBOX`.
+    fn resolve_require_sandbox(&self) -> bool {
+        self.require_sandbox
+            .unwrap_or_else(crate::sandbox::required_from_env)
     }
     pub fn with_iteration(mut self, iteration: u32) -> Self {
         self.iteration = Some(iteration);
@@ -1702,10 +1717,6 @@ fn symbols_in_source(content: &str) -> Vec<String> {
 }
 
 /// Ejecuta código Python en un archivo temporal (aislado si se pide sandbox).
-fn run_python_tool(args: &HashMap<String, Value>) -> Result<String> {
-    run_python_tool_with(args, crate::sandbox::required_from_env())
-}
-
 fn run_python_tool_with(args: &HashMap<String, Value>, require_sandbox: bool) -> Result<String> {
     let code = args.get("code").and_then(|v| v.as_str()).unwrap_or("");
     if code.trim().is_empty() {
@@ -1961,10 +1972,6 @@ fn maybe_confine(
 ///
 /// El sandbox es obligatorio por defecto (`"sandbox": true` implícito).
 /// Usa `"sandbox": false` para desactivar (solo si no hay LAI_REQUIRE_SANDBOX/--sandbox).
-fn run_shell_tool(args: &HashMap<String, Value>) -> Result<String> {
-    run_shell_tool_with(args, crate::sandbox::required_from_env())
-}
-
 fn run_shell_tool_with(args: &HashMap<String, Value>, require_sandbox: bool) -> Result<String> {
     let command = arg_str(args, "command", "");
     if command.trim().is_empty() {
@@ -2145,19 +2152,23 @@ impl ToolRegistry {
                 metadata: None,
             })
         });
-        self.register_tool("run_command", |args, _ctx| async move {
-            run_shell_tool(&args).map(|s| ToolResponseType::Text {
-                content: s,
-                metadata: None,
+        self.register_tool("run_command", |args, ctx| async move {
+            run_shell_tool_with(&args, ctx.resolve_require_sandbox()).map(|s| {
+                ToolResponseType::Text {
+                    content: s,
+                    metadata: None,
+                }
             })
         });
         // Perfil mínimo (inspirado en mini-SWE-agent): una sola herramienta de
         // shell reduce el prompt de 13 esquemas a 1, que es lo que más pesa en
         // modelos de 8k-32k tokens.
-        self.register_tool("bash", |args, _ctx| async move {
-            run_shell_tool(&args).map(|s| ToolResponseType::Text {
-                content: s,
-                metadata: None,
+        self.register_tool("bash", |args, ctx| async move {
+            run_shell_tool_with(&args, ctx.resolve_require_sandbox()).map(|s| {
+                ToolResponseType::Text {
+                    content: s,
+                    metadata: None,
+                }
             })
         });
         self.register_tool("grep", |args, _ctx| async move {
@@ -2187,10 +2198,12 @@ impl ToolRegistry {
                 metadata: None,
             })
         });
-        self.register_tool("run_python", |args, _ctx| async move {
-            run_python_tool(&args).map(|s| ToolResponseType::Text {
-                content: s,
-                metadata: None,
+        self.register_tool("run_python", |args, ctx| async move {
+            run_python_tool_with(&args, ctx.resolve_require_sandbox()).map(|s| {
+                ToolResponseType::Text {
+                    content: s,
+                    metadata: None,
+                }
             })
         });
         self.register_tool("todo", |args, _ctx| async move {
@@ -3189,10 +3202,13 @@ async def go():\n\
     fn tool_profile_parses_known_names() {
         assert_eq!(ToolProfile::from_str("full"), Some(ToolProfile::Full));
         assert_eq!(ToolProfile::from_str("bash"), Some(ToolProfile::BashOnly));
+        // `minimal` es ahora el perfil ultra-ligero (read_file + grep).
+        assert_eq!(ToolProfile::from_str("MINIMAL"), Some(ToolProfile::Minimal));
         assert_eq!(
-            ToolProfile::from_str("MINIMAL"),
-            Some(ToolProfile::BashOnly)
+            ToolProfile::from_str("read_grep"),
+            Some(ToolProfile::Minimal)
         );
+        assert_eq!(ToolProfile::from_str("atomic"), Some(ToolProfile::Atomic));
         assert_eq!(ToolProfile::from_str("otro"), None);
     }
 

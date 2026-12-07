@@ -236,7 +236,14 @@ pub fn get_cache_hit_rate_stats() -> CacheHitRateStats {
         let mut total_cache_tokens = 0u64;
 
         for event in &telemetry.events {
-            if let TelemetryEventKind::LlmCall { prompt_tokens, completion_tokens, cache_n, prompt_n, .. } = &event.kind {
+            if let TelemetryEventKind::LlmCall {
+                prompt_tokens,
+                completion_tokens: _,
+                cache_n,
+                prompt_n,
+                ..
+            } = &event.kind
+            {
                 total_llm_calls += 1;
                 if let Some(p) = prompt_tokens {
                     total_prompt_tokens += p;
@@ -334,6 +341,8 @@ pub fn record_tool_call(
     });
 }
 
+// Firma con los campos del evento de telemetría; refactor a struct pendiente.
+#[allow(clippy::too_many_arguments)]
 pub fn record_llm_call(
     task_id: &str,
     model: &str,

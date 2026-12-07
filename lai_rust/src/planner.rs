@@ -348,7 +348,12 @@ impl Planner {
         self
     }
 
-    pub async fn generate_spec(&self, task: &str, context: &str, planner_mode: &str) -> Result<Spec, String> {
+    pub async fn generate_spec(
+        &self,
+        task: &str,
+        context: &str,
+        planner_mode: &str,
+    ) -> Result<Spec, String> {
         if planner_mode == "deterministic" {
             return Self::generate_spec_deterministic(task);
         }
@@ -454,24 +459,38 @@ No markdown, no explanations, only JSON."#,
     /// Generate a deterministic SPEC without LLM, using static analysis.
     fn generate_spec_deterministic(task: &str) -> Result<Spec, String> {
         let mut spec = Spec::new(task);
-        
+
         // Generate acceptance criteria from task keywords
         let lower_task = task.to_lowercase();
-        if lower_task.contains("add") || lower_task.contains("implement") || lower_task.contains("create") {
-            spec.acceptance_criteria.push("Function/method is implemented and compiles".to_string());
-            spec.acceptance_criteria.push("Code follows project style guidelines".to_string());
-            spec.acceptance_criteria.push("Basic tests pass".to_string());
+        if lower_task.contains("add")
+            || lower_task.contains("implement")
+            || lower_task.contains("create")
+        {
+            spec.acceptance_criteria
+                .push("Function/method is implemented and compiles".to_string());
+            spec.acceptance_criteria
+                .push("Code follows project style guidelines".to_string());
+            spec.acceptance_criteria
+                .push("Basic tests pass".to_string());
         } else if lower_task.contains("fix") || lower_task.contains("bug") {
-            spec.acceptance_criteria.push("Bug is reproduced and fixed".to_string());
-            spec.acceptance_criteria.push("Regression test added".to_string());
-            spec.acceptance_criteria.push("No new warnings introduced".to_string());
+            spec.acceptance_criteria
+                .push("Bug is reproduced and fixed".to_string());
+            spec.acceptance_criteria
+                .push("Regression test added".to_string());
+            spec.acceptance_criteria
+                .push("No new warnings introduced".to_string());
         } else if lower_task.contains("refactor") {
-            spec.acceptance_criteria.push("Code structure improved without behavior change".to_string());
-            spec.acceptance_criteria.push("All existing tests still pass".to_string());
-            spec.acceptance_criteria.push("Code complexity reduced".to_string());
+            spec.acceptance_criteria
+                .push("Code structure improved without behavior change".to_string());
+            spec.acceptance_criteria
+                .push("All existing tests still pass".to_string());
+            spec.acceptance_criteria
+                .push("Code complexity reduced".to_string());
         } else {
-            spec.acceptance_criteria.push("Task completed successfully".to_string());
-            spec.acceptance_criteria.push("No regressions introduced".to_string());
+            spec.acceptance_criteria
+                .push("Task completed successfully".to_string());
+            spec.acceptance_criteria
+                .push("No regressions introduced".to_string());
         }
 
         // Default verification scope
@@ -778,6 +797,8 @@ pub fn load_plan_from_path(path: &Path) -> Result<Plan, String> {
     serde_json::from_str(&content).map_err(|e| e.to_string())
 }
 
+// Firma con los parámetros del generador de planes; refactor a struct pendiente.
+#[allow(clippy::too_many_arguments)]
 pub async fn create_plan_from_task(
     task: &str,
     llm_base_url: &str,
@@ -825,7 +846,9 @@ pub async fn create_plan_from_task(
         .with_allow_remote(allow_remote);
 
     // Generate SPEC
-    let mut spec = spec_planner.generate_spec(task, &context, planner_mode).await?;
+    let mut spec = spec_planner
+        .generate_spec(task, &context, planner_mode)
+        .await?;
     spec.id = task_id.clone();
 
     // Save SPEC
@@ -863,7 +886,10 @@ pub async fn create_plan_from_task(
         println!("🔧 Planner mode: deterministic (no LLM decomposition)");
         generate_deterministic_plan(&spec, &repo_map_text, &registry, &routing_policy).await?
     } else {
-        println!("🧠 Planner mode: {} (using LLM for plan generation)", planner_mode);
+        println!(
+            "🧠 Planner mode: {} (using LLM for plan generation)",
+            planner_mode
+        );
         let plan_planner = Planner::new(&plan_route.selected.endpoint, &plan_route.selected.model)
             .with_allow_remote(allow_remote);
         plan_planner.generate_plan(&spec, &repo_map_text).await?
@@ -1031,11 +1057,13 @@ fn build_project_context(working_dir: &Path) -> String {
 /// static analysis. Used when planner_mode == "deterministic".
 pub async fn generate_deterministic_plan(
     spec: &Spec,
-    repo_map: &str,
-    registry: &crate::routing::ModelRegistry,
-    routing_policy: &crate::routing::RoutingPolicy,
+    // El plan determinista no consulta el modelo ni el mapa del repo: se deriva
+    // de los criterios de aceptación. Se conservan en la firma para que el
+    // llamador sea intercambiable con el planificador LLM.
+    _repo_map: &str,
+    _registry: &crate::routing::ModelRegistry,
+    _routing_policy: &crate::routing::RoutingPolicy,
 ) -> Result<Plan, String> {
-
     // Build a minimal plan from the spec's acceptance criteria
     // Each criterion becomes a step that can be executed with available tools
     let mut steps = Vec::new();
@@ -1045,7 +1073,8 @@ pub async fn generate_deterministic_plan(
     steps.push(PlanStep {
         id: "step-1".to_string(),
         name: "Analyze codebase structure".to_string(),
-        description: "Read key files to understand project structure and locate relevant code".to_string(),
+        description: "Read key files to understand project structure and locate relevant code"
+            .to_string(),
         tool: Some("read_file".to_string()),
         arguments: serde_json::json!({"path": "src/"}),
         depends_on: vec![],
@@ -1076,10 +1105,19 @@ pub async fn generate_deterministic_plan(
         let step_num = i + 3;
         steps.push(PlanStep {
             id: format!("step-{}", step_num),
-            name: format!("Implement: {}", criterion.chars().take(50).collect::<String>()),
+            name: format!(
+                "Implement: {}",
+                criterion.chars().take(50).collect::<String>()
+            ),
             description: format!("Implement acceptance criterion: {}", criterion),
-            tool: Some("write_file".to_string()),
-            arguments: serde_json::json!({"path": "TODO", "content": "// TODO: implement"}),
+            // Un planificador determinista NO puede inventar la ruta ni el
+            // contenido del archivo a partir de prosa. Antes emitía un paso que
+            // escribía un archivo literal llamado "TODO" con contenido
+            // placeholder, lo que produce basura en el disco. Sin herramienta,
+            // el ejecutor lo reporta como «skipped» en vez de escribir algo
+            // falso; el paso queda como criterio a resolver por el modelo.
+            tool: None,
+            arguments: serde_json::json!({}),
             depends_on: vec!["step-2".to_string()],
             verification_scope: VerificationScope::default(),
             estimated_tokens: 2000,
@@ -1118,7 +1156,7 @@ pub async fn generate_deterministic_plan(
     });
     total_tokens += 500;
 
-    let mut plan = Plan {
+    let plan = Plan {
         id: format!("plan-{}", uuid::Uuid::new_v4()),
         task_description: spec.task_description.clone(),
         created_at: chrono::Utc::now().to_rfc3339(),
@@ -1149,7 +1187,10 @@ fn validate_dag_static(plan: &Plan) -> Result<(), String> {
     for step in &plan.steps {
         for dep in &step.depends_on {
             if !step_ids.contains(dep) {
-                return Err(format!("Step {} depends on non-existent step: {}", step.id, dep));
+                return Err(format!(
+                    "Step {} depends on non-existent step: {}",
+                    step.id, dep
+                ));
             }
         }
     }
@@ -1170,7 +1211,8 @@ fn validate_dag_static(plan: &Plan) -> Result<(), String> {
         }
     }
 
-    let mut queue: Vec<String> = in_degree.iter()
+    let mut queue: Vec<String> = in_degree
+        .iter()
         .filter(|(_, &deg)| deg == 0)
         .map(|(k, _)| k.clone())
         .collect();

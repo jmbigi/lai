@@ -180,7 +180,7 @@ principales.
 <!-- GENERATED:STATS:START -->
 | Métrica | Valor |
 |---|---|
-| Subcomandos Rust | 36 |
+| Subcomandos Rust | 37 |
 | Herramientas del agente | 27 |
 <!-- GENERATED:STATS:END -->
 

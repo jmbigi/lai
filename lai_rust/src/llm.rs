@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use crate::telemetry;
 
 /// Regla 4: comprueba si una URL apunta a un endpoint local.
 ///
@@ -592,8 +591,16 @@ impl LlmClient {
         }
 
         let data: ChatResponse = resp.json().await?;
-        let cache_n = data.timings.as_ref().and_then(|t| t.get("cache_n")).and_then(|v| v.as_u64());
-        let prompt_n = data.timings.as_ref().and_then(|t| t.get("prompt_n")).and_then(|v| v.as_u64());
+        let cache_n = data
+            .timings
+            .as_ref()
+            .and_then(|t| t.get("cache_n"))
+            .and_then(|v| v.as_u64());
+        let prompt_n = data
+            .timings
+            .as_ref()
+            .and_then(|t| t.get("prompt_n"))
+            .and_then(|v| v.as_u64());
         if let Some(timings) = &data.timings {
             log_timings(timings);
         }
@@ -606,7 +613,7 @@ impl LlmClient {
         let usage = &data.usage;
         let prompt_tokens = usage.get("prompt_tokens").and_then(|v| v.as_u64());
         let completion_tokens = usage.get("completion_tokens").and_then(|v| v.as_u64());
-        
+
         // Record telemetry
         crate::telemetry::record_llm_call(
             "unknown_task",

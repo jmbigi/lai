@@ -114,10 +114,7 @@ impl Hardware {
 fn detect_gpu_vram() -> Option<u64> {
     // Try nvidia-smi first (NVIDIA)
     if let Ok(output) = std::process::Command::new("nvidia-smi")
-        .args([
-            "--query-gpu=memory.total",
-            "--format=csv,noheader,nounits",
-        ])
+        .args(["--query-gpu=memory.total", "--format=csv,noheader,nounits"])
         .output()
     {
         if output.status.success() {

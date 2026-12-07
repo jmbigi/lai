@@ -875,3 +875,37 @@
     propia y no por la cifra del leaderboard de mini-SWE-agent (Regla 17).
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-048
+  proyecto: lai
+  fase: sandbox
+  categoria: correccion
+  problema: >-
+    «Sandbox obligatorio para auto en repos no confiables» se implementó mutando
+    `LAI_REQUIRE_SANDBOX` con `std::env::set_var` dentro de `cmd_auto`. Es una
+    variable global del proceso: al ejecutarse en un test, deja el sandbox
+    exigido para todo lo demás y rompe otros tests en paralelo (fallaron
+    `bash_tool_runs_a_command` y `run_command_honours_the_timeout`).
+  recomendacion: >-
+    Propagar el requisito por `ToolContext` (`with_require_sandbox`) en vez de
+    mutar el entorno global. Una variable de proceso no es un parámetro.
+  estado: implementada
+  fecha: 2026-12-07
+
+- id: L-2026-049
+  proyecto: lai
+  fase: plan
+  categoria: correccion
+  problema: >-
+    `plan execute` aceptaba `--dry-run`, `--max-tokens`, `--max-seconds` y
+    `--planner` pero no hacía nada con ellos (no-op silencioso, P1.19). Además el
+    planificador determinista emitía un paso que escribía un archivo literal
+    `TODO` con contenido placeholder.
+  recomendacion: >-
+    Cada flag debe tener efecto observable: `--dry-run` lista y sale sin cambiar
+    el estado del plan; los límites se aplican al presupuesto; `--planner` se
+    valida y `deterministic --decompose` se rechaza por incoherente. Un paso que
+    no puede resolverse sin modelo se emite sin herramienta (se reporta
+    «skipped»), no escribiendo basura.
+  estado: implementada
+  fecha: 2026-12-07

@@ -32,7 +32,7 @@ This file provides guidance for AI agents working on the lai codebase.
 <!-- GENERATED:STATS:START -->
 | Métrica | Valor |
 |---|---|
-| Subcomandos Rust | 36 |
+| Subcomandos Rust | 37 |
 | Herramientas del agente | 27 |
 <!-- GENERATED:STATS:END -->
 

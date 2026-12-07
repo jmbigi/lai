@@ -8,7 +8,6 @@ use crate::services::Services;
 use crate::tools::{AgentEvent, ToolRegistry};
 use crate::tui::persist_session;
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
@@ -500,6 +499,9 @@ pub async fn cmd_chat(
     Ok(())
 }
 
+// La firma refleja los flags del CLI; agruparlos en un struct es un refactor
+// pendiente que no cambia comportamiento. Se silencia la regla, no se oculta.
+#[allow(clippy::too_many_arguments)]
 pub async fn cmd_code(
     description: &str,
     filename: &str,
@@ -1483,7 +1485,10 @@ async fn execute_structured_plan(
         total: max_iterations,
     });
 
-    println!("📋 Generating SPEC.md and Plan DAG for: {} (planner mode: {})", task, planner_mode);
+    println!(
+        "📋 Generating SPEC.md and Plan DAG for: {} (planner mode: {})",
+        task, planner_mode
+    );
 
     let (spec, mut plan, _hierarchy) = create_plan_from_task(
         task,
@@ -1547,9 +1552,12 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     // Detectar si el repo es de confianza (commits firmados GPG o .git/trusted).
     // Si no es de confianza, exigir sandbox para proteger contra código malicioso.
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    if !crate::sandbox::is_repo_trusted(&cwd) {
+    // No se muta `LAI_REQUIRE_SANDBOX` (variable de proceso global: afectaría a
+    // todo el proceso y contaminaría otros usos y tests en paralelo). El
+    // requisito se propaga por `ToolContext` a cada llamada de herramienta.
+    let require_sandbox = !crate::sandbox::is_repo_trusted(&cwd);
+    if require_sandbox {
         println!("🔒 Repositorio no verificado como de confianza: exigiendo sandbox para auto.");
-        std::env::set_var("LAI_REQUIRE_SANDBOX", "1");
     } else {
         println!("✓ Repositorio de confianza detectado (commits firmados o .git/trusted).");
     }
@@ -2152,7 +2160,8 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             .with_session(session_id.clone())
             .with_task(task_id.clone())
             .with_working_dir(cwd.to_string_lossy().to_string())
-            .with_iteration(iteration);
+            .with_iteration(iteration)
+            .with_require_sandbox(require_sandbox);
 
         emit(crate::tools::AgentEvent::IterationStart {
             iteration,
@@ -3232,17 +3241,17 @@ Do not reply with analysis or questions — act."
     if verify {
         if let Some(ref base_commit) = base_commit {
             println!("\n🔍 Running verify-clean gate (--verify)...");
-            
+
             // Export the patch from the current changes
             let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
             let patch_path = cwd.join("auto_patch.diff");
-            
+
             // Generate patch using git diff
             let patch_output = std::process::Command::new("git")
                 .args(["diff", "--binary", base_commit, "HEAD"])
                 .current_dir(&cwd)
                 .output();
-                
+
             match patch_output {
                 Ok(output) if output.status.success() => {
                     let patch_content = String::from_utf8_lossy(&output.stdout);
@@ -3254,31 +3263,40 @@ Do not reply with analysis or questions — act."
                         std::fs::write(&patch_path, &patch_str).unwrap_or_else(|e| {
                             eprintln!("Failed to write patch: {e}");
                         });
-                        
+
                         // Calculate patch SHA256
                         use sha2::{Digest, Sha256};
                         let mut hasher = Sha256::new();
                         hasher.update(patch_str.as_bytes());
                         let patch_sha256 = format!("{:x}", hasher.finalize());
-                        
+
                         println!("📝 Patch SHA256: {}", patch_sha256);
-                        
+
                         // Run verify-clean
-                        let verify_clean_result = std::process::Command::new(std::env::current_exe().unwrap())
-                            .args([
-                                "verify-clean",
-                                "--repo", cwd.to_str().unwrap(),
-                                "--base-commit", base_commit,
-                                "--patch", patch_path.to_str().unwrap(),
-                                "--patch-sha256", &patch_sha256,
-                                "--command", "cargo test",
-                                "--timeout", "300",
-                                "--profile", "unit",
-                                "--policy-version", "1",
-                            ])
-                            .current_dir(&cwd)
-                            .output();
-                            
+                        let verify_clean_result =
+                            std::process::Command::new(std::env::current_exe().unwrap())
+                                .args([
+                                    "verify-clean",
+                                    "--repo",
+                                    cwd.to_str().unwrap(),
+                                    "--base-commit",
+                                    base_commit,
+                                    "--patch",
+                                    patch_path.to_str().unwrap(),
+                                    "--patch-sha256",
+                                    &patch_sha256,
+                                    "--command",
+                                    "cargo test",
+                                    "--timeout",
+                                    "300",
+                                    "--profile",
+                                    "unit",
+                                    "--policy-version",
+                                    "1",
+                                ])
+                                .current_dir(&cwd)
+                                .output();
+
                         match verify_clean_result {
                             Ok(vc_output) => {
                                 if vc_output.status.success() {
@@ -3297,7 +3315,10 @@ Do not reply with analysis or questions — act."
                     }
                 }
                 Ok(output) => {
-                    eprintln!("⚠ Failed to generate patch: {}", String::from_utf8_lossy(&output.stderr));
+                    eprintln!(
+                        "⚠ Failed to generate patch: {}",
+                        String::from_utf8_lossy(&output.stderr)
+                    );
                 }
                 Err(e) => {
                     eprintln!("⚠ Could not run git diff: {e}");
@@ -5294,7 +5315,6 @@ pub async fn cmd_checkpoint(command: crate::memory_store::CheckpointCommands) {
                     if let Some(task_desc) = task {
                         println!("🔄 Resuming auto mode with task: {}", task_desc);
                         // Re-run auto from the checkpoint state
-                        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
                         let opts = AutoOptions {
                             task: &task_desc,
                             max_iterations: 5,
@@ -5318,7 +5338,7 @@ pub async fn cmd_checkpoint(command: crate::memory_store::CheckpointCommands) {
                 }
                 Err(e) => eprintln!("Checkpoint rollback failed: {e}"),
             }
-        },
+        }
     }
 }
 
@@ -5426,7 +5446,17 @@ pub async fn cmd_plan(
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     match command {
         PlanCommands::Generate { task, planner } => {
-            match create_plan_from_task(&task, base_url, model, allow_remote, &cwd, false, 50, &planner).await
+            match create_plan_from_task(
+                &task,
+                base_url,
+                model,
+                allow_remote,
+                &cwd,
+                false,
+                50,
+                &planner,
+            )
+            .await
             {
                 Ok((spec, plan, hierarchy)) => {
                     println!("\n=== SPEC.md ===");
@@ -5509,6 +5539,23 @@ pub async fn cmd_plan(
             max_seconds,
             planner,
         } => {
+            // Los flags deben tener efecto real; aceptarlos y ignorarlos sería
+            // un no-op silencioso (P1.19).
+            let planner_mode = planner.trim().to_ascii_lowercase();
+            if !matches!(planner_mode.as_str(), "deterministic" | "hybrid" | "llm") {
+                eprintln!(
+                    "planner '{planner}' desconocido (deterministic|hybrid|llm). No se ejecuta."
+                );
+                return;
+            }
+            if planner_mode == "deterministic" && decompose {
+                eprintln!(
+                    "--decompose usa el modelo para descomponer nodos y es incompatible con \
+                     --planner deterministic. Elige hybrid/llm o quita --decompose."
+                );
+                return;
+            }
+
             let plan_path = cwd.join("PLAN.json");
             let mut plan = match load_plan_from_path(&plan_path) {
                 Ok(plan) => plan,
@@ -5526,6 +5573,35 @@ pub async fn cmd_plan(
                     plan.id, id
                 );
                 return;
+            }
+
+            // `--dry-run`: mostrar el plan y salir sin inferencia ni escrituras.
+            if dry_run {
+                println!(
+                    "🧪 dry-run: plan '{}' con {} paso(s); no se ejecuta nada.",
+                    plan.id,
+                    plan.steps.len()
+                );
+                for (i, step) in plan.steps.iter().enumerate() {
+                    println!(
+                        "   {}. {} [{}]",
+                        i + 1,
+                        step.description,
+                        step.tool.as_deref().unwrap_or("sin herramienta")
+                    );
+                }
+                println!("   planner: {planner_mode} · max_iterations: {max_iterations}");
+                return;
+            }
+
+            // Presupuesto duro de sesión: los límites se aplican de verdad. Se
+            // fijan en el entorno de ESTE proceso (es el propio CLI, sin
+            // concurrencia) y `SessionBudget::from_env` los recoge.
+            if let Some(v) = max_tokens {
+                std::env::set_var("LAI_SESSION_MAX_TOKENS", v.to_string());
+            }
+            if let Some(v) = max_seconds {
+                std::env::set_var("LAI_SESSION_MAX_SECS", v.to_string());
             }
 
             if decompose {
@@ -8045,6 +8121,9 @@ mod dry_run_tests {
             event_tx: None,
             structured_planning: false,
             dry_run: true,
+            max_tokens: None,
+            max_seconds: None,
+            planner: "hybrid".to_string(),
         })
         .await;
 
@@ -8084,14 +8163,22 @@ pub async fn cmd_model_recommend(command: ModelCommands) -> anyhow::Result<()> {
     let admission = admit(&hw_probe, None);
 
     match command {
-        ModelCommands::Recommend { ram, cpu_only, json } => {
+        ModelCommands::Recommend {
+            ram,
+            cpu_only,
+            json,
+        } => {
             // Override RAM if specified
             let effective_ram_gb = ram.unwrap_or_else(|| {
-                hw_probe.total_ram_mb.map(|mb| (mb / 1024) as u32).unwrap_or(8)
+                hw_probe
+                    .total_ram_mb
+                    .map(|mb| (mb / 1024) as u32)
+                    .unwrap_or(8)
             });
             let effective_cpu_only = cpu_only || hw_probe.gpu_vram_mb.is_none();
 
-            let recommendations = generate_low_end_recommendations(effective_ram_gb, effective_cpu_only, &admission);
+            let recommendations =
+                generate_low_end_recommendations(effective_ram_gb, effective_cpu_only, &admission);
 
             if json {
                 println!("{}", serde_json::to_string_pretty(&recommendations)?);
@@ -8099,7 +8186,10 @@ pub async fn cmd_model_recommend(command: ModelCommands) -> anyhow::Result<()> {
                 println!("🎯 Recomendación para hardware de gama baja");
                 println!("═══════════════════════════════════════════");
                 println!("RAM efectiva: {} GB", effective_ram_gb);
-                println!("Modo CPU-only: {}", if effective_cpu_only { "SÍ" } else { "NO" });
+                println!(
+                    "Modo CPU-only: {}",
+                    if effective_cpu_only { "SÍ" } else { "NO" }
+                );
                 println!("Tier detectado: {:?}", admission.tier);
                 println!();
 
@@ -8126,10 +8216,18 @@ pub async fn cmd_model_recommend(command: ModelCommands) -> anyhow::Result<()> {
                 println!("📋 Modelos conocidos para gama baja");
                 println!("══════════════════════════════════════");
                 for rec in &all_models {
-                    let fits = rec.vram_required_gb <= admission.hardware.total_ram_mb.unwrap_or(0) as f32 / 1024.0 * 0.9;
+                    let fits = rec.vram_required_gb
+                        <= admission.hardware.total_ram_mb.unwrap_or(0) as f32 / 1024.0 * 0.9;
                     let marker = if fits { "✓" } else { "✗" };
-                    println!("{} {} (~{} GB, {}GB VRAM, ctx {}) - {:?}",
-                        marker, rec.name, rec.size_gb, rec.vram_required_gb, rec.recommended_context, rec.use_case);
+                    println!(
+                        "{} {} (~{} GB, {}GB VRAM, ctx {}) - {:?}",
+                        marker,
+                        rec.name,
+                        rec.size_gb,
+                        rec.vram_required_gb,
+                        rec.recommended_context,
+                        rec.use_case
+                    );
                 }
             }
         }
@@ -8152,7 +8250,11 @@ struct LowEndRecommendation {
     cpu_tier: CpuPerfTier,
 }
 
-fn generate_low_end_recommendations(ram_gb: u32, cpu_only: bool, admission: &crate::admission::AdmissionReport) -> Vec<LowEndRecommendation> {
+fn generate_low_end_recommendations(
+    ram_gb: u32,
+    cpu_only: bool,
+    admission: &crate::admission::AdmissionReport,
+) -> Vec<LowEndRecommendation> {
     let tier = if cpu_only || admission.hardware.gpu_vram_mb.is_none() {
         // CPU-only: use RAM as proxy
         match ram_gb {
@@ -8171,7 +8273,10 @@ fn generate_low_end_recommendations(ram_gb: u32, cpu_only: bool, admission: &cra
     };
 
     let physical_cores = admission.hardware.physical_cores.unwrap_or(4) as usize;
-    let logical_cores = admission.hardware.logical_cores.unwrap_or(physical_cores as u32 * 2) as usize;
+    let logical_cores = admission
+        .hardware
+        .logical_cores
+        .unwrap_or(physical_cores as u32 * 2) as usize;
 
     // For CPU-only, don't saturate all logical cores (avoid memory contention)
     let recommended_threads = if cpu_only {
@@ -8288,7 +8393,9 @@ fn generate_low_end_recommendations(ram_gb: u32, cpu_only: bool, admission: &cra
     models
 }
 
-fn generate_all_model_list(admission: &crate::admission::AdmissionReport) -> Vec<LowEndRecommendation> {
+fn generate_all_model_list(
+    admission: &crate::admission::AdmissionReport,
+) -> Vec<LowEndRecommendation> {
     let tier = match admission.tier {
         crate::admission::Tier::UltraLow => CpuPerfTier::Low,
         crate::admission::Tier::Low => CpuPerfTier::Medium,
@@ -8385,4 +8492,112 @@ fn generate_all_model_list(admission: &crate::admission::AdmissionReport) -> Vec
             cpu_tier: tier,
         },
     ]
+}
+
+#[cfg(test)]
+mod plan_execute_flags_tests {
+    use super::*;
+
+    fn write_plan(dir: &std::path::Path, id: &str) {
+        let plan = crate::planner::Plan {
+            id: id.to_string(),
+            task_description: "tarea de prueba".to_string(),
+            created_at: "2026-12-07T00:00:00Z".to_string(),
+            updated_at: "2026-12-07T00:00:00Z".to_string(),
+            steps: vec![crate::planner::PlanStep {
+                id: "s1".to_string(),
+                name: "paso uno".to_string(),
+                description: "paso uno".to_string(),
+                // Si el paso se ejecutara, escribiría este archivo: así el
+                // dry-run se comprueba por su efecto observable, no por texto.
+                tool: Some("write_file".to_string()),
+                arguments: serde_json::json!({
+                    "path": "SHOULD_NOT_EXIST.txt",
+                    "content": "ejecutado"
+                }),
+                depends_on: vec![],
+                verification_scope: crate::planner::VerificationScope::default(),
+                estimated_tokens: 10,
+                risk_level: "low".to_string(),
+                contract: vec![],
+            }],
+            verification_scope: crate::planner::VerificationScope::default(),
+            total_estimated_tokens: 10,
+            status: crate::planner::PlanStatus::Draft,
+        };
+        std::fs::write(
+            dir.join("PLAN.json"),
+            serde_json::to_string_pretty(&plan).unwrap(),
+        )
+        .unwrap();
+    }
+
+    /// `plan execute --dry-run` debe listar los pasos y NO ejecutar nada.
+    /// Antes el flag se aceptaba y se ignoraba (no-op silencioso, P1.19).
+    #[tokio::test]
+    async fn plan_execute_dry_run_lists_without_executing() {
+        let dir = tempfile::tempdir().unwrap();
+        let previous = std::env::current_dir().unwrap();
+        std::env::set_current_dir(dir.path()).unwrap();
+        write_plan(dir.path(), "plan-test");
+
+        cmd_plan(
+            crate::planner::PlanCommands::Execute {
+                id: "plan-test".to_string(),
+                max_iterations: 5,
+                verify: false,
+                decompose: false,
+                dry_run: true,
+                max_tokens: None,
+                max_seconds: None,
+                planner: "hybrid".to_string(),
+            },
+            "modelo",
+            "http://127.0.0.1:11434/v1",
+            false,
+        )
+        .await;
+
+        // `execute_plan_steps` reescribe PLAN.json con estado `Executing` en
+        // cuanto empieza. Que siga en `Draft` prueba que NO se ejecutó.
+        let saved: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.path().join("PLAN.json")).unwrap())
+                .unwrap();
+        let leaked = dir.path().join("SHOULD_NOT_EXIST.txt").exists();
+        std::env::set_current_dir(previous).unwrap();
+        assert!(!leaked, "dry-run ejecutó el paso y escribió el archivo");
+        assert_eq!(
+            saved["status"], "Draft",
+            "dry-run no debe iniciar la ejecución (status cambió a {})",
+            saved["status"]
+        );
+    }
+
+    /// `--planner deterministic --decompose` es incoherente y debe rechazarse.
+    #[tokio::test]
+    async fn plan_execute_rejects_deterministic_with_decompose() {
+        let dir = tempfile::tempdir().unwrap();
+        write_plan(dir.path(), "plan-x");
+        let previous = std::env::current_dir().unwrap();
+        std::env::set_current_dir(dir.path()).unwrap();
+        cmd_plan(
+            crate::planner::PlanCommands::Execute {
+                id: "plan-x".to_string(),
+                max_iterations: 1,
+                verify: false,
+                decompose: true,
+                dry_run: false,
+                max_tokens: None,
+                max_seconds: None,
+                planner: "deterministic".to_string(),
+            },
+            "modelo",
+            "http://127.0.0.1:11434/v1",
+            false,
+        )
+        .await;
+        std::env::set_current_dir(previous).unwrap();
+        // Se rechaza antes de ejecutar: no aparece el estado de ejecución.
+        assert!(!dir.path().join("PLAN.json.lock").exists());
+    }
 }

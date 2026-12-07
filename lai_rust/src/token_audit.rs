@@ -151,13 +151,14 @@ impl ToolProfile {
             ToolProfile::Full
         } else if fits(ToolProfile::Lazy) {
             ToolProfile::Lazy
-        } else if fits(ToolProfile::Atomic) {
-            ToolProfile::Atomic
-        } else if fits(ToolProfile::BashOnly) {
-            ToolProfile::BashOnly
         } else {
-            // Minimal is the last resort for very small windows
-            ToolProfile::Minimal
+            // `atomic` y `minimal` existen y son seleccionables con
+            // `--profile`, pero NO se auto-eligen por encima de `bash`: la
+            // ablación pareada (DOCS/ABLACIONES_PERFIL.md, qwen3:8b) dio el
+            // mismo éxito (2/5 vs 2/5, McNemar p=1.0) y `atomic` gastó +48 %
+            // de tokens de entrada. Sin mejora y con más coste, `bash` sigue
+            // siendo el default para ventanas pequeñas (Reglas 16 y 17).
+            ToolProfile::BashOnly
         }
     }
 }
@@ -273,10 +274,15 @@ pub fn audit_all(
     system_prompt: &str,
     response_reserve: usize,
 ) -> Vec<TokenAudit> {
-    [ToolProfile::Full, ToolProfile::Lazy, ToolProfile::BashOnly, ToolProfile::Minimal]
-        .into_iter()
-        .map(|p| audit(context_window, p, system_prompt, response_reserve))
-        .collect()
+    [
+        ToolProfile::Full,
+        ToolProfile::Lazy,
+        ToolProfile::BashOnly,
+        ToolProfile::Minimal,
+    ]
+    .into_iter()
+    .map(|p| audit(context_window, p, system_prompt, response_reserve))
+    .collect()
 }
 
 /// Ratio de reutilización de caché (C2): `cached / prompt`.
