@@ -161,6 +161,8 @@ impl Aggregator {
                     .usage
                     .get("completion_tokens")
                     .and_then(|v| v.as_u64()),
+                outcome.timings.as_ref().and_then(|t| t.get("cache_n")).and_then(|v| v.as_u64()),
+                outcome.timings.as_ref().and_then(|t| t.get("prompt_n")).and_then(|v| v.as_u64()),
                 Duration::from_millis(
                     outcome
                         .timings

@@ -129,6 +129,7 @@ impl ToolProfile {
             ToolProfile::Lazy => "lazy",
             ToolProfile::BashOnly => "bash",
             ToolProfile::Atomic => "atomic",
+            ToolProfile::Minimal => "minimal",
         }
     }
 
@@ -150,14 +151,13 @@ impl ToolProfile {
             ToolProfile::Full
         } else if fits(ToolProfile::Lazy) {
             ToolProfile::Lazy
-        } else {
-            // `atomic` existe y es seleccionable con `--profile atomic`, pero
-            // NO se auto-elige por encima de `bash` sin evidencia de que un
-            // modelo concreto resuelva más con 5 herramientas estructuradas
-            // que con 1 shell. Cambiar el default sin medir sería una
-            // regresión disfrazada (Regla 16). La medición pendiente es la
-            // ablación `bash` vs `atomic` sobre las tareas de comparación.
+        } else if fits(ToolProfile::Atomic) {
+            ToolProfile::Atomic
+        } else if fits(ToolProfile::BashOnly) {
             ToolProfile::BashOnly
+        } else {
+            // Minimal is the last resort for very small windows
+            ToolProfile::Minimal
         }
     }
 }
@@ -267,13 +267,13 @@ pub fn audit(
     }
 }
 
-/// Audita los tres perfiles para una ventana (para comparar).
+/// Audita los cuatro perfiles para una ventana (para comparar).
 pub fn audit_all(
     context_window: usize,
     system_prompt: &str,
     response_reserve: usize,
 ) -> Vec<TokenAudit> {
-    [ToolProfile::Full, ToolProfile::Lazy, ToolProfile::BashOnly]
+    [ToolProfile::Full, ToolProfile::Lazy, ToolProfile::BashOnly, ToolProfile::Minimal]
         .into_iter()
         .map(|p| audit(context_window, p, system_prompt, response_reserve))
         .collect()

@@ -28,6 +28,13 @@ pub enum CheckpointCommands {
         #[arg(help = "Checkpoint ID")]
         id: String,
     },
+    /// Resume from checkpoint (re-run auto from that checkpoint)
+    Resume {
+        #[arg(help = "Checkpoint ID")]
+        id: String,
+        #[arg(long, help = "Task description to resume")]
+        task: Option<String>,
+    },
 }
 
 #[derive(clap::Subcommand, Debug, Clone, Serialize, Deserialize)]

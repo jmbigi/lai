@@ -4,6 +4,7 @@
 use clap::Parser;
 use lai::baseline::BaselineCommands;
 use lai::benchmark::BenchCommands;
+use lai::commands::{cmd_model_recommend, ModelCommands};
 use lai::commands;
 use lai::init_wizard::{cmd_doctor, cmd_init};
 use lai::mcp_server::cmd_mcp;
@@ -56,6 +57,21 @@ enum Commands {
         filename: String,
         #[arg(long = "yolo", help = "Save without confirmation")]
         yolo: bool,
+        #[arg(
+            long,
+            help = "Show profile, budget and tools, then exit without inference or writes"
+        )]
+        dry_run: bool,
+        #[arg(
+            long,
+            help = "Hard limit of total tokens for the session (default: LAI_SESSION_MAX_TOKENS or 1_000_000)"
+        )]
+        max_tokens: Option<u64>,
+        #[arg(
+            long,
+            help = "Hard limit of total wall-clock seconds for the session (default: LAI_SESSION_MAX_SECS or 1800)"
+        )]
+        max_seconds: Option<u64>,
     },
     /// Check service status
     Status,
@@ -70,7 +86,7 @@ enum Commands {
         #[arg(
             long,
             default_value = "auto",
-            help = "Tool profile: auto (chosen from the context window, Regla 14), full, lazy, atomic (5 tools, no shell) or bash (one shell tool)"
+            help = "Tool profile: auto (chosen from the context window, Regla 14), full, lazy, atomic (5 tools, no shell), bash (one shell tool), or minimal (read_file + grep only)"
         )]
         profile: String,
         #[arg(
@@ -88,6 +104,22 @@ enum Commands {
             help = "Plan only: show profile, budget and tools, then exit without inference or writes"
         )]
         dry_run: bool,
+        #[arg(
+            long,
+            help = "Hard limit of total tokens for the session (default: LAI_SESSION_MAX_TOKENS or 1_000_000)"
+        )]
+        max_tokens: Option<u64>,
+        #[arg(
+            long,
+            help = "Hard limit of total wall-clock seconds for the session (default: LAI_SESSION_MAX_SECS or 1800)"
+        )]
+        max_seconds: Option<u64>,
+        #[arg(
+            long,
+            default_value = "hybrid",
+            help = "Planner mode: deterministic (no LLM decomposition), hybrid (default), or llm (full LLM planning)"
+        )]
+        planner: String,
     },
     /// Run RepoMap indexer
     RepoMap {
@@ -120,32 +152,8 @@ enum Commands {
     },
     /// Audit token usage per tool profile and suggest the one that fits (Regla 14)
     Tokens {
-        #[arg(
-            long,
-            help = "Context window in tokens (default: LAI_CONTEXT_WINDOW or 32768)"
-        )]
-        window: Option<usize>,
-        #[arg(long, help = "Response reserve in tokens (default: window/4)")]
-        response: Option<usize>,
-        #[arg(long, help = "Print JSON instead of text")]
-        json: bool,
-        #[arg(
-            long,
-            help = "Ask the local runtime for exact token counts (/tokenize)"
-        )]
-        exact: bool,
-        #[arg(
-            long,
-            default_value = "http://localhost:11434/v1",
-            help = "Local base URL used by --exact"
-        )]
-        base_url: String,
-        #[arg(long, default_value = "qwen3:8b", help = "Model used by --exact")]
-        model: String,
-        #[arg(long, help = "Cached prompt tokens reported by the runtime (C2)")]
-        cache_cached: Option<u64>,
-        #[arg(long, help = "Total prompt tokens reported by the runtime (C2)")]
-        cache_prompt: Option<u64>,
+        #[command(subcommand)]
+        command: TokenCommands,
     },
     /// Inspect an executable contract and split it into verifiable sub-goals
     Contract {
@@ -237,6 +245,11 @@ enum Commands {
     Bench {
         #[command(subcommand)]
         command: BenchCommands,
+    },
+    /// Model recommendations and presets for low-end hardware
+    Models {
+        #[command(subcommand)]
+        command: ModelCommands,
     },
     /// Interactive setup wizard (detect hardware, download model, configure)
     Init {
@@ -516,6 +529,45 @@ fn parse_task_class(s: &str) -> lai::routing::TaskClass {
     }
 }
 
+/// Token audit subcommands
+#[derive(clap::Subcommand, Debug)]
+pub enum TokenCommands {
+    /// Audit token usage per tool profile and suggest the one that fits (Regla 14)
+    Audit {
+        #[arg(
+            long,
+            help = "Context window in tokens (default: LAI_CONTEXT_WINDOW or 32768)"
+        )]
+        window: Option<usize>,
+        #[arg(long, help = "Response reserve in tokens (default: window/4)")]
+        response: Option<usize>,
+        #[arg(long, help = "Print JSON instead of text")]
+        json: bool,
+        #[arg(
+            long,
+            help = "Ask the local runtime for exact token counts (/tokenize)"
+        )]
+        exact: bool,
+        #[arg(
+            long,
+            default_value = "http://localhost:11434/v1",
+            help = "Local base URL used by --exact"
+        )]
+        base_url: String,
+        #[arg(long, default_value = "qwen3:8b", help = "Model used by --exact")]
+        model: String,
+        #[arg(long, help = "Cached prompt tokens reported by the runtime (C2)")]
+        cache_cached: Option<u64>,
+        #[arg(long, help = "Total prompt tokens reported by the runtime (C2)")]
+        cache_prompt: Option<u64>,
+    },
+    /// Show cache hit-rate statistics from telemetry (Regla 14, C2)
+    CacheStats {
+        #[arg(long, help = "Print JSON instead of text")]
+        json: bool,
+    },
+}
+
 /// Git worktree commands
 async fn cmd_git_worktree_add(name: String, path: Option<String>) {
     let path = path.unwrap_or_else(|| ".".to_string());
@@ -604,11 +656,17 @@ async fn main() -> anyhow::Result<()> {
             description,
             filename,
             yolo,
+            dry_run,
+            max_tokens,
+            max_seconds,
         }) => {
             commands::cmd_code(
                 &description,
                 &filename,
                 yolo,
+                dry_run,
+                max_tokens,
+                max_seconds,
                 &cli.model,
                 &cli.base_url,
                 cli.allow_remote,
@@ -626,6 +684,9 @@ async fn main() -> anyhow::Result<()> {
             verify,
             structured_planning,
             dry_run,
+            max_tokens,
+            max_seconds,
+            planner,
         }) => {
             // El perfil puede fijarse por entorno (necesario para ablaciones
             // reproducibles sin cambiar la línea de comandos). `--profile`
@@ -649,6 +710,9 @@ async fn main() -> anyhow::Result<()> {
                 event_tx: None,
                 structured_planning,
                 dry_run,
+                max_tokens,
+                max_seconds,
+                planner,
             })
             .await;
         }
@@ -666,27 +730,34 @@ async fn main() -> anyhow::Result<()> {
         }) => {
             commands::cmd_verify(&path, level, external.as_deref(), required).await;
         }
-        Some(Commands::Tokens {
-            window,
-            response,
-            json,
-            exact,
-            base_url,
-            model,
-            cache_cached,
-            cache_prompt,
-        }) => {
-            commands::cmd_tokens(
-                window,
-                response,
-                json,
-                exact,
-                &base_url,
-                &model,
-                cache_cached,
-                cache_prompt,
-            )
-            .await;
+        Some(Commands::Tokens { command }) => {
+            match command {
+                TokenCommands::Audit {
+                    window,
+                    response,
+                    json,
+                    exact,
+                    base_url,
+                    model,
+                    cache_cached,
+                    cache_prompt,
+                } => {
+                    commands::cmd_tokens(
+                        window,
+                        response,
+                        json,
+                        exact,
+                        &base_url,
+                        &model,
+                        cache_cached,
+                        cache_prompt,
+                    )
+                    .await;
+                }
+                TokenCommands::CacheStats { json } => {
+                    commands::cmd_tokens_cache_stats(json).await;
+                }
+            }
         }
         Some(Commands::Contract { spec, json }) => {
             commands::cmd_contract(&spec, json).await;
@@ -749,6 +820,9 @@ async fn main() -> anyhow::Result<()> {
         }
         Some(Commands::Bench { command }) => {
             commands::cmd_bench(command).await;
+        }
+        Some(Commands::Models { command }) => {
+            cmd_model_recommend(command).await?;
         }
         // REQ-045: Asistente de configuración y diagnóstico de instalación
         Some(Commands::Init {

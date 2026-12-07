@@ -1,0 +1,215 @@
+{
+  "id": "plan-52ff68c0-3b39-4583-a4f9-33a8f853cec6",
+  "task_description": "add a function",
+  "created_at": "2026-12-07T16:44:48.322267738+00:00",
+  "updated_at": "2026-12-07T16:44:48.322270573+00:00",
+  "steps": [
+    {
+      "id": "step-1",
+      "name": "Analyze codebase structure",
+      "description": "Read key files to understand project structure and locate relevant code",
+      "tool": "read_file",
+      "arguments": {
+        "path": "src/"
+      },
+      "depends_on": [],
+      "verification_scope": {
+        "in_scope": [
+          "Syntax",
+          "Lint",
+          "TypeCheck",
+          "UnitTests"
+        ],
+        "out_of_scope": [
+          "IntegrationTests",
+          "RegressionTests",
+          "SecurityScan",
+          "Performance"
+        ],
+        "rationale": "Default scope covers basic correctness verification"
+      },
+      "estimated_tokens": 1000,
+      "risk_level": "low"
+    },
+    {
+      "id": "step-2",
+      "name": "Find relevant code",
+      "description": "Search for functions/classes related to the task",
+      "tool": "grep",
+      "arguments": {
+        "path": ".",
+        "pattern": "TODO"
+      },
+      "depends_on": [
+        "step-1"
+      ],
+      "verification_scope": {
+        "in_scope": [
+          "Syntax",
+          "Lint",
+          "TypeCheck",
+          "UnitTests"
+        ],
+        "out_of_scope": [
+          "IntegrationTests",
+          "RegressionTests",
+          "SecurityScan",
+          "Performance"
+        ],
+        "rationale": "Default scope covers basic correctness verification"
+      },
+      "estimated_tokens": 500,
+      "risk_level": "low"
+    },
+    {
+      "id": "step-3",
+      "name": "Implement: Function/method is implemented and compiles",
+      "description": "Implement acceptance criterion: Function/method is implemented and compiles",
+      "tool": "write_file",
+      "arguments": {
+        "content": "// TODO: implement",
+        "path": "TODO"
+      },
+      "depends_on": [
+        "step-2"
+      ],
+      "verification_scope": {
+        "in_scope": [
+          "Syntax",
+          "Lint",
+          "TypeCheck",
+          "UnitTests"
+        ],
+        "out_of_scope": [
+          "IntegrationTests",
+          "RegressionTests",
+          "SecurityScan",
+          "Performance"
+        ],
+        "rationale": "Default scope covers basic correctness verification"
+      },
+      "estimated_tokens": 2000,
+      "risk_level": "medium",
+      "contract": [
+        "Function/method is implemented and compiles"
+      ]
+    },
+    {
+      "id": "step-4",
+      "name": "Implement: Code follows project style guidelines",
+      "description": "Implement acceptance criterion: Code follows project style guidelines",
+      "tool": "write_file",
+      "arguments": {
+        "content": "// TODO: implement",
+        "path": "TODO"
+      },
+      "depends_on": [
+        "step-2"
+      ],
+      "verification_scope": {
+        "in_scope": [
+          "Syntax",
+          "Lint",
+          "TypeCheck",
+          "UnitTests"
+        ],
+        "out_of_scope": [
+          "IntegrationTests",
+          "RegressionTests",
+          "SecurityScan",
+          "Performance"
+        ],
+        "rationale": "Default scope covers basic correctness verification"
+      },
+      "estimated_tokens": 2000,
+      "risk_level": "medium",
+      "contract": [
+        "Code follows project style guidelines"
+      ]
+    },
+    {
+      "id": "step-5",
+      "name": "Implement: Basic tests pass",
+      "description": "Implement acceptance criterion: Basic tests pass",
+      "tool": "write_file",
+      "arguments": {
+        "content": "// TODO: implement",
+        "path": "TODO"
+      },
+      "depends_on": [
+        "step-2"
+      ],
+      "verification_scope": {
+        "in_scope": [
+          "Syntax",
+          "Lint",
+          "TypeCheck",
+          "UnitTests"
+        ],
+        "out_of_scope": [
+          "IntegrationTests",
+          "RegressionTests",
+          "SecurityScan",
+          "Performance"
+        ],
+        "rationale": "Default scope covers basic correctness verification"
+      },
+      "estimated_tokens": 2000,
+      "risk_level": "medium",
+      "contract": [
+        "Basic tests pass"
+      ]
+    },
+    {
+      "id": "step-6",
+      "name": "Run verification",
+      "description": "Run syntax check, linter, and tests to verify implementation",
+      "tool": "run_command",
+      "arguments": {
+        "command": "cargo test",
+        "timeout": 120
+      },
+      "depends_on": [
+        "step-1",
+        "step-2",
+        "step-3",
+        "step-4",
+        "step-5"
+      ],
+      "verification_scope": {
+        "in_scope": [
+          "Syntax",
+          "Lint",
+          "TypeCheck",
+          "UnitTests"
+        ],
+        "out_of_scope": [
+          "IntegrationTests",
+          "RegressionTests",
+          "SecurityScan",
+          "Performance"
+        ],
+        "rationale": "Full verification of all implemented changes"
+      },
+      "estimated_tokens": 500,
+      "risk_level": "low"
+    }
+  ],
+  "verification_scope": {
+    "in_scope": [
+      "Syntax",
+      "Lint",
+      "TypeCheck",
+      "UnitTests"
+    ],
+    "out_of_scope": [
+      "IntegrationTests",
+      "RegressionTests",
+      "SecurityScan",
+      "Performance"
+    ],
+    "rationale": "Default scope covers basic correctness verification"
+  },
+  "total_estimated_tokens": 8000,
+  "status": "Draft"
+}

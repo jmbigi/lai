@@ -481,7 +481,7 @@ pub fn context_window_from_env() -> usize {
     std::env::var("LAI_CONTEXT_WINDOW")
         .ok()
         .and_then(|value| value.trim().parse::<usize>().ok())
-        .filter(|value| *value >= 1024)
+        .filter(|value| *value >= 512) // Allow smaller windows for low-end hardware
         .unwrap_or(32_768)
 }
 

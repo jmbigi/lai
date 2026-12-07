@@ -227,6 +227,8 @@ impl MeasurementEngine {
                     &profile.model,
                     Some(prompt_tokens as u64),
                     Some(completion_tokens as u64),
+                    None, // cache_n
+                    None, // prompt_n
                     Duration::from_millis(latency),
                     true,
                     None,

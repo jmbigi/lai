@@ -20,6 +20,12 @@ pub enum PlanCommands {
     Generate {
         #[arg(help = "Task description")]
         task: String,
+        #[arg(
+            long,
+            default_value = "hybrid",
+            help = "Planner mode: deterministic (no LLM decomposition), hybrid (default), or llm (full LLM planning)"
+        )]
+        planner: String,
     },
     /// Show SPEC.md
     Show {
@@ -39,6 +45,27 @@ pub enum PlanCommands {
             help = "Auto-decompose Required/DepthLimit nodes before executing"
         )]
         decompose: bool,
+        #[arg(
+            long,
+            help = "Show profile, budget and tools, then exit without inference or writes"
+        )]
+        dry_run: bool,
+        #[arg(
+            long,
+            help = "Hard limit of total tokens for the session (default: LAI_SESSION_MAX_TOKENS or 1_000_000)"
+        )]
+        max_tokens: Option<u64>,
+        #[arg(
+            long,
+            help = "Hard limit of total wall-clock seconds for the session (default: LAI_SESSION_MAX_SECS or 1800)"
+        )]
+        max_seconds: Option<u64>,
+        #[arg(
+            long,
+            default_value = "hybrid",
+            help = "Planner mode: deterministic (no LLM decomposition), hybrid (default), or llm (full LLM planning)"
+        )]
+        planner: String,
     },
     /// Decompose Required/DepthLimit nodes into executable steps
     Decompose {
@@ -321,7 +348,10 @@ impl Planner {
         self
     }
 
-    pub async fn generate_spec(&self, task: &str, context: &str) -> Result<Spec, String> {
+    pub async fn generate_spec(&self, task: &str, context: &str, planner_mode: &str) -> Result<Spec, String> {
+        if planner_mode == "deterministic" {
+            return Self::generate_spec_deterministic(task);
+        }
         let prompt = format!(
             r#"You are a senior software engineer creating a SPEC.md for a development task.
 
@@ -417,6 +447,59 @@ No markdown, no explanations, only JSON."#,
                     .collect()
             })
             .unwrap_or_default();
+
+        Ok(spec)
+    }
+
+    /// Generate a deterministic SPEC without LLM, using static analysis.
+    fn generate_spec_deterministic(task: &str) -> Result<Spec, String> {
+        let mut spec = Spec::new(task);
+        
+        // Generate acceptance criteria from task keywords
+        let lower_task = task.to_lowercase();
+        if lower_task.contains("add") || lower_task.contains("implement") || lower_task.contains("create") {
+            spec.acceptance_criteria.push("Function/method is implemented and compiles".to_string());
+            spec.acceptance_criteria.push("Code follows project style guidelines".to_string());
+            spec.acceptance_criteria.push("Basic tests pass".to_string());
+        } else if lower_task.contains("fix") || lower_task.contains("bug") {
+            spec.acceptance_criteria.push("Bug is reproduced and fixed".to_string());
+            spec.acceptance_criteria.push("Regression test added".to_string());
+            spec.acceptance_criteria.push("No new warnings introduced".to_string());
+        } else if lower_task.contains("refactor") {
+            spec.acceptance_criteria.push("Code structure improved without behavior change".to_string());
+            spec.acceptance_criteria.push("All existing tests still pass".to_string());
+            spec.acceptance_criteria.push("Code complexity reduced".to_string());
+        } else {
+            spec.acceptance_criteria.push("Task completed successfully".to_string());
+            spec.acceptance_criteria.push("No regressions introduced".to_string());
+        }
+
+        // Default verification scope
+        spec.verification_scope = VerificationScope {
+            in_scope: vec![
+                VerificationLevel::Syntax,
+                VerificationLevel::Lint,
+                VerificationLevel::TypeCheck,
+                VerificationLevel::UnitTests,
+            ],
+            out_of_scope: vec![
+                VerificationLevel::IntegrationTests,
+                VerificationLevel::RegressionTests,
+                VerificationLevel::SecurityScan,
+                VerificationLevel::Performance,
+            ],
+            rationale: "Standard verification scope for deterministic planning".to_string(),
+        };
+
+        // Default constraints and assumptions
+        spec.constraints = vec![
+            "Must compile without errors".to_string(),
+            "Must follow project conventions".to_string(),
+        ];
+        spec.assumptions = vec![
+            "Standard library available".to_string(),
+            "Build system configured".to_string(),
+        ];
 
         Ok(spec)
     }
@@ -703,6 +786,7 @@ pub async fn create_plan_from_task(
     working_dir: &Path,
     auto_decompose: bool,
     max_iterations: u32,
+    planner_mode: &str,
 ) -> Result<(Spec, Plan, Hierarchy), String> {
     let task_id = format!("plan-{}", Uuid::new_v4());
     task_span(&task_id, "plan_generation", task);
@@ -741,7 +825,7 @@ pub async fn create_plan_from_task(
         .with_allow_remote(allow_remote);
 
     // Generate SPEC
-    let mut spec = spec_planner.generate_spec(task, &context).await?;
+    let mut spec = spec_planner.generate_spec(task, &context, planner_mode).await?;
     spec.id = task_id.clone();
 
     // Save SPEC
@@ -773,18 +857,28 @@ pub async fn create_plan_from_task(
     for warning in &plan_route.warnings {
         println!("  Aviso: {}", warning);
     }
-    let plan_planner = Planner::new(&plan_route.selected.endpoint, &plan_route.selected.model)
-        .with_allow_remote(allow_remote);
 
-    // Generate Plan
-    let mut plan = plan_planner.generate_plan(&spec, &repo_map_text).await?;
+    // Generate Plan - respect planner_mode
+    let mut plan = if planner_mode == "deterministic" {
+        println!("🔧 Planner mode: deterministic (no LLM decomposition)");
+        generate_deterministic_plan(&spec, &repo_map_text, &registry, &routing_policy).await?
+    } else {
+        println!("🧠 Planner mode: {} (using LLM for plan generation)", planner_mode);
+        let plan_planner = Planner::new(&plan_route.selected.endpoint, &plan_route.selected.model)
+            .with_allow_remote(allow_remote);
+        plan_planner.generate_plan(&spec, &repo_map_text).await?
+    };
     plan.id = task_id.clone();
     spec.plan_id = Some(plan.id.clone());
 
     // Validate DAG
-    plan_planner
-        .validate_dag(&plan)
-        .map_err(|e| e.to_string())?;
+    if planner_mode != "deterministic" {
+        let plan_planner = Planner::new(&plan_route.selected.endpoint, &plan_route.selected.model)
+            .with_allow_remote(allow_remote);
+        plan_planner
+            .validate_dag(&plan)
+            .map_err(|e| e.to_string())?;
+    }
 
     // REQ-008: arbol determinista y resumen de coste.
     let mut hierarchy = Hierarchy::from_plan(
@@ -931,4 +1025,171 @@ fn build_project_context(working_dir: &Path) -> String {
     }
 
     parts.join("\n\n")
+}
+
+/// Generate a deterministic plan without LLM, using hierarchy routing and
+/// static analysis. Used when planner_mode == "deterministic".
+pub async fn generate_deterministic_plan(
+    spec: &Spec,
+    repo_map: &str,
+    registry: &crate::routing::ModelRegistry,
+    routing_policy: &crate::routing::RoutingPolicy,
+) -> Result<Plan, String> {
+
+    // Build a minimal plan from the spec's acceptance criteria
+    // Each criterion becomes a step that can be executed with available tools
+    let mut steps = Vec::new();
+    let mut total_tokens = 0u32;
+
+    // Step 1: Analyze codebase (read key files)
+    steps.push(PlanStep {
+        id: "step-1".to_string(),
+        name: "Analyze codebase structure".to_string(),
+        description: "Read key files to understand project structure and locate relevant code".to_string(),
+        tool: Some("read_file".to_string()),
+        arguments: serde_json::json!({"path": "src/"}),
+        depends_on: vec![],
+        verification_scope: VerificationScope::default(),
+        estimated_tokens: 1000,
+        risk_level: "low".to_string(),
+        contract: vec![],
+    });
+    total_tokens += 1000;
+
+    // Step 2: Search for relevant code
+    steps.push(PlanStep {
+        id: "step-2".to_string(),
+        name: "Find relevant code".to_string(),
+        description: "Search for functions/classes related to the task".to_string(),
+        tool: Some("grep".to_string()),
+        arguments: serde_json::json!({"pattern": "TODO", "path": "."}),
+        depends_on: vec!["step-1".to_string()],
+        verification_scope: VerificationScope::default(),
+        estimated_tokens: 500,
+        risk_level: "low".to_string(),
+        contract: vec![],
+    });
+    total_tokens += 500;
+
+    // Add steps for each acceptance criterion
+    for (i, criterion) in spec.acceptance_criteria.iter().enumerate() {
+        let step_num = i + 3;
+        steps.push(PlanStep {
+            id: format!("step-{}", step_num),
+            name: format!("Implement: {}", criterion.chars().take(50).collect::<String>()),
+            description: format!("Implement acceptance criterion: {}", criterion),
+            tool: Some("write_file".to_string()),
+            arguments: serde_json::json!({"path": "TODO", "content": "// TODO: implement"}),
+            depends_on: vec!["step-2".to_string()],
+            verification_scope: VerificationScope::default(),
+            estimated_tokens: 2000,
+            risk_level: "medium".to_string(),
+            contract: vec![criterion.clone()],
+        });
+        total_tokens += 2000;
+    }
+
+    // Final verification step
+    steps.push(PlanStep {
+        id: format!("step-{}", steps.len() + 1),
+        name: "Run verification".to_string(),
+        description: "Run syntax check, linter, and tests to verify implementation".to_string(),
+        tool: Some("run_command".to_string()),
+        arguments: serde_json::json!({"command": "cargo test", "timeout": 120}),
+        depends_on: steps.iter().map(|s| s.id.clone()).collect(),
+        verification_scope: VerificationScope {
+            in_scope: vec![
+                VerificationLevel::Syntax,
+                VerificationLevel::Lint,
+                VerificationLevel::TypeCheck,
+                VerificationLevel::UnitTests,
+            ],
+            out_of_scope: vec![
+                VerificationLevel::IntegrationTests,
+                VerificationLevel::RegressionTests,
+                VerificationLevel::SecurityScan,
+                VerificationLevel::Performance,
+            ],
+            rationale: "Full verification of all implemented changes".to_string(),
+        },
+        estimated_tokens: 500,
+        risk_level: "low".to_string(),
+        contract: vec![],
+    });
+    total_tokens += 500;
+
+    let mut plan = Plan {
+        id: format!("plan-{}", uuid::Uuid::new_v4()),
+        task_description: spec.task_description.clone(),
+        created_at: chrono::Utc::now().to_rfc3339(),
+        updated_at: chrono::Utc::now().to_rfc3339(),
+        steps,
+        verification_scope: VerificationScope::default(),
+        total_estimated_tokens: total_tokens,
+        status: PlanStatus::Draft,
+    };
+
+    // Validate DAG (no cycles, valid dependencies)
+    validate_dag_static(&plan).map_err(|e| e.to_string())?;
+
+    Ok(plan)
+}
+
+/// Static DAG validation without LLM
+fn validate_dag_static(plan: &Plan) -> Result<(), String> {
+    use std::collections::{HashMap, HashSet};
+
+    let mut step_ids = HashSet::new();
+    for step in &plan.steps {
+        if !step_ids.insert(&step.id) {
+            return Err(format!("Duplicate step ID: {}", step.id));
+        }
+    }
+
+    for step in &plan.steps {
+        for dep in &step.depends_on {
+            if !step_ids.contains(dep) {
+                return Err(format!("Step {} depends on non-existent step: {}", step.id, dep));
+            }
+        }
+    }
+
+    // Check for cycles using Kahn's algorithm
+    let mut in_degree: HashMap<String, usize> = HashMap::new();
+    let mut graph: HashMap<String, Vec<String>> = HashMap::new();
+
+    for step in &plan.steps {
+        in_degree.entry(step.id.clone()).or_insert(0);
+        graph.entry(step.id.clone()).or_default();
+    }
+
+    for step in &plan.steps {
+        for dep in &step.depends_on {
+            graph.entry(dep.clone()).or_default().push(step.id.clone());
+            *in_degree.entry(step.id.clone()).or_insert(0) += 1;
+        }
+    }
+
+    let mut queue: Vec<String> = in_degree.iter()
+        .filter(|(_, &deg)| deg == 0)
+        .map(|(k, _)| k.clone())
+        .collect();
+
+    let mut processed = 0;
+    while let Some(node) = queue.pop() {
+        processed += 1;
+        for neighbor in graph.get(&node).unwrap_or(&vec![]) {
+            let deg = in_degree.get_mut(neighbor).unwrap();
+            *deg -= 1;
+            if *deg == 0 {
+                queue.push(neighbor.clone());
+            }
+        }
+    }
+
+    if processed != plan.steps.len() {
+        return Err("Cycle detected in plan DAG".to_string());
+    }
+
+    Ok(())
 }

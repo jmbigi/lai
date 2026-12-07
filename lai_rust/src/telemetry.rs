@@ -147,6 +147,8 @@ pub enum TelemetryEventKind {
         model: String,
         prompt_tokens: Option<u64>,
         completion_tokens: Option<u64>,
+        cache_n: Option<u64>,
+        prompt_n: Option<u64>,
         duration_ms: u64,
         success: bool,
         error: Option<String>,
@@ -200,6 +202,15 @@ pub struct TelemetryMetrics {
     pub uptime: Duration,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct CacheHitRateStats {
+    pub total_llm_calls: u64,
+    pub calls_with_cache_data: u64,
+    pub total_prompt_tokens: u64,
+    pub total_cache_tokens: u64,
+    pub cache_hit_rate: Option<f64>,
+}
+
 /// Aplica una mutación a la telemetría global si está inicializada.
 ///
 /// **Por qué existe:** las versiones anteriores hacían
@@ -212,6 +223,56 @@ fn with_telemetry<F: FnOnce(&mut Telemetry)>(f: F) {
     let mut guard = TELEMETRY.lock().unwrap();
     if let Some(telemetry) = guard.as_mut() {
         f(telemetry);
+    }
+}
+
+/// Get cache hit-rate statistics from telemetry events.
+pub fn get_cache_hit_rate_stats() -> CacheHitRateStats {
+    let guard = TELEMETRY.lock().unwrap();
+    if let Some(telemetry) = guard.as_ref() {
+        let mut total_llm_calls = 0u64;
+        let mut calls_with_cache_data = 0u64;
+        let mut total_prompt_tokens = 0u64;
+        let mut total_cache_tokens = 0u64;
+
+        for event in &telemetry.events {
+            if let TelemetryEventKind::LlmCall { prompt_tokens, completion_tokens, cache_n, prompt_n, .. } = &event.kind {
+                total_llm_calls += 1;
+                if let Some(p) = prompt_tokens {
+                    total_prompt_tokens += p;
+                }
+                if let Some(c) = cache_n {
+                    calls_with_cache_data += 1;
+                    total_cache_tokens += c;
+                }
+                // Also count prompt_n if cache_n is not present but prompt_n is
+                if cache_n.is_none() && prompt_n.is_some() {
+                    calls_with_cache_data += 1;
+                }
+            }
+        }
+
+        let cache_hit_rate = if total_prompt_tokens > 0 {
+            Some(total_cache_tokens as f64 / total_prompt_tokens as f64)
+        } else {
+            None
+        };
+
+        CacheHitRateStats {
+            total_llm_calls,
+            calls_with_cache_data,
+            total_prompt_tokens,
+            total_cache_tokens,
+            cache_hit_rate,
+        }
+    } else {
+        CacheHitRateStats {
+            total_llm_calls: 0,
+            calls_with_cache_data: 0,
+            total_prompt_tokens: 0,
+            total_cache_tokens: 0,
+            cache_hit_rate: None,
+        }
     }
 }
 
@@ -278,6 +339,8 @@ pub fn record_llm_call(
     model: &str,
     prompt_tokens: Option<u64>,
     completion_tokens: Option<u64>,
+    cache_n: Option<u64>,
+    prompt_n: Option<u64>,
     duration: Duration,
     success: bool,
     error: Option<String>,
@@ -292,6 +355,8 @@ pub fn record_llm_call(
                 model: model.to_string(),
                 prompt_tokens,
                 completion_tokens,
+                cache_n,
+                prompt_n,
                 duration_ms: duration.as_millis() as u64,
                 success,
                 error,

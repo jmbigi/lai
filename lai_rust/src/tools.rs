@@ -1885,6 +1885,9 @@ pub enum ToolProfile {
     /// pequeñas (1–2K) que fallan al generar comandos `bash` correctos. El plan
     /// v2.0 pide exactamente esto: «máximo 4–5 herramientas atómicas».
     Atomic,
+    /// Solo `read_file` y `grep`: perfil ultra-mínimo para ventanas ≤ 1K tokens
+    /// o modelos ultra-compactos (0.5B–1.5B). Sin shell, sin escritura.
+    Minimal,
 }
 
 impl ToolProfile {
@@ -1892,9 +1895,10 @@ impl ToolProfile {
     pub fn from_str(value: &str) -> Option<Self> {
         match value.trim().to_ascii_lowercase().as_str() {
             "full" => Some(ToolProfile::Full),
-            "bash" | "bash-only" | "bash_only" | "minimal" => Some(ToolProfile::BashOnly),
+            "bash" | "bash-only" | "bash_only" => Some(ToolProfile::BashOnly),
             "lazy" | "ondemand" | "on-demand" => Some(ToolProfile::Lazy),
             "atomic" => Some(ToolProfile::Atomic),
+            "minimal" | "read_grep" => Some(ToolProfile::Minimal),
             _ => None,
         }
     }
@@ -2474,6 +2478,12 @@ impl ToolRegistry {
                             | "load_tools"
                     )
                 })
+                .collect(),
+            // Minimal: solo read_file y grep (2 herramientas). Perfil ultra-ligero
+            // para ventanas ≤ 1K tokens o modelos ultra-compactos (0.5B–1.5B).
+            ToolProfile::Minimal => all
+                .into_iter()
+                .filter(|tool| matches!(tool.name.as_str(), "read_file" | "grep"))
                 .collect(),
         }
     }

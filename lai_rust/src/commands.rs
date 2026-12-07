@@ -1,12 +1,14 @@
 //! commands.rs - CLI command implementations with quality cycles
 
 use crate::context::{format_context_for_llm, ContextAnalyzer};
+use crate::init_wizard::{CpuPerfTier, ModelUseCase};
 use crate::llm::{LlmClient, Message};
 use crate::measurement::{CalibrationConfig, MeasurementConfig, MeasurementEngine};
 use crate::services::Services;
 use crate::tools::{AgentEvent, ToolRegistry};
 use crate::tui::persist_session;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
@@ -502,6 +504,9 @@ pub async fn cmd_code(
     description: &str,
     filename: &str,
     yolo: bool,
+    dry_run: bool,
+    max_tokens: Option<u64>,
+    max_seconds: Option<u64>,
     model: &str,
     base_url: &str,
     allow_remote: bool,
@@ -544,6 +549,38 @@ pub async fn cmd_code(
              devolver código incorrecto que compile. Añade un bloque CONTRACT: para \
              aceptar por comportamiento."
         );
+    }
+
+    // P0 #2: `--dry-run` planifica y sale ANTES de cualquier inferencia o
+    // escritura. No abre presupuesto durable, no genera SPEC/PLAN, no toca el
+    // disco y no puede declarar éxito.
+    if dry_run {
+        println!("\n🧪 dry-run: no se ejecutará inferencia ni se escribirá nada.");
+        let tools = ToolRegistry::new().get_tools_schema_for(crate::tools::ToolProfile::Full);
+        let names: Vec<&str> = tools.iter().map(|t| t.name.as_str()).collect();
+        println!(
+            "   Herramientas visibles ({}): {}",
+            names.len(),
+            names.join(", ")
+        );
+        let mut cfg = crate::session_budget::SessionBudgetConfig::from_env();
+        if let Some(max_tokens) = max_tokens {
+            cfg.max_tokens = max_tokens;
+        }
+        if let Some(max_seconds) = max_seconds {
+            cfg.max_duration = std::time::Duration::from_secs(max_seconds);
+        }
+        println!(
+            "   Presupuesto: tokens {} · coste {}c · tiempo {}s · cpu {}",
+            cfg.max_tokens,
+            cfg.max_cost_cents,
+            cfg.max_duration.as_secs(),
+            cfg.max_cpu_seconds
+                .map(|v| format!("{v}s"))
+                .unwrap_or_else(|| "sin límite".into())
+        );
+        println!("   Tarea: {description}");
+        return;
     }
 
     let base_prompt = if file_exists {
@@ -1013,6 +1050,12 @@ pub struct AutoOptions<'a> {
     /// Plan only: print profile/budget/tools and return before any inference or
     /// disk mutation. No permite declarar éxito ni deja parches a medias.
     pub dry_run: bool,
+    /// Hard limit of total tokens for the session
+    pub max_tokens: Option<u64>,
+    /// Hard limit of total wall-clock seconds for the session
+    pub max_seconds: Option<u64>,
+    /// Planner mode: deterministic, hybrid (default), or llm
+    pub planner: String,
 }
 
 /// Devuelve los paths que un paso de plan puede modificar. Solo se aceptan
@@ -1427,6 +1470,7 @@ async fn execute_structured_plan(
     task_id: &str,
     emit: &dyn Fn(crate::tools::AgentEvent),
     verify: bool,
+    planner_mode: &str,
 ) -> Result<crate::change_engine::ExecutionResult, String> {
     use crate::planner::create_plan_from_task;
     use std::path::PathBuf;
@@ -1439,7 +1483,7 @@ async fn execute_structured_plan(
         total: max_iterations,
     });
 
-    println!("📋 Generating SPEC.md and Plan DAG for: {}", task);
+    println!("📋 Generating SPEC.md and Plan DAG for: {} (planner mode: {})", task, planner_mode);
 
     let (spec, mut plan, _hierarchy) = create_plan_from_task(
         task,
@@ -1449,6 +1493,7 @@ async fn execute_structured_plan(
         &working_dir,
         false,
         max_iterations,
+        planner_mode,
     )
     .await
     .map_err(|e| format!("Planning failed: {}", e))?;
@@ -1484,6 +1529,9 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         event_tx,
         structured_planning,
         dry_run,
+        max_tokens,
+        max_seconds,
+        planner,
     } = opts;
     println!("🤖 Auto mode: {}", task);
     println!("   Max iterations: {}", max_iterations);
@@ -1492,7 +1540,19 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     }
     println!("   Model: {}", model);
     println!("   Base URL: {}", base_url);
+    println!("   Planner mode: {}", planner);
     println!("   Structured planning: {}", structured_planning);
+
+    // P0 #3: Sandbox obligatorio para auto en repos no confiables.
+    // Detectar si el repo es de confianza (commits firmados GPG o .git/trusted).
+    // Si no es de confianza, exigir sandbox para proteger contra código malicioso.
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    if !crate::sandbox::is_repo_trusted(&cwd) {
+        println!("🔒 Repositorio no verificado como de confianza: exigiendo sandbox para auto.");
+        std::env::set_var("LAI_REQUIRE_SANDBOX", "1");
+    } else {
+        println!("✓ Repositorio de confianza detectado (commits firmados o .git/trusted).");
+    }
 
     // Ventana real del servidor: si el operador no fija LAI_CONTEXT_WINDOW, se
     // pregunta a llama.cpp (`/props`). Sin esto el presupuesto supone 32768 y
@@ -1569,7 +1629,13 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
             names.len(),
             names.join(", ")
         );
-        let cfg = crate::session_budget::SessionBudgetConfig::from_env();
+        let mut cfg = crate::session_budget::SessionBudgetConfig::from_env();
+        if let Some(max_tokens) = max_tokens {
+            cfg.max_tokens = max_tokens;
+        }
+        if let Some(max_seconds) = max_seconds {
+            cfg.max_duration = std::time::Duration::from_secs(max_seconds);
+        }
         println!(
             "   Presupuesto: tokens {} · coste {}c · tiempo {}s · cpu {}",
             cfg.max_tokens,
@@ -1585,7 +1651,15 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
 
     // P0.19: límite duro de sesión. Se comprueba antes de cada llamada; el
     // peor caso (prompt + salida máxima) debe caber en lo que queda.
-    let mut session_budget = crate::session_budget::SessionBudget::from_env();
+    // Allow CLI overrides for max_tokens and max_seconds
+    let mut session_budget_cfg = crate::session_budget::SessionBudgetConfig::from_env();
+    if let Some(max_tokens) = max_tokens {
+        session_budget_cfg.max_tokens = max_tokens;
+    }
+    if let Some(max_seconds) = max_seconds {
+        session_budget_cfg.max_duration = std::time::Duration::from_secs(max_seconds);
+    }
+    let mut session_budget = crate::session_budget::SessionBudget::new(session_budget_cfg);
     let mut budget_blocked = false;
 
     // Presupuesto durable (P0.19): opcional con `LAI_DURABLE_BUDGET=1`. Si no
@@ -1609,6 +1683,25 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         } else {
             None
         };
+
+    // Capture base commit for verify-clean gate (if verify is enabled)
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let base_commit = if verify {
+        let output = std::process::Command::new("git")
+            .args(["rev-parse", "HEAD"])
+            .current_dir(&cwd)
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+        if let Some(ref commit) = output {
+            println!("📝 Base commit for verify-clean: {}", commit);
+        }
+        output
+    } else {
+        None
+    };
 
     // Emit event helper for TUI/logging
     let emit = |event: crate::tools::AgentEvent| {
@@ -1635,6 +1728,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
             &task_id,
             &emit,
             verify,
+            &planner,
         )
         .await
         {
@@ -3133,6 +3227,90 @@ Do not reply with analysis or questions — act."
             std::process::exit(1);
         }
     }
+
+    // Verify-clean gate: if --verify is enabled, run verify-clean on the generated changes
+    if verify {
+        if let Some(ref base_commit) = base_commit {
+            println!("\n🔍 Running verify-clean gate (--verify)...");
+            
+            // Export the patch from the current changes
+            let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+            let patch_path = cwd.join("auto_patch.diff");
+            
+            // Generate patch using git diff
+            let patch_output = std::process::Command::new("git")
+                .args(["diff", "--binary", base_commit, "HEAD"])
+                .current_dir(&cwd)
+                .output();
+                
+            match patch_output {
+                Ok(output) if output.status.success() => {
+                    let patch_content = String::from_utf8_lossy(&output.stdout);
+                    if patch_content.trim().is_empty() {
+                        println!("⚠ No changes to verify (empty diff)");
+                    } else {
+                        // Write patch to file
+                        let patch_str = patch_content.to_string();
+                        std::fs::write(&patch_path, &patch_str).unwrap_or_else(|e| {
+                            eprintln!("Failed to write patch: {e}");
+                        });
+                        
+                        // Calculate patch SHA256
+                        use sha2::{Digest, Sha256};
+                        let mut hasher = Sha256::new();
+                        hasher.update(patch_str.as_bytes());
+                        let patch_sha256 = format!("{:x}", hasher.finalize());
+                        
+                        println!("📝 Patch SHA256: {}", patch_sha256);
+                        
+                        // Run verify-clean
+                        let verify_clean_result = std::process::Command::new(std::env::current_exe().unwrap())
+                            .args([
+                                "verify-clean",
+                                "--repo", cwd.to_str().unwrap(),
+                                "--base-commit", base_commit,
+                                "--patch", patch_path.to_str().unwrap(),
+                                "--patch-sha256", &patch_sha256,
+                                "--command", "cargo test",
+                                "--timeout", "300",
+                                "--profile", "unit",
+                                "--policy-version", "1",
+                            ])
+                            .current_dir(&cwd)
+                            .output();
+                            
+                        match verify_clean_result {
+                            Ok(vc_output) => {
+                                if vc_output.status.success() {
+                                    println!("✅ verify-clean gate passed!");
+                                } else {
+                                    eprintln!("⛔ verify-clean gate FAILED:");
+                                    eprintln!("{}", String::from_utf8_lossy(&vc_output.stderr));
+                                    std::process::exit(1);
+                                }
+                            }
+                            Err(e) => {
+                                eprintln!("⚠ Could not run verify-clean: {e}");
+                                eprintln!("  Install with: cargo install lai");
+                            }
+                        }
+                    }
+                }
+                Ok(output) => {
+                    eprintln!("⚠ Failed to generate patch: {}", String::from_utf8_lossy(&output.stderr));
+                }
+                Err(e) => {
+                    eprintln!("⚠ Could not run git diff: {e}");
+                }
+            }
+        } else {
+            eprintln!("⚠ --verify requested but no base commit available (not in a git repo?)");
+        }
+    }
+
+    // Clean up temporary patch file
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let _ = std::fs::remove_file(cwd.join("auto_patch.diff"));
 }
 
 /// Escribe la transcripción de una sesión de `auto` en el directorio indicado.
@@ -5108,6 +5286,39 @@ pub async fn cmd_checkpoint(command: crate::memory_store::CheckpointCommands) {
             Ok(()) => println!("Rollback aplicado al checkpoint {id}"),
             Err(e) => eprintln!("Checkpoint: {e}"),
         },
+        crate::memory_store::CheckpointCommands::Resume { id, task } => {
+            // Resume from checkpoint: rollback to checkpoint and optionally continue with task
+            match engine.rollback(&id) {
+                Ok(()) => {
+                    println!("✅ Rollback to checkpoint {id} completed");
+                    if let Some(task_desc) = task {
+                        println!("🔄 Resuming auto mode with task: {}", task_desc);
+                        // Re-run auto from the checkpoint state
+                        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+                        let opts = AutoOptions {
+                            task: &task_desc,
+                            max_iterations: 5,
+                            output: None,
+                            model: "qwen3-8b",
+                            base_url: "http://localhost:8080/v1",
+                            allow_remote: false,
+                            profile: "auto",
+                            verify: false,
+                            streaming: false,
+                            session_id: Some(id.clone()),
+                            event_tx: None,
+                            structured_planning: false,
+                            dry_run: false,
+                            max_tokens: None,
+                            max_seconds: None,
+                            planner: "hybrid".to_string(),
+                        };
+                        cmd_auto(opts).await;
+                    }
+                }
+                Err(e) => eprintln!("Checkpoint rollback failed: {e}"),
+            }
+        },
     }
 }
 
@@ -5214,8 +5425,8 @@ pub async fn cmd_plan(
 
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     match command {
-        PlanCommands::Generate { task } => {
-            match create_plan_from_task(&task, base_url, model, allow_remote, &cwd, false, 50).await
+        PlanCommands::Generate { task, planner } => {
+            match create_plan_from_task(&task, base_url, model, allow_remote, &cwd, false, 50, &planner).await
             {
                 Ok((spec, plan, hierarchy)) => {
                     println!("\n=== SPEC.md ===");
@@ -5293,6 +5504,10 @@ pub async fn cmd_plan(
             max_iterations,
             verify,
             decompose,
+            dry_run,
+            max_tokens,
+            max_seconds,
+            planner,
         } => {
             let plan_path = cwd.join("PLAN.json");
             let mut plan = match load_plan_from_path(&plan_path) {
@@ -6687,6 +6902,33 @@ pub async fn cmd_tokens(
     }
 }
 
+/// Show cache hit-rate statistics from telemetry (Regla 14, C2).
+pub async fn cmd_tokens_cache_stats(json: bool) {
+    let stats = crate::telemetry::get_cache_hit_rate_stats();
+
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&stats)
+                .unwrap_or_else(|e| format!("{{\"error\":\"{e}\"}}"))
+        );
+    } else {
+        println!("📊 Cache Hit-Rate Statistics (C2 - Regla 14)");
+        println!("═══════════════════════════════════════════");
+        println!("Total LLM calls:           {}", stats.total_llm_calls);
+        println!("Calls with cache data:     {}", stats.calls_with_cache_data);
+        println!("Total prompt tokens:       {}", stats.total_prompt_tokens);
+        println!("Total cache tokens (cache_n): {}", stats.total_cache_tokens);
+        match stats.cache_hit_rate {
+            Some(rate) => println!("Cache hit rate:            {:.1}%", rate * 100.0),
+            None => println!("Cache hit rate:            N/A (no prompt tokens recorded)"),
+        }
+        println!();
+        println!("Note: Cache hit rate = cache_n / prompt_n (from llama.cpp timings)");
+        println!("      This measures actual KV cache reuse, not estimated.");
+    }
+}
+
 /// `lai contract <spec>`: muestra los sub-objetivos verificables del contrato.
 pub async fn cmd_contract(spec: &str, json: bool) {
     let text = match std::fs::read_to_string(spec) {
@@ -7813,4 +8055,334 @@ mod dry_run_tests {
         std::env::set_current_dir(previous).unwrap();
         assert!(entries.is_empty(), "dry-run creó archivos: {entries:?}");
     }
+}
+
+/// Model recommendation for low-end hardware.
+#[derive(Debug, Clone, clap::Subcommand)]
+pub enum ModelCommands {
+    /// Recommend model + quantization + context + threads for low-end hardware
+    Recommend {
+        #[arg(long, help = "RAM in GB (e.g. 8, 16)")]
+        ram: Option<u32>,
+        #[arg(long, help = "Force CPU-only mode (no GPU)")]
+        cpu_only: bool,
+        #[arg(long, help = "Print JSON instead of text")]
+        json: bool,
+    },
+    /// List known models with their tier and requirements
+    List {
+        #[arg(long, help = "Print JSON instead of text")]
+        json: bool,
+    },
+}
+
+pub async fn cmd_model_recommend(command: ModelCommands) -> anyhow::Result<()> {
+    use crate::admission::{admit, Hardware};
+
+    let cwd = std::env::current_dir()?;
+    let hw_probe = Hardware::probe(&cwd);
+    let admission = admit(&hw_probe, None);
+
+    match command {
+        ModelCommands::Recommend { ram, cpu_only, json } => {
+            // Override RAM if specified
+            let effective_ram_gb = ram.unwrap_or_else(|| {
+                hw_probe.total_ram_mb.map(|mb| (mb / 1024) as u32).unwrap_or(8)
+            });
+            let effective_cpu_only = cpu_only || hw_probe.gpu_vram_mb.is_none();
+
+            let recommendations = generate_low_end_recommendations(effective_ram_gb, effective_cpu_only, &admission);
+
+            if json {
+                println!("{}", serde_json::to_string_pretty(&recommendations)?);
+            } else {
+                println!("🎯 Recomendación para hardware de gama baja");
+                println!("═══════════════════════════════════════════");
+                println!("RAM efectiva: {} GB", effective_ram_gb);
+                println!("Modo CPU-only: {}", if effective_cpu_only { "SÍ" } else { "NO" });
+                println!("Tier detectado: {:?}", admission.tier);
+                println!();
+
+                for (i, rec) in recommendations.iter().enumerate() {
+                    println!("{}. {}", i + 1, rec.display_name);
+                    println!("   Modelo Ollama: {}", rec.name);
+                    println!("   Tamaño: ~{} GB", rec.size_gb);
+                    println!("   VRAM requerida: {} GB", rec.vram_required_gb);
+                    println!("   Cuantización: {}", rec.quantization);
+                    println!("   Contexto recomendado: {}", rec.recommended_context);
+                    println!("   Hilos recomendados: {}", rec.recommended_threads);
+                    println!("   Perfil de herramientas: {}", rec.recommended_profile);
+                    println!("   Caso de uso: {:?}", rec.use_case);
+                    println!("   Tier CPU: {:?}", rec.cpu_tier);
+                    println!();
+                }
+            }
+        }
+        ModelCommands::List { json } => {
+            let all_models = generate_all_model_list(&admission);
+            if json {
+                println!("{}", serde_json::to_string_pretty(&all_models)?);
+            } else {
+                println!("📋 Modelos conocidos para gama baja");
+                println!("══════════════════════════════════════");
+                for rec in &all_models {
+                    let fits = rec.vram_required_gb <= admission.hardware.total_ram_mb.unwrap_or(0) as f32 / 1024.0 * 0.9;
+                    let marker = if fits { "✓" } else { "✗" };
+                    println!("{} {} (~{} GB, {}GB VRAM, ctx {}) - {:?}",
+                        marker, rec.name, rec.size_gb, rec.vram_required_gb, rec.recommended_context, rec.use_case);
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+struct LowEndRecommendation {
+    name: String,
+    display_name: String,
+    size_gb: f32,
+    vram_required_gb: f32,
+    quantization: String,
+    recommended_context: u32,
+    recommended_threads: usize,
+    recommended_profile: String,
+    use_case: ModelUseCase,
+    cpu_tier: CpuPerfTier,
+}
+
+fn generate_low_end_recommendations(ram_gb: u32, cpu_only: bool, admission: &crate::admission::AdmissionReport) -> Vec<LowEndRecommendation> {
+    let tier = if cpu_only || admission.hardware.gpu_vram_mb.is_none() {
+        // CPU-only: use RAM as proxy
+        match ram_gb {
+            0..=6 => CpuPerfTier::Low,
+            7..=12 => CpuPerfTier::Medium,
+            _ => CpuPerfTier::High,
+        }
+    } else {
+        // Has GPU
+        match admission.tier {
+            crate::admission::Tier::UltraLow => CpuPerfTier::Low,
+            crate::admission::Tier::Low => CpuPerfTier::Medium,
+            crate::admission::Tier::Medium => CpuPerfTier::High,
+            crate::admission::Tier::Unknown => CpuPerfTier::Low,
+        }
+    };
+
+    let physical_cores = admission.hardware.physical_cores.unwrap_or(4) as usize;
+    let logical_cores = admission.hardware.logical_cores.unwrap_or(physical_cores as u32 * 2) as usize;
+
+    // For CPU-only, don't saturate all logical cores (avoid memory contention)
+    let recommended_threads = if cpu_only {
+        physical_cores.min(logical_cores.saturating_sub(1)).max(1)
+    } else {
+        physical_cores
+    };
+
+    let mut models = vec![];
+
+    // Ultra-low end: 1.5B models
+    if ram_gb <= 6 || tier == CpuPerfTier::Low {
+        models.push(LowEndRecommendation {
+            name: "qwen2.5-coder:1.5b-q4".to_string(),
+            display_name: "Qwen2.5-Coder 1.5B Q4 (Ultra-low end)".to_string(),
+            size_gb: 1.0,
+            vram_required_gb: 1.5,
+            quantization: "Q4_K_M".to_string(),
+            recommended_context: 2048,
+            recommended_threads,
+            recommended_profile: "bash".to_string(),
+            use_case: ModelUseCase::CodingAssistant,
+            cpu_tier: tier,
+        });
+        models.push(LowEndRecommendation {
+            name: "qwen3:1.5b-q4".to_string(),
+            display_name: "Qwen3 1.5B Q4 (Chat only)".to_string(),
+            size_gb: 1.0,
+            vram_required_gb: 1.5,
+            quantization: "Q4_K_M".to_string(),
+            recommended_context: 2048,
+            recommended_threads,
+            recommended_profile: "bash".to_string(),
+            use_case: ModelUseCase::ChatOnly,
+            cpu_tier: tier,
+        });
+    }
+
+    // Low end: 3B models
+    if ram_gb >= 8 || tier >= CpuPerfTier::Medium {
+        models.push(LowEndRecommendation {
+            name: "qwen2.5-coder:3b-q4".to_string(),
+            display_name: "Qwen2.5-Coder 3B Q4 (Low end)".to_string(),
+            size_gb: 2.0,
+            vram_required_gb: 3.0,
+            quantization: "Q4_K_M".to_string(),
+            recommended_context: 3072,
+            recommended_threads,
+            recommended_profile: "atomic".to_string(),
+            use_case: ModelUseCase::CodingAssistant,
+            cpu_tier: tier,
+        });
+    }
+
+    // Recommended default: 7B Q4 for 8GB+ RAM
+    if ram_gb >= 8 || tier >= CpuPerfTier::Medium {
+        models.push(LowEndRecommendation {
+            name: "qwen2.5-coder:7b-q4".to_string(),
+            display_name: "Qwen2.5-Coder 7B Q4 ⭐ RECOMENDADO".to_string(),
+            size_gb: 4.4,
+            vram_required_gb: 5.5,
+            quantization: "Q4_K_M".to_string(),
+            recommended_context: 4096,
+            recommended_threads,
+            recommended_profile: if ram_gb >= 16 { "lazy" } else { "atomic" }.to_string(),
+            use_case: ModelUseCase::CodingAssistant,
+            cpu_tier: tier,
+        });
+    }
+
+    // Higher quality 7B Q8 for 16GB+ RAM
+    if ram_gb >= 16 {
+        models.push(LowEndRecommendation {
+            name: "qwen2.5-coder:7b-q8".to_string(),
+            display_name: "Qwen2.5-Coder 7B Q8 (Higher quality)".to_string(),
+            size_gb: 7.0,
+            vram_required_gb: 8.0,
+            quantization: "Q8_0".to_string(),
+            recommended_context: 4096,
+            recommended_threads,
+            recommended_profile: "lazy".to_string(),
+            use_case: ModelUseCase::CodingAssistant,
+            cpu_tier: tier,
+        });
+    }
+
+    // Medium: 14B models
+    if ram_gb >= 16 {
+        models.push(LowEndRecommendation {
+            name: "qwen2.5-coder:14b-q4".to_string(),
+            display_name: "Qwen2.5-Coder 14B Q4".to_string(),
+            size_gb: 9.0,
+            vram_required_gb: 11.0,
+            quantization: "Q4_K_M".to_string(),
+            recommended_context: 8192,
+            recommended_threads,
+            recommended_profile: "lazy".to_string(),
+            use_case: ModelUseCase::HeavyCoding,
+            cpu_tier: tier,
+        });
+    }
+
+    // Sort by preference: best fit for the tier first
+    models.sort_by(|a, b| {
+        let a_fits = a.vram_required_gb <= ram_gb as f32 * 0.9;
+        let b_fits = b.vram_required_gb <= ram_gb as f32 * 0.9;
+        if a_fits != b_fits {
+            b_fits.cmp(&a_fits)
+        } else {
+            a.vram_required_gb.partial_cmp(&b.vram_required_gb).unwrap()
+        }
+    });
+
+    models
+}
+
+fn generate_all_model_list(admission: &crate::admission::AdmissionReport) -> Vec<LowEndRecommendation> {
+    let tier = match admission.tier {
+        crate::admission::Tier::UltraLow => CpuPerfTier::Low,
+        crate::admission::Tier::Low => CpuPerfTier::Medium,
+        crate::admission::Tier::Medium => CpuPerfTier::High,
+        crate::admission::Tier::Unknown => CpuPerfTier::Low,
+    };
+
+    let physical_cores = admission.hardware.physical_cores.unwrap_or(4) as usize;
+    let recommended_threads = physical_cores.max(1);
+
+    vec![
+        LowEndRecommendation {
+            name: "qwen3:1.5b-q4".to_string(),
+            display_name: "Qwen3 1.5B Q4".to_string(),
+            size_gb: 1.0,
+            vram_required_gb: 1.5,
+            quantization: "Q4_K_M".to_string(),
+            recommended_context: 2048,
+            recommended_threads,
+            recommended_profile: "bash".to_string(),
+            use_case: ModelUseCase::ChatOnly,
+            cpu_tier: tier,
+        },
+        LowEndRecommendation {
+            name: "qwen2.5-coder:1.5b-q4".to_string(),
+            display_name: "Qwen2.5-Coder 1.5B Q4".to_string(),
+            size_gb: 1.0,
+            vram_required_gb: 1.5,
+            quantization: "Q4_K_M".to_string(),
+            recommended_context: 2048,
+            recommended_threads,
+            recommended_profile: "bash".to_string(),
+            use_case: ModelUseCase::CodingAssistant,
+            cpu_tier: tier,
+        },
+        LowEndRecommendation {
+            name: "qwen2.5-coder:3b-q4".to_string(),
+            display_name: "Qwen2.5-Coder 3B Q4".to_string(),
+            size_gb: 2.0,
+            vram_required_gb: 3.0,
+            quantization: "Q4_K_M".to_string(),
+            recommended_context: 3072,
+            recommended_threads,
+            recommended_profile: "atomic".to_string(),
+            use_case: ModelUseCase::CodingAssistant,
+            cpu_tier: tier,
+        },
+        LowEndRecommendation {
+            name: "qwen2.5-coder:7b-q4".to_string(),
+            display_name: "Qwen2.5-Coder 7B Q4 ⭐".to_string(),
+            size_gb: 4.4,
+            vram_required_gb: 5.5,
+            quantization: "Q4_K_M".to_string(),
+            recommended_context: 4096,
+            recommended_threads,
+            recommended_profile: "lazy".to_string(),
+            use_case: ModelUseCase::CodingAssistant,
+            cpu_tier: tier,
+        },
+        LowEndRecommendation {
+            name: "qwen2.5-coder:7b-q8".to_string(),
+            display_name: "Qwen2.5-Coder 7B Q8".to_string(),
+            size_gb: 7.0,
+            vram_required_gb: 8.0,
+            quantization: "Q8_0".to_string(),
+            recommended_context: 4096,
+            recommended_threads,
+            recommended_profile: "lazy".to_string(),
+            use_case: ModelUseCase::CodingAssistant,
+            cpu_tier: tier,
+        },
+        LowEndRecommendation {
+            name: "qwen2.5-coder:14b-q4".to_string(),
+            display_name: "Qwen2.5-Coder 14B Q4".to_string(),
+            size_gb: 9.0,
+            vram_required_gb: 11.0,
+            quantization: "Q4_K_M".to_string(),
+            recommended_context: 8192,
+            recommended_threads,
+            recommended_profile: "lazy".to_string(),
+            use_case: ModelUseCase::HeavyCoding,
+            cpu_tier: tier,
+        },
+        LowEndRecommendation {
+            name: "deepseek-coder-v2:16b-q4".to_string(),
+            display_name: "DeepSeek-Coder-V2 16B Q4".to_string(),
+            size_gb: 9.5,
+            vram_required_gb: 12.0,
+            quantization: "Q4_K_M".to_string(),
+            recommended_context: 8192,
+            recommended_threads,
+            recommended_profile: "lazy".to_string(),
+            use_case: ModelUseCase::HeavyCoding,
+            cpu_tier: tier,
+        },
+    ]
 }

@@ -57,7 +57,7 @@ pub struct ModelRecommendation {
 }
 
 /// CPU performance tier for model selection
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
 pub enum CpuPerfTier {
     Low,    // < 2.5 GHz, < 4 cores, no AVX2
     Medium, // 2.5-3.5 GHz, 4-8 cores, AVX2
@@ -65,7 +65,7 @@ pub enum CpuPerfTier {
 }
 
 /// Intended use case for the model
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 pub enum ModelUseCase {
     ChatOnly,        // qwen3:1.5b-q4
     CodingAssistant, // qwen2.5-coder:7b-q4

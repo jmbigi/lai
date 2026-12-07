@@ -1,0 +1,721 @@
+{
+  "version": 1,
+  "plan_id": "plan-52ff68c0-3b39-4583-a4f9-33a8f853cec6",
+  "task_description": "add a function",
+  "created_at": "2026-12-07T16:44:48.322342671+00:00",
+  "policy": {
+    "max_depth": 4,
+    "max_children": 8,
+    "split_utilization": 0.75,
+    "min_leaf_tokens": 256,
+    "max_nodes": 128
+  },
+  "routing_policy": {
+    "default_max_parameters_b": 12.0,
+    "require_measured": false,
+    "max_prompt_tokens": null,
+    "max_total_tokens": null,
+    "max_energy_wh": null,
+    "allow_remote": false
+  },
+  "root": {
+    "id": "root",
+    "parent_id": null,
+    "depth": 0,
+    "name": "Plan",
+    "description": "add a function",
+    "task_class": "general",
+    "estimated_tokens": 8000,
+    "risk_level": "medium",
+    "verification": {
+      "in_scope": [
+        "Syntax",
+        "Lint",
+        "TypeCheck",
+        "UnitTests"
+      ],
+      "out_of_scope": [
+        "IntegrationTests",
+        "RegressionTests",
+        "SecurityScan",
+        "Performance"
+      ],
+      "rationale": "Default scope covers basic correctness verification"
+    },
+    "routing": null,
+    "decomposition": {
+      "status": "leaf"
+    },
+    "children": [
+      {
+        "id": "phase-1",
+        "parent_id": "root",
+        "depth": 1,
+        "name": "Fase 1",
+        "description": "Ola topologica 1 con 1 paso(s)",
+        "task_class": "general",
+        "estimated_tokens": 1000,
+        "risk_level": "low",
+        "verification": {
+          "in_scope": [
+            "Syntax",
+            "Lint",
+            "TypeCheck",
+            "UnitTests"
+          ],
+          "out_of_scope": [
+            "IntegrationTests",
+            "RegressionTests",
+            "SecurityScan",
+            "Performance"
+          ],
+          "rationale": "Default scope covers basic correctness verification"
+        },
+        "routing": null,
+        "decomposition": {
+          "status": "leaf"
+        },
+        "children": [
+          {
+            "id": "step-1",
+            "parent_id": "phase-1",
+            "depth": 2,
+            "name": "Analyze codebase structure",
+            "description": "Read key files to understand project structure and locate relevant code",
+            "task_class": "extraction",
+            "estimated_tokens": 1000,
+            "risk_level": "low",
+            "verification": {
+              "in_scope": [
+                "Syntax",
+                "Lint",
+                "TypeCheck",
+                "UnitTests"
+              ],
+              "out_of_scope": [
+                "IntegrationTests",
+                "RegressionTests",
+                "SecurityScan",
+                "Performance"
+              ],
+              "rationale": "Default scope covers basic correctness verification"
+            },
+            "routing": {
+              "request": {
+                "task_class": "extraction",
+                "constraint": "schema_bound",
+                "risk": "low",
+                "estimated_prompt_tokens": 1000,
+                "estimated_completion_tokens": 250,
+                "requires_reasoning": false
+              },
+              "selected": {
+                "id": "qwen3-8b",
+                "endpoint": "http://localhost:8080/v1",
+                "model": "qwen3-8b",
+                "parameter_count_b": null,
+                "quantization": null,
+                "context_window": 32768,
+                "max_output_tokens": 4096,
+                "task_classes": [
+                  "planning",
+                  "decomposition",
+                  "code_edit",
+                  "code_review",
+                  "verification",
+                  "summarization",
+                  "extraction",
+                  "classification",
+                  "tool_calling",
+                  "general"
+                ],
+                "measured": false,
+                "evidence": "Perfil sintetico: no hay registro de modelos ni evidencia de medicion",
+                "input_cost_usd_per_million": null,
+                "output_cost_usd_per_million": null,
+                "energy_wh_per_1k_tokens": null,
+                "measured_latency_ms": null,
+                "measured_prompt_tokens_avg": null,
+                "measured_completion_tokens_avg": null,
+                "measured_energy_wh": null,
+                "measured_success_rate": null,
+                "measured_sample_size": null,
+                "measured_timestamp": null
+              },
+              "fallback": null,
+              "reason": "ningun perfil dentro del limite de 12B; se usa el menor disponible",
+              "estimated": {
+                "prompt_tokens": 1000,
+                "completion_tokens": 250,
+                "total_tokens": 1250,
+                "usd": null,
+                "energy_wh": null
+              },
+              "budget_status": "within",
+              "warnings": [
+                "el perfil 'qwen3-8b' no tiene medicion registrada",
+                "el perfil 'qwen3-8b' no declara numero de parametros",
+                "el perfil 'qwen3-8b' no tiene fallback distinto"
+              ]
+            },
+            "decomposition": {
+              "status": "leaf"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "phase-2",
+        "parent_id": "root",
+        "depth": 1,
+        "name": "Fase 2",
+        "description": "Ola topologica 2 con 1 paso(s)",
+        "task_class": "general",
+        "estimated_tokens": 500,
+        "risk_level": "low",
+        "verification": {
+          "in_scope": [
+            "Syntax",
+            "Lint",
+            "TypeCheck",
+            "UnitTests"
+          ],
+          "out_of_scope": [
+            "IntegrationTests",
+            "RegressionTests",
+            "SecurityScan",
+            "Performance"
+          ],
+          "rationale": "Default scope covers basic correctness verification"
+        },
+        "routing": null,
+        "decomposition": {
+          "status": "leaf"
+        },
+        "children": [
+          {
+            "id": "step-2",
+            "parent_id": "phase-2",
+            "depth": 2,
+            "name": "Find relevant code",
+            "description": "Search for functions/classes related to the task",
+            "task_class": "extraction",
+            "estimated_tokens": 500,
+            "risk_level": "low",
+            "verification": {
+              "in_scope": [
+                "Syntax",
+                "Lint",
+                "TypeCheck",
+                "UnitTests"
+              ],
+              "out_of_scope": [
+                "IntegrationTests",
+                "RegressionTests",
+                "SecurityScan",
+                "Performance"
+              ],
+              "rationale": "Default scope covers basic correctness verification"
+            },
+            "routing": {
+              "request": {
+                "task_class": "extraction",
+                "constraint": "schema_bound",
+                "risk": "low",
+                "estimated_prompt_tokens": 500,
+                "estimated_completion_tokens": 125,
+                "requires_reasoning": false
+              },
+              "selected": {
+                "id": "qwen3-8b",
+                "endpoint": "http://localhost:8080/v1",
+                "model": "qwen3-8b",
+                "parameter_count_b": null,
+                "quantization": null,
+                "context_window": 32768,
+                "max_output_tokens": 4096,
+                "task_classes": [
+                  "planning",
+                  "decomposition",
+                  "code_edit",
+                  "code_review",
+                  "verification",
+                  "summarization",
+                  "extraction",
+                  "classification",
+                  "tool_calling",
+                  "general"
+                ],
+                "measured": false,
+                "evidence": "Perfil sintetico: no hay registro de modelos ni evidencia de medicion",
+                "input_cost_usd_per_million": null,
+                "output_cost_usd_per_million": null,
+                "energy_wh_per_1k_tokens": null,
+                "measured_latency_ms": null,
+                "measured_prompt_tokens_avg": null,
+                "measured_completion_tokens_avg": null,
+                "measured_energy_wh": null,
+                "measured_success_rate": null,
+                "measured_sample_size": null,
+                "measured_timestamp": null
+              },
+              "fallback": null,
+              "reason": "ningun perfil dentro del limite de 12B; se usa el menor disponible",
+              "estimated": {
+                "prompt_tokens": 500,
+                "completion_tokens": 125,
+                "total_tokens": 625,
+                "usd": null,
+                "energy_wh": null
+              },
+              "budget_status": "within",
+              "warnings": [
+                "el perfil 'qwen3-8b' no tiene medicion registrada",
+                "el perfil 'qwen3-8b' no declara numero de parametros",
+                "el perfil 'qwen3-8b' no tiene fallback distinto"
+              ]
+            },
+            "decomposition": {
+              "status": "leaf"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "phase-3",
+        "parent_id": "root",
+        "depth": 1,
+        "name": "Fase 3",
+        "description": "Ola topologica 3 con 3 paso(s)",
+        "task_class": "general",
+        "estimated_tokens": 6000,
+        "risk_level": "medium",
+        "verification": {
+          "in_scope": [
+            "Syntax",
+            "Lint",
+            "TypeCheck",
+            "UnitTests"
+          ],
+          "out_of_scope": [
+            "IntegrationTests",
+            "RegressionTests",
+            "SecurityScan",
+            "Performance"
+          ],
+          "rationale": "Default scope covers basic correctness verification"
+        },
+        "routing": null,
+        "decomposition": {
+          "status": "leaf"
+        },
+        "children": [
+          {
+            "id": "step-3",
+            "parent_id": "phase-3",
+            "depth": 2,
+            "name": "Implement: Function/method is implemented and compiles",
+            "description": "Implement acceptance criterion: Function/method is implemented and compiles",
+            "task_class": "code_edit",
+            "estimated_tokens": 2000,
+            "risk_level": "medium",
+            "verification": {
+              "in_scope": [
+                "Syntax",
+                "Lint",
+                "TypeCheck",
+                "UnitTests"
+              ],
+              "out_of_scope": [
+                "IntegrationTests",
+                "RegressionTests",
+                "SecurityScan",
+                "Performance"
+              ],
+              "rationale": "Default scope covers basic correctness verification"
+            },
+            "routing": {
+              "request": {
+                "task_class": "code_edit",
+                "constraint": "schema_bound",
+                "risk": "medium",
+                "estimated_prompt_tokens": 2000,
+                "estimated_completion_tokens": 500,
+                "requires_reasoning": false
+              },
+              "selected": {
+                "id": "qwen3-8b",
+                "endpoint": "http://localhost:8080/v1",
+                "model": "qwen3-8b",
+                "parameter_count_b": null,
+                "quantization": null,
+                "context_window": 32768,
+                "max_output_tokens": 4096,
+                "task_classes": [
+                  "planning",
+                  "decomposition",
+                  "code_edit",
+                  "code_review",
+                  "verification",
+                  "summarization",
+                  "extraction",
+                  "classification",
+                  "tool_calling",
+                  "general"
+                ],
+                "measured": false,
+                "evidence": "Perfil sintetico: no hay registro de modelos ni evidencia de medicion",
+                "input_cost_usd_per_million": null,
+                "output_cost_usd_per_million": null,
+                "energy_wh_per_1k_tokens": null,
+                "measured_latency_ms": null,
+                "measured_prompt_tokens_avg": null,
+                "measured_completion_tokens_avg": null,
+                "measured_energy_wh": null,
+                "measured_success_rate": null,
+                "measured_sample_size": null,
+                "measured_timestamp": null
+              },
+              "fallback": null,
+              "reason": "ningun perfil dentro del limite de 12B; se usa el menor disponible",
+              "estimated": {
+                "prompt_tokens": 2000,
+                "completion_tokens": 500,
+                "total_tokens": 2500,
+                "usd": null,
+                "energy_wh": null
+              },
+              "budget_status": "within",
+              "warnings": [
+                "el perfil 'qwen3-8b' no tiene medicion registrada",
+                "el perfil 'qwen3-8b' no declara numero de parametros",
+                "el perfil 'qwen3-8b' no tiene fallback distinto"
+              ]
+            },
+            "decomposition": {
+              "status": "leaf"
+            },
+            "children": []
+          },
+          {
+            "id": "step-4",
+            "parent_id": "phase-3",
+            "depth": 2,
+            "name": "Implement: Code follows project style guidelines",
+            "description": "Implement acceptance criterion: Code follows project style guidelines",
+            "task_class": "code_edit",
+            "estimated_tokens": 2000,
+            "risk_level": "medium",
+            "verification": {
+              "in_scope": [
+                "Syntax",
+                "Lint",
+                "TypeCheck",
+                "UnitTests"
+              ],
+              "out_of_scope": [
+                "IntegrationTests",
+                "RegressionTests",
+                "SecurityScan",
+                "Performance"
+              ],
+              "rationale": "Default scope covers basic correctness verification"
+            },
+            "routing": {
+              "request": {
+                "task_class": "code_edit",
+                "constraint": "schema_bound",
+                "risk": "medium",
+                "estimated_prompt_tokens": 2000,
+                "estimated_completion_tokens": 500,
+                "requires_reasoning": false
+              },
+              "selected": {
+                "id": "qwen3-8b",
+                "endpoint": "http://localhost:8080/v1",
+                "model": "qwen3-8b",
+                "parameter_count_b": null,
+                "quantization": null,
+                "context_window": 32768,
+                "max_output_tokens": 4096,
+                "task_classes": [
+                  "planning",
+                  "decomposition",
+                  "code_edit",
+                  "code_review",
+                  "verification",
+                  "summarization",
+                  "extraction",
+                  "classification",
+                  "tool_calling",
+                  "general"
+                ],
+                "measured": false,
+                "evidence": "Perfil sintetico: no hay registro de modelos ni evidencia de medicion",
+                "input_cost_usd_per_million": null,
+                "output_cost_usd_per_million": null,
+                "energy_wh_per_1k_tokens": null,
+                "measured_latency_ms": null,
+                "measured_prompt_tokens_avg": null,
+                "measured_completion_tokens_avg": null,
+                "measured_energy_wh": null,
+                "measured_success_rate": null,
+                "measured_sample_size": null,
+                "measured_timestamp": null
+              },
+              "fallback": null,
+              "reason": "ningun perfil dentro del limite de 12B; se usa el menor disponible",
+              "estimated": {
+                "prompt_tokens": 2000,
+                "completion_tokens": 500,
+                "total_tokens": 2500,
+                "usd": null,
+                "energy_wh": null
+              },
+              "budget_status": "within",
+              "warnings": [
+                "el perfil 'qwen3-8b' no tiene medicion registrada",
+                "el perfil 'qwen3-8b' no declara numero de parametros",
+                "el perfil 'qwen3-8b' no tiene fallback distinto"
+              ]
+            },
+            "decomposition": {
+              "status": "leaf"
+            },
+            "children": []
+          },
+          {
+            "id": "step-5",
+            "parent_id": "phase-3",
+            "depth": 2,
+            "name": "Implement: Basic tests pass",
+            "description": "Implement acceptance criterion: Basic tests pass",
+            "task_class": "code_edit",
+            "estimated_tokens": 2000,
+            "risk_level": "medium",
+            "verification": {
+              "in_scope": [
+                "Syntax",
+                "Lint",
+                "TypeCheck",
+                "UnitTests"
+              ],
+              "out_of_scope": [
+                "IntegrationTests",
+                "RegressionTests",
+                "SecurityScan",
+                "Performance"
+              ],
+              "rationale": "Default scope covers basic correctness verification"
+            },
+            "routing": {
+              "request": {
+                "task_class": "code_edit",
+                "constraint": "schema_bound",
+                "risk": "medium",
+                "estimated_prompt_tokens": 2000,
+                "estimated_completion_tokens": 500,
+                "requires_reasoning": false
+              },
+              "selected": {
+                "id": "qwen3-8b",
+                "endpoint": "http://localhost:8080/v1",
+                "model": "qwen3-8b",
+                "parameter_count_b": null,
+                "quantization": null,
+                "context_window": 32768,
+                "max_output_tokens": 4096,
+                "task_classes": [
+                  "planning",
+                  "decomposition",
+                  "code_edit",
+                  "code_review",
+                  "verification",
+                  "summarization",
+                  "extraction",
+                  "classification",
+                  "tool_calling",
+                  "general"
+                ],
+                "measured": false,
+                "evidence": "Perfil sintetico: no hay registro de modelos ni evidencia de medicion",
+                "input_cost_usd_per_million": null,
+                "output_cost_usd_per_million": null,
+                "energy_wh_per_1k_tokens": null,
+                "measured_latency_ms": null,
+                "measured_prompt_tokens_avg": null,
+                "measured_completion_tokens_avg": null,
+                "measured_energy_wh": null,
+                "measured_success_rate": null,
+                "measured_sample_size": null,
+                "measured_timestamp": null
+              },
+              "fallback": null,
+              "reason": "ningun perfil dentro del limite de 12B; se usa el menor disponible",
+              "estimated": {
+                "prompt_tokens": 2000,
+                "completion_tokens": 500,
+                "total_tokens": 2500,
+                "usd": null,
+                "energy_wh": null
+              },
+              "budget_status": "within",
+              "warnings": [
+                "el perfil 'qwen3-8b' no tiene medicion registrada",
+                "el perfil 'qwen3-8b' no declara numero de parametros",
+                "el perfil 'qwen3-8b' no tiene fallback distinto"
+              ]
+            },
+            "decomposition": {
+              "status": "leaf"
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "phase-4",
+        "parent_id": "root",
+        "depth": 1,
+        "name": "Fase 4",
+        "description": "Ola topologica 4 con 1 paso(s)",
+        "task_class": "general",
+        "estimated_tokens": 500,
+        "risk_level": "low",
+        "verification": {
+          "in_scope": [
+            "Syntax",
+            "Lint",
+            "TypeCheck",
+            "UnitTests"
+          ],
+          "out_of_scope": [
+            "IntegrationTests",
+            "RegressionTests",
+            "SecurityScan",
+            "Performance"
+          ],
+          "rationale": "Default scope covers basic correctness verification"
+        },
+        "routing": null,
+        "decomposition": {
+          "status": "leaf"
+        },
+        "children": [
+          {
+            "id": "step-6",
+            "parent_id": "phase-4",
+            "depth": 2,
+            "name": "Run verification",
+            "description": "Run syntax check, linter, and tests to verify implementation",
+            "task_class": "verification",
+            "estimated_tokens": 500,
+            "risk_level": "low",
+            "verification": {
+              "in_scope": [
+                "Syntax",
+                "Lint",
+                "TypeCheck",
+                "UnitTests"
+              ],
+              "out_of_scope": [
+                "IntegrationTests",
+                "RegressionTests",
+                "SecurityScan",
+                "Performance"
+              ],
+              "rationale": "Full verification of all implemented changes"
+            },
+            "routing": {
+              "request": {
+                "task_class": "verification",
+                "constraint": "schema_bound",
+                "risk": "low",
+                "estimated_prompt_tokens": 500,
+                "estimated_completion_tokens": 125,
+                "requires_reasoning": false
+              },
+              "selected": {
+                "id": "qwen3-8b",
+                "endpoint": "http://localhost:8080/v1",
+                "model": "qwen3-8b",
+                "parameter_count_b": null,
+                "quantization": null,
+                "context_window": 32768,
+                "max_output_tokens": 4096,
+                "task_classes": [
+                  "planning",
+                  "decomposition",
+                  "code_edit",
+                  "code_review",
+                  "verification",
+                  "summarization",
+                  "extraction",
+                  "classification",
+                  "tool_calling",
+                  "general"
+                ],
+                "measured": false,
+                "evidence": "Perfil sintetico: no hay registro de modelos ni evidencia de medicion",
+                "input_cost_usd_per_million": null,
+                "output_cost_usd_per_million": null,
+                "energy_wh_per_1k_tokens": null,
+                "measured_latency_ms": null,
+                "measured_prompt_tokens_avg": null,
+                "measured_completion_tokens_avg": null,
+                "measured_energy_wh": null,
+                "measured_success_rate": null,
+                "measured_sample_size": null,
+                "measured_timestamp": null
+              },
+              "fallback": null,
+              "reason": "ningun perfil dentro del limite de 12B; se usa el menor disponible",
+              "estimated": {
+                "prompt_tokens": 500,
+                "completion_tokens": 125,
+                "total_tokens": 625,
+                "usd": null,
+                "energy_wh": null
+              },
+              "budget_status": "within",
+              "warnings": [
+                "el perfil 'qwen3-8b' no tiene medicion registrada",
+                "el perfil 'qwen3-8b' no declara numero de parametros",
+                "el perfil 'qwen3-8b' no tiene fallback distinto"
+              ]
+            },
+            "decomposition": {
+              "status": "leaf"
+            },
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  "total_estimated_tokens": 8000,
+  "max_depth_reached": 2,
+  "node_count": 11,
+  "warnings": [
+    "step-1: el perfil 'qwen3-8b' no tiene medicion registrada",
+    "step-1: el perfil 'qwen3-8b' no declara numero de parametros",
+    "step-1: el perfil 'qwen3-8b' no tiene fallback distinto",
+    "step-2: el perfil 'qwen3-8b' no tiene medicion registrada",
+    "step-2: el perfil 'qwen3-8b' no declara numero de parametros",
+    "step-2: el perfil 'qwen3-8b' no tiene fallback distinto",
+    "step-3: el perfil 'qwen3-8b' no tiene medicion registrada",
+    "step-3: el perfil 'qwen3-8b' no declara numero de parametros",
+    "step-3: el perfil 'qwen3-8b' no tiene fallback distinto",
+    "step-4: el perfil 'qwen3-8b' no tiene medicion registrada",
+    "step-4: el perfil 'qwen3-8b' no declara numero de parametros",
+    "step-4: el perfil 'qwen3-8b' no tiene fallback distinto",
+    "step-5: el perfil 'qwen3-8b' no tiene medicion registrada",
+    "step-5: el perfil 'qwen3-8b' no declara numero de parametros",
+    "step-5: el perfil 'qwen3-8b' no tiene fallback distinto",
+    "step-6: el perfil 'qwen3-8b' no tiene medicion registrada",
+    "step-6: el perfil 'qwen3-8b' no declara numero de parametros",
+    "step-6: el perfil 'qwen3-8b' no tiene fallback distinto"
+  ]
+}

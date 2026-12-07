@@ -136,6 +136,64 @@ pub fn required_from_env() -> bool {
     env_flag("LAI_REQUIRE_SANDBOX")
 }
 
+/// Find the git root directory from the given path.
+fn find_git_root(path: &std::path::Path) -> Option<std::path::PathBuf> {
+    let mut current = path.to_path_buf();
+    loop {
+        let git_dir = current.join(".git");
+        if git_dir.exists() {
+            return Some(current);
+        }
+        if !current.pop() {
+            break;
+        }
+    }
+    None
+}
+
+/// Check if the repository at the given path is considered "trusted".
+/// A repo is trusted if it has GPG-signed commits or a .git/trusted marker file.
+pub fn is_repo_trusted(repo_path: &std::path::Path) -> bool {
+    // Find the actual git root
+    let git_root = find_git_root(repo_path);
+    let Some(git_root) = git_root else {
+        return false; // Not in a git repository
+    };
+
+    // Check for .git/trusted marker file in the git root
+    let trusted_marker = git_root.join(".git").join("trusted");
+    if trusted_marker.exists() {
+        return true;
+    }
+
+    // Check for GPG-signed commits in recent history
+    let output = std::process::Command::new("git")
+        .args(["log", "--show-signature", "-n", "10", "--oneline"])
+        .current_dir(&git_root)
+        .output();
+
+    if let Ok(out) = output {
+        if out.status.success() {
+            let stdout = String::from_utf8_lossy(&out.stdout);
+            // Look for "gpg: Good signature" or "gpg: Signature made"
+            if stdout.contains("Good signature") || stdout.contains("gpg: Signature made") {
+                return true;
+            }
+        }
+    }
+
+    false
+}
+
+/// Combined check: sandbox is required if LAI_REQUIRE_SANDBOX=1 OR repo is not trusted.
+pub fn required_from_env_or_untrusted(repo_path: &std::path::Path) -> bool {
+    if required_from_env() {
+        return true;
+    }
+    // If repo is not trusted, require sandbox
+    !is_repo_trusted(repo_path)
+}
+
 /// ¿Se permite red dentro del sandbox? Por defecto no (aislamiento real).
 pub fn allow_net_from_env() -> bool {
     env_flag("LAI_SANDBOX_ALLOW_NET")
