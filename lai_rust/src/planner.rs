@@ -336,7 +336,7 @@ impl Spec {
 /// quita los bloques ```json ... ```, recorta desde el primer `{` hasta el
 /// último `}` y parsea; si falla, el error incluye el inicio de la respuesta
 /// para poder diagnosticar sin volcar la salida entera.
-fn extract_json_object(response: &str) -> Result<serde_json::Value, String> {
+pub(crate) fn extract_json_object(response: &str) -> Result<serde_json::Value, String> {
     let mut candidate = response.trim().to_string();
     if let Some(start) = candidate.find("```") {
         let after = &candidate[start + 3..];
@@ -688,8 +688,11 @@ No markdown, no explanations, only JSON."#,
         let mut total_tokens = 0u32;
         // Registro real de herramientas: la validación no depende de lo que el
         // modelo crea que existe.
-        let known_tools: std::collections::HashSet<String> =
-            crate::tools::ToolRegistry::new().tools.keys().cloned().collect();
+        let known_tools: std::collections::HashSet<String> = crate::tools::ToolRegistry::new()
+            .tools
+            .keys()
+            .cloned()
+            .collect();
 
         if let Some(steps_arr) = parsed["steps"].as_array() {
             for step_val in steps_arr {
@@ -1430,7 +1433,10 @@ mod step_normalization_tests {
         for value in ["null", "none", "N/A", "-", ""] {
             let raw = serde_json::json!({"tool": value, "arguments": {}});
             let (tool, _, _) = normalize_step(&raw, &tools()).unwrap();
-            assert!(tool.is_none(), "'{value}' debería ser ausencia de herramienta");
+            assert!(
+                tool.is_none(),
+                "'{value}' debería ser ausencia de herramienta"
+            );
         }
     }
 

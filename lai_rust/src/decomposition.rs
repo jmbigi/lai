@@ -344,9 +344,11 @@ impl Decomposer {
             // Nota: el routing real se hace en hierarchy.rs antes de llamar aquí.
             // Aquí asumimos que el llm_client ya tiene el modelo/endpoint correcto.
 
+            // Un árbol de descomposición puede superar 4096 tokens; truncado
+            // deja de ser JSON y el reintento gasta un turno entero.
             let outcome = self
                 .llm_client
-                .chat_with_native_tools(
+                .chat_with_native_tools_max_tokens(
                     vec![Message {
                         role: "user".to_string(),
                         content: prompt,
@@ -356,6 +358,7 @@ impl Decomposer {
                     }],
                     None,
                     None,
+                    8192,
                 )
                 .await
                 .map_err(|e| format!("LLM error en descomposición: {}", e))?;
@@ -391,7 +394,14 @@ impl Decomposer {
             );
 
             let response_text = outcome.message.content;
-            let parsed: Result<DecompositionResponse, _> = serde_json::from_str(&response_text);
+            // Tolera fences markdown y texto alrededor del objeto JSON, igual
+            // que el planificador (los modelos pequeños rara vez obedecen
+            // «solo JSON»).
+            let parsed: Result<DecompositionResponse, String> =
+                crate::planner::extract_json_object(&response_text).and_then(|v| {
+                    serde_json::from_value(v)
+                        .map_err(|e| format!("JSON de descomposición inválido: {e}"))
+                });
 
             match parsed {
                 Ok(resp) => {

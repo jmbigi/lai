@@ -1001,3 +1001,21 @@
     de salida: `Aborted` no es éxito.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-055
+  proyecto: lai
+  fase: descomposicion-semantica
+  categoria: correccion
+  problema: >-
+    `decomposition.rs` (descomposición semántica de nodos) tenía el mismo defecto
+    que el planificador: parseaba la respuesta con `serde_json::from_str` sin
+    tolerar fences markdown ni truncamiento, y pedía el JSON con el límite fijo
+    de 4096 tokens de `chat_with_native_tools`. Un árbol de descomposición cabe
+    justo en ese límite, y al truncarse se gastaba un reintento completo.
+  recomendacion: >-
+    Reutilizar `planner::extract_json_object` (una sola implementación de la
+    tolerancia a fences) y pedir `max_tokens` proporcional a la salida esperada
+    (8192). El mismo bug aparecía en dos módulos: conviene centralizar en vez de
+    duplicar el parser.
+  estado: implementada
+  fecha: 2026-12-07
