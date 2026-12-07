@@ -29,12 +29,11 @@ import argparse
 import json
 import math
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -92,6 +91,7 @@ def run_one(task: dict, model: str, timeout: int) -> Outcome:
                 capture_output=True,
                 text=True,
                 timeout=timeout + 60,
+                check=False,
                 env={**os.environ, "LAI_TOOL_PROFILE": "bash"},
             )
             combined = proc.stdout + proc.stderr
@@ -103,8 +103,8 @@ def run_one(task: dict, model: str, timeout: int) -> Outcome:
 
 
 def _last_relevant_line(text: str) -> str:
-    for line in reversed(text.splitlines()):
-        line = line.strip()
+    for raw_line in reversed(text.splitlines()):
+        line = raw_line.strip()
         if line.startswith(("Contrato", "Error", "⛔", "✗")):
             return line[:160]
     return ""
@@ -128,7 +128,7 @@ def check_hidden(task: dict, model: str, timeout: int) -> bool | None:
             proc = subprocess.run(
                 [str(LAI_BIN), "--model", model, "--base-url", "http://127.0.0.1:11434/v1",
                  "code", desc, f"{entry}.py", "--yolo", "--max-seconds", str(timeout)],
-                cwd=workdir, capture_output=True, text=True, timeout=timeout + 60,
+                cwd=workdir, capture_output=True, text=True, timeout=timeout + 60, check=False,
                 env={**os.environ, "LAI_TOOL_PROFILE": "bash"},
             )
             return proc.returncode == 0 and "Contrato superado" in (proc.stdout + proc.stderr)

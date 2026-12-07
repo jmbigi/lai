@@ -118,6 +118,9 @@ fixable = ["F401", "F541", "F841"]
 "lai_automode.py" = ["T201", "ARG001", "ARG002", "SIM105", "PLW1510", "PLW2901", "PLW0603", "W293", "W291", "PLR0915", "PLR0912", "PLR0913", "PLR0911", "PLR2004", "PLR5501", "PLC0415", "PLC0207", "W292", "UP006", "UP007", "UP012", "UP035", "UP045", "UP024", "UP015", "B007", "TRY300", "W291"]
 "tests/*" = ["S101", "S106", "S113", "T201", "ARG001", "PTH123", "PTH118", "PTH103", "PTH120", "PTH100", "PTH109", "PLC0415", "PLW1510", "W292", "I001", "F401", "PLR2004", "PLR0913"]
 "tests/**" = ["S101", "S106", "S113", "T201", "ARG001", "PTH123", "PTH118", "PTH103", "PTH120", "PTH100", "PTH109", "PLC0415", "PLW1510", "W292", "I001", "F401", "PLR2004", "PLR0913"]
+# Los experimentos son arneses de línea de comandos: `print` es la salida y
+# los subprocess no deben abortar el barrido por el código de un modelo.
+"experiments/**" = ["T201", "PLW1510"]
 # El harness SWE-bench son scripts de línea de comandos: `print` es la salida,
 # los imports diferidos evitan coste de arranque y los umbrales numéricos son
 # parte del protocolo del benchmark.
