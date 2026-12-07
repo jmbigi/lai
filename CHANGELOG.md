@@ -8,7 +8,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-07
 
 ### Added
-- **Regla 16: Validar que todo cambio sea una mejora real** — Antes de cualquier cambio: diagnosticar el problema, evaluar la propuesta, comparar alternativas, exigir evidencia y analizar costo de reversión. Prohíbe cambios sin propósito medible. Documentada en `DOCUMENTACION_REGLAS.md`, `AGENTS.md` y `CHANGELOG.md`.
+- **Planificación jerárquica funcional** (`auto --structured-planning`): genera
+  SPEC + plan de pasos, los ejecuta y verifica; reparada de extremo a extremo.
+  Configurable por `LAI_STRUCTURED_PLANNING=1` para ablaciones reproducibles.
+- **Admisión de hardware** (`admission.rs`): mide RAM, cores, AVX, disco y VRAM;
+  clasifica en Tier 0/1/2 y decide `Accept/Warn/Reject/Unknown`.
+  `lai doctor --json --need-mb N` con código de salida 2 en `Reject`.
+- **Perfil de herramientas `atomic`** (5 herramientas, sin shell).
+- **`lai models`**: recomendación de modelo/cuantización/contexto por tier.
+- **Experimento de especialización** (`experiments/especializacion/`): 12 tareas
+  con contrato y casos ocultos, evaluador con IC de Wilson, diseño documentado.
+
+### Changed
+- `auto` publica la tasa de reutilización de caché medida (Regla 14).
+- El presupuesto de CPU se alimenta con `getrusage(SELF+CHILDREN)` y bloquea.
+- `lai doctor` mide además Landlock (ABI real), git/cargo/go/bwrap e inferencia.
+- Tiers derivados del tamaño de pesos medido y de la VRAM medida (techo 8B).
+
+### Fixed
+- `auto --dry-run` no escribe nada.
+- Propiedades de contrato `termination`, `complexity` y `side_effects` tienen
+  verificador real (antes se evaluaban como determinismo).
+- `plan execute --dry-run/--max-tokens/--max-seconds/--planner` dejan de ser no-ops.
+- `decomposition.rs` y `planner.rs` toleran fences markdown y no truncan el JSON.
+- Ablaciones y comparación: verificaciones que fallaban en falso; `opencode`
+  editaba el repo real por `$PWD`; reanudación incremental.
+- `swebench/estimate.py --run-id` resuelve por `source_report`.
+- Fixture `t4_fixbug` ya no está pre-resuelta.
+- `rapl`: el test de energía medía 25 µs de trabajo plegado a constante.
+
+### Docs
+- **Regla 16** (validar que todo cambio sea una mejora real) y **Regla 17**
+  (evidencia trazable: papers, documentación oficial o medición local) en
+  `DOCUMENTACION_REGLAS.md` y `AGENTS.md`.
+- Roadmap con la hipótesis central y su estado medido en
+  `DOCS/PLAN_MAESTRO_ESTADO.md`.
 
 ## [Unreleased] - 2026-12-06
 

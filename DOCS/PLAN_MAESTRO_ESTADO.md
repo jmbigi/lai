@@ -1,12 +1,36 @@
-# Plan maestro — estado de ejecución (2026-12-06)
+# Plan maestro — estado de ejecución (2026-12-07)
 
-**Fuente:** los planes reales del repositorio, no una lista inventada:
+**Hipótesis central del proyecto.** En hardware de gama baja la capacidad
+efectiva **no** la da el número de parámetros. La da la combinación de:
 
-- `DOCS/PLAN_SUPERAR_OPENCODE_2026-12-04.md` (4 oleadas, 12 semanas)
-- `DOCS/PLAN_2026-12-03_SLM_JERARQUICO.md` (fases 0–5)
-- `DOCS/PLAN_MEJORAS_2026-11-28.md` (lotes A–G)
+1. **Descomposición en niveles** — partir un problema grande en subproblemas
+   pequeños y verificables (plan → pasos → verificación por paso).
+2. **Especialización** — modelos pequeños ajustados a una distribución concreta,
+   entrenados con datos **verificados por contrato**, no con más tamaño.
+3. **Orquestación determinista** — el LLM propone, Rust decide, ejecuta y
+   verifica; presupuesto de recursos y fail-closed.
 
-Este documento audita qué está hecho, qué no, y con qué evidencia.
+## Estado medido de la hipótesis (2026-12-07)
+
+| Pilar | Qué existe | Evidencia medida | Estado |
+|---|---|---|---|
+| **1. Niveles / capas** | `plan generate/execute/decompose`, `--structured-planning`, `hierarchy.rs`, `decomposition.rs` | Planificación jerárquica reparada hoy (7 defectos encadenados). `auto --structured-planning` completa un plan de 4 pasos y genera código correcto. A/B clásico vs jerárquico en curso (`DOCS/ABLACION_JERARQUIA.md`) | ✅ funcional · medición en curso |
+| **2. Especialización** | `specialist synthesize` (rejection sampling por contrato), `train` (LoRA CPU), `quantize`, `validate`; pipeline completo ejecutado | Pipeline real: `qwen2.5-0.5b` → LoRA (loss 0.83 train / 0.65 val) → Q4_K_M (4.99x) → validación `passed=true` (n=3, PRELIMINAR) | ✅ pipeline · falta experimento controlado |
+| **3. Orquestación determinista** | Sandbox fail-closed, presupuesto tokens/coste/tiempo/CPU, estancamiento, aceptación, verificación en cascada | 13 tests privilegiados; presupuesto de CPU bloquea con medición real (`getrusage`) | ✅ |
+
+### Qué falta para cerrar la hipótesis (y no es excusa)
+
+| Falta | Por qué | Herramienta ya lista |
+|---|---|---|
+| Experimento **especializado 0.5B vs 8B generalista** sobre la misma muestra | Requiere GPU libre para sintetizar/evaluar | `experiments/especializacion/{tasks.jsonl,evaluate.py,README.md}` |
+| A/B **clásico vs jerárquico** | Corriendo (10 corridas) | `scripts/ablate.py` con `LAI_STRUCTURED_PLANNING=1` |
+| n ≥ 30 por brazo para afirmar (Regla 12) | Cada corrida son minutos-horas | `swebench/registry.jsonl` |
+
+> **Regla 12/17:** ninguna de las cifras de esta tabla se presenta como
+> superioridad demostrada. Con n pequeño son PRELIMINAR. Las referencias de
+> diseño (least-to-most arXiv:2205.10625, plan-and-solve arXiv:2305.04091,
+> STaR arXiv:2203.14465, phi-1 arXiv:2306.11644) son externas y **no** están
+> reproducidas por lai.
 
 ---
 
