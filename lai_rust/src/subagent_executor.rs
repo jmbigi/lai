@@ -766,13 +766,25 @@ pub async fn execute_tree(
     // 2. Recopilar nodos hoja en orden topológico
     let leaf_nodes = collect_leaf_nodes(&hierarchy.root);
 
+    // Un árbol sin hojas ejecutables no es un éxito: `completed == 0` y
+    // `leaf_nodes.len() == 0` haría `0 == 0` y se declararía Completed con cero
+    // trabajo hecho (falso positivo, P1.19/P1.26). Puede ocurrir si los nodos
+    // Required no llegaron a descomponerse.
+    ensure_executable_leaves(&leaf_nodes)?;
+
     // 3. Ejecutar cada hoja
     let mut completed = 0;
     let mut failed_node = None;
     let mut total_tool_calls = 0;
+    let mut budget_error: Option<String> = None;
 
     for node_id in &leaf_nodes {
         if total_tool_calls >= max_iterations {
+            budget_error = Some(format!(
+                "límite de iteraciones alcanzado: {total_tool_calls}/{max_iterations} llamadas,                  {} de {} nodos hoja completados",
+                completed,
+                leaf_nodes.len()
+            ));
             break;
         }
 
@@ -862,7 +874,7 @@ pub async fn execute_tree(
         }
     }
 
-    let success = failed_node.is_none() && completed == leaf_nodes.len();
+    let success = failed_node.is_none() && budget_error.is_none() && completed == leaf_nodes.len();
 
     Ok(crate::change_engine::ExecutionResult {
         success,
@@ -873,9 +885,23 @@ pub async fn execute_tree(
         },
         completed_steps: Vec::new(),
         failed_step: failed_node,
-        error: None,
+        error: budget_error,
         duration: std::time::Duration::from_secs(0),
     })
+}
+
+/// Un árbol sin hojas ejecutables no puede completarse con éxito.
+///
+/// Estaba en línea dentro de `execute_tree`; se extrae para poder probarlo sin
+/// LLM. El fallo que evita: `completed == 0` y `leaf_nodes.len() == 0` hacía
+/// `0 == 0` y el árbol se declaraba `Completed` sin ejecutar nada.
+fn ensure_executable_leaves(leaves: &[String]) -> Result<(), String> {
+    if leaves.is_empty() {
+        return Err(
+            "la jerarquía no tiene nodos hoja ejecutables (¿falló la descomposición?)".to_string(),
+        );
+    }
+    Ok(())
 }
 
 fn collect_leaf_nodes(root: &crate::hierarchy::HierarchyNode) -> Vec<String> {
@@ -1000,5 +1026,49 @@ mod tests {
         assert_eq!(sum.output_tokens, 150);
         assert_eq!(sum.cache_creation_tokens, 10);
         assert_eq!(sum.cache_read_tokens, 5);
+    }
+}
+
+#[cfg(test)]
+mod leaf_guard_tests {
+    use super::*;
+
+    /// Regresión: un árbol sin hojas hacía `0 == 0` y se declaraba Completed.
+    #[test]
+    fn empty_tree_cannot_be_successful() {
+        let err = ensure_executable_leaves(&[]).unwrap_err();
+        assert!(err.contains("nodos hoja"), "{err}");
+    }
+
+    #[test]
+    fn a_tree_with_leaves_passes_the_guard() {
+        assert!(ensure_executable_leaves(&["step-1".to_string()]).is_ok());
+    }
+
+    /// Un nodo `Required` sin hijos no es hoja: no debe contarse como ejecutable.
+    #[test]
+    fn a_required_node_without_children_is_not_a_leaf() {
+        use crate::hierarchy::{DecompositionStatus, HierarchyNode};
+        use crate::routing::{RiskLevel, TaskClass};
+        let node = HierarchyNode {
+            id: "root".into(),
+            parent_id: None,
+            depth: 0,
+            name: "root".into(),
+            description: String::new(),
+            task_class: TaskClass::CodeEdit,
+            estimated_tokens: 10,
+            risk_level: RiskLevel::Low,
+            verification: Default::default(),
+            routing: None,
+            decomposition: DecompositionStatus::Required {
+                suggested_children: 2,
+                required_tokens: 10,
+                capacity_tokens: 5,
+                reason: "test".into(),
+            },
+            children: vec![],
+        };
+        assert!(collect_leaf_nodes(&node).is_empty());
     }
 }

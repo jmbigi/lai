@@ -1019,3 +1019,20 @@
     duplicar el parser.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-056
+  proyecto: lai
+  fase: descomposicion-jerarquica
+  categoria: correccion
+  problema: >-
+    `execute_tree` calculaba `success = failed_node.is_none() && completed ==
+    leaf_nodes.len()`. Con un árbol sin hojas ejecutables (nodos `Required` que no
+    llegaron a descomponerse) eso es `0 == 0`: declaraba `Completed` sin ejecutar
+    nada. Además, al cortar por límite de iteraciones devolvía `Failed` sin
+    explicación (`failed_step` y `error` vacíos).
+  recomendacion: >-
+    Un árbol sin hojas es un error explícito, no un éxito vacío. Al cortar por
+    presupuesto, rellenar `error` con el progreso (nodos completados/total). Toda
+    condición de éxito debe exigir trabajo realizado, no solo ausencia de fallo.
+  estado: implementada
+  fecha: 2026-12-07
