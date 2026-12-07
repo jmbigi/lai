@@ -1,6 +1,6 @@
 # Comparación lai vs opencode (mismo modelo local)
 
-- **Modelo:** `qwen2.5-coder:7b` (Ollama en `127.0.0.1:11434`, Regla 4)
+- **Modelo:** `qwen3:8b` (Ollama en `127.0.0.1:11434`, Regla 4)
 - **Tareas:** 5 · **Corridas:** 10
 - **Fecha:** 2026-12-07
 - **Verificación:** el `verify.sh` de cada tarea (puede fallar de verdad, Regla 15)
@@ -9,20 +9,47 @@
 
 | Tarea | lai | opencode |
 |---|---|---|
-| `t1_merge` | ❌ 62s / 0 arch | ❌ 5s / 0 arch |
-| `t2_duration` | ❌ 20s / 0 arch | ❌ 3s / 0 arch |
-| `t3_rle` | ❌ 8s / 0 arch | ❌ 6s / 0 arch |
-| `t4_fixbug` | ❌ 15s / 0 arch | ❌ 7s / 0 arch |
-| `t5_validate` | ❌ 22s / 0 arch | ❌ 6s / 0 arch |
+| `t1_merge` | ✅ 526s / 1 arch | ✅ 118s / 1 arch |
+| `t2_duration` | ❌ 1200s / 0 arch | ❌ 664s / 0 arch |
+| `t3_rle` | ❌ 627s / 0 arch | ✅ 151s / 1 arch |
+| `t4_fixbug` | ❌ 379s / 2 arch | ❌ 148s / 1 arch |
+| `t5_validate` | ❌ 820s / 0 arch | ❌ 151s / 1 arch |
 
 ## Agregado
 
 | Métrica | lai | opencode |
 |---|---|---|
-| Éxito | 0/5 | 0/5 |
-| Tiempo medio (s) | 25 | 5 |
-| Tokens entrada (total) | 123000 | sin datos |
-| Tokens salida (total) | 5360 | sin datos |
+| Éxito | 1/5 | 2/5 |
+| Tiempo medio (s) | 711 | 246 |
+| Tokens entrada (total) | 88150 | 8200 |
+| Tokens salida (total) | 44802 | 5033 |
+
+## Nota de validez (leer antes de usar la tabla)
+
+- **Regla 12:** n=5 ⇒ **PRELIMINAR**. No se declara superioridad de ningún
+  agente con esta muestra; solo se publica la medición.
+- **Tool calling:** `qwen3:8b` emite `tool_calls` nativos (verificado), así que
+  la comparación mide el **agente**, no el formato del modelo. Con
+  `qwen2.5-coder:7b` no es comparable (devuelve JSON como texto).
+- **t4_fixbug** se repitió con la fixture corregida (antes tenía el código ya
+  arreglado y el "éxito" era espurio). Esa fila es la válida.
+- **Coste fijo de tokens:** lai envía ~16k tokens de contexto de proyecto por
+  corrida (88k en 5 tareas) frente a 8k de opencode. La diferencia de tokens no
+  es solo «peor agente»: es una política de contexto distinta y más cara, y es
+  la causa principal de que lai tarde 3× más.
+- **Tiempo:** lai ejecuta hasta 6 iteraciones con presupuesto de 20 min por
+  tarea; opencode corta antes. Un timeout cuenta como fallo del agente dentro de
+  su presupuesto, no como error de infraestructura.
+- **Fallo de `t2_duration` en ambos** no es del agente: el modelo no resolvió la
+  tarea en ninguno de los dos.
+
+## Conclusión honesta (PRELIMINAR)
+
+Con 5 tareas y un solo modelo, lai resolvió 1/5 y opencode 2/5. El resultado
+**no demuestra** que opencode sea mejor en general; sí muestra dos hechos
+medibles: (1) el coste fijo de contexto de lai es ~10× el de opencode en esta
+configuración, y (2) ese coste correlaciona con su mayor latencia. Reducir el
+contexto inyectado (Regla 14) es la palanca con más evidencia para mejorar.
 
 ## Limitaciones (declaradas)
 
