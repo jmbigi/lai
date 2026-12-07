@@ -719,3 +719,56 @@
     relativa y un binario falso en PATH, no solo el helper.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-039
+  proyecto: lai
+  fase: contratos
+  categoria: correccion
+  problema: >-
+    `PROPERTIES` declaraba cinco propiedades (idempotent, deterministic,
+    termination, complexity, side_effects) pero el arnés evaluaba cualquier
+    propiedad que no fuera `idempotent` como `deterministic` (rama `else`). Un
+    contrato con `f(1) side_effects` aprobaba funciones que mutaban estado, y
+    `termination` no detectaba bucles infinitos. Además la descripción del
+    sub-objetivo decía siempre «idempotencia, determinismo».
+  recomendacion: >-
+    Cada propiedad declarada debe tener su verificador explícito y una rama
+    `else` que reporte `UNSUPPORTED_PROPERTY` en vez de aprobar. Los tests de
+    propiedad deben comprobar el FALLO (mutación detectada, timeout detectado) y
+    que el fallo ocurre rápido, no por el timeout externo del proceso.
+  estado: implementada
+  fecha: 2026-12-07
+
+- id: L-2026-040
+  proyecto: lai
+  fase: presupuesto
+  categoria: correccion
+  problema: >-
+    D5 estaba documentado como «bloquea» pero: (1) `LAI_SESSION_MAX_CPU_SECS` se
+    leía ANIDADO dentro de `LAI_SESSION_MAX_SECS`, así que solo no hacía nada;
+    (2) `cpu_time_ms()` no se llamaba en ningún sitio, así que el límite nunca
+    podía dispararse; (3) medía solo `RUSAGE_SELF`, y en lai el trabajo pesado
+    está en subprocesos.
+  recomendacion: >-
+    Leer cada límite en su propio bloque; alimentar el presupuesto con
+    `getrusage(SELF)+getrusage(CHILDREN)` en cada iteración antes de comprobar; y
+    verificar con un test que mide CPU real de un hijo y comprueba el bloqueo,
+    no solo el cálculo.
+  estado: implementada
+  fecha: 2026-12-07
+
+- id: L-2026-041
+  proyecto: lai
+  fase: evaluacion
+  categoria: tests
+  problema: >-
+    La tarea de benchmark `t4_fixbug` tenía en su `setup/` el código YA
+    arreglado, así que su `verify.sh` pasaba sin que el agente hiciera nada: la
+    tarea no podía fallar (Regla 15) y el «éxito» con 0 archivos cambiados era
+    la señal. Además el `setup/` incluía `__pycache__`.
+  recomendacion: >-
+    Auditar cada fixture ejecutando su `verify.sh` sobre el estado inicial: debe
+    FALLAR. Si pasa, la tarea no mide nada. Comprobar también que pasa con la
+    solución de referencia. No versionar `__pycache__` en las fixtures.
+  estado: implementada
+  fecha: 2026-12-07

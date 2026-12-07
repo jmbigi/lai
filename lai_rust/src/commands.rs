@@ -2004,6 +2004,12 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     let mut stagnation = crate::stagnation::StagnationDetector::new();
 
     'agent: for iteration in 1..=max_iterations {
+        // D5: el presupuesto de CPU se alimenta con la medición real
+        // (`getrusage`), no con una estimación. Antes `cpu_time_ms()` no se
+        // llamaba en ningún sitio y el límite nunca podía dispararse.
+        if let Some(ms) = crate::budget_store::cpu_time_ms() {
+            session_budget.set_cpu_seconds_used(ms / 1000);
+        }
         if let crate::session_budget::BudgetDecision::Blocked(reason) = session_budget.check_time()
         {
             eprintln!("⛔ Presupuesto de sesión agotado: {reason}");

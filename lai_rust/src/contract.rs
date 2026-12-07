@@ -140,11 +140,24 @@ impl Contract {
             ));
         }
         format!(
-            r#"import importlib.util
+            r#"import copy
+import importlib.util
+import signal
 import sys
 
 CASES = [
 {cases_src}]
+
+class _CaseTimeout(Exception):
+    """El caso excedió su límite de tiempo (propiedad `termination`)."""
+
+def _alarm(seconds):
+    signal.alarm(seconds)
+
+def _on_alarm(signum, frame):
+    raise _CaseTimeout()
+
+signal.signal(signal.SIGALRM, _on_alarm)
 
 def _nest_call(call_src):
     """Convierte `f(args)` en `f(f(args))` para comprobar idempotencia."""
@@ -178,9 +191,50 @@ def main():
                     nested = _nest_call(call_src)
                     first = eval(nested, {{}}, dict(namespace))
                     second = eval(call_src, {{}}, dict(namespace))
-                else:  # deterministic
+                elif prop == "deterministic":
                     first = eval(call_src, {{}}, dict(namespace))
                     second = eval(call_src, {{}}, dict(namespace))
+                elif prop == "termination":
+                    # Debe terminar en un tiempo acotado (5 s por caso).
+                    _alarm(5)
+                    try:
+                        first = eval(call_src, {{}}, dict(namespace))
+                    finally:
+                        _alarm(0)
+                    second = first
+                elif prop == "side_effects":
+                    # No debe mutar el estado mutable del módulo.
+                    def _mutable_state():
+                        return {{
+                            k: copy.deepcopy(v)
+                            for k, v in namespace.items()
+                            if isinstance(v, (list, dict, set))
+                        }}
+                    state_before = _mutable_state()
+                    first = eval(call_src, {{}}, dict(namespace))
+                    if _mutable_state() != state_before:
+                        failures.append((call_src, "mutó estado del módulo", expected_src))
+                        continue
+                    second = first
+                elif prop == "complexity":
+                    # Cota superior de operaciones: no debe colgarse en entradas
+                    # que crecen (se mide tiempo, que es lo observable aquí).
+                    _alarm(2)
+                    try:
+                        first = eval(call_src, {{}}, dict(namespace))
+                    finally:
+                        _alarm(0)
+                    second = first
+                else:
+                    # Propiedad declarada en PROPERTIES pero sin verificador:
+                    # se reporta, no se aprueba en silencio.
+                    failures.append(
+                        (call_src, f"UNSUPPORTED_PROPERTY {{prop}}", expected_src)
+                    )
+                    continue
+            except _CaseTimeout:
+                failures.append((call_src, "TIMEOUT", expected_src))
+                continue
             except Exception as exc:
                 failures.append((call_src, f"EXC {{type(exc).__name__}}: {{exc}}", expected_src))
                 continue
@@ -730,6 +784,78 @@ mod tests {
         assert!(run.passed, "{}", run.output);
     }
 
+    fn run_property_case(source: &str, case: &str) -> ContractRun {
+        let dir = tempfile::TempDir::new().unwrap();
+        let module = dir.path().join("impl.py");
+        std::fs::write(&module, source).unwrap();
+        let contract = Contract::from_description(&format!("CONTRACT:\n{case}\n"));
+        run_contract(
+            &contract,
+            &module,
+            "python3",
+            std::time::Duration::from_secs(30),
+        )
+        .unwrap()
+    }
+
+    /// Regresión: `side_effects` estaba en `PROPERTIES` pero el arnés lo
+    /// evaluaba como `deterministic` (rama `else`). Una función que muta su
+    /// estado se aprobaba en silencio.
+    #[test]
+    fn side_effects_property_detects_state_mutation() {
+        let src = "counter = []\ndef f(x):\n    counter.append(x)\n    return x\n";
+        let run = run_property_case(src, "f(1) side_effects");
+        assert!(
+            !run.passed,
+            "mutar estado debe fallar side_effects: {}",
+            run.output
+        );
+        assert!(run.output.contains("CONTRACT_FAILED"), "{}", run.output);
+    }
+
+    #[test]
+    fn side_effects_property_passes_for_a_pure_function() {
+        let src = "def f(x):\n    return x + 1\n";
+        let run = run_property_case(src, "f(1) side_effects");
+        assert!(run.passed, "{}", run.output);
+    }
+
+    /// Regresión: `termination` se evaluaba como determinismo. Un bucle
+    /// infinito debía colgarse hasta el timeout del proceso, no fallar como
+    /// propiedad incumplida.
+    #[test]
+    fn termination_property_detects_a_non_terminating_call() {
+        let src = "def f(x):\n    while True:\n        pass\n";
+        let run = run_property_case(src, "f(1) termination");
+        assert!(!run.passed, "un bucle infinito no termina: {}", run.output);
+        assert!(run.output.contains("TIMEOUT"), "{}", run.output);
+    }
+
+    #[test]
+    fn termination_property_passes_for_a_terminating_call() {
+        let src = "def f(x):\n    return sum(range(x))\n";
+        let run = run_property_case(src, "f(10) termination");
+        assert!(run.passed, "{}", run.output);
+    }
+
+    /// `complexity` se evalúa con un límite de tiempo; un algoritmo que se
+    /// cuelga en la entrada dada debe fallar, no aprobarse.
+    #[test]
+    fn complexity_property_detects_a_hang_quickly() {
+        // Debe fallar por el límite de la propiedad (2 s), no por el timeout
+        // externo del proceso (30 s): si tarda ~30 s, la propiedad no se está
+        // evaluando y el caso se aprueba por la puerta de atrás.
+        let src = "def f(x):\n    while True:\n        pass\n";
+        let started = std::time::Instant::now();
+        let run = run_property_case(src, "f(1) complexity");
+        let elapsed = started.elapsed();
+        assert!(!run.passed, "{}", run.output);
+        assert!(
+            elapsed < std::time::Duration::from_secs(20),
+            "tardó {elapsed:?}: no se aplicó el límite de complexity"
+        );
+    }
+
     #[test]
     fn command_cases_are_language_agnostic() {
         let c = Contract::from_description(
@@ -907,10 +1033,21 @@ pub fn decompose(contract: &Contract) -> Vec<SubGoal> {
             });
         }
         if !properties.is_empty() {
+            // La descripción se deriva de los casos reales: antes decía
+            // «idempotencia, determinismo» aunque el contrato pidiera
+            // `termination` o `side_effects`.
+            let mut names: Vec<String> = properties
+                .iter()
+                .filter_map(|c| c.expected.strip_prefix("property "))
+                .map(|p| p.trim().to_string())
+                .collect();
+            names.sort();
+            names.dedup();
             goals.push(SubGoal {
                 name: format!("{symbol}__properties"),
                 description: format!(
-                    "Cumplir las propiedades de `{symbol}` (idempotencia, determinismo)"
+                    "Cumplir las propiedades de `{symbol}` ({})",
+                    names.join(", ")
                 ),
                 cases: properties,
             });
@@ -993,6 +1130,33 @@ mod decomposition_tests {
 
     fn contract(lines: &[&str]) -> Contract {
         Contract::from_description(&format!("CONTRACT:\n{}\n", lines.join("\n")))
+    }
+
+    /// La descripción del sub-objetivo debe nombrar las propiedades que el
+    /// contrato pide, no una lista fija.
+    #[test]
+    fn property_goal_description_lists_the_requested_properties() {
+        let c = Contract::from_description("CONTRACT:\nf(1) side_effects\nf(1) termination\n");
+        let goals = decompose(&c);
+        let goal = goals
+            .iter()
+            .find(|g| g.name.ends_with("__properties"))
+            .expect("debe haber un sub-objetivo de propiedades");
+        assert!(
+            goal.description.contains("side_effects"),
+            "{}",
+            goal.description
+        );
+        assert!(
+            goal.description.contains("termination"),
+            "{}",
+            goal.description
+        );
+        assert!(
+            !goal.description.contains("idempotencia"),
+            "no debe listar propiedades que el contrato no pide: {}",
+            goal.description
+        );
     }
 
     #[test]

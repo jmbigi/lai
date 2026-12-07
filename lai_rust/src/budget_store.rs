@@ -65,14 +65,27 @@ pub struct BudgetStore {
 pub fn cpu_time_ms() -> Option<u64> {
     #[cfg(unix)]
     {
-        let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
-        let rc = unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut usage) };
-        if rc != 0 {
-            return None;
+        // Se suman el proceso y sus hijos: en lai el trabajo pesado ocurre en
+        // subprocesos (cargo, pytest, llama.cpp), así que medir solo
+        // RUSAGE_SELF subestimaría el consumo hasta hacerlo inútil.
+        let mut total = 0u64;
+        let mut any = false;
+        for who in [libc::RUSAGE_SELF, libc::RUSAGE_CHILDREN] {
+            let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
+            let rc = unsafe { libc::getrusage(who, &mut usage) };
+            if rc != 0 {
+                continue;
+            }
+            any = true;
+            let user = usage.ru_utime.tv_sec as u64 * 1000 + usage.ru_utime.tv_usec as u64 / 1000;
+            let sys = usage.ru_stime.tv_sec as u64 * 1000 + usage.ru_stime.tv_usec as u64 / 1000;
+            total = total.saturating_add(user).saturating_add(sys);
         }
-        let user = usage.ru_utime.tv_sec as u64 * 1000 + usage.ru_utime.tv_usec as u64 / 1000;
-        let sys = usage.ru_stime.tv_sec as u64 * 1000 + usage.ru_stime.tv_usec as u64 / 1000;
-        Some(user + sys)
+        if any {
+            Some(total)
+        } else {
+            None
+        }
     }
     #[cfg(not(unix))]
     {

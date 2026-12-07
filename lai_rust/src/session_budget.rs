@@ -53,10 +53,13 @@ impl SessionBudgetConfig {
             cfg.max_cost_cents = v;
         }
         if let Some(v) = env_u64("LAI_SESSION_MAX_SECS") {
-            if let Some(v) = env_u64("LAI_SESSION_MAX_CPU_SECS") {
-                cfg.max_cpu_seconds = Some(v.max(1));
-            }
             cfg.max_duration = Duration::from_secs(v.max(1));
+        }
+        // Antes esta lectura estaba ANIDADA dentro del bloque de
+        // `LAI_SESSION_MAX_SECS`: definir solo `LAI_SESSION_MAX_CPU_SECS` no
+        // tenía ningún efecto. Son límites independientes.
+        if let Some(v) = env_u64("LAI_SESSION_MAX_CPU_SECS") {
+            cfg.max_cpu_seconds = Some(v.max(1));
         }
         if let Some(v) = env_u64("LAI_SESSION_WARN_PCT") {
             cfg.warn_percent = v.clamp(1, 100) as u8;
@@ -428,6 +431,81 @@ pub fn usd_to_cents(usd: f64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Regresión: `LAI_SESSION_MAX_CPU_SECS` estaba anidado dentro del bloque de
+    /// `LAI_SESSION_MAX_SECS`, así que definir solo el límite de CPU no tenía
+    /// efecto. Son variables independientes.
+    #[test]
+    fn cpu_limit_is_read_without_the_wall_clock_limit() {
+        use std::sync::Mutex;
+        static LOCK: Mutex<()> = Mutex::new(());
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+
+        let prev_cpu = std::env::var("LAI_SESSION_MAX_CPU_SECS").ok();
+        let prev_secs = std::env::var("LAI_SESSION_MAX_SECS").ok();
+        std::env::remove_var("LAI_SESSION_MAX_SECS");
+        std::env::set_var("LAI_SESSION_MAX_CPU_SECS", "7");
+
+        let cfg = SessionBudgetConfig::from_env();
+
+        match prev_cpu {
+            Some(v) => std::env::set_var("LAI_SESSION_MAX_CPU_SECS", v),
+            None => std::env::remove_var("LAI_SESSION_MAX_CPU_SECS"),
+        }
+        if let Some(v) = prev_secs {
+            std::env::set_var("LAI_SESSION_MAX_SECS", v);
+        }
+
+        assert_eq!(
+            cfg.max_cpu_seconds,
+            Some(7),
+            "el límite de CPU debe leerse por sí solo"
+        );
+    }
+
+    /// Integración: la medición real (`getrusage`, incluyendo hijos) debe
+    /// alimentar el presupuesto y hacerlo bloquear. Es el camino que usa `auto`:
+    /// `cpu_time_ms()` -> `set_cpu_seconds_used` -> `check_time`.
+    #[cfg(unix)]
+    #[test]
+    fn measured_child_cpu_trips_the_budget() {
+        let started = crate::budget_store::cpu_time_ms().expect("getrusage en Unix");
+        // Hijo que quema CPU de verdad (no una estimación).
+        let status = std::process::Command::new("python3")
+            .args(["-c", "x=0\nfor i in range(30_000_000): x=(x+i*7)%1_000_003"])
+            .status()
+            .expect("python3 disponible");
+        assert!(status.success());
+        let after = crate::budget_store::cpu_time_ms().unwrap();
+        assert!(
+            after.saturating_sub(started) >= 1000,
+            "el hijo debió consumir >= 1 s de CPU; medido: {} ms",
+            after.saturating_sub(started)
+        );
+
+        let mut b = SessionBudget::new(SessionBudgetConfig {
+            max_cpu_seconds: Some(1),
+            ..SessionBudgetConfig::default()
+        });
+        b.set_cpu_seconds_used(after / 1000);
+        assert!(
+            matches!(b.check_time(), BudgetDecision::Blocked(_)),
+            "con >= 1 s de CPU medida, el presupuesto debe bloquear"
+        );
+    }
+
+    /// El presupuesto de CPU debe BLOQUEAR cuando se agota, no solo medir.
+    #[test]
+    fn cpu_budget_blocks_when_exhausted() {
+        let mut b = SessionBudget::new(SessionBudgetConfig {
+            max_cpu_seconds: Some(10),
+            ..SessionBudgetConfig::default()
+        });
+        b.set_cpu_seconds_used(9);
+        assert!(matches!(b.check_call(1, 0), BudgetDecision::Allow));
+        b.set_cpu_seconds_used(10);
+        assert!(matches!(b.check_call(1, 0), BudgetDecision::Blocked(_)));
+    }
 
     fn budget(max_tokens: u64, max_cost: u64, max_secs: u64) -> (SessionBudget, Instant) {
         let started = Instant::now();
