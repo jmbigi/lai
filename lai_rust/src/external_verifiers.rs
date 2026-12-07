@@ -80,6 +80,20 @@ pub trait ExternalVerifier: Send + Sync {
     }
 }
 
+/// Directorio de trabajo para ejecutar un verificador externo sobre `file`.
+///
+/// `Path::parent()` de un nombre relativo sin directorio (`good.dfy`) es la
+/// ruta **vacía**, y `Command::current_dir("")` falla con `ENOENT`. Ese error
+/// se interpretaba como «binario no encontrado»: `lai verify-external dafny
+/// good.dfy` decía que Dafny no estaba en PATH aunque `dafny --version`
+/// funcionaba. Con un archivo relativo sin directorio se usa `.`.
+fn verifier_workdir(file: &Path) -> &Path {
+    match file.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    }
+}
+
 /// Verificador Dafny.
 pub struct DafnyVerifier;
 
@@ -106,7 +120,7 @@ impl ExternalVerifier for DafnyVerifier {
         let start = Instant::now();
         let output = Command::new(self.binary())
             .args(["verify", file.to_str().unwrap()])
-            .current_dir(file.parent().unwrap_or(Path::new(".")))
+            .current_dir(verifier_workdir(file))
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .output();
@@ -179,7 +193,7 @@ impl ExternalVerifier for TlaPlusVerifier {
         let start = Instant::now();
         let output = Command::new(self.binary())
             .args(&args)
-            .current_dir(file.parent().unwrap_or(Path::new(".")))
+            .current_dir(verifier_workdir(file))
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .output();
@@ -616,6 +630,90 @@ pub async fn run_external_verification(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Regresión: `lai verify-external dafny good.dfy` (ruta relativa sin
+    /// directorio) reportaba «dafny no encontrado en PATH» porque
+    /// `current_dir("")` devuelve ENOENT y el error se confundía con un binario
+    /// ausente. Debe usarse `.` en ese caso.
+    #[test]
+    fn verifier_workdir_uses_dot_for_bare_filenames() {
+        assert_eq!(verifier_workdir(Path::new("good.dfy")), Path::new("."));
+        assert_eq!(verifier_workdir(Path::new("./good.dfy")), Path::new("."));
+    }
+
+    #[test]
+    fn verifier_workdir_keeps_explicit_directories() {
+        assert_eq!(
+            verifier_workdir(Path::new("specs/good.dfy")),
+            Path::new("specs")
+        );
+        assert_eq!(
+            verifier_workdir(Path::new("/tmp/x/good.dfy")),
+            Path::new("/tmp/x")
+        );
+    }
+
+    /// Regresión end-to-end: `DafnyVerifier::verify` con una ruta RELATIVA debe
+    /// ejecutar el binario, no reportar «no encontrado». Se usa un `dafny` falso
+    /// en un PATH temporal, así que no depende de que Dafny esté instalado.
+    #[cfg(unix)]
+    #[test]
+    fn dafny_verify_accepts_a_relative_path() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::sync::Mutex;
+        static LOCK: Mutex<()> = Mutex::new(());
+        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+
+        let tmp = tempfile::tempdir().unwrap();
+        let bin = tmp.path().join("dafny");
+        std::fs::write(
+            &bin,
+            "#!/bin/sh\necho 'Dafny program verifier finished with 1 verified, 0 errors'\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::write(tmp.path().join("good.dfy"), "method M() {}").unwrap();
+
+        let prev_path = std::env::var("PATH").unwrap_or_default();
+        let prev_dir = std::env::current_dir().unwrap();
+        std::env::set_var("PATH", format!("{}:{}", tmp.path().display(), prev_path));
+        std::env::set_current_dir(tmp.path()).unwrap();
+
+        let result = DafnyVerifier.verify(Path::new("good.dfy"), 30);
+
+        std::env::set_current_dir(prev_dir).unwrap();
+        std::env::set_var("PATH", prev_path);
+
+        let result = result.expect("con ruta relativa debe ejecutar dafny, no fallar con ENOENT");
+        assert!(
+            matches!(result.verdict, ExternalVerdict::Safe),
+            "salida '1 verified, 0 errors' debe ser Safe; fue {:?}",
+            result.verdict
+        );
+    }
+
+    /// El directorio elegido debe ser aceptable para `Command::current_dir`.
+    /// Este es el fallo real: `""` no lo es.
+    #[test]
+    fn verifier_workdir_is_a_valid_command_cwd() {
+        // El directorio debe existir: se crea uno temporal con un subdirectorio.
+        let tmp = tempfile::tempdir().unwrap();
+        let sub = tmp.path().join("specs");
+        std::fs::create_dir(&sub).unwrap();
+        let with_dir = sub.join("good.dfy");
+        std::fs::write(&with_dir, "method M() {}").unwrap();
+
+        let cases = [Path::new("good.dfy").to_path_buf(), with_dir];
+        for file in cases {
+            let dir = verifier_workdir(&file);
+            let ok = std::process::Command::new("true")
+                .current_dir(dir)
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+            assert!(ok, "current_dir({dir:?}) no es válido para {file:?}");
+        }
+    }
 
     #[test]
     // Salida REAL de `dafny verify` 4.11 (capturada en este equipo).

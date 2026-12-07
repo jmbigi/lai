@@ -701,3 +701,21 @@
     `$PWD` y enmascara el bug: el stub debe ser Python para leer el entorno real.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-038
+  proyecto: lai
+  fase: verificacion-formal
+  categoria: correccion
+  problema: >-
+    `lai verify-external dafny good.dfy` (ruta relativa sin directorio) fallaba
+    con «dafny no encontrado en PATH» aunque `dafny --version` funcionaba. Causa:
+    `current_dir(file.parent().unwrap_or("."))`; para `good.dfy`, `parent()` es
+    la ruta vacía `""`, y `Command::current_dir("")` devuelve ENOENT, que el
+    código interpretaba como binario ausente.
+  recomendacion: >-
+    Tratar la ruta vacía como `.` antes de pasarla a `current_dir`. El error de
+    `current_dir` no debe confundirse con `ErrorKind::NotFound` del binario:
+    ambos comparten variante. Añadir un test que ejecute el verificador con ruta
+    relativa y un binario falso en PATH, no solo el helper.
+  estado: implementada
+  fecha: 2026-12-07

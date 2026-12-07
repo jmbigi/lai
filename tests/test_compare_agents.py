@@ -251,3 +251,28 @@ class TestRepoGuard:
             ["--tasks", str(tasks_root), "--only", "lai", "--json", str(tmp_path / "o.json")]
         )
         assert rc == 3, "debe abortar cuando el repo real cambia durante la corrida"
+
+    def test_allow_repo_changes_continues(self, tmp_path, monkeypatch):
+        """Trabajo concurrente del desarrollador no debe matar la corrida."""
+        tasks_root = tmp_path / "tasks"
+        make_task(tasks_root)
+        stub = tmp_path / "stub-lai"
+        stub.write_text("#!/bin/bash\necho 'prompt 1 tokens, completion 1 tokens'\n", encoding="utf-8")
+        stub.chmod(0o755)
+        monkeypatch.setattr(compare_agents, "LAI_BIN", stub)
+
+        snapshots = iter(["limpio", "MODIFICADO"])
+        monkeypatch.setattr(compare_agents, "repo_snapshot", lambda: next(snapshots))
+
+        rc = compare_agents.main(
+            [
+                "--tasks",
+                str(tasks_root),
+                "--only",
+                "lai",
+                "--json",
+                str(tmp_path / "o.json"),
+                "--allow-repo-changes",
+            ]
+        )
+        assert rc == 0

@@ -381,6 +381,15 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Repetir también las corridas ya presentes en --json",
     )
+    parser.add_argument(
+        "--allow-repo-changes",
+        action="store_true",
+        help=(
+            "No abortar si el repo real cambia durante la corrida. Por defecto se "
+            "aborta: un cambio indica que el agente escribe fuera del workdir "
+            "(bug de $PWD de opencode) y la medición dejaría de ser válida."
+        ),
+    )
     args = parser.parse_args(argv)
 
     tasks = load_tasks(Path(args.tasks).resolve())
@@ -423,7 +432,7 @@ def main(argv: list[str] | None = None) -> int:
                 )
             if json_path:
                 write_json_atomic(json_path, results)
-            if repo_snapshot() != repo_before:
+            if repo_snapshot() != repo_before and not args.allow_repo_changes:
                 print(
                     "ERROR: el repo real cambió durante la corrida "
                     f"({task.name}/{agent}). El agente está escribiendo fuera del "
