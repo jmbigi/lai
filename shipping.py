@@ -19,7 +19,7 @@ def original_pricing_logic(weight_kg, express=False):
 
 def shipping_cost(weight_kg, express=False):
     if not isinstance(weight_kg, (int, float)):
-        raise InvalidWeightError()
+        raise InvalidWeightError
     if weight_kg < 0:
-        raise NegativeWeightError()
+        raise NegativeWeightError
     return original_pricing_logic(weight_kg, express)
