@@ -128,6 +128,7 @@ impl ToolProfile {
             ToolProfile::Full => "full",
             ToolProfile::Lazy => "lazy",
             ToolProfile::BashOnly => "bash",
+            ToolProfile::Atomic => "atomic",
         }
     }
 
@@ -150,6 +151,12 @@ impl ToolProfile {
         } else if fits(ToolProfile::Lazy) {
             ToolProfile::Lazy
         } else {
+            // `atomic` existe y es seleccionable con `--profile atomic`, pero
+            // NO se auto-elige por encima de `bash` sin evidencia de que un
+            // modelo concreto resuelva más con 5 herramientas estructuradas
+            // que con 1 shell. Cambiar el default sin medir sería una
+            // regresión disfrazada (Regla 16). La medición pendiente es la
+            // ablación `bash` vs `atomic` sobre las tareas de comparación.
             ToolProfile::BashOnly
         }
     }
@@ -431,5 +438,52 @@ mod tests {
         let json = a.to_json();
         assert_eq!(json["estimated"], true);
         assert_eq!(json["profile"], "lazy");
+    }
+}
+
+#[cfg(test)]
+mod atomic_profile_tests {
+    use super::*;
+
+    /// El perfil `atomic` debe exponer exactamente 5 herramientas y **ninguna
+    /// con shell**: su objetivo es que modelos de ventana muy pequeña no tengan
+    /// que generar comandos `bash`.
+    #[test]
+    fn atomic_profile_has_five_tools_and_no_shell() {
+        let registry = ToolRegistry::new();
+        let tools = registry.get_tools_schema_for(ToolProfile::Atomic);
+        assert_eq!(tools.len(), 5, "debe exponer 5 herramientas atómicas");
+        let names: Vec<&str> = tools.iter().map(|t| t.name.as_str()).collect();
+        assert!(names.contains(&"read_file"));
+        assert!(names.contains(&"edit"));
+        assert!(
+            !names.contains(&"bash") && !names.contains(&"run_command"),
+            "atomic no debe incluir shell: {names:?}"
+        );
+    }
+
+    /// `atomic` debe costar menos que `lazy` y más que `bash` (1 herramienta).
+    #[test]
+    fn atomic_costs_between_bash_and_lazy() {
+        let bash = audit(4096, ToolProfile::BashOnly, "", 1024);
+        let atomic = audit(4096, ToolProfile::Atomic, "", 1024);
+        let lazy = audit(4096, ToolProfile::Lazy, "", 1024);
+        assert!(bash.tool_tokens < atomic.tool_tokens);
+        assert!(atomic.tool_tokens < lazy.tool_tokens);
+    }
+
+    /// `atomic` es seleccionable explícitamente, pero `for_window` NO lo
+    /// auto-elige por encima de `bash`: no hay medición que demuestre que un
+    /// modelo pequeño resuelva más con 5 herramientas que con 1 shell. Si
+    /// alguien lo auto-selecciona sin evidencia, este test lo detecta.
+    #[test]
+    fn for_window_does_not_auto_select_atomic_without_evidence() {
+        assert_eq!(
+            ToolProfile::for_window(2048).as_str(),
+            "bash",
+            "sin evidencia, la ventana diminuta sigue usando bash"
+        );
+        // Y sigue siendo seleccionable a mano.
+        assert_eq!(ToolProfile::from_str("atomic"), Some(ToolProfile::Atomic));
     }
 }

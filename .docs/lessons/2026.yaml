@@ -841,3 +841,21 @@
     falsa con forma de precisión.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-046
+  proyecto: lai
+  fase: perfiles-herramientas
+  categoria: regresion
+  problema: >-
+    Al añadir el perfil `atomic` (5 herramientas sin shell) también lo inserté
+    en la cadena automática de `for_window`, lo que cambió el perfil elegido
+    para ventanas diminutas de `bash` a `atomic`. Dos tests existentes fallaron
+    porque documentaban esa decisión, y no había ninguna medición que demostrara
+    que `atomic` resuelve más que `bash` en modelos pequeños.
+  recomendacion: >-
+    Añadir capacidad (un perfil seleccionable) no autoriza a cambiar el default
+    (Regla 16). El auto-uso de `atomic` queda pendiente de una ablación
+    `bash` vs `atomic`; hasta entonces, `for_window` no lo auto-elige y un test
+    lo fija.
+  estado: implementada
+  fecha: 2026-12-07

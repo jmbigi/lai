@@ -70,7 +70,7 @@ enum Commands {
         #[arg(
             long,
             default_value = "auto",
-            help = "Tool profile: auto (chosen from the context window, Regla 14), full, lazy or bash (one shell tool)"
+            help = "Tool profile: auto (chosen from the context window, Regla 14), full, lazy, atomic (5 tools, no shell) or bash (one shell tool)"
         )]
         profile: String,
         #[arg(
@@ -410,7 +410,11 @@ enum Commands {
         limit: Option<usize>,
         #[arg(long, help = "Restrict to a specific instance (repeatable)")]
         instance: Vec<String>,
-        #[arg(long, default_value = "full", help = "Agent tool profile: full|bash")]
+        #[arg(
+            long,
+            default_value = "full",
+            help = "Agent tool profile: full|lazy|atomic|bash"
+        )]
         profile: String,
         #[arg(long, help = "Model context window in tokens (0 = binary default)")]
         context_window: Option<u32>,

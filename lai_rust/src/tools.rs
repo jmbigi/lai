@@ -1881,6 +1881,10 @@ pub enum ToolProfile {
     BashOnly,
     /// Carga perezosa: empieza con herramientas básicas y permite cargar más bajo demanda.
     Lazy,
+    /// Cinco herramientas atómicas sin shell, para modelos con ventanas muy
+    /// pequeñas (1–2K) que fallan al generar comandos `bash` correctos. El plan
+    /// v2.0 pide exactamente esto: «máximo 4–5 herramientas atómicas».
+    Atomic,
 }
 
 impl ToolProfile {
@@ -1890,6 +1894,7 @@ impl ToolProfile {
             "full" => Some(ToolProfile::Full),
             "bash" | "bash-only" | "bash_only" | "minimal" => Some(ToolProfile::BashOnly),
             "lazy" | "ondemand" | "on-demand" => Some(ToolProfile::Lazy),
+            "atomic" => Some(ToolProfile::Atomic),
             _ => None,
         }
     }
@@ -2442,6 +2447,17 @@ impl ToolRegistry {
         match profile {
             ToolProfile::Full => all,
             ToolProfile::BashOnly => all.into_iter().filter(|tool| tool.name == "bash").collect(),
+            // Atomic: solo lectura y edición estructurada, sin shell. Cinco
+            // esquemas cortos que caben en ventanas de 1–2K.
+            ToolProfile::Atomic => all
+                .into_iter()
+                .filter(|tool| {
+                    matches!(
+                        tool.name.as_str(),
+                        "read_file" | "list_dir" | "grep" | "write_file" | "edit"
+                    )
+                })
+                .collect(),
             ToolProfile::Lazy => all
                 .into_iter()
                 .filter(|tool| {
