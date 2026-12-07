@@ -859,3 +859,19 @@
     lo fija.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-047
+  proyecto: lai
+  fase: ablaciones
+  categoria: evaluacion
+  problema: >-
+    Faltaba evidencia para decidir si `atomic` (5 herramientas, sin shell) debía
+    sustituir a `bash` (1 shell) como perfil automático en ventanas pequeñas.
+  recomendacion: >-
+    Medido con árbol congelado y una sola variable: bash 2/5 vs atomic 2/5,
+    McNemar p=1.0, y atomic consume +48% de tokens de entrada. Sin mejora y con
+    más coste, `bash` sigue siendo el default. Capacidad añadida no implica
+    cambio de default (Regla 16); la decisión queda respaldada por medición
+    propia y no por la cifra del leaderboard de mini-SWE-agent (Regla 17).
+  estado: implementada
+  fecha: 2026-12-07
