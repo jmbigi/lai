@@ -38,7 +38,7 @@ Este documento audita qué está hecho, qué no, y con qué evidencia.
 | 3.1 | Especialistas train→quantize→validate | ✅ | Pipeline ejecutado de extremo a extremo el 2026-12-07: `qwen2.5-0.5b-fp32.gguf` → `llama-finetune` (loss 0.83 train / 0.65 val) → `llama-quantize` Q4_K_M (4.99x) → validación `passed=true, acc=1.00` (n=3, PRELIMINAR). Defaults medidos: `--optimizer sgd`, `n_ctx=256`. Detalle en `DOCS/CAMBIOS_2026-12-07.md` |
 | 3.2 | Verificación formal externa | ✅ | Dafny 4.11 instalado y probado: `good.dfy` → SUCCESS (exit 0), `bad.dfy` → BLOCKED (exit 2). **Corregido un falso positivo**: un programa rechazado se reportaba SAFE |
 | 3.3 | Benchmark SWE real + Wilson | ✅ | 7 corridas en `registry.jsonl`, IC95, McNemar |
-| 3.4 | Energía RAPL + memoria real | ⚠️ | código y tests; **RAPL exige root** en este equipo (`energy_uj` = `-r-------- root`) |
+| 3.4 | Energía RAPL + memoria real | ✅ | `energy_uj` legible (`chmod 0444` + regla udev `99-rapl-readable.rules`); `cargo test --lib -- --ignored real_rapl_energy` pasa midiendo energía real |
 
 ### Oleada 4 — Pulido y evaluación
 
@@ -104,7 +104,7 @@ Lo que falta: ejecutarla con tiempo de CPU suficiente (5 tareas × 2 variantes �
 | Bloqueo | Detalle verificado |
 |---|---|
 | Entrenamiento | **Resuelto** el 2026-12-07: `llama-finetune` (build 12578) entrena con `--optimizer sgd` y `n_ctx=256`; con `adamw` o `n_ctx=512` aborta por memoria/límite del binario |
-| RAPL real | `/sys/class/powercap/intel-rapl:0/energy_uj` → *Permission denied* (`root:root 0400`). `sudo` está denegado por `opencode.json`; hace falta que el operador ejecute `rapl-perms.sh` |
+| RAPL real | **Resuelto** el 2026-12-07: `chmod 0444` + regla udev `99-rapl-readable.rules`; el test `real_rapl_energy` mide energía real. El bug que lo hacía fallar era del propio test (bucle plegado a constante, 25 µs) |
 | Autoridad separada | requiere root/namespace (P0.5 prohíbe `sudo`) |
 | Verificación formal | Dafny 4.11 instalado; TLA+/CROWN/Marabou no |
 | SWE n=62 | horas de cómputo; no se registran corridas parciales (Regla 13) |
@@ -124,9 +124,9 @@ make tests-services   # llama.cpp + gateway
 > **Herramientas locales (2026-12-07).** `llama-finetune`, `llama-quantize` y
 > `llama-server` se resuelven desde `~/llama.cpp/build/bin` (los enlaces de
 > `~/.local/bin` apuntan ahí). Si cambias de build, define
-> `LAI_FINETUNE_BIN`, `LAI_QUANTIZE_BIN` y `LAI_LLAMA_SERVER_BIN`. Para RAPL,
-> el operador debe aplicar `rapl-perms.sh` (chmod 0444 + regla udev) porque
-> `sudo` está denegado para el agente.
+> `LAI_FINETUNE_BIN`, `LAI_QUANTIZE_BIN` y `LAI_LLAMA_SERVER_BIN`. RAPL quedó
+> legible con `chmod 0444` y la regla udev `/etc/udev/rules.d/99-rapl-readable.rules`
+> (reversible: borrar la regla y reiniciar).
 
 ---
 

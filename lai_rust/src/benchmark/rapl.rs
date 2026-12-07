@@ -355,9 +355,17 @@ mod tests {
         let rt = tokio::runtime::Runtime::new().unwrap();
         let (_, energy) = rt
             .block_on(measure_with_rapl(|| async {
-                let mut acc: u64 = 0;
-                for i in 0..5_000_000u64 {
-                    acc = acc.wrapping_add(i.wrapping_mul(7));
+                // El trabajo debe ser REAL: un bucle de suma con forma cerrada
+                // lo optimiza LLVM a una constante (medido: 25 µs de duración y
+                // delta de energía 0). `black_box` por iteración y una cadena
+                // dependiente impiden esa plegadura; se apunta a decenas de ms
+                // para superar la granularidad del contador RAPL (~1 ms).
+                let mut acc: u64 = 0x9E37_79B9_7F4A_7C15;
+                for _ in 0..2_000_000u64 {
+                    let x = std::hint::black_box(acc);
+                    acc = x
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(1442695040888963407);
                 }
                 std::hint::black_box(acc);
             }))

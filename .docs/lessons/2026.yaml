@@ -630,3 +630,20 @@
     default roto.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-034
+  proyecto: lai
+  fase: benchmark-rapl
+  categoria: tests
+  problema: >-
+    El test `real_rapl_energy_increases_with_work` fallaba con RAPL legible
+    porque su "trabajo real" era un bucle de suma con forma cerrada: LLVM lo
+    plegaba a una constante y el bloque tardaba ~25 µs, por debajo de la
+    granularidad del contador (~1 ms), así que el delta de energía era 0.
+  recomendacion: >-
+    Para tests de energía/tiempo, el trabajo debe depender de su propio estado y
+    pasar por `black_box` en cada iteración, apuntando a decenas de ms. Un test
+    que mide "trabajo" que el compilador puede eliminar no verifica nada
+    (Regla 15).
+  estado: implementada
+  fecha: 2026-12-07
