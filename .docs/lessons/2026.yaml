@@ -789,3 +789,21 @@
     quitar lo que verifica (Regla 15/16).
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-043
+  proyecto: lai
+  fase: documentacion-estado
+  categoria: honestidad
+  problema: >-
+    El resumen de estado del proyecto afirmaba «registry.jsonl tiene 1 fila»,
+    «doctor es un esqueleto», «MCP no está expuesto», «energía solo
+    declarativa» y «no existe perfil minimal». Contrastado con el código: hay 8
+    filas, `doctor` funciona, `lai mcp --stdio` existe, `measurement.rs` usa
+    RAPL y `minimal` es alias de `bash-only`. El IC de Wilson citado
+    ([6.1, 23.7]) tampoco coincide con el calculado ([5.6, 21.5]).
+  recomendacion: >-
+    Contrastar cada afirmación de estado con un comando ejecutado antes de
+    publicarla (Reglas 6, 7 y 16). Un documento de estado desactualizado hace
+    que el equipo priorice trabajo ya hecho y descarte el que falta.
+  estado: implementada
+  fecha: 2026-12-07
