@@ -572,3 +572,61 @@
     cortó.
   estado: implementada
   fecha: 2026-12-06
+
+- id: L-2026-031
+  proyecto: lai
+  fase: comparacion-opencode
+  categoria: correccion
+  problema: >-
+    El arnés de comparación (scripts/compare_agents.py) ejecutaba
+    `bash <task>/verify.sh` con `cwd` en un directorio temporal y con `<task>`
+    como ruta relativa. La ruta no existía dentro del temporal, así que TODAS
+    las verificaciones fallaban con "No existe el archivo o el directorio" y el
+    informe publicó 0/5 para lai y 0/5 para opencode como si fuera un resultado
+    real. `scripts/ablate.py` tenía el mismo defecto.
+  recomendacion: >-
+    Resolver las rutas de recursos externos a absolutas (`Path(...).resolve()`)
+    antes de pasarlas a un subproceso cuyo `cwd` cambia. Añadir un test de
+    regresión que ejecute la verificación con la tarea en ruta relativa y
+    compruebe que pasa; verificar que el test FALLA con el código antiguo.
+  estado: implementada
+  fecha: 2026-12-07
+
+- id: L-2026-032
+  proyecto: lai
+  fase: chat-tool-loop
+  categoria: correccion
+  problema: >-
+    El cambio sin commitear de `lai chat` introducía un "emulador de tool calls"
+    que no ejecutaba ninguna herramienta: devolvía al historial el texto
+    "Tool <name> executed (emulated)". Además no compilaba (llaves
+    desbalanceadas, `Result` sin alias) y duplicaba un parser que ya existía en
+    `commands.rs` para `auto`.
+  recomendacion: >-
+    Un resultado simulado con forma de éxito es un fallo silencioso (P1.19/P1.26).
+    Reutilizar los parsers existentes y ejecutar la herramienta real a través de
+    `ToolRegistry`; el resultado que vuelve al historial debe ser la salida de
+    la herramienta. `cargo check` antes de dar cualquier cambio por bueno.
+  estado: implementada
+  fecha: 2026-12-07
+
+- id: L-2026-033
+  proyecto: lai
+  fase: especialista-entrenamiento
+  categoria: correccion
+  problema: >-
+    El pipeline de especialista se documentó como resuelto citando artefactos de
+    una sesión anterior, pero al reejecutarlo fallaba en tres puntos: (1) los
+    binarios de `~/.local/bin` tenían RUNPATH a `/tmp/llama.cpp`, ya inexistente,
+    y no encontraban las `.so`; (2) `--optimizer adamw` abortaba con
+    `GGML_ASSERT(ndata > 0)` por falta de memoria; (3) `-c 512` abortaba igual,
+    mientras que `-c 256` completaba.
+  recomendacion: >-
+    Reejecutar el pipeline antes de declararlo resuelto: un artefacto viejo no es
+    evidencia de que el código actual funcione. Verificar el `RUNPATH` con
+    `readelf -d` cuando un binario no encuentra sus librerías. Fijar defaults
+    medidos en el equipo (sgd, n_ctx=256) y permitir override por entorno,
+    informando del cambio por stderr. Añadir tests que fallen si vuelve el
+    default roto.
+  estado: implementada
+  fecha: 2026-12-07

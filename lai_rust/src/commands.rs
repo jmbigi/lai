@@ -145,7 +145,12 @@ fn analyze_project_context(cwd: &Path) -> String {
     parts.join("\n")
 }
 
-pub async fn cmd_chat(prompt: &[String], model: &str, base_url: &str, allow_remote: bool) {
+pub async fn cmd_chat(
+    prompt: &[String],
+    model: &str,
+    base_url: &str,
+    allow_remote: bool,
+) -> anyhow::Result<()> {
     let llm =
         LlmClient::new(base_url.to_string(), model.to_string()).with_allow_remote(allow_remote);
     let prompt_str = prompt.join(" ");
@@ -197,101 +202,98 @@ pub async fn cmd_chat(prompt: &[String], model: &str, base_url: &str, allow_remo
             },
         ];
 
-        // Tool calling loop
-        let mut max_rounds = 15;
-        loop {
-            max_rounds -= 1;
-            if max_rounds == 0 {
-                eprintln!("\n⚠️  Max tool rounds reached");
-                break;
-            }
-
-            let result = llm
+        // Tool calling loop: native tool calls first, then the same emulation
+        // fallbacks used by `auto` for models that emit calls as JSON/XML text
+        // (qwen2.5-coder via Ollama and other small models).
+        let max_rounds = 15;
+        let mut tool_calls_made = 0u32;
+        for _ in 0..max_rounds {
+            iteration += 1;
+            let msg = llm
                 .chat_with_tools(
                     messages.clone(),
                     Some(tool_schemas.clone()),
                     Some("auto".to_string()),
                 )
-                .await;
+                .await?;
 
-            match result {
-                Ok(msg) => {
-                    if !msg.content.is_empty() {
-                        println!("{}", strip_think_tags(&msg.content));
+            let content = strip_think_tags(&msg.content);
+            if !content.is_empty() {
+                println!("{}", content);
+            }
+            messages.push(msg.clone());
+
+            let mut calls = parse_native_tool_calls(&msg.tool_calls);
+            if calls.is_empty() {
+                calls = parse_simulated_tool_calls(&msg.content);
+            }
+            if calls.is_empty() {
+                calls = parse_xml_tool_calls(&msg.content);
+            }
+            if calls.is_empty() {
+                calls = parse_bare_json_tool_calls(&msg.content);
+            }
+            if calls.is_empty() {
+                break;
+            }
+
+            for call in calls {
+                let name = call
+                    .get("tool")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default()
+                    .to_string();
+                let arguments: HashMap<String, serde_json::Value> = call
+                    .get("arguments")
+                    .and_then(|v| v.as_object())
+                    .map(|obj| obj.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+                    .unwrap_or_default();
+                let call_id = call
+                    .get("id")
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| format!("call_{}", tool_calls_made));
+                tool_calls_made += 1;
+
+                let tool_ctx = crate::tools::ToolContext::new()
+                    .with_session(session_id.clone())
+                    .with_task(task_id.clone())
+                    .with_working_dir(cwd.to_string_lossy().to_string())
+                    .with_iteration(iteration);
+
+                let tool_result = if let Some(func) = tools.tools.get(&name) {
+                    match func(arguments, tool_ctx).await {
+                        Ok(r) => r,
+                        Err(e) => crate::tools::ToolResponseType::Error {
+                            content: format!("Error executing {}: {}", name, e),
+                            metadata: None,
+                            code: Some("EXECUTION_ERROR".into()),
+                        },
                     }
-
-                    // Add assistant message to history
-                    messages.push(msg.clone());
-
-                    // Check for tool calls
-                    if let Some(tool_calls) = msg.tool_calls {
-                        if tool_calls.is_empty() {
-                            // No tool calls, we're done
-                            break;
-                        }
-
-                        // Execute tool calls
-                        let tool_ctx = crate::tools::ToolContext::new()
-                            .with_session(session_id.clone())
-                            .with_task(task_id.clone())
-                            .with_working_dir(cwd.to_string_lossy().to_string())
-                            .with_iteration(iteration);
-
-                        for call in tool_calls {
-                            let name = call.function.name;
-                            let arguments: HashMap<String, serde_json::Value> =
-                                serde_json::from_str(&call.function.arguments).unwrap_or_default();
-
-                            // Execute tool
-                            let tool_result = if let Some(func) = tools.tools.get(&name) {
-                                match func(arguments, tool_ctx.clone()).await {
-                                    Ok(r) => r,
-                                    Err(e) => crate::tools::ToolResponseType::Error {
-                                        content: format!("Error executing {}: {}", name, e),
-                                        metadata: None,
-                                        code: Some("EXECUTION_ERROR".into()),
-                                    },
-                                }
-                            } else {
-                                crate::tools::ToolResponseType::Error {
-                                    content: format!("Unknown tool: {}", name),
-                                    metadata: None,
-                                    code: Some("TOOL_NOT_FOUND".into()),
-                                }
-                            };
-
-                            // Add tool result to messages
-                            let result_str = match &tool_result {
-                                crate::tools::ToolResponseType::Text { content, .. } => {
-                                    content.clone()
-                                }
-                                crate::tools::ToolResponseType::Error { content, .. } => {
-                                    content.clone()
-                                }
-                                crate::tools::ToolResponseType::Image { content, .. } => {
-                                    content.clone()
-                                }
-                            };
-                            messages.push(Message {
-                                role: "tool".into(),
-                                content: result_str,
-                                tool_call_id: Some(call.id),
-                                name: Some(name),
-                                tool_calls: None,
-                            });
-                        }
-                    } else {
-                        // No tool calls field, we're done
-                        break;
+                } else {
+                    crate::tools::ToolResponseType::Error {
+                        content: format!("Unknown tool: {}", name),
+                        metadata: None,
+                        code: Some("TOOL_NOT_FOUND".into()),
                     }
-                }
-                Err(e) => {
-                    eprintln!("Error: {}", e);
-                    break;
-                }
+                };
+
+                let result_str = match tool_result {
+                    crate::tools::ToolResponseType::Text { content, .. } => content,
+                    crate::tools::ToolResponseType::Error { content, .. } => content,
+                    crate::tools::ToolResponseType::Image { content, .. } => content,
+                };
+                messages.push(Message {
+                    role: "tool".into(),
+                    content: result_str,
+                    tool_call_id: Some(call_id),
+                    name: Some(name),
+                    tool_calls: None,
+                });
             }
         }
-        return;
+
+        return Ok(());
     }
 
     // Interactive mode
@@ -472,7 +474,7 @@ pub async fn cmd_chat(prompt: &[String], model: &str, base_url: &str, allow_remo
                                 role: "tool".into(),
                                 content: result_str,
                                 tool_call_id: Some(call.id),
-                                name: Some(name),
+                                name: Some(name.to_string()),
                                 tool_calls: None,
                             });
                         }
@@ -492,6 +494,8 @@ pub async fn cmd_chat(prompt: &[String], model: &str, base_url: &str, allow_remo
         history = messages;
         println!();
     }
+
+    Ok(())
 }
 
 pub async fn cmd_code(

@@ -104,3 +104,35 @@ class TestFrozenTree:
         commit = ablate.head_commit()
         assert len(commit) == 40
         int(commit, 16)
+
+class TestVerifyPathIsAbsolute:
+    """Regresión: `verify.sh` se ejecutaba con cwd = directorio temporal, así que
+    una ruta relativa de tarea no existía y TODA verificación fallaba en falso
+    (0/5 falsos en la corrida del 2026-12-07)."""
+
+    def test_relative_task_path_still_verifies(self, tmp_path, monkeypatch):
+        parent = tmp_path / "tasks"
+        task = parent / "t1"
+        task.mkdir(parents=True)
+        (task / "task.txt").write_text("haz algo", encoding="utf-8")
+        # verify.sh comprueba que el "agente" creó marker.txt en el workdir.
+        (task / "verify.sh").write_text(
+            "#!/bin/bash\nset -e\ntest -f marker.txt\n", encoding="utf-8"
+        )
+
+        stub = tmp_path / "stub-lai"
+        stub.write_text(
+            "#!/bin/bash\nprintf 'x' > marker.txt\necho 'prompt 1 tokens, completion 1 tokens'\n",
+            encoding="utf-8",
+        )
+        stub.chmod(0o755)
+        monkeypatch.setattr(ablate, "LAI_BIN", stub)
+
+        # Proceso con cwd distinto de la raíz: la tarea se pasa como ruta relativa,
+        # exactamente como la usa el Makefile (`scripts/tasks_compare/...`).
+        monkeypatch.chdir(tmp_path)
+        ok, _dur, inp, _outp, note = ablate.run_task(
+            Path("tasks/t1"), {}, "fake-model", timeout=30
+        )
+        assert ok, f"la verificación debió pasar; nota: {note}"
+        assert inp == 1

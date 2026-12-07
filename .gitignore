@@ -78,3 +78,9 @@ metarules_output.txt
 models/
 datasets/
 tmp_repos/
+
+# Estado local generado por las corridas de especialistas/medición.
+# Se regenera en cada ejecución y contiene rutas y marcas de tiempo de la
+# máquina; la evidencia se resume en DOCS/CAMBIOS_*.md, no se versiona.
+measurements/
+specialist_registry.json

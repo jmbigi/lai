@@ -193,8 +193,11 @@ def run_opencode(task: Path, workdir: Path, model: str, timeout: int) -> RunResu
 
 
 def verify(task: Path, workdir: Path, timeout: int = 120) -> tuple[bool, str]:
+    # La ruta debe ser absoluta: `cwd` es el directorio temporal de la corrida,
+    # así que una ruta relativa como `scripts/tasks_compare/t1/verify.sh` no
+    # existiría y TODA verificación fallaría en falso.
     proc = subprocess.run(
-        ["bash", str(task / "verify.sh")],
+        ["bash", str((task / "verify.sh").resolve())],
         cwd=workdir,
         capture_output=True,
         text=True,
@@ -309,7 +312,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", default=None, help="Escribir resultados JSON aquí")
     args = parser.parse_args(argv)
 
-    tasks = load_tasks(Path(args.tasks))
+    tasks = load_tasks(Path(args.tasks).resolve())
     agents = args.only or ["lai", "opencode"]
 
     if not LAI_BIN.exists():

@@ -575,7 +575,12 @@ async fn main() -> anyhow::Result<()> {
 
     match cli.command {
         Some(Commands::Chat { prompt, .. }) => {
-            commands::cmd_chat(&prompt, &cli.model, &cli.base_url, cli.allow_remote).await;
+            if let Err(e) =
+                commands::cmd_chat(&prompt, &cli.model, &cli.base_url, cli.allow_remote).await
+            {
+                eprintln!("chat error: {e}");
+                std::process::exit(1);
+            }
         }
         Some(Commands::Code {
             description,

@@ -694,9 +694,11 @@ pub enum SpecialistCommands {
         #[arg(help = "Batch size", long, default_value = "1")]
         batch_size: usize,
         #[arg(
-            help = "Contexto de entrenamiento (c=b=ub)",
+            help = "Contexto de entrenamiento (c=b=ub). Con el build 12578 y \
+                    modelos pequeños, 512 aborta con GGML_ASSERT(ndata > 0); \
+                    256 completa. Sube solo si tu binario/modelo lo soporta.",
             long,
-            default_value = "512"
+            default_value = "256"
         )]
         max_seq_length: usize,
         #[arg(help = "Learning rate", long, default_value = "2e-4")]
@@ -759,9 +761,11 @@ pub enum SpecialistCommands {
         #[arg(help = "Epochs de entrenamiento", long, default_value = "1")]
         epochs: usize,
         #[arg(
-            help = "Contexto de entrenamiento (c=b=ub)",
+            help = "Contexto de entrenamiento (c=b=ub). Con el build 12578 y \
+                    modelos pequeños, 512 aborta con GGML_ASSERT(ndata > 0); \
+                    256 completa. Sube solo si tu binario/modelo lo soporta.",
             long,
-            default_value = "512"
+            default_value = "256"
         )]
         max_seq_length: usize,
         #[arg(

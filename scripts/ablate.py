@@ -140,8 +140,13 @@ def run_task(
         inp = int(m.group(1)) if m else None
         outp = int(m.group(2)) if m else None
 
+        # Ruta absoluta: `cwd` es el directorio temporal, así que una ruta
+        # relativa no existiría y la verificación fallaría en falso.
         verify = subprocess.run(
-            ["bash", str(task / "verify.sh")], cwd=workdir, capture_output=True, text=True
+            ["bash", str((task / "verify.sh").resolve())],
+            cwd=workdir,
+            capture_output=True,
+            text=True,
         )
         ok = verify.returncode == 0
         if not ok and not note:
@@ -184,6 +189,8 @@ def render(outcomes: list[TaskOutcome], meta: dict) -> str:
         "# Ablaciones (Fase 6 del plan maestro)",
         "",
         f"- **Commit:** `{meta['commit'][:12]}` · **árbol congelado (SHA-256):** `{meta['tree_sha'][:16]}…`",
+        f"- **Binario:** `sha256:{meta['binary_sha'][:16]}…`"
+        + (" · **⚠ árbol de trabajo sucio: el binario NO coincide con el commit**" if meta.get("dirty") else ""),
         f"- **Modelo:** `{meta['model']}` (Ollama local, Regla 4)",
         f"- **Tareas:** {len(tasks)} · **Variantes:** {len(variants)}",
         f"- **Estado:** {'PRELIMINAR (n < 30)' if len(tasks) < 30 else 'reportable'} (Regla 12)",
@@ -235,13 +242,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=int, default=1200)
     parser.add_argument("--out", default=None)
     parser.add_argument("--json", default=None)
+    parser.add_argument(
+        "--allow-dirty",
+        action="store_true",
+        help="Permite correr con el árbol de trabajo sucio (el binario no coincidiría con el commit congelado)",
+    )
     args = parser.parse_args(argv)
 
     if not LAI_BIN.exists():
         print(f"falta el binario: {LAI_BIN}", file=sys.stderr)
         return 2
 
-    tasks = sorted(p for p in Path(args.tasks).iterdir() if (p / "task.txt").exists())
+    # El informe atribuye los resultados a un commit congelado. Si el árbol
+    # tiene cambios sin commitear, el binario NO corresponde a ese commit y la
+    # atribución sería falsa: se rechaza salvo autorización explícita.
+    dirty = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=HERE, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    if dirty and not args.allow_dirty:
+        print(
+            "árbol de trabajo sucio: el binario no corresponde al commit congelado.\n"
+            "Commitea los cambios o usa --allow-dirty (el informe lo declarará).",
+            file=sys.stderr,
+        )
+        return 2
+
+    tasks = sorted(p for p in Path(args.tasks).resolve().iterdir() if (p / "task.txt").exists())
     if not tasks:
         print("no hay tareas", file=sys.stderr)
         return 2
@@ -250,6 +276,8 @@ def main(argv: list[str] | None = None) -> int:
     meta = {
         "commit": head_commit(),
         "tree_sha": frozen_tree_sha(),
+        "binary_sha": hashlib.sha256(LAI_BIN.read_bytes()).hexdigest(),
+        "dirty": bool(dirty),
         "model": args.model,
         "variants": {name: env for name, env in variants},
         "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),

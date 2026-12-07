@@ -135,6 +135,21 @@ impl LoRATrainer {
         std::env::var("LAI_FINETUNE_BIN").unwrap_or_else(|_| "llama-finetune".to_string())
     }
 
+    /// Optimizador para `llama-finetune`.
+    ///
+    /// Medido en este equipo (15 GB RAM): `adamw` revienta el proceso
+    /// (`GGML_ASSERT(ndata > 0)` tras quedarse sin memoria para los estados del
+    /// optimizador); `sgd` completa con pérdidas reales. Por eso el default es
+    /// `sgd`, y `LAI_FINETUNE_OPTIMIZER=adamw` permite elegirlo en equipos con
+    /// más memoria. Un valor vacío o en blanco se trata como no definido.
+    fn finetune_optimizer() -> String {
+        std::env::var("LAI_FINETUNE_OPTIMIZER")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "sgd".to_string())
+    }
+
     /// Entrena el adaptador delegando en `llama-finetune`.
     pub async fn train(&mut self) -> Result<TrainingResult, String> {
         let start_time = Instant::now();
@@ -159,6 +174,8 @@ impl LoRATrainer {
 
         let bin = Self::finetune_bin();
         let lc = &self.config.lora_config;
+        let optimizer = Self::finetune_optimizer();
+        eprintln!("🔧 llama-finetune: optimizer={optimizer}");
         // Contexto de entrenamiento acotado; igual para c/b/ub (requisito de
         // llama-finetune). 512 es el valor del ejemplo oficial.
         let train_ctx = lc.max_seq_length.clamp(64, 2048);
@@ -187,8 +204,13 @@ impl LoRATrainer {
             .arg(format!("{}", lc.learning_rate))
             .arg("-wd")
             .arg(format!("{}", lc.weight_decay))
+            // Medido en este equipo (15 GB RAM): `adamw` revienta el proceso
+            // (`GGML_ASSERT(ndata > 0)` tras el OOM de los estados del
+            // optimizador) y `sgd` completa. El default es el que funciona;
+            // `LAI_FINETUNE_OPTIMIZER` permite elegir adamw en equipos con más
+            // memoria, sin ocultar el cambio: se informa por stderr.
             .arg("--optimizer")
-            .arg("adamw")
+            .arg(optimizer)
             .arg("--seed")
             .arg(lc.seed.to_string());
 
@@ -486,5 +508,42 @@ loss 0.75\n";
         let rt = tokio::runtime::Runtime::new().unwrap();
         let err = rt.block_on(trainer.train()).unwrap_err();
         assert!(err.contains("Modelo base no encontrado"));
+    }
+}
+
+#[cfg(test)]
+mod optimizer_tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    /// Regresión: el default DEBE ser `sgd`. Con `adamw` fijo, el pipeline
+    /// abortaba en este equipo con `GGML_ASSERT(ndata > 0)` (OOM de los estados
+    /// del optimizador) y no generaba adaptador. Este test falla si alguien
+    /// vuelve a fijar `adamw` como default.
+    #[test]
+    fn optimizer_defaults_to_sgd() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let prev = std::env::var("LAI_FINETUNE_OPTIMIZER").ok();
+        std::env::remove_var("LAI_FINETUNE_OPTIMIZER");
+        assert_eq!(LoRATrainer::finetune_optimizer(), "sgd");
+        if let Some(v) = prev {
+            std::env::set_var("LAI_FINETUNE_OPTIMIZER", v);
+        }
+    }
+
+    #[test]
+    fn optimizer_honours_env_override() {
+        let _g = ENV_LOCK.lock().unwrap();
+        let prev = std::env::var("LAI_FINETUNE_OPTIMIZER").ok();
+        std::env::set_var("LAI_FINETUNE_OPTIMIZER", "adamw");
+        assert_eq!(LoRATrainer::finetune_optimizer(), "adamw");
+        std::env::set_var("LAI_FINETUNE_OPTIMIZER", "   ");
+        assert_eq!(LoRATrainer::finetune_optimizer(), "sgd");
+        match prev {
+            Some(v) => std::env::set_var("LAI_FINETUNE_OPTIMIZER", v),
+            None => std::env::remove_var("LAI_FINETUNE_OPTIMIZER"),
+        }
     }
 }
