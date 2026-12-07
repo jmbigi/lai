@@ -1,0 +1,3 @@
+Fix the bug in calc.js:
+The `add` function incorrectly uses subtraction (a - b) instead of addition (a + b).
+Run `npm test` to verify the fix.
