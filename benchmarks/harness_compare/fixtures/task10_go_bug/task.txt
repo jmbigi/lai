@@ -1,0 +1,3 @@
+Fix the bug in calc.go:
+The `Add` function incorrectly uses subtraction (a - b) instead of addition (a + b).
+Run `go test` to verify the fix.

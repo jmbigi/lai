@@ -1,0 +1,6 @@
+Implement the `slugify` function in src/lib.rs:
+- Convert to lowercase
+- Replace spaces, punctuation, underscores with single hyphen
+- Remove leading/trailing hyphens
+- Empty input or no alphanumeric -> ""
+Run `cargo test` to verify.
