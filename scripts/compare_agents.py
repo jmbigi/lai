@@ -52,7 +52,13 @@ class RunResult:
 
 
 def load_tasks(root: Path) -> list[Path]:
+    # Case 1: root is a parent directory containing task subdirectories
     tasks = [p for p in sorted(root.iterdir()) if p.is_dir() and (p / "task.txt").exists()]
+    
+    # Case 2: root itself is a task directory
+    if not tasks and (root / "task.txt").exists() and (root / "verify.sh").exists():
+        tasks = [root]
+    
     if not tasks:
         raise SystemExit(f"no hay tareas en {root} (cada una necesita task.txt y verify.sh)")
     for t in tasks:
