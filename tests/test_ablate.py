@@ -203,3 +203,41 @@ def _fake_git_run(real_run):
         return real_run(cmd, *a, **kw)
 
     return run
+
+class TestEstimateRunIdResolution:
+    """Regresión: `estimate.py --run-id` fallaba porque el run_id del registro
+    (Regla 13) no coincide con el directorio de evaluación (<timestamp>-<modelo>).
+    Debe resolverse por `source_report` del registro."""
+
+    def test_resolves_via_source_report(self, tmp_path, monkeypatch):
+        import json
+
+        script = Path(__file__).resolve().parent.parent / "swebench" / "estimate.py"
+        import importlib.util
+        import sys
+
+        spec = importlib.util.spec_from_file_location("estimate_mod", script)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["estimate_mod"] = mod
+        spec.loader.exec_module(mod)
+
+        # Estructura real: <raíz>/swebench/data/evaluation/<run>/report.json
+        report_dir = tmp_path / "swebench" / "data" / "evaluation" / "20261207-000000-model"
+        report_dir.mkdir(parents=True)
+        report = report_dir / "report.json"
+        report.write_text(json.dumps({"run": {"model": "m"}}), encoding="utf-8")
+
+        registry = tmp_path / "registry.jsonl"
+        registry.write_text(
+            json.dumps({"run_id": "rid-1", "source_report": "swebench/data/evaluation/20261207-000000-model/report.json"})
+            + "\n",
+            encoding="utf-8",
+        )
+
+        monkeypatch.setattr(mod, "HERE", tmp_path / "swebench")
+        monkeypatch.setattr(mod, "EVALUATION", tmp_path / "swebench" / "data" / "evaluation")
+        monkeypatch.setattr(mod, "REGISTRY", registry)
+
+        resolved = mod._report_from_registry("rid-1")
+        assert resolved is not None and resolved.exists()
+        assert mod._report_from_registry("no-existe") is None

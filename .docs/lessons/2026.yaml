@@ -946,3 +946,36 @@
     siguiente. Para decidir haría falta n>=30 por variante.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-052
+  proyecto: lai
+  fase: swe-tier0
+  categoria: evaluacion
+  problema: >-
+    Primer contacto de un modelo Tier 0 (qwen3:1.7b) con SWE-bench. El modelo
+    diagnostica correctamente (identifica bug, archivo, causa y enfoque), ejecuta
+    un grep de localización, pero en la siguiente iteración no emite tool call y
+    termina sin editar (no_patch).
+  recomendacion: >-
+    Es un límite del modelo, no del arnés: el bucle de edición no se sostiene. No
+    se debe inferir que el Tier 0 «no sirve» para todo: falla en SWE-bench
+    (edición multi-archivo sin feedback), que no es su caso de uso. Registrar la
+    corrida con su contexto y no extrapolar a tareas cortas.
+  estado: implementada
+  fecha: 2026-12-07
+
+- id: L-2026-053
+  proyecto: lai
+  fase: swe-tier0
+  categoria: evaluacion
+  problema: >-
+    `estimate.py --run-id` (forma documentada) fallaba: buscaba
+    `evaluation/<run_id>/report.json`, pero `evaluate.py` nombra el directorio
+    `<timestamp>-<modelo>`. El registro sí guarda la ruta real en
+    `source_report`.
+  recomendacion: >-
+    Resolver el informe por `source_report` del registro (Regla 13) antes de
+    fallar. Un identificador de corrida no debe tener que coincidir con un
+    nombre de directorio generado por otro script.
+  estado: implementada
+  fecha: 2026-12-07

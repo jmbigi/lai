@@ -3,7 +3,7 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **7**. Modelos: **2** (`gpt-oss:20b`, `qwen3-8b`).
+Corridas registradas: **9**. Modelos: **4** (`gpt-oss:20b`, `qwen2.5-0.5b`, `qwen3-8b`, `qwen3:1.7b`).
 
 ## Tabla histórica
 
@@ -16,6 +16,8 @@ Corridas registradas: **7**. Modelos: **2** (`gpt-oss:20b`, `qwen3-8b`).
 | 2026-11-29 | `qwen3-8b` | ctx 16384, ngl 99, full, Q4_K_M | 62 | 7 | 11.3 % | [5.6 % – 21.5 %] | ✔ reportable |
 | 2026-11-30 | `qwen3-8b` | ctx 32768, ngl 99, full, Q4_K_M | 62 | 7 | 11.3 % | [5.6 % – 21.5 %] | ✔ reportable |
 | 2026-12-02 | `gpt-oss:20b` | ctx 32768, bash | 10 | 1 | 10.0 % | [1.8 % – 40.4 %] | ⚠ preliminar |
+| 2026-12-07 | `qwen2.5-0.5b` | ctx 16384, ngl 0, bash, Q4_K_M | 3 | 0 | 0.0 % | [0.0 % – 56.1 %] | ⚠ preliminar |
+| 2026-12-07 | `qwen3:1.7b` | ctx 16384, ngl 0, bash, Q4_K_M | 30 | 1 | 3.3 % | [0.6 % – 16.7 %] | ✔ reportable |
 
 ## Progreso — `gpt-oss:20b`
 
@@ -23,6 +25,16 @@ Corridas registradas: **7**. Modelos: **2** (`gpt-oss:20b`, `qwen3-8b`).
 Progreso de `gpt-oss:20b` (1 corrida(s) registrada(s))
 
   2026-12-02  gptoss-20b-pilot10               1/10 = 10.0 % [1.8 % – 40.4 %]  ctx 32768, bash
+
+Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
+```
+
+## Progreso — `qwen2.5-0.5b`
+
+```
+Progreso de `qwen2.5-0.5b` (1 corrida(s) registrada(s))
+
+  2026-12-07  20261207-020730-qwen2.5-0.5b     0/3 = 0.0 % [0.0 % – 56.1 %]  ctx 16384, ngl 0, bash, Q4_K_M
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```
@@ -42,6 +54,16 @@ Progreso de `qwen3-8b` (6 corrida(s) registrada(s))
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```
 
+## Progreso — `qwen3:1.7b`
+
+```
+Progreso de `qwen3:1.7b` (1 corrida(s) registrada(s))
+
+  2026-12-07  20261207-2200-qwen3-1.7b-tier0   1/30 = 3.3 % [0.6 % – 16.7 %]  ctx 16384, ngl 0, bash, Q4_K_M
+
+Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
+```
+
 ## Motivos de parche vacío (acumulado)
 
 | Motivo | Casos |
@@ -49,11 +71,12 @@ Los deltas solo son interpretables si las corridas comparten muestra y harness (
 | `tool_edit_not_found` | 7 |
 | `tool_repeat_identical` | 6 |
 | `tool_already_applied` | 5 |
-| `finished_without_edit` | 3 |
+| `finished_without_edit` | 5 |
 | `truncated_output` | 2 |
 | `tool_path_missing` | 2 |
 | `tool_patch_rejected` | 1 |
 | `loop_stopped` | 1 |
+| `explored_without_edit` | 1 |
 
 Clasificado automáticamente de la salida del agente (`run_eval.classify_empty_reason`). Un parche vacío por fallo de herramienta es arreglable; uno por `finished_without_edit` es capacidad del modelo.
 

@@ -35,6 +35,25 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 EVALUATION = HERE / "data" / "evaluation"
+REGISTRY = HERE / "data" / "registry.jsonl"
+
+def _report_from_registry(run_id: str) -> Path | None:
+    """Ruta del `report.json` de una corrida según `registry.jsonl`."""
+    if not REGISTRY.is_file():
+        return None
+    for line in REGISTRY.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if row.get("run_id") == run_id and row.get("source_report"):
+            candidate = HERE.parent / row["source_report"]
+            if candidate.exists():
+                return candidate
+    return None
 
 # Por debajo de este n, la Regla 12 obliga a etiquetar el resultado como
 # preliminar en lugar de presentarlo como una tasa.
@@ -174,9 +193,19 @@ def load_report(run_id: str | None, model: str | None, report_path: str | None) 
         return path.parent.name, json.loads(path.read_text(encoding="utf-8"))
 
     if run_id:
+        # El `run_id` del registro (Regla 13) no coincide con el nombre del
+        # directorio de evaluación (`evaluate.py` usa <timestamp>-<modelo>).
+        # Antes esto hacía fallar la forma documentada `--run-id`. Se resuelve
+        # primero por el directorio directo y, si no, por el `source_report`
+        # que el propio registro guarda.
         path = EVALUATION / run_id / "report.json"
         if not path.exists():
-            raise SystemExit(f"estimate: no existe {path}")
+            path = _report_from_registry(run_id)
+        if path is None or not path.exists():
+            raise SystemExit(
+                f"estimate: no se encontró el informe de la corrida '{run_id}' "
+                f"(ni en {EVALUATION / run_id} ni en el registro)"
+            )
         return run_id, json.loads(path.read_text(encoding="utf-8"))
 
     candidates = []
