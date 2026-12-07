@@ -627,6 +627,14 @@ async fn main() -> anyhow::Result<()> {
             structured_planning,
             dry_run,
         }) => {
+            // El perfil puede fijarse por entorno (necesario para ablaciones
+            // reproducibles sin cambiar la línea de comandos). `--profile`
+            // explícito gana si no es el valor por defecto.
+            let profile = if profile == "auto" {
+                std::env::var("LAI_TOOL_PROFILE").unwrap_or(profile)
+            } else {
+                profile
+            };
             commands::cmd_auto(commands::AutoOptions {
                 task: &task,
                 max_iterations,
