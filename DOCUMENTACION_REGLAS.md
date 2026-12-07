@@ -202,6 +202,17 @@ demuestra nada, ocupa tiempo de ejecución y da una falsa sensación de cobertur
   sin aserciones y skips silenciosos, y **falla** si los hay. Se ejecuta en
   `make check`.
 
+### Regla 16: Validar que todo cambio sea una mejora real
+
+**Antes de hacer cualquier cambio, revisar y validar que el cambio es realmente una mejora.**
+
+- **Entender el problema actual:** ¿qué falla o qué se puede mejorar? Sin diagnóstico, no hay cambio.
+- **Evaluar la propuesta:** ¿resuelve el problema? ¿introduce efectos secundarios? ¿es compatible con las reglas existentes?
+- **Comparar alternativas:** ¿es la mejor opción o hay algo más simple/efectivo/barato?
+- **Verificar evidencia:** ¿hay tests, benchmarks, métricas o análisis que respalden el cambio? Una intuición no es evidencia.
+- **Costo de reversión:** ¿qué pasa si falla? Cambios irreversibles exigen mayor evidencia.
+- **Prohibido:** cambiar por cambiar, "limpieza" sin propósito medible, adoptar patrones de moda sin justificación, o presentar como mejora lo que solo es distinto.
+
 ---
 
 ## 2. Definiciones para evitar ambigüedades
@@ -246,6 +257,7 @@ Si el conflicto persiste, detenerse y preguntar al operador humano.
 | 11. Baja gama: medir antes de recomendar | 🆕 Nueva | Regla agregada 2026-11-26. Exige medir una variable a la vez, calcular el techo de ancho de banda, aplicar la compuerta de contexto completo y marcar las cifras externas como no reproducidas. Guía: `DOCS/INFERENCIA_LOCAL_BAJA_GAMA.md`. |
 | 12. Estimación SWE de modelos locales | 🆕 Nueva | Regla agregada 2026-11-28. Toda cifra SWE debe ser una estimación medida con denominador, intervalo de Wilson 95 %, tamaño de muestra y contexto de corrida; `n < 30` se etiqueta PRELIMINAR; cero resueltas se publica como cota superior (regla de tres). Herramienta: `swebench/estimate.py`; CLI: `lai swe-estimate`. |
 | 13. Registro histórico SWE | 🆕 Nueva | Regla agregada 2026-11-29. Toda corrida SWE se inscribe en `swebench/data/registry.jsonl`; `DOCS/REGISTRO_SWE.md` se genera desde ahí. Fila inmutable por `run_id`, contexto completo obligatorio, `null` para lo desconocido, progreso con deltas solo si las corridas son comparables. Herramienta: `swebench/registry.py`; `make swe-register` / `make swe-registry`. |
+| 16. Validar que todo cambio sea una mejora real | 🆕 Nueva | Regla agregada 2026-12-07. Exige diagnóstico, evaluación de propuesta, comparación de alternativas, evidencia y análisis de costo de reversión antes de cualquier cambio. Prohíbe cambios sin propósito medible. |
 
 ---
 
@@ -256,7 +268,7 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–13 y evitar duplicados.
+4. Mantener la numeración 1–16 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
    `scripts/check_docs.py` y `scripts/check_metarules.py`).
