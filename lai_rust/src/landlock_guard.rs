@@ -51,6 +51,15 @@ struct PathBeneathAttr {
     parent_fd: i32,
 }
 
+/// ABI de Landlock soportada por este kernel, si la hay.
+///
+/// Es la comprobación **real** que pide el plan: `uname` no basta, porque un
+/// kernel puede incluir el módulo sin exponer la syscall. `None` significa que
+/// no hay soporte (o que la llamada falló).
+pub fn supported_abi() -> Option<i32> {
+    abi_version()
+}
+
 fn abi_version() -> Option<i32> {
     let res = unsafe {
         libc::syscall(

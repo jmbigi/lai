@@ -6,6 +6,7 @@ pub mod acceptance;
 pub mod acp_server;
 pub mod adaptation;
 pub mod adaptive_routing;
+pub mod admission;
 pub mod aggregation;
 pub mod baseline;
 pub mod benchmark;

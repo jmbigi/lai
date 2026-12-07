@@ -1511,11 +1511,81 @@ pub async fn cmd_init(
 }
 
 /// REQ-045: Asistente de configuración y diagnóstico de instalación
-pub async fn cmd_doctor() -> Result<()> {
+pub async fn cmd_doctor(json: bool, need_mb: Option<u64>) -> Result<()> {
+    // P0 #1: admisión de hardware. Se calcula siempre; con `--json` es lo
+    // único que se imprime, para que un script pueda consumirlo.
+    let cwd = std::env::current_dir()?;
+    let hardware = crate::admission::Hardware::probe(&cwd);
+    let admission = crate::admission::admit(&hardware, need_mb);
+
+    if json {
+        println!("{}", serde_json::to_string_pretty(&admission)?);
+        // Fail-closed: un script que consuma la admisión debe poder ramificar
+        // por el código de salida, no parsear el veredicto.
+        if matches!(admission.status, crate::admission::Admission::Reject) {
+            std::process::exit(2);
+        }
+        return Ok(());
+    }
+
     println!("🔍 lai doctor - Diagnóstico de instalación\n");
+
+    println!("🖥  Hardware (medido)");
+    let hw = &admission.hardware;
+    println!(
+        "  RAM: {} MB totales, {} MB disponibles",
+        hw.total_ram_mb
+            .map(|v| v.to_string())
+            .unwrap_or_else(|| "?".into()),
+        hw.available_ram_mb
+            .map(|v| v.to_string())
+            .unwrap_or_else(|| "?".into())
+    );
+    println!(
+        "  CPU: {} físicos / {} lógicos · AVX2 {} · AVX-512 {} · disco libre {} MB",
+        hw.physical_cores
+            .map(|v| v.to_string())
+            .unwrap_or_else(|| "?".into()),
+        hw.logical_cores
+            .map(|v| v.to_string())
+            .unwrap_or_else(|| "?".into()),
+        if hw.avx2 { "sí" } else { "no" },
+        if hw.avx512 { "sí" } else { "no" },
+        hw.disk_free_mb
+            .map(|v| v.to_string())
+            .unwrap_or_else(|| "?".into())
+    );
+    println!("  Tier: {:?}", admission.tier);
+    if let (Some(p), Some(c)) = (
+        admission.recommended_max_params_b,
+        admission.recommended_context,
+    ) {
+        println!("  Recomendado: ≤ {p}B de parámetros, contexto ≤ {c}");
+    }
+    println!("  Admisión: {:?}", admission.status);
+    for reason in &admission.reasons {
+        println!("    · {reason}");
+    }
+    println!();
 
     let mut issues = Vec::new();
     let mut warnings = Vec::new();
+
+    match admission.status {
+        crate::admission::Admission::Reject => issues.push(format!(
+            "admisión RECHAZADA: {}",
+            admission.reasons.join("; ")
+        )),
+        crate::admission::Admission::Unknown => warnings.push(
+            "admisión UNKNOWN: no se pudo medir la memoria; no se asume que el equipo pueda ejecutar"
+                .to_string(),
+        ),
+        crate::admission::Admission::Warn => warnings.push(format!(
+            "admisión con advertencias: {}",
+            admission.reasons.join("; ")
+        )),
+        crate::admission::Admission::Accept => {}
+    }
 
     // Check config dir
     let config_dir = dirs::config_dir().context("No config dir")?.join("lai");
@@ -1589,11 +1659,53 @@ pub async fn cmd_doctor() -> Result<()> {
     );
 
     // Check AGENTS.md
-    let cwd = std::env::current_dir()?;
     if cwd.join("AGENTS.md").exists() {
         println!("✓ AGENTS.md existe en proyecto actual");
     } else {
         warnings.push("AGENTS.md no encontrado en directorio actual".to_string());
+    }
+
+    // Herramientas del flujo de trabajo (el plan exige comprobarlas, no asumirlas).
+    println!("\n🧰 Herramientas");
+    for tool in ["git", "cargo", "go", "bwrap"] {
+        match which::which(tool) {
+            Ok(path) => println!("  ✓ {tool}: {}", path.display()),
+            Err(_) => {
+                println!("  ✗ {tool}: no encontrado en PATH");
+                if tool == "git" {
+                    issues.push(
+                        "git no encontrado: sin worktrees aislados ni verificación de parches"
+                            .to_string(),
+                    );
+                }
+            }
+        }
+    }
+    // Landlock: se comprueba la ABI real, no `uname`.
+    match crate::landlock_guard::supported_abi() {
+        Some(abi) => println!("  ✓ Landlock: ABI {abi}"),
+        None => {
+            println!("  ✗ Landlock: sin soporte en este kernel");
+            warnings.push(
+                "Landlock no disponible: `LAI_LANDLOCK=1` no podrá confinar escrituras".to_string(),
+            );
+        }
+    }
+    // Test de inferencia de 1 token contra el runtime local, si hay modelo.
+    match crate::llm::LlmClient::new(
+        "http://127.0.0.1:11434/v1".to_string(),
+        "qwen2.5:1.5b".to_string(),
+    )
+    .chat("responde solo: ok")
+    .await
+    {
+        Ok(text) => println!(
+            "  ✓ Inferencia local (1 petición): {}",
+            text.trim().chars().take(40).collect::<String>()
+        ),
+        Err(e) => warnings.push(format!(
+            "no se pudo completar una petición de inferencia local: {e} (¿Ollama levantado?)"
+        )),
     }
 
     // Summary

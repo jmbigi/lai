@@ -245,7 +245,16 @@ enum Commands {
         reset: bool,
     },
     /// Diagnose installation issues
-    Doctor,
+    Doctor {
+        #[arg(long, help = "Emit stable JSON (hardware + admission) and exit")]
+        json: bool,
+        #[arg(
+            long,
+            help = "Memory the run needs in MB (weights + KV cache + runtime). \
+                    Enables the admission decision against real free RAM."
+        )]
+        need_mb: Option<u64>,
+    },
     /// Launch Terminal UI (diff viewer, file tree, chat, tool log)
     Tui,
     /// Start MCP server for tool exposure to Cursor/Cline/Claude Code
@@ -731,8 +740,8 @@ async fn main() -> anyhow::Result<()> {
         }) => {
             cmd_init(model, auto, no_ollama, reset).await?;
         }
-        Some(Commands::Doctor) => {
-            cmd_doctor().await?;
+        Some(Commands::Doctor { json, need_mb }) => {
+            cmd_doctor(json, need_mb).await?;
         }
         // REQ-046: Interfaz de usuario terminal (TUI)
         Some(Commands::Tui) => {

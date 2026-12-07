@@ -823,3 +823,21 @@
     asumir que falta la lógica.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-045
+  proyecto: lai
+  fase: admision-hardware
+  categoria: correccion
+  problema: >-
+    El plan v2.0 pedía `lai doctor` con cálculo de memoria y clasificación por
+    tiers. El doctor existente comprobaba config, Ollama y sandbox, pero no
+    medía RAM, núcleos físicos/lógicos, AVX, disco ni la ABI real de Landlock, y
+    no podía rechazar una ejecución que no cabe en memoria.
+  recomendacion: >-
+    La admisión se calcula con datos medidos (`/proc/meminfo`, `/proc/cpuinfo`,
+    `statvfs`, syscall de Landlock) y nunca asume: sin medición el estado es
+    `Unknown`, que no se trata como `Accept`. La necesidad del modelo la declara
+    el operador (`--need-mb`); inventar pesos+KV sin metadatos sería una cifra
+    falsa con forma de precisión.
+  estado: implementada
+  fecha: 2026-12-07
