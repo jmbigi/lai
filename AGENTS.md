@@ -111,6 +111,7 @@ lai_rust/
     Verificación: `python scripts/check_tests.py` (en `make check`). Ver
     `DOCS/REGLA15_TESTS.md`.
 12. **Regla 16**: Validar que todo cambio sea una mejora real. Antes de cualquier cambio: diagnosticar el problema, evaluar la propuesta, comparar alternativas, exigir evidencia y analizar costo de reversión. Prohíbe cambios sin propósito medible.
+13. **Regla 17**: Cambios basados en estudios científicos y referencias confiables. Todo cambio al proyecto LAI debe fundamentarse en papers, documentación oficial, benchmarks reproducidos localmente, o referencias técnicas verificables. Prohibido basarse en "conocimiento de LLM", intuiciones, o afirmaciones sin evidencia trazable. Refuerza la soberanía técnica (Regla 0). Ver `DOCUMENTACION_REGLAS.md`.
 
 ## Planning and local routing
 

@@ -213,6 +213,17 @@ demuestra nada, ocupa tiempo de ejecución y da una falsa sensación de cobertur
 - **Costo de reversión:** ¿qué pasa si falla? Cambios irreversibles exigen mayor evidencia.
 - **Prohibido:** cambiar por cambiar, "limpieza" sin propósito medible, adoptar patrones de moda sin justificación, o presentar como mejora lo que solo es distinto.
 
+### Regla 17: Cambios basados en estudios científicos y referencias confiables
+
+**Todo cambio al proyecto LAI debe fundamentarse en estudios científicos, investigaciones revisadas por pares, documentación técnica oficial, benchmarks reproducibles, o referencias técnicas confiables y verificables. No se aceptan cambios basados únicamente en "conocimiento interno" de LLMs, intuiciones, tendencias de moda, o afirmaciones sin evidencia trazable.**
+
+- **Evidencia obligatoria:** Antes de proponer cualquier cambio arquitectónico, de algoritmo, de modelo, de estrategia de inferencia, de cuantización, de prompting, o de cualquier decisión técnica significativa, se debe citar y vincular la fuente: paper (con DOI/arXiv), documentación oficial del proveedor (llama.cpp, Ollama, Hugging Face, etc.), benchmark reproducido localmente, o análisis medido en el proyecto.
+- **Prohibido:** basar decisiones en "el modelo sabe que...", "es conocimiento común que...", "los LLMs tienden a...", "mejor práctica general...", o cualquier afirmación que no tenga una referencia concreta y verificable.
+- **Reproducción local:** Cuando sea posible, la evidencia debe incluir una medición propia en el entorno de LAI (hardware local, modelos locales, configuración real). Cifras de papers o benchmarks de terceros se marcan como *no reproducidas por LAI* hasta que exista una corrida propia (consistente con Reglas 11 y 12).
+- **Trazabilidad:** Cada cambio significativo debe referenciar su evidencia en el documento de cambios (Regla 10) y, si aplica, en el registro SWE (Regla 13) o en los requisitos `.docs/requirements/REQ-XXX.md`.
+- **Excepción documentada:** En áreas donde no exista literatura científica madura (p. ej. heurísticas de prompting novedosas), se permite experimentación controlada **siempre que** se documente como hipótesis, se mida el resultado, y se publique el resultado (éxito o fracaso) con la misma rigurosidad. No se presenta una heurística no validada como hecho establecido.
+- **Alineación con Regla 0:** Esta regla refuerza la soberanía técnica: al exigir referencias verificables y medición local, se evita la dependencia de narrativas de marketing de proveedores cloud o de "conocimiento" opaco de modelos cerrados.
+
 ---
 
 ## 2. Definiciones para evitar ambigüedades
@@ -258,6 +269,7 @@ Si el conflicto persiste, detenerse y preguntar al operador humano.
 | 12. Estimación SWE de modelos locales | 🆕 Nueva | Regla agregada 2026-11-28. Toda cifra SWE debe ser una estimación medida con denominador, intervalo de Wilson 95 %, tamaño de muestra y contexto de corrida; `n < 30` se etiqueta PRELIMINAR; cero resueltas se publica como cota superior (regla de tres). Herramienta: `swebench/estimate.py`; CLI: `lai swe-estimate`. |
 | 13. Registro histórico SWE | 🆕 Nueva | Regla agregada 2026-11-29. Toda corrida SWE se inscribe en `swebench/data/registry.jsonl`; `DOCS/REGISTRO_SWE.md` se genera desde ahí. Fila inmutable por `run_id`, contexto completo obligatorio, `null` para lo desconocido, progreso con deltas solo si las corridas son comparables. Herramienta: `swebench/registry.py`; `make swe-register` / `make swe-registry`. |
 | 16. Validar que todo cambio sea una mejora real | 🆕 Nueva | Regla agregada 2026-12-07. Exige diagnóstico, evaluación de propuesta, comparación de alternativas, evidencia y análisis de costo de reversión antes de cualquier cambio. Prohíbe cambios sin propósito medible. |
+| 17. Cambios basados en estudios científicos y referencias confiables | 🆕 Nueva | Regla agregada 2026-12-07. Todo cambio debe fundamentarse en papers, docs oficiales, benchmarks reproducidos o referencias verificables; prohibido basarse en "conocimiento de LLM" o intuiciones sin evidencia trazable. Refuerza la soberanía técnica (Regla 0). |
 
 ---
 
@@ -268,7 +280,7 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–16 y evitar duplicados.
+4. Mantener la numeración 1–17 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
    `scripts/check_docs.py` y `scripts/check_metarules.py`).
