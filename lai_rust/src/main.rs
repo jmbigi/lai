@@ -83,6 +83,11 @@ enum Commands {
             help = "Enable structured planning: generate SPEC.md + Plan DAG, execute steps sequentially"
         )]
         structured_planning: bool,
+        #[arg(
+            long,
+            help = "Plan only: show profile, budget and tools, then exit without inference or writes"
+        )]
+        dry_run: bool,
     },
     /// Run RepoMap indexer
     RepoMap {
@@ -616,6 +621,7 @@ async fn main() -> anyhow::Result<()> {
             profile,
             verify,
             structured_planning,
+            dry_run,
         }) => {
             commands::cmd_auto(commands::AutoOptions {
                 task: &task,
@@ -630,6 +636,7 @@ async fn main() -> anyhow::Result<()> {
                 session_id: None,
                 event_tx: None,
                 structured_planning,
+                dry_run,
             })
             .await;
         }

@@ -1010,6 +1010,9 @@ pub struct AutoOptions<'a> {
     pub event_tx: Option<tokio::sync::mpsc::UnboundedSender<crate::tools::AgentEvent>>,
     /// Enable structured planning mode (generate SPEC.md + Plan DAG, execute steps)
     pub structured_planning: bool,
+    /// Plan only: print profile/budget/tools and return before any inference or
+    /// disk mutation. No permite declarar éxito ni deja parches a medias.
+    pub dry_run: bool,
 }
 
 /// Devuelve los paths que un paso de plan puede modificar. Solo se aceptan
@@ -1480,6 +1483,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         session_id,
         event_tx,
         structured_planning,
+        dry_run,
     } = opts;
     println!("🤖 Auto mode: {}", task);
     println!("   Max iterations: {}", max_iterations);
@@ -1552,6 +1556,33 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
 
     let session_id = session_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
     let task_id = uuid::Uuid::new_v4().to_string();
+
+    // P0 #2: `--dry-run` planifica y sale ANTES de cualquier inferencia o
+    // escritura. No abre presupuesto durable, no genera SPEC/PLAN, no toca el
+    // disco y no puede declarar éxito.
+    if dry_run {
+        println!("\n🧪 dry-run: no se ejecutará inferencia ni se escribirá nada.");
+        let tools = crate::tools::ToolRegistry::new().get_tools_schema_for(tool_profile);
+        let names: Vec<&str> = tools.iter().map(|t| t.name.as_str()).collect();
+        println!(
+            "   Herramientas visibles ({}): {}",
+            names.len(),
+            names.join(", ")
+        );
+        let cfg = crate::session_budget::SessionBudgetConfig::from_env();
+        println!(
+            "   Presupuesto: tokens {} · coste {}c · tiempo {}s · cpu {}",
+            cfg.max_tokens,
+            cfg.max_cost_cents,
+            cfg.max_duration.as_secs(),
+            cfg.max_cpu_seconds
+                .map(|v| format!("{v}s"))
+                .unwrap_or_else(|| "sin límite".into())
+        );
+        println!("   Tarea: {task}");
+        return;
+    }
+
     // P0.19: límite duro de sesión. Se comprueba antes de cada llamada; el
     // peor caso (prompt + salida máxima) debe caber en lo que queda.
     let mut session_budget = crate::session_budget::SessionBudget::from_env();
@@ -7739,5 +7770,47 @@ mod plan_snapshot_tests {
                 std::path::PathBuf::from("src/main.rs")
             ]
         );
+    }
+}
+
+#[cfg(test)]
+mod dry_run_tests {
+    use super::*;
+
+    /// P0 #2: `--dry-run` no debe crear ni modificar archivos. Se ejecuta el
+    /// comando real contra un directorio temporal vacío y se comprueba que
+    /// sigue vacío (no basta con confiar en el early return).
+    #[tokio::test]
+    async fn dry_run_writes_nothing() {
+        let dir = tempfile::tempdir().unwrap();
+        let previous = std::env::current_dir().unwrap();
+        std::env::set_current_dir(dir.path()).unwrap();
+
+        cmd_auto(AutoOptions {
+            task: "Crea un archivo hola.txt con la palabra hola",
+            max_iterations: 2,
+            output: None,
+            model: "modelo-inexistente",
+            // Un endpoint no local abortaría por Regla 4 antes de llegar al
+            // dry-run si se usara de verdad; aquí no se contacta porque
+            // `--dry-run` sale antes de cualquier petición.
+            base_url: "http://127.0.0.1:11434/v1",
+            allow_remote: false,
+            profile: "bash",
+            verify: false,
+            streaming: false,
+            session_id: None,
+            event_tx: None,
+            structured_planning: false,
+            dry_run: true,
+        })
+        .await;
+
+        let entries: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        std::env::set_current_dir(previous).unwrap();
+        assert!(entries.is_empty(), "dry-run creó archivos: {entries:?}");
     }
 }
