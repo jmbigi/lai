@@ -12,6 +12,7 @@ desde `swebench/data/registry.jsonl`); aquí solo se enlazan.
 | Modelo | Archivo | Tamaño | Cuantización | Estado SWE | Notas |
 |---|---|---:|---|---|---|
 | **Qwen3-8B** | `~/models/Qwen3-8B-Q4_K_M.gguf` | 4.7 GiB | Q4_K_M | ✅ **medido** (3 corridas) | Único modelo con corrida SWE real. 8/62 = 12.9 % [6.7 – 23.4] |
+| **qwen3:1.7b** | (Ollama) | 1.4 GiB | Q4_K_M | ✅ **medido** (1 corrida, n=30) | **Tier 0**: 1/30 = 3.3 % [0.6 – 16.7] PRELIMINAR. 27/30 sin parche: el límite es el bucle de edición, no la evaluación |
 | NCM-Instruct 725M | `~/models/ncm-instruct-725m-Q4_K_M.gguf` | 1.48 GiB | Q4_K_M | ❌ no medido | Demasiado pequeño para tareas SWE; sin corrida |
 | NCM-Instruct 725M | `~/models/ncm-instruct-725m-IQ4_XS.gguf` | 1.48 GiB | IQ4_XS | ❌ no medido | Variante de cuantización del anterior |
 | NCM-Instruct 725M | `~/models/ncm-instruct-725m-Q4_0.gguf` | 433 MiB | Q4_0 | ❌ no medido | Variante |

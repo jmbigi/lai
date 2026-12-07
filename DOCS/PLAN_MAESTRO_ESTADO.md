@@ -55,7 +55,7 @@ Este documento audita qué está hecho, qué no, y con qué evidencia.
 
 | Fase | Estado | Evidencia |
 |---|---|---|
-| 0 — Evidencia y límites | ✅ | registro SWE con IC95 |
+| 0 — Evidencia y límites | ✅ | registro SWE con IC95; **Tier 0 medido** (qwen3:1.7b, 1/30 = 3.3 % [0.6–16.7], PRELIMINAR) |
 | 1 — Routing y jerarquía determinista | ✅ | `routing.rs`, `hierarchy.rs` |
 | 2 — Descomposición y subagentes | ✅ | `planner.rs`, `subagent_executor.rs` |
 | 3 — Medición y calibración | ✅ | `measurement.rs`, `lai measure`/`calibrate` |
@@ -84,7 +84,10 @@ horas de cómputo).
 
 ## 4. Fase 6 del plan 2.0 — Ablaciones E0–E8
 
-**Estado:** herramienta lista (`scripts/ablate.py`), corrida pendiente.
+**Estado:** ✅ corrida hecha (2026-12-07). 5 variantes × 3 tareas con árbol
+congelado: `base` 2/3, `no_autotests` 1/3, `no_rrf` 1/3, `temp0` 2/3,
+`durable_budget` 2/3. **Todos los McNemar p=1.0** ⇒ con n=3 no se puede concluir
+que ninguna variable sobre o falte. Informe: `DOCS/ABLACIONES_E0_E8.md`.
 
 Lo que ya está:
 
