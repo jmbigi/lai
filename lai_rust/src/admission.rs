@@ -76,6 +76,7 @@ pub struct Hardware {
     pub avx2: bool,
     pub avx512: bool,
     pub disk_free_mb: Option<u64>,
+    pub gpu_vram_mb: Option<u64>,
 }
 
 impl Hardware {
@@ -92,6 +93,10 @@ impl Hardware {
             Some(text) => parse_cpuinfo(text),
             None => (None, None, CpuFlags::default()),
         };
+
+        // Detect GPU VRAM (reuse logic from init_wizard)
+        let gpu_vram_mb = detect_gpu_vram();
+
         Self {
             total_ram_mb: total,
             available_ram_mb: available,
@@ -100,8 +105,46 @@ impl Hardware {
             avx2: flags.avx2,
             avx512: flags.avx512,
             disk_free_mb: disk_free_mb(disk_path),
+            gpu_vram_mb,
         }
     }
+}
+
+/// Detecta VRAM de GPU disponible. Devuelve `None` si no se puede determinar.
+fn detect_gpu_vram() -> Option<u64> {
+    // Try nvidia-smi first (NVIDIA)
+    if let Ok(output) = std::process::Command::new("nvidia-smi")
+        .args([
+            "--query-gpu=memory.total",
+            "--format=csv,noheader,nounits",
+        ])
+        .output()
+    {
+        if output.status.success() {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            for line in stdout.lines() {
+                if let Ok(vram) = line.trim().parse::<u64>() {
+                    return Some(vram);
+                }
+            }
+        }
+    }
+
+    // Try rocm-smi (AMD)
+    if let Ok(output) = std::process::Command::new("rocm-smi")
+        .args(["--showmeminfo", "vram", "--json"])
+        .output()
+    {
+        if output.status.success() {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            if let Ok(_json) = serde_json::from_str::<serde_json::Value>(&stdout) {
+                // AMD rocm-smi JSON parsing would go here
+                // For simplicity, return None for now
+            }
+        }
+    }
+
+    None
 }
 
 /// Resultado de la admisión, listo para publicar como JSON estable.
@@ -320,6 +363,7 @@ mod tests {
             avx2: true,
             avx512: false,
             disk_free_mb: Some(10_000),
+            gpu_vram_mb: None,
         }
     }
 
