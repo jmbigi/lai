@@ -309,7 +309,7 @@ where
     };
 
     // Iniciar medición de energía (read() nunca falla por permisos ahora)
-    if let Err(e) = monitor.start() {
+    if let Err(_e) = monitor.start() {
         // Si start falla por cualquier razón inesperada, continuar sin energía
         let result = f().await;
         return Ok((result, None));
