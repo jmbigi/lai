@@ -909,3 +909,23 @@
     «skipped»), no escribiendo basura.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-050
+  proyecto: lai
+  fase: admision-hardware
+  categoria: correccion
+  problema: >-
+    La recomendación por tier solo miraba la RAM, así que en este equipo
+    (15.4 GB RAM + 8 GB VRAM) decía «≤ 3B» cuando hay corridas SWE registradas
+    (Regla 13) con Qwen3-8B Q4_K_M y ngl 99: 8B funciona aquí. Ignorar la VRAM
+    medida producía una recomendación que contradice la evidencia del propio
+    proyecto.
+  recomendacion: >-
+    Derivar los parámetros máximos de la VRAM medida y de un tamaño de pesos
+    medido (Qwen3-8B Q4_K_M = 4.68 GiB / 8B = 0.585 GiB por 1B, cota 0.60), y
+    acotar la recomendación al techo con medición (8B). Por encima de eso sería
+    extrapolar sin dato. La persistencia de la regla udev de RAPL se verificó sin
+    reiniciar: se restauran los permisos a 0400, se dispara
+    `udevadm trigger --action=change` y la regla los devuelve a 0444.
+  estado: implementada
+  fecha: 2026-12-07

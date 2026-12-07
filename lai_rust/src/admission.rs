@@ -36,18 +36,63 @@ impl Tier {
         }
     }
 
-    /// Límites recomendados para este tier. Son cotas conservadoras, no una
-    /// promesa de rendimiento.
+    /// Límites recomendados para este tier, **sin** contar GPU.
+    ///
+    /// Cotas conservadoras para CPU-only. Para un equipo con VRAM medida, usar
+    /// [`recommendation_for`], que sí la tiene en cuenta: ignorarla producía una
+    /// recomendación falsa (ver la constante `GIB_PER_BILLION_Q4`).
     pub fn recommendation(self) -> (Option<f64>, Option<u32>) {
-        // (parámetros máximos en miles de millones, contexto recomendado)
-        match self {
-            Tier::UltraLow => (Some(1.5), Some(1536)),
-            Tier::Low => (Some(3.0), Some(3072)),
-            Tier::Medium => (Some(8.0), Some(8192)),
-            Tier::Unknown => (None, None),
-        }
+        self.recommendation_for(None)
+    }
+
+    /// Límites recomendados considerando la memoria realmente disponible.
+    ///
+    /// Los parámetros máximos se derivan del tamaño medido de los pesos: en este
+    /// equipo `Qwen3-8B-Q4_K_M.gguf` mide 4.68 GiB para 8 000 millones de
+    /// parámetros, es decir **0.585 GiB por 1B**. Se redondea a 0.60 para dejar
+    /// margen. El presupuesto de memoria es 75 % de la RAM (el resto es sistema y
+    /// picos) más 85 % de la VRAM (queda margen para el contexto y el runtime).
+    ///
+    /// Evidencia del defecto que corrige: este equipo (15.4 GB RAM, 8 GB VRAM)
+    /// **ejecuta** Qwen3-8B Q4_K_M con `ngl 99` — hay corridas SWE registradas
+    /// (Regla 13) — pero la política anterior recomendaba «≤ 3B» porque solo
+    /// miraba la RAM y no la VRAM medida.
+    pub fn recommendation_for(self, vram_mb: Option<u64>) -> (Option<f64>, Option<u32>) {
+        let (base_params, ctx) = match self {
+            Tier::UltraLow => (1.5, 1536),
+            Tier::Low => (3.0, 3072),
+            Tier::Medium => (8.0, 8192),
+            Tier::Unknown => return (None, None),
+        };
+        // VRAM medida en MB -> GiB de pesos que admite (85 % de margen).
+        let vram_params = vram_mb
+            .map(|mb| (mb as f64 / 1024.0) * 0.85 / GIB_PER_BILLION_Q4)
+            .unwrap_or(0.0);
+        let params = base_params + vram_params;
+        // Redondeo a 0.5B: una recomendación con dos decimales finge precisión
+        // que la fórmula no tiene.
+        let rounded = (params * 2.0).floor() / 2.0;
+        // Techo de **evidencia**: el proyecto solo tiene mediciones hasta 8B
+        // (Qwen3-8B Q4_K_M, corridas SWE registradas). Recomendar más grande
+        // sería extrapolar sin dato (Reglas 12 y 17); se declara el límite.
+        let measured_ceiling: f64 = 8.0;
+        (
+            Some(
+                rounded
+                    .max(base_params)
+                    .min(measured_ceiling.max(base_params)),
+            ),
+            Some(ctx),
+        )
     }
 }
+
+/// GiB de pesos por cada 1 000 millones de parámetros en Q4_K_M.
+///
+/// **Medido en este equipo**: `Qwen3-8B-Q4_K_M.gguf` = 4.68 GiB / 8 B = 0.585.
+/// Se usa 0.60 como cota superior conservadora (Regla 17: dato medido, no
+/// estimación de memoria).
+pub const GIB_PER_BILLION_Q4: f64 = 0.60;
 
 /// Veredicto de admisión.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -178,7 +223,7 @@ pub fn reserve_mb(total_ram_mb: u64) -> u64 {
 ///   queda por debajo de 2 GB o el tier es `Unknown`, `Accept` en otro caso.
 pub fn admit(hw: &Hardware, need_mb: Option<u64>) -> AdmissionReport {
     let tier = Tier::from_ram_mb(hw.total_ram_mb);
-    let (max_params, ctx) = tier.recommendation();
+    let (max_params, ctx) = tier.recommendation_for(hw.gpu_vram_mb);
     let mut reasons = Vec::new();
 
     let available = match (hw.available_ram_mb, hw.total_ram_mb) {
@@ -453,5 +498,41 @@ flags\t\t: fpu avx2
         assert!(hw.logical_cores.unwrap_or(0) > 0);
         // La admisión con datos reales no puede quedar en Unknown.
         assert_ne!(admit(&hw, None).status, Admission::Unknown);
+    }
+}
+
+#[cfg(test)]
+mod tier_evidence_tests {
+    use super::*;
+
+    /// Regresión con evidencia de este equipo: 15.4 GB de RAM y 8 GB de VRAM
+    /// ejecutan Qwen3-8B Q4_K_M (corridas SWE registradas), pero la política
+    /// anterior recomendaba «≤ 3B» porque ignoraba la VRAM medida.
+    #[test]
+    fn measured_gpu_raises_the_recommendation_to_eight_b() {
+        let (params, _ctx) = Tier::Low.recommendation_for(Some(8192));
+        assert!(
+            params.unwrap() >= 8.0,
+            "con 8 GB de VRAM debe recomendarse al menos un 8B, no {:?}",
+            params
+        );
+    }
+
+    /// Sin GPU, la cota conservadora se mantiene (no se inventa capacidad).
+    #[test]
+    fn cpu_only_keeps_the_conservative_bound() {
+        assert_eq!(Tier::Low.recommendation_for(None).0, Some(3.0));
+        assert_eq!(Tier::UltraLow.recommendation_for(None).0, Some(1.5));
+        assert_eq!(Tier::Unknown.recommendation_for(Some(8192)).0, None);
+    }
+
+    /// La constante sale de un archivo real: 8B en Q4_K_M ≈ 4.68 GiB.
+    #[test]
+    fn gib_per_billion_matches_a_measured_model_file() {
+        let weights_gib = GIB_PER_BILLION_Q4 * 8.0;
+        assert!(
+            (4.5..=5.2).contains(&weights_gib),
+            "0.60 GiB/B * 8B = {weights_gib} GiB, fuera del rango medido (~4.68)"
+        );
     }
 }
