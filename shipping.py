@@ -1,4 +1,4 @@
-class InvalidWeightError(TypeError):
+class InvalidWeightError(ValueError):
     """Raised when weight is not a valid number."""
 
     def __init__(self):
@@ -13,13 +13,13 @@ class NegativeWeightError(ValueError):
 
 
 def original_pricing_logic(weight_kg, express=False):
-    base = weight_kg * 1.5
-    return base * 1.5 if express else base
+    base = weight_kg * 2.5
+    return base * 3 if express else base
 
 
 def shipping_cost(weight_kg, express=False):
     if not isinstance(weight_kg, (int, float)):
-        raise InvalidWeightError
+        raise InvalidWeightError()
     if weight_kg < 0:
-        raise NegativeWeightError
+        raise NegativeWeightError()
     return original_pricing_logic(weight_kg, express)
