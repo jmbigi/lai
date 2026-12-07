@@ -929,3 +929,20 @@
     `udevadm trigger --action=change` y la regla los devuelve a 0444.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-051
+  proyecto: lai
+  fase: ablaciones
+  categoria: evaluacion
+  problema: >-
+    Campaña de ablaciones E0-E8 sobre 3 tareas y 5 variantes: todos los McNemar
+    dieron p=1.0. Hay diferencias de 1 tarea (no_autotests y no_rrf resolvieron
+    1/3 frente a 2/3 de base) pero no son significativas.
+  recomendacion: >-
+    Publicar el resultado como línea base, no como conclusión: con n=3 no se
+    puede afirmar que una variable sobre o falte. El valor real de la corrida es
+    haber verificado el arnés (árbol congelado por SHA-256, binario con hash,
+    una variable por variante) y tener datos para dimensionar la campaña
+    siguiente. Para decidir haría falta n>=30 por variante.
+  estado: implementada
+  fecha: 2026-12-07
