@@ -136,3 +136,70 @@ class TestVerifyPathIsAbsolute:
         )
         assert ok, f"la verificación debió pasar; nota: {note}"
         assert inp == 1
+
+class TestIncrementalPersistence:
+    def test_roundtrip(self, tmp_path):
+        path = tmp_path / "abl.json"
+        meta = {"commit": "x", "tree_sha": "y", "binary_sha": "z", "model": "m", "variants": {}}
+        out = [ablate.TaskOutcome("base", "t1", True, 1.0, 10, 2, "")]
+        ablate.write_json_atomic(path, meta, out)
+        assert ablate.load_existing_outcomes(path) == out
+        assert not path.with_suffix(".json.tmp").exists()
+
+    def test_corrupt_file_starts_from_scratch(self, tmp_path, capsys):
+        path = tmp_path / "abl.json"
+        path.write_text("nope{", encoding="utf-8")
+        assert ablate.load_existing_outcomes(path) == []
+        assert "no se pudo leer" in capsys.readouterr().err
+
+    def test_missing_file_is_empty(self, tmp_path):
+        assert ablate.load_existing_outcomes(tmp_path / "nope.json") == []
+
+    def test_resume_skips_measured_pairs(self, tmp_path, monkeypatch, capsys):
+        tasks = tmp_path / "tasks" / "t1"
+        tasks.mkdir(parents=True)
+        (tasks / "task.txt").write_text("haz algo", encoding="utf-8")
+        (tasks / "verify.sh").write_text("#!/bin/bash\nset -e\ntest -f marker.txt\n", encoding="utf-8")
+
+        sentinel = tmp_path / "ran"
+        stub = tmp_path / "stub-lai"
+        stub.write_text(
+            f"#!/bin/bash\ntouch {sentinel}\nprintf 'x' > marker.txt\n"
+            "echo 'prompt 1 tokens, completion 1 tokens'\n",
+            encoding="utf-8",
+        )
+        stub.chmod(0o755)
+        monkeypatch.setattr(ablate, "LAI_BIN", stub)
+        monkeypatch.setattr(ablate, "frozen_tree_sha", lambda: "a" * 64)
+        monkeypatch.setattr(ablate, "head_commit", lambda: "b" * 40)
+        monkeypatch.setattr(
+            ablate.subprocess,
+            "run",
+            _fake_git_run(ablate.subprocess.run),
+        )
+
+        json_path = tmp_path / "abl.json"
+        ablate.write_json_atomic(
+            json_path, {"variants": {}}, [ablate.TaskOutcome("base", "t1", True, 1.0, 1, 1, "")]
+        )
+        rc = ablate.main(
+            ["--tasks", str(tmp_path / "tasks"), "--variant", "base=", "--json", str(json_path)]
+        )
+        assert rc == 0
+        assert "ya medido" in capsys.readouterr().out
+        assert not sentinel.exists(), "no debió reejecutar una corrida ya medida"
+
+
+def _fake_git_run(real_run):
+    """`git status --porcelain` debe devolver limpio aunque el árbol real no lo esté."""
+
+    def run(cmd, *a, **kw):
+        if isinstance(cmd, list) and cmd[:3] == ["git", "status", "--porcelain"]:
+            class R:
+                stdout = ""
+                returncode = 0
+
+            return R()
+        return real_run(cmd, *a, **kw)
+
+    return run

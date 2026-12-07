@@ -27,8 +27,17 @@ try:
     from sentence_transformers import SentenceTransformer
 
     _HAS_ST = True
+    _ST_IMPORT_ERROR: str | None = None
 except ImportError:  # pragma: no cover
     _HAS_ST = False
+    _ST_IMPORT_ERROR = None
+except (ValueError, OSError) as _st_err:  # pragma: no cover
+    # Dependencia opcional con un fallo de entorno (p. ej. transformers con
+    # Keras 3 instalado lanza ValueError al importar, no ImportError). No debe
+    # tumbar `import lai` ni la suite de tests: se desactiva el backend y
+    # `LocalRAG.__init__` falla en voz alta con el mensaje de instalación.
+    _HAS_ST = False
+    _ST_IMPORT_ERROR = str(_st_err)
 
 try:
     from watchdog.observers import Observer
@@ -61,6 +70,8 @@ class LocalRAG:
 
     def __init__(self, model_name: str = _DEFAULT_MODEL, storage_dir: Path | None = None):
         if not _HAS_ST:
+            if _ST_IMPORT_ERROR:
+                raise ImportError(f"{_MSG_INSTALL_ST} (fallo de entorno: {_ST_IMPORT_ERROR})")
             raise ImportError(_MSG_INSTALL_ST)
         self.storage_dir = storage_dir or STORAGE_DIR
         self.storage_dir.mkdir(parents=True, exist_ok=True)

@@ -234,6 +234,45 @@ def render(outcomes: list[TaskOutcome], meta: dict) -> str:
     return "\n".join(lines)
 
 
+def write_json_atomic(path: Path, meta: dict, outcomes: list[TaskOutcome]) -> None:
+    """Escribe el JSON de ablaciones de forma atómica (temporal + rename).
+
+    Se llama tras CADA corrida: una ablación completa tarda decenas de minutos y
+    un corte no debe perder el progreso ni dejar un JSON truncado.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(
+        json.dumps(
+            {"meta": meta, "outcomes": [asdict(o) for o in outcomes]}, indent=2
+        ),
+        encoding="utf-8",
+    )
+    tmp.replace(path)
+
+
+def load_existing_outcomes(path: Path) -> list[TaskOutcome]:
+    """Carga resultados previos para reanudar; vacío si no existe o es ilegible."""
+    if not path.exists():
+        return []
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as e:
+        print(f"aviso: no se pudo leer {path} ({e}); se empieza de cero", file=sys.stderr)
+        return []
+    items = raw.get("outcomes") if isinstance(raw, dict) else None
+    if not isinstance(items, list):
+        print(f"aviso: {path} no tiene 'outcomes'; se empieza de cero", file=sys.stderr)
+        return []
+    out: list[TaskOutcome] = []
+    for item in items:
+        try:
+            out.append(TaskOutcome(**item))
+        except TypeError as e:
+            print(f"aviso: entrada inválida en {path} ({e}); se ignora", file=sys.stderr)
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tasks", required=True)
@@ -246,6 +285,11 @@ def main(argv: list[str] | None = None) -> int:
         "--allow-dirty",
         action="store_true",
         help="Permite correr con el árbol de trabajo sucio (el binario no coincidiría con el commit congelado)",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Repetir también las corridas ya presentes en --json",
     )
     args = parser.parse_args(argv)
 
@@ -284,23 +328,35 @@ def main(argv: list[str] | None = None) -> int:
     }
 
     outcomes: list[TaskOutcome] = []
+    json_path = Path(args.json) if args.json else None
+    if json_path and not args.force:
+        outcomes = load_existing_outcomes(json_path)
+        if outcomes:
+            print(
+                f"reanudando: {len(outcomes)} corridas ya medidas en {json_path}",
+                flush=True,
+            )
+    done = {(o.variant, o.task) for o in outcomes}
+
     for name, env in variants:
         for task in tasks:
+            if (name, task.name) in done:
+                print(f"↷ {name} / {task.name} … ya medido", flush=True)
+                continue
             print(f"→ {name} / {task.name} …", flush=True)
             ok, dur, inp, outp, note = run_task(task, env, args.model, args.timeout)
             outcomes.append(TaskOutcome(name, task.name, ok, dur, inp, outp, note))
+            if json_path:
+                write_json_atomic(json_path, meta, outcomes)
 
     md = render(outcomes, meta)
     print(md)
     if args.out:
         Path(args.out).write_text(md, encoding="utf-8")
         print(f"\nInforme: {args.out}")
-    if args.json:
-        Path(args.json).write_text(
-            json.dumps({"meta": meta, "outcomes": [asdict(o) for o in outcomes]}, indent=2),
-            encoding="utf-8",
-        )
-        print(f"JSON: {args.json}")
+    if json_path:
+        write_json_atomic(json_path, meta, outcomes)
+        print(f"JSON: {json_path}")
     return 0
 
 

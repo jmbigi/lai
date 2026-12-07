@@ -168,7 +168,16 @@ def run_opencode(task: Path, workdir: Path, model: str, timeout: int) -> RunResu
         capture_output=True,
         text=True,
         timeout=timeout,
-        env={**os.environ, "OPENCODE_DISABLE_TELEMETRY": "1"},
+        env={
+            **os.environ,
+            "OPENCODE_DISABLE_TELEMETRY": "1",
+            # `opencode` resuelve el directorio de trabajo desde `$PWD` del
+            # entorno, no desde `getcwd()`. Heredado de la shell, `$PWD` apunta
+            # a /home/kubuntu/lai y el agente editaba el repo REAL en lugar del
+            # workdir temporal (verificado: reescribió merge_intervals.py dos
+            # veces). Hay que fijarlo al workdir de la corrida.
+            "PWD": str(workdir),
+        },
     )
     duration = time.time() - started
     inp = out = None
@@ -302,6 +311,63 @@ def render_markdown(results: list[RunResult], model: str) -> str:
     return "\n".join(lines)
 
 
+def write_json_atomic(path: Path, results: list[RunResult]) -> None:
+    """Escribe el JSON de resultados de forma atómica.
+
+    Se escribe a un temporal y se renombra con `os.replace`, para que un corte
+    a mitad de escritura no deje un JSON truncado (que se leería como "no hay
+    resultados" y repetiría trabajo ya hecho).
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(
+        json.dumps([asdict(r) for r in results], indent=2), encoding="utf-8"
+    )
+    tmp.replace(path)
+
+
+def load_existing(path: Path) -> list[RunResult]:
+    """Carga resultados previos de `--json` para reanudar.
+
+    Si el archivo no existe o está corrupto se devuelve una lista vacía y se
+    avisa por stderr: reanudar con datos ilegibles repetiría corridas, nunca
+    mezclaría resultados a medias.
+    """
+    if not path.exists():
+        return []
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as e:
+        print(f"aviso: no se pudo leer {path} ({e}); se empieza de cero", file=sys.stderr)
+        return []
+    if not isinstance(raw, list):
+        print(f"aviso: {path} no es una lista; se empieza de cero", file=sys.stderr)
+        return []
+    out: list[RunResult] = []
+    for item in raw:
+        try:
+            out.append(RunResult(**item))
+        except TypeError as e:
+            print(f"aviso: entrada inválida en {path} ({e}); se ignora", file=sys.stderr)
+    return out
+
+
+def repo_snapshot() -> str:
+    """Estado del repo real (no del workdir temporal).
+
+    Sirve de guarda: si un agente modifica el repo durante una corrida, algo va
+    mal (p. ej. el bug de `$PWD` de opencode del 2026-12-07) y hay que parar en
+    vez de seguir midiendo sobre un árbol corrupto.
+    """
+    proc = subprocess.run(
+        ["git", "status", "--porcelain"],
+        cwd=HERE,
+        capture_output=True,
+        text=True,
+    )
+    return proc.stdout
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tasks", required=True, help="Directorio con las tareas")
@@ -310,6 +376,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=int, default=900, help="Timeout por corrida (s)")
     parser.add_argument("--out", default=None, help="Escribir informe Markdown aquí")
     parser.add_argument("--json", default=None, help="Escribir resultados JSON aquí")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Repetir también las corridas ya presentes en --json",
+    )
     args = parser.parse_args(argv)
 
     tasks = load_tasks(Path(args.tasks).resolve())
@@ -319,10 +390,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"falta el binario: {LAI_BIN} (cargo build)", file=sys.stderr)
         return 2
 
-    results: list[RunResult] = []
+    json_path = Path(args.json) if args.json else None
+    # Reanudación: se conserva lo ya medido salvo --force. El JSON se escribe
+    # tras CADA corrida para que un corte no pierda el progreso.
+    results: list[RunResult] = [] if (args.force or not json_path) else load_existing(json_path)
+    done = {(r.task, r.agent) for r in results}
+    if results:
+        print(f"reanudando: {len(results)} corridas ya medidas en {json_path}", flush=True)
+
     for task in tasks:
         for agent in agents:
+            if (task.name, agent) in done:
+                print(f"↷ {task.name} / {agent} … ya medido", flush=True)
+                continue
             print(f"→ {task.name} / {agent} …", flush=True)
+            repo_before = repo_snapshot()
             try:
                 results.append(run_one(task, agent, args.model, args.timeout))
             except subprocess.TimeoutExpired:
@@ -339,6 +421,16 @@ def main(argv: list[str] | None = None) -> int:
                         note="timeout",
                     )
                 )
+            if json_path:
+                write_json_atomic(json_path, results)
+            if repo_snapshot() != repo_before:
+                print(
+                    "ERROR: el repo real cambió durante la corrida "
+                    f"({task.name}/{agent}). El agente está escribiendo fuera del "
+                    "workdir; se aborta para no medir sobre un árbol corrupto.",
+                    file=sys.stderr,
+                )
+                return 3
 
     md = render_markdown(results, args.model)
     print()
@@ -347,11 +439,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.out:
         Path(args.out).write_text(md, encoding="utf-8")
         print(f"\nInforme escrito en {args.out}")
-    if args.json:
-        Path(args.json).write_text(
-            json.dumps([asdict(r) for r in results], indent=2), encoding="utf-8"
-        )
-        print(f"JSON escrito en {args.json}")
+    if json_path:
+        write_json_atomic(json_path, results)
+        print(f"JSON escrito en {json_path}")
     return 0
 
 

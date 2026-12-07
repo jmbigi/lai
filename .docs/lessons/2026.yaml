@@ -647,3 +647,57 @@
     (Regla 15).
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-035
+  proyecto: lai
+  fase: evaluacion
+  categoria: correccion
+  problema: >-
+    `compare_agents.py` y `ablate.py` escribían el JSON solo al final. Un corte
+    (timeout del shell, cierre de sesión) perdía todas las corridas ya pagadas;
+    una corrida de ablaciones son ~80 min de CPU.
+  recomendacion: >-
+    Escribir el resultado tras CADA corrida, de forma atómica (temporal +
+    `Path.replace`), y reanudar saltando los pares (tarea, agente/variante) ya
+    presentes, con `--force` para repetir. Un JSON corrupto debe reiniciar, no
+    mezclar resultados a medias.
+  estado: implementada
+  fecha: 2026-12-07
+
+- id: L-2026-036
+  proyecto: lai
+  fase: dependencias-opcionales
+  categoria: correccion
+  problema: >-
+    `import lai` fallaba con `ValueError: Your currently installed version of
+    Keras is Keras 3...`: `scripts/rag_local.py` envolvía el import de
+    `sentence_transformers` en `except ImportError`, pero `transformers` lanza
+    `ValueError` al importar con Keras 3. El módulo ya preveía degradar
+    (`_HAS_ST = False`), pero el guard era demasiado estrecho y rompía la CLI y
+    la recolección de toda la suite Python.
+  recomendacion: >-
+    En guards de dependencias opcionales, capturar también los fallos de entorno
+    que no son `ImportError` (`ValueError`, `OSError`) y conservar el motivo para
+    mostrarlo cuando se use la función. El fallo debe aparecer al USAR el
+    backend opcional (con la causa), no al importar el paquete.
+  estado: implementada
+  fecha: 2026-12-07
+
+- id: L-2026-037
+  proyecto: lai
+  fase: evaluacion
+  categoria: seguridad
+  problema: >-
+    `compare_agents.py` lanzaba `opencode` con `cwd=workdir` pero heredaba
+    `PWD=/home/kubuntu/lai` del entorno. `opencode` resuelve su directorio de
+    trabajo desde `$PWD`, así que durante la "comparación" editaba el REPO REAL
+    en lugar del workdir temporal: reescribió `merge_intervals.py` dos veces
+    (contenido corrupto con `\n` literales). La comparación además medía sobre
+    un árbol contaminado y no era válida.
+  recomendacion: >-
+    Al cambiar `cwd` de un subproceso, fijar también `PWD` en `env`. Añadir una
+    guarda que compare `git status --porcelain` del repo antes/después de cada
+    corrida y aborte (código 3) si cambió. En tests, un stub en bash recalcula
+    `$PWD` y enmascara el bug: el stub debe ser Python para leer el entorno real.
+  estado: implementada
+  fecha: 2026-12-07
