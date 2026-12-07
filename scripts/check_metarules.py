@@ -624,7 +624,7 @@ def check_adr(path: Path) -> None:
 def check_text_artifacts() -> None:
     checks_map = [
         ("AGENTS.md", ("REGLAS_METAPROYECTOS", "P0", "P1", "CHECKLIST_ENTREGA")),
-        ("DOCUMENTACION_REGLAS.md", ("REGLAS_METAPROYECTOS", "metarules", "1–13")),
+        ("DOCUMENTACION_REGLAS.md", ("REGLAS_METAPROYECTOS", "metarules")),
         ("CHECKLIST.md", ("CHECKLIST_ENTREGA.md",)),
         ("README.md", ("REGLAS_METAPROYECTOS", "CHECKLIST_ENTREGA")),
         ("DOCS/README.md", ("REGLAS_METAPROYECTOS", "CAMBIOS_2026-12-03_METARREGLAS", "ADR-0002")),
@@ -642,6 +642,16 @@ def check_text_artifacts() -> None:
             fail(f"{rel} no contiene: {', '.join(missing)}")
         else:
             ok(f"{rel} actualizado")
+
+    # Anclado a la frase de numeración: un patrón suelto `1-\d+` casaba con
+    # fechas como `2026-11-21` y el check aprobaba sin verificar nada
+    # (comprobado: con la numeración borrada seguía pasando).
+    reglas_doc = read_text(ROOT / "DOCUMENTACION_REGLAS.md")
+    rango = re.search(r"(?i)numeraci[oó]n\s+1\s*[–-]\s*(\d+)", reglas_doc)
+    if rango and int(rango.group(1)) >= 13:
+        ok(f"DOCUMENTACION_REGLAS.md declara la numeración 1–{rango.group(1)}")
+    else:
+        fail("DOCUMENTACION_REGLAS.md no declara una numeración 1–N con N >= 13")
 
     makefile = read_text(ROOT / "Makefile")
     if re.search(r"(?m)^metarules\s*:", makefile) and re.search(r"(?m)^check\s*:.*\bmetarules\b", makefile):

@@ -772,3 +772,20 @@
     solución de referencia. No versionar `__pycache__` en las fixtures.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-042
+  proyecto: lai
+  fase: metarreglas
+  categoria: tests
+  problema: >-
+    `check_metarules.py` exigía el literal «1–13» en DOCUMENTACION_REGLAS.md, así
+    que al añadir la Regla 16 (numeración 1–16) el verificador falló. Al
+    reemplazarlo por un patrón `1[–-]\d+`, el check pasó a aprobar por una FECHA
+    («2026-11-21» contiene «1-21»): con la numeración borrada seguía en verde.
+  recomendacion: >-
+    Anclar los checks de texto a la frase que debe existir («numeración 1–N»), no
+    a un patrón suelto que casa con fechas. No fijar números de versión/regla que
+    crecen: validar el rango mínimo. Comprobar SIEMPRE que el check falla al
+    quitar lo que verifica (Regla 15/16).
+  estado: implementada
+  fecha: 2026-12-07
