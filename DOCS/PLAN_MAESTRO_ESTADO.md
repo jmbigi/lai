@@ -36,7 +36,7 @@ Este documento audita qué está hecho, qué no, y con qué evidencia.
 | # | Mejora | Estado | Evidencia |
 |---|---|---|---|
 | 3.1 | Especialistas train→quantize→validate | ✅ | Pipeline ejecutado de extremo a extremo el 2026-12-07: `qwen2.5-0.5b-fp32.gguf` → `llama-finetune` (loss 0.83 train / 0.65 val) → `llama-quantize` Q4_K_M (4.99x) → validación `passed=true, acc=1.00` (n=3, PRELIMINAR). Defaults medidos: `--optimizer sgd`, `n_ctx=256`. Detalle en `DOCS/CAMBIOS_2026-12-07.md` |
-| 3.2 | Verificación formal externa | ✅ | Dafny 4.11 instalado y probado: `good.dfy` → SUCCESS (exit 0), `bad.dfy` → BLOCKED (exit 2). **Corregido un falso positivo**: un programa rechazado se reportaba SAFE |
+| 3.2 | Verificación formal externa | ✅ | Dafny 4.11 verificado hoy: `good.dfy` → SAFE/SUCCESS (exit 0), `bad.dfy` → UNSAFE/BLOCKED (exit 2). Corregido bug que reportaba «dafny no encontrado» con ruta relativa |
 | 3.3 | Benchmark SWE real + Wilson | ✅ | 7 corridas en `registry.jsonl`, IC95, McNemar |
 | 3.4 | Energía RAPL + memoria real | ✅ | `energy_uj` legible (`chmod 0444` + regla udev `99-rapl-readable.rules`); `cargo test --lib -- --ignored real_rapl_energy` pasa midiendo energía real |
 
@@ -106,7 +106,7 @@ Lo que falta: ejecutarla con tiempo de CPU suficiente (5 tareas × 2 variantes �
 | Entrenamiento | **Resuelto** el 2026-12-07: `llama-finetune` (build 12578) entrena con `--optimizer sgd` y `n_ctx=256`; con `adamw` o `n_ctx=512` aborta por memoria/límite del binario |
 | RAPL real | **Resuelto** el 2026-12-07: `chmod 0444` + regla udev `99-rapl-readable.rules`; el test `real_rapl_energy` mide energía real. El bug que lo hacía fallar era del propio test (bucle plegado a constante, 25 µs) |
 | Autoridad separada | requiere root/namespace (P0.5 prohíbe `sudo`) |
-| Verificación formal | Dafny 4.11 instalado; TLA+/CROWN/Marabou no |
+| Verificación formal | **Resuelto** el 2026-12-07: Dafny 4.11 ejecuta y discrimina correctamente (`good.dfy` SAFE, `bad.dfy` BLOCKED). TLA+/CROWN/Marabou no instalados |
 | SWE n=62 | horas de cómputo; no se registran corridas parciales (Regla 13) |
 
 ---
