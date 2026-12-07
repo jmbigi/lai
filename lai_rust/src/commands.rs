@@ -8193,9 +8193,17 @@ pub async fn cmd_model_recommend(command: ModelCommands) -> anyhow::Result<()> {
                 println!("Tier detectado: {:?}", admission.tier);
                 println!();
 
+                // Solo se marca como verificado lo que existe en `ollama list`;
+                // el resto son sugerencias a descargar (tag no comprobado aquí).
+                let installed = installed_ollama_models();
                 for (i, rec) in recommendations.iter().enumerate() {
                     println!("{}. {}", i + 1, rec.display_name);
-                    println!("   Modelo Ollama: {}", rec.name);
+                    let status = if installed.iter().any(|m| m == &rec.name) {
+                        "instalado"
+                    } else {
+                        "no instalado (requiere `ollama pull`)"
+                    };
+                    println!("   Modelo Ollama: {} [{status}]", rec.name);
                     println!("   Tamaño: ~{} GB", rec.size_gb);
                     println!("   VRAM requerida: {} GB", rec.vram_required_gb);
                     println!("   Cuantización: {}", rec.quantization);
@@ -8250,6 +8258,19 @@ struct LowEndRecommendation {
     cpu_tier: CpuPerfTier,
 }
 
+/// Modelos presentes en `ollama list` (vacío si Ollama no responde).
+fn installed_ollama_models() -> Vec<String> {
+    let output = match std::process::Command::new("ollama").arg("list").output() {
+        Ok(o) if o.status.success() => o,
+        _ => return Vec::new(),
+    };
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .skip(1)
+        .filter_map(|l| l.split_whitespace().next().map(|s| s.to_string()))
+        .collect()
+}
+
 fn generate_low_end_recommendations(
     ram_gb: u32,
     cpu_only: bool,
@@ -8290,7 +8311,7 @@ fn generate_low_end_recommendations(
     // Ultra-low end: 1.5B models
     if ram_gb <= 6 || tier == CpuPerfTier::Low {
         models.push(LowEndRecommendation {
-            name: "qwen2.5-coder:1.5b-q4".to_string(),
+            name: "qwen2.5-coder:1.5b".to_string(),
             display_name: "Qwen2.5-Coder 1.5B Q4 (Ultra-low end)".to_string(),
             size_gb: 1.0,
             vram_required_gb: 1.5,
@@ -8302,7 +8323,7 @@ fn generate_low_end_recommendations(
             cpu_tier: tier,
         });
         models.push(LowEndRecommendation {
-            name: "qwen3:1.5b-q4".to_string(),
+            name: "qwen3:1.7b".to_string(),
             display_name: "Qwen3 1.5B Q4 (Chat only)".to_string(),
             size_gb: 1.0,
             vram_required_gb: 1.5,
@@ -8318,14 +8339,14 @@ fn generate_low_end_recommendations(
     // Low end: 3B models
     if ram_gb >= 8 || tier >= CpuPerfTier::Medium {
         models.push(LowEndRecommendation {
-            name: "qwen2.5-coder:3b-q4".to_string(),
+            name: "qwen2.5-coder:3b".to_string(),
             display_name: "Qwen2.5-Coder 3B Q4 (Low end)".to_string(),
             size_gb: 2.0,
             vram_required_gb: 3.0,
             quantization: "Q4_K_M".to_string(),
             recommended_context: 3072,
             recommended_threads,
-            recommended_profile: "atomic".to_string(),
+            recommended_profile: "bash".to_string(),
             use_case: ModelUseCase::CodingAssistant,
             cpu_tier: tier,
         });
@@ -8334,14 +8355,14 @@ fn generate_low_end_recommendations(
     // Recommended default: 7B Q4 for 8GB+ RAM
     if ram_gb >= 8 || tier >= CpuPerfTier::Medium {
         models.push(LowEndRecommendation {
-            name: "qwen2.5-coder:7b-q4".to_string(),
+            name: "qwen2.5-coder:7b".to_string(),
             display_name: "Qwen2.5-Coder 7B Q4 ⭐ RECOMENDADO".to_string(),
             size_gb: 4.4,
             vram_required_gb: 5.5,
             quantization: "Q4_K_M".to_string(),
             recommended_context: 4096,
             recommended_threads,
-            recommended_profile: if ram_gb >= 16 { "lazy" } else { "atomic" }.to_string(),
+            recommended_profile: if ram_gb >= 16 { "lazy" } else { "bash" }.to_string(),
             use_case: ModelUseCase::CodingAssistant,
             cpu_tier: tier,
         });
@@ -8408,7 +8429,7 @@ fn generate_all_model_list(
 
     vec![
         LowEndRecommendation {
-            name: "qwen3:1.5b-q4".to_string(),
+            name: "qwen3:1.7b".to_string(),
             display_name: "Qwen3 1.5B Q4".to_string(),
             size_gb: 1.0,
             vram_required_gb: 1.5,
@@ -8420,7 +8441,7 @@ fn generate_all_model_list(
             cpu_tier: tier,
         },
         LowEndRecommendation {
-            name: "qwen2.5-coder:1.5b-q4".to_string(),
+            name: "qwen2.5-coder:1.5b".to_string(),
             display_name: "Qwen2.5-Coder 1.5B Q4".to_string(),
             size_gb: 1.0,
             vram_required_gb: 1.5,
@@ -8432,19 +8453,19 @@ fn generate_all_model_list(
             cpu_tier: tier,
         },
         LowEndRecommendation {
-            name: "qwen2.5-coder:3b-q4".to_string(),
+            name: "qwen2.5-coder:3b".to_string(),
             display_name: "Qwen2.5-Coder 3B Q4".to_string(),
             size_gb: 2.0,
             vram_required_gb: 3.0,
             quantization: "Q4_K_M".to_string(),
             recommended_context: 3072,
             recommended_threads,
-            recommended_profile: "atomic".to_string(),
+            recommended_profile: "bash".to_string(),
             use_case: ModelUseCase::CodingAssistant,
             cpu_tier: tier,
         },
         LowEndRecommendation {
-            name: "qwen2.5-coder:7b-q4".to_string(),
+            name: "qwen2.5-coder:7b".to_string(),
             display_name: "Qwen2.5-Coder 7B Q4 ⭐".to_string(),
             size_gb: 4.4,
             vram_required_gb: 5.5,
