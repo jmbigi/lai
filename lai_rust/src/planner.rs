@@ -328,6 +328,105 @@ impl Spec {
     }
 }
 
+/// Extrae el objeto JSON de una respuesta de LLM.
+///
+/// Los modelos pequeños no siempre respetan «solo JSON»: añaden bloques
+/// markdown o texto alrededor. `serde_json::from_str` sobre la respuesta
+/// completa falla aunque el JSON sea válido dentro de un fence. Esta función
+/// quita los bloques ```json ... ```, recorta desde el primer `{` hasta el
+/// último `}` y parsea; si falla, el error incluye el inicio de la respuesta
+/// para poder diagnosticar sin volcar la salida entera.
+fn extract_json_object(response: &str) -> Result<serde_json::Value, String> {
+    let mut candidate = response.trim().to_string();
+    if let Some(start) = candidate.find("```") {
+        let after = &candidate[start + 3..];
+        let after = after.strip_prefix("json").unwrap_or(after);
+        if let Some(end) = after.find("```") {
+            candidate = after[..end].trim().to_string();
+        }
+    }
+    let first = candidate.find('{');
+    let last = candidate.rfind('}');
+    let slice = match (first, last) {
+        (Some(a), Some(b)) if b > a => &candidate[a..=b],
+        _ => candidate.as_str(),
+    };
+    serde_json::from_str(slice).map_err(|e| {
+        let preview: String = response.chars().take(160).collect();
+        format!("respuesta no es JSON ({e}); inicio: {preview:?}")
+    })
+}
+
+/// Normaliza un paso propuesto por el LLM contra el registro real de
+/// herramientas.
+///
+/// El modelo no es una fuente de verdad sobre la interfaz: en una corrida real
+/// (2026-12-07) propuso `"tool": "mkdir -p src/test"` y `"arguments": null`, lo
+/// que abortaba TODO el plan con `invalid type: null, expected a map`. El
+/// principio del proyecto es que el LLM **propone** y la capa determinista
+/// **filtra** (Regla P1.32). Aquí se aplican dos normalizaciones conservadoras y
+/// explícitas, nunca silenciosas:
+///
+/// 1. `arguments` ausente o `null` → `{}` (hay herramientas sin argumentos).
+/// 2. `tool` que no es una herramienta conocida pero **parece un comando de
+///    shell** (contiene espacios) → `bash` con `{"command": <texto>}`. Es una
+///    reinterpretación del campo, no una invención de la acción.
+///
+/// Cualquier otro caso devuelve `Err(motivo)` para que el paso se descarte con
+/// su razón, en vez de romper el plan completo.
+fn normalize_step(
+    raw: &serde_json::Value,
+    known_tools: &std::collections::HashSet<String>,
+) -> Result<(Option<String>, serde_json::Value, Vec<String>), String> {
+    let mut notes = Vec::new();
+
+    let arguments = match raw.get("arguments") {
+        None | Some(serde_json::Value::Null) => serde_json::json!({}),
+        Some(v @ serde_json::Value::Object(_)) => v.clone(),
+        Some(other) => {
+            return Err(format!(
+                "arguments debe ser un objeto, no {}",
+                json_kind(other)
+            ))
+        }
+    };
+
+    let tool = match raw.get("tool").and_then(|v| v.as_str()) {
+        // Algunos modelos escriben la cadena "null"/"none" en lugar de null.
+        None | Some("") | Some("null") | Some("none") | Some("N/A") | Some("-") => None,
+        Some(name) if known_tools.contains(name) => Some(name.to_string()),
+        Some(name) if name.contains(char::is_whitespace) => {
+            // El modelo puso un comando en el campo `tool`.
+            notes.push(format!(
+                "herramienta '{name}' no existe; se reinterpreta como bash"
+            ));
+            return Ok((
+                Some("bash".to_string()),
+                serde_json::json!({ "command": name }),
+                notes,
+            ));
+        }
+        Some(name) => {
+            return Err(format!(
+                "herramienta desconocida '{name}' (no es un comando de shell)"
+            ))
+        }
+    };
+
+    Ok((tool, arguments, notes))
+}
+
+fn json_kind(v: &serde_json::Value) -> &'static str {
+    match v {
+        serde_json::Value::Null => "null",
+        serde_json::Value::Bool(_) => "bool",
+        serde_json::Value::Number(_) => "number",
+        serde_json::Value::String(_) => "string",
+        serde_json::Value::Array(_) => "array",
+        serde_json::Value::Object(_) => "object",
+    }
+}
+
 pub struct Planner {
     llm_base_url: String,
     llm_model: String,
@@ -389,10 +488,15 @@ No markdown, no explanations, only JSON."#,
 
         let client = crate::llm::LlmClient::new(self.llm_base_url.clone(), self.llm_model.clone())
             .with_allow_remote(self.allow_remote);
-        let response = client.chat(&prompt).await.map_err(|e| e.to_string())?;
+        // El JSON de un plan puede superar 4096 tokens; truncado deja de ser
+        // válido. Se pide más salida y se toleran fences markdown.
+        let response = client
+            .chat_text_with_max_tokens(&prompt, 8192)
+            .await
+            .map_err(|e| e.to_string())?;
 
-        let parsed: serde_json::Value = serde_json::from_str(&response)
-            .map_err(|e| format!("Failed to parse LLM response: {}", e))?;
+        let parsed = extract_json_object(&response)
+            .map_err(|e| format!("Failed to parse LLM response: {e}"))?;
 
         let mut spec = Spec::new(task);
         spec.acceptance_criteria = parsed["acceptance_criteria"]
@@ -572,13 +676,20 @@ No markdown, no explanations, only JSON."#,
 
         let client = crate::llm::LlmClient::new(self.llm_base_url.clone(), self.llm_model.clone())
             .with_allow_remote(self.allow_remote);
-        let response = client.chat(&prompt).await.map_err(|e| e.to_string())?;
+        let response = client
+            .chat_text_with_max_tokens(&prompt, 8192)
+            .await
+            .map_err(|e| e.to_string())?;
 
-        let parsed: serde_json::Value = serde_json::from_str(&response)
-            .map_err(|e| format!("Failed to parse LLM response: {}", e))?;
+        let parsed = extract_json_object(&response)
+            .map_err(|e| format!("Failed to parse LLM response: {e}"))?;
 
         let mut steps = Vec::new();
         let mut total_tokens = 0u32;
+        // Registro real de herramientas: la validación no depende de lo que el
+        // modelo crea que existe.
+        let known_tools: std::collections::HashSet<String> =
+            crate::tools::ToolRegistry::new().tools.keys().cloned().collect();
 
         if let Some(steps_arr) = parsed["steps"].as_array() {
             for step_val in steps_arr {
@@ -616,12 +727,23 @@ No markdown, no explanations, only JSON."#,
                         VerificationScope::default()
                     };
 
+                let (tool, arguments, notes) = match normalize_step(step_val, &known_tools) {
+                    Ok(triple) => triple,
+                    Err(reason) => {
+                        let id = step_val["id"].as_str().unwrap_or("?");
+                        eprintln!("⚠ Paso '{id}' descartado: {reason}");
+                        continue;
+                    }
+                };
+                for note in &notes {
+                    eprintln!("ℹ {}", note);
+                }
                 let step = PlanStep {
                     id: step_val["id"].as_str().unwrap_or("").to_string(),
                     name: step_val["name"].as_str().unwrap_or("").to_string(),
                     description: step_val["description"].as_str().unwrap_or("").to_string(),
-                    tool: step_val["tool"].as_str().map(|s| s.to_string()),
-                    arguments: step_val["arguments"].clone(),
+                    tool,
+                    arguments,
                     depends_on: step_val["depends_on"]
                         .as_array()
                         .map(|arr| {
@@ -648,6 +770,42 @@ No markdown, no explanations, only JSON."#,
                 total_tokens += step.estimated_tokens;
                 steps.push(step);
             }
+        }
+
+        // Los pasos descartados dejan huérfanos a sus dependientes: se podan
+        // en cascada y se informa de cada uno, en vez de dejar un plan que el
+        // validador rechazará con «Dependencia inexistente».
+        loop {
+            let present: std::collections::HashSet<String> =
+                steps.iter().map(|s| s.id.clone()).collect();
+            let before = steps.len();
+            steps.retain(|s| {
+                let missing: Vec<&String> = s
+                    .depends_on
+                    .iter()
+                    .filter(|d| !present.contains(*d))
+                    .collect();
+                if missing.is_empty() {
+                    true
+                } else {
+                    eprintln!(
+                        "⚠ Paso '{}' descartado: depende de {} que no existe",
+                        s.id,
+                        missing
+                            .iter()
+                            .map(|m| m.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    );
+                    false
+                }
+            });
+            if steps.len() == before {
+                break;
+            }
+        }
+        if steps.is_empty() {
+            return Err("el modelo no propuso ningún paso ejecutable".to_string());
         }
 
         let plan = Plan {
@@ -1234,4 +1392,84 @@ fn validate_dag_static(plan: &Plan) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod step_normalization_tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    fn tools() -> HashSet<String> {
+        ["read_file", "write_file", "bash", "run_command", "edit"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect()
+    }
+
+    /// Regresión: un `arguments: null` abortaba TODO el plan con
+    /// `invalid type: null, expected a map` (observado 2026-12-07).
+    #[test]
+    fn null_arguments_become_an_empty_object() {
+        let raw = serde_json::json!({"tool": "read_file", "arguments": null});
+        let (tool, args, notes) = normalize_step(&raw, &tools()).unwrap();
+        assert_eq!(tool.as_deref(), Some("read_file"));
+        assert_eq!(args, serde_json::json!({}));
+        assert!(notes.is_empty());
+    }
+
+    #[test]
+    fn missing_arguments_become_an_empty_object() {
+        let raw = serde_json::json!({"tool": "read_file"});
+        let (_, args, _) = normalize_step(&raw, &tools()).unwrap();
+        assert_eq!(args, serde_json::json!({}));
+    }
+
+    /// Regresión: el modelo emitió `"tool": "null"` como cadena.
+    #[test]
+    fn literal_null_string_means_no_tool() {
+        for value in ["null", "none", "N/A", "-", ""] {
+            let raw = serde_json::json!({"tool": value, "arguments": {}});
+            let (tool, _, _) = normalize_step(&raw, &tools()).unwrap();
+            assert!(tool.is_none(), "'{value}' debería ser ausencia de herramienta");
+        }
+    }
+
+    /// Regresión: el modelo puso un comando de shell en el campo `tool`.
+    #[test]
+    fn shell_command_in_tool_field_becomes_bash() {
+        let raw = serde_json::json!({"tool": "mkdir -p src/test", "arguments": null});
+        let (tool, args, notes) = normalize_step(&raw, &tools()).unwrap();
+        assert_eq!(tool.as_deref(), Some("bash"));
+        assert_eq!(args, serde_json::json!({"command": "mkdir -p src/test"}));
+        assert_eq!(notes.len(), 1, "la reinterpretación debe quedar registrada");
+    }
+
+    /// Una herramienta desconocida que no es un comando se rechaza con motivo.
+    #[test]
+    fn unknown_tool_is_rejected_with_a_reason() {
+        let raw = serde_json::json!({"tool": "inventar_archivo", "arguments": {}});
+        let err = normalize_step(&raw, &tools()).unwrap_err();
+        assert!(err.contains("desconocida"), "{err}");
+    }
+
+    #[test]
+    fn non_object_arguments_are_rejected() {
+        let raw = serde_json::json!({"tool": "read_file", "arguments": "path=algo"});
+        let err = normalize_step(&raw, &tools()).unwrap_err();
+        assert!(err.contains("objeto"), "{err}");
+    }
+
+    /// El JSON del plan puede venir en un fence markdown: no debe fallar.
+    #[test]
+    fn extracts_json_from_markdown_fence() {
+        let response = "Aquí está el plan:\n```json\n{\"steps\": []}\n```\nListo.";
+        let parsed = extract_json_object(response).unwrap();
+        assert_eq!(parsed["steps"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn extract_json_reports_the_start_of_an_invalid_response() {
+        let err = extract_json_object("no soy json en absoluto").unwrap_err();
+        assert!(err.contains("no soy json"), "{err}");
+    }
 }

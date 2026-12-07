@@ -696,6 +696,17 @@ async fn main() -> anyhow::Result<()> {
             } else {
                 profile
             };
+            // Permite ablaciones reproducibles de la planificación jerárquica
+            // (una variable por variante) sin cambiar la línea de comandos.
+            let structured_planning = structured_planning
+                || matches!(
+                    std::env::var("LAI_STRUCTURED_PLANNING")
+                        .unwrap_or_default()
+                        .trim()
+                        .to_ascii_lowercase()
+                        .as_str(),
+                    "1" | "true" | "yes" | "on"
+                );
             commands::cmd_auto(commands::AutoOptions {
                 task: &task,
                 max_iterations,

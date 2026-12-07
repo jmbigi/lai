@@ -979,3 +979,25 @@
     nombre de directorio generado por otro script.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-054
+  proyecto: lai
+  fase: planificacion-jerarquica
+  categoria: correccion
+  problema: >-
+    La planificación jerárquica (`auto --structured-planning`) estaba rota de
+    extremo a extremo y caía en silencio al modo clásico. Tres fallos en cadena:
+    (1) el JSON del plan se truncaba a 4096 tokens y se parseaba sin tolerar
+    fences markdown; (2) el modelo emitió `"arguments": null` y
+    `"tool": "mkdir -p src/test"`, y el parser abortaba el plan completo; (3) al
+    descartar un paso, sus dependientes quedaban huérfanos y el validador
+    rechazaba el plan; (4) una ejecución `Aborted` se imprimía con ✅ y salía con
+    código 0.
+  recomendacion: >-
+    El LLM propone y la capa determinista filtra (P1.32): normalizar `arguments`
+    null a `{}`, reinterpretar un comando de shell puesto en `tool` como `bash`,
+    rechazar herramientas desconocidas con motivo y podar dependientes en
+    cascada, informando de cada descarte. El estado final debe decidir el código
+    de salida: `Aborted` no es éxito.
+  estado: implementada
+  fecha: 2026-12-07

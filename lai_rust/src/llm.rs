@@ -459,6 +459,15 @@ impl LlmClient {
     }
 
     pub async fn chat(&self, prompt: &str) -> Result<String> {
+        self.chat_text_with_max_tokens(prompt, 4096).await
+    }
+
+    /// Igual que `chat` pero con `max_tokens` explícito.
+    ///
+    /// Lo usa el planificador: el JSON de un plan puede superar 4096 tokens y,
+    /// truncado, deja de ser JSON válido (`EOF while parsing a string`). El
+    /// límite debe dimensionarse según la salida esperada, no dejarse fijo.
+    pub async fn chat_text_with_max_tokens(&self, prompt: &str, max_tokens: u32) -> Result<String> {
         let payload = ChatRequest {
             model: self.model.clone(),
             messages: vec![Message {
@@ -472,7 +481,7 @@ impl LlmClient {
             tool_choice: Some("none".to_string()),
             stream: Some(false),
             temperature: Some(self.temperature),
-            max_tokens: Some(4096),
+            max_tokens: Some(max_tokens as i32),
             top_p: Some(0.95),
             top_k: Some(20),
             chat_template_kwargs: Some(HashMap::from([(

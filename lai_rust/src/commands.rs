@@ -1240,7 +1240,20 @@ async fn execute_plan_steps(
     for (index, step) in ordered_steps.into_iter().enumerate() {
         let iteration = (index + 1) as u32;
         if iteration > max_iterations {
-            println!("⚠ Max iterations reached ({})", max_iterations);
+            // Un plan tiene un número de pasos conocido; cortarlo a medias deja
+            // trabajo incompleto. Se informa con precisión en vez de un
+            // «Max iterations» que no dice cuántos pasos faltan.
+            println!(
+                "⚠ Plan incompleto: {}/{} pasos ejecutados (--max-iterations={}).                  Sube --max-iterations para completarlo.",
+                iteration - 1,
+                total_steps,
+                max_iterations
+            );
+            failure_reason = Some(format!(
+                "plan incompleto: {}/{} pasos",
+                iteration - 1,
+                total_steps
+            ));
             break;
         }
 
@@ -1741,10 +1754,26 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         .await
         {
             Ok(result) => {
-                println!(
-                    "✅ Structured plan execution completed: {:?}",
-                    result.final_state
-                );
+                // Un estado distinto de `Completed` NO es éxito: imprimirlo con
+                // ✅ y salir con código 0 sería un falso positivo (P1.19/P1.26).
+                // Tampoco se cae al modo clásico: repetiría el trabajo ya hecho.
+                if matches!(
+                    result.final_state,
+                    crate::change_engine::ExecutionState::Completed
+                ) {
+                    println!(
+                        "✅ Plan estructurado completado: {} pasos",
+                        result.completed_steps.len()
+                    );
+                } else {
+                    eprintln!(
+                        "⛔ Plan estructurado NO completado: estado {:?}, {} pasos hechos. \
+                         No se declara éxito.",
+                        result.final_state,
+                        result.completed_steps.len()
+                    );
+                    std::process::exit(2);
+                }
                 return;
             }
             Err(e) => {
