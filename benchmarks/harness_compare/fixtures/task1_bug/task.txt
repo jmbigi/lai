@@ -1,0 +1,3 @@
+Fix the bug in calc.py:
+1. The `add` function incorrectly uses subtraction (a - b) instead of addition (a + b)
+2. The `divide` function returns 0 on division by zero instead of raising ZeroDivisionError

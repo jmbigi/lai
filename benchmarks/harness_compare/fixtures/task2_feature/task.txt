@@ -1,0 +1,6 @@
+Implement the `slugify` function in textutil.py that converts text to a URL-friendly slug:
+- Convert to lowercase
+- Replace spaces and punctuation with hyphens
+- Remove accents/diacritics
+- Strip leading/trailing hyphens
+The `truncate` function is already implemented.

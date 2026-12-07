@@ -1,0 +1,4 @@
+Refactor the code in pkg/utils.py and app.py:
+1. Fix `format_name(first, last)` to return "first last" instead of "last, first"
+2. Fix `initials(first, last)` to return uppercase initials (e.g., "AL" not "al")
+The tests in test_app.py should pass after the refactor.

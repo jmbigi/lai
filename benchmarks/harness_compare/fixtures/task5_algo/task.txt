@@ -1,0 +1,7 @@
+Implement the `resolve(graph)` function in scheduler.py for topological sorting with lexicographic tie-breaking:
+- Graph is a dict `node -> list of dependencies`
+- Return list of nodes in execution order (dependencies before dependents)
+- When multiple nodes ready, pick lexicographically smallest
+- Handle duplicate dependencies (count once)
+- Raise `UnknownDependency` if dependency not in graph keys
+- Raise `CycleError` if cycle detected
