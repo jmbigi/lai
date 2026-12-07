@@ -3044,15 +3044,20 @@ Do not reply with analysis or questions — act."
     }
 
     if prompt_tokens > 0 || completion_tokens > 0 {
+        // Regla 14 / C2: la reutilización de caché se mide con las cifras del
+        // runtime. `auto` ya las tiene, así que se publica la tasa y no solo el
+        // conteo; sin caché reutilizada no se inventa un 0 %.
+        let cache_note =
+            match crate::token_audit::cache_reuse_ratio(cache_read_tokens, prompt_tokens) {
+                Some(ratio) => format!(
+                    ", {cache_read_tokens} reutilizados del KV cache ({:.1}%)",
+                    ratio * 100.0
+                ),
+                None => String::new(),
+            };
         println!(
             "📊 Consumo: prompt {} tokens, completion {} tokens{}",
-            prompt_tokens,
-            completion_tokens,
-            if cache_read_tokens > 0 {
-                format!(", {cache_read_tokens} reutilizados del KV cache")
-            } else {
-                String::new()
-            }
+            prompt_tokens, completion_tokens, cache_note
         );
         println!("   Estimated cost: ${:.6}", cost.total_cost_usd);
     }

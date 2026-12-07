@@ -807,3 +807,19 @@
     que el equipo priorice trabajo ya hecho y descarte el que falta.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-044
+  proyecto: lai
+  fase: tokens
+  categoria: duplicacion
+  problema: >-
+    Al implementar la «mejora #4» (hit-rate de caché) escribí un
+    `cache_reuse_ratio` nuevo en `token_budget.rs` sin comprobar antes que ya
+    existía en `token_audit.rs` con tests. El gap real no era la función, sino
+    que `auto` la tenía sin usar: solo imprimía el conteo.
+  recomendacion: >-
+    Antes de escribir utilidades, `grep` por el nombre y por el concepto (P2.2).
+    El gap hay que localizarlo en el punto de uso (la salida de `auto`), no
+    asumir que falta la lógica.
+  estado: implementada
+  fecha: 2026-12-07
