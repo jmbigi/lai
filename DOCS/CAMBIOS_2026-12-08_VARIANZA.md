@@ -56,8 +56,12 @@ repite.
 
 - `clasico`: 15/15 runs válidos. Tasa por repetición 3/5, 2/5, 3/5 →
   **media 53,3 %, sd 11,5 pp** (PRELIMINAR, n = 5 por repetición).
-- `jerarquico`: en re-medición. Las cifras anteriores (0/15) quedan
-  **invalidadas** y no se publican.
+- `jerarquico`: **re-medido**. 14/15 runs válidos (1 excluido por error de
+  arnés). Tasa por repetición 0/5, 2/5, 2/5 → **media 26,7 %, sd 23,1 pp**
+  (PRELIMINAR). Las cifras de 0/15 del primer intento quedan **invalidadas** y
+  no se publican.
+- Contexto completo (binario sha256, digest del modelo, temperatura, perfil,
+  timeout) registrado en el JSON y en el informe (Regla 12).
 
 ## Pendiente
 

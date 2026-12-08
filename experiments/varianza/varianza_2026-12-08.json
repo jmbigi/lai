@@ -1,0 +1,296 @@
+{
+  "runs": [
+    {
+      "variant": "clasico",
+      "repeat": 1,
+      "task": "t1_merge",
+      "success": true,
+      "duration_s": 122.9,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 1,
+      "task": "t2_duration",
+      "success": true,
+      "duration_s": 397.2,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 1,
+      "task": "t3_rle",
+      "success": true,
+      "duration_s": 182.5,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 1,
+      "task": "t4_fixbug",
+      "success": false,
+      "duration_s": 325.6,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 1,
+      "task": "t5_validate",
+      "success": false,
+      "duration_s": 552.3,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 2,
+      "task": "t1_merge",
+      "success": true,
+      "duration_s": 154.1,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 2,
+      "task": "t2_duration",
+      "success": false,
+      "duration_s": 900.1,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 2,
+      "task": "t3_rle",
+      "success": true,
+      "duration_s": 236.9,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 2,
+      "task": "t4_fixbug",
+      "success": false,
+      "duration_s": 389.9,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 2,
+      "task": "t5_validate",
+      "success": false,
+      "duration_s": 438.3,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 3,
+      "task": "t1_merge",
+      "success": true,
+      "duration_s": 198.1,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 3,
+      "task": "t2_duration",
+      "success": false,
+      "duration_s": 900.1,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 3,
+      "task": "t3_rle",
+      "success": true,
+      "duration_s": 164.3,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 3,
+      "task": "t4_fixbug",
+      "success": false,
+      "duration_s": 296.7,
+      "valid": true
+    },
+    {
+      "variant": "clasico",
+      "repeat": 3,
+      "task": "t5_validate",
+      "success": true,
+      "duration_s": 530.6,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 1,
+      "task": "t1_merge",
+      "success": false,
+      "duration_s": 580.3,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 1,
+      "task": "t2_duration",
+      "success": false,
+      "duration_s": 900.1,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 1,
+      "task": "t3_rle",
+      "success": false,
+      "duration_s": 466.8,
+      "valid": false
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 1,
+      "task": "t4_fixbug",
+      "success": false,
+      "duration_s": 488.4,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 1,
+      "task": "t5_validate",
+      "success": false,
+      "duration_s": 716.7,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 2,
+      "task": "t1_merge",
+      "success": true,
+      "duration_s": 871.2,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 2,
+      "task": "t2_duration",
+      "success": false,
+      "duration_s": 900.1,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 2,
+      "task": "t3_rle",
+      "success": true,
+      "duration_s": 785.5,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 2,
+      "task": "t4_fixbug",
+      "success": false,
+      "duration_s": 813.4,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 2,
+      "task": "t5_validate",
+      "success": false,
+      "duration_s": 797.1,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 3,
+      "task": "t1_merge",
+      "success": true,
+      "duration_s": 854.4,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 3,
+      "task": "t2_duration",
+      "success": false,
+      "duration_s": 900.0,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 3,
+      "task": "t3_rle",
+      "success": true,
+      "duration_s": 863.6,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 3,
+      "task": "t4_fixbug",
+      "success": false,
+      "duration_s": 726.1,
+      "valid": true
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 3,
+      "task": "t5_validate",
+      "success": false,
+      "duration_s": 513.7,
+      "valid": true
+    }
+  ],
+  "summary": {
+    "jerarquico": {
+      "per_repeat": [
+        0.0,
+        0.4,
+        0.4
+      ],
+      "mean": 0.26666666666666666,
+      "sd": 0.23094010767585033,
+      "min": 0.0,
+      "max": 0.4,
+      "valid_repeats": 3,
+      "invalid_runs": 1
+    },
+    "clasico": {
+      "per_repeat": [
+        0.6,
+        0.4,
+        0.6
+      ],
+      "mean": 0.5333333333333333,
+      "sd": 0.11547005383792512,
+      "min": 0.4,
+      "max": 0.6,
+      "valid_repeats": 3,
+      "invalid_runs": 0
+    }
+  },
+  "context": {
+    "measured_at": "2026-12-08",
+    "model": "qwen3:8b",
+    "model_digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+    "backend": "ollama 0.32.14 (127.0.0.1:11434, /v1)",
+    "lai_binary": "lai_rust/target/release/lai",
+    "lai_binary_sha256": "b581b16c49e7bcbde0b18e5c02726ac470e73076efc264a7e7ad626379e13596",
+    "git_commit": "a27dbcfb8b8ce1927c185ff6246d4ac269034092",
+    "temperature": 0.2,
+    "temperature_source": "default (LAI_TEMPERATURE unset)",
+    "max_iterations": 6,
+    "timeout_s": 900,
+    "tool_profile": "auto -> full (27 tools, 4195 tok, 12.8% of 32768)",
+    "context_window": 32768,
+    "variants": {
+      "clasico": {},
+      "jerarquico": {
+        "LAI_STRUCTURED_PLANNING": "1"
+      }
+    },
+    "invalid_runs": 1,
+    "invalid_reason": "t3_rle rc>=2 (466.8s): excluded, not a model failure",
+    "lai_binary_sha256_short": "b581b16c49e7bcbd"
+  }
+}
