@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-08
+
+### Added
+- **Regla 18 — Equidad de hipótesis.** Antes de concluir que una técnica "no
+  aporta" hay que demostrar que se le dio oportunidad justa: régimen donde el
+  mecanismo aplica, recursos equitativos, mecanismo verificado (sin fallback
+  silencioso), pre-registro de la predicción y falsación honesta. Nace de un
+  caso real: el A/B de planificación jerárquica se estaba midiendo con tareas de
+  un solo archivo, con el presupuesto de iteraciones compartido y sin registrar
+  cuándo caía al bucle clásico. Referencias verificadas vía Crossref: Nosek et
+  al. 2018 (DOI 10.1073/pnas.1708274114) y Simmons et al. 2011
+  (DOI 10.1177/0956797611417632). Ver `DOCUMENTACION_REGLAS.md`.
+
 ## [Unreleased] - 2026-12-07
 
 ### Added

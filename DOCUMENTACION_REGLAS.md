@@ -224,6 +224,66 @@ demuestra nada, ocupa tiempo de ejecución y da una falsa sensación de cobertur
 - **Excepción documentada:** En áreas donde no exista literatura científica madura (p. ej. heurísticas de prompting novedosas), se permite experimentación controlada **siempre que** se documente como hipótesis, se mida el resultado, y se publique el resultado (éxito o fracaso) con la misma rigurosidad. No se presenta una heurística no validada como hecho establecido.
 - **Alineación con Regla 0:** Esta regla refuerza la soberanía técnica: al exigir referencias verificables y medición local, se evita la dependencia de narrativas de marketing de proveedores cloud o de "conocimiento" opaco de modelos cerrados.
 
+### Regla 18: Equidad de hipótesis (evaluar donde el mecanismo aplica, sin sesgo)
+
+**Antes de concluir que una técnica, variante o mecanismo "no aporta", es
+obligatorio demostrar que se le dio una oportunidad justa de aportar. Un
+resultado preliminar negativo no es un veredicto: puede medir el mecanismo donde
+no aplica, con menos recursos de los que necesita, o con el mecanismo apagado
+sin saberlo.**
+
+**Motivación.** Los agentes LLM tienen sesgos de pre-entrenamiento: tienden a
+anclarse en el primer resultado, a confundir coste con defecto y a tratar una
+diferencia no significativa como veredicto. Por eso la evaluación no puede
+apoyarse en la intuición del modelo, sino en directivas explícitas, lógica
+experimental y referencias verificables. Esta regla operacionaliza esa
+desconfianza metodológica sobre uno mismo.
+
+**Requisitos (todos obligatorios antes de descartar una hipótesis):**
+
+1. **Régimen válido.** Medir donde el mecanismo aplica. Una técnica de
+   descomposición no se evalúa con tareas de un solo archivo y cero
+   dependencias; una optimización de caché no se evalúa con prompts que cambian
+   cada turno. Si el régimen no ejercita el mecanismo, el resultado no lo
+   refuta.
+2. **Recursos equitativos.** Mismo presupuesto *efectivo* por objetivo. Si la
+   variante consume recursos de planificación del mismo fondo que la ejecución y
+   la reparación, se reporta el coste por éxito resuelto, no solo la tasa bruta.
+3. **Mecanismo verificado.** Registrar qué fracción de corridas ejecutó de
+   verdad el mecanismo y cuántas cayeron a un camino alternativo (fallback). Una
+   corrida con fallback **no cuenta** como evidencia de la variante.
+4. **Pre-registro.** La predicción y el criterio de falsación se escriben
+   **antes** de medir, en un documento versionado. Sin pre-registro, "intentar
+   que funcione" degenera en sesgo de confirmación.
+5. **Falsación honesta.** Si, con equidad y pre-registro, la hipótesis sigue sin
+   ventaja, se descarta con evidencia y se documenta el resultado negativo. El
+   esfuerzo es simétrico: se busca activamente validar y, si no se puede, se
+   publica el fallo con la misma rigurosidad.
+
+**Aplicación.** Esta regla se combina con la Regla 12 (toda cifra con su `n`, su
+intervalo y su contexto) y con la Regla 16 (todo cambio debe ser una mejora
+demostrada). La Regla 18 protege la *evaluación*; la Regla 16 protege el
+*cambio*.
+
+**Referencias metodológicas (externas, verificadas; no reproducidas por LAI):**
+
+- Nosek, B. A., Ebersole, C. R., DeHaven, A. C., & Mellor, D. T. (2018).
+  *The preregistration revolution*. PNAS. DOI
+  [10.1073/pnas.1708274114](https://doi.org/10.1073/pnas.1708274114)
+  (verificado vía Crossref el 2026-12-08).
+- Simmons, J. P., Nelson, L. D., & Simonsohn, U. (2011). *False-Positive
+  Psychology: Undisclosed Flexibility in Data Collection and Analysis Allows
+  Presenting Anything as Significant*. Psychological Science. DOI
+  [10.1177/0956797611417632](https://doi.org/10.1177/0956797611417632)
+  (verificado vía Crossref el 2026-12-08).
+- Fisher, R. A. (1935). *The Design of Experiments*. Oliver & Boyd. Referencia
+  clásica sobre control de confusores; sin DOI.
+
+**Prohibido:** descartar una hipótesis tras una corrida sin pre-registro, con el
+mecanismo apagado, en un régimen donde no aplica, o comparando costes sin
+normalizar. Y lo simétrico: presentar una variante como superior sin haber
+intentado falsarla con el mismo rigor.
+
 ---
 
 ## 2. Definiciones para evitar ambigüedades
@@ -280,7 +340,7 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–17 y evitar duplicados.
+4. Mantener la numeración 1–18 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
    `scripts/check_docs.py` y `scripts/check_metarules.py`).

@@ -21,6 +21,7 @@ A comprehensive CLI tool for reviewing, repairing, and improving any code projec
 3. **Local-only guard**: `is_local_url()` validates endpoints before any generation.
 4. **Tool calling**: AutoMode uses llama.cpp native function calling (not keyword heuristics).
 5. **Loopback only**: `serve` binds to `127.0.0.1:8082` by default; gateway binds to `127.0.0.1:8081`.
+6. **Regla 18**: Before concluding a technique "does not help", prove it had a fair chance: valid regime, equal resources, verified mechanism (no silent fallback), pre-registered prediction and honest falsification. Protects evaluation from confirmation bias and from the agent's own pre-training bias. See `DOCUMENTACION_REGLAS.md`.
 
 ## Governance and metarules
 

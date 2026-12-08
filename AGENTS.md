@@ -112,6 +112,7 @@ lai_rust/
     `DOCS/REGLA15_TESTS.md`.
 12. **Regla 16**: Validar que todo cambio sea una mejora real. Antes de cualquier cambio: diagnosticar el problema, evaluar la propuesta, comparar alternativas, exigir evidencia y analizar costo de reversión. Prohíbe cambios sin propósito medible.
 13. **Regla 17**: Cambios basados en estudios científicos y referencias confiables. Todo cambio al proyecto LAI debe fundamentarse en papers, documentación oficial, benchmarks reproducidos localmente, o referencias técnicas verificables. Prohibido basarse en "conocimiento de LLM", intuiciones, o afirmaciones sin evidencia trazable. Refuerza la soberanía técnica (Regla 0). Ver `DOCUMENTACION_REGLAS.md`.
+14. **Regla 18**: Equidad de hipótesis. Antes de concluir que una técnica "no aporta" hay que demostrar que se le dio oportunidad justa: régimen donde el mecanismo aplica, recursos equitativos, mecanismo verificado (sin fallback silencioso), pre-registro de la predicción y falsación honesta. Protege la evaluación del sesgo de confirmación y del sesgo de pre-entrenamiento del propio agente. Ver `DOCUMENTACION_REGLAS.md` y `DOCS/PREREGISTRO_JERARQUICO_2026-12-08.md`.
 
 ## Planning and local routing
 

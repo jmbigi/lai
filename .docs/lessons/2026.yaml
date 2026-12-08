@@ -1161,3 +1161,25 @@
     en el JSON con sha256 del binario, commit, modelo y parámetros (Regla 12).
   estado: implementada
   fecha: 2026-12-08
+
+- id: L-2026-064
+  proyecto: lai
+  fase: metodologia
+  categoria: evaluacion
+  problema: >-
+    El A/B de planificación jerárquica se estaba leyendo como "jerárquico va
+    peor" cuando el diseño no le daba oportunidad: las 5 tareas eran de un solo
+    archivo (régimen donde la descomposición no aplica), el presupuesto de
+    iteraciones se compartía entre planificación y reparación, el timeout era
+    idéntico pese a ~2x más llamadas y no se registraba cuándo el plan caía al
+    bucle clásico. Los intervalos de Wilson se solapaban (30,1-75,2 vs
+    11,7-54,6), así que ni siquiera había diferencia demostrada.
+  recomendacion: >-
+    Regla 18: antes de descartar una técnica, demostrar que se le dio
+    oportunidad justa (régimen válido, recursos equitativos, mecanismo
+    verificado sin fallback, pre-registro de la predicción y falsación honesta).
+    El agente tiene sesgo de pre-entrenamiento hacia el ancla inicial; la
+    evaluación debe sostenerse en directivas y referencias, no en la intuición
+    del modelo. Pre-registro en DOCS/PREREGISTRO_JERARQUICO_2026-12-08.md.
+  estado: implementada
+  fecha: 2026-12-08

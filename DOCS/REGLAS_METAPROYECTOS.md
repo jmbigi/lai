@@ -503,6 +503,7 @@ simules el resultado. Complementa P1.21b (apariencia) con comportamiento real.
 | P1.14 | Cada cambio relevante lleva `Assisted-by:` en el documento de cambio/commit. |
 | P1.20 | `.docs/lessons/2026.yaml` + `LECCIONES_APRENDIDAS.md`. |
 | P1.24/P1.25 | `.docs/requirements/REQ-XXX.md` y referencias `REQ-XXX` en el código. |
+| Regla 18 | `DOCS/PREREGISTRO_JERARQUICO_2026-12-08.md`: predicción y criterio de falsación escritos antes de medir; `experiments/varianza/` registra estado por corrida (ok/fail/timeout/inválido) y contexto auditable. |
 | P1.30 | `telemetry.rs` y logs locales; OpenTelemetry es un pendiente declarado. |
 | P1.32 | `auto` con bucle determinista, límite de iteraciones, perfiles y sandbox. |
 | P1.33 | El verificador bloquea `TODO:`/`FIXME:` en código de producción. |
