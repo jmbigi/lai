@@ -1126,3 +1126,21 @@
     con su supuesto (α=0.05, potencia 0.8) en vez de un «n≥30» genérico.
   estado: implementada
   fecha: 2026-12-08
+
+- id: L-2026-062
+  proyecto: lai
+  fase: metodologia
+  categoria: evaluacion
+  problema: >-
+    La primera corrida de varianza reportó `jerarquico` 0/15 cuando en realidad
+    14 de esas 15 corridas duraron 0,0 s: el backend (Ollama) murió a mitad de
+    la medición y el arnés registró cada fallo de arranque como un «fallo del
+    modelo». El informe habría publicado 0 % como resultado.
+  recomendacion: >-
+    El arnés debe hacer health-check del backend antes de cada corrida, abortar
+    si no responde y descartar como inválidos los runs de < 1 s. Un dato
+    sospechosamente perfecto (0/15, sd = 0) hay que investigarlo antes de
+    publicarlo; y al fusionar JSON antiguos, filtrar por duración mínima porque
+    no traen el campo `valid`.
+  estado: implementada
+  fecha: 2026-12-08
