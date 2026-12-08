@@ -14,7 +14,7 @@ efectiva **no** la da el número de parámetros. La da la combinación de:
 
 | Pilar | Qué existe | Evidencia medida | Estado |
 |---|---|---|---|
-| **1. Niveles / capas** | `plan generate/execute/decompose`, `--structured-planning`, `hierarchy.rs`, `decomposition.rs` | Planificación jerárquica reparada hoy (7 defectos encadenados). `auto --structured-planning` completa un plan de 4 pasos y genera código correcto. A/B clásico vs jerárquico en curso (`DOCS/ABLACION_JERARQUIA.md`) | ✅ funcional · medición en curso |
+| **1. Niveles / capas** | `plan generate/execute/decompose`, `--structured-planning`, `hierarchy.rs`, `decomposition.rs` | A/B pareado (n=5): clásico **4/5** vs jerárquico **2/5**, McNemar **p=0.5** (no significativo). Causa medida: el plan decidía «a ciegas» y no había realimentación. Corregido con el ciclo **plan → ejecutar → observar → reparar** (prompt con rutas/herramientas reales, puerta de tests y fallback de reparación). `DOCS/ABLACION_JERARQUIA.md` | ⚠️ medición inicial en contra; mecanismo corregido, falta re-medir |
 | **2. Especialización** | `specialist synthesize` (rejection sampling por contrato), `train` (LoRA CPU), `quantize`, `validate`; pipeline completo ejecutado | Pipeline real: `qwen2.5-0.5b` → LoRA (loss 0.83 train / 0.65 val) → Q4_K_M (4.99x) → validación `passed=true` (n=3, PRELIMINAR) | ✅ pipeline · falta experimento controlado |
 | **3. Orquestación determinista** | Sandbox fail-closed, presupuesto tokens/coste/tiempo/CPU, estancamiento, aceptación, verificación en cascada | 13 tests privilegiados; presupuesto de CPU bloquea con medición real (`getrusage`) | ✅ |
 
@@ -23,7 +23,7 @@ efectiva **no** la da el número de parámetros. La da la combinación de:
 | Falta | Por qué | Herramienta ya lista |
 |---|---|---|
 | Experimento **especializado 0.5B vs 8B generalista** sobre la misma muestra | Requiere GPU libre para sintetizar/evaluar | `experiments/especializacion/{tasks.jsonl,evaluate.py,README.md}` |
-| A/B **clásico vs jerárquico** | Corriendo (10 corridas) | `scripts/ablate.py` con `LAI_STRUCTURED_PLANNING=1` |
+| Re-medir el A/B con el ciclo de reparación | El primer A/B dio 2/5 vs 4/5; el mecanismo que faltaba ya está implementado y hay que comprobarlo con la misma muestra | `scripts/ablate.py` + `LAI_STRUCTURED_PLANNING=1` |
 | n ≥ 30 por brazo para afirmar (Regla 12) | Cada corrida son minutos-horas | `swebench/registry.jsonl` |
 
 > **Regla 12/17:** ninguna de las cifras de esta tabla se presenta como
