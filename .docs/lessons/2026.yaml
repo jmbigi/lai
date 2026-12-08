@@ -1183,3 +1183,39 @@
     del modelo. Pre-registro en DOCS/PREREGISTRO_JERARQUICO_2026-12-08.md.
   estado: implementada
   fecha: 2026-12-08
+
+- id: L-2026-065
+  proyecto: lai
+  fase: implementacion
+  categoria: calidad
+  problema: >-
+    La condición `if iteration == 1 && task.contains("bug") || task.contains("fix")
+    || task.contains("error")` se interpretaba como `(iter==1 && bug) || fix ||
+    error` por la precedencia de `&&` sobre `||`. El contexto de reparación
+    contiene «fix it», así que la directiva de planificación se inyectaba en
+    todas las iteraciones: 14 inyecciones y 2 llamadas LLM extra por iteración,
+    hasta agotar el timeout de 900 s. Era invisible en revisión.
+  recomendacion: >-
+    Calcular el predicado una vez (`is_bug_task`) y combinarlo explícitamente
+    con `&&`; añadir test de regresión de la semántica. Un aviso del linter
+    («value assigned is never read») delató a la vez un bug de cola de pasos:
+    los warnings no son solo estilo.
+  estado: implementada
+  fecha: 2026-12-08
+
+- id: L-2026-066
+  proyecto: lai
+  fase: metodologia
+  categoria: evaluacion
+  problema: >-
+    El arnés de medición resolvía siempre `lai_rust/target/release/lai`. Al
+    recompilar durante una medición (implementar el Atomizer, corregir la
+    precedencia), las corridas siguientes usaban un binario distinto sin que
+    nada lo detectara. Medición contaminada y repetida en bucle.
+  recomendacion: >-
+    Congelar una copia del binario (`--binary`) y verificar su SHA-256 antes de
+    cada corrida, abortando si cambió (Regla 18.3). No recompilar mientras se
+    mide; los arreglos van después y se re-mide una sola vez con el binario
+    final congelado.
+  estado: implementada
+  fecha: 2026-12-08
