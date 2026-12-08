@@ -182,6 +182,13 @@ pub struct ChatRequest {
     /// la gramática internamente. Mutuamente excluyente con `grammar`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub json_schema: Option<serde_json::Value>,
+    /// Tipo de cuantización del KV cache (llama.cpp).
+    ///
+    /// Reduce memoria del KV cache: `q8_0` (8-bit), `q4_0` (4-bit), `fp16`, `fp8`, `fp32`.
+    /// En CPU-only con RAM limitada, `q8_0` ahorra ~50% vs `fp16` con pérdida mínima.
+    /// Requiere llama.cpp con soporte de cuantización de KV cache.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kv_cache_type: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -360,6 +367,13 @@ pub struct NativeChatRequest {
     /// la gramática internamente. Mutuamente excluyente con `grammar`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub json_schema: Option<serde_json::Value>,
+    /// Tipo de cuantización del KV cache (llama.cpp).
+    ///
+    /// Reduce memoria del KV cache: `q8_0` (8-bit), `q4_0` (4-bit), `fp16`, `fp8`, `fp32`.
+    /// En CPU-only con RAM limitada, `q8_0` ahorra ~50% vs `fp16` con pérdida mínima.
+    /// Requiere llama.cpp con soporte de cuantización de KV cache.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kv_cache_type: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -543,6 +557,7 @@ impl LlmClient {
             draft_model: self.draft_model.clone(),
             grammar: Some(grammar.to_string()),
             json_schema: None,
+            kv_cache_type: None,
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -597,6 +612,7 @@ impl LlmClient {
             draft_model: self.draft_model.clone(),
             grammar: None,
             json_schema: Some(schema.clone()),
+            kv_cache_type: None,
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -644,6 +660,7 @@ impl LlmClient {
             draft_model: self.draft_model.clone(),
             grammar: Some(grammar.to_string()),
             json_schema: None,
+            kv_cache_type: None,
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -768,6 +785,7 @@ impl LlmClient {
             draft_model: self.draft_model.clone(),
             grammar: None,
             json_schema: None,
+            kv_cache_type: None,
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -813,6 +831,7 @@ impl LlmClient {
             draft_model: self.draft_model.clone(),
             grammar: None,
             json_schema: None,
+            kv_cache_type: None,
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -874,6 +893,7 @@ impl LlmClient {
             draft_model: self.draft_model.clone(),
             grammar: None,
             json_schema: None,
+            kv_cache_type: None,
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -972,6 +992,7 @@ impl LlmClient {
             draft_model: self.draft_model.clone(),
             grammar: None,
             json_schema: None,
+            kv_cache_type: None,
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -1210,6 +1231,7 @@ mod tests {
             draft_model: None,
             grammar: None,
             json_schema: None,
+            kv_cache_type: None,
         };
         let json = serde_json::to_value(&payload).unwrap();
         assert_eq!(json["cache_prompt"], true);
@@ -1230,6 +1252,7 @@ mod tests {
             draft_model: None,
             grammar: None,
             json_schema: None,
+            kv_cache_type: None,
         };
         let json = serde_json::to_value(&without).unwrap();
         assert!(
