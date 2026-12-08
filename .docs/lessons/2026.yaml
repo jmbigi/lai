@@ -1073,3 +1073,21 @@
     reales, para que el plan no invente ni rutas ni nombres de herramienta.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-059
+  proyecto: lai
+  fase: evaluacion
+  categoria: metodologia
+  problema: >-
+    Dos corridas del mismo A/B (mismo binario, misma muestra de 5 tareas, mismo
+    modelo) dieron resultados distintos: clásico 4/5 vs jerárquico 2/5, y luego
+    clásico 2/5 vs jerárquico 3/5. La variabilidad del modelo es mayor que la
+    diferencia entre variantes.
+  recomendacion: >-
+    Con n=5 no se puede concluir nada en ninguna dirección, y publicar la primera
+    corrida como si lo fuera sería un error (Reglas 6 y 12). Antes de ampliar la
+    muestra, medir la varianza: repetir las mismas tareas varias veces para
+    estimar cuántas repeticiones hacen falta. Reducir varianza con temperatura 0
+    si el objetivo es comparar mecanismos, no explorar.
+  estado: implementada
+  fecha: 2026-12-07

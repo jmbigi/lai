@@ -14,7 +14,7 @@ efectiva **no** la da el número de parámetros. La da la combinación de:
 
 | Pilar | Qué existe | Evidencia medida | Estado |
 |---|---|---|---|
-| **1. Niveles / capas** | `plan generate/execute/decompose`, `--structured-planning`, `hierarchy.rs`, `decomposition.rs` | A/B pareado (n=5): clásico **4/5** vs jerárquico **2/5**, McNemar **p=0.5** (no significativo). Causa medida: el plan decidía «a ciegas» y no había realimentación. Corregido con el ciclo **plan → ejecutar → observar → reparar** (prompt con rutas/herramientas reales, puerta de tests y fallback de reparación). `DOCS/ABLACION_JERARQUIA.md` | ⚠️ medición inicial en contra; mecanismo corregido, falta re-medir |
+| **1. Niveles / capas** | `plan generate/execute/decompose`, `--structured-planning`, `hierarchy.rs`, `decomposition.rs` | Dos A/B pareados (n=5 cada uno): **4/5 vs 2/5** antes del ciclo de reparación y **2/5 vs 3/5** después (McNemar p=0.5 y p=1.0). La variabilidad del modelo entre corridas es **mayor que la diferencia entre variantes**: con n=5 no se puede concluir. El mecanismo que faltaba (plan a ciegas sin realimentación) está corregido: ciclo **plan → ejecutar → observar → reparar**, puerta de tests y prompt con rutas/herramientas reales. `DOCS/ABLACION_JERARQUIA{,_V2}.md` | ⚠️ sin conclusión estadística; mecanismo implementado, falta n≥30 o medir varianza |
 | **2. Especialización** | `specialist synthesize` (rejection sampling por contrato), `train` (LoRA CPU), `quantize`, `validate`; pipeline completo ejecutado | Pipeline real: `qwen2.5-0.5b` → LoRA (loss 0.83 train / 0.65 val) → Q4_K_M (4.99x) → validación `passed=true` (n=3, PRELIMINAR) | ✅ pipeline · falta experimento controlado |
 | **3. Orquestación determinista** | Sandbox fail-closed, presupuesto tokens/coste/tiempo/CPU, estancamiento, aceptación, verificación en cascada | 13 tests privilegiados; presupuesto de CPU bloquea con medición real (`getrusage`) | ✅ |
 
@@ -23,7 +23,8 @@ efectiva **no** la da el número de parámetros. La da la combinación de:
 | Falta | Por qué | Herramienta ya lista |
 |---|---|---|
 | Experimento **especializado 0.5B vs 8B generalista** sobre la misma muestra | Requiere GPU libre para sintetizar/evaluar | `experiments/especializacion/{tasks.jsonl,evaluate.py,README.md}` |
-| Re-medir el A/B con el ciclo de reparación | El primer A/B dio 2/5 vs 4/5; el mecanismo que faltaba ya está implementado y hay que comprobarlo con la misma muestra | `scripts/ablate.py` + `LAI_STRUCTURED_PLANNING=1` |
+| **Medir la varianza del arnés** | Dos A/B idénticos dieron 4/5 vs 2/5 y 2/5 vs 3/5: la varianza domina. Sin estimarla, ampliar la muestra es adivinar | Repetir las 5 tareas N veces y calcular la dispersión |
+| A/B con n ≥ 30 | Único modo de afirmar algo sobre la hipótesis (Regla 12) | `scripts/ablate.py` + `LAI_STRUCTURED_PLANNING=1` |
 | n ≥ 30 por brazo para afirmar (Regla 12) | Cada corrida son minutos-horas | `swebench/registry.jsonl` |
 
 > **Regla 12/17:** ninguna de las cifras de esta tabla se presenta como
