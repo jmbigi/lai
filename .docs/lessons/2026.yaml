@@ -1109,3 +1109,20 @@
     tokens exactos) es una pista fuerte de que el código no hizo lo que se creía.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-061
+  proyecto: lai
+  fase: metodologia
+  categoria: evaluacion
+  problema: >-
+    Antes de ampliar la muestra del A/B se necesitaba saber cuánta varianza hay
+    entre corridas idénticas. Sin ese dato, elegir «30 tareas» es adivinar: si la
+    sd entre repeticiones es del orden de la diferencia buscada, 30 corridas no
+    deciden nada.
+  recomendacion: >-
+    Medir primero la dispersión con `experiments/varianza/measure_variance.py`
+    (repite la misma muestra N veces y calcula sd entre repeticiones), y derivar
+    el tamaño de muestra con n = ((z_a + z_b) * sd / mde)^2. Publicar el número
+    con su supuesto (α=0.05, potencia 0.8) en vez de un «n≥30» genérico.
+  estado: implementada
+  fecha: 2026-12-08
