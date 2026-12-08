@@ -1297,10 +1297,25 @@ pub fn should_decompose(task: &str, workspace_files: usize) -> bool {
         return true;
     }
 
-    // Greenfield con un único entregable: no hay dependencias que coordinar.
+    // Greenfield con un único entregable trivial: no hay dependencias que coordinar.
+    // No basta con "crea " o "escribe ": una tarea greenfield con múltiples
+    // Requisitos (formatos, casos de error, validaciones) SI necesita plan.
     let single = SINGLE_UNIT_MARKERS.iter().any(|m| lower.contains(m));
     if single && workspace_files == 0 {
-        return false;
+        // Complejidad implícita: múltiples requisitos, casos de error, formatos específicos.
+        const COMPLEXITY_MARKERS: &[&str] = &[
+            "formato", "format", "validad", "validat", "caso", "casos",
+            "error", "raise", "valueerror", "exception", "excepción",
+            "vacío", "empty", "múltiple", "multiple", "varios", "several",
+            "h/", "m/", "s/", "horas", "minutos", "segundos",
+            "parse", "convert", "convierte", "transform",
+        ];
+        let has_complexity = COMPLEXITY_MARKERS.iter().any(|m| lower.contains(m));
+        if !has_complexity {
+            return false;
+        }
+        // Tiene marcadores de complejidad → merece plan aunque sea greenfield.
+        return true;
     }
 
     // Proyecto con código existente y tarea no trivial: descomponer.
@@ -1701,6 +1716,20 @@ mod step_normalization_tests {
     fn atomizer_skips_single_function_task() {
         assert!(!should_decompose(
             "escribe una función que sume dos números",
+            0
+        ));
+    }
+
+    #[test]
+    fn atomizer_decomposes_complex_greenfield() {
+        // Tarea greenfield con múltiples requisitos: formato, casos de error, validaciones.
+        assert!(should_decompose(
+            "Create parse_duration.py with parse_duration(s) that converts '1h30m', '90s', '2h' to seconds. Empty string returns 0. Raise ValueError on unknown unit.",
+            0
+        ));
+        // Greenfield con validaciones y casos edge.
+        assert!(should_decompose(
+            "crea un archivo con una función que valide y convierta formatos, manejando errores y casos vacíos",
             0
         ));
     }

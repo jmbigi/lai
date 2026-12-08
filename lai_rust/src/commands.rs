@@ -2672,6 +2672,17 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         let estimated_prompt =
             crate::session_budget::estimate_prompt_tokens(&messages, &native_tool_schemas);
         let mut reserve_tokens = estimated_prompt.saturating_add(4096);
+        
+        // Primero intentar tokenizador local (Roadmap P1 #5)
+        let model_name = &llm.model();
+        let local_tokens = crate::session_budget::estimate_prompt_tokens_real(model_name, &messages, &native_tool_schemas);
+        if local_tokens != estimated_prompt {
+            println!(
+                "🔢 Tokens reales (tokenizador local): {local_tokens} (estimados {estimated_prompt})"
+            );
+            reserve_tokens = local_tokens.saturating_add(4096);
+        }
+        
         // Si la estimación por caracteres se acerca al límite, se consulta el
         // tokenizador real de llama.cpp. Un fallo se reporta y se sigue con la
         // estimación conservadora (no se oculta).
@@ -2682,7 +2693,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             match llm.count_tokens(&text).await {
                 Ok(measured) => {
                     println!(
-                        "🔢 Tokens reales del prompt: {measured} (estimados {estimated_prompt})"
+                        "🔢 Tokens reales del prompt (servidor): {measured} (locales {reserve_tokens})"
                     );
                     reserve_tokens = (measured as u64).saturating_add(4096);
                 }

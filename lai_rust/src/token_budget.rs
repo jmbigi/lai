@@ -6,12 +6,14 @@
 //! T_disponible = C_efectivo - T_sistema - T_herramientas - T_respuesta - T_reserva
 //! ```
 //!
-//! Sin acceso al tokenizador exacto se usa una estimación **conservadora** y se
+//! Con el tokenizador real (Roadmap P1 #5) se usan los tokens exactos del modelo.
+//! Sin tokenizador local, se usa una estimación **conservadora** y se
 //! declara como tal: `estimate_tokens` (≈3 caracteres por token) subestima el
 //! número de tokens, así que el presupuesto resultante es más pequeño que el
 //! real. Nunca se presenta como una medición exacta.
 
 use crate::context_budget::estimate_tokens;
+use crate::tokenizer::{count_tokens_real, has_real_tokenizer};
 use std::sync::OnceLock;
 
 /// Presupuesto de la ventana repartido por responsabilidades.
@@ -43,7 +45,7 @@ impl TokenBudget {
         }
     }
 
-    /// Reparto real a partir del texto de sistema y de los esquemas.
+    /// Reparto real a partir del texto de sistema y de los esquemas (estimación por caracteres).
     pub fn measured(
         context_window: usize,
         system_text: &str,
@@ -55,6 +57,38 @@ impl TokenBudget {
             context_window,
             system_tokens: estimate_tokens(system_text).min(base.system_tokens.max(256)),
             tool_tokens: estimate_tokens(tools_json).min(base.tool_tokens.max(256)),
+            response_reserve: response_tokens.max(base.response_reserve),
+            safety_reserve: base.safety_reserve,
+        }
+    }
+
+    /// Reparto real usando el tokenizador exacto del modelo (Roadmap P1 #5).
+    ///
+    /// Si hay tokenizador local cargado, usa sus conteos exactos.
+    /// Si no, cae a la estimación por caracteres (conservadora).
+    pub fn measured_with_tokenizer(
+        context_window: usize,
+        model_name: &str,
+        system_text: &str,
+        tools_json: &str,
+        response_tokens: usize,
+    ) -> Self {
+        let base = Self::for_window(context_window);
+        let (system_tokens, tool_tokens) = if has_real_tokenizer(model_name) {
+            (
+                count_tokens_real(model_name, system_text).min(base.system_tokens.max(256)),
+                count_tokens_real(model_name, tools_json).min(base.tool_tokens.max(256)),
+            )
+        } else {
+            (
+                estimate_tokens(system_text).min(base.system_tokens.max(256)),
+                estimate_tokens(tools_json).min(base.tool_tokens.max(256)),
+            )
+        };
+        Self {
+            context_window,
+            system_tokens,
+            tool_tokens,
             response_reserve: response_tokens.max(base.response_reserve),
             safety_reserve: base.safety_reserve,
         }

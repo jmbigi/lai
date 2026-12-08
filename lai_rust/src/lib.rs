@@ -81,6 +81,7 @@ pub mod telemetry;
 pub mod test_manifest;
 pub mod token_audit;
 pub mod token_budget;
+pub mod tokenizer;
 pub mod tools;
 pub mod training;
 pub mod training_metrics;

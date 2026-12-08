@@ -419,6 +419,19 @@ pub fn estimate_prompt_tokens(messages: &[Message], tools: &[ToolSchema]) -> u64
     estimate_tokens(&prompt_text(messages, tools)) as u64
 }
 
+/// Estimación del prompt usando el tokenizador real del modelo (Roadmap P1 #5).
+///
+/// Si hay tokenizador local cargado, usa sus conteos exactos.
+/// Si no, cae a la estimación por caracteres (conservadora).
+pub fn estimate_prompt_tokens_real(
+    model_name: &str,
+    messages: &[Message],
+    tools: &[ToolSchema],
+) -> u64 {
+    let text = prompt_text(messages, tools);
+    crate::tokenizer::count_tokens_real(model_name, &text) as u64
+}
+
 /// Convierte USD a centavos enteros, redondeando hacia arriba para no
 /// subestimar el coste.
 pub fn usd_to_cents(usd: f64) -> u64 {

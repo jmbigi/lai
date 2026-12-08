@@ -19,11 +19,12 @@
 //! 2. Si el perfil `full` ocupa casi toda la ventana, el modelo no tiene sitio
 //!    para razonar: el perfil debe elegirse según la ventana, no por costumbre.
 //!
-//! Las cifras son **estimaciones por caracteres** (≈3 caracteres/token) salvo
-//! que se indique lo contrario; se declaran como tales y nunca se presentan como
-//! medición exacta del tokenizador.
+//! Con el tokenizador real (Roadmap P1 #5) se usan tokens exactos.
+//! Sin tokenizador, las cifras son **estimaciones por caracteres** (≈3 caracteres/token)
+//! y se declaran como tales; nunca se presentan como medición exacta.
 
 use crate::context_budget::estimate_tokens;
+use crate::tokenizer::{count_tokens_real, has_real_tokenizer};
 use crate::tools::{ToolProfile, ToolRegistry};
 
 /// Desglose del coste de una llamada.
@@ -230,7 +231,7 @@ pub fn suggest_profile_for_task(task: &str, context_window: usize) -> ToolProfil
     }
 }
 
-/// Audita un perfil concreto.
+/// Audita un perfil concreto (estimación por caracteres).
 pub fn audit(
     context_window: usize,
     profile: ToolProfile,
@@ -268,7 +269,60 @@ pub fn audit(
     }
 }
 
-/// Audita los cuatro perfiles para una ventana (para comparar).
+/// Audita un perfil concreto usando el tokenizador real del modelo (Roadmap P1 #5).
+///
+/// Si hay tokenizador local cargado, usa sus conteos exactos.
+/// Si no, cae a la estimación por caracteres (conservadora).
+pub fn audit_with_tokenizer(
+    context_window: usize,
+    model_name: &str,
+    profile: ToolProfile,
+    system_prompt: &str,
+    response_reserve: usize,
+) -> TokenAudit {
+    let registry = ToolRegistry::new();
+    let tools = registry.get_tools_schema_for(profile);
+    let tools_json = serde_json::to_string(&tools).unwrap_or_default();
+    
+    let (tool_tokens, system_tokens) = if has_real_tokenizer(model_name) {
+        (
+            count_tokens_real(model_name, &tools_json),
+            count_tokens_real(model_name, system_prompt),
+        )
+    } else {
+        (
+            estimate_tokens(&tools_json),
+            estimate_tokens(system_prompt),
+        )
+    };
+    
+    let safety_reserve = context_window.saturating_mul(5) / 100;
+
+    let fixed = tool_tokens + system_tokens;
+    let available = context_window
+        .saturating_sub(fixed)
+        .saturating_sub(response_reserve)
+        .saturating_sub(safety_reserve);
+
+    TokenAudit {
+        context_window,
+        profile: profile.as_str().to_string(),
+        tool_count: tools.len(),
+        tool_tokens,
+        system_tokens,
+        response_reserve,
+        safety_reserve,
+        available,
+        fixed_ratio: if context_window == 0 {
+            0.0
+        } else {
+            fixed as f64 / context_window as f64
+        },
+        overflows: fixed + response_reserve + safety_reserve > context_window,
+    }
+}
+
+/// Audita los cuatro perfiles para una ventana (para comparar) - estimación por caracteres.
 pub fn audit_all(
     context_window: usize,
     system_prompt: &str,
@@ -282,6 +336,24 @@ pub fn audit_all(
     ]
     .into_iter()
     .map(|p| audit(context_window, p, system_prompt, response_reserve))
+    .collect()
+}
+
+/// Audita los cuatro perfiles usando el tokenizador real del modelo (Roadmap P1 #5).
+pub fn audit_all_with_tokenizer(
+    context_window: usize,
+    model_name: &str,
+    system_prompt: &str,
+    response_reserve: usize,
+) -> Vec<TokenAudit> {
+    [
+        ToolProfile::Full,
+        ToolProfile::Lazy,
+        ToolProfile::BashOnly,
+        ToolProfile::Minimal,
+    ]
+    .into_iter()
+    .map(|p| audit_with_tokenizer(context_window, model_name, p, system_prompt, response_reserve))
     .collect()
 }
 
