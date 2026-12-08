@@ -70,3 +70,59 @@ repite.
 - Con la sd observada, derivar el tamaño de muestra para el A/B (Regla 12).
 
 Assisted-by: DeepSeek V4.1 Flash Fast (refuseless)
+
+---
+
+# Segunda parte — 2026-12-08 (tarde): timeouts, temperatura y logs
+
+## Antes
+
+- Un `timeout` se registraba como `FALLO`, mezclando un límite de recursos con
+  un fallo de corrección. `t2_duration` fallaba 5 de 6 veces por timeout (900 s)
+  pese a resolver en 397 s.
+- La temperatura del agente se tomaba del entorno sin registrarse; el plan de
+  ablaciones recomienda `LAI_TEMPERATURE=0` y la medición corrió a 0,2.
+- `capture_output=True` descartaba la salida: imposible diagnosticar un fallo
+  sin repetir la corrida (P1.30).
+- El JSON no incluía binario, modelo ni commit: el resultado no era auditable.
+
+## Después
+
+`experiments/varianza/measure_variance.py`:
+
+- `Run.status` ∈ {`ok`, `fail`, `timeout`, `invalid`}. El timeout deja de
+  contarse como fallo de corrección y se publica en una tabla propia («Tasa
+  entre corridas completadas, timeouts excluidos»).
+- `--temperature` (por defecto `LAI_TEMPERATURE` o 0.2) se exporta a cada
+  variante y se registra; varianza y A/B miden la misma configuración.
+- `--keep-logs` escribe `<tarea>.log` por corrida en `--log-dir` (stdout,
+  stderr, rc, duración). Permite diagnosticar sin repetir.
+- El JSON incluye `context`: modelo, backend, sha256 del binario, commit git,
+  temperatura, iteraciones, timeout y variables por variante (Regla 12). La
+  ruta del binario se guarda relativa al repositorio para no filtrar rutas
+  personales (P0.9).
+
+## Evidencia ejecutada
+
+```text
+python3 -m py_compile experiments/varianza/measure_variance.py  -> OK
+smoke real (t1_merge, 1 rep, --temperature 0 --keep-logs):
+  status ok, 97.6 s
+  JSON context: lai_binary_sha256 b581b16c49e7…, git_commit 75e46d0…
+  log escrito: logs/clasico_r1/t1_merge.log
+smoke timeout (--timeout 3):
+  status timeout, 3.0 s, tabla "timeouts" = 1
+  binary path: lai_rust/target/release/lai   (relativa, sin rutas personales)
+python3 scripts/check_metarules.py -> OK (107 comprobaciones)
+python -m pytest tests swebench   -> 394 passed, 9 skipped
+```
+
+## Pendiente (actualizado)
+
+- **A/B con n ≥ 11 por brazo**: derivado de la sd medida (23,1 pp en el caso
+  jerárquico). Son ~110 corridas × ~7 min ≈ 13 h de GPU; no se ejecuta en esta
+  sesión.
+- **`swebench/evaluate.py`**: ya existe y pasa sus 19 tests; no requiere trabajo.
+- Re-medición de `jerarquico` con la clasificación nueva de timeouts.
+
+Assisted-by: DeepSeek V4.1 Flash Fast (refuseless)

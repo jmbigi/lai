@@ -1144,3 +1144,20 @@
     no traen el campo `valid`.
   estado: implementada
   fecha: 2026-12-08
+
+- id: L-2026-063
+  proyecto: lai
+  fase: metodologia
+  categoria: evaluacion
+  problema: >-
+    El arnés de varianza contaba un timeout (límite de recursos) como fallo de
+    corrección, tomaba la temperatura del entorno sin registrarla y descartaba
+    la salida del agente, de modo que un fallo no se podía diagnosticar sin
+    repetir la corrida ni auditar después.
+  recomendacion: >-
+    Registrar el estado como ok/fail/timeout/invalid y publicar la tasa de éxito
+    también entre corridas completadas (timeouts excluidos); fijar y exportar la
+    temperatura; guardar un log por corrida (--keep-logs) y un bloque `context`
+    en el JSON con sha256 del binario, commit, modelo y parámetros (Regla 12).
+  estado: implementada
+  fecha: 2026-12-08

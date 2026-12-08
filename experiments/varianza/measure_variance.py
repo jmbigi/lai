@@ -20,6 +20,7 @@ No declara superioridad: su salida es un dato de diseño experimental.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -49,6 +50,9 @@ class Run:
     # Un run cuyo backend no respondía no es un fallo del modelo: es un error
     # del arnés y debe quedar fuera de las estadísticas (P1.19/P1.26).
     valid: bool = True
+    # "ok" | "fail" | "timeout" | "invalid". Un timeout es un límite de recursos,
+    # no un fallo de corrección: mezclarlos sesga la tasa a la baja.
+    status: str = "fail"
 
 
 def backend_alive(url: str, timeout: float = 5.0) -> bool:
@@ -81,13 +85,19 @@ def prepare_workdir(task: Path, dest: Path) -> None:
         subprocess.run(["git", *args], cwd=dest, check=False)
 
 
-def run_task(task: Path, env_extra: dict[str, str], model: str, timeout: int) -> tuple[bool, float, bool]:
-    """Devuelve (éxito, duración, válido).
+def run_task(
+    task: Path,
+    env_extra: dict[str, str],
+    model: str,
+    timeout: int,
+    log_dir: Path | None = None,
+) -> tuple[str, float, bool]:
+    """Devuelve (estado, duración, válido).
 
-    `válido` es False cuando la corrida no llegó a ejecutarse de verdad: el
-    binario terminó en menos de un segundo o devolvió un código de error de
-    arranque. Esos runs se excluyen de las estadísticas en vez de contarse como
-    fallos del modelo.
+    `estado` es "ok", "fail", "timeout" o "invalid":
+    - timeout: se agotó el límite de tiempo (recursos, no corrección).
+    - invalid: el backend no respondió o el binario falló al arrancar; es un
+      error del arnés y se excluye de las estadísticas.
     """
     prompt = (task / "task.txt").read_text(encoding="utf-8").strip()
     with tempfile.TemporaryDirectory(prefix="var-") as tmp:
@@ -96,30 +106,48 @@ def run_task(task: Path, env_extra: dict[str, str], model: str, timeout: int) ->
         started = time.time()
         rc: int | None = None
         timed_out = False
-        # Un timeout cuenta como fallo de la corrida, no como error del arnés.
+        stdout = stderr = ""
+        # Un timeout cuenta como límite de recursos, no como error del arnés.
         try:
             proc = subprocess.run(
-                [str(LAI_BIN), "--model", model, "--base-url",
-                 "http://127.0.0.1:11434/v1", "auto", prompt,
-                 "--max-iterations", "6"],
+                [str(LAI_BIN), "--model", model, "--base-url", BASE_URL,
+                 "auto", prompt, "--max-iterations", "6"],
                 cwd=workdir, capture_output=True, text=True, timeout=timeout,
                 env={**os.environ, **env_extra}, check=False,
             )
             rc = proc.returncode
-        except subprocess.TimeoutExpired:
+            stdout, stderr = proc.stdout or "", proc.stderr or ""
+        except subprocess.TimeoutExpired as exc:
             timed_out = True
+            if log_dir is not None:
+                stdout = (exc.stdout or b"").decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+                stderr = (exc.stderr or b"").decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
         duration = time.time() - started
 
+        # Log por corrida: sin esto no se puede diagnosticar un fallo sin repetirlo.
+        if log_dir is not None:
+            log_dir.mkdir(parents=True, exist_ok=True)
+            (log_dir / f"{task.name}.log").write_text(
+                f"# task: {task.name}\n# env: {env_extra}\n# rc: {rc}\n"
+                f"# timeout: {timed_out}\n# duration_s: {round(duration, 1)}\n\n"
+                f"===== STDOUT =====\n{stdout}\n\n===== STDERR =====\n{stderr}\n",
+                encoding="utf-8",
+            )
+
+        if timed_out:
+            return "timeout", round(duration, 1), True
+
         # Sin tiempo real de trabajo no hay medición: el backend no respondió.
-        valid = timed_out or (duration >= 1.0 and rc in (0, 1))
+        valid = duration >= 1.0 and rc in (0, 1)
         if not valid:
-            return False, round(duration, 1), False
+            return "invalid", round(duration, 1), False
 
         verify = subprocess.run(
             ["bash", str((task / "verify.sh").resolve())],
             cwd=workdir, capture_output=True, text=True, check=False,
         )
-        return verify.returncode == 0, round(duration, 1), True
+        status = "ok" if verify.returncode == 0 else "fail"
+        return status, round(duration, 1), True
 
 
 def stats(values: list[float]) -> tuple[float, float, float, float]:
@@ -146,6 +174,44 @@ def required_repeats(sd: float, mde: float, z_alpha: float = 1.96, z_beta: float
     return max(2, math.ceil(n))
 
 
+def sha256_file(path: Path) -> str | None:
+    """SHA-256 de un archivo, o None si no se puede leer."""
+    try:
+        h = hashlib.sha256()
+        with path.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    except OSError:
+        return None
+
+
+def collect_context(args: argparse.Namespace, variants) -> dict:
+    """Contexto de ejecución para que el resultado sea auditable (Regla 12)."""
+    commit = None
+    try:
+        commit = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=REPO, capture_output=True, text=True, check=False,
+        ).stdout.strip() or None
+    except OSError:
+        pass
+    return {
+        "model": args.model,
+        "backend": BASE_URL,
+        # Ruta relativa al repo: los artefactos no deben llevar rutas personales.
+        "lai_binary": str(LAI_BIN.relative_to(REPO)) if LAI_BIN.is_relative_to(REPO) else LAI_BIN.name,
+        "lai_binary_sha256": sha256_file(LAI_BIN),
+        "git_commit": commit,
+        "temperature": args.temperature,
+        "max_iterations": 6,
+        "timeout_s": args.timeout,
+        "variants": {name: env for name, env in variants},
+        "repeats": args.repeats,
+        "mde": args.mde,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tasks", required=True)
@@ -156,6 +222,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mde", type=float, default=0.20, help="diferencia a detectar (fracción)")
     parser.add_argument("--json", default=None)
     parser.add_argument("--out", default=None)
+    parser.add_argument(
+        "--keep-logs",
+        action="store_true",
+        help="guardar la salida del agente por corrida en --log-dir (P1.30)",
+    )
+    parser.add_argument(
+        "--log-dir",
+        default="experiments/varianza/logs",
+        help="directorio para los logs cuando se usa --keep-logs",
+    )
+    parser.add_argument(
+        "--temperature",
+        default=os.environ.get("LAI_TEMPERATURE", "0.2"),
+        help="temperatura del agente; se exporta como LAI_TEMPERATURE y se registra",
+    )
     parser.add_argument(
         "--only-variant",
         action="append",
@@ -190,6 +271,11 @@ def main(argv: list[str] | None = None) -> int:
             env[k.strip()] = v.strip()
         variants.append((name.strip(), env))
 
+    # Temperatura explícita y uniforme: varianza y A/B deben medir la misma
+    # configuración. Se exporta a cada variante y se registra en el JSON.
+    for _name, env in variants:
+        env.setdefault("LAI_TEMPERATURE", str(args.temperature))
+
     if args.only_variant:
         wanted = set(args.only_variant)
         unknown = wanted - {n for n, _ in variants}
@@ -218,11 +304,13 @@ def main(argv: list[str] | None = None) -> int:
                 success=raw["success"],
                 duration_s=raw["duration_s"],
                 valid=raw.get("valid", True),
+                status=raw.get("status", "ok" if raw["success"] else "fail"),
             )
             # Los JSON antiguos no traían `valid`: un run de 0 s es un fallo de
             # arnés, no una medición.
             if run.duration_s < 1.0:
                 run.valid = False
+                run.status = "invalid"
             if run.valid:
                 runs.append(run)
                 seen.add((run.variant, run.repeat, run.task))
@@ -247,17 +335,29 @@ def main(argv: list[str] | None = None) -> int:
                     )
                     return 3
                 print(f"→ {name} r{repeat} / {task.name} …", flush=True)
-                ok, dur, valid = run_task(task, env, args.model, args.timeout)
-                runs.append(Run(name, repeat, task.name, ok, dur, valid))
-                tag = "OK" if ok else "FALLO"
-                if not valid:
-                    tag = "INVÁLIDO (arnés)"
-                print(f"   {tag} {dur}s", flush=True)
+                log_dir = (
+                    Path(args.log_dir) / f"{name}_r{repeat}"
+                    if args.keep_logs
+                    else None
+                )
+                status, dur, valid = run_task(
+                    task, env, args.model, args.timeout, log_dir
+                )
+                runs.append(Run(name, repeat, task.name, status == "ok", dur, valid, status))
+                label = {
+                    "ok": "OK",
+                    "fail": "FALLO",
+                    "timeout": "TIMEOUT",
+                    "invalid": "INVÁLIDO (arnés)",
+                }.get(status, status.upper())
+                print(f"   {label} {dur}s", flush=True)
 
     lines = [
         "# Varianza del arnés (diseño experimental)",
         "",
         f"- **Modelo:** `{args.model}` · **Repeticiones:** {args.repeats} · **Tareas:** {len(tasks)}",
+        f"- **Temperatura:** {args.temperature} · **Timeout:** {args.timeout} s · "
+        f"**Iteraciones máx.:** 6",
         "- **Propósito:** estimar cuánta dispersión hay entre corridas idénticas antes de",
         "  ampliar la muestra. No declara superioridad.",
         "",
@@ -278,6 +378,7 @@ def main(argv: list[str] | None = None) -> int:
 
     for name in report_names:
         per_repeat = []
+        per_repeat_completed = []
         for repeat in range(1, args.repeats + 1):
             # Solo cuentan los runs válidos: un backend caído no es un fallo
             # del modelo y sesgaría la tasa hacia abajo.
@@ -286,10 +387,19 @@ def main(argv: list[str] | None = None) -> int:
                 if r.variant == name and r.repeat == repeat and r.valid
             ]
             per_repeat.append(sum(1 for r in rs if r.success) / len(rs) if rs else None)
+        # Tasa entre corridas completadas: un timeout es un límite de recursos,
+        # no un fallo de corrección, así que se reporta por separado.
+        completed = [r for r in rs if r.status != "timeout"]
+        per_repeat_completed.append(
+            sum(1 for r in completed if r.success) / len(completed)
+            if completed
+            else None
+        )
         valid_values = [p for p in per_repeat if p is not None]
         mean, sd, lo, hi = stats(valid_values)
         summary[name] = {
             "per_repeat": per_repeat,
+            "per_repeat_completed": per_repeat_completed,
             "mean": mean,
             "sd": sd,
             "min": lo,
@@ -297,6 +407,9 @@ def main(argv: list[str] | None = None) -> int:
             "valid_repeats": len(valid_values),
             "invalid_runs": sum(
                 1 for r in runs if r.variant == name and not r.valid
+            ),
+            "timeouts": sum(
+                1 for r in runs if r.variant == name and r.status == "timeout"
             ),
         }
         cells = " | ".join(
@@ -306,6 +419,26 @@ def main(argv: list[str] | None = None) -> int:
             f"| `{name}` | {cells} | {mean * 100:.1f} % | {sd * 100:.1f} pp | "
             f"{lo * 100:.0f}–{hi * 100:.0f} % |"
         )
+
+    # Segunda tabla: excluye timeouts del denominador.
+    lines += [
+        "",
+        "### Tasa entre corridas completadas (timeouts excluidos)",
+        "",
+        "Un timeout es un límite de recursos, no un fallo de corrección. Esta tabla",
+        "responde a «cuando el agente termina, ¿acierta?».",
+        "",
+        "| Variante | " + " | ".join(f"r{i}" for i in range(1, args.repeats + 1))
+        + " | timeouts |",
+        "|---|" + "---|" * args.repeats + "---:|",
+    ]
+    for name in report_names:
+        s = summary[name]
+        cells = " | ".join(
+            "sin datos" if p is None else f"{p * 100:.0f} %"
+            for p in s["per_repeat_completed"]
+        )
+        lines.append(f"| `{name}` | {cells} | {s['timeouts']} |")
 
     lines += ["", "## Repeticiones necesarias", ""]
     for name, s in summary.items():
@@ -351,7 +484,14 @@ def main(argv: list[str] | None = None) -> int:
         Path(args.out).write_text(md, encoding="utf-8")
     if args.json:
         Path(args.json).write_text(
-            json.dumps({"runs": [asdict(r) for r in runs], "summary": summary}, indent=2),
+            json.dumps(
+                {
+                    "context": collect_context(args, variants),
+                    "runs": [asdict(r) for r in runs],
+                    "summary": summary,
+                },
+                indent=2,
+            ),
             encoding="utf-8",
         )
     return 0
