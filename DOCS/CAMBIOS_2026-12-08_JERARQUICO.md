@@ -87,3 +87,28 @@ El informe usa el valor real de `--max-iterations` en vez de un 6 fijo.
   fallo era invisible en revisión y costaba minutos de GPU por iteración.
 
 Assisted-by: DeepSeek V4.1 Flash (opencode)
+
+## Añadido posterior — Conjunto B multi-archivo (2026-12-08)
+
+El pre-registro (§3.1) exige 5 tareas multi-archivo para el régimen donde la
+descomposición sí aplica. Creadas en `scripts/tasks_compare_multi/`:
+
+| Tarea | Régimen |
+|---|---|
+| `b1_list_endpoint` | endpoint nuevo reutilizando el modelo + test |
+| `b2_move_function` | mover función entre módulos y actualizar importadores |
+| `b3_cross_module_bug` | bug que cruza firma y llamada en dos módulos |
+| `b4_validation_propagation` | validación en el modelo propagada a 2 consumidores |
+| `b5_class_refactor` | encapsular clase usada por 3 archivos |
+
+Cada una incluye `setup/`, `verify.sh` y un oráculo. El validador
+`scripts/tasks_compare_multi/validate_tasks.py` comprueba las dos direcciones:
+
+| Comprobación | Resultado |
+|---|---|
+| El `setup/` inicial **falla** `verify.sh` (la tarea mide algo) | 5/5 |
+| El oráculo hace que `verify.sh` **pase** (resoluble y grader correcto) | 5/5 |
+
+Sin ejecutar modelos: la medición multi-archivo queda pendiente de los
+presupuestos separados `--plan-budget`/`--repair-budget` (requiere recompilar,
+así que no se toca hasta que termine la medición en curso).

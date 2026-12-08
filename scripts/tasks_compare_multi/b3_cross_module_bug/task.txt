@@ -1,0 +1,1 @@
+final_price([100, 200]) must be 270.0 (a 10 percent discount), but it returns a nonsense value. The bug crosses calc/ops.py and calc/service.py: apply_discount is expected to receive a percentage (25 means 25 percent), while the caller passes 10. Fix the semantics so the tests pass; do not weaken the tests.

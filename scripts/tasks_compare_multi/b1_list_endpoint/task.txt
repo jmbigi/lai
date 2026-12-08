@@ -1,0 +1,1 @@
+Add a list_users() endpoint to app/routes.py that returns a list with User.to_dict() for every user, reusing the existing User.to_dict() method (do not duplicate the dict construction). Update tests/test_routes.py with a test named test_list_users that verifies the two users. Keep get_user behavior unchanged.

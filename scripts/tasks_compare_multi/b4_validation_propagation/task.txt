@@ -1,0 +1,1 @@
+Add validation to orders/model.py: Order must reject a quantity that is not a positive integer (raise ValueError). Both consumers, orders/service.py and orders/api.py, must surface that ValueError to their callers. Keep valid orders working.

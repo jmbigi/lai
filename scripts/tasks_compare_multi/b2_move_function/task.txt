@@ -1,0 +1,1 @@
+Move the normalize function from pkg/text.py to pkg/utils.py. Update every importer so behavior is unchanged, and make sure pkg/text.py no longer defines normalize. slugify and report must keep working.

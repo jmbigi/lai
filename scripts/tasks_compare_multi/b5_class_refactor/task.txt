@@ -1,0 +1,1 @@
+Refactor shop/cart.py so the entries list is private and consumers no longer touch it. Expose items() returning a list of dict copies (one per entry, with sku, price and qty). Update shop/checkout.py, shop/receipt.py and shop/discounts.py to use the new API. The existing tests must keep passing and the totals must not change.
