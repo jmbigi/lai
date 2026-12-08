@@ -189,6 +189,14 @@ pub struct ChatRequest {
     /// Requiere llama.cpp con soporte de cuantización de KV cache.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kv_cache_type: Option<String>,
+    /// Adaptador LoRA para hot-swap (llama.cpp).
+    ///
+    /// Permite cargar un modelo base una vez y cambiar adaptadores LoRA
+    /// en caliente sin recargar el modelo completo. El path debe ser un
+    /// archivo .gguf o .safetensors compatible con llama.cpp --lora.
+    /// Requiere llama.cpp con soporte de LoRA (--lora flag).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lora_adapter: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -374,6 +382,14 @@ pub struct NativeChatRequest {
     /// Requiere llama.cpp con soporte de cuantización de KV cache.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub kv_cache_type: Option<String>,
+    /// Adaptador LoRA para hot-swap (llama.cpp).
+    ///
+    /// Permite cargar un modelo base una vez y cambiar adaptadores LoRA
+    /// en caliente sin recargar el modelo completo. El path debe ser un
+    /// archivo .gguf o .safetensors compatible con llama.cpp --lora.
+    /// Requiere llama.cpp con soporte de LoRA (--lora flag).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lora_adapter: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -393,6 +409,13 @@ pub struct LlmClient {
     /// El modelo borrador debe ser de la misma familia de tokenizadores.
     /// Requiere llama.cpp con soporte de decodificación especulativa.
     draft_model: Option<String>,
+    /// Adaptador LoRA para hot-swap (llama.cpp).
+    ///
+    /// Permite cargar un modelo base una vez y cambiar adaptadores LoRA
+    /// en caliente sin recargar el modelo completo. El path debe ser un
+    /// archivo .gguf o .safetensors compatible con llama.cpp --lora.
+    /// Requiere llama.cpp con soporte de LoRA (--lora flag).
+    lora_adapter: Option<String>,
     /// Compartido con la política de redirecciones de reqwest: una redirección
     /// también es una petición saliente y debe respetar la Regla 4.
     allow_remote_redirects: Arc<AtomicBool>,
@@ -430,6 +453,7 @@ impl LlmClient {
             allow_remote: false,
             temperature: 0.7,
             draft_model: None,
+            lora_adapter: None,
             allow_remote_redirects,
             client,
         }
@@ -449,6 +473,22 @@ impl LlmClient {
     /// Requiere llama.cpp con soporte de decodificación especulativa.
     pub fn with_draft_model(mut self, draft_model: String) -> Self {
         self.draft_model = Some(draft_model);
+        self
+    }
+
+    /// Configura un adaptador LoRA para hot-swap (llama.cpp).
+    ///
+    /// Permite cargar un modelo base una vez y cambiar adaptadores LoRA
+    /// en caliente sin recargar el modelo completo. El path debe ser un
+    /// archivo .gguf o .safetensors compatible con llama.cpp --lora.
+    /// Requiere llama.cpp con soporte de LoRA (--lora flag).
+    ///
+    /// Arquitectura LoRA hot-swap (Sugerencia 7 del roadmap):
+    /// - 1 modelo base (ej. Qwen2.5-Coder-3B, ~2GB) + N adaptadores LoRA (~50MB c/u)
+    /// - En lugar de cargar N modelos completos (N * 2GB), solo 2GB + N * 50MB
+    /// - Cambio de adaptador en <100ms vs ~30s para cargar modelo completo
+    pub fn with_lora_adapter(mut self, lora_path: String) -> Self {
+        self.lora_adapter = Some(lora_path);
         self
     }
 
@@ -555,6 +595,7 @@ impl LlmClient {
             )])),
             cache_prompt: Some(self.cache_prompt()),
             draft_model: self.draft_model.clone(),
+            lora_adapter: self.lora_adapter.clone(),
             grammar: Some(grammar.to_string()),
             json_schema: None,
             kv_cache_type: None,
@@ -610,6 +651,7 @@ impl LlmClient {
             )])),
             cache_prompt: Some(self.cache_prompt()),
             draft_model: self.draft_model.clone(),
+            lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: Some(schema.clone()),
             kv_cache_type: None,
@@ -658,6 +700,7 @@ impl LlmClient {
             )])),
             cache_prompt: Some(self.cache_prompt()),
             draft_model: self.draft_model.clone(),
+            lora_adapter: self.lora_adapter.clone(),
             grammar: Some(grammar.to_string()),
             json_schema: None,
             kv_cache_type: None,
@@ -783,6 +826,7 @@ impl LlmClient {
             )])),
             cache_prompt: Some(self.cache_prompt()),
             draft_model: self.draft_model.clone(),
+            lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: None,
             kv_cache_type: None,
@@ -829,6 +873,7 @@ impl LlmClient {
             )])),
             cache_prompt: Some(self.cache_prompt()),
             draft_model: self.draft_model.clone(),
+            lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: None,
             kv_cache_type: None,
@@ -891,6 +936,7 @@ impl LlmClient {
             )])),
             cache_prompt: Some(self.cache_prompt()),
             draft_model: self.draft_model.clone(),
+            lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: None,
             kv_cache_type: None,
@@ -990,6 +1036,7 @@ impl LlmClient {
             )])),
             cache_prompt: Some(self.cache_prompt()),
             draft_model: self.draft_model.clone(),
+            lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: None,
             kv_cache_type: None,
@@ -1229,6 +1276,7 @@ mod tests {
             chat_template_kwargs: None,
             cache_prompt: Some(true),
             draft_model: None,
+            lora_adapter: None,
             grammar: None,
             json_schema: None,
             kv_cache_type: None,
@@ -1250,6 +1298,7 @@ mod tests {
             chat_template_kwargs: None,
             cache_prompt: None,
             draft_model: None,
+            lora_adapter: None,
             grammar: None,
             json_schema: None,
             kv_cache_type: None,
