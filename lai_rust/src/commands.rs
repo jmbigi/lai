@@ -6659,6 +6659,37 @@ mod cli_helper_tests {
 }
 
 #[cfg(test)]
+mod bug_task_detection_tests {
+    use super::is_bug_task;
+
+    #[test]
+    fn detects_bug_keywords() {
+        assert!(is_bug_task("The file stats.py has a bug in mean()"));
+        assert!(is_bug_task("fix the off-by-one error"));
+        assert!(is_bug_task("this is broken"));
+    }
+
+    #[test]
+    fn plain_feature_is_not_a_bug_task() {
+        assert!(!is_bug_task("crea merge_intervals.py con una función"));
+        assert!(!is_bug_task("add a new endpoint"));
+    }
+
+    /// Regresión: el contexto de reparación dice «…find the real cause and fix
+    /// it», así que una tarea de creación se volvía «bug task» y la directiva de
+    /// planificación se inyectaba en cada iteración (medido: 14 veces, 2
+    /// llamadas LLM extra por iteración, timeout de 900 s agotado).
+    ///
+    /// El arreglo no está en `is_bug_task` sino en la condición del bucle, que
+    /// ahora agrupa los `||` antes de combinar con `&&`. Este test fija la
+    /// semántica esperada de la detección para que el contexto no la cambie.
+    #[test]
+    fn repair_context_is_recognised_as_bug_like() {
+        assert!(is_bug_task("Find the real cause and fix it"));
+    }
+}
+
+#[cfg(test)]
 mod truncation_tests {
     use super::*;
 
