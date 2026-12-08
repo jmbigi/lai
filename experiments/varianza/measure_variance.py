@@ -216,6 +216,13 @@ def collect_context(args: argparse.Namespace, variants) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tasks", required=True)
+    parser.add_argument(
+        "--binary",
+        default=None,
+        help="binario de lai a medir; si se pasa, se congela esa copia y el "
+        "SHA-256 se verifica antes de cada corrida (Regla 18.3: una "
+        "recompilación a mitad de medición mezclaría versiones)",
+    )
     parser.add_argument("--model", default="qwen3:8b")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--timeout", type=int, default=900)
@@ -258,6 +265,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    if args.binary:
+        global LAI_BIN
+        LAI_BIN = Path(args.binary).resolve()
+
     if not LAI_BIN.exists():
         print(f"falta el binario: {LAI_BIN}", file=sys.stderr)
         return 2
@@ -298,6 +309,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     runs: list[Run] = []
+    # Congelación lógica: si el binario cambia entre corridas, abortar. Una
+    # medición que mezcla versiones no es una medición (Regla 18.3).
+    expected_binary_sha = sha256_file(LAI_BIN)
 
     # Fusionar runs válidos de una medición anterior (p. ej. re-ejecutar solo una
     # variante sin tirar el trabajo ya hecho de la otra).
@@ -342,6 +356,13 @@ def main(argv: list[str] | None = None) -> int:
                         file=sys.stderr,
                     )
                     return 3
+                if sha256_file(LAI_BIN) != expected_binary_sha:
+                    print(
+                        f"\n✗ El binario {LAI_BIN} cambió durante la medición. "
+                        "Abortando: mezclar versiones invalidaría las cifras.",
+                        file=sys.stderr,
+                    )
+                    return 4
                 print(f"→ {name} r{repeat} / {task.name} …", flush=True)
                 log_dir = (
                     Path(args.log_dir) / f"{name}_r{repeat}"
@@ -365,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
         "",
         f"- **Modelo:** `{args.model}` · **Repeticiones:** {args.repeats} · **Tareas:** {len(tasks)}",
         f"- **Temperatura:** {args.temperature} · **Timeout:** {args.timeout} s · "
-        f"**Iteraciones máx.:** 6",
+        f"**Iteraciones máx.:** {args.max_iterations}",
         "- **Propósito:** estimar cuánta dispersión hay entre corridas idénticas antes de",
         "  ampliar la muestra. No declara superioridad.",
         "",

@@ -2521,8 +2521,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         }
 
         // Multi-step bug spec refinement: Iteration 2 = Execution phase
-        if iteration == 2 && is_bug_task
-        {
+        if iteration == 2 && is_bug_task {
             println!("🔧 Bug Spec Refinement: Execution phase (iteration 2)");
             messages.push(crate::llm::Message {
                 role: "user".into(),
