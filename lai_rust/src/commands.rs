@@ -1825,10 +1825,20 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
                 }
             }
             Err(e) => {
+                // Este `Err` incluye el caso «plan completado pero sin tests en
+                // verde»: precisamente el que necesita realimentación. Sin
+                // asignar el contexto aquí, la reparación repetía el mismo
+                // prompt a ciegas (medido: t5 usó exactamente los mismos 103114
+                // tokens en ambos modos, señal de que no se inyectó nada).
                 eprintln!(
-                    "❌ Structured planning failed: {}. Falling back to classic auto mode.",
-                    e
+                    "⚠ Structured planning no verificable: {e}. \
+                     Se repara con el bucle clásico usando el fallo observado."
                 );
+                plan_repair_context = Some(format!(
+                    "A previous attempt executed a step-by-step plan and the result \
+                     could NOT be verified. Observed problem: {e}. \
+                     Inspect the current files, find the real cause and fix it."
+                ));
             }
         }
     }

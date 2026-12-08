@@ -1091,3 +1091,21 @@
     si el objetivo es comparar mecanismos, no explorar.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-060
+  proyecto: lai
+  fase: planificacion-jerarquica
+  categoria: correccion
+  problema: >-
+    El contexto de reparación se asignaba solo cuando el plan terminaba con estado
+    distinto de `Completed`. Cuando el plan completaba sus pasos pero fallaba la
+    puerta de tests, `execute_structured_plan` devolvía `Err` y esa rama NO
+    asignaba contexto: la reparación repetía el mismo prompt a ciegas. Señal que
+    lo delató: t5 consumió exactamente los mismos 103114 tokens en ambos modos,
+    imposible si el prompt hubiera cambiado.
+  recomendacion: >-
+    Toda rama de fallo debe alimentar la fase de reparación con su motivo, no solo
+    la de estado distinto de Completed. Un dato idéntico al de otra variante (aquí,
+    tokens exactos) es una pista fuerte de que el código no hizo lo que se creía.
+  estado: implementada
+  fecha: 2026-12-07
