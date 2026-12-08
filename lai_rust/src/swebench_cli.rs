@@ -187,7 +187,11 @@ pub fn run(opts: SweBenchOptions) -> Result<(), String> {
         args.push("--max-iterations".into());
         args.push(opts.max_iterations.to_string());
         push_flag(&mut args, "--profile", Some(&opts.profile));
-        push_flag(&mut args, "--scaffolding-version", opts.scaffolding_version.as_deref());
+        push_flag(
+            &mut args,
+            "--scaffolding-version",
+            opts.scaffolding_version.as_deref(),
+        );
         run_python(&root, "registry.py", &args, &opts)?;
     }
 

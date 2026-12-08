@@ -584,7 +584,7 @@ impl Default for SpecialistLoRAConfig {
         // - Solo aumentar rank cuando haya underfitting medido en eval held-out
         Self {
             rank: 16,
-            alpha: 32.0,  // alpha = 2 * rank (receta estándar)
+            alpha: 32.0, // alpha = 2 * rank (receta estándar)
             dropout: 0.05,
             // Receta estándar: all-linear (atención + MLP)
             target_modules: vec![
@@ -600,7 +600,7 @@ impl Default for SpecialistLoRAConfig {
             epochs: 3,
             batch_size: 1,
             qlora: false,
-            gradient_accumulation_steps: 16,  // batch efectivo = 16
+            gradient_accumulation_steps: 16, // batch efectivo = 16
             max_seq_length: 2048,
             warmup_steps: 100,
             weight_decay: 0.01,
@@ -709,13 +709,25 @@ pub enum SpecialistCommands {
         data_path: String,
         #[arg(help = "Usar QLoRA", long)]
         qlora: bool,
-        #[arg(help = "Rank LoRA (receta estándar: 16-32; solo subir si hay underfitting medido)", long, default_value = "16")]
+        #[arg(
+            help = "Rank LoRA (receta estándar: 16-32; solo subir si hay underfitting medido)",
+            long,
+            default_value = "16"
+        )]
         rank: usize,
-        #[arg(help = "Alpha (receta estándar: alpha = 2*rank)", long, default_value = "32")]
+        #[arg(
+            help = "Alpha (receta estándar: alpha = 2*rank)",
+            long,
+            default_value = "32"
+        )]
         alpha: f32,
         #[arg(help = "Epochs", long, default_value = "3")]
         epochs: usize,
-        #[arg(help = "Batch size (receta estándar: batch efectivo ≤ 32)", long, default_value = "1")]
+        #[arg(
+            help = "Batch size (receta estándar: batch efectivo ≤ 32)",
+            long,
+            default_value = "1"
+        )]
         batch_size: usize,
         #[arg(
             help = "Contexto de entrenamiento (c=b=ub). Con el build 12578 y \
@@ -725,7 +737,11 @@ pub enum SpecialistCommands {
             default_value = "256"
         )]
         max_seq_length: usize,
-        #[arg(help = "Learning rate (receta estándar QLoRA: 2e-4)", long, default_value = "2e-4")]
+        #[arg(
+            help = "Learning rate (receta estándar QLoRA: 2e-4)",
+            long,
+            default_value = "2e-4"
+        )]
         learning_rate: f32,
         #[arg(
             help = "Clases de tarea (ej: CodeEdit,Verification)",
@@ -791,7 +807,11 @@ pub enum SpecialistCommands {
         quant_output: String,
         #[arg(help = "Usar QLoRA", long)]
         qlora: bool,
-        #[arg(help = "Rank LoRA (receta estándar: 16-32; solo subir si hay underfitting medido)", long, default_value = "16")]
+        #[arg(
+            help = "Rank LoRA (receta estándar: 16-32; solo subir si hay underfitting medido)",
+            long,
+            default_value = "16"
+        )]
         rank: usize,
         #[arg(help = "Epochs de entrenamiento", long, default_value = "1")]
         epochs: usize,

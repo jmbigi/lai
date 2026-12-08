@@ -55,7 +55,7 @@ impl Default for LoRAConfig {
         // - Solo aumentar rank cuando haya underfitting medido en eval held-out
         Self {
             rank: 16,
-            alpha: 32.0,  // alpha = 2 * rank (receta estándar)
+            alpha: 32.0, // alpha = 2 * rank (receta estándar)
             dropout: 0.05,
             // Receta estándar: all-linear (atención + MLP)
             target_modules: vec![
@@ -71,7 +71,7 @@ impl Default for LoRAConfig {
             epochs: 3,
             batch_size: 1,
             qlora: false,
-            gradient_accumulation_steps: 16,  // batch efectivo = 16
+            gradient_accumulation_steps: 16, // batch efectivo = 16
             max_seq_length: 2048,
             warmup_steps: 100,
             weight_decay: 0.01,
@@ -302,18 +302,27 @@ impl LoRATrainer {
         let mut out = String::new();
 
         // Tokens FIM por defecto (Qwen/Gemma/Llama estándar)
-        let fim_prefix = self.config.lora_config.fim_prefix_token
+        let fim_prefix = self
+            .config
+            .lora_config
+            .fim_prefix_token
             .as_deref()
             .unwrap_or("<fim_prefix>");
-        let fim_middle = self.config.lora_config.fim_middle_token
+        let fim_middle = self
+            .config
+            .lora_config
+            .fim_middle_token
             .as_deref()
             .unwrap_or("<fim_middle>");
-        let fim_suffix = self.config.lora_config.fim_suffix_token
+        let fim_suffix = self
+            .config
+            .lora_config
+            .fim_suffix_token
             .as_deref()
             .unwrap_or("<fim_suffix>");
 
-        let use_fim = self.config.lora_config.fim_mid_training
-            && self.config.lora_config.fim_ratio > 0.0;
+        let use_fim =
+            self.config.lora_config.fim_mid_training && self.config.lora_config.fim_ratio > 0.0;
 
         let mut fim_sample_count = 0;
         let total_samples = content.lines().count();
@@ -347,12 +356,10 @@ impl LoRATrainer {
                         out.push_str(" ");
                         // Para FIM, el completion sería el "middle" (lo que va en el medio)
                         // En este formato simple, usamos el completion como middle
-                        out.push_str(
-                            match &sample.completion {
-                                s if !s.is_empty() => s,
-                                _ => "<empty>",
-                            }
-                        );
+                        out.push_str(match &sample.completion {
+                            s if !s.is_empty() => s,
+                            _ => "<empty>",
+                        });
                         fim_sample_count += 1;
                     } else {
                         out.push_str(text.trim());

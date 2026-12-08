@@ -75,7 +75,8 @@ impl Services {
                 port: 8080,
                 health_path: "/health".into(),
                 script: Some(
-                    std::env::var("LAI_LLAMA_SERVER").unwrap_or_else(|_| "llama-server".to_string()),
+                    std::env::var("LAI_LLAMA_SERVER")
+                        .unwrap_or_else(|_| "llama-server".to_string()),
                 ),
                 args: llama_args,
                 cwd: None,
