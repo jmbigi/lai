@@ -746,8 +746,8 @@ pub async fn execute_tree(
     registry: &crate::routing::ModelRegistry,
     routing_policy: &crate::routing::RoutingPolicy,
     max_iterations: u32,
-    plan_budget: Option<u32>,
-    repair_budget: Option<u32>,
+    _plan_budget: Option<u32>,
+    _repair_budget: Option<u32>,
 ) -> Result<crate::change_engine::ExecutionResult, String> {
     // Historial adaptativo opcional: si existe `routing_history.json`, sus
     // pesos aprendidos se usan para elegir modelo en las hojas. Sin historial

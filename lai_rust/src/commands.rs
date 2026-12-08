@@ -8996,6 +8996,8 @@ mod plan_execute_flags_tests {
                 max_tokens: None,
                 max_seconds: None,
                 planner: "deterministic".to_string(),
+                plan_budget: None,
+                repair_budget: None,
             },
             "modelo",
             "http://127.0.0.1:11434/v1",
