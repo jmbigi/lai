@@ -35,6 +35,7 @@ This directory contains technical documentation for lai.
 | [CAMBIOS_2026-11-29_REGISTRO.md](CAMBIOS_2026-11-29_REGISTRO.md) | Before/after record: Regla 13 and the historical SWE registry (Regla 10) |
 | [CAMBIOS_2026-11-29_HARNESS.md](CAMBIOS_2026-11-29_HARNESS.md) | Before/after record: harness fixes after analysing the 27 empty patches (Regla 10) |
 | [REVISION_EXTERNA_2026-11-30.md](REVISION_EXTERNA_2026-11-30.md) | What an external review got right, what is unverifiable, and what was measured (Reglas 6/7) |
+| [VERIFICACION_REFERENCIAS_2026-12-08.md](VERIFICACION_REFERENCIAS_2026-12-08.md) | References checked against the arXiv API and modules checked against the code; two stale counts reported (Regla 17) |
 | [ESTADO_2026-11-30.md](ESTADO_2026-11-30.md) | Project state, verified capabilities and the full pending list (2026-11-30) |
 | [ESTADO_2026-12-04.md](ESTADO_2026-12-04.md) | **Current** project state: phases 0–5 done, verified specialist pipeline and real benchmarks, and the explicit pending list (2026-12-04) |
 | [CAMBIOS_2026-12-04_FASE4_ENTRENAMIENTO_REAL.md](CAMBIOS_2026-12-04_FASE4_ENTRENAMIENTO_REAL.md) | Before/after record: real specialist train/quantize/validate with llama.cpp, end-to-end evidence (Regla 10) |
