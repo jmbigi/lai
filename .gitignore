@@ -84,3 +84,6 @@ tmp_repos/
 # máquina; la evidencia se resume en DOCS/CAMBIOS_*.md, no se versiona.
 measurements/
 specialist_registry.json
+
+# Logs del experimento de varianza (P1.30)
+experiments/varianza/logs/
