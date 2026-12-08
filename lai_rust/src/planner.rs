@@ -637,7 +637,18 @@ SPEC:
 REPO MAP:
 {}
 
-Create a detailed execution plan as a DAG of steps. Each step must:
+Create a detailed execution plan as a DAG of steps.
+
+PATH RULES (a step that violates them fails the task):
+- Create files at the repository ROOT with exactly the path the task names.
+  Do NOT invent subdirectories such as `src/` unless the task says so.
+- Use only tools from this list: read_file, write_file, edit, replace_lines,
+  apply_patch, list_dir, grep, find_files, bash, run_command, run_python.
+  For shell commands use tool "bash" with {{"command": "..."}}, never put the
+  command in the "tool" field.
+- Every step's "arguments" MUST be a JSON object (never null).
+
+Each step must:
 1. Have a unique ID
 2. Have a clear name and description
 3. Specify which tool to use (read_file, write_file, run_command, grep, etc.).

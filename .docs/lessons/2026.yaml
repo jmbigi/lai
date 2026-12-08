@@ -1054,3 +1054,22 @@
     totales incompletos: sumar 1 de 5 y llamarlo total es un dato falso.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-058
+  proyecto: lai
+  fase: planificacion-jerarquica
+  categoria: correccion
+  problema: >-
+    El plan estructurado declaraba éxito con solo ejecutar sus pasos: en una
+    corrida real completó 4 pasos y dejó una implementación que devolvía un valor
+    incorrecto, porque los pasos de verificación los elige el propio modelo y se
+    limitaban a `python -c "import modulo"`. Además el planificador inventaba
+    subdirectorios (`src/archivo.py`) aunque la tarea pidiera la raíz.
+  recomendacion: >-
+    Aplicar al modo estructurado la misma puerta que al clásico: sin tests en
+    verde no se declara éxito. Si no hay verificación posible, el fallo se usa
+    como contexto para el bucle clásico (plan -> ejecutar -> observar ->
+    reparar). Fijar en el prompt las rutas permitidas y la lista de herramientas
+    reales, para que el plan no invente ni rutas ni nombres de herramienta.
+  estado: implementada
+  fecha: 2026-12-07

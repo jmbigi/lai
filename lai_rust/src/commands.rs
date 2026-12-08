@@ -1519,7 +1519,7 @@ async fn execute_structured_plan(
     println!("✅ SPEC.md generated: {}", spec.id);
     println!("✅ Plan generated: {} steps", plan.steps.len());
 
-    execute_plan_steps(
+    let result = execute_plan_steps(
         &mut plan,
         max_iterations,
         session_id,
@@ -1528,7 +1528,36 @@ async fn execute_structured_plan(
         emit,
         verify,
     )
-    .await
+    .await?;
+
+    // Un plan cuyos pasos se ejecutaron no es un éxito si nada comprobó el
+    // resultado: los pasos de verificación los elige el propio modelo y pueden
+    // limitarse a `python -c "import modulo"` (medido: plan «completado» con una
+    // implementación que devolvía un valor incorrecto). Se aplica la misma
+    // puerta que el modo clásico: sin tests en verde no se declara éxito.
+    if matches!(
+        result.final_state,
+        crate::change_engine::ExecutionState::Completed
+    ) {
+        match run_tests(&working_dir) {
+            Ok(TestRun::Passed) => println!("✅ Tests del proyecto en verde: éxito verificado."),
+            Ok(TestRun::Failed(_)) => {
+                return Err(
+                    "el plan completó sus pasos pero los tests del proyecto fallan".to_string(),
+                )
+            }
+            Ok(TestRun::NoFramework) => {
+                return Err(
+                    "el plan completó sus pasos pero no hay tests que verifiquen el \
+                     resultado; no se declara éxito (usa --verify con un proyecto testeado)"
+                        .to_string(),
+                )
+            }
+            Err(e) => return Err(format!("no se pudieron ejecutar los tests: {e}")),
+        }
+    }
+
+    Ok(result)
 }
 
 // REQ-002: AutoMode usa tool calling nativo y un bucle determinista verificable.
@@ -1737,6 +1766,11 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     });
 
     // Structured planning: generate SPEC.md + Plan DAG, then execute steps
+    // Contexto de reparación: si el plan jerárquico no completa, el bucle
+    // clásico reintenta con el fallo observado (plan -> ejecutar -> observar ->
+    // reparar). Sin esto, el planificador decide «a ciegas» y no hay forma de
+    // corregir lo que falló: medido en el A/B del 2026-12-07 (2/5 vs 4/5).
+    let mut plan_repair_context: Option<String> = None;
     if structured_planning {
         println!("📋 Structured planning enabled: generating SPEC.md and Plan DAG...");
         match execute_structured_plan(
@@ -1766,15 +1800,29 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
                         result.completed_steps.len()
                     );
                 } else {
+                    // No se declara éxito y se pasa al bucle clásico con el
+                    // fallo como contexto: es la fase de reparación del ciclo
+                    // plan -> ejecutar -> observar -> reparar.
                     eprintln!(
-                        "⛔ Plan estructurado NO completado: estado {:?}, {} pasos hechos. \
-                         No se declara éxito.",
+                        "⚠ Plan estructurado no completado (estado {:?}, {} pasos). \
+                         Se repara con el bucle clásico usando el fallo observado.",
                         result.final_state,
                         result.completed_steps.len()
                     );
-                    std::process::exit(2);
+                    let detail = result
+                        .failed_step
+                        .clone()
+                        .or(result.error.clone())
+                        .unwrap_or_else(|| "sin detalle".to_string());
+                    plan_repair_context = Some(format!(
+                        "A previous attempt executed a step-by-step plan and did NOT \
+                         complete the task. Failed step / reason: {detail}. \
+                         Inspect the current files, find the real cause and fix it."
+                    ));
                 }
-                return;
+                if plan_repair_context.is_none() {
+                    return;
+                }
             }
             Err(e) => {
                 eprintln!(
@@ -1784,6 +1832,17 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
             }
         }
     }
+
+    // Si venimos de un plan fallido, el prompt lleva el fallo observado
+    // (fase de reparación del ciclo plan -> ejecutar -> observar -> reparar).
+    let task_owned;
+    let task = match &plan_repair_context {
+        Some(ctx) => {
+            task_owned = format!("{task}\n\n{ctx}");
+            task_owned.as_str()
+        }
+        None => task,
+    };
 
     println!("🤖 Auto mode: {}", task);
     println!("   Max iterations: {}", max_iterations);
