@@ -241,3 +241,26 @@ class TestEstimateRunIdResolution:
         resolved = mod._report_from_registry("rid-1")
         assert resolved is not None and resolved.exists()
         assert mod._report_from_registry("no-existe") is None
+
+
+class TestIncompleteTokenTotals:
+    """Regresión: el informe sumaba solo las corridas con tokens y lo presentaba
+    como total. Con 4/5 sin datos, «42226» parecía un total real (era 1 corrida)."""
+
+    def test_partial_token_data_is_marked_incomplete(self):
+        meta = {"commit": "c", "tree_sha": "t", "binary_sha": "b", "model": "m", "variants": {}}
+        outs = [
+            ablate.TaskOutcome("v", "t1", True, 10.0, 100, 5, ""),
+            ablate.TaskOutcome("v", "t2", True, 10.0, None, None, ""),
+        ]
+        md = ablate.render(outs, meta)
+        assert "incompleto: 1/2" in md, md
+
+    def test_complete_data_shows_the_total(self):
+        meta = {"commit": "c", "tree_sha": "t", "binary_sha": "b", "model": "m", "variants": {}}
+        outs = [
+            ablate.TaskOutcome("v", "t1", True, 10.0, 100, 5, ""),
+            ablate.TaskOutcome("v", "t2", True, 10.0, 200, 5, ""),
+        ]
+        md = ablate.render(outs, meta)
+        assert "300" in md and "incompleto" not in md, md

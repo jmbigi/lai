@@ -1036,3 +1036,21 @@
     condición de éxito debe exigir trabajo realizado, no solo ausencia de fallo.
   estado: implementada
   fecha: 2026-12-07
+
+- id: L-2026-057
+  proyecto: lai
+  fase: planificacion-jerarquica
+  categoria: evaluacion
+  problema: >-
+    A/B clásico vs jerárquico (n=5): clásico 4/5, jerárquico 2/5 (McNemar p=0.5,
+    no significativo). El jerárquico falló t2 (módulo no encontrado), t4 (no leyó
+    los tests que fallaban) y t5 (contrato incumplido). El plan se genera sin leer
+    el estado real del repo y no hay realimentación entre pasos. Además el informe
+    sumaba tokens de 1/5 corridas y lo presentaba como total.
+  recomendacion: >-
+    Un planificador que decide los pasos «a ciegas» y los ejecuta en orden no
+    supera al bucle con observación. Falta verificación por paso que replantee el
+    siguiente (plan-and-solve con observación). En los informes, marcar los
+    totales incompletos: sumar 1 de 5 y llamarlo total es un dato falso.
+  estado: implementada
+  fecha: 2026-12-07

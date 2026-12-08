@@ -204,11 +204,20 @@ def render(outcomes: list[TaskOutcome], meta: dict) -> str:
         rs = [o for o in outcomes if o.variant == v]
         ok = sum(o.success for o in rs)
         avg = sum(o.duration_s for o in rs) / len(rs) if rs else 0
-        toks = sum(o.input_tokens for o in rs if o.input_tokens is not None)
+        # Un total que suma solo las corridas que reportaron tokens es
+        # engañoso: si 4 de 5 no los reportan, el «total» es el de una sola.
+        with_data = [o for o in rs if o.input_tokens is not None]
+        toks = sum(o.input_tokens for o in with_data)
+        if not with_data:
+            toks_cell = "sin datos"
+        elif len(with_data) < len(rs):
+            toks_cell = f"{toks} (incompleto: {len(with_data)}/{len(rs)} corridas)"
+        else:
+            toks_cell = str(toks)
         env = meta["variants"].get(v, {})
         envs = ", ".join(f"`{k}={val}`" for k, val in env.items()) or "—"
         lines.append(
-            f"| `{v}` | {envs} | {ok}/{len(rs)} | {avg:.0f}s | {toks if toks else 'sin datos'} |"
+            f"| `{v}` | {envs} | {ok}/{len(rs)} | {avg:.0f}s | {toks_cell} |"
         )
 
     base = variants[0]
