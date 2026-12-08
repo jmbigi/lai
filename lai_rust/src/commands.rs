@@ -1196,6 +1196,52 @@ fn plan_step_snapshot_paths(
 ///
 /// REQ-008: el estado del plan se actualiza en disco; `success` solo es true
 /// cuando todos los pasos se completaron y no se agoto `max_iterations`.
+/// Regenera los pasos restantes de un plan tras el fallo de un paso.
+///
+/// ReCAP (arXiv:2510.23822) describe el mecanismo como «generates a full
+/// subtask list, executes the first item, and **refines the remainder**». lai
+/// tenía el plan estático: al fallar un paso se abortaba y se caía al bucle
+/// clásico, perdiendo el trabajo ya hecho. Esta función pide al planificador
+/// solo los pasos que faltan, con el error observado como contexto.
+async fn replan_remaining(
+    plan: &crate::planner::Plan,
+    remaining: &[crate::planner::PlanStep],
+    failure: &str,
+    ctx: &RepairContext<'_>,
+) -> Result<Vec<crate::planner::PlanStep>, String> {
+    let planner = crate::planner::Planner::new(ctx.llm_base_url, ctx.llm_model)
+        .with_allow_remote(ctx.allow_remote);
+    // `Spec::new` rellena id/versión/fecha; solo necesitamos la descripción.
+    let spec = crate::planner::Spec::new(&plan.task_description);
+    let repo_map = remaining
+        .iter()
+        .map(|s| format!("- {} ({}): {}", s.id, s.name, s.description))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let repo_map = format!(
+        "PASO QUE FALLÓ Y POR QUÉ:\n{failure}\n\nPASOS QUE QUEDABAN:\n{repo_map}\n\n\
+Genera los pasos necesarios para completar la tarea corrigiendo ese fallo."
+    );
+    let mut fresh = planner.generate_plan(&spec, &repo_map).await?;
+    // Nunca reutilizar ids ya usados: rompería el orden topológico.
+    let used: std::collections::HashSet<String> = plan.steps.iter().map(|s| s.id.clone()).collect();
+    for step in &mut fresh.steps {
+        if used.contains(&step.id) {
+            step.id = format!("{}-r{}", step.id, ctx.max_iterations.min(99));
+        }
+    }
+    Ok(fresh.steps)
+}
+
+/// Datos necesarios para re-planificar los pasos restantes tras un fallo.
+struct RepairContext<'a> {
+    llm_base_url: &'a str,
+    llm_model: &'a str,
+    allow_remote: bool,
+    max_iterations: u32,
+}
+
+#[allow(clippy::too_many_arguments)] // firma explícita: sesión, spec, verify y reparación
 async fn execute_plan_steps(
     plan: &mut crate::planner::Plan,
     max_iterations: u32,
@@ -1204,6 +1250,7 @@ async fn execute_plan_steps(
     spec_id: Option<&str>,
     emit: &dyn Fn(crate::tools::AgentEvent),
     verify: bool,
+    repair: Option<RepairContext<'_>>,
 ) -> Result<crate::change_engine::ExecutionResult, String> {
     use crate::change_engine::{ChangeEngine, ChangeEngineConfig, ExecutionState};
     use crate::planner::{
@@ -1235,13 +1282,22 @@ async fn execute_plan_steps(
     let mut failure_reason: Option<String> = None;
     let mut budget_blocked = false;
     let mut session_budget = crate::session_budget::SessionBudget::from_env();
-    let ordered_steps = topological_order(plan);
-    let total_steps = plan.steps.len();
+    // Cola de pasos pendientes. Es reemplazable: la re-planificación sustituye
+    // lo que queda por hacer, y un `for` sobre un iterador ya consumido no
+    // recogería los pasos nuevos.
+    let mut pending: std::collections::VecDeque<crate::planner::PlanStep> =
+        topological_order(plan).into();
+    let mut total_steps = plan.steps.len();
+    // Presupuesto de re-planificaciones: acotado (ReCAP: el plan se refina,
+    // pero no entra en un bucle de replanificación infinito).
+    const MAX_REPLANS: u32 = 2;
+    let mut replans_used: u32 = 0;
 
     // Create tool registry
     let tools = crate::tools::ToolRegistry::new();
 
-    for (index, step) in ordered_steps.into_iter().enumerate() {
+    while let Some(step) = pending.pop_front() {
+        let index = completed_steps.len();
         let iteration = (index + 1) as u32;
         if iteration > max_iterations {
             // Un plan tiene un número de pasos conocido; cortarlo a medias deja
@@ -1440,6 +1496,61 @@ async fn execute_plan_steps(
                     "   ℹ Paso sin paths declarados (¿bash/comando?); no hay rollback automático seguro"
                 );
             }
+            // Re-planificación acotada (ReCAP): un paso fallido no cancela el
+            // plan. Se regeneran los pasos RESTANTES con el error observado y
+            // se continúa. Solo si no hay contexto de reparación o la
+            // re-planificación no aporta pasos nuevos se aborta.
+            let can_replan = repair.is_some() && replans_used < MAX_REPLANS;
+            if can_replan {
+                let ctx = repair.as_ref().unwrap();
+                let reason = step_failure_reason.clone().unwrap_or_default();
+                println!(
+                    "   🔁 Paso '{}' falló ({reason}). Re-planificando los pasos restantes ({}/{})...",
+                    step.id,
+                    replans_used + 1,
+                    MAX_REPLANS
+                );
+                let remaining: Vec<crate::planner::PlanStep> = plan
+                    .steps
+                    .iter()
+                    .filter(|s| !completed_steps.contains(&s.id) && s.id != step.id)
+                    .cloned()
+                    .collect();
+                let new_steps = replan_remaining(plan, &remaining, &reason, ctx).await;
+                match new_steps {
+                    Ok(steps) if !steps.is_empty() => {
+                        // Sustituir los restantes por los nuevos.
+                        let keep: std::collections::HashSet<String> =
+                            completed_steps.iter().cloned().collect();
+                        let mut merged: Vec<crate::planner::PlanStep> = plan
+                            .steps
+                            .iter()
+                            .filter(|s| keep.contains(&s.id))
+                            .cloned()
+                            .collect();
+                        merged.extend(steps);
+                        plan.steps = merged;
+                        replans_used += 1;
+                        save_plan_to_path(plan, &plan_path)?;
+                        println!(
+                            "   ↻ Plan re-generado: {} pasos en total.",
+                            plan.steps.len()
+                        );
+                        // Recalcular el orden y continuar desde el principio de
+                        // los restantes: no se marca el paso fallido como hecho.
+                        pending = topological_order(plan)
+                            .into_iter()
+                            .filter(|s| !completed_steps.contains(&s.id))
+                            .collect();
+                        total_steps = plan.steps.len();
+                        continue;
+                    }
+                    Ok(_) => {
+                        println!("   ⚠ La re-planificación no devolvió pasos nuevos.")
+                    }
+                    Err(e) => println!("   ⚠ Re-planificación falló: {e}"),
+                }
+            }
             failed_step = Some(step.id.clone());
             failure_reason = step_failure_reason;
             println!("   ❌ Step failed or was blocked, stopping plan execution");
@@ -1531,6 +1642,15 @@ async fn execute_structured_plan(
         Some(&spec.id),
         emit,
         verify,
+        // Re-planificación acotada (ReCAP, arXiv:2510.23822): si un paso falla,
+        // se regeneran solo los pasos restantes con el error observado, en vez
+        // de abortar el plan entero y caer al fallback gastando lo ya hecho.
+        Some(RepairContext {
+            llm_base_url: base_url,
+            llm_model: model,
+            allow_remote,
+            max_iterations,
+        }),
     )
     .await?;
 
@@ -5845,6 +5965,8 @@ pub async fn cmd_plan(
                     None,
                     &emit,
                     verify,
+                    // `plan execute` no re-planifica: usa el plan guardado tal cual.
+                    None,
                 )
                 .await
                 {
