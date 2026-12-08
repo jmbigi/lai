@@ -1544,21 +1544,36 @@ async fn execute_structured_plan(
         crate::change_engine::ExecutionState::Completed
     ) {
         match run_tests(&working_dir) {
-            Ok(TestRun::Passed) => println!("✅ Tests del proyecto en verde: éxito verificado."),
+            Ok(TestRun::Passed) => {
+                println!("✅ Tests del proyecto en verde: éxito verificado.");
+                println!("{PLAN_STATUS_PREFIX}completed_verified");
+            }
             Ok(TestRun::Failed(_)) => {
+                println!("{PLAN_STATUS_PREFIX}completed_tests_failed");
                 return Err(
                     "el plan completó sus pasos pero los tests del proyecto fallan".to_string(),
-                )
+                );
             }
             Ok(TestRun::NoFramework) => {
-                return Err(
-                    "el plan completó sus pasos pero no hay tests que verifiquen el \
-                     resultado; no se declara éxito (usa --verify con un proyecto testeado)"
-                        .to_string(),
-                )
+                // No hay nada que ejecutar: el proyecto no tiene tests. Esto NO
+                // es un fallo del plan. Antes se devolvía Err y el agente caía
+                // al bucle clásico gastando el presupuesto en 4 de 5 tareas
+                // greenfield, donde no hay framework de tests por definición.
+                // Se informa y se deja que el juez externo (--verify o el
+                // arnés) decida; es lo mismo que hace el bucle clásico.
+                println!(
+                    "ℹ Plan completado sin tests de proyecto que lo verifiquen; \
+                     verificación interna omitida (no se declara fallo)."
+                );
+                println!("{PLAN_STATUS_PREFIX}completed_no_tests");
             }
-            Err(e) => return Err(format!("no se pudieron ejecutar los tests: {e}")),
+            Err(e) => {
+                println!("{PLAN_STATUS_PREFIX}completed_test_error");
+                return Err(format!("no se pudieron ejecutar los tests: {e}"));
+            }
         }
+    } else {
+        println!("{PLAN_STATUS_PREFIX}incomplete");
     }
 
     Ok(result)
@@ -3645,6 +3660,12 @@ fn write_auto_transcript(
 /// que deriva de la ventana del modelo; esta constante solo evita valores
 /// absurdos si la ventana es enorme.
 const MAX_TOOL_OUTPUT_CHARS: usize = 24_000;
+
+/// Prefijo de una línea que el camino jerárquico imprime para declarar su
+/// resultado real. El arnés la lee para distinguir "plan ejecutado y verificado"
+/// de "plan incompleto + fallback al bucle clásico" (Regla 18.3: sin esto no se
+/// puede saber qué mecanismo se midió).
+pub const PLAN_STATUS_PREFIX: &str = "PLAN_STATUS:";
 
 /// Maximum characters of automatic project context injected in chat/auto.
 ///
