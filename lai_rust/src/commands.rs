@@ -2210,6 +2210,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     let mut prompt_tokens: u64 = 0;
     let mut completion_tokens: u64 = 0;
     let mut cache_read_tokens: u64 = 0;
+    // Distinguir «el runtime informó 0 reutilizados» de «el runtime no informa
+    // caché». Publicar 0.0 % cuando el dato no existe sería inventar una cifra.
+    let mut cache_reported = false;
     let mut cache_creation_tokens: u64 = 0;
     let mut cost = crate::tools::ModelCost::default();
     let mut escalation_sent = false;
@@ -2606,6 +2609,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                     .and_then(|v| v.as_u64())
                 {
                     cache_read_tokens += cached;
+                    cache_reported = true;
                 }
                 if let Some(cached_creation) = outcome
                     .timings
@@ -2687,6 +2691,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             }
             if let Some(cached_read) = usage.get("cache_read_tokens").and_then(|v| v.as_u64()) {
                 cache_read_tokens += cached_read;
+                cache_reported = true;
             }
         }
 
@@ -3267,16 +3272,19 @@ Do not reply with analysis or questions — act."
 
     if prompt_tokens > 0 || completion_tokens > 0 {
         // Regla 14 / C2: la reutilización de caché se mide con las cifras del
-        // runtime. `auto` ya las tiene, así que se publica la tasa y no solo el
-        // conteo; sin caché reutilizada no se inventa un 0 %.
-        let cache_note =
+        // runtime. Si el runtime no informa el dato, no se publica (un 0.0 %
+        // inventado parecería una medición). Si informa 0, se dice tal cual.
+        let cache_note = if cache_reported {
             match crate::token_audit::cache_reuse_ratio(cache_read_tokens, prompt_tokens) {
                 Some(ratio) => format!(
                     ", {cache_read_tokens} reutilizados del KV cache ({:.1}%)",
                     ratio * 100.0
                 ),
-                None => String::new(),
-            };
+                None => format!(", {cache_read_tokens} reutilizados del KV cache"),
+            }
+        } else {
+            String::new()
+        };
         println!(
             "📊 Consumo: prompt {} tokens, completion {} tokens{}",
             prompt_tokens, completion_tokens, cache_note
