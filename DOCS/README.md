@@ -38,6 +38,8 @@ This directory contains technical documentation for lai.
 | [VERIFICACION_REFERENCIAS_2026-12-08.md](VERIFICACION_REFERENCIAS_2026-12-08.md) | References checked against the arXiv API and modules checked against the code; two stale counts reported (Regla 17) |
 | [PROPUESTAS_MEJORA_2026-12-08.md](PROPUESTAS_MEJORA_2026-12-08.md) | External improvement proposals (10), in Spanish; figures are third-party and NOT verified by lai (Reglas 12/17) |
 | [PREREGISTRO_JERARQUICO_2026-12-08.md](PREREGISTRO_JERARQUICO_2026-12-08.md) | Pre-registered hypothesis and falsification criterion for hierarchical planning, written before measuring (Regla 18) |
+| [AGENDA_INVESTIGACION_2026-12-08.md](AGENDA_INVESTIGACION_2026-12-08.md) | Research agenda: six lines grounded in measured gaps and verified references, each with a falsifiable prediction |
+| [REVISION_DISENO_JERARQUICO_2026-12-08.md](REVISION_DISENO_JERARQUICO_2026-12-08.md) | Hierarchical mode design review against ReCAP and ROMA; three missing components and one blocking bug |
 | [ESTADO_2026-11-30.md](ESTADO_2026-11-30.md) | Project state, verified capabilities and the full pending list (2026-11-30) |
 | [ESTADO_2026-12-04.md](ESTADO_2026-12-04.md) | **Current** project state: phases 0–5 done, verified specialist pipeline and real benchmarks, and the explicit pending list (2026-12-04) |
 | [CAMBIOS_2026-12-04_FASE4_ENTRENAMIENTO_REAL.md](CAMBIOS_2026-12-04_FASE4_ENTRENAMIENTO_REAL.md) | Before/after record: real specialist train/quantize/validate with llama.cpp, end-to-end evidence (Regla 10) |
