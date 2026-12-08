@@ -13,6 +13,7 @@ pub mod benchmark;
 pub mod best_of_n;
 pub mod budget_store;
 pub mod change_engine;
+pub mod checkpoint_store;
 pub mod commands;
 pub mod context;
 pub mod context_budget;

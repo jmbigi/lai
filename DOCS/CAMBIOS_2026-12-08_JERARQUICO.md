@@ -112,3 +112,23 @@ Cada una incluye `setup/`, `verify.sh` y un oráculo. El validador
 Sin ejecutar modelos: la medición multi-archivo queda pendiente de los
 presupuestos separados `--plan-budget`/`--repair-budget` (requiere recompilar,
 así que no se toca hasta que termine la medición en curso).
+
+## Fix posterior — Atomizer distinguía mal tareas greenfield complejas
+
+**Problema:** el Atomizer usaba `workspace_files == 0` → "atómico" sin mirar la
+tarea. `t2_duration` (crear `parse_duration.py` con múltiples formatos,
+validaciones y casos de error) se trataba como trivial y caía al bucle clásico,
+perdiendo la planificación jerárquica.
+
+**Causa:** `should_decompose` retornaba `false` para `workspace_files == 0`
+cuando la tarea contenía "crea"/"escribe", sin comprobar si tenía
+requisitos complejos (formatos, casos edge, manejo de errores).
+
+**Fix:** añadida lista `COMPLEXITY_MARKERS` (format, validat, error, empty,
+parse, convert, etc.). Greenfield con marcadores de complejidad → **sí
+descompone**.
+
+**Test:** `atomizer_decomposes_complex_greenfield` verifica que
+`Create parse_duration.py...` y tareas similares generan plan.
+
+**Medición:** reiniciada con binario `25be826d...` (antes `dd7a3819...`).

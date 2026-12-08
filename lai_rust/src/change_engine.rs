@@ -1,6 +1,7 @@
 //! ChangeEngine - Motor de cambios controlados con diff/patch y checkpoints.
 //! Implementa aplicación segura de cambios con rollback automático.
 //! REQ-039: Gestión de checkpoints y rollback
+//! Roadmap P1 #8: Checkpoints idempotentes y recuperación verificada (resume end-to-end)
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -9,6 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
+use crate::checkpoint_store::{CheckpointStore, DurableCheckpoint};
 
 /// Execution state for the FSM
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -87,6 +89,8 @@ pub struct ChangeEngine {
     checkpoints: Arc<RwLock<HashMap<String, Checkpoint>>>,
     pending_changes: Arc<RwLock<Vec<FileChange>>>,
     config: ChangeEngineConfig,
+    /// Almacén duradero de checkpoints (Roadmap P1 #8)
+    durable_store: Option<CheckpointStore>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -123,11 +127,15 @@ impl ChangeEngine {
             )
         })?;
 
+        // Inicializar almacén duradero de checkpoints (Roadmap P1 #8)
+        let durable_store = CheckpointStore::new(&workspace_root).ok();
+
         Ok(Self {
             workspace_root,
             checkpoints: Arc::new(RwLock::new(HashMap::new())),
             pending_changes: Arc::new(RwLock::new(Vec::new())),
             config,
+            durable_store,
         })
     }
 
@@ -337,8 +345,8 @@ impl ChangeEngine {
             id: checkpoint_id.clone(),
             changeset_id: changeset_id.to_string(),
             timestamp: now,
-            file_snapshots: snapshots,
-            created_files,
+            file_snapshots: snapshots.clone(),
+            created_files: created_files.clone(),
             metadata: {
                 let mut m = HashMap::new();
                 m.insert("description".to_string(), description.to_string());
@@ -349,7 +357,19 @@ impl ChangeEngine {
         self.checkpoints
             .write()
             .unwrap()
-            .insert(checkpoint_id.clone(), checkpoint);
+            .insert(checkpoint_id.clone(), checkpoint.clone());
+
+        // Persistir en almacén duradero (Roadmap P1 #8)
+        if let Some(store) = &self.durable_store {
+            let durable_cp = store.from_memory_checkpoint(
+                "default", // session_id - se podría mejorar con session_id real
+                None,      // parent_id
+                description,
+                snapshots,
+                created_files,
+            )?;
+            store.save(&durable_cp)?;
+        }
 
         // Limpiar checkpoints antiguos si excede el máximo
         self.cleanup_old_checkpoints()?;
@@ -452,6 +472,61 @@ impl ChangeEngine {
     /// Listar checkpoints disponibles
     pub fn list_checkpoints(&self) -> Vec<Checkpoint> {
         self.checkpoints.read().unwrap().values().cloned().collect()
+    }
+
+    /// Lista checkpoints duraderos de una sesión (Roadmap P1 #8).
+    pub fn list_durable_checkpoints(&self, session_id: &str) -> Result<Vec<DurableCheckpoint>> {
+        if let Some(store) = &self.durable_store {
+            store.list_session(session_id)
+        } else {
+            Ok(Vec::new())
+        }
+    }
+
+    /// Restaura un checkpoint duradero al workspace (Roadmap P1 #8).
+    ///
+    /// - Verifica integridad con SHA-256
+    /// - Es idempotente: se puede llamar múltiples veces
+    /// - Actualiza los checkpoints en memoria
+    pub fn restore_durable_checkpoint(&self, checkpoint_id: &str) -> Result<()> {
+        let store = self.durable_store.as_ref()
+            .ok_or_else(|| anyhow::anyhow!("Almacén duradero no disponible"))?;
+
+        let durable_cp = store.load(checkpoint_id)?
+            .ok_or_else(|| anyhow::anyhow!("Checkpoint duradero no encontrado: {}", checkpoint_id))?;
+
+        // Restaurar archivos
+        store.restore(&durable_cp)?;
+
+        // Actualizar checkpoints en memoria
+        let mut mem_checkpoints = self.checkpoints.write().unwrap();
+        let mem_cp = Checkpoint {
+            id: durable_cp.id.clone(),
+            changeset_id: "restored".to_string(),
+            timestamp: durable_cp.timestamp,
+            file_snapshots: durable_cp.file_snapshots.iter()
+                .map(|(k, v)| (PathBuf::from(k), v.content.clone()))
+                .collect(),
+            created_files: durable_cp.created_files.iter().map(PathBuf::from).collect(),
+            metadata: {
+                let mut m = HashMap::new();
+                m.insert("description".to_string(), durable_cp.description);
+                m.insert("restored_from".to_string(), checkpoint_id.to_string());
+                m
+            },
+        };
+        mem_checkpoints.insert(durable_cp.id, mem_cp);
+
+        Ok(())
+    }
+
+    /// Elimina un checkpoint duradero.
+    pub fn delete_durable_checkpoint(&self, checkpoint_id: &str) -> Result<bool> {
+        if let Some(store) = &self.durable_store {
+            store.delete(checkpoint_id)
+        } else {
+            Ok(false)
+        }
     }
 
     /// Limpiar checkpoints antiguos
