@@ -33,7 +33,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parent
+# experiments/varianza/ -> raíz del repositorio (dos niveles arriba).
+REPO = HERE.parent.parent
 LAI_BIN = REPO / "lai_rust" / "target" / "release" / "lai"
 
 
