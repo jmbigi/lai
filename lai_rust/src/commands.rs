@@ -2175,22 +2175,19 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         }
     }
 
-    let mut messages = vec![
-        crate::llm::Message {
-            role: "system".into(),
-            content: format!("{}\n\n{}", project_context, system_prompt),
-            tool_calls: None,
-            tool_call_id: None,
-            name: None,
-        },
-        crate::llm::Message {
-            role: "user".into(),
-            content: task.to_string(),
-            tool_calls: None,
-            tool_call_id: None,
-            name: None,
-        },
-    ];
+    let mut messages = vec![crate::llm::Message {
+        role: "system".into(),
+        // ORDEN ÓPTIMO PARA CACHE HIT (Regla 14, Sugerencia 6):
+        // 1. System prompt (CONSTANTE - 100% cache hit)
+        // 2. Project context (SEMI-CONSTANTE - cambia poco)
+        // 3. Task description (CAMBIA por tarea)
+        // 4. Tool schemas (SEMI-CONSTANTE - en tools parameter, no en prompt)
+        // 5. Recent history (CAMBIA cada turno - se maneja aparte)
+        content: format!("{}\n\n{}\n\n{}", system_prompt, project_context, task),
+        tool_calls: None,
+        tool_call_id: None,
+        name: None,
+    }];
 
     // If the model answers in prose without touching any tool, we ask once or
     // twice more before accepting it as a final answer. Without this, small

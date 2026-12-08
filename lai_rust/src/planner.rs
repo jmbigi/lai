@@ -374,6 +374,44 @@ pub(crate) fn extract_json_object(response: &str) -> Result<serde_json::Value, S
 ///
 /// Cualquier otro caso devuelve `Err(motivo)` para que el paso se descarte con
 /// su razón, en vez de romper el plan completo.
+/// Parsea el `verification_scope` de un paso del plan.
+///
+/// Usa `.get()` y no `scope["clave"]`: indexar un `serde_json::Map` con una
+/// clave ausente **entra en pánico** («no entry found for key»). El modelo omite
+/// campos con frecuencia, y eso abortaba el proceso entero —medido: panic en
+/// `planner.rs` con un plan cuyo paso no traía `out_of_scope`—. Un campo que
+/// falta se trata como ausente, no como error fatal.
+fn parse_verification_scope(step_val: &serde_json::Value) -> VerificationScope {
+    let Some(scope) = step_val["verification_scope"].as_object() else {
+        return VerificationScope::default();
+    };
+
+    let levels = |key: &str| -> Vec<VerificationLevel> {
+        scope
+            .get(key)
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| {
+                        v.as_u64()
+                            .and_then(|n| VerificationLevel::from_u32(n as u32))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+
+    VerificationScope {
+        in_scope: levels("in_scope"),
+        out_of_scope: levels("out_of_scope"),
+        rationale: scope
+            .get("rationale")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
+    }
+}
+
 fn normalize_step(
     raw: &serde_json::Value,
     known_tools: &std::collections::HashSet<String>,
@@ -509,8 +547,9 @@ No markdown, no explanations, only JSON."#,
             .unwrap_or_default();
 
         if let Some(scope) = parsed["verification_scope"].as_object() {
-            let in_scope = scope["in_scope"]
-                .as_array()
+            let in_scope = scope
+                .get("in_scope")
+                .and_then(|v| v.as_array())
                 .map(|arr| {
                     arr.iter()
                         .filter_map(|v| {
@@ -520,8 +559,9 @@ No markdown, no explanations, only JSON."#,
                         .collect()
                 })
                 .unwrap_or_default();
-            let out_of_scope = scope["out_of_scope"]
-                .as_array()
+            let out_of_scope = scope
+                .get("out_of_scope")
+                .and_then(|v| v.as_array())
                 .map(|arr| {
                     arr.iter()
                         .filter_map(|v| {
@@ -531,7 +571,11 @@ No markdown, no explanations, only JSON."#,
                         .collect()
                 })
                 .unwrap_or_default();
-            let rationale = scope["rationale"].as_str().unwrap_or("").to_string();
+            let rationale = scope
+                .get("rationale")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
             spec.verification_scope = VerificationScope {
                 in_scope,
                 out_of_scope,
@@ -707,39 +751,7 @@ No markdown, no explanations, only JSON."#,
 
         if let Some(steps_arr) = parsed["steps"].as_array() {
             for step_val in steps_arr {
-                let verification_scope =
-                    if let Some(scope) = step_val["verification_scope"].as_object() {
-                        let in_scope = scope["in_scope"]
-                            .as_array()
-                            .map(|arr| {
-                                arr.iter()
-                                    .filter_map(|v| {
-                                        v.as_u64()
-                                            .and_then(|n| VerificationLevel::from_u32(n as u32))
-                                    })
-                                    .collect()
-                            })
-                            .unwrap_or_default();
-                        let out_of_scope = scope["out_of_scope"]
-                            .as_array()
-                            .map(|arr| {
-                                arr.iter()
-                                    .filter_map(|v| {
-                                        v.as_u64()
-                                            .and_then(|n| VerificationLevel::from_u32(n as u32))
-                                    })
-                                    .collect()
-                            })
-                            .unwrap_or_default();
-                        let rationale = scope["rationale"].as_str().unwrap_or("").to_string();
-                        VerificationScope {
-                            in_scope,
-                            out_of_scope,
-                            rationale,
-                        }
-                    } else {
-                        VerificationScope::default()
-                    };
+                let verification_scope = parse_verification_scope(step_val);
 
                 let (tool, arguments, notes) = match normalize_step(step_val, &known_tools) {
                     Ok(triple) => triple,
@@ -1488,5 +1500,50 @@ mod step_normalization_tests {
     fn extract_json_reports_the_start_of_an_invalid_response() {
         let err = extract_json_object("no soy json en absoluto").unwrap_err();
         assert!(err.contains("no soy json"), "{err}");
+    }
+
+    /// Regresión: un `verification_scope` sin todas las claves entraba en
+    /// pánico («no entry found for key») y abortaba el proceso entero.
+    /// Medido con qwen3:8b: el plan omitió `out_of_scope` y el binario hizo
+    /// panic en planner.rs.
+    #[test]
+    fn verification_scope_with_missing_keys_does_not_panic() {
+        let step = serde_json::json!({
+            "id": "s1",
+            "name": "paso",
+            "verification_scope": {"in_scope": [1, 2]}
+        });
+        let scope = parse_verification_scope(&step);
+        assert_eq!(
+            scope.in_scope,
+            vec![VerificationLevel::Syntax, VerificationLevel::Lint]
+        );
+        assert!(scope.out_of_scope.is_empty());
+        assert_eq!(scope.rationale, "");
+    }
+
+    #[test]
+    fn verification_scope_absent_returns_default() {
+        let step = serde_json::json!({"id": "s1"});
+        let scope = parse_verification_scope(&step);
+        // Sin `verification_scope`, se usa el default documentado del tipo
+        // (sintaxis, lint, tipos y tests unitarios dentro del alcance).
+        assert_eq!(scope, VerificationScope::default());
+        assert!(scope.in_scope.contains(&VerificationLevel::UnitTests));
+    }
+
+    #[test]
+    fn verification_scope_reads_all_keys_when_present() {
+        let step = serde_json::json!({
+            "verification_scope": {
+                "in_scope": [1],
+                "out_of_scope": [3],
+                "rationale": "solo lo necesario"
+            }
+        });
+        let scope = parse_verification_scope(&step);
+        assert_eq!(scope.in_scope, vec![VerificationLevel::Syntax]);
+        assert_eq!(scope.out_of_scope, vec![VerificationLevel::TypeCheck]);
+        assert_eq!(scope.rationale, "solo lo necesario");
     }
 }

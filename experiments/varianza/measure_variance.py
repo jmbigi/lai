@@ -91,6 +91,7 @@ def run_task(
     model: str,
     timeout: int,
     log_dir: Path | None = None,
+    max_iterations: int = 6,
 ) -> tuple[str, float, bool]:
     """Devuelve (estado, duración, válido).
 
@@ -111,7 +112,7 @@ def run_task(
         try:
             proc = subprocess.run(
                 [str(LAI_BIN), "--model", model, "--base-url", BASE_URL,
-                 "auto", prompt, "--max-iterations", "6"],
+                 "auto", prompt, "--max-iterations", str(max_iterations)],
                 cwd=workdir, capture_output=True, text=True, timeout=timeout,
                 env={**os.environ, **env_extra}, check=False,
             )
@@ -204,7 +205,7 @@ def collect_context(args: argparse.Namespace, variants) -> dict:
         "lai_binary_sha256": sha256_file(LAI_BIN),
         "git_commit": commit,
         "temperature": args.temperature,
-        "max_iterations": 6,
+        "max_iterations": args.max_iterations,
         "timeout_s": args.timeout,
         "variants": {name: env for name, env in variants},
         "repeats": args.repeats,
@@ -218,6 +219,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", default="qwen3:8b")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--timeout", type=int, default=900)
+    parser.add_argument(
+        "--max-iterations",
+        type=int,
+        default=6,
+        help="turnos por corrida; un plan jerárquico consume pasos de este mismo "
+        "fondo, así que subirlo es requisito de equidad (Regla 18.2)",
+    )
     parser.add_argument("--variant", action="append", required=True, help="nombre=K=V,K2=V2")
     parser.add_argument("--mde", type=float, default=0.20, help="diferencia a detectar (fracción)")
     parser.add_argument("--json", default=None)
@@ -341,7 +349,7 @@ def main(argv: list[str] | None = None) -> int:
                     else None
                 )
                 status, dur, valid = run_task(
-                    task, env, args.model, args.timeout, log_dir
+                    task, env, args.model, args.timeout, log_dir, args.max_iterations
                 )
                 runs.append(Run(name, repeat, task.name, status == "ok", dur, valid, status))
                 label = {

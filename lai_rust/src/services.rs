@@ -50,12 +50,12 @@ pub struct Services {
 impl Services {
     pub fn new(_kv_cache_type: Option<String>) -> Self {
         // Rutas configurables por entorno: no dependen de la máquina del autor.
-        let llama_script =
+        let _llama_script =
             std::env::var("LAI_LLAMA_SERVER").unwrap_or_else(|_| "llama-server".to_string());
-        let gateway_script =
+        let _gateway_script =
             std::env::var("LAI_GATEWAY_BIN").unwrap_or_else(|_| "gateway".to_string());
-        let gateway_cwd = std::env::var("LAI_GATEWAY_DIR").ok();
-        let ollama_script =
+        let _gateway_cwd = std::env::var("LAI_GATEWAY_DIR").ok();
+        let _ollama_script =
             std::env::var("LAI_OLLAMA_BIN").unwrap_or_else(|_| "ollama".to_string());
 
         // KV cache quantization (Sugerencia 5): FP8/INT4 para ahorrar memoria en GPU/CPU
