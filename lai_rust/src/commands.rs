@@ -2487,10 +2487,14 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
 
         // Multi-step bug spec refinement: Iteration 1 = Planning phase
         // If this is a bug task and we're at iteration 1, add planning directive
-        if iteration == 1 && task.to_lowercase().contains("bug")
-            || task.to_lowercase().contains("fix")
-            || task.to_lowercase().contains("error")
-        {
+        // Paréntesis obligatorios: en Rust `&&` liga más fuerte que `||`, así
+        // que sin ellos la condición equivale a `(iter==1 && bug) || fix ||
+        // error` y la directiva se inyectaba en TODAS las iteraciones de
+        // cualquier tarea cuyo texto contuviera «fix» o «error» —incluido el
+        // contexto de reparación, que dice «fix it»—. Medido: 14 inyecciones y
+        // 2 llamadas LLM extra por iteración, hasta agotar el timeout de 900 s.
+        // Se reutiliza `is_bug_task` (calculado arriba) en vez de duplicarlo.
+        if iteration == 1 && is_bug_task {
             println!("📝 Bug Spec Refinement: Planning phase (iteration 1)");
             messages.push(crate::llm::Message {
                 role: "user".into(),
@@ -2517,9 +2521,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         }
 
         // Multi-step bug spec refinement: Iteration 2 = Execution phase
-        if iteration == 2 && task.to_lowercase().contains("bug")
-            || task.to_lowercase().contains("fix")
-            || task.to_lowercase().contains("error")
+        if iteration == 2 && is_bug_task
         {
             println!("🔧 Bug Spec Refinement: Execution phase (iteration 2)");
             messages.push(crate::llm::Message {
