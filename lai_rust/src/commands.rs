@@ -1792,6 +1792,30 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     // reparar). Sin esto, el planificador decide «a ciegas» y no hay forma de
     // corregir lo que falló: medido en el A/B del 2026-12-07 (2/5 vs 4/5).
     let mut plan_repair_context: Option<String> = None;
+    // Atomizer (ROMA, arXiv:2602.01848): decidir SI la tarea merece
+    // descomposición antes de pagar el coste del plan. Medido el 2026-12-08:
+    // sin este filtro, una tarea de un archivo generaba 5 pasos (1 trabajo + 4
+    // verificaciones) y el plan consumía presupuesto sin aportar nada.
+    let structured_planning = if structured_planning {
+        let workspace_files = crate::planner::count_workspace_source_files(
+            &std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
+        );
+        if crate::planner::should_decompose(task, workspace_files) {
+            println!(
+                "🧩 Atomizer: tarea multi-paso ({workspace_files} archivos en el \
+                 workspace) → se descompone."
+            );
+            true
+        } else {
+            println!(
+                "🧩 Atomizer: tarea atómica ({workspace_files} archivos en el \
+                 workspace) → se omite el plan y se usa el bucle directo."
+            );
+            false
+        }
+    } else {
+        false
+    };
     if structured_planning {
         println!("📋 Structured planning enabled: generating SPEC.md and Plan DAG...");
         match execute_structured_plan(

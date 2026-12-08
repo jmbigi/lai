@@ -374,6 +374,44 @@ pub(crate) fn extract_json_object(response: &str) -> Result<serde_json::Value, S
 ///
 /// Cualquier otro caso devuelve `Err(motivo)` para que el paso se descarte con
 /// su razón, en vez de romper el plan completo.
+/// Extensiones de código que el Atomizer considera señal de proyecto.
+const SOURCE_EXTENSIONS: &[&str] = &["py", "rs", "js", "ts", "jsx", "tsx", "go", "java", "c", "cpp"];
+
+/// Cuenta archivos de código en el directorio de trabajo (para el Atomizer).
+///
+/// Solo el nivel superior y sin recorrer directorios grandes: el Atomizer
+/// necesita una señal barata, no un inventario.
+pub fn count_workspace_source_files(cwd: &std::path::Path) -> usize {
+    const SKIP: &[&str] = &["target", "node_modules", ".git", "venv", ".venv", "__pycache__"];
+    let Ok(entries) = fs::read_dir(cwd) else {
+        return 0;
+    };
+    entries
+        .filter_map(|e| e.ok())
+        .filter(|e| {
+            let path = e.path();
+            if path.is_dir() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if SKIP.contains(&name.as_str()) {
+                    return false;
+                }
+                // Un directorio con código cuenta como señal de proyecto.
+                return fs::read_dir(&path)
+                    .map(|d| d.filter_map(|x| x.ok()).any(|x| {
+                        x.path()
+                            .extension()
+                            .and_then(|s| s.to_str())
+                            .is_some_and(|ext| SOURCE_EXTENSIONS.contains(&ext))
+                    }))
+                    .unwrap_or(false);
+            }
+            path.extension()
+                .and_then(|s| s.to_str())
+                .is_some_and(|ext| SOURCE_EXTENSIONS.contains(&ext))
+        })
+        .count()
+}
+
 /// Parsea el `verification_scope` de un paso del plan.
 ///
 /// Usa `.get()` y no `scope["clave"]`: indexar un `serde_json::Map` con una
@@ -1153,6 +1191,54 @@ pub async fn create_plan_from_task(
     Ok((spec, plan, hierarchy))
 }
 
+/// Decide si una tarea merece descomposición en pasos (rol **Atomizer**).
+///
+/// ROMA (arXiv:2602.01848) define el Atomizer como el rol que «decide whether a
+/// task should be decomposed». Sin él, lai planificaba también tareas de un solo
+/// archivo: medido el 2026-12-08, `t1_merge` («crea merge_intervals.py con una
+/// función») generó **5 pasos: 1 de trabajo + 4 de verificación**. Eso no es
+/// descomponer complejidad, es envolver un paso con comprobaciones.
+///
+/// La decisión es determinista y barata (sin LLM): solo se descompone cuando hay
+/// señales de complejidad real. Ante la duda, **no** descompone, porque el coste
+/// del plan (SPEC + DAG + presupuesto de pasos) solo se justifica si aporta.
+///
+/// `workspace_files` es el número de archivos de código del directorio de
+/// trabajo; 0 indica tarea greenfield sobre un proyecto vacío.
+pub fn should_decompose(task: &str, workspace_files: usize) -> bool {
+    let lower = task.to_lowercase();
+
+    // Señales de trabajo multi-paso/multi-archivo.
+    const MULTI_FILE_MARKERS: &[&str] = &[
+        "endpoint", "api", "módulo", "modulo", "migrar", "migrate", "refactor",
+        "refactoriza", "varios archivos", "múltiples archivos", "multi-archivo",
+        "integrar", "integrate", "añade y actualiza", "add and update",
+        "extiende", "extend", "clase", "class", "servicio", "service",
+        "base de datos", "database", "schema", "esquema", "pipeline",
+        "arquitectura", "architecture", "sistema", "system",
+    ];
+    // Señales de tarea simple: un archivo, una función.
+    const SINGLE_UNIT_MARKERS: &[&str] = &[
+        "una función", "una funcion", "a function", "un archivo", "one file",
+        "single file", "crea ", "create ", "escribe ", "write ",
+        "corrige ", "fix ", "edita ", "edit ",
+    ];
+
+    let multi = MULTI_FILE_MARKERS.iter().any(|m| lower.contains(m));
+    if multi {
+        return true;
+    }
+
+    // Greenfield con un único entregable: no hay dependencias que coordinar.
+    let single = SINGLE_UNIT_MARKERS.iter().any(|m| lower.contains(m));
+    if single && workspace_files == 0 {
+        return false;
+    }
+
+    // Proyecto con código existente y tarea no trivial: descomponer.
+    workspace_files > 0
+}
+
 fn estimate_tokens(texts: &[&str]) -> u32 {
     let chars: usize = texts.iter().map(|text| text.chars().count()).sum();
     u32::try_from(chars / 4).unwrap_or(u32::MAX).max(256)
@@ -1530,6 +1616,43 @@ mod step_normalization_tests {
         // (sintaxis, lint, tipos y tests unitarios dentro del alcance).
         assert_eq!(scope, VerificationScope::default());
         assert!(scope.in_scope.contains(&VerificationLevel::UnitTests));
+    }
+
+    // ---- Atomizer (ROMA): decidir si la tarea merece descomposición ----
+
+    #[test]
+    fn atomizer_skips_greenfield_single_file() {
+        // Caso medido: t1_merge generó 5 pasos para una tarea de un archivo.
+        assert!(!should_decompose(
+            "Create merge_intervals.py with a function merge_intervals(intervals)",
+            0
+        ));
+    }
+
+    #[test]
+    fn atomizer_skips_single_function_task() {
+        assert!(!should_decompose("escribe una función que sume dos números", 0));
+    }
+
+    #[test]
+    fn atomizer_accepts_multi_file_work() {
+        assert!(should_decompose(
+            "añade un endpoint que use el modelo existente y actualiza los tests",
+            3
+        ));
+        assert!(should_decompose("refactoriza el módulo de pagos", 0));
+    }
+
+    #[test]
+    fn atomizer_accepts_work_in_existing_project() {
+        // Proyecto con código y tarea no trivial: descomponer.
+        assert!(should_decompose("arregla el cálculo de totales", 12));
+    }
+
+    #[test]
+    fn atomizer_does_not_decompose_ambiguous_empty_workspace() {
+        // Ante la duda, no descompone: el plan solo se justifica si aporta.
+        assert!(!should_decompose("haz algo útil", 0));
     }
 
     #[test]
