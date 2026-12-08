@@ -1251,6 +1251,8 @@ async fn execute_plan_steps(
     emit: &dyn Fn(crate::tools::AgentEvent),
     verify: bool,
     repair: Option<RepairContext<'_>>,
+    plan_budget: Option<u32>,
+    repair_budget: Option<u32>,
 ) -> Result<crate::change_engine::ExecutionResult, String> {
     use crate::change_engine::{ChangeEngine, ChangeEngineConfig, ExecutionState};
     use crate::planner::{
@@ -1292,6 +1294,10 @@ async fn execute_plan_steps(
     // pero no entra en un bucle de replanificación infinito).
     const MAX_REPLANS: u32 = 2;
     let mut replans_used: u32 = 0;
+    // Presupuestos por fase: plan_budget para la ejecución inicial del plan,
+    // repair_budget para la fase de reparación/re-planificación.
+    let mut in_repair_phase = false;
+    let mut steps_executed_in_repair = 0;
 
     // Create tool registry
     let tools = crate::tools::ToolRegistry::new();
@@ -1300,24 +1306,42 @@ async fn execute_plan_steps(
         let index = completed_steps.len();
         let iteration = (index + 1) as u32;
         if iteration > max_iterations {
-            // Un plan tiene un número de pasos conocido; cortarlo a medias deja
-            // trabajo incompleto. Se informa con precisión en vez de un
-            // «Max iterations» que no dice cuántos pasos faltan.
+            // Presupuesto global agotado
             println!(
-                "⚠ Plan incompleto: {}/{} pasos ejecutados (--max-iterations={}).                  Sube --max-iterations para completarlo.",
+                "⚠ Presupuesto global agotado: {}/{} iteraciones (max_iterations={}).",
                 iteration - 1,
                 total_steps,
                 max_iterations
             );
-            failure_reason = Some(format!(
-                "plan incompleto: {}/{} pasos",
-                iteration - 1,
-                total_steps
-            ));
+            budget_blocked = true;
             break;
         }
-
-        if let crate::session_budget::BudgetDecision::Blocked(reason) = session_budget.check_time()
+        // Presupuestos por fase (plan_budget / repair_budget)
+        if in_repair_phase {
+            steps_executed_in_repair += 1;
+            if let Some(rb) = repair_budget {
+                if steps_executed_in_repair > rb {
+                    println!(
+                        "⚠ Presupuesto de reparación agotado ({}/{} pasos).",
+                        steps_executed_in_repair - 1,
+                        rb
+                    );
+                    budget_blocked = true;
+                    break;
+                }
+            }
+        } else if let Some(pb) = plan_budget {
+            if iteration > pb {
+                println!(
+                    "⚠ Presupuesto de planificación agotado ({}/{} pasos).",
+                    iteration - 1,
+                    pb
+                );
+                budget_blocked = true;
+                break;
+            }
+        }
+       if let crate::session_budget::BudgetDecision::Blocked(reason) = session_budget.check_time()
         {
             println!("⛔ Presupuesto de sesión agotado: {reason}");
             println!("   {}", session_budget.summary());
@@ -1531,6 +1555,9 @@ async fn execute_plan_steps(
                         merged.extend(steps);
                         plan.steps = merged;
                         replans_used += 1;
+                        // Entramos en fase de reparación: los pasos siguientes usan repair_budget
+                        in_repair_phase = true;
+                        steps_executed_in_repair = 0;
                         save_plan_to_path(plan, &plan_path)?;
                         println!(
                             "   ↻ Plan re-generado: {} pasos en total.",
@@ -1627,6 +1654,8 @@ async fn execute_structured_plan(
         false,
         max_iterations,
         planner_mode,
+        None, // plan_budget
+        None, // repair_budget
     )
     .await
     .map_err(|e| format!("Planning failed: {}", e))?;
@@ -1651,6 +1680,9 @@ async fn execute_structured_plan(
             allow_remote,
             max_iterations,
         }),
+        // auto mode no usa presupuestos separados; usa max_iterations global.
+        None,
+        None,
     )
     .await?;
 
@@ -5753,7 +5785,7 @@ pub async fn cmd_plan(
 
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     match command {
-        PlanCommands::Generate { task, planner } => {
+        PlanCommands::Generate { task, planner, .. } => {
             match create_plan_from_task(
                 &task,
                 base_url,
@@ -5763,6 +5795,8 @@ pub async fn cmd_plan(
                 false,
                 50,
                 &planner,
+                None, // plan_budget
+                None, // repair_budget
             )
             .await
             {
@@ -5781,7 +5815,7 @@ pub async fn cmd_plan(
                 Err(e) => eprintln!("Plan generate: {e}"),
             }
         }
-        PlanCommands::Show { id } => {
+        PlanCommands::Show { id, .. } => {
             let plan_path = cwd.join("PLAN.json");
             let plan = match load_plan_from_path(&plan_path) {
                 Ok(plan) => plan,
@@ -5846,6 +5880,9 @@ pub async fn cmd_plan(
             max_tokens,
             max_seconds,
             planner,
+            plan_budget,
+            repair_budget,
+            .. 
         } => {
             // Los flags deben tener efecto real; aceptarlos y ignorarlos sería
             // un no-op silencioso (P1.19).
@@ -5941,7 +5978,7 @@ pub async fn cmd_plan(
                 let _session_id = format!("plan-execute-decompose-{}", Uuid::new_v4());
                 let _emit = |_event: AgentEvent| {};
                 match hierarchy
-                    .execute_tree(&registry, &routing_policy, max_iterations)
+                    .execute_tree(&registry, &routing_policy, max_iterations, plan_budget, repair_budget)
                     .await
                 {
                     Ok(result) => println!(
@@ -5968,6 +6005,8 @@ pub async fn cmd_plan(
                     verify,
                     // `plan execute` no re-planifica: usa el plan guardado tal cual.
                     None,
+                    plan_budget,
+                    repair_budget,
                 )
                 .await
                 {
@@ -5990,6 +6029,7 @@ pub async fn cmd_plan(
             max_nodes,
             token_budget,
             time_budget,
+            .. 
         } => {
             let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
             let tree_path = cwd.join("PLAN_TREE.json");
@@ -8915,6 +8955,8 @@ mod plan_execute_flags_tests {
                 max_tokens: None,
                 max_seconds: None,
                 planner: "hybrid".to_string(),
+                plan_budget: None,
+                repair_budget: None,
             },
             "modelo",
             "http://127.0.0.1:11434/v1",

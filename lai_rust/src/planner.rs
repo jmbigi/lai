@@ -26,6 +26,16 @@ pub enum PlanCommands {
             help = "Planner mode: deterministic (no LLM decomposition), hybrid (default), or llm (full LLM planning)"
         )]
         planner: String,
+        #[arg(
+            long,
+            help = "Budget de iteraciones para la fase de planificación (separado de la reparación)"
+        )]
+        plan_budget: Option<u32>,
+        #[arg(
+            long,
+            help = "Budget de iteraciones para la fase de reparación (separado de la planificación)"
+        )]
+        repair_budget: Option<u32>,
     },
     /// Show SPEC.md
     Show {
@@ -66,6 +76,16 @@ pub enum PlanCommands {
             help = "Planner mode: deterministic (no LLM decomposition), hybrid (default), or llm (full LLM planning)"
         )]
         planner: String,
+        #[arg(
+            long,
+            help = "Budget de iteraciones para la fase de planificación (separado de la reparación)"
+        )]
+        plan_budget: Option<u32>,
+        #[arg(
+            long,
+            help = "Budget de iteraciones para la fase de reparación (separado de la planificación)"
+        )]
+        repair_budget: Option<u32>,
     },
     /// Decompose Required/DepthLimit nodes into executable steps
     Decompose {
@@ -1041,6 +1061,8 @@ pub async fn create_plan_from_task(
     auto_decompose: bool,
     max_iterations: u32,
     planner_mode: &str,
+    plan_budget: Option<u32>,
+    repair_budget: Option<u32>,
 ) -> Result<(Spec, Plan, Hierarchy), String> {
     let task_id = format!("plan-{}", Uuid::new_v4());
     task_span(&task_id, "plan_generation", task);
@@ -1186,7 +1208,7 @@ pub async fn create_plan_from_task(
         );
         let mut hierarchy_mut = hierarchy;
         let exec_result = hierarchy_mut
-            .execute_tree(&registry, &routing_policy, max_iterations)
+            .execute_tree(&registry, &routing_policy, max_iterations, plan_budget, repair_budget)
             .await?;
         println!(
             "Ejecución completada: success={} state={:?} steps={} failed_step={:?}",

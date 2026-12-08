@@ -83,6 +83,7 @@ pub mod token_audit;
 pub mod token_budget;
 pub mod tools;
 pub mod training;
+pub mod training_metrics;
 pub mod training_pipeline;
 pub mod tui;
 pub mod verification;
