@@ -22,9 +22,9 @@ efectiva **no** la da el número de parámetros. La da la combinación de:
 
 | Falta | Por qué | Herramienta ya lista |
 |---|---|---|
-| Experimento **especializado 0.5B vs 8B generalista** sobre la misma muestra | Requiere GPU libre para sintetizar/evaluar | `experiments/especializacion/{tasks.jsonl,evaluate.py,README.md}` |
+| Experimento **especializado 0.5B vs 8B generalista** sobre la misma muestra | Pre-registrado y con conjuntos A/B disjuntos; falta GPU libre para sintetizar/evaluar | `experiments/especializacion/` · `DOCS/PREREGISTRO_ESPECIALIZACION_2026-12-08.md` · runner con guarda `run_after_measurement.sh` |
 | ~~**Medir la varianza del arnés**~~ **HECHO (2026-12-08)** | Dos A/B idénticos dieron 4/5 vs 2/5 y 2/5 vs 3/5. Medida: sd entre repeticiones de **11,5 pp** (clásico) y **23,1 pp** (jerárquico) | `experiments/varianza/` · `DOCS/VARIANZA_ARNES_2026-12-08.md` |
-| A/B con **n = 11 por brazo** (no 30 genérico) | Derivado de la sd medida: n = ((z_α+z_β)·sd/mde)² con sd = 23,1 pp y mde = 20 pp (α=0.05, potencia 0.8) → 11. En ejecución desde 2026-12-08 | `experiments/varianza/measure_variance.py` + `analyze_ab.py` |
+| A/B con **n = 11 por brazo** (no 30 genérico) | Derivado de la sd medida: n = ((z_α+z_β)·sd/mde)² con sd = 23,1 pp y mde = 20 pp (α=0.05, potencia 0.8) → 11. Medición del jerárquico en curso (2026-12-08) con binario congelado; el A/B completo queda pendiente | `experiments/varianza/measure_variance.py` + `analyze_ab.py` |
 | Registrar el resultado del A/B en el ledger | Regla 13: cada corrida con su contexto | `swebench/registry.jsonl` |
 
 > **Regla 12/17:** ninguna de las cifras de esta tabla se presenta como

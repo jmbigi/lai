@@ -20,13 +20,37 @@ a un modelo **grande generalista** en tareas de una distribución concreta?
 | Control | `qwen2.5:0.5b` base (mismo modelo, sin entrenar) | Aísla el efecto del entrenamiento |
 | Tratamiento | `qwen2.5:0.5b` + LoRA entrenado con datos sintetizados | Misma arquitectura y tamaño; solo cambia el ajuste |
 | Referencia | `qwen3:8b` generalista | 16× más parámetros |
-| Casos ocultos | Campo `hidden` de cada tarea | Detecta si el modelo memorizó el contrato en vez de generalizar |
+| Casos ocultos | Campo `hidden`, ejecutado sobre la solución generada | Detecta si memorizó el contrato en vez de generalizar |
 | Repetición | Misma semilla, misma temperatura, mismo presupuesto | Regla 11: una variable a la vez |
 | Estadística | Tasa + IC de Wilson 95 %; PRELIMINAR si n < 30 | Regla 12 |
 
+## Fuga de datos corregida (2026-12-08)
+
+El diseño anterior sintetizaba los datos **y evaluaba sobre el mismo
+`tasks.jsonl`**. Eso permite memorizar los contratos y no mide generalización.
+Desde 2026-12-08 el experimento usa dos conjuntos disjuntos:
+
+| Conjunto | Archivo | Uso |
+|---|---|---|
+| A (entrenamiento) | `tasks.jsonl` | solo `specialist synthesize` |
+| B (evaluación) | `heldout/tasks.jsonl` | solo `evaluate.py` |
+
+Los 12 modelos ya entrenados con A **no pueden evaluarse sobre A** y
+presentarse como resultado. El modelo nuevo se entrena desde cero con datos de A
+y se evalúa solo sobre B. Pre-registro:
+`DOCS/PREREGISTRO_ESPECIALIZACION_2026-12-08.md`.
+
+Ambos conjuntos se validan sin usar ningún modelo:
+
+```bash
+python3 experiments/especializacion/validate_tasks.py experiments/especializacion/tasks.jsonl
+python3 experiments/especializacion/validate_tasks.py experiments/especializacion/heldout/tasks.jsonl
+```
+
 ## Pipeline
 
-1. **Sintetizar datos verificados** (rejection sampling con contrato):
+1. **Sintetizar datos verificados del Conjunto A** (rejection sampling con
+   contrato):
    ```bash
    lai specialist synthesize experiments/especializacion/tasks.jsonl \
        experiments/especializacion/data --model qwen3:8b --candidates 4 --decompose
@@ -43,13 +67,26 @@ a un modelo **grande generalista** en tareas de una distribución concreta?
        --epochs 1 --rank 8 --specialist-for CodeEdit
    ```
 
-3. **Evaluar** los tres brazos sobre las mismas tareas:
+3. **Servir el especialista** en un puerto local:
+   ```bash
+   llama-server -m experiments/especializacion/especialista-q4.gguf \
+       --port 8083 -c 4096 -ngl 0
+   ```
+
+4. **Evaluar** los tres brazos sobre el Conjunto B, con repeticiones y casos
+   ocultos ejecutados sobre la solución ya generada:
    ```bash
    python3 experiments/especializacion/evaluate.py \
-       --tasks experiments/especializacion/tasks.jsonl \
+       --tasks experiments/especializacion/heldout/tasks.jsonl \
        --model qwen3:8b --model qwen2.5:0.5b --model especialista \
-       --hidden --out experiments/especializacion/resultados.md
+       --model-base-url "especialista=http://127.0.0.1:8083/v1" \
+       --repeat 3 --hidden \
+       --out experiments/especializacion/heldout/resultados.md \
+       --json experiments/especializacion/heldout/resultados.json
    ```
+
+El runner `run_after_measurement.sh` automatiza los cuatro pasos y **aborta si
+hay una medición en curso** (Regla 18.2: no competir por recursos).
 
 ## Qué resultado sería informativo
 

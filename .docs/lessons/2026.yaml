@@ -1219,3 +1219,21 @@
     final congelado.
   estado: implementada
   fecha: 2026-12-08
+
+- id: L-2026-067
+  proyecto: lai
+  fase: metodologia
+  categoria: evaluacion
+  problema: >-
+    El pipeline de especialización sintetizaba los datos de entrenamiento desde
+    `experiments/especializacion/tasks.jsonl` y evaluaba sobre el mismo archivo.
+    Un modelo que memoriza los contratos parece bueno sin haber generalizado; el
+    experimento «0.5B vs 8B» habría sido inválido.
+  recomendacion: >-
+    Separar siempre conjunto de entrenamiento y de evaluación (A/B disjuntos),
+    validar los contratos con soluciones de referencia antes de gastar GPU, y
+    ejecutar los casos ocultos sobre la solución ya generada, no regenerándola
+    con los ocultos como contrato (eso crea otra tarea). Pre-registro en
+    DOCS/PREREGISTRO_ESPECIALIZACION_2026-12-08.md.
+  estado: implementada
+  fecha: 2026-12-08
