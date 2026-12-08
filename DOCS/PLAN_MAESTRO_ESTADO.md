@@ -16,7 +16,7 @@ efectiva **no** la da el número de parámetros. La da la combinación de:
 |---|---|---|---|
 | **1. Niveles / capas** | `plan generate/execute/decompose`, `--structured-planning`, `hierarchy.rs`, `decomposition.rs` | Dos A/B pareados (n=5 cada uno): **4/5 vs 2/5** antes del ciclo de reparación y **2/5 vs 3/5** después (McNemar p=0.5 y p=1.0). La variabilidad del modelo entre corridas es **mayor que la diferencia entre variantes**: con n=5 no se puede concluir. El mecanismo que faltaba (plan a ciegas sin realimentación) está corregido: ciclo **plan → ejecutar → observar → reparar**, puerta de tests y prompt con rutas/herramientas reales. `DOCS/ABLACION_JERARQUIA{,_V2}.md` | ⚠️ sin conclusión estadística; mecanismo implementado, falta n≥30 o medir varianza |
 | **2. Especialización** | `specialist synthesize` (rejection sampling por contrato), `train` (LoRA CPU), `quantize`, `validate`; pipeline completo ejecutado | Pipeline real: `qwen2.5-0.5b` → LoRA (loss 0.83 train / 0.65 val) → Q4_K_M (4.99x) → validación `passed=true` (n=3, PRELIMINAR) | ✅ pipeline · falta experimento controlado |
-| **3. Orquestación determinista** | Sandbox fail-closed, presupuesto tokens/coste/tiempo/CPU, estancamiento, aceptación, verificación en cascada | 13 tests privilegiados; presupuesto de CPU bloquea con medición real (`getrusage`) | ✅ |
+| **3. Orquestación determinista** | Sandbox fail-closed, presupuesto tokens/coste/tiempo/CPU, estancamiento, aceptación, verificación en cascada | 36 tests marcados `#[ignore]` (privilegiados; recuento reproducible con `grep -rn '#\[ignore' lai_rust/tests lai_rust/src \| wc -l`); presupuesto de CPU bloquea con medición real (`getrusage`) | ✅ |
 
 ### Qué falta para cerrar la hipótesis (y no es excusa)
 
@@ -120,7 +120,8 @@ Lo que ya está:
 - Una variable de entorno por variante.
 - Comparación pareada con McNemar exacto.
 - Aviso PRELIMINAR con n < 30.
-- 13 tests que verifican el parseo y el estadístico.
+- 18 tests en `estimate.rs` que verifican el parseo y el estadístico
+  (recuento reproducible: `grep -c '#\[test\]' lai_rust/src/estimate.rs`).
 
 Lo que falta: ejecutarla con tiempo de CPU suficiente (5 tareas × 2 variantes ×
 ~8 min ≈ 80 min).

@@ -110,22 +110,23 @@ en `.gitignore`, así que no se versiona.
 
 ---
 
-## 5. Discrepancias detectadas (no corregidas)
+## 5. Discrepancias detectadas
 
-Se reportan en lugar de modificarse en silencio (P1.10):
+Se detectaron dos cifras desactualizadas en `DOCS/PLAN_MAESTRO_ESTADO.md` y se
+corrigieron el 2026-12-08 (sustituidas por el recuento reproducible, para que no
+vuelvan a quedar obsoletas):
 
-1. **«13 tests privilegiados»** (`DOCS/PLAN_MAESTRO_ESTADO.md:19`) frente a
-   **36** atributos `#[ignore]` en el árbol actual
-   (`tests/infrastructure.rs` 11, `tests/integration_services.rs` 10,
-   `src/tools.rs` 9, `src/landlock_guard.rs` 3, `src/budget_store.rs` 2,
-   `src/benchmark/rapl.rs` 1). La cifra del documento está desactualizada.
-2. **«13 tests que verifican el parseo y el estadístico»**
-   (`DOCS/PLAN_MAESTRO_ESTADO.md:123`) frente a **18** tests en `estimate.rs`.
-   Probablemente el conteo es anterior a tests añadidos después.
+| Afirmación anterior | Valor real | Estado |
+|---|---|---|
+| «13 tests privilegiados» | **36** atributos `#[ignore]` | ✅ corregido |
+| «13 tests que verifican el parseo y el estadístico» | **18** tests en `estimate.rs` | ✅ corregido |
 
-Propuesta (requiere decisión del operador): sustituir ambas cifras por una
-referencia al comando que las cuenta, o regenerarlas, para que no vuelvan a
-quedar obsoletas.
+Comandos de recuento (reproducibles):
+
+```bash
+grep -rn '#\[ignore' lai_rust/tests lai_rust/src | wc -l   # 36
+grep -c '#\[test\]' lai_rust/src/estimate.rs               # 18
+```
 
 ---
 
