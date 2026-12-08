@@ -23,15 +23,21 @@ efectiva **no** la da el número de parámetros. La da la combinación de:
 | Falta | Por qué | Herramienta ya lista |
 |---|---|---|
 | Experimento **especializado 0.5B vs 8B generalista** sobre la misma muestra | Requiere GPU libre para sintetizar/evaluar | `experiments/especializacion/{tasks.jsonl,evaluate.py,README.md}` |
-| **Medir la varianza del arnés** | Dos A/B idénticos dieron 4/5 vs 2/5 y 2/5 vs 3/5: la varianza domina. Sin estimarla, ampliar la muestra es adivinar | Repetir las 5 tareas N veces y calcular la dispersión |
-| A/B con n ≥ 30 | Único modo de afirmar algo sobre la hipótesis (Regla 12) | `scripts/ablate.py` + `LAI_STRUCTURED_PLANNING=1` |
-| n ≥ 30 por brazo para afirmar (Regla 12) | Cada corrida son minutos-horas | `swebench/registry.jsonl` |
+| ~~**Medir la varianza del arnés**~~ **HECHO (2026-12-08)** | Dos A/B idénticos dieron 4/5 vs 2/5 y 2/5 vs 3/5. Medida: sd entre repeticiones de **11,5 pp** (clásico) y **23,1 pp** (jerárquico) | `experiments/varianza/` · `DOCS/VARIANZA_ARNES_2026-12-08.md` |
+| A/B con **n = 11 por brazo** (no 30 genérico) | Derivado de la sd medida: n = ((z_α+z_β)·sd/mde)² con sd = 23,1 pp y mde = 20 pp (α=0.05, potencia 0.8) → 11. En ejecución desde 2026-12-08 | `experiments/varianza/measure_variance.py` + `analyze_ab.py` |
+| Registrar el resultado del A/B en el ledger | Regla 13: cada corrida con su contexto | `swebench/registry.jsonl` |
 
 > **Regla 12/17:** ninguna de las cifras de esta tabla se presenta como
 > superioridad demostrada. Con n pequeño son PRELIMINAR. Las referencias de
 > diseño (least-to-most arXiv:2205.10625, plan-and-solve arXiv:2305.04091,
 > STaR arXiv:2203.14465, phi-1 arXiv:2306.11644) son externas y **no** están
 > reproducidas por lai.
+>
+> **Nota sobre el tamaño de muestra (2026-12-08):** el «n ≥ 30» anterior era un
+> umbral genérico. La medición de varianza lo sustituye por un número derivado:
+> **11 repeticiones por brazo** para detectar 20 pp con la dispersión observada.
+> Si la dispersión baja (p. ej. fijando temperatura y separando timeouts), el
+> número baja con ella.
 
 ---
 
