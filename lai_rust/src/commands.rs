@@ -830,7 +830,7 @@ async fn write_candidate(
 pub async fn cmd_status() {
     println!("lai - Local AI Code Assistant");
     println!("Services: checking...");
-    let services = Services::new();
+    let services = Services::new(Some("fp16".to_string()));
     let client = reqwest::Client::new();
     crate::services::check_all_services_async(&services, &client).await;
     for (name, svc) in services.list() {
@@ -1058,6 +1058,10 @@ pub struct AutoOptions<'a> {
     pub max_seconds: Option<u64>,
     /// Planner mode: deterministic, hybrid (default), or llm
     pub planner: String,
+    /// Draft model for speculative decoding (EAGLE-3/MTP)
+    pub draft_model: Option<String>,
+    /// KV cache quantization type (fp16, fp8, q8_0, q4_0, etc.)
+    pub kv_cache_type: Option<String>,
 }
 
 /// Devuelve los paths que un paso de plan puede modificar. Solo se aceptan
@@ -1579,6 +1583,8 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         max_tokens,
         max_seconds,
         planner,
+        draft_model: _,
+        kv_cache_type: _,
     } = opts;
     println!("🤖 Auto mode: {}", task);
     println!("   Max iterations: {}", max_iterations);
@@ -2145,9 +2151,14 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         .and_then(|value| value.trim().parse::<f64>().ok())
         .unwrap_or(0.2);
     println!("   Temperature: {}", temperature);
-    let llm = LlmClient::new(base_url.to_string(), model.to_string())
+    let mut llm = LlmClient::new(base_url.to_string(), model.to_string())
         .with_allow_remote(allow_remote)
         .with_temperature(temperature);
+    if let Some(draft) = &opts.draft_model {
+        if !draft.is_empty() {
+            llm = llm.with_draft_model(draft.clone());
+        }
+    }
 
     let mut messages = vec![
         crate::llm::Message {
@@ -5438,6 +5449,8 @@ pub async fn cmd_checkpoint(command: crate::memory_store::CheckpointCommands) {
                             max_tokens: None,
                             max_seconds: None,
                             planner: "hybrid".to_string(),
+                            draft_model: None,
+                            kv_cache_type: None,
                         };
                         cmd_auto(opts).await;
                     }
@@ -8230,6 +8243,8 @@ mod dry_run_tests {
             max_tokens: None,
             max_seconds: None,
             planner: "hybrid".to_string(),
+            draft_model: None,
+            kv_cache_type: None,
         })
         .await;
 

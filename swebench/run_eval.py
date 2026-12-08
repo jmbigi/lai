@@ -713,6 +713,7 @@ def main() -> int:
         choices=["full", "bash"],
         help="Perfil de herramientas del agente (bash = una sola herramienta)",
     )
+    parser.add_argument("--scaffolding-version", help="Versión del andamiaje del agente (ej: 'lai-auto-v1.2')")
     parser.add_argument(
         "--context-window",
         type=int,

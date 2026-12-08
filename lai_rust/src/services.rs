@@ -48,7 +48,7 @@ pub struct Services {
 }
 
 impl Services {
-    pub fn new() -> Self {
+    pub fn new(_kv_cache_type: Option<String>) -> Self {
         // Rutas configurables por entorno: no dependen de la máquina del autor.
         let llama_script =
             std::env::var("LAI_LLAMA_SERVER").unwrap_or_else(|_| "llama-server".to_string());
@@ -57,27 +57,46 @@ impl Services {
         let gateway_cwd = std::env::var("LAI_GATEWAY_DIR").ok();
         let ollama_script =
             std::env::var("LAI_OLLAMA_BIN").unwrap_or_else(|_| "ollama".to_string());
+
+        // KV cache quantization (Sugerencia 5): FP8/INT4 para ahorrar memoria en GPU/CPU
+        // Valores válidos: "fp16" (default), "fp8", "q8_0", "q4_0", "q4_1", "q5_0", "q5_1", "q8_1"
+        // Ver llama.cpp --kv-cache-type
+        let kv_cache_type =
+            std::env::var("LAI_KV_CACHE_TYPE").unwrap_or_else(|_| "fp16".to_string());
+
+        let mut llama_args = vec![];
+        if kv_cache_type != "fp16" {
+            llama_args.push("--kv-cache-type".to_string());
+            llama_args.push(kv_cache_type);
+        }
+
         Self {
             llama: ServiceInfo {
                 port: 8080,
                 health_path: "/health".into(),
-                script: Some(llama_script),
-                args: vec![],
+                script: Some(
+                    std::env::var("LAI_LLAMA_SERVER").unwrap_or_else(|_| "llama-server".to_string()),
+                ),
+                args: llama_args,
                 cwd: None,
                 running: AtomicBool::new(false),
             },
             gateway: ServiceInfo {
                 port: 8081,
                 health_path: "/health".into(),
-                script: Some(gateway_script),
+                script: Some(
+                    std::env::var("LAI_GATEWAY_BIN").unwrap_or_else(|_| "gateway".to_string()),
+                ),
                 args: vec![],
-                cwd: gateway_cwd,
+                cwd: std::env::var("LAI_GATEWAY_DIR").ok(),
                 running: AtomicBool::new(false),
             },
             ollama: ServiceInfo {
                 port: 11434,
                 health_path: "/api/tags".into(),
-                script: Some(ollama_script),
+                script: Some(
+                    std::env::var("LAI_OLLAMA_BIN").unwrap_or_else(|_| "ollama".to_string()),
+                ),
                 args: vec!["serve".into()],
                 cwd: None,
                 running: AtomicBool::new(false),
@@ -122,7 +141,7 @@ impl Services {
 
 impl Default for Services {
     fn default() -> Self {
-        Self::new()
+        Self::new(Some("fp16".to_string()))
     }
 }
 

@@ -40,6 +40,12 @@ struct Cli {
         help = "Require a verified bubblewrap sandbox for shell/Python execution (fail-closed)"
     )]
     sandbox: bool,
+
+    #[arg(
+        long,
+        help = "KV cache quantization type for llama.cpp (fp16, fp8, q8_0, q4_0, etc.)"
+    )]
+    kv_cache_type: Option<String>,
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -120,6 +126,16 @@ enum Commands {
             help = "Planner mode: deterministic (no LLM decomposition), hybrid (default), or llm (full LLM planning)"
         )]
         planner: String,
+        #[arg(
+            long,
+            help = "Draft model for speculative decoding (EAGLE-3/MTP). Requires llama.cpp with speculative decoding support."
+        )]
+        draft_model: Option<String>,
+        #[arg(
+            long,
+            help = "KV cache quantization type for llama.cpp (fp16, fp8, q8_0, q4_0, etc.). Requires llama.cpp with KV cache quantization support."
+        )]
+        kv_cache_type: Option<String>,
     },
     /// Run RepoMap indexer
     RepoMap {
@@ -444,6 +460,11 @@ enum Commands {
             help = "Predictions JSONL (auto-derived from --model if omitted)"
         )]
         predictions: Option<String>,
+        #[arg(
+            long,
+            help = "Scaffolding version for the agent (e.g., 'lai-auto-v1.2')"
+        )]
+        scaffolding_version: Option<String>,
     },
     /// Routing adaptativo (Fase 5)
     Routing {
@@ -687,6 +708,8 @@ async fn main() -> anyhow::Result<()> {
             max_tokens,
             max_seconds,
             planner,
+            draft_model,
+            kv_cache_type,
         }) => {
             // El perfil puede fijarse por entorno (necesario para ablaciones
             // reproducibles sin cambiar la línea de comandos). `--profile`
@@ -724,6 +747,8 @@ async fn main() -> anyhow::Result<()> {
                 max_tokens,
                 max_seconds,
                 planner,
+                draft_model,
+                kv_cache_type,
             })
             .await;
         }
@@ -881,6 +906,7 @@ async fn main() -> anyhow::Result<()> {
             python,
             run_id,
             predictions,
+            scaffolding_version,
         }) => {
             let opts = lai::swebench_cli::SweBenchOptions {
                 model,
@@ -900,6 +926,7 @@ async fn main() -> anyhow::Result<()> {
                 python,
                 run_id,
                 predictions,
+                scaffolding_version,
             };
             if let Err(e) = lai::swebench_cli::run(opts) {
                 eprintln!("bench-swe: {e}");

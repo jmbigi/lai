@@ -161,6 +161,14 @@ pub struct ChatRequest {
     /// turno. llama.cpp y Ollama ignoran el campo si no lo soportan.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cache_prompt: Option<bool>,
+    /// Modelo borrador para decodificación especulativa (EAGLE-3/MTP).
+    ///
+    /// Si se especifica, llama.cpp usará este modelo como borrador para
+    /// generar tokens candidatos que el modelo principal verifica.
+    /// El modelo borrador debe ser de la misma familia de tokenizadores.
+    /// Requiere llama.cpp con soporte de decodificación especulativa.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub draft_model: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -318,6 +326,14 @@ pub struct NativeChatRequest {
     /// Ver `ChatRequest::cache_prompt`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cache_prompt: Option<bool>,
+    /// Modelo borrador para decodificación especulativa (EAGLE-3/MTP).
+    ///
+    /// Si se especifica, llama.cpp usará este modelo como borrador para
+    /// generar tokens candidatos que el modelo principal verifica.
+    /// El modelo borrador debe ser de la misma familia de tokenizadores.
+    /// Requiere llama.cpp con soporte de decodificación especulativa.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub draft_model: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -330,6 +346,13 @@ pub struct LlmClient {
     /// con 0.7 el mismo issue resolvía o no según la tirada (medido el
     /// 2026-11-27 en pytest-5809). `auto` usa 0.2 por defecto.
     temperature: f64,
+    /// Modelo borrador para decodificación especulativa (EAGLE-3/MTP).
+    ///
+    /// Si se especifica, llama.cpp usará este modelo como borrador para
+    /// generar tokens candidatos que el modelo principal verifica.
+    /// El modelo borrador debe ser de la misma familia de tokenizadores.
+    /// Requiere llama.cpp con soporte de decodificación especulativa.
+    draft_model: Option<String>,
     /// Compartido con la política de redirecciones de reqwest: una redirección
     /// también es una petición saliente y debe respetar la Regla 4.
     allow_remote_redirects: Arc<AtomicBool>,
@@ -366,6 +389,7 @@ impl LlmClient {
                 .filter(|key| !key.is_empty()),
             allow_remote: false,
             temperature: 0.7,
+            draft_model: None,
             allow_remote_redirects,
             client,
         }
@@ -374,6 +398,17 @@ impl LlmClient {
     /// Ajusta la temperatura de muestreo (0.0 = determinista).
     pub fn with_temperature(mut self, temperature: f64) -> Self {
         self.temperature = temperature.clamp(0.0, 2.0);
+        self
+    }
+
+    /// Configura el modelo borrador para decodificación especulativa (EAGLE-3/MTP).
+    ///
+    /// Si se especifica, llama.cpp usará este modelo como borrador para
+    /// generar tokens candidatos que el modelo principal verifica.
+    /// El modelo borrador debe ser de la misma familia de tokenizadores.
+    /// Requiere llama.cpp con soporte de decodificación especulativa.
+    pub fn with_draft_model(mut self, draft_model: String) -> Self {
+        self.draft_model = Some(draft_model);
         self
     }
 
@@ -489,6 +524,7 @@ impl LlmClient {
                 serde_json::Value::Bool(false),
             )])),
             cache_prompt: Some(self.cache_prompt()),
+            draft_model: self.draft_model.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -531,6 +567,7 @@ impl LlmClient {
                 serde_json::Value::Bool(false),
             )])),
             cache_prompt: Some(self.cache_prompt()),
+            draft_model: self.draft_model.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -589,6 +626,7 @@ impl LlmClient {
                 serde_json::Value::Bool(false),
             )])),
             cache_prompt: Some(self.cache_prompt()),
+            draft_model: self.draft_model.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -684,6 +722,7 @@ impl LlmClient {
                 serde_json::Value::Bool(false),
             )])),
             cache_prompt: Some(self.cache_prompt()),
+            draft_model: self.draft_model.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -919,9 +958,11 @@ mod tests {
             top_k: None,
             chat_template_kwargs: None,
             cache_prompt: Some(true),
+            draft_model: None,
         };
         let json = serde_json::to_value(&payload).unwrap();
         assert_eq!(json["cache_prompt"], true);
+        assert_eq!(json["draft_model"], serde_json::Value::Null);
 
         let without = NativeChatRequest {
             model: "m".into(),
@@ -935,6 +976,7 @@ mod tests {
             top_k: None,
             chat_template_kwargs: None,
             cache_prompt: None,
+            draft_model: None,
         };
         let json = serde_json::to_value(&without).unwrap();
         assert!(

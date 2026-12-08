@@ -121,6 +121,11 @@ impl SpecialistRegistry {
                 warmup_steps: config.lora_config.warmup_steps,
                 weight_decay: config.lora_config.weight_decay as f64,
                 seed: config.lora_config.seed,
+                fim_mid_training: config.lora_config.fim_mid_training,
+                fim_ratio: config.lora_config.fim_ratio,
+                fim_prefix_token: config.lora_config.fim_prefix_token.clone(),
+                fim_middle_token: config.lora_config.fim_middle_token.clone(),
+                fim_suffix_token: config.lora_config.fim_suffix_token.clone(),
             },
             validation_data_path: config.validation_data_path.map(PathBuf::from),
             log_interval: config.log_interval,
@@ -560,14 +565,28 @@ pub struct SpecialistLoRAConfig {
     pub warmup_steps: usize,
     pub weight_decay: f32,
     pub seed: u64,
+    // FIM mid-training (Sugerencia 2): habilitar Fill-in-the-Middle mid-training
+    // como fase previa al LoRA/QLoRA.
+    pub fim_mid_training: bool,
+    /// Ratio de muestras FIM en los datos (0.0-1.0). Default: 0.0 (sin FIM).
+    pub fim_ratio: f32,
+    /// Tokens FIM específicos (default: tokens Qwen/Gemma/Llama estándar).
+    pub fim_prefix_token: Option<String>,
+    pub fim_middle_token: Option<String>,
+    pub fim_suffix_token: Option<String>,
 }
 
 impl Default for SpecialistLoRAConfig {
     fn default() -> Self {
+        // Receta estándar QLoRA (Thinking Machines "LoRA Without Regret", 2025-09):
+        // - target_modules: all-linear (atención + MLP), rank 16-32, alpha = 2*rank
+        // - learning_rate 2e-4 para QLoRA, batch effectivo ≤ 32
+        // - Solo aumentar rank cuando haya underfitting medido en eval held-out
         Self {
             rank: 16,
-            alpha: 32.0,
+            alpha: 32.0,  // alpha = 2 * rank (receta estándar)
             dropout: 0.05,
+            // Receta estándar: all-linear (atención + MLP)
             target_modules: vec![
                 "q_proj".to_string(),
                 "k_proj".to_string(),
@@ -581,11 +600,16 @@ impl Default for SpecialistLoRAConfig {
             epochs: 3,
             batch_size: 1,
             qlora: false,
-            gradient_accumulation_steps: 16,
+            gradient_accumulation_steps: 16,  // batch efectivo = 16
             max_seq_length: 2048,
             warmup_steps: 100,
             weight_decay: 0.01,
             seed: 42,
+            fim_mid_training: false,
+            fim_ratio: 0.0,
+            fim_prefix_token: None,
+            fim_middle_token: None,
+            fim_suffix_token: None,
         }
     }
 }
@@ -685,13 +709,13 @@ pub enum SpecialistCommands {
         data_path: String,
         #[arg(help = "Usar QLoRA", long)]
         qlora: bool,
-        #[arg(help = "Rank LoRA", long, default_value = "16")]
+        #[arg(help = "Rank LoRA (receta estándar: 16-32; solo subir si hay underfitting medido)", long, default_value = "16")]
         rank: usize,
-        #[arg(help = "Alpha", long, default_value = "32")]
+        #[arg(help = "Alpha (receta estándar: alpha = 2*rank)", long, default_value = "32")]
         alpha: f32,
         #[arg(help = "Epochs", long, default_value = "3")]
         epochs: usize,
-        #[arg(help = "Batch size", long, default_value = "1")]
+        #[arg(help = "Batch size (receta estándar: batch efectivo ≤ 32)", long, default_value = "1")]
         batch_size: usize,
         #[arg(
             help = "Contexto de entrenamiento (c=b=ub). Con el build 12578 y \
@@ -701,7 +725,7 @@ pub enum SpecialistCommands {
             default_value = "256"
         )]
         max_seq_length: usize,
-        #[arg(help = "Learning rate", long, default_value = "2e-4")]
+        #[arg(help = "Learning rate (receta estándar QLoRA: 2e-4)", long, default_value = "2e-4")]
         learning_rate: f32,
         #[arg(
             help = "Clases de tarea (ej: CodeEdit,Verification)",
@@ -711,6 +735,17 @@ pub enum SpecialistCommands {
         specialist_for: Vec<String>,
         #[arg(help = "Ruta a datos de validación", long)]
         validation_data: Option<String>,
+        // FIM mid-training (Sugerencia 2)
+        #[arg(help = "Habilitar FIM mid-training (Fill-in-the-Middle)", long)]
+        fim_mid_training: bool,
+        #[arg(help = "Ratio de muestras FIM (0.0-1.0)", long, default_value = "0.0")]
+        fim_ratio: f32,
+        #[arg(help = "Token FIM prefix", long)]
+        fim_prefix_token: Option<String>,
+        #[arg(help = "Token FIM middle", long)]
+        fim_middle_token: Option<String>,
+        #[arg(help = "Token FIM suffix", long)]
+        fim_suffix_token: Option<String>,
     },
     /// Sintetizar datos de entrenamiento verificados por contrato (rejection sampling)
     Synthesize {
@@ -756,7 +791,7 @@ pub enum SpecialistCommands {
         quant_output: String,
         #[arg(help = "Usar QLoRA", long)]
         qlora: bool,
-        #[arg(help = "Rank LoRA", long, default_value = "16")]
+        #[arg(help = "Rank LoRA (receta estándar: 16-32; solo subir si hay underfitting medido)", long, default_value = "16")]
         rank: usize,
         #[arg(help = "Epochs de entrenamiento", long, default_value = "1")]
         epochs: usize,
@@ -780,6 +815,17 @@ pub enum SpecialistCommands {
         quant_bits: u8,
         #[arg(help = "Clases de tarea", long, value_delimiter = ',')]
         specialist_for: Vec<String>,
+        // FIM mid-training (Sugerencia 2)
+        #[arg(help = "Habilitar FIM mid-training (Fill-in-the-Middle)", long)]
+        fim_mid_training: bool,
+        #[arg(help = "Ratio de muestras FIM (0.0-1.0)", long, default_value = "0.0")]
+        fim_ratio: f32,
+        #[arg(help = "Token FIM prefix", long)]
+        fim_prefix_token: Option<String>,
+        #[arg(help = "Token FIM middle", long)]
+        fim_middle_token: Option<String>,
+        #[arg(help = "Token FIM suffix", long)]
+        fim_suffix_token: Option<String>,
     },
 }
 
@@ -974,6 +1020,11 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
             learning_rate,
             specialist_for,
             validation_data,
+            fim_mid_training,
+            fim_ratio,
+            fim_prefix_token,
+            fim_middle_token,
+            fim_suffix_token,
         } => {
             let task_classes: Vec<TaskClass> = specialist_for
                 .iter()
@@ -1006,6 +1057,11 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
                     warmup_steps: 100,
                     weight_decay: 0.01,
                     seed: 42,
+                    fim_mid_training,
+                    fim_ratio,
+                    fim_prefix_token,
+                    fim_middle_token,
+                    fim_suffix_token,
                 },
                 specialist_for: task_classes,
                 validation_data_path: validation_data,
@@ -1037,6 +1093,11 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
             quant_type,
             quant_bits,
             specialist_for,
+            fim_mid_training,
+            fim_ratio,
+            fim_prefix_token,
+            fim_middle_token,
+            fim_suffix_token,
         } => {
             let task_classes: Vec<TaskClass> = specialist_for
                 .iter()
@@ -1069,6 +1130,11 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
                     warmup_steps: 100,
                     weight_decay: 0.01,
                     seed: 42,
+                    fim_mid_training,
+                    fim_ratio,
+                    fim_prefix_token: fim_prefix_token.clone(),
+                    fim_middle_token: fim_middle_token.clone(),
+                    fim_suffix_token: fim_suffix_token.clone(),
                 },
                 specialist_for: task_classes.clone(),
                 validation_data_path: None,

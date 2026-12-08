@@ -57,6 +57,11 @@ CONFIG_FIELDS = (
     "timeout_s",
     "quantization",
     "sample",
+    # Andamiaje del agente (Sugerencia 1): versión, max_turns, tool_set, context_strategy
+    "scaffolding_version",
+    "scaffolding_max_turns",
+    "scaffolding_tool_set",
+    "scaffolding_context_strategy",
 )
 
 
@@ -361,6 +366,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-iterations", type=int)
     parser.add_argument("--sample", help="Archivo de la muestra de instancias")
     parser.add_argument("--quantization", help="Cuantización, p. ej. Q4_K_M")
+    # Andamiaje del agente (Sugerencia 1): versión y configuración del andamiaje
+    parser.add_argument("--scaffolding-version", help="Versión del andamiaje del agente (ej: 'lai-auto-v1.2')")
+    parser.add_argument("--scaffolding-max-turns", type=int, help="Máximo de turnos del andamiaje")
+    parser.add_argument("--scaffolding-tool-set", help="Conjunto de herramientas (ej: 'full', 'bash', 'codeact')")
+    parser.add_argument("--scaffolding-context-strategy", help="Estrategia de contexto (ej: 'full', 'relevant', 'summarized')")
 
     args = parser.parse_args(argv)
 
@@ -374,6 +384,10 @@ def main(argv: list[str] | None = None) -> int:
             "max_iterations": args.max_iterations,
             "sample": args.sample,
             "quantization": args.quantization,
+            "scaffolding_version": args.scaffolding_version,
+            "scaffolding_max_turns": args.scaffolding_max_turns,
+            "scaffolding_tool_set": args.scaffolding_tool_set,
+            "scaffolding_context_strategy": args.scaffolding_context_strategy,
         }
         entry = register(
             args.register,
