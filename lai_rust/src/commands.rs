@@ -3486,10 +3486,22 @@ Do not reply with analysis or questions — act."
     let cache_stats = crate::telemetry::get_cache_hit_rate_stats();
     if cache_stats.total_llm_calls > 0 {
         println!("\n📊 Cache Hit Rate Statistics (C2 - Regla 14):");
-        println!("   Total LLM calls:           {}", cache_stats.total_llm_calls);
-        println!("   Calls with cache data:     {}", cache_stats.calls_with_cache_data);
-        println!("   Total prompt tokens:       {}", cache_stats.total_prompt_tokens);
-        println!("   Total cache tokens:        {}", cache_stats.total_cache_tokens);
+        println!(
+            "   Total LLM calls:           {}",
+            cache_stats.total_llm_calls
+        );
+        println!(
+            "   Calls with cache data:     {}",
+            cache_stats.calls_with_cache_data
+        );
+        println!(
+            "   Total prompt tokens:       {}",
+            cache_stats.total_prompt_tokens
+        );
+        println!(
+            "   Total cache tokens:        {}",
+            cache_stats.total_cache_tokens
+        );
         match cache_stats.cache_hit_rate {
             Some(rate) => println!("   Cache hit rate:            {:.1}%", rate * 100.0),
             None => println!("   Cache hit rate:            N/A (no prompt tokens recorded)"),

@@ -375,14 +375,23 @@ pub(crate) fn extract_json_object(response: &str) -> Result<serde_json::Value, S
 /// Cualquier otro caso devuelve `Err(motivo)` para que el paso se descarte con
 /// su razón, en vez de romper el plan completo.
 /// Extensiones de código que el Atomizer considera señal de proyecto.
-const SOURCE_EXTENSIONS: &[&str] = &["py", "rs", "js", "ts", "jsx", "tsx", "go", "java", "c", "cpp"];
+const SOURCE_EXTENSIONS: &[&str] = &[
+    "py", "rs", "js", "ts", "jsx", "tsx", "go", "java", "c", "cpp",
+];
 
 /// Cuenta archivos de código en el directorio de trabajo (para el Atomizer).
 ///
 /// Solo el nivel superior y sin recorrer directorios grandes: el Atomizer
 /// necesita una señal barata, no un inventario.
 pub fn count_workspace_source_files(cwd: &std::path::Path) -> usize {
-    const SKIP: &[&str] = &["target", "node_modules", ".git", "venv", ".venv", "__pycache__"];
+    const SKIP: &[&str] = &[
+        "target",
+        "node_modules",
+        ".git",
+        "venv",
+        ".venv",
+        "__pycache__",
+    ];
     let Ok(entries) = fs::read_dir(cwd) else {
         return 0;
     };
@@ -397,12 +406,14 @@ pub fn count_workspace_source_files(cwd: &std::path::Path) -> usize {
                 }
                 // Un directorio con código cuenta como señal de proyecto.
                 return fs::read_dir(&path)
-                    .map(|d| d.filter_map(|x| x.ok()).any(|x| {
-                        x.path()
-                            .extension()
-                            .and_then(|s| s.to_str())
-                            .is_some_and(|ext| SOURCE_EXTENSIONS.contains(&ext))
-                    }))
+                    .map(|d| {
+                        d.filter_map(|x| x.ok()).any(|x| {
+                            x.path()
+                                .extension()
+                                .and_then(|s| s.to_str())
+                                .is_some_and(|ext| SOURCE_EXTENSIONS.contains(&ext))
+                        })
+                    })
                     .unwrap_or(false);
             }
             path.extension()
@@ -1210,18 +1221,53 @@ pub fn should_decompose(task: &str, workspace_files: usize) -> bool {
 
     // Señales de trabajo multi-paso/multi-archivo.
     const MULTI_FILE_MARKERS: &[&str] = &[
-        "endpoint", "api", "módulo", "modulo", "migrar", "migrate", "refactor",
-        "refactoriza", "varios archivos", "múltiples archivos", "multi-archivo",
-        "integrar", "integrate", "añade y actualiza", "add and update",
-        "extiende", "extend", "clase", "class", "servicio", "service",
-        "base de datos", "database", "schema", "esquema", "pipeline",
-        "arquitectura", "architecture", "sistema", "system",
+        "endpoint",
+        "api",
+        "módulo",
+        "modulo",
+        "migrar",
+        "migrate",
+        "refactor",
+        "refactoriza",
+        "varios archivos",
+        "múltiples archivos",
+        "multi-archivo",
+        "integrar",
+        "integrate",
+        "añade y actualiza",
+        "add and update",
+        "extiende",
+        "extend",
+        "clase",
+        "class",
+        "servicio",
+        "service",
+        "base de datos",
+        "database",
+        "schema",
+        "esquema",
+        "pipeline",
+        "arquitectura",
+        "architecture",
+        "sistema",
+        "system",
     ];
     // Señales de tarea simple: un archivo, una función.
     const SINGLE_UNIT_MARKERS: &[&str] = &[
-        "una función", "una funcion", "a function", "un archivo", "one file",
-        "single file", "crea ", "create ", "escribe ", "write ",
-        "corrige ", "fix ", "edita ", "edit ",
+        "una función",
+        "una funcion",
+        "a function",
+        "un archivo",
+        "one file",
+        "single file",
+        "crea ",
+        "create ",
+        "escribe ",
+        "write ",
+        "corrige ",
+        "fix ",
+        "edita ",
+        "edit ",
     ];
 
     let multi = MULTI_FILE_MARKERS.iter().any(|m| lower.contains(m));
@@ -1631,7 +1677,10 @@ mod step_normalization_tests {
 
     #[test]
     fn atomizer_skips_single_function_task() {
-        assert!(!should_decompose("escribe una función que sume dos números", 0));
+        assert!(!should_decompose(
+            "escribe una función que sume dos números",
+            0
+        ));
     }
 
     #[test]
