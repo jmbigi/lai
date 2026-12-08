@@ -107,6 +107,9 @@ class Outcome:
     exit_code: int
     detail: str = ""
     solution_found: bool = False
+    # "ok" | "fail" | "timeout". Un timeout es un límite de recursos, no un
+    # fallo de corrección: mezclarlo sesga la tasa contra el brazo más lento.
+    status: str = "fail"
 
 
 def build_description(task: dict) -> str:
@@ -168,10 +171,14 @@ def run_one(
             outcome = Outcome(
                 task["id"], model, run, ok, round(time.time() - started, 1),
                 proc.returncode, detail, solution is not None,
+                "ok" if ok else "fail",
             )
             return outcome, solution
         except subprocess.TimeoutExpired:
-            return Outcome(task["id"], model, run, False, float(timeout), -1, "timeout"), None
+            return Outcome(
+                task["id"], model, run, False, float(timeout), -1, "timeout",
+                False, "timeout",
+            ), None
 
 
 def _last_relevant_line(text: str) -> str:
@@ -265,7 +272,7 @@ def paired_summary(outcomes: list[Outcome], models: list[str]) -> list[str]:
         "| A vs B | b (A✓ B✗) | c (A✗ B✓) | n discordante | p exacto |",
         "|---|---:|---:|---:|---:|",
     ]
-    by_key = {(o.model, o.task, o.run): o.success for o in outcomes}
+    by_key = {(o.model, o.task, o.run): o for o in outcomes}
     pairs = [(a, b) for i, a in enumerate(models) for b in models[i + 1:]]
     keys = sorted({(o.task, o.run) for o in outcomes})
     for a, b in pairs:
@@ -273,7 +280,11 @@ def paired_summary(outcomes: list[Outcome], models: list[str]) -> list[str]:
         for task, run in keys:
             if (a, task, run) not in by_key or (b, task, run) not in by_key:
                 continue
-            a_ok, b_ok = by_key[(a, task, run)], by_key[(b, task, run)]
+            a_out, b_out = by_key[(a, task, run)], by_key[(b, task, run)]
+            # Un timeout no es un desacuerdo de corrección: se excluye el par.
+            if a_out.status == "timeout" or b_out.status == "timeout":
+                continue
+            a_ok, b_ok = a_out.success, b_out.success
             if a_ok and not b_ok:
                 disc_b += 1
             elif b_ok and not a_ok:
@@ -282,6 +293,8 @@ def paired_summary(outcomes: list[Outcome], models: list[str]) -> list[str]:
             f"| `{a}` vs `{b}` | {disc_b} | {disc_c} | {disc_b + disc_c} | "
             f"{mcnemar_exact(disc_b, disc_c):.4f} |"
         )
+    lines += ["", "Los pares con timeout en cualquiera de los brazos se excluyen: "
+              "es un límite de recursos, no una diferencia de corrección."]
     return lines
 
 
@@ -299,17 +312,22 @@ def render(
         "- **Métrica:** el contrato de aceptación pasa (no hay juicio subjetivo).",
         "- **Estado:** PRELIMINAR si n < 30 (Regla 12).",
         "",
-        "| Modelo | Resueltas | Tasa | IC 95 % (Wilson) | Mediana | IQR |",
-        "|---|---:|---:|---|---:|---:|",
+        "| Modelo | Resueltas | Tasa (sin timeouts) | IC 95 % (Wilson) | Mediana | IQR | Timeouts |",
+        "|---|---:|---:|---|---:|---:|---:|",
     ]
     for model in models:
         rs = [o for o in outcomes if o.model == model]
-        ok = sum(1 for o in rs if o.success)
-        lo, hi = wilson(ok, len(rs))
-        med, iqr = _median_iqr([o.duration_s for o in rs])
+        # Un timeout es un límite de recursos: se reporta aparte y no entra en
+        # la tasa primaria ni en McNemar (enmienda pre-ejecución, §8).
+        valid = [o for o in rs if o.status != "timeout"]
+        timeouts = len(rs) - len(valid)
+        ok = sum(1 for o in valid if o.success)
+        lo, hi = wilson(ok, len(valid))
+        med, iqr = _median_iqr([o.duration_s for o in valid])
+        rate = f"{ok / len(valid) * 100:.1f} %" if valid else "—"
         lines.append(
-            f"| `{model}` | {ok}/{len(rs)} | {ok / len(rs) * 100:.1f} % | "
-            f"[{lo * 100:.1f} % – {hi * 100:.1f} %] | {med:.0f}s | {iqr:.0f}s |"
+            f"| `{model}` | {ok}/{len(valid)} | {rate} | "
+            f"[{lo * 100:.1f} % – {hi * 100:.1f} %] | {med:.0f}s | {iqr:.0f}s | {timeouts} |"
         )
 
     if hidden_results:
@@ -338,8 +356,13 @@ def render(
         cells = []
         for model in models:
             rs = [o for o in outcomes if o.task == task and o.model == model]
-            ok = sum(1 for o in rs if o.success)
-            cells.append("—" if not rs else f"{ok}/{len(rs)}")
+            valid = [o for o in rs if o.status != "timeout"]
+            timeouts = len(rs) - len(valid)
+            ok = sum(1 for o in valid if o.success)
+            cell = "—" if not rs else f"{ok}/{len(valid)}"
+            if timeouts:
+                cell += f" (+{timeouts}⏱)"
+            cells.append(cell)
         lines.append(f"| `{task}` | " + " | ".join(cells) + " |")
 
     lines += paired_summary(outcomes, models)
@@ -369,6 +392,7 @@ def collect_context(
         "repeats": args.repeat,
         "timeout_s": args.timeout,
         "base_urls": base_urls,
+        "timeout_policy": "timeouts excluidos de la tasa primaria y de McNemar; se reportan aparte",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "pre_registration": "DOCS/PREREGISTRO_ESPECIALIZACION_2026-12-08.md",
     }
@@ -421,10 +445,18 @@ def main(argv: list[str] | None = None) -> int:
 
     outcomes: list[Outcome] = []
     hidden_results: list[dict] = []
+    expected_binary_sha = sha256_file(binary)
 
     for model in args.model:
         for run in range(1, args.repeat + 1):
             for task in tasks:
+                if sha256_file(binary) != expected_binary_sha:
+                    print(
+                        f"✗ El binario {binary} cambió durante la evaluación. "
+                        "Abortando: mezclar versiones invalidaría el resultado.",
+                        file=sys.stderr,
+                    )
+                    return 4
                 print(f"→ {task['id']} / {model} r{run} …", flush=True)
                 outcome, solution = run_one(
                     task, model, run, args.timeout, binary, base_urls[model], args.temperature
@@ -436,7 +468,10 @@ def main(argv: list[str] | None = None) -> int:
                     flush=True,
                 )
                 if args.hidden and task.get("hidden"):
-                    passed = check_hidden(task, solution) if solution else False
+                    if outcome.status == "timeout":
+                        passed = None
+                    else:
+                        passed = check_hidden(task, solution) if solution else False
                     hidden_results.append(
                         {"task": task["id"], "model": model, "run": run, "hidden_passed": passed}
                     )

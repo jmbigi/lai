@@ -118,3 +118,21 @@ secuencia con guardas; no se ejecuta mientras haya una medición en curso.
 - Li et al., *Survey of Small Language Models for Agentic Systems*,
   arXiv:2510.03847.
 - Pre-registro hermano: `DOCS/PREREGISTRO_JERARQUICO_2026-12-08.md`.
+
+---
+
+## 8. Enmienda antes de ejecutar (2026-12-08)
+
+No se ha ejecutado ninguna corrida ni visto ningún resultado todavía. Se fija
+antes de la primera medición:
+
+- **Timeouts.** Un timeout es un límite de recursos, no un fallo de corrección.
+  Se reporta aparte y se excluye de la tasa primaria y de McNemar; la tasa se
+  calcula sobre corridas completadas. Si un brazo supera el 20 % de timeouts, el
+  resultado se declara **INCONCLUSO por presupuesto insuficiente**, nunca a favor
+  del otro brazo.
+- **Binario congelado.** El SHA-256 del binario de lai se verifica antes de cada
+  corrida; si cambia, la evaluación aborta (Regla 18.3). Una recompilación a
+  mitad mezclaría versiones.
+- **Casos ocultos.** Si la corrida agotó el tiempo, el caso oculto se marca como
+  no aplicable (`null`), no como fallo.

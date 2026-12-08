@@ -80,6 +80,25 @@ def test_paired_summary_counts_discordant_pairs():
     assert "| `A` vs `B` | 1 | 1 |" in lines
 
 
+def test_timeout_is_excluded_from_primary_rate():
+    ok = _outcome("a", "m", 1, True)
+    timeout = _outcome("a", "m", 2, False)
+    timeout.status = "timeout"
+    md = evaluate.render([ok, timeout], ["m"])
+    # La tasa primaria es 1/1 (sin timeouts), no 1/2.
+    assert "1/1" in md
+    assert "100.0 %" in md
+    assert "| 1 |" in md  # columna de timeouts
+
+
+def test_mcnemar_ignores_timeouts():
+    a = _outcome("t", "A", 1, True)
+    b = _outcome("t", "B", 1, False)
+    b.status = "timeout"
+    lines = "\n".join(evaluate.paired_summary([a, b], ["A", "B"]))
+    assert "| `A` vs `B` | 0 | 0 | 0 | 1.0000 |" in lines
+
+
 def test_parse_model_urls_rejects_malformed():
     assert evaluate.parse_model_urls(["esp=http://127.0.0.1:8083/v1"]) == {
         "esp": "http://127.0.0.1:8083/v1"

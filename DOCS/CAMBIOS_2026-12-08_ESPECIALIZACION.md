@@ -66,3 +66,14 @@ que aborta.
   evalúa únicamente sobre B.
 
 Assisted-by: DeepSeek V4.1 Flash (opencode)
+
+## Enmienda antes de ejecutar — timeouts y binario congelado
+
+- `evaluate.py` distingue `ok`, `fail` y `timeout`. Un timeout es un límite de
+  recursos: se reporta aparte y se excluye de la tasa primaria y de McNemar. Los
+  casos ocultos de una corrida agotada quedan como no aplicables (`null`).
+- El SHA-256 del binario se verifica **antes de cada corrida**; si cambia, la
+  evaluación aborta con código 4 (Regla 18.3). Evita repetir la contaminación
+  que ya ocurrió en la medición del jerárquico.
+- Ambas reglas se fijaron en el pre-registro (§8) antes de ver ningún dato.
+- Evidencia: 26 tests en `experiments/` (14 del evaluador + 12 de varianza).
