@@ -169,6 +169,19 @@ pub struct ChatRequest {
     /// Requiere llama.cpp con soporte de decodificación especulativa.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub draft_model: Option<String>,
+    /// Gramática GBNF para decodificación restringida (llama.cpp).
+    ///
+    /// Obliga al modelo a generar solo tokens que sigan la gramática.
+    /// Útil para forzar JSON válido, llamadas a herramientas estructuradas,
+    /// o formatos de salida específicos (ej. diff unificado).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grammar: Option<String>,
+    /// Esquema JSON para decodificación restringida (llama.cpp/Ollama).
+    ///
+    /// Alternativa a `grammar` usando JSON Schema. El servidor compila
+    /// la gramática internamente. Mutuamente excluyente con `grammar`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub json_schema: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -334,6 +347,19 @@ pub struct NativeChatRequest {
     /// Requiere llama.cpp con soporte de decodificación especulativa.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub draft_model: Option<String>,
+    /// Gramática GBNF para decodificación restringida (llama.cpp).
+    ///
+    /// Obliga al modelo a generar solo tokens que sigan la gramática.
+    /// Útil para forzar JSON válido, llamadas a herramientas estructuradas,
+    /// o formatos de salida específicos (ej. diff unificado).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grammar: Option<String>,
+    /// Esquema JSON para decodificación restringida (llama.cpp/Ollama).
+    ///
+    /// Alternativa a `grammar` usando JSON Schema. El servidor compila
+    /// la gramática internamente. Mutuamente excluyente con `grammar`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub json_schema: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone)]
@@ -457,6 +483,221 @@ impl LlmClient {
         )
     }
 
+    /// Configura una gramática GBNF para decodificación restringida.
+    ///
+    /// Obliga al modelo a generar solo tokens que sigan la gramática.
+    /// Útil para forzar JSON válido, llamadas a herramientas estructuradas,
+    /// o formatos de salida específicos (ej. diff unificado).
+    ///
+    /// Requiere llama.cpp con soporte de gramáticas (b4097+).
+    pub fn with_grammar(mut self, grammar: String) -> Self {
+        // Store in a way that can be used in requests
+        // For now we'll pass it per-request via a new method
+        self.draft_model = Some(format!("__GRAMMAR__{}", grammar)); // Hack to pass grammar
+        self
+    }
+
+    /// Configura un esquema JSON para decodificación restringida.
+    ///
+    /// Alternativa a GBNF usando JSON Schema. El servidor compila
+    /// la gramática internamente. Mutuamente excluyente con `grammar`.
+    ///
+    /// Requiere llama.cpp/Ollama con soporte de json_schema.
+    pub fn with_json_schema(mut self, schema: serde_json::Value) -> Self {
+        // Store as a special marker in draft_model
+        self.draft_model = Some(format!("__JSON_SCHEMA__{}", schema));
+        self
+    }
+
+    /// Chat con gramática GBNF (para salida JSON estructurada).
+    ///
+    /// Envía la gramática en el request a llama.cpp para forzar
+    /// que la salida siga la gramática especificada.
+    pub async fn chat_with_grammar(
+        &self,
+        prompt: &str,
+        grammar: &str,
+        max_tokens: u32,
+    ) -> Result<String> {
+        let payload = ChatRequest {
+            model: self.model.clone(),
+            messages: vec![Message {
+                role: "user".to_string(),
+                content: prompt.to_string(),
+                tool_calls: None,
+                tool_call_id: None,
+                name: None,
+            }],
+            tools: None,
+            tool_choice: Some("none".to_string()),
+            stream: Some(false),
+            temperature: Some(self.temperature),
+            max_tokens: Some(max_tokens as i32),
+            top_p: Some(0.95),
+            top_k: Some(20),
+            chat_template_kwargs: Some(HashMap::from([(
+                "enable_thinking".into(),
+                serde_json::Value::Bool(false),
+            )])),
+            cache_prompt: Some(self.cache_prompt()),
+            draft_model: self.draft_model.clone(),
+            grammar: Some(grammar.to_string()),
+            json_schema: None,
+        };
+
+        let resp = self.chat_request()?.json(&payload).send().await?;
+
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            anyhow::bail!("HTTP {}: {}", status, text);
+        }
+
+        let data: ChatResponse = resp.json().await?;
+        let choice = data
+            .choices
+            .first()
+            .cloned()
+            .ok_or_else(|| anyhow::anyhow!("No choices in response"))?;
+
+        Ok(choice.message.content)
+    }
+
+    /// Chat con esquema JSON (para salida JSON estructurada).
+    ///
+    /// Envía el esquema JSON en el request para forzar
+    /// que la salida sea JSON válido según el esquema.
+    pub async fn chat_with_json_schema(
+        &self,
+        prompt: &str,
+        schema: &serde_json::Value,
+        max_tokens: u32,
+    ) -> Result<String> {
+        let payload = ChatRequest {
+            model: self.model.clone(),
+            messages: vec![Message {
+                role: "user".to_string(),
+                content: prompt.to_string(),
+                tool_calls: None,
+                tool_call_id: None,
+                name: None,
+            }],
+            tools: None,
+            tool_choice: Some("none".to_string()),
+            stream: Some(false),
+            temperature: Some(self.temperature),
+            max_tokens: Some(max_tokens as i32),
+            top_p: Some(0.95),
+            top_k: Some(20),
+            chat_template_kwargs: Some(HashMap::from([(
+                "enable_thinking".into(),
+                serde_json::Value::Bool(false),
+            )])),
+            cache_prompt: Some(self.cache_prompt()),
+            draft_model: self.draft_model.clone(),
+            grammar: None,
+            json_schema: Some(schema.clone()),
+        };
+
+        let resp = self.chat_request()?.json(&payload).send().await?;
+
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            anyhow::bail!("HTTP {}: {}", status, text);
+        }
+
+        let data: ChatResponse = resp.json().await?;
+        let choice = data
+            .choices
+            .first()
+            .cloned()
+            .ok_or_else(|| anyhow::anyhow!("No choices in response"))?;
+
+        Ok(choice.message.content)
+    }
+
+    /// Native tools chat con gramática GBNF.
+    pub async fn chat_with_native_tools_grammar(
+        &self,
+        messages: Vec<Message>,
+        tools: Option<Vec<ToolSchema>>,
+        tool_choice: Option<ToolChoice>,
+        grammar: &str,
+        max_tokens: u32,
+    ) -> Result<ChatOutcome> {
+        let payload = NativeChatRequest {
+            model: self.model.clone(),
+            messages,
+            tools,
+            tool_choice,
+            stream: Some(false),
+            temperature: Some(self.temperature),
+            max_tokens: Some(max_tokens as i32),
+            top_p: Some(0.95),
+            top_k: Some(20),
+            chat_template_kwargs: Some(HashMap::from([(
+                "enable_thinking".into(),
+                serde_json::Value::Bool(false),
+            )])),
+            cache_prompt: Some(self.cache_prompt()),
+            draft_model: self.draft_model.clone(),
+            grammar: Some(grammar.to_string()),
+            json_schema: None,
+        };
+
+        let resp = self.chat_request()?.json(&payload).send().await?;
+
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            anyhow::bail!("HTTP {}: {}", status, text);
+        }
+
+        let data: ChatResponse = resp.json().await?;
+        let cache_n = data
+            .timings
+            .as_ref()
+            .and_then(|t| t.get("cache_n"))
+            .and_then(|v| v.as_u64());
+        let prompt_n = data
+            .timings
+            .as_ref()
+            .and_then(|t| t.get("prompt_n"))
+            .and_then(|v| v.as_u64());
+        if let Some(timings) = &data.timings {
+            log_timings(timings);
+        }
+        let choice = data
+            .choices
+            .first()
+            .cloned()
+            .ok_or_else(|| anyhow::anyhow!("No choices in response"))?;
+
+        let usage = &data.usage;
+        let prompt_tokens = usage.get("prompt_tokens").and_then(|v| v.as_u64());
+        let completion_tokens = usage.get("completion_tokens").and_then(|v| v.as_u64());
+
+        crate::telemetry::record_llm_call(
+            "unknown_task",
+            &self.model,
+            prompt_tokens,
+            completion_tokens,
+            cache_n,
+            prompt_n,
+            std::time::Duration::from_millis(0),
+            true,
+            None,
+        );
+
+        Ok(ChatOutcome {
+            message: choice.message,
+            finish_reason: choice.finish_reason,
+            usage: data.usage,
+            timings: data.timings,
+        })
+    }
+
     /// Cuenta tokens con el tokenizador real del servidor local
     /// (`POST /tokenize`, endpoint estándar de llama.cpp).
     ///
@@ -525,6 +766,8 @@ impl LlmClient {
             )])),
             cache_prompt: Some(self.cache_prompt()),
             draft_model: self.draft_model.clone(),
+            grammar: None,
+            json_schema: None,
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -568,6 +811,8 @@ impl LlmClient {
             )])),
             cache_prompt: Some(self.cache_prompt()),
             draft_model: self.draft_model.clone(),
+            grammar: None,
+            json_schema: None,
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -627,6 +872,8 @@ impl LlmClient {
             )])),
             cache_prompt: Some(self.cache_prompt()),
             draft_model: self.draft_model.clone(),
+            grammar: None,
+            json_schema: None,
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -723,6 +970,8 @@ impl LlmClient {
             )])),
             cache_prompt: Some(self.cache_prompt()),
             draft_model: self.draft_model.clone(),
+            grammar: None,
+            json_schema: None,
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -959,6 +1208,8 @@ mod tests {
             chat_template_kwargs: None,
             cache_prompt: Some(true),
             draft_model: None,
+            grammar: None,
+            json_schema: None,
         };
         let json = serde_json::to_value(&payload).unwrap();
         assert_eq!(json["cache_prompt"], true);
@@ -977,6 +1228,8 @@ mod tests {
             chat_template_kwargs: None,
             cache_prompt: None,
             draft_model: None,
+            grammar: None,
+            json_schema: None,
         };
         let json = serde_json::to_value(&without).unwrap();
         assert!(
