@@ -175,6 +175,10 @@ pub struct VerificationConfig {
     pub max_lint_warnings: u32,
     pub max_type_errors: u32,
     pub fail_fast_on_critical: bool,
+    /// Modo cascada: si falla un nivel crítico (Syntax, TypeCheck, Lint),
+    /// detiene el pipeline y no ejecuta tests. Un fallo en tests no bloquea
+    /// niveles superiores si no están en scope (Roadmap P1/P2 #10).
+    pub cascade_fail_fast: bool,
 }
 
 impl Default for VerificationConfig {
@@ -186,6 +190,7 @@ impl Default for VerificationConfig {
             max_lint_warnings: 0,
             max_type_errors: 0,
             fail_fast_on_critical: true,
+            cascade_fail_fast: true,
         }
     }
 }
@@ -229,11 +234,31 @@ impl VerificationEngine {
             })
             .collect();
 
+        // Niveles críticos que detienen la cascada si fallan (Roadmap P1/P2 #10)
+        let critical_levels = [
+            VerificationLevel::Syntax,
+            VerificationLevel::Lint,
+            VerificationLevel::TypeCheck,
+        ];
+
         for level in levels_to_check {
             let in_scope = verification_scope.in_scope.contains(&level);
             let _out_of_scope = verification_scope.out_of_scope.contains(&level);
 
             let result = self.verify_level(task_id, level, in_scope).await;
+
+            // Cascada: si falla un nivel crítico y cascade_fail_fast está activo,
+            // detener el pipeline y no ejecutar niveles posteriores.
+            // Solo aplica a niveles en scope (out_of_scope no bloquean).
+            if self.config.cascade_fail_fast
+                && in_scope
+                && !result.passed
+                && critical_levels.contains(&level)
+            {
+                results.push(result);
+                break;
+            }
+
             results.push(result);
         }
 
