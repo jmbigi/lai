@@ -39,7 +39,10 @@ con comparación emparejada base vs adaptado y prueba de McNemar exacta.
 - [x] El veredicto no usa ningún juez LLM; el informe lo declara.
 - [x] Tests que fallan de verdad: pérdida grande → rechazo; n=144 → baja
       potencia; ids duplicados; entrada vacía → `Inconclusive` (nunca éxito).
-- [ ] Falta el conjunto de control real (≥3.100 ítems para 2,5 pp) y su hash.
+- [x] Cableado al registro: `SpecialistRegistry::register_trained` rechaza un
+      adaptador cuyo veredicto no sea `Deployable`, y `lai specialist register`
+      exige `--forgetting-audit` para QLoRA/LoRA (sale con código 2).
+- [ ] Falta el conjunto de control real (≥3.136 ítems para 2,5 pp) y su hash.
       El mecanismo está; **la medición no existe todavía**.
 
 ## Trazabilidad
@@ -48,8 +51,8 @@ con comparación emparejada base vs adaptado y prueba de McNemar exacta.
   `items_needed_for_pp` (REQ-048).
 - `lai_rust/src/commands.rs` — `cmd_forgetting_audit` (REQ-048).
 - `lai_rust/src/main.rs` — `Commands::ForgettingAudit` (`lai forgetting-audit`).
-- `lai_rust/src/specialist.rs` — `SpecialistRegistry` (REQ-013), punto de
-  enganche del veredicto antes de registrar un especialista (pendiente).
+- `lai_rust/src/specialist.rs` — `SpecialistRegistry::register_trained`,
+  `ForgettingAuditSummary`, `load_audit_report` (REQ-048, cableado).
 - `DOCS/ROADMAP_GAMA_BAJA_2026-12-09.md` — Fase 0.
 
 ## Evidencia
@@ -60,6 +63,8 @@ con comparación emparejada base vs adaptado y prueba de McNemar exacta.
 | 2026-12-09 | `cargo test --lib forgetting_audit` | 14 tests pasan. |
 | 2026-12-09 | `lai forgetting-audit` con 1200 ítems y 36 daños | −3,00 pp, McNemar p≈0, RECHAZADO, exit 2. |
 | 2026-12-09 | `lai forgetting-audit` con 144 ítems sin discordantes | MDE 11,7 pp; INCONCLUYENTE, exit 3 (no declara éxito). |
+| 2026-12-09 | `lai specialist register … QLoRA` sin auditoría | Error explícito, exit 2. |
+| 2026-12-09 | `lai specialist register … --forgetting-audit` con informe rechazado | Error con motivo y métricas, exit 2. |
 
 ## Notas
 

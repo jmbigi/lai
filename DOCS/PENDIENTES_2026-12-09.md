@@ -29,13 +29,14 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | H4 | Compilación, clippy y fmt del crate | 14 errores de clippy y 14 archivos sin formatear corregidos |
 | H5 | SIGPIPE restaurado | `lai … \| head` ya no provoca panic |
 | H6 | REQ-050 documentado (`training_metrics.rs` lo citaba sin existir) | `.docs/requirements/REQ-050-metricas-entrenamiento.md` |
+| H7 | Auditoría de olvido cableada al registro de especialistas (R2) | `register_trained` + `--forgetting-audit`, 2 tests |
 
 ## 2. Pendientes del roadmap de gama baja
 
 | # | Pendiente | Estado | Qué falta exactamente |
 |---|---|---|---|
 | R1 | Conjunto de control de olvido real | ❌ | ≥3.136 ítems objetivos no contaminados (2,5 pp) o ≥19.600 (1 pp), con hash SHA-256. Sin él, REQ-048 es un mecanismo sin datos. |
-| R2 | Cablear la auditoría a `SpecialistRegistry` | ❌ | Hoy `lai forgetting-audit` es manual; un especialista puede registrarse sin auditoría. |
+| R2 | Cablear la auditoría a `SpecialistRegistry` | ✅ | `register_trained` rechaza veredicto no desplegable; `lai specialist register` exige `--forgetting-audit` para QLoRA/LoRA. |
 | R3 | Medir el refinador sobre parches reales de `auto` | ❌ | Sobre `git diff` limpio la reducción es 0 % por diseño. Falta una muestra de parches del modelo, con n declarado. |
 | R4 | RECAP como refinador con modelo | 🔶 | Requiere decisión de Regla 0: entrenar en local o aceptar un artefacto de terceros con procedencia documentada. |
 | R5 | QLoRA 4 bits en 4–8 GB (REQ-053) | ❌ | NF4, r=16, batch efectivo ≥8, timeout de 4 h. Bloqueado por R1. |
@@ -71,8 +72,7 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 
 1. **R1** — construir el conjunto de control. Es el desbloqueo de todo lo demás
    y no necesita GPU para prepararse (sí para ejecutarse).
-2. **R2** — cablear la auditoría al registro de especialistas: convierte un
-   riesgo silencioso en un error explícito.
+2. ~~R2~~ — hecho: registrar un adaptador sin auditoría ya es un error explícito.
 3. **R3** — medir el refinador sobre parches de `auto`; si la muestra es pequeña,
    declararlo PRELIMINAR (Regla 12).
 4. **R8/R9** — mediciones baratas de inferencia que ya tienen flag.

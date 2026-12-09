@@ -27,6 +27,35 @@ pub struct SpecialistProfile {
     pub created_at: String,
     /// Configuración LoRA usada para entrenar este especialista (opcional, para validación).
     pub lora_config: Option<SpecialistLoRAConfig>,
+    /// Veredicto de la auditoría de olvido (REQ-048). `None` = no auditado.
+    #[serde(default)]
+    pub forgetting_audit: Option<ForgettingAuditSummary>,
+}
+
+/// Resumen serializable de la auditoría de olvido (REQ-048).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ForgettingAuditSummary {
+    pub pairs_used: usize,
+    pub delta_pp: f64,
+    pub mcnemar_p: f64,
+    pub mde_pp: f64,
+    pub deployable: bool,
+}
+
+impl ForgettingAuditSummary {
+    /// Construye el resumen a partir del informe completo.
+    pub fn from_report(report: &crate::forgetting_audit::AuditReport) -> Self {
+        Self {
+            pairs_used: report.pairs_used,
+            delta_pp: report.delta_pp,
+            mcnemar_p: report.mcnemar_p,
+            mde_pp: report.mde_pp,
+            deployable: matches!(
+                report.verdict,
+                crate::forgetting_audit::AuditVerdict::Deployable
+            ),
+        }
+    }
 }
 
 /// Reporte de validación de especialista.
@@ -65,6 +94,33 @@ impl SpecialistRegistry {
         }
         self.profiles.insert(profile.id.clone(), profile);
         Ok(())
+    }
+
+    /// Registra un especialista **entrenado** exigiendo una auditoría de olvido
+    /// desplegable (REQ-048). Rechaza si el veredicto no es `Deployable`.
+    ///
+    /// Se separa de [`register`] para no romper el registro de artefactos que
+    /// no se entrenaron aquí (cuantizaciones, presets).
+    pub fn register_trained(
+        &mut self,
+        mut profile: SpecialistProfile,
+        report: &crate::forgetting_audit::AuditReport,
+    ) -> Result<(), String> {
+        let summary = ForgettingAuditSummary::from_report(report);
+        if !summary.deployable {
+            return Err(match &report.verdict {
+                crate::forgetting_audit::AuditVerdict::Rejected { reason } => format!(
+                    "auditoría de olvido rechazada ({} pares, {:+.2} pp): {reason}",
+                    summary.pairs_used, summary.delta_pp
+                ),
+                crate::forgetting_audit::AuditVerdict::Inconclusive { reason } => {
+                    format!("auditoría de olvido inconcluyente: {reason}")
+                }
+                crate::forgetting_audit::AuditVerdict::Deployable => unreachable!(),
+            });
+        }
+        profile.forgetting_audit = Some(summary);
+        self.register(profile)
     }
 
     pub fn get(&self, id: &str) -> Option<&SpecialistProfile> {
@@ -150,6 +206,7 @@ impl SpecialistRegistry {
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
             lora_config: Some(config.lora_config.clone()),
+            forgetting_audit: None,
         };
 
         // Registrar
@@ -666,6 +723,11 @@ pub enum SpecialistCommands {
         quantization: String,
         #[arg(help = "Clases de tarea (ej: CodeEdit,Verification)")]
         specialist_for: Vec<String>,
+        #[arg(
+            long,
+            help = "Informe JSON de `lai forgetting-audit`; obligatorio para adaptadores QLoRA/LoRA (REQ-048)"
+        )]
+        forgetting_audit: Option<String>,
     },
     /// Validar un especialista
     Validate {
@@ -850,6 +912,13 @@ pub enum SpecialistCommands {
 }
 
 /// Ejecutar comando de especialista.
+/// Carga un `AuditReport` serializado por `lai forgetting-audit --json`.
+fn load_audit_report(path: &str) -> Result<crate::forgetting_audit::AuditReport, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("no se pudo leer el informe de auditoría {path}: {e}"))?;
+    serde_json::from_str(&text).map_err(|e| format!("{path} no es un AuditReport válido: {e}"))
+}
+
 pub async fn cmd_specialist(command: SpecialistCommands) {
     let mut registry = SpecialistRegistry::new();
 
@@ -902,12 +971,14 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
             adapter_path,
             quantization,
             specialist_for,
+            forgetting_audit,
         } => {
             let task_classes: Vec<TaskClass> = specialist_for
                 .iter()
                 .filter_map(|s| parse_task_class(s).ok())
                 .collect();
 
+            let is_trained = matches!(quantization.as_str(), "QLoRA" | "LoRA");
             let profile = SpecialistProfile {
                 id,
                 base_model,
@@ -917,14 +988,31 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
                 validation_report: None,
                 created_at: chrono::Utc::now().to_rfc3339(),
                 lora_config: None,
+                forgetting_audit: None,
             };
 
-            match registry.register(profile) {
+            let result = match forgetting_audit {
+                Some(path) => match load_audit_report(&path) {
+                    Ok(report) => registry.register_trained(profile, &report),
+                    Err(e) => Err(e),
+                },
+                None if is_trained => Err(
+                    "un adaptador QLoRA/LoRA requiere auditoría de olvido: pasa \
+                     --forgetting-audit con el JSON de `lai forgetting-audit` (REQ-048)"
+                        .to_string(),
+                ),
+                None => registry.register(profile),
+            };
+
+            match result {
                 Ok(_) => {
                     save_registry(&registry);
                     println!("Especialista registrado correctamente.");
                 }
-                Err(e) => eprintln!("Error: {}", e),
+                Err(e) => {
+                    eprintln!("Error: {}", e);
+                    std::process::exit(2);
+                }
             }
         }
         SpecialistCommands::Validate {
@@ -1398,6 +1486,7 @@ mod tests {
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
             lora_config: None,
+            forgetting_audit: None,
         };
         assert!(registry.register(profile).is_ok());
         assert!(registry.get("test-specialist").is_some());
@@ -1415,6 +1504,7 @@ mod tests {
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
             lora_config: None,
+            forgetting_audit: None,
         };
         registry.register(profile.clone()).unwrap();
         assert!(registry.register(profile).is_err());
@@ -1432,6 +1522,7 @@ mod tests {
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
             lora_config: None,
+            forgetting_audit: None,
         };
         assert!(registry.register(profile).is_err());
     }
@@ -1448,6 +1539,7 @@ mod tests {
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
             lora_config: None,
+            forgetting_audit: None,
         };
         assert!(registry.register(profile).is_err());
     }
@@ -1464,6 +1556,7 @@ mod tests {
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
             lora_config: None,
+            forgetting_audit: None,
         };
         let profile2 = SpecialistProfile {
             id: "s2".to_string(),
@@ -1474,6 +1567,7 @@ mod tests {
             validation_report: None,
             created_at: chrono::Utc::now().to_rfc3339(),
             lora_config: None,
+            forgetting_audit: None,
         };
         registry.register(profile1).unwrap();
         registry.register(profile2).unwrap();
@@ -1518,6 +1612,7 @@ mod tests {
                 validation_report: None,
                 created_at: chrono::Utc::now().to_rfc3339(),
                 lora_config: None,
+                forgetting_audit: None,
             };
             assert!(
                 registry.register(profile).is_ok(),
@@ -1599,5 +1694,72 @@ mod tests {
     #[test]
     fn parse_task_class_invalid() {
         assert!(parse_task_class("InvalidClass").is_err());
+    }
+
+    fn audit_profile(id: &str) -> SpecialistProfile {
+        SpecialistProfile {
+            id: id.to_string(),
+            base_model: "qwen3-8b".to_string(),
+            adapter_path: "/path/to/adapter".to_string(),
+            quantization: "QLoRA".to_string(),
+            specialist_for: vec![TaskClass::CodeEdit],
+            validation_report: None,
+            created_at: chrono::Utc::now().to_rfc3339(),
+            lora_config: None,
+            forgetting_audit: None,
+        }
+    }
+
+    fn report(base: bool, adapted: bool, n: usize) -> crate::forgetting_audit::AuditReport {
+        let items: Vec<crate::forgetting_audit::ItemOutcome> = (0..n)
+            .map(|i| crate::forgetting_audit::ItemOutcome {
+                id: format!("i{i}"),
+                base_correct: base,
+                adapted_correct: adapted,
+            })
+            .collect();
+        crate::forgetting_audit::audit(&items, 1.0)
+    }
+
+    #[test]
+    fn trained_specialist_requires_deployable_audit() {
+        let mut registry = SpecialistRegistry::new();
+        // 100 ítems donde el adaptado falla: rechazo, no registro.
+        let bad = report(true, false, 100);
+        let err = registry
+            .register_trained(audit_profile("bad"), &bad)
+            .expect_err("un adaptador con olvido debe rechazarse");
+        assert!(
+            err.contains("auditoría de olvido"),
+            "error inesperado: {err}"
+        );
+        assert!(registry.get("bad").is_none());
+    }
+
+    #[test]
+    fn trained_specialist_with_clean_audit_is_registered() {
+        let mut registry = SpecialistRegistry::new();
+        // Base y adaptado idénticos → inconcluyente → tampoco se registra.
+        let same = report(true, true, 100);
+        assert!(registry
+            .register_trained(audit_profile("same"), &same)
+            .is_err());
+
+        // Adaptado que rescata 5 de 100 → desplegable.
+        let items: Vec<crate::forgetting_audit::ItemOutcome> = (0..100)
+            .map(|i| crate::forgetting_audit::ItemOutcome {
+                id: format!("i{i}"),
+                base_correct: i >= 5,
+                adapted_correct: true,
+            })
+            .collect();
+        let good = crate::forgetting_audit::audit(&items, 1.0);
+        registry
+            .register_trained(audit_profile("good"), &good)
+            .expect("un adaptador auditado y desplegable debe registrarse");
+        let stored = registry.get("good").expect("debe estar registrado");
+        let summary = stored.forgetting_audit.as_ref().expect("resumen guardado");
+        assert_eq!(summary.pairs_used, 100);
+        assert!(summary.deployable);
     }
 }
