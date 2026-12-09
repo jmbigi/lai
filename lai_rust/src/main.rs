@@ -20,7 +20,12 @@ use std::path::PathBuf;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(clap::Parser, Debug)]
-#[command(author, version, about = "lai - Local AI Code Assistant v5.0", long_about = None)]
+#[command(
+    author,
+    version,
+    about = "lai - Local AI Code Assistant",
+    long_about = "lai - Local AI Code Assistant\n\nArquitectura v5.0: ingeniería determinista, autonomía controlada, seguridad de cadena de suministro, verificabilidad acotada y eficiencia medida."
+)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Commands>,
@@ -46,6 +51,21 @@ struct Cli {
         help = "KV cache quantization type for llama.cpp (fp16, fp8, q8_0, q4_0, etc.)"
     )]
     kv_cache_type: Option<String>,
+
+    #[arg(
+        long,
+        short = 'v',
+        global = true,
+        help = "Verbose output (also enabled by LAI_VERBOSE=1)"
+    )]
+    verbose: bool,
+
+    #[arg(
+        long,
+        global = true,
+        help = "Debug output: command lines, captured stderr and diagnostics (also enabled by LAI_DEBUG=1)"
+    )]
+    debug: bool,
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -781,6 +801,16 @@ async fn main() -> anyhow::Result<()> {
     // cree después (auto, chat, tui, mcp) mediante la variable de entorno.
     if cli.sandbox {
         std::env::set_var("LAI_REQUIRE_SANDBOX", "1");
+    }
+
+    // Verbose/debug globales: se exponen como variables de entorno para que los
+    // módulos (init, llm, tools) puedan emitir detalle sin cambiar sus firmas.
+    if cli.verbose {
+        std::env::set_var("LAI_VERBOSE", "1");
+    }
+    if cli.debug {
+        std::env::set_var("LAI_DEBUG", "1");
+        std::env::set_var("LAI_VERBOSE", "1");
     }
 
     // Initialize local telemetry (OTel feature disabled due to version conflicts)

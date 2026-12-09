@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-09
+
+### Added
+- Flags globales `--verbose`/`-v` y `--debug` (también `LAI_VERBOSE=1`,
+  `LAI_DEBUG=1`), válidos antes o después del subcomando. `lai init --debug`
+  ya no falla con "unexpected argument".
+
+### Fixed
+- `lai init` abortaba con "Error descargando modelo: exit status: 1" porque el
+  catálogo recomendaba tags inexistentes en Ollama (`qwen2.5-coder:7b-q4`,
+  `qwen3:1.5b-q4`, `gemma-2-27b-q4`, ...). Ahora usa tags reales verificados
+  contra `registry.ollama.ai` (`qwen2.5-coder:7b`, `qwen3:1.7b`, `gemma2:27b`,
+  `qwen2.5-coder:7b-instruct-q8_0`, `deepseek-coder-v2:16b`, ...).
+- La descarga en modo interactivo descartaba el `stderr` de `ollama` (pipe
+  nunca drenado) y ocultaba la causa real del fallo; ahora captura la salida y
+  muestra el error de Ollama.
+- `lai chat` interactivo imprimía la tool call cruda (p. ej.
+  `{"name": "todo", ...}`) y terminaba sin ejecutarla cuando el modelo la emitía
+  como JSON desnudo en texto. Ahora usa la misma detección (nativa + fallbacks)
+  que el modo no interactivo y ejecuta la herramienta.
+- Versión inconsistente: `--version`/banner mostraban `0.1.0` mientras `--help`
+  anunciaba `v5.0`. `v5.0` pasa a ser etiqueta de arquitectura y la versión
+  mostrada sale siempre de `Cargo.toml`.
+
+### Changed
+- `init_wizard::download_model*` captura la salida completa y elimina la barra
+  de progreso simulada (era ficticia) a cambio de reportar el error real.
+
 ## [Unreleased] - 2026-12-08
 
 ### Added

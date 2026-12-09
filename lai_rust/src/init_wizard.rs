@@ -19,10 +19,14 @@ use ratatui::{
 };
 use std::io::IsTerminal;
 use std::io::{self, Stdout};
-use std::process::Stdio;
 use std::time::Duration;
 use sysinfo::System;
 use tokio::process::Command as TokioCommand;
+
+/// True si se pidió detalle (`--debug` o `LAI_DEBUG=1`).
+fn debug_enabled() -> bool {
+    std::env::var_os("LAI_DEBUG").is_some()
+}
 
 /// Hardware information detected from the system
 #[derive(Debug, Clone)]
@@ -192,13 +196,24 @@ impl InitWizard {
             return Ok(());
         }
 
-        let status = TokioCommand::new("ollama")
+        if debug_enabled() {
+            println!("  [debug] ollama pull {}", model);
+        }
+
+        let output = TokioCommand::new("ollama")
             .args(["pull", model])
-            .status()
+            .output()
             .await?;
 
-        if !status.success() {
-            return Err(anyhow::anyhow!("Error descargando modelo: {}", status));
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let detail = stderr.trim();
+            return Err(anyhow::anyhow!(
+                "Error descargando modelo '{}': {}\n{}",
+                model,
+                output.status,
+                detail
+            ));
         }
         Ok(())
     }
@@ -453,11 +468,14 @@ impl InitWizard {
         // Build model recommendations with proper metadata
         let mut models = vec![
             // === CPU-ONLY / LOW-END TIER ===
+            // NOTE: names must be real Ollama tags (verified against
+            // registry.ollama.ai); a tag that does not exist makes
+            // `ollama pull` fail with exit status 1 and aborts `lai init`.
             ModelRecommendation {
-                name: "qwen3:1.5b-q4".to_string(),
-                display_name: "Qwen3 1.5B Q4 (Chat only)".to_string(),
-                size_gb: 1.0,
-                vram_required_gb: 1.5,
+                name: "qwen3:1.7b".to_string(),
+                display_name: "Qwen3 1.7B Q4 (Chat only)".to_string(),
+                size_gb: 1.4,
+                vram_required_gb: 2.0,
                 description: "Fastest chat model for CPU-only, no tool calling".to_string(),
                 is_moe: false,
                 quantization: "Q4_K_M".to_string(),
@@ -465,7 +483,7 @@ impl InitWizard {
                 use_case: ModelUseCase::ChatOnly,
             },
             ModelRecommendation {
-                name: "qwen2.5-coder:1.5b-q4".to_string(),
+                name: "qwen2.5-coder:1.5b".to_string(),
                 display_name: "Qwen2.5-Coder 1.5B Q4".to_string(),
                 size_gb: 1.0,
                 vram_required_gb: 1.5,
@@ -477,9 +495,9 @@ impl InitWizard {
             },
             // === RECOMMENDED DEFAULT: Qwen2.5-Coder 7B Q4 ===
             ModelRecommendation {
-                name: "qwen2.5-coder:7b-q4".to_string(),
+                name: "qwen2.5-coder:7b".to_string(),
                 display_name: "Qwen2.5-Coder 7B Q4 ⭐ RECOMENDADO".to_string(),
-                size_gb: 4.4,
+                size_gb: 4.7,
                 vram_required_gb: 5.5,
                 description: "BEST balance: 63% pass@1 on HumanEval, 245s CPU, runs on 8GB RAM. Ideal for lai auto.".to_string(),
                 is_moe: false,
@@ -488,10 +506,10 @@ impl InitWizard {
                 use_case: ModelUseCase::CodingAssistant,
             },
             ModelRecommendation {
-                name: "qwen2.5-coder:7b-q8".to_string(),
+                name: "qwen2.5-coder:7b-instruct-q8_0".to_string(),
                 display_name: "Qwen2.5-Coder 7B Q8 (Higher quality)".to_string(),
-                size_gb: 7.0,
-                vram_required_gb: 8.0,
+                size_gb: 8.1,
+                vram_required_gb: 9.0,
                 description: "Higher quality 7B if you have 16GB+ RAM. Still fast on modern CPUs.".to_string(),
                 is_moe: false,
                 quantization: "Q8_0".to_string(),
@@ -500,7 +518,7 @@ impl InitWizard {
             },
             // === MEDIUM TIER (16GB+ RAM / 12GB+ VRAM) ===
             ModelRecommendation {
-                name: "qwen2.5-coder:14b-q4".to_string(),
+                name: "qwen2.5-coder:14b".to_string(),
                 display_name: "Qwen2.5-Coder 14B Q4".to_string(),
                 size_gb: 9.0,
                 vram_required_gb: 11.0,
@@ -511,10 +529,10 @@ impl InitWizard {
                 use_case: ModelUseCase::HeavyCoding,
             },
             ModelRecommendation {
-                name: "deepseek-coder-v2:16b-q4".to_string(),
+                name: "deepseek-coder-v2:16b".to_string(),
                 display_name: "DeepSeek-Coder-V2 16B Q4".to_string(),
-                size_gb: 9.5,
-                vram_required_gb: 12.0,
+                size_gb: 8.9,
+                vram_required_gb: 11.0,
                 description: "Excellent for complex refactoring and architecture tasks. 16B params.".to_string(),
                 is_moe: false,
                 quantization: "Q4_K_M".to_string(),
@@ -522,9 +540,9 @@ impl InitWizard {
                 use_case: ModelUseCase::HeavyCoding,
             },
             ModelRecommendation {
-                name: "qwen2.5-coder:32b-q4".to_string(),
+                name: "qwen2.5-coder:32b".to_string(),
                 display_name: "Qwen2.5-Coder 32B Q4".to_string(),
-                size_gb: 19.0,
+                size_gb: 20.0,
                 vram_required_gb: 22.0,
                 description: "Top-tier coding model for 24GB+ VRAM / 32GB+ RAM. Near GPT-4 coding level.".to_string(),
                 is_moe: false,
@@ -557,7 +575,7 @@ impl InitWizard {
             },
             // === SPECIALIZED ===
             ModelRecommendation {
-                name: "gemma-2-27b-q4".to_string(),
+                name: "gemma2:27b".to_string(),
                 display_name: "Gemma 2 27B Q4".to_string(),
                 size_gb: 16.0,
                 vram_required_gb: 18.0,
@@ -721,26 +739,33 @@ impl InitWizard {
             return Ok(());
         }
 
-        // Pull with progress (ollama doesn't give granular progress, so we simulate)
-        let mut child = TokioCommand::new("ollama")
-            .args(["pull", &model])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
+        // Pull capturando la salida: antes se hacía spawn con stdout/stderr
+        // piped y nunca se drenaban, así que (a) el motivo real del fallo se
+        // perdía y (b) una salida grande podía bloquear el proceso. Ahora se
+        // captura y se muestra el stderr de ollama, que es donde reporta el
+        // error (p.ej. "pull model manifest: file does not exist").
+        self.status_message = format!("Descargando {}...", model);
+        self.draw()?;
 
-        // Simulate progress updates while waiting
-        let mut progress = 0.0_f64;
-        while child.try_wait()?.is_none() {
-            progress = (progress + 0.05).min(0.95);
-            self.progress = 0.3 + progress * 0.25;
-            self.status_message = format!("Descargando {}... {:.0}%", model, progress * 100.0);
-            self.draw()?;
-            tokio::time::sleep(Duration::from_millis(500)).await;
+        if debug_enabled() {
+            eprintln!("  [debug] ollama pull {}", model);
         }
 
-        let status = child.wait().await?;
-        if !status.success() {
-            return Err(anyhow::anyhow!("Error descargando modelo: {}", status));
+        let output = TokioCommand::new("ollama")
+            .args(["pull", &model])
+            .output()
+            .await?;
+
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let detail = stderr.trim();
+            self.error_message = Some(format!("Error descargando '{}': {}", model, detail));
+            return Err(anyhow::anyhow!(
+                "Error descargando modelo '{}': {}\n{}",
+                model,
+                output.status,
+                detail
+            ));
         }
 
         self.status_message = format!("✓ Modelo {} descargado", model);
@@ -1729,4 +1754,58 @@ pub async fn cmd_doctor(json: bool, need_mb: Option<u64>) -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wizard_with_hardware() -> InitWizard {
+        let mut w = InitWizard::new(InitConfig {
+            model: None,
+            auto: true,
+            no_ollama: false,
+            reset: false,
+        });
+        w.hardware = Some(HardwareInfo {
+            gpu_vram_mb: None,
+            gpu_name: None,
+            total_ram_mb: 8192,
+            cpu_cores: 4,
+            cpu_model: "test-cpu".into(),
+            cpu_ghz: 2.5,
+            os: "linux".into(),
+            arch: "x86_64".into(),
+            ollama_installed: true,
+            ollama_version: None,
+            has_avx2: true,
+            has_avx512: false,
+            has_neon: false,
+        });
+        w
+    }
+
+    /// Regresión: los tags con sufijo `-q4`/`-q8` no existen en el registro de
+    /// Ollama y hacían fallar `lai init` con
+    /// "pull model manifest: file does not exist" (exit status 1).
+    #[test]
+    fn recommended_models_use_real_ollama_tags() {
+        let w = wizard_with_hardware();
+        let recs = w.generate_recommendations();
+        assert!(!recs.is_empty(), "el catálogo no debe estar vacío");
+        for m in &recs {
+            assert!(m.name.contains(':'), "tag sin ':' en {}", m.name);
+            assert!(
+                !m.name.ends_with("-q4"),
+                "tag '-q4' inválido en Ollama: {}",
+                m.name
+            );
+            assert!(
+                !m.name.ends_with("-q8"),
+                "tag '-q8' inválido en Ollama: {}",
+                m.name
+            );
+            assert!(m.vram_required_gb > 0.0, "vram inválida en {}", m.name);
+        }
+    }
 }

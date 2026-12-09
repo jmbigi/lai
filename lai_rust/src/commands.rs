@@ -224,16 +224,7 @@ pub async fn cmd_chat(
             }
             messages.push(msg.clone());
 
-            let mut calls = parse_native_tool_calls(&msg.tool_calls);
-            if calls.is_empty() {
-                calls = parse_simulated_tool_calls(&msg.content);
-            }
-            if calls.is_empty() {
-                calls = parse_xml_tool_calls(&msg.content);
-            }
-            if calls.is_empty() {
-                calls = parse_bare_json_tool_calls(&msg.content);
-            }
+            let calls = extract_tool_calls(&msg);
             if calls.is_empty() {
                 break;
             }
@@ -414,74 +405,74 @@ pub async fn cmd_chat(
 
             match result {
                 Ok(msg) => {
-                    let content = strip_think_tags(&msg.content);
-                    if !content.is_empty() {
-                        println!("{}", content);
-                    }
-
                     // Add assistant message to history
                     messages.push(msg.clone());
 
-                    // Check for tool calls
-                    if let Some(tool_calls) = msg.tool_calls {
-                        if tool_calls.is_empty() {
-                            // No tool calls, we're done
-                            break;
+                    // Extrae tool calls nativas + fallbacks de texto (JSON desnudo,
+                    // XML, bloques ```json). Sin esto, un modelo que emite la
+                    // llamada como texto imprimía el JSON crudo y el bucle
+                    // terminaba sin ejecutar la herramienta.
+                    let calls = extract_tool_calls(&msg);
+                    if calls.is_empty() {
+                        let content = strip_think_tags(&msg.content);
+                        if !content.is_empty() {
+                            println!("{}", content);
                         }
-
-                        // Execute tool calls
-                        let tool_ctx = crate::tools::ToolContext::new()
-                            .with_session(session_id.clone())
-                            .with_task(task_id.clone())
-                            .with_working_dir(cwd.to_string_lossy().to_string())
-                            .with_iteration(iteration);
-
-                        for call in tool_calls {
-                            let name = call.function.name;
-                            let arguments: HashMap<String, serde_json::Value> =
-                                serde_json::from_str(&call.function.arguments).unwrap_or_default();
-
-                            // Execute tool
-                            let tool_result = if let Some(func) = tools.tools.get(&name) {
-                                match func(arguments, tool_ctx.clone()).await {
-                                    Ok(r) => r,
-                                    Err(e) => crate::tools::ToolResponseType::Error {
-                                        content: format!("Error executing {}: {}", name, e),
-                                        metadata: None,
-                                        code: Some("EXECUTION_ERROR".into()),
-                                    },
-                                }
-                            } else {
-                                crate::tools::ToolResponseType::Error {
-                                    content: format!("Unknown tool: {}", name),
-                                    metadata: None,
-                                    code: Some("TOOL_NOT_FOUND".into()),
-                                }
-                            };
-
-                            // Add tool result to messages
-                            let result_str = match &tool_result {
-                                crate::tools::ToolResponseType::Text { content, .. } => {
-                                    content.clone()
-                                }
-                                crate::tools::ToolResponseType::Error { content, .. } => {
-                                    content.clone()
-                                }
-                                crate::tools::ToolResponseType::Image { content, .. } => {
-                                    content.clone()
-                                }
-                            };
-                            messages.push(Message {
-                                role: "tool".into(),
-                                content: result_str,
-                                tool_call_id: Some(call.id),
-                                name: Some(name.to_string()),
-                                tool_calls: None,
-                            });
-                        }
-                    } else {
-                        // No tool calls field, we're done
                         break;
+                    }
+
+                    let tool_ctx = crate::tools::ToolContext::new()
+                        .with_session(session_id.clone())
+                        .with_task(task_id.clone())
+                        .with_working_dir(cwd.to_string_lossy().to_string())
+                        .with_iteration(iteration);
+
+                    for call in calls {
+                        let name = call
+                            .get("tool")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or_default()
+                            .to_string();
+                        let arguments: HashMap<String, serde_json::Value> = call
+                            .get("arguments")
+                            .and_then(|v| v.as_object())
+                            .map(|obj| obj.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+                            .unwrap_or_default();
+                        let call_id = call
+                            .get("id")
+                            .and_then(|v| v.as_str())
+                            .map(|s| s.to_string())
+                            .unwrap_or_else(|| format!("call_{}", iteration));
+
+                        let tool_result = if let Some(func) = tools.tools.get(&name) {
+                            match func(arguments, tool_ctx.clone()).await {
+                                Ok(r) => r,
+                                Err(e) => crate::tools::ToolResponseType::Error {
+                                    content: format!("Error executing {}: {}", name, e),
+                                    metadata: None,
+                                    code: Some("EXECUTION_ERROR".into()),
+                                },
+                            }
+                        } else {
+                            crate::tools::ToolResponseType::Error {
+                                content: format!("Unknown tool: {}", name),
+                                metadata: None,
+                                code: Some("TOOL_NOT_FOUND".into()),
+                            }
+                        };
+
+                        let result_str = match tool_result {
+                            crate::tools::ToolResponseType::Text { content, .. } => content,
+                            crate::tools::ToolResponseType::Error { content, .. } => content,
+                            crate::tools::ToolResponseType::Image { content, .. } => content,
+                        };
+                        messages.push(Message {
+                            role: "tool".into(),
+                            content: result_str,
+                            tool_call_id: Some(call_id),
+                            name: Some(name),
+                            tool_calls: None,
+                        });
                     }
                 }
                 Err(e) => {
@@ -4544,6 +4535,29 @@ fn build_tools_description(schemas: &[crate::tools::ToolSchema]) -> String {
 }
 
 /// Parse tool calls emitted by the model through native function calling.
+/// Extrae las tool calls de una respuesta del modelo combinando el canal nativo
+/// (`tool_calls`) con los fallbacks de texto (bloques ```json, XML, JSON desnudo).
+///
+/// El modo interactivo de `chat` usaba solo el canal nativo, así que un modelo
+/// que emitía la llamada como JSON desnudo en texto (qwen2.5-coder vía Ollama)
+/// imprimía `{"name": "todo", "arguments": {...}}` como si fuera la respuesta
+/// final y el bucle terminaba sin ejecutar la herramienta. Este helper hace que
+/// ambos modos (con prompt y sin prompt) compartan la misma detección.
+/// REQ-002: bucle de tool calling determinista.
+fn extract_tool_calls(msg: &Message) -> Vec<Value> {
+    let mut calls = parse_native_tool_calls(&msg.tool_calls);
+    if calls.is_empty() {
+        calls = parse_simulated_tool_calls(&msg.content);
+    }
+    if calls.is_empty() {
+        calls = parse_xml_tool_calls(&msg.content);
+    }
+    if calls.is_empty() {
+        calls = parse_bare_json_tool_calls(&msg.content);
+    }
+    calls
+}
+
 fn parse_native_tool_calls(tool_calls: &Option<Vec<crate::llm::ToolCall>>) -> Vec<Value> {
     let mut calls = Vec::new();
     if let Some(list) = tool_calls {
@@ -6809,6 +6823,36 @@ mod bare_json_tests {
         let calls = parse_bare_json_tool_calls(response);
         assert_eq!(calls.len(), 1);
         assert_eq!(calls[0]["tool"], "edit");
+    }
+
+    /// Regresión del modo interactivo de `chat`: un modelo que emite la tool
+    /// call como JSON desnudo en `content` (qwen2.5-coder vía Ollama) antes se
+    /// imprimía tal cual y el bucle terminaba sin ejecutar la herramienta.
+    #[test]
+    fn extract_detects_bare_json_from_message() {
+        let msg = Message {
+            role: "assistant".into(),
+            content: r#"{"name": "todo", "arguments": {"action": "list"}}"#.into(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        };
+        let calls = extract_tool_calls(&msg);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0]["tool"], "todo");
+        assert_eq!(calls[0]["arguments"]["action"], "list");
+    }
+
+    #[test]
+    fn extract_ignores_plain_text() {
+        let msg = Message {
+            role: "assistant".into(),
+            content: "Hola, ¿en qué te ayudo?".into(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        };
+        assert!(extract_tool_calls(&msg).is_empty());
     }
 }
 

@@ -1368,3 +1368,35 @@
     pgrep/pkill -f coinciden con el comando que los lanza.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-075
+  proyecto: lai
+  fase: correccion
+  categoria: integracion
+  problema: >-
+    `lai init` abortaba con "Error descargando modelo: exit status: 1" porque el
+    catálogo recomendaba tags inexistentes en Ollama (sufijos -q4/-q8) y, en
+    modo interactivo, la descarga con stdout/stderr piped nunca drenados
+    descartaba el mensaje real ("pull model manifest: file does not exist").
+  recomendacion: >-
+    Verificar los tags contra el registro real (registry.ollama.ai/v2/library/
+    <repo>/manifests/<tag>) antes de recomendar una descarga, y capturar la
+    salida del proceso hijo (.output()) para mostrar su stderr: un pipe piped
+    sin drenar oculta la causa y puede bloquear el proceso.
+  estado: implementada
+  fecha: 2026-12-09
+
+- id: L-2026-076
+  proyecto: lai
+  fase: correccion
+  categoria: integracion
+  problema: >-
+    El bucle interactivo de `lai chat` solo ejecutaba tool calls nativas; cuando
+    qwen2.5-coder emitía la llamada como JSON desnudo en texto, la imprimía tal
+    cual y terminaba, sin ejecutar la herramienta.
+  recomendacion: >-
+    Un único extractor (nativo + fallbacks JSON/XML/bare) compartido por todos
+    los bucles de agente; no duplicar la detección en cada modo. Cubrir con un
+    test que falle si el extractor deja de detectar el JSON desnudo.
+  estado: implementada
+  fecha: 2026-12-09

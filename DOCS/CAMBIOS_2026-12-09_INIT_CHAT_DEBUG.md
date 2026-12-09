@@ -1,0 +1,92 @@
+# Cambios 2026-12-09 — init, chat interactivo, versión y flags de diagnóstico
+
+**Base:** `DOCUMENTACION_REGLAS.md` (Regla 10: registro antes/después) y
+`DOCS/REGLAS_METAPROYECTOS.md` (P0.1 evidencia, P1.1 verificación, P1.19 sin
+fallbacks silenciosos, P1.20 lecciones).
+
+## Contexto
+
+Un usuario reportó, en una sola sesión:
+
+1. `lai init` fallaba siempre con `Error descargando modelo: exit status: 1`.
+2. `lai chat` no conectaba (apuntaba a llama.cpp en `8080`, parado; Ollama
+   estaba en `11434`).
+3. `lai init --debug` no existía (`unexpected argument`).
+4. `lai --version` decía `0.1.0` pero `--help` anunciaba `v5.0`.
+
+## Antes
+
+- `init_wizard.rs` recomendaba tags inexistentes en Ollama:
+  `qwen3:1.5b-q4`, `qwen2.5-coder:7b-q4`, `qwen2.5-coder:7b-q8`,
+  `qwen2.5-coder:14b-q4`, `deepseek-coder-v2:16b-q4`,
+  `qwen2.5-coder:32b-q4`, `gemma-2-27b-q4`. `ollama pull` devuelve
+  `pull model manifest: file does not exist` (exit 1).
+- `download_model` (modo interactivo) lanzaba `ollama pull` con
+  `stdout`/`stderr` en pipe y **nunca los drenaba**: el mensaje real de Ollama se
+  perdía (y una salida grande podía bloquear el proceso).
+- El bucle interactivo de `cmd_chat` solo ejecutaba `msg.tool_calls` nativas. Un
+  modelo que emite la llamada como JSON desnudo en texto imprimía
+  `{"name": "todo", "arguments": {...}}` y el bucle terminaba.
+- `--help` usaba `about = "... v5.0"` (hardcodeado) mientras `-V` mostraba
+  `CARGO_PKG_VERSION` (`0.1.0`).
+- No existían `--debug` ni `--verbose`.
+
+## Después
+
+- Catálogo con tags reales, verificados con
+  `registry.ollama.ai/v2/library/<repo>/manifests/<tag>` (HTTP 200):
+  `qwen3:1.7b`, `qwen2.5-coder:1.5b`, `qwen2.5-coder:7b`,
+  `qwen2.5-coder:7b-instruct-q8_0`, `qwen2.5-coder:14b`,
+  `deepseek-coder-v2:16b`, `qwen2.5-coder:32b`, `qwen3-coder:30b`,
+  `qwen3-coder:480b`, `gemma2:27b`.
+- `download_model*` usan `.output()` y muestran el `stderr` de Ollama en el
+  error. Se elimina la barra de progreso simulada (ficticia).
+- Nuevo `extract_tool_calls(msg)` que combina canal nativo + fallbacks
+  (bloques ```json, XML, JSON desnudo). Lo usan **ambos** bucles de `cmd_chat`.
+- `about` deja de hardcodear la versión; `v5.0` queda como etiqueta de
+  arquitectura en `long_about`. `-V`/banner usan `Cargo.toml` (`0.1.0`).
+- Flags globales `--verbose`/`-v` y `--debug` (posicionales libres), que fijan
+  `LAI_VERBOSE=1`/`LAI_DEBUG=1`.
+
+## Evidencia (comandos ejecutados)
+
+```
+$ ollama pull qwen2.5-coder:7b-q4
+Error: pull model manifest: file does not exist      # exit 1 (bug reproducido)
+
+$ curl -s -o /dev/null -w "%{http_code}" https://registry.ollama.ai/v2/library/qwen2.5-coder/manifests/7b
+200
+
+$ ./target/debug/lai --version
+lai 0.1.0
+$ ./target/debug/lai --help | grep -i "Local AI"
+lai - Local AI Code Assistant
+$ ./target/debug/lai init --debug --help   # parsea sin "unexpected argument"
+
+$ cargo fmt --check        # OK
+$ cargo clippy --all-targets -- -D warnings   # OK
+$ cargo test --lib         # 680 passed; 0 failed; 14 ignored
+$ python3 scripts/check_tests.py     # OK
+$ python3 scripts/check_metarules.py # OK (110 comprobaciones)
+```
+
+## Trazabilidad
+
+- REQ-045 (`init_wizard.rs`): catálogo de modelos y descarga.
+- REQ-002 (`commands.rs::extract_tool_calls`): bucle de tool calling.
+- Tests: `init_wizard::tests::recommended_models_use_real_ollama_tags`,
+  `commands::bare_json_tests::extract_detects_bare_json_from_message`,
+  `commands::bare_json_tests::extract_ignores_plain_text`.
+
+## Limitación conocida (no resuelta aquí)
+
+`lai init` escribe `~/.config/lai/config.yaml` y `gateway.yaml`, pero el CLI
+**aún no lee** `config.yaml` para resolver `base_url`/`model` por defecto: sigue
+usando `http://localhost:8080/v1`. Mientras no se implemente la carga de config,
+para usar Ollama directamente: `lai --base-url http://localhost:11434/v1
+--model <modelo> ...`. Se deja fuera de este cambio por alcance (P1.2) y se
+registra como pendiente.
+
+---
+Assisted-by: DeepSeek V4.1 Flash Fast (refuseless)
+Revisado-por: pendiente de revisión humana
