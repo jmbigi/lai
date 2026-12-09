@@ -50,7 +50,8 @@ describe what was true on their date.
 | [ESTADO_2026-12-04.md](ESTADO_2026-12-04.md) | Project state: phases 0–5, specialist pipeline, real benchmarks |
 | [ESTADO_2026-12-02_LAI_VS_OPENCODE.md](ESTADO_2026-12-02_LAI_VS_OPENCODE.md) | Project state after the gpt-oss robustness work |
 | [ESTADO_2026-11-30.md](ESTADO_2026-11-30.md) | Project state and full pending list (2026-11-30) |
-| [PENDIENTES_2026-12-06.md](PENDIENTES_2026-12-06.md) | Current pending table: every open item verified against the code |
+| [PENDIENTES_2026-12-09.md](PENDIENTES_2026-12-09.md) | **Current** pending table: roadmap items, inherited work and known documentation debt |
+| [PENDIENTES_2026-12-06.md](PENDIENTES_2026-12-06.md) | Previous pending table (2026-12-06), kept as history |
 | [PENDIENTES_2026-11-30.md](PENDIENTES_2026-11-30.md) | Prioritised pending list (2026-11-30) |
 
 ## 5. Measurement, benchmarks and statistics

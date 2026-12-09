@@ -1,0 +1,86 @@
+# Pendientes — 2026-12-09
+
+**Fuente:** verificado contra el código con los comandos indicados, no de
+memoria. Sustituye a `PENDIENTES_2026-12-06.md` como estado vigente; aquel queda
+como histórico.
+
+**Estado global medido hoy:**
+
+| Comando | Resultado |
+|---|---|
+| `cargo test --lib` | 663 passed, 0 failed, 14 ignored |
+| `cargo fmt --check` / `clippy --all-targets -D warnings` | limpios |
+| `python3 scripts/check_metarules.py` | OK (110 comprobaciones) |
+| `python3 scripts/check_docs_index.py` | OK (4 comprobaciones) |
+| `python3 scripts/check_docs_stats.py` | 39 subcomandos, 27 herramientas |
+| `python3 scripts/check_docs.py` | 0 fallos, 14 avisos históricos |
+
+Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ hecho.
+
+---
+
+## 1. Hecho en esta sesión
+
+| # | Elemento | Evidencia |
+|---|---|---|
+| H1 | Refinador determinista de parches (REQ-049) | `patch_refiner.rs`, `lai patch refine\|compare`, 23 tests |
+| H2 | Auditoría de olvido con McNemar exacto (REQ-048) | `forgetting_audit.rs`, `lai forgetting-audit`, 14 tests |
+| H3 | Índice de documentación completo y verificador | `scripts/check_docs_index.py`, 116 docs + 65 módulos + 33 de raíz |
+| H4 | Compilación, clippy y fmt del crate | 14 errores de clippy y 14 archivos sin formatear corregidos |
+| H5 | SIGPIPE restaurado | `lai … \| head` ya no provoca panic |
+| H6 | REQ-050 documentado (`training_metrics.rs` lo citaba sin existir) | `.docs/requirements/REQ-050-metricas-entrenamiento.md` |
+
+## 2. Pendientes del roadmap de gama baja
+
+| # | Pendiente | Estado | Qué falta exactamente |
+|---|---|---|---|
+| R1 | Conjunto de control de olvido real | ❌ | ≥3.136 ítems objetivos no contaminados (2,5 pp) o ≥19.600 (1 pp), con hash SHA-256. Sin él, REQ-048 es un mecanismo sin datos. |
+| R2 | Cablear la auditoría a `SpecialistRegistry` | ❌ | Hoy `lai forgetting-audit` es manual; un especialista puede registrarse sin auditoría. |
+| R3 | Medir el refinador sobre parches reales de `auto` | ❌ | Sobre `git diff` limpio la reducción es 0 % por diseño. Falta una muestra de parches del modelo, con n declarado. |
+| R4 | RECAP como refinador con modelo | 🔶 | Requiere decisión de Regla 0: entrenar en local o aceptar un artefacto de terceros con procedencia documentada. |
+| R5 | QLoRA 4 bits en 4–8 GB (REQ-053) | ❌ | NF4, r=16, batch efectivo ≥8, timeout de 4 h. Bloqueado por R1. |
+| R6 | Router por reparabilidad (REQ-051) | ❌ | Requiere corridas emparejadas base/escalado. |
+| R7 | Piloto IFIM (REQ-052) | ❌ | Bloqueado por R5; se evalúa con su métrica, no con SWE privado. |
+| R8 | KV `f16` vs `q8_0` medido en este equipo | ❌ | El flag existe; falta el informe con tiempo/memoria. |
+| R9 | Medir especulación (`--spec-draft-n-max`) | ❌ | El flag existe y se pasa a llama.cpp; falta medición. |
+
+## 3. Pendientes heredados (2026-12-06)
+
+| # | Pendiente | Estado | Nota |
+|---|---|---|---|
+| A1 | Campaña SWE E0–E8 con árbol congelado | ❌ | Requiere horas de cómputo |
+| A2 | Pequeño+metodología vs grande sin metodología | ❌ | Depende de A1 |
+| A5 | Selector entre modelos distintos | ❌ | Necesita datos de A2 |
+| B2 | Propiedades más allá de idempotencia/determinismo | ⚠️ | Terminación, complejidad y efectos secundarios sin cubrir |
+| C2 | Reutilización de caché leída automáticamente | ⚠️ | Hoy la aporta el operador |
+| D1 | Separación real de privilegios | 🔶 | Requiere root (prohibido por P0.5) |
+| D5 | Presupuesto de CPU que bloquee, no solo mida | ⚠️ | `cpu_time_ms()` mide |
+| E2 | RAPL E2E | 🔶 | Requiere leer `powercap` (root) |
+| F2 | Entrenamiento real con datos verificados | ❌ | `llama-finetune` no instalado; instalarlo es decisión del operador |
+
+## 4. Deuda de documentación conocida
+
+| # | Elemento | Estado |
+|---|---|---|
+| D1 | 24 documentos históricos de la raíz (`DOCUMENTACION_*.md`, `COMPARACION_*.md`) | ✅ Enlazados en una sección «historical» de `README.md`; no se reescriben |
+| D2 | 14 avisos informativos de `check_docs.py` | ✅ Declarados: son documentos históricos |
+| D3 | `LECCIONES_APRENDIDAS.md` sigue siendo narrativo y desactualizado en su parte antigua | ⚠️ La fuente estructurada es `.docs/lessons/2026.yaml` (71 lecciones) |
+| D4 | `CHECKLIST.md` (release) convive con `CHECKLIST_ENTREGA.md` | ⚠️ El segundo es el obligatorio; el primero está marcado como histórico en `README.md` |
+
+## 5. Orden recomendado
+
+1. **R1** — construir el conjunto de control. Es el desbloqueo de todo lo demás
+   y no necesita GPU para prepararse (sí para ejecutarse).
+2. **R2** — cablear la auditoría al registro de especialistas: convierte un
+   riesgo silencioso en un error explícito.
+3. **R3** — medir el refinador sobre parches de `auto`; si la muestra es pequeña,
+   declararlo PRELIMINAR (Regla 12).
+4. **R8/R9** — mediciones baratas de inferencia que ya tienen flag.
+5. **R4/R5** — solo con decisión explícita de Regla 0.
+6. **F2** — decisión del operador (instalar llama.cpp con `LLAMA_BUILD_TESTS=ON`).
+
+## 6. Regla 18 (pre-registro)
+
+Cualquier comparación de R3/R4/R5 debe pre-registrar la predicción y el criterio
+de falsación **antes** de medir, como en
+`DOCS/PREREGISTRO_JERARQUICO_2026-12-08.md`.
