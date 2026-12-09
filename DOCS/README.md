@@ -38,6 +38,7 @@ describe what was true on their date.
 | [PLAN_MEJORAS_2026-11-28.md](PLAN_MEJORAS_2026-11-28.md) | Improvement plan after the sandbox work |
 | [PLAN_SUPERAR_OPENCODE_2026-12-04.md](PLAN_SUPERAR_OPENCODE_2026-12-04.md) | Plan for lai to surpass opencode |
 | [AGENDA_INVESTIGACION_2026-12-08.md](AGENDA_INVESTIGACION_2026-12-08.md) | Research agenda: six lines grounded in measured gaps, each with a falsifiable prediction |
+| [PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md](PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md) | Pre-registered prediction and falsification criterion for the low-LR training experiment (Regla 18) |
 | [PREREGISTRO_JERARQUICO_2026-12-08.md](PREREGISTRO_JERARQUICO_2026-12-08.md) | Pre-registered hypothesis and falsification criterion for hierarchical planning (Regla 18) |
 | [PREREGISTRO_ESPECIALIZACION_2026-12-08.md](PREREGISTRO_ESPECIALIZACION_2026-12-08.md) | Pre-registration: can a specialised 0.5B compete with a generalist 8B? |
 
