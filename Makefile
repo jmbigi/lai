@@ -43,6 +43,7 @@ metarules:
 # Documented CLI stats must match the binary and tools.rs (no hand-typed counts).
 docs-check:
 	python3 scripts/check_docs_stats.py
+	python3 scripts/check_docs_index.py
 
 # Regla 15: ningún test vacío ni skip silencioso
 tests-check:

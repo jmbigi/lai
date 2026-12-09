@@ -330,4 +330,40 @@ python3 lai.py auto "create REST API with FastAPI" --yolo
 
 ---
 
-*Última actualización: 2026-11-20 | Versión: v0.0.2*
+## 2026-12-09 — Verificación de referencias del roadmap de gama baja
+
+Se verificaron una a una las 16 referencias del roadmap de inferencia frugal y
+entrenamiento en 4–8 GB (`DOCS/ROADMAP_GAMA_BAJA_2026-12-09.md`, acta en
+`DOCS/VERIFICACION_REFERENCIAS_2026-12-09.md`).
+
+- **Seis atribuciones incorrectas:** editorial equivocada (Springer citado como
+  Taylor & Francis), año equivocado (paper de 2024 citado como PyPI 2026),
+  primer autor equivocado (Wang citado como Liu) y un workshop citado como
+  conferencia principal.
+- **Una fuente sin el dato:** el artículo de decodificación especulativa citado
+  no contiene las dos cifras (aceptación ~0,15; `n_max=2` más lento que
+  `n_max=1` en CPU) que el roadmap usaba para justificar su recomendación.
+- **Un error de potencia estadística:** el conjunto de control de 100–200 ítems
+  propuesto no puede detectar una caída de 2–3 pp; el paper citado necesitó
+  1.359 ítems y con 144 el MDE es ~13 pp.
+
+Lección: *existe la fuente* y *la fuente dice eso* son dos comprobaciones
+distintas; y toda afirmación de potencia estadística debe recalcularse con el n
+propuesto. Registrada como `L-2026-068` en `.docs/lessons/2026.yaml`.
+
+---
+
+*Última actualización: 2026-12-09 | Versión: v0.0.2*
+## 2026-12-09 — Inventarios escritos a mano que nadie verifica
+
+`DOCS/` tenía 117 documentos y el índice listaba 56. `AGENTS.md` listaba 45 de
+65 módulos y decía «33 subcomandos» cuando hay 37. El índice afirmaba que el CLI
+Rust no tenía `serve`, `review`, `fix`, `search` ni `project`: los cinco existen.
+Nada fallaba, porque ninguna comprobación cubría índices ni inventarios.
+
+Lección: todo inventario manual necesita un verificador que pueda fallar. Se
+añadió `scripts/check_docs_index.py` (índice de `DOCS/`, módulos en `AGENTS.md`,
+documentos de raíz enlazados y enlaces relativos) y se integró en `make check` y
+en pre-commit. Registrada como `L-2026-069`.
+
+---

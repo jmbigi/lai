@@ -1,5 +1,10 @@
 # Estado Actual del Proyecto lai — 2026-11-21
 
+> ⚠️ **Documento histórico.** Describe el estado del 2026-11-21. El estado
+> vigente está en [`ESTADO_2026-12-09.md`](ESTADO_2026-12-09.md). Las cifras de
+> este archivo pueden estar desactualizadas y no deben citarse como resultado
+> actual de lai.
+
 > **Aviso de vigencia (2026-11-26).** Este documento describe el estado del CLI
 > **legado en Python** (`lai.py`) a fecha 2026-11-21. La implementación principal
 > es **Rust** (`lai_rust/`). Ver la sección *Estado actual (Rust)* al final para

@@ -136,8 +136,8 @@ Cambios: [`DOCS/CAMBIOS_2026-12-03_SLM_JERARQUICO.md`](DOCS/CAMBIOS_2026-12-03_S
 
 | Implementation | Location | Status |
 |---------------|----------|--------|
-| **Python (legacy)** | `lai.py`, `lai_tools.py`, `lai_automode.py` | Stable |
 | **Rust (current)** | `lai_rust/` | **Primary** |
+| Python (legacy) | `lai.py`, `lai_tools.py`, `lai_automode.py` | Maintenance only |
 
 ## Quick Start (5 min)
 
@@ -188,24 +188,38 @@ principales.
 | Comando Rust | Descripción |
 |---|---|
 | `chat` | Chat interactivo o de un solo prompt, con tool calling |
-| `code` | Genera un archivo de código con ciclos de validación |
-| `auto` | Agente autónomo (`--profile full` o `--profile bash`); `--verify` comprueba sintaxis y tests al terminar |
+| `code` | Genera un archivo de código con ciclos de validación (`--dry-run`, límites de tokens/tiempo) |
+| `auto` | Agente autónomo (`--profile auto/full/lazy/atomic/bash/minimal`); `--verify` comprueba sintaxis y tests al terminar |
+| `project` | Genera un proyecto completo a partir de una descripción |
+| `review` / `fix` | Revisión de código y corrección de lint/formato/tipos con modelo local |
+| `search` | Búsqueda de código y archivos en el proyecto |
+| `serve` | Servidor local compatible [OI] en `127.0.0.1:8082` |
 | `status` | Estado de llama.cpp / gateway / ollama |
+| `models` | Recomendaciones y presets de modelos para hardware de baja gama |
 | `repo-map` | Mapa de símbolos del repositorio |
-| `verify` | Verificación por niveles (sintaxis, lint, tipos, tests…) o mapeo de un verificador externo (`--external safe\|unsafe\|timeout\|unknown`) |
+| `verify` | Verificación por niveles (sintaxis, lint, tipos, tests…) |
+| `verify-clean` | Verifica un parche en un worktree limpio (verificador independiente) |
+| `verify-external` | Verificador formal externo (Dafny, TLA+/TLC, α,β-CROWN, Marabou, ERAN) |
+| `contract` | Inspecciona un contrato ejecutable y lo divide en sub-objetivos verificables |
+| `tokens` | Audita el coste fijo por perfil de herramientas y sugiere el que cabe (Regla 14) |
 | `diagnose` | Diagnóstico de un error o log |
-| `repair` | Diagnóstico + guía de reparación |
+| `repair` | Diagnóstico + reparación multi-estrategia |
 | `baseline` | Baselines y detección de regresiones |
 | `memory` | Memoria local (semántica, episódica, de trabajo) |
 | `checkpoint` | Checkpoints de la sesión actual |
 | `metrics` | Métricas del workspace y telemetría de sesión |
-| `plan` | Planificador DAG real: `generate`, `show`, `execute`, `decompose` con `PLAN_TREE.json` (requiere modelo local) |
+| `plan` | Planificador DAG real: `generate`, `show`, `execute`, `decompose` con `PLAN_TREE.json` |
+| `routing` | Routing adaptativo por evidencia observada (Fase 5) |
+| `measure` | Mide tiempo, tokens y energía por clase de tarea |
+| `calibrate` | Calibra parámetros de modelo (`split_utilization`, `max_parameters_b`) |
 | `bench` / `bench-swe` | Benchmarks de capacidad y estilo SWE-bench |
 | `swe-estimate` | Estimación de capacidad SWE (Wilson 95 %, tamaño de muestra) desde un `report.json` |
-| `specialist` | Especialistas LoRA/QLoRA: `train`, `quantize`, `validate`, `list` (feature `ml`) |
+| `modelos-locales` | Regenera `DOCS/MODELOS_LOCALES.md` desde el registro (Regla 13) |
+| `specialist` | Especialistas LoRA/QLoRA: `train`, `quantize`, `validate`, `list`, `pipeline` |
 | `init` / `doctor` | Asistente de instalación y diagnóstico |
 | `tui` | Interfaz de terminal |
-| `mcp` | Servidor MCP (stdio o `127.0.0.1`) |
+| `mcp` / `acp` | Servidor MCP (stdio o `127.0.0.1`) y servidor ACP para editores |
+| `git` | Gestión de worktrees de git |
 
 Registro histórico del SWE de modelos locales: [`DOCS/REGISTRO_SWE.md`](DOCS/REGISTRO_SWE.md)
 (generado desde `swebench/data/registry.jsonl`, Regla 13) e inventario en
@@ -454,19 +468,64 @@ lai manages three local services:
 
 ## Documentation
 
+### Current (trustworthy: kept in sync by CI)
+
 | File | Description |
 |------|-------------|
-| `AGENTS.md` | Agent instructions for this codebase |
-| `DOCUMENTACION_REGLAS.md` | Single source of truth for rules |
-| `DOCS/REGLAS_METAPROYECTOS.md` | Adapted thinker/better-ai/better-project ruleset |
-| `CHECKLIST_ENTREGA.md` | Mandatory pre-delivery checklist |
-| `.docs/requirements/` | `REQ-XXX` requirements and traceability |
-| `.docs/lessons/2026.yaml` | Structured lessons |
-| `DOCS/decisions/` | Architecture decision records |
-| `DOCS/REVISION_2026.md` | Technical review and research |
-| `CHANGELOG.md` | Version history |
-| `gateway-go/config.yaml` | Gateway configuration |
-| `gateway-go/openapi.yaml` | OpenAPI 3.1 spec |
+| [`AGENTS.md`](AGENTS.md) | Agent/developer instructions; module table generated from `lib.rs` |
+| [`DOCUMENTACION_REGLAS.md`](DOCUMENTACION_REGLAS.md) | Single source of truth for project rules |
+| [`CHECKLIST_ENTREGA.md`](CHECKLIST_ENTREGA.md) | Mandatory 11-point pre-delivery checklist |
+| [`BENCHMARKS.md`](BENCHMARKS.md) | Measured results and declared limitations (Regla 12) |
+| [`SECURITY.md`](SECURITY.md) | Security policy and reporting |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contribution workflow |
+| [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Contributor Covenant |
+| [`CHANGELOG.md`](CHANGELOG.md) | Version history |
+| [`ESTADO_2026-12-09.md`](ESTADO_2026-12-09.md) | Latest project state (commits, tests, pending work) |
+| [`ROADMAP.md`](ROADMAP.md) | v5.0 roadmap and pending tasks |
+| [`DOCS/README.md`](DOCS/README.md) | Index of every document in `DOCS/` |
+| [`DOCS/REGLAS_METAPROYECTOS.md`](DOCS/REGLAS_METAPROYECTOS.md) | Adapted thinker/better-ai/better-project ruleset |
+| [`DOCS/ROADMAP_GAMA_BAJA_2026-12-09.md`](DOCS/ROADMAP_GAMA_BAJA_2026-12-09.md) | Low-end hardware roadmap (frugal inference + 4–8 GB training) |
+| [`DOCS/REVISION_2026.md`](DOCS/REVISION_2026.md) | Technical review and research |
+| [`.docs/requirements/`](.docs/requirements/README.md) | `REQ-XXX` requirements and traceability |
+| [`.docs/lessons/2026.yaml`](.docs/lessons/2026.yaml) | Structured lessons |
+| [`DOCS/decisions/`](DOCS/decisions/README.md) | Architecture decision records |
+| [`gateway-go/config.yaml`](gateway-go/config.yaml) | Gateway configuration |
+| [`gateway-go/openapi.yaml`](gateway-go/openapi.yaml) | OpenAPI 3.1 spec |
+
+### Historical (kept for traceability, **not** current state)
+
+These documents describe earlier states of the project. They are preserved
+on purpose (they record decisions and measurements of their date) but their
+numbers and commands may be outdated. Do not cite them as the current state.
+
+| File | What it records |
+|------|-----------------|
+| [`ESTADO_ACTUAL.md`](ESTADO_ACTUAL.md) | Project state on 2026-11-21 (superseded by `ESTADO_2026-12-09.md`) |
+| [`LECCIONES_APRENDIDAS.md`](LECCIONES_APRENDIDAS.md) | Narrative lessons; structured source is `.docs/lessons/` |
+| [`ANALISIS_EXHAUSTIVO.md`](ANALISIS_EXHAUSTIVO.md) | Exhaustive analysis of an early architecture |
+| [`DOCUMENTACION_AVANCES.md`](DOCUMENTACION_AVANCES.md) | Chess-local project progress notes |
+| [`DOCUMENTACION_CARACTERISTICAS.md`](DOCUMENTACION_CARACTERISTICAS.md) | Feature documentation of an earlier CLI |
+| [`DOCUMENTACION_ERRORES_LECCIONES.md`](DOCUMENTACION_ERRORES_LECCIONES.md) | Errors and lessons from the Rust port |
+| [`DOCUMENTACION_FINAL.md`](DOCUMENTACION_FINAL.md) | Final report of an earlier phase |
+| [`DOCUMENTACION_GATEWAY_LOCAL.md`](DOCUMENTACION_GATEWAY_LOCAL.md) | Full gateway documentation (early version) |
+| [`DOCUMENTACION_INTENTO.md`](DOCUMENTACION_INTENTO.md) | Record of an attempt and its outcome |
+| [`DOCUMENTACION_PRE_OPTIMIZACION.md`](DOCUMENTACION_PRE_OPTIMIZACION.md) | Snapshot before an optimisation round |
+| [`DOCUMENTACION_USUARIO_SOLICITUD.md`](DOCUMENTACION_USUARIO_SOLICITUD.md) | Original user request and state at that time |
+| [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) | Plan for a 10-tool architecture (superseded) |
+| [`MEJORAS_IMPLEMENTADAS.md`](MEJORAS_IMPLEMENTADAS.md) | Gateway v3.1 improvements |
+| [`OPTIMIZACION_PARAMETROS.md`](OPTIMIZACION_PARAMETROS.md) | Parameter optimisation for `chess.py` |
+| [`WHY_LAI.md`](WHY_LAI.md) | Positioning document for 2026 |
+| [`CHECKLIST.md`](CHECKLIST.md) | Release checklist (superseded by `CHECKLIST_ENTREGA.md`) |
+| [`QUICKSTART.md`](QUICKSTART.md) | Quickstart (the current one is in this README) |
+| [`SPEC.md`](SPEC.md) | Generated artefact of a `lai code` run (fibonacci task) |
+| [`COMPARACION_2026.md`](COMPARACION_2026.md) | Comparison with other agents (2026) |
+| [`COMPARACION_COMUNES.md`](COMPARACION_COMUNES.md) | Comparison with common AI coding tools |
+| [`COMPARACION_DETALLADA.md`](COMPARACION_DETALLADA.md) | Detailed comparison vs OpenCode/Kimicode |
+| [`COMPARACION_KIMICODE.md`](COMPARACION_KIMICODE.md) | Comparison vs Kimicode |
+| [`COMPARACION_OPEncode.md`](COMPARACION_OPEncode.md) | Comparison vs OpenCode |
+
+> `python3 scripts/check_docs_index.py` fails if a root document is not linked
+> here, so new files cannot become invisible.
 
 ## License
 

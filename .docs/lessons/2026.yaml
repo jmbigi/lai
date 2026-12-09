@@ -1237,3 +1237,44 @@
     DOCS/PREREGISTRO_ESPECIALIZACION_2026-12-08.md.
   estado: implementada
   fecha: 2026-12-08
+
+- id: L-2026-068
+  proyecto: lai
+  fase: metodologia
+  categoria: evaluacion
+  problema: >-
+    Un roadmap externo citaba 16 fuentes. Al verificarlas una a una, seis tenían
+    la atribución incorrecta (editorial, año, primer autor o tipo de venue) y una
+    no contenía en absoluto las dos cifras que se le atribuían. Además, el
+    documento proponía un conjunto de control de 100-200 ítems para detectar
+    olvido de 2-3 pp, cuando el propio paper citado necesitó 1.359 ítems para
+    lograrlo y con 144 su MDE es de ~13 pp.
+  recomendacion: >-
+    Verificar cada referencia contra la fuente primaria (arXiv, Zenodo, ficha
+    del venue) antes de aceptar una cifra, y separar siempre «la fuente existe»
+    de «la fuente dice eso». Para cualquier afirmación de potencia estadística,
+    recalcular el MDE con el n propuesto en lugar de aceptar la afirmación del
+    documento; un conjunto de control pequeño solo detecta efectos grandes y
+    debe declararlo.
+  estado: implementada
+  fecha: 2026-12-09
+
+- id: L-2026-069
+  proyecto: lai
+  fase: documentacion
+  categoria: mantenibilidad
+  problema: >-
+    DOCS/ tenía 117 documentos y el índice listaba 56; AGENTS.md listaba 45 de
+    65 módulos y afirmaba 33 subcomandos cuando hay 37; el índice decía que el
+    CLI Rust no tenía serve/review/fix/search/project cuando sí los tiene. Nada
+    fallaba: no existía ninguna comprobación sobre índices ni inventarios, así
+    que la documentación se degradó sin ruido.
+  recomendacion: >-
+    Todo inventario escrito a mano necesita un verificador que falle. Añadir
+    scripts/check_docs_index.py (docs indexados, módulos en AGENTS.md, docs de
+    raíz enlazados, enlaces relativos) y meterlo en make check y pre-commit.
+    Antes de afirmar «no existe X en la implementación», comprobarlo con
+    --help o grep: una frase de documentación también es una afirmación
+    verificable (P0.1).
+  estado: implementada
+  fecha: 2026-12-09

@@ -1,7 +1,5 @@
 | ID | Título | Estado | Prioridad |
 |---|---|---|---|
-|---|---|---|---|
-|---|---|---|---|
 | REQ-001 | Soberanía local y ausencia de dependencias cloud | Aprobado | P0 |
 | REQ-002 | AutoMode con tool calling nativo y bucle determinista | Aprobado | P1 |
 | REQ-003 | Trazabilidad requisito ↔ código | Aprobado | P1 |
@@ -34,6 +32,12 @@
 | REQ-045 | Asistente de configuración y diagnóstico de instalación | Aprobado | P1 |
 | REQ-046 | Interfaz de usuario terminal (TUI) | Aprobado | P1 |
 | REQ-047 | Servidor MCP para exposición de herramientas | Aprobado | P1 |
+| REQ-048 | Auditoría de olvido obligatoria antes de desplegar adaptadores | Borrador | P0 |
+| REQ-049 | Refinador determinista de parches post-generación | Borrador | P0 |
+| REQ-050 | Métricas y validación de entrenamiento | Implementado | P1 |
+| REQ-051 | Router por reparabilidad observada y recalibración | Borrador | P1 |
+| REQ-052 | Piloto IFIM mínimo con métrica propia | Borrador | P2 |
+| REQ-053 | Protocolo QLoRA de 4 bits para equipos de 4–8 GB | Borrador | P1 |
 
 ## Plantilla
 

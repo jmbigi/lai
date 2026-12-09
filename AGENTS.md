@@ -27,7 +27,7 @@ This file provides guidance for AI agents working on the lai codebase.
 
 ## Architecture (Rust)
 
-`lai_rust/src/` (module list taken from `lib.rs`, 2026-12-06):
+`lai_rust/src/` (module list generated from `lib.rs`, 2026-12-09):
 
 <!-- GENERATED:STATS:START -->
 | Métrica | Valor |
@@ -39,56 +39,109 @@ This file provides guidance for AI agents working on the lai codebase.
 ```
 lai_rust/
 ├── Cargo.toml
-└── src/
-    ├── main.rs              # clap CLI: 33 subcommands (chat, code, auto, verify, repair, plan, bench, init, doctor, tui, mcp…)
-    ├── commands.rs          # implementations of the CLI subcommands
-    ├── llm.rs               # HTTP client for llama.cpp / Ollama; Rule 4 local-only guard
-    ├── tools.rs             # ToolRegistry (27 tools) + JSON schemas + perfiles (full/bash)
-    ├── context_budget.rs    # presupuesto de contexto: elide salidas antiguas
-    ├── context.rs           # project understanding (structure, docs, patterns, objectives)
-    ├── planner.rs           # DAG planner + SPEC.md + PLAN_TREE.json
-    ├── routing.rs           # model registry + local-only routing (REQ-007)
-    ├── hierarchy.rs         # deterministic plan tree + cost summary (REQ-008)
-    ├── change_engine.rs     # controlled changes, diff/patch, checkpoints, rollback
-    ├── diagnostic_engine.rs # failure localisation and root-cause classification
-    ├── estimate.rs          # SWE-bench estimation: Wilson CI, rule of three (Regla 12)
-    ├── repair_engine.rs     # automated repair with validation and rollback
-    ├── verification_engine.rs # multi-level verification, bounded verdicts
-    ├── baseline.rs          # baseline tracking and regression detection
-    ├── memory_store.rs      # 4-tier memory with provenance and invalidation
-    ├── policy.rs            # policy engine used by tools
-    ├── session_budget.rs    # presupuesto duro de sesión (tokens/coste/tiempo) con reservas
-    ├── landlock_guard.rs     # Landlock L3: confina escrituras del proceso hijo (pre_exec)
-    ├── budget_store.rs      # persistencia del presupuesto de sesión (SQLite/JSON)
-    ├── write_scope.rs       # confinamiento de escritura por nodo (rutas, symlinks, diff)
-    ├── stagnation.rs        # huella normalizada de fallos y detección de estancamiento
-    ├── verify_clean.rs      # verificador independiente en worktree limpio (SHA-256)
-    ├── test_manifest.rs     # manifiesto SHA-256 de tests/oráculos contra el commit base
-    ├── verify_signing.rs    # firma Ed25519 del artefacto (integridad/procedencia)
-    ├── acceptance.rs        # puerta de aceptación: evidencia + hashes + manifiesto
-    ├── repair_router.rs     # clasifica fallos de verificación y propone estrategia de reparación
-    ├── sandbox.rs           # bubblewrap isolation: preflight + fail-closed wrapper
-    ├── contracts.rs         # external verifier contracts + admission gate
-    ├── contract.rs          # contrato ejecutable de aceptación derivado de la especificación
-    ├── specialist_data.rs   # síntesis de datos de entrenamiento verificados (rejection sampling)
-    ├── quality.rs           # quality checks
-    ├── repomap.rs           # repository symbol map
-    ├── services.rs          # local service management (llama.cpp, gateway, ollama)
-    ├── telemetry.rs         # local observability
-    ├── token_budget.rs      # presupuesto de contexto por tokens (C - sistema - tools - respuesta)
-    ├── token_audit.rs       # Regla 14: audita el coste fijo por perfil y elige el que cabe
-    ├── best_of_n.rs         # pass@N vs best@N con selector determinista (contrato)
-    ├── tui.rs               # terminal UI (diff viewer, file tree, chat, tool log)
-    ├── init_wizard.rs       # interactive local setup
-    ├── mcp_server.rs        # MCP (JSON-RPC 2.0) server exposing lai tools
-    ├── benchmark/           # benchmark framework + mandatory contracts
-    ├── orchestration/       # alternative orchestration engines (e.g. LangGraph adapter)
-    └── verification/        # formal verification adapters (Dafny, TLA+, neural)
+└── src/                 # 65 modules declared in lib.rs
+    ├── main.rs          # clap CLI (37 subcommands; see the generated count above)
+    ├── lib.rs           # crate root
+    ├── benchmark/       # benchmark framework + mandatory contracts
+    ├── orchestration/   # alternative orchestration engines (e.g. LangGraph adapter)
+    └── verification/    # formal verification adapters (Dafny, TLA+, neural)
 ```
 
-> The legacy Python CLI (`lai.py`) is **not** at parity with the Rust crate: it
-> has more subcommands (serve, review, fix, search…) but is in maintenance mode.
-> Do not assume a command exists in both.
+> `scripts/check_docs_index.py` fails if a module declared in `lib.rs` is not
+> listed below, so this table cannot drift silently.
+
+### Core CLI and agent loop
+
+| Module | Purpose |
+|---|---|
+| `commands` | implementations of the CLI subcommands |
+| `llm` | HTTP client for llama.cpp / Ollama; Rule 4 local-only guard |
+| `tools` | `ToolRegistry` (27 tools) + JSON schemas + profiles (auto/full/lazy/atomic/bash/minimal) |
+| `policy` | policy engine used by tools (path allowlist, denials) |
+| `planner` | DAG planner + `SPEC.md` + `PLAN_TREE.json` |
+| `context` | project understanding (structure, docs, patterns, objectives) |
+| `context_budget` | context budget: elides old tool output |
+| `token_budget` | token-based context budget (C − system − tools − response) |
+| `token_audit` | Regla 14: audits fixed cost per profile and picks the one that fits |
+| `tokenizer` | real tokenizer for local models (Regla 14) |
+| `tui` | terminal UI (diff viewer, file tree, chat, tool log) |
+| `init_wizard` | interactive local setup |
+| `mcp_server` | MCP (JSON-RPC 2.0) server exposing lai tools |
+| `acp_server` | ACP (Agent Client Protocol) server |
+| `swebench_cli` | SWE-bench CLI: orchestrates the Python scripts in `swebench/` |
+
+### Routing and hierarchical planning
+
+| Module | Purpose |
+|---|---|
+| `routing` | model registry + deterministic local-only routing (REQ-007) |
+| `adaptive_routing` | adaptive routing based on observed evidence (REQ-014) |
+| `adaptation` | turns real measurements/verifications into routing evidence (REQ-014) |
+| `hierarchy` | deterministic plan tree + depth/cost summary (REQ-008) |
+| `decomposition` | semantic decomposition of hierarchical nodes (local LLM + validator) |
+| `subagent_executor` | per-leaf-node LLM subagents with budget, checkpoint and rollback (REQ-010) |
+| `aggregation` | semantic aggregation of subagent results into parent nodes (REQ-011) |
+| `best_of_n` | pass@N vs best@N with a deterministic contract-based selector |
+| `admission` | hardware admission gate (plan v2.0) |
+
+### Change, repair and verification
+
+| Module | Purpose |
+|---|---|
+| `change_engine` | controlled changes, diff/patch, checkpoints, rollback |
+| `checkpoint_store` | durable checkpoint store for idempotent recovery |
+| `write_scope` | per-node write confinement (paths, symlinks, diff) |
+| `diagnostic_engine` | failure localisation and root-cause classification |
+| `repair_engine` | automated repair with validation and rollback (REQ-038) |
+| `repair_router` | classifies verification failures and proposes a repair strategy |
+| `stagnation` | normalised failure fingerprint and stagnation detection |
+| `verification_engine` | multi-level verification with bounded verdicts (REQ-036) |
+| `verify_clean` | independent verifier in a clean worktree (SHA-256) |
+| `test_manifest` | SHA-256 manifest of tests/oracles against the base commit |
+| `verify_signing` | Ed25519 signature of the verification artefact |
+| `acceptance` | acceptance gate: evidence + hashes + manifest |
+| `contract` | executable acceptance contract derived from the specification |
+| `contracts` | external verifier contracts + admission gate |
+| `external_verifiers` | adapters for Dafny, TLA+, α,β-CROWN, Marabou, ERAN |
+| `quality` | language-aware quality checks |
+| `repomap` | repository symbol map (tree-sitter) |
+| `baseline` | baseline tracking and regression detection |
+| `estimate` | SWE-bench estimation: Wilson CI, rule of three (Regla 12) |
+
+### Isolation, budget and observability
+
+| Module | Purpose |
+|---|---|
+| `sandbox` | bubblewrap isolation: preflight + fail-closed wrapper |
+| `sandbox_crossplatform` | cross-platform sandbox abstraction |
+| `landlock` | real Landlock LSM integration |
+| `landlock_guard` | Landlock L3: confines child-process writes (`pre_exec`) |
+| `session_budget` | hard session budget (tokens/cost/time) with reservations (P0.19) |
+| `budget_store` | durable, transactional session budget (SQLite/JSON) |
+| `cache` | instrumented multi-level cache |
+| `telemetry` | local observability |
+| `otel` | OpenTelemetry integration (feature-gated) |
+| `measurement` | real per-model/per-class measurement engine (REQ-012) |
+| `services` | local service management (llama.cpp, gateway, ollama) |
+
+### Training and data
+
+| Module | Purpose |
+|---|---|
+| `specialist` | local specialists (LoRA/QLoRA, quantisation, validators) (REQ-013) |
+| `training` | LoRA/QLoRA training on CPU (REQ-015) |
+| `training_metrics` | training metrics, comparison and validation (REQ-050) |
+| `training_pipeline` | full training pipeline with advanced specialisation |
+| `quantization` | post-training GGUF quantisation via `llama-quantize` (REQ-016) |
+| `dataset_pipeline` | dataset curation, split, synthesis and quality filters |
+| `specialist_data` | contract-verified training-data synthesis (rejection sampling) |
+| `memory_store` | 4-tier memory with provenance and invalidation (REQ-040) |
+
+> The legacy Python CLI (`lai.py`) is **not** at parity with the Rust crate.
+> The Rust CLI already implements `serve`, `review`, `fix`, `search` and
+> `project`, but the Python CLI still exposes behaviours the port does not.
+> Do not assume parity in either direction: check `lai --help` and
+> `lai_rust/src/main.rs`.
 
 ## Key Rules (from DOCUMENTACION_REGLAS.md)
 

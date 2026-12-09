@@ -91,6 +91,14 @@ repos:
         always_run: true
         pass_filenames: false
 
+      # DOCS/README must index every DOCS/*.md and AGENTS.md every lib.rs module.
+      - id: check-docs-index
+        name: check docs index
+        entry: python3 scripts/check_docs_index.py
+        language: system
+        always_run: true
+        pass_filenames: false
+
 ci:
   autofix_prs: false
   autoupdate_commit_msg: "chore: pre-commit autoupdate"

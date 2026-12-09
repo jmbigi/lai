@@ -1,4 +1,11 @@
-# lai - Local AI Code Assistant
+# lai — referencia del CLI Python legado (`lai.py`)
+
+> ⚠️ **Documento de la implementación Python (legado).** La implementación
+> principal es el CLI **Rust** (`lai_rust/`); su interfaz es la que manda y se
+> documenta en [`README.md`](../README.md) y en `lai --help`. Este texto
+> describe `lai.py`, que sigue en mantenimiento: **no asumas paridad en ningún
+> sentido**. Verificado el 2026-12-09: el CLI Rust ya expone 37 subcomandos,
+> incluidos `serve`, `review`, `fix`, `search` y `project`.
 
 **lai** es una CLI de asistencia para código que usa LLMs locales (llama.cpp, Ollama) para revisar, reparar y mejorar proyectos de software. Sigue una regla estricta: toda generación de código usa modelos locales; las APIs de la nube solo se permiten para configurar lai misma.
 
