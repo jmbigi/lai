@@ -24,6 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `lai init` reportaba la RAM multiplicada por 1024 («15398.9 GB» en un equipo
   de 16 GB): `sysinfo` devuelve bytes y el código dividía solo por 1024. Ahora
   convierte a MB con `bytes_to_mb` (÷ 1024²).
+- `lai init` escribía `~/.config/lai/config.yaml` pero nadie lo leía. El CLI
+  ahora resuelve `model`/`base_url` desde ese config cuando no se pasan
+  `--model`/`--base-url` explícitos (`ValueSource::CommandLine`). El config de
+  `init` apunta a Ollama directo (`127.0.0.1:11434`) para funcionar sin gateway.
+- `lai init` calculaba la frecuencia de CPU en GHz dividiendo MHz por 1e6
+  (~0.002 GHz), forzando siempre el tier más bajo y recomendando modelos
+  diminutos. Ahora usa `mhz_to_ghz` (MHz ÷ 1000): en este equipo pasa de
+  recomendar `qwen2.5-coder:1.5b` a `qwen2.5-coder:7b`.
 - `lai chat` interactivo imprimía la tool call cruda (p. ej.
   `{"name": "todo", ...}`) y terminaba sin ejecutarla cuando el modelo la emitía
   como JSON desnudo en texto. Ahora usa la misma detección (nativa + fallbacks)

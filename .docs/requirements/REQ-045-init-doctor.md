@@ -20,6 +20,12 @@ Los comandos `lai init` (wizard interactivo) y `lai doctor` (diagnóstico) confi
 - `init --auto`: no interactivo, usar recomendado
 - `init --no-ollama`: solo llama.cpp
 - `init --reset`: limpiar config y empezar de cero
+- `init` escribe `~/.config/lai/config.yaml` con `model` y `base_url`, y el CLI
+  los aplica por defecto cuando no se pasan `--model`/`--base-url`
+  (`init_wizard::load_config_defaults` + `ValueSource::CommandLine` en `main`)
+- Los tags de modelo recomendados deben existir en el registro real de Ollama
+  (verificados contra `registry.ollama.ai`); la RAM debe convertirse de bytes a
+  MB con `bytes_to_mb`
 - `doctor`: verificar instalación completa
   - Rust toolchain, cargo, cargo-audit
   - Go toolchain (gateway)

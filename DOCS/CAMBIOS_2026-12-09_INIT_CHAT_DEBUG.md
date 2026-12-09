@@ -52,6 +52,13 @@ Un usuario reportó, en una sola sesión:
   arquitectura en `long_about`. `-V`/banner usan `Cargo.toml` (`0.1.0`).
 - Flags globales `--verbose`/`-v` y `--debug` (posicionales libres), que fijan
   `LAI_VERBOSE=1`/`LAI_DEBUG=1`.
+- El CLI resuelve `model`/`base_url` desde `~/.config/lai/config.yaml` cuando no
+  se pasan `--model`/`--base-url` (detección con `ValueSource::CommandLine`). El
+  `config.yaml` generado por `init` apunta a Ollama directo
+  (`http://127.0.0.1:11434/v1`) para funcionar sin gateway.
+- `detect_hardware` calcula GHz con `mhz_to_ghz` (MHz ÷ 1000). Antes dividía por
+  1e6 (~0.002 GHz), forzaba el tier más bajo y recomendaba `qwen2.5-coder:1.5b`
+  en vez de `qwen2.5-coder:7b` en un equipo de 16 GB/RTX 3070.
 
 ## Evidencia (comandos ejecutados)
 
@@ -74,6 +81,13 @@ $ cargo test --lib         # 680 passed; 0 failed; 14 ignored
 $ python3 scripts/check_tests.py     # OK
 $ python3 scripts/check_metarules.py # OK (110 comprobaciones)
 $ lai init --auto --model qwen2.5-coder:7b   # exit 0; AGENTS.md: "15.0GB RAM"
+$ XDG_CONFIG_HOME=<tmp> lai --debug chat "Responde solo: OK"
+[debug] model=qwen2.5-coder:7b base_url=http://127.0.0.1:11434/v1
+OK                                            # conecta a Ollama sin flags
+$ XDG_CONFIG_HOME=<tmp> lai --debug --base-url http://127.0.0.1:11434/v1 --model qwen2.5-coder:7b status
+[debug] model=qwen2.5-coder:7b base_url=http://127.0.0.1:11434/v1   # flags mandan
+$ XDG_CONFIG_HOME=<vacío> lai --debug status
+[debug] model=qwen3-8b base_url=http://localhost:8080/v1            # default
 ```
 
 ## Trazabilidad
@@ -82,17 +96,17 @@ $ lai init --auto --model qwen2.5-coder:7b   # exit 0; AGENTS.md: "15.0GB RAM"
 - REQ-002 (`commands.rs::extract_tool_calls`): bucle de tool calling.
 - Tests: `init_wizard::tests::recommended_models_use_real_ollama_tags`,
   `init_wizard::tests::bytes_to_mb_uses_mebibytes`,
+  `init_wizard::tests::mhz_to_ghz_uses_mhz_input`,
+  `init_wizard::tests::parses_model_and_base_url_from_config`,
+  `init_wizard::tests::config_without_known_keys_is_empty`,
   `commands::bare_json_tests::extract_detects_bare_json_from_message`,
   `commands::bare_json_tests::extract_ignores_plain_text`.
 
-## Limitación conocida (no resuelta aquí)
+## Resuelto (antes pendiente)
 
-`lai init` escribe `~/.config/lai/config.yaml` y `gateway.yaml`, pero el CLI
-**aún no lee** `config.yaml` para resolver `base_url`/`model` por defecto: sigue
-usando `http://localhost:8080/v1`. Mientras no se implemente la carga de config,
-para usar Ollama directamente: `lai --base-url http://localhost:11434/v1
---model <modelo> ...`. Se deja fuera de este cambio por alcance (P1.2) y se
-registra como pendiente.
+La carga de `~/.config/lai/config.yaml` ya está implementada: `init` escribe el
+config y el CLI lo aplica por defecto (respetando `--model`/`--base-url`
+explícitos). Verificado de extremo a extremo con Ollama local.
 
 ---
 Assisted-by: DeepSeek V4.1 Flash Fast (refuseless)

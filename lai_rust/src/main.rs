@@ -1,7 +1,7 @@
 //! lai - Local AI Code Assistant
 //! v5.0 Architecture: Deterministic engineering, controlled autonomy, supply-chain security, bounded verifiability, measured efficiency.
 
-use clap::Parser;
+use clap::{CommandFactory, FromArgMatches};
 use lai::baseline::BaselineCommands;
 use lai::benchmark::BenchCommands;
 use lai::commands;
@@ -795,7 +795,25 @@ async fn main() -> anyhow::Result<()> {
         libc::signal(libc::SIGPIPE, libc::SIG_DFL);
     }
 
-    let cli = Cli::parse();
+    // Parseo manual para conocer si el usuario pasó `--model`/`--base-url` en la
+    // línea de comandos: solo entonces se respeta el valor del CLI; si no, se
+    // usa el `~/.config/lai/config.yaml` generado por `lai init`.
+    let matches = Cli::command().get_matches();
+    let mut cli = match Cli::from_arg_matches(&matches) {
+        Ok(c) => c,
+        Err(e) => e.exit(),
+    };
+    let config_defaults = lai::init_wizard::load_config_defaults();
+    if matches.value_source("model") != Some(clap::parser::ValueSource::CommandLine) {
+        if let Some(model) = config_defaults.model.clone() {
+            cli.model = model;
+        }
+    }
+    if matches.value_source("base_url") != Some(clap::parser::ValueSource::CommandLine) {
+        if let Some(base_url) = config_defaults.base_url.clone() {
+            cli.base_url = base_url;
+        }
+    }
 
     // `--sandbox` es un flag global: se propaga a cualquier ToolRegistry que se
     // cree después (auto, chat, tui, mcp) mediante la variable de entorno.
@@ -811,6 +829,7 @@ async fn main() -> anyhow::Result<()> {
     if cli.debug {
         std::env::set_var("LAI_DEBUG", "1");
         std::env::set_var("LAI_VERBOSE", "1");
+        eprintln!("[debug] model={} base_url={}", cli.model, cli.base_url);
     }
 
     // Initialize local telemetry (OTel feature disabled due to version conflicts)

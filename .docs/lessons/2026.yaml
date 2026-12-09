@@ -1417,3 +1417,37 @@
     habría fallado antes del arreglo.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-078
+  proyecto: lai
+  fase: correccion
+  categoria: integracion
+  problema: >-
+    `lai init` escribía ~/.config/lai/config.yaml (model/base_url) pero ningún
+    comando lo leía, así que tras init `lai chat` seguía usando el default
+    localhost:8080 y fallaba. El config era, en la práctica, decorativo.
+  recomendacion: >-
+    Todo fichero de configuración que se escribe debe tener un lector probado;
+    si no, no es config, es basura. Resolver los defaults respetando lo que el
+    usuario pasó por CLI (clap ValueSource::CommandLine), no por comparación de
+    strings con el default. Verificado de extremo a extremo con XDG_CONFIG_HOME
+    temporal y Ollama real.
+  estado: implementada
+  fecha: 2026-12-09
+
+- id: L-2026-079
+  proyecto: lai
+  fase: correccion
+  categoria: unidades
+  problema: >-
+    `init_wizard` calculaba la frecuencia de CPU como `frequency() / 1_000_000`.
+    `sysinfo::Cpu::frequency()` devuelve MHz, así que el resultado era ~0.002
+    GHz: `determine_cpu_tier` caía siempre en Low y recomendaba modelos
+    diminutos (qwen2.5-coder:1.5b) en un equipo capaz de correr 7b.
+  recomendacion: >-
+    Verificar la unidad en la documentación de la API antes de dividir
+    (MHz->GHz es /1000, no /1e6). Aislar la conversión (`mhz_to_ghz`) y testear
+    con un valor conocido (2900 MHz -> 2.9 GHz). Comprobar que la decisión
+    aguas abajo cambia con el fix (tier y modelo recomendado).
+  estado: implementada
+  fecha: 2026-12-09
