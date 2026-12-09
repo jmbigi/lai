@@ -48,4 +48,8 @@ lai debe registrar uso de LLM por tarea, agrupar tareas y evaluar LoRA/QLoRA, cu
 
 ## Notas
 
-El entrenamiento real está bloqueado por `llama-finetune` no instalado (pendiente F2 en PENDIENTES_2026-12-06.md). El código está implementado pero no ejecutado con datos reales.
+Actualizado 2026-12-09: `llama-finetune` **ya está instalado** (build 12578). El
+bloqueo es otro y está verificado en `DOCS/ESTADO_ENTRENAMIENTO_2026-12-09.md`:
+el binario aborta con `GGML_ASSERT(*cur_backend_id != -1)` al iniciar el grafo de
+entrenamiento, y los GGUF de 725M de `~/models/` no cargan. `lai` falla de forma
+explícita, sin simular resultados.

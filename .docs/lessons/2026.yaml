@@ -1330,3 +1330,22 @@
     (effective_threshold_pp) para que nadie lea 1 pp cuando se aplicó 5.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-073
+  proyecto: lai
+  fase: entrenamiento
+  categoria: diagnostico
+  problema: >-
+    La documentación decía que el entrenamiento estaba bloqueado porque
+    llama-finetune no estaba instalado. Al reintentarlo, el binario sí estaba
+    pero el build abortaba con GGML_ASSERT(*cur_backend_id != -1), y además los
+    cuatro GGUF locales de 725M no eran cargables (general.architecture
+    corrupta o arquitectura 'ncm' desconocida).
+  recomendacion: >-
+    Un bloqueo documentado caduca: reintentar la pendiente y anotar la causa
+    exacta con su salida, en vez de reutilizar el motivo anterior. Distinguir
+    «falta la herramienta» de «la herramienta existe pero falla» cambia quién
+    puede desbloquearlo (operador vs terceros). Y no sustituir un fallo por un
+    resultado simulado: lai devolvió el código del proceso hijo y su salida.
+  estado: implementada
+  fecha: 2026-12-09

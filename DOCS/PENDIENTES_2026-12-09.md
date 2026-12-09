@@ -32,6 +32,7 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | H7 | Auditoría de olvido cableada al registro de especialistas (R2) | `register_trained` + `--forgetting-audit`, 2 tests |
 | H8 | Conjunto de control + control nulo (R1) | `forgetting_control.rs`, `make_control_set.py`, `lai forgetting-baseline\|run`, `--null-control` |
 | H9 | Ruido del arnés medido: 10 % de ítems cambian con el mismo modelo | `DOCS/MEDICION_OLVIDO_2026-12-09.md` |
+| H10 | F2 reintentado con evidencia: binario presente, dos causas nuevas identificadas | `DOCS/ESTADO_ENTRENAMIENTO_2026-12-09.md` |
 
 ## 2. Pendientes del roadmap de gama baja
 
@@ -59,7 +60,7 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | D1 | Separación real de privilegios | 🔶 | Requiere root (prohibido por P0.5) |
 | D5 | Presupuesto de CPU que bloquee, no solo mida | ⚠️ | `cpu_time_ms()` mide |
 | E2 | RAPL E2E | 🔶 | Requiere leer `powercap` (root) |
-| F2 | Entrenamiento real con datos verificados | ❌ | `llama-finetune` no instalado; instalarlo es decisión del operador |
+| F2 | Entrenamiento real con datos verificados | ❌ | **Causa actualizada** (ver `DOCS/ESTADO_ENTRENAMIENTO_2026-12-09.md`): `llama-finetune` **sí** está instalado, pero su build aborta con `GGML_ASSERT(*cur_backend_id != -1)`; además los 725M GGUF locales no cargan |
 
 ## 4. Deuda de documentación conocida
 

@@ -90,6 +90,7 @@ describe what was true on their date.
 
 | File | Description |
 |------|-------------|
+| [ESTADO_ENTRENAMIENTO_2026-12-09.md](ESTADO_ENTRENAMIENTO_2026-12-09.md) | Real training status: `llama-finetune` is installed but its build aborts (`GGML_ASSERT cur_backend_id`); local 725M GGUF are unloadable |
 | [ENTRENAMIENTO_METODOLOGIA.md](ENTRENAMIENTO_METODOLOGIA.md) | Why quality must come from the method, not the model |
 | [ANALISIS_ENTRENAMIENTO_2026-12-06.md](ANALISIS_ENTRENAMIENTO_2026-12-06.md) | Measured analysis: does lai work, is generated code advanced, independent dataset verification |
 | [PROBLEMAS_F2_A1_INVESTIGACION_2026-12-07.md](PROBLEMAS_F2_A1_INVESTIGACION_2026-12-07.md) | Investigation of the F2 (training) and A1 (SWE campaign) problems |
