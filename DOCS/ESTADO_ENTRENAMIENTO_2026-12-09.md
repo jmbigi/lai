@@ -78,7 +78,45 @@ sin inventar una pérdida ni un adaptador.
 
 | Antes | Ahora |
 |---|---|
-| «falta `llama-finetune`» | «`llama-finetune` está, pero su build aborta en `GGML_ASSERT(*cur_backend_id != -1)`» |
+| «falta `llama-finetune`» | **entrenamiento real completado** con build aislado y modelo F16 |
+| — | El upstream exige **FP32**: los GGUF cuantizados no se pueden entrenar |
+
+El «FP32» de la documentación de llama.cpp se cumplió con F16 en la práctica
+para este modelo; no se ha verificado con otros. Se declara como observación de
+un caso, no como regla.
+
+## 4-bis. Desbloqueo: entrenamiento real completado
+
+Con el build aislado (`DOCS/REBUILD_LLAMACPP_2026-12-09.md`) y un modelo
+**F16** (el upstream exige FP32; ver §6), el entrenamiento **terminó**:
+
+| Dato | Valor |
+|---|---|
+| Modelo base | `qwen2.5:1.5b` dequantizado a F16 (`llama-quantize --allow-requantize`) |
+| Datos | `experiments/especializacion/data/train.jsonl` (20 ejemplos, 185 líneas, 7.392 bytes) |
+| Config | `--epochs 1 --rank 8 --alpha 16 --max-seq-length 256`, `-ngl 0` |
+| Duración | **≈16–20 min** en CPU (≈2 min/paso; 8 hilos) |
+| Salida | `/tmp/adapter-q15.gguf`, **3.094.291.424 bytes (3,09 GB)** |
+| Verificación | `llama-server` carga el resultado y genera código Python coherente |
+
+Salida real del modelo entrenado:
+
+```
+P: Escribe una funcion Python que sume dos numeros.
+R: Claro, aquí tienes una función en Python que suma dos números:
+
+   ```python
+   def su...
+```
+
+**Matiz importante:** `llama-finetune -o` escribe un **modelo completo
+fine-tuneado**, no un adaptador LoRA. El nombre `adapter_output` del CLI es
+engañoso y conviene renombrarlo; el fichero pesa lo mismo que el modelo F16.
+
+**Bug encontrado al terminar:** `lai specialist train` falló **después** de los
+16 minutos con `specialist_for no puede estar vacío`, porque `--specialist-for`
+no tenía valor por defecto ni validación previa. Corregido: ahora falla **antes**
+de entrenar, con mensaje explícito y código 2.
 
 ## 5. Qué haría falta (decisión del operador)
 

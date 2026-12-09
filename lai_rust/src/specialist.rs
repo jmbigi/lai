@@ -1134,10 +1134,32 @@ pub async fn cmd_specialist(command: SpecialistCommands) {
             fim_middle_token,
             fim_suffix_token,
         } => {
+            // Fallar ANTES de entrenar: sin clases de tarea el registro rechaza
+            // el perfil al final y se pierden horas de cómputo (bug observado el
+            // 2026-12-09: 16 min de entrenamiento tirados por este motivo).
+            if specialist_for.is_empty() {
+                eprintln!(
+                    "Error: falta --specialist-for. Indica al menos una clase de tarea \
+                     (ej: --specialist-for CodeEdit). Sin ella el adaptador no se puede \
+                     registrar y el entrenamiento se descartaría."
+                );
+                std::process::exit(2);
+            }
             let task_classes: Vec<TaskClass> = specialist_for
                 .iter()
                 .filter_map(|s| parse_task_class(s).ok())
                 .collect();
+            let unknown: Vec<&String> = specialist_for
+                .iter()
+                .filter(|s| parse_task_class(s).is_err())
+                .collect();
+            if !unknown.is_empty() {
+                eprintln!(
+                    "Error: clase(s) de tarea desconocida(s): {unknown:?}. \
+                     Válidas: CodeEdit, Verification, General, etc."
+                );
+                std::process::exit(2);
+            }
 
             let config = SpecialistTrainConfig {
                 base_model_path,

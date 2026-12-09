@@ -1451,3 +1451,38 @@
     aguas abajo cambia con el fix (tier y modelo recomendado).
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-080
+  proyecto: lai
+  fase: entrenamiento
+  categoria: usabilidad
+  problema: >-
+    `lai specialist train` aceptaba invocarse sin --specialist-for, entrenaba
+    durante 16 minutos y fallaba al final al registrar el perfil ("specialist_for
+    no puede estar vacío"). El coste del error era todo el cómputo.
+  recomendacion: >-
+    Validar los argumentos que el registro exigirá ANTES de empezar el trabajo
+    caro, no al terminarlo. Toda validación que ya existe en el consumidor debe
+    replicarse como puerta de entrada en el productor. Y fallar con código de
+    salida distinto de 0, no solo imprimir.
+  estado: implementada
+  fecha: 2026-12-09
+
+- id: L-2026-081
+  proyecto: lai
+  fase: entrenamiento
+  categoria: documentacion
+  problema: >-
+    El comando `lai specialist train` llamaba "adapter_output" a la salida, pero
+    llama-finetune -o escribe un modelo completo fine-tuneado (3,09 GB, igual
+    que el modelo F16), no un adaptador LoRA. Además el upstream documenta que
+    el finetuning solo es funcional para modelos FP32, y los GGUF disponibles
+    estaban cuantizados.
+  recomendacion: >-
+    Verificar en la documentación del tool externo qué produce exactamente antes
+    de nombrar la salida, y comprobar el requisito de tipos (FP32) antes de
+    diagnosticar un fallo como "backend roto". Para entrenar, partir de un GGUF
+    sin cuantizar o de-cuantizar con llama-quantize, aceptando que no se recupera
+    la calidad perdida.
+  estado: implementada
+  fecha: 2026-12-09
