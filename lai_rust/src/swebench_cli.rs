@@ -327,7 +327,7 @@ fn run_pilot_n30(root: &Path, opts: &SweBenchOptions) -> Result<(), String> {
         return Err("Binario SWE no encontrado: ejecuta ./swebench/build_lai_for_swebench.sh".to_string());
     }
 
-    let python = python_bin(opts);
+    let _python = python_bin(opts);
     let mut all_run_ids = Vec::new();
 
     for rep in 1..=reps {

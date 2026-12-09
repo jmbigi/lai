@@ -464,7 +464,6 @@ impl TrainingResultStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::tempdir;
 
     #[test]
     fn test_training_metrics_basic() {
