@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Flags globales `--verbose`/`-v` y `--debug` (también `LAI_VERBOSE=1`,
   `LAI_DEBUG=1`), válidos antes o después del subcomando. `lai init --debug`
   ya no falla con "unexpected argument".
+- Recorte de `thinking` **opt-in** para modelos razonadores:
+  `LAI_REASONING_EFFORT=none|low|medium|high` o `LAI_AUTO_THINK=0`. Se envía
+  `reasoning_effort` en `/v1/chat/completions` solo cuando se configura (el
+  comportamiento por defecto no cambia). Medido con `qwen3:8b`: 4.07/3.47 s →
+  0.89/0.73 s en la misma pregunta, misma respuesta. Ver
+  `DOCS/MEDICION_THINKING_2026-12-09.md`. Límite: la calidad en tareas
+  complejas con el recorte **no** está medida (Regla 18).
 
 ### Fixed
 - `lai init` abortaba con "Error descargando modelo: exit status: 1" porque el

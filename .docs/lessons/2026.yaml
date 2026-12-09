@@ -1627,3 +1627,22 @@
     efectos que superan el MDE como si su diferencia fuera real.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-093
+  proyecto: lai
+  fase: medicion
+  categoria: eficiencia
+  problema: >-
+    La idea de "recortar el thinking" con think:false o /no_think en el endpoint
+    OpenAI-compatible de Ollama era un no-op: el modelo seguía generando el
+    bloque de razonamiento. El campo chat_template_kwargs.enable_thinking=false
+    que ya se enviaba tampoco funcionaba en Ollama 0.32.14.
+  recomendacion: >-
+    Verificar el mecanismo contra el servidor real antes de implementarlo
+    (Regla 17): el endpoint nativo honra think:false, pero el /v1 que usa lai
+    solo respeta reasoning_effort:none. Medirlo como una sola variable con el
+    modelo caliente (la primera corrida incluye carga y engaña). Un flag que no
+    cambia la salida es peor que ninguno; medir tokens y corrección, no solo
+    tiempo.
+  estado: implementada
+  fecha: 2026-12-09

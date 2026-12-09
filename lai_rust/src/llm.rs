@@ -197,6 +197,15 @@ pub struct ChatRequest {
     /// Requiere llama.cpp con soporte de LoRA (--lora flag).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lora_adapter: Option<String>,
+    /// Esfuerzo de razonamiento para modelos que lo soportan (Qwen3, etc.).
+    ///
+    /// `"none"` desactiva el bloque de *thinking*. MEDIDO en Ollama 0.32.14 con
+    /// `qwen3:8b`: 194 -> 2 tokens de completion en una pregunta trivial, sin
+    /// cambiar la respuesta (0.25 s vs 3.4 s). Opt-in vía
+    /// `LAI_REASONING_EFFORT=none` o `LAI_AUTO_THINK=0`; si no se configura no
+    /// se envía el campo (no se altera el comportamiento por defecto).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning_effort: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -392,6 +401,38 @@ pub struct NativeChatRequest {
     pub lora_adapter: Option<String>,
 }
 
+/// Resuelve el `reasoning_effort` a enviar según el entorno.
+///
+/// - `LAI_REASONING_EFFORT` (`none`|`low`|`medium`|`high`) tiene prioridad.
+/// - `LAI_AUTO_THINK=0|false|off|no` equivale a `none`.
+///
+/// Devuelve `None` (no se envía el campo) si no se configura: así el
+/// comportamiento por defecto no cambia (Regla 16/17).
+fn resolve_reasoning_effort() -> Option<String> {
+    parse_reasoning_effort(
+        std::env::var("LAI_REASONING_EFFORT").ok().as_deref(),
+        std::env::var("LAI_AUTO_THINK").ok().as_deref(),
+    )
+}
+
+fn parse_reasoning_effort(effort: Option<&str>, auto_think: Option<&str>) -> Option<String> {
+    if let Some(v) = effort {
+        let v = v.trim().to_ascii_lowercase();
+        if !v.is_empty() {
+            return Some(v);
+        }
+    }
+    if let Some(v) = auto_think {
+        if matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "0" | "false" | "off" | "no"
+        ) {
+            return Some("none".to_string());
+        }
+    }
+    None
+}
+
 #[derive(Debug, Clone)]
 pub struct LlmClient {
     base_url: String,
@@ -418,6 +459,9 @@ pub struct LlmClient {
     lora_adapter: Option<String>,
     /// Tipo de cuantización del KV cache (llama.cpp): q8_0, q4_0, fp16, fp8, fp32.
     kv_cache_type: Option<String>,
+    /// Esfuerzo de razonamiento enviado al servidor (opt-in). `None` = no se
+    /// envía; `Some("none")` desactiva el thinking en modelos que lo soportan.
+    reasoning_effort: Option<String>,
     /// Compartido con la política de redirecciones de reqwest: una redirección
     /// también es una petición saliente y debe respetar la Regla 4.
     allow_remote_redirects: Arc<AtomicBool>,
@@ -457,6 +501,7 @@ impl LlmClient {
             draft_model: None,
             lora_adapter: None,
             kv_cache_type: None,
+            reasoning_effort: resolve_reasoning_effort(),
             allow_remote_redirects,
             client,
         }
@@ -612,6 +657,7 @@ impl LlmClient {
             grammar: Some(grammar.to_string()),
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
+            reasoning_effort: self.reasoning_effort.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -668,6 +714,7 @@ impl LlmClient {
             grammar: None,
             json_schema: Some(schema.clone()),
             kv_cache_type: self.kv_cache_type.clone(),
+            reasoning_effort: self.reasoning_effort.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -843,6 +890,7 @@ impl LlmClient {
             grammar: None,
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
+            reasoning_effort: self.reasoning_effort.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -890,6 +938,7 @@ impl LlmClient {
             grammar: None,
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
+            reasoning_effort: self.reasoning_effort.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -1107,6 +1156,31 @@ fn parse_tokenize_response(body: &serde_json::Value) -> Result<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reasoning_effort_is_opt_in_and_maps_auto_think() {
+        // Sin configurar: no se envía el campo (comportamiento actual).
+        assert_eq!(parse_reasoning_effort(None, None), None);
+        // LAI_REASONING_EFFORT manda y se normaliza.
+        assert_eq!(
+            parse_reasoning_effort(Some("NONE"), None),
+            Some("none".to_string())
+        );
+        assert_eq!(
+            parse_reasoning_effort(Some(" high "), None),
+            Some("high".to_string())
+        );
+        // LAI_AUTO_THINK=0/false/off/no equivale a none.
+        for off in ["0", "false", "OFF", "no"] {
+            assert_eq!(
+                parse_reasoning_effort(None, Some(off)),
+                Some("none".to_string()),
+                "auto_think={off}"
+            );
+        }
+        // LAI_AUTO_THINK=1 no cambia nada.
+        assert_eq!(parse_reasoning_effort(None, Some("1")), None);
+    }
 
     #[test]
     fn accepts_loopback_endpoints() {
