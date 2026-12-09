@@ -108,6 +108,7 @@ describe what was true on their date.
 | [ENTRENAMIENTO_METODOLOGIA.md](ENTRENAMIENTO_METODOLOGIA.md) | Why quality must come from the method, not the model |
 | [ANALISIS_ENTRENAMIENTO_2026-12-06.md](ANALISIS_ENTRENAMIENTO_2026-12-06.md) | Measured analysis: does lai work, is generated code advanced, independent dataset verification |
 | [PROBLEMAS_F2_A1_INVESTIGACION_2026-12-07.md](PROBLEMAS_F2_A1_INVESTIGACION_2026-12-07.md) | Investigation of the F2 (training) and A1 (SWE campaign) problems |
+| [MODELOS_VIABLES_4_8GB_2026-12-09.md](MODELOS_VIABLES_4_8GB_2026-12-09.md) | Modelos viables en 4–8 GB: mapeo contra el Roadmap grande, estado actual de cada uno y condiciones operativas |
 
 ## 8. Reference verification and external reviews
 
