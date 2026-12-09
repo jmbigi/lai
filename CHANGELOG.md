@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `DOCS/MEDICION_THINKING_2026-12-09.md`. Límite: la calidad en tareas
   complejas con el recorte **no** está medida (Regla 18).
 
+### Measured
+- Recorte de thinking: calidad medida a `n=6` (PRELIMINAR, Regla 12): ON 6/6 y
+  OFF 6/6 (IC95 % Wilson [61 %, 100 %]); **sin degradación observada**. En
+  `auto` OFF fue **más lento** (mediana 110.6 s vs 85.9 s), así que el recorte
+  **sigue opt-in** y el default no cambia. La ganancia de 4–5× era solo de
+  `chat` trivial y **no generaliza** al agente. Ver
+  `DOCS/MEDICION_THINKING_CALIDAD_2026-12-09.md` y `experiments/thinking/`.
+
 ### Fixed
 - `lai init` abortaba con "Error descargando modelo: exit status: 1" porque el
   catálogo recomendaba tags inexistentes en Ollama (`qwen2.5-coder:7b-q4`,

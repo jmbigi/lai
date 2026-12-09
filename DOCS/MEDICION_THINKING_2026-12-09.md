@@ -64,3 +64,15 @@ con `Aceptación … sintaxis validada` (exit 0).
   (Regla 12: denominador, IC, n) en tareas reales con y sin recorte.
 - `deepseek-r1` no expone un apagado limpio equivalente por `reasoning_effort`
   en todas las versiones; su `thinking` puede seguir apareciendo.
+
+## Calidad medida después (n=6, PRELIMINAR)
+
+Ver `DOCS/MEDICION_THINKING_CALIDAD_2026-12-09.md`. Resumen:
+
+- **Calidad:** ON 6/6 y OFF 6/6 (IC95 % Wilson [61 %, 100 %] ambos). A `n=6` no
+  se observa degradación.
+- **Velocidad en `auto`:** OFF fue **más lento** (mediana 110.6 s vs 85.9 s).
+- **Corrección:** la ganancia de 4–5× de este documento es **solo** de `chat`
+  trivial; **no generaliza** al bucle de agente.
+- **Decisión:** el recorte sigue **opt-in**; el comportamiento por defecto no
+  cambia.

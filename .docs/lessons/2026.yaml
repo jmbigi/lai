@@ -1696,3 +1696,24 @@
     dato, decirlo ("esperando datos"), nunca simular una barra.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-094
+  proyecto: lai
+  fase: medicion
+  categoria: metodologia
+  problema: >-
+    El primer experimento de calidad thinking ON/OFF fue inconcluyente por dos
+    defectos de medición, no por el modelo: --max-seconds 90 es presupuesto duro
+    (casi todas las corridas salieron con rc=3 sin editar) y una tarea se
+    evaluaba por igualdad de línea ("True\nFalse" contaba como fallo). Además,
+    la ganancia de 4-5x del chat trivial no se reprodujo en auto: OFF fue más
+    lento.
+  recomendacion: >-
+    Antes de medir, separar el presupuesto duro (que corta) del tiempo de
+    ejecución; dimensionarlo para que la corrida pueda terminar. Comparar salidas
+    por tokens normalizados, no por igualdad de línea. No extrapolar una mejora
+    medida en un régimen (chat trivial) a otro (bucle de agente): medir en el
+    régimen que se quiere afirmar. Si el pre-registro marca inconcluyente, se
+    declara y se repite con protocolo corregido, sin editar el anterior.
+  estado: implementada
+  fecha: 2026-12-09
