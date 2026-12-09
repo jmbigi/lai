@@ -198,6 +198,7 @@ describe the state on their date and are not rewritten.
 | [decisions/ADR-0002-adopcion-metarreglas.md](decisions/ADR-0002-adopcion-metarreglas.md) | Decision: adopt the adapted ruleset, guardrails and traceability |
 | [decisions/ADR-0003-routing-jerarquico.md](decisions/ADR-0003-routing-jerarquico.md) | Routing and hierarchy decision |
 | [decisions/ADR-0010-entrenamiento-solo-local.md](decisions/ADR-0010-entrenamiento-solo-local.md) | Decision: RECAP and distillation are trained locally only; no external adapters or API teachers (Regla 0) |
+| [decisions/ADR-0011-finetune-completo-no-lora.md](decisions/ADR-0011-finetune-completo-no-lora.md) | Decision: `llama-finetune` is full fine-tuning, not LoRA; `--rank/--alpha` are not applied and the CLI now says so |
 
 ## External References
 

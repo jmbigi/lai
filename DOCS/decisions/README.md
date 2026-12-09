@@ -17,6 +17,7 @@ referencia [`../ADR-0001-rama-fase-0-1-harness.md`](../ADR-0001-rama-fase-0-1-ha
 | [ADR-0008](ADR-0008-measurement-calibration.md) | Medición real y calibración de parámetros (Fase 3) | Aceptado | 2026-12-03 |
 | [ADR-0009](ADR-0009-adaptive-routing.md) | Routing adaptativo basado en fallos observados (Fase 5) | Aceptado | 2026-12-03 |
 | [ADR-0010](ADR-0010-entrenamiento-solo-local.md) | Entrenamiento solo local para RECAP y destilación (sin cloud) | Aceptado | 2026-12-09 |
+| [ADR-0011](ADR-0011-finetune-completo-no-lora.md) | `llama-finetune` hace fine-tune completo, no LoRA: no se promete QLoRA con este backend | Aceptado | 2026-12-09 |
 
 > `ADR-0001` se conserva en `DOCS/` por compatibilidad histórica. Los ADR nuevos
 > se crean en `DOCS/decisions/`.

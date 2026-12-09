@@ -1646,3 +1646,36 @@
     tiempo.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-087
+  proyecto: lai
+  fase: entrenamiento
+  categoria: herramienta
+  problema: >-
+    `lai specialist train` aceptaba --rank, --alpha y --qlora, lo que sugería
+    LoRA con backbone congelado. El backend llama-finetune no expone esos flags:
+    hace fine-tune completo (la salida pesa igual que el modelo base) y por eso
+    dos corridas perdieron 10 y 11,5 pp en el control.
+  recomendacion: >-
+    No aceptar flags que el backend no aplica: o se rechazan, o se avisa en cada
+    corrida de que no se aplican. Verificar el tamaño y el md5 del artefacto
+    contra el modelo base para saber si se reescribieron todos los pesos, y leer
+    el --help del binario antes de prometer una técnica.
+  estado: implementada
+  fecha: 2026-12-09
+
+- id: L-2026-088
+  proyecto: lai
+  fase: tooling
+  categoria: infraestructura
+  problema: >-
+    `cargo test --lib` empezó a abortar con un ICE del compilador ("query stack
+    during panic: check_type_wf") en un árbol que antes compilaba. No era el
+    cambio en curso ni el de otra sesión: era la caché incremental corrupta tras
+    ediciones concurrentes.
+  recomendacion: >-
+    Ante un ICE reproducible que no se explica por el diff, probar con
+    `cargo clean -p <crate>` antes de investigar el código. No borrar target/ a
+    mano (P0.3): cargo clean es la vía sancionada y solo afecta artefactos.
+  estado: implementada
+  fecha: 2026-12-09

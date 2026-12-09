@@ -196,6 +196,15 @@ impl LoRATrainer {
         let lc = &self.config.lora_config;
         let optimizer = Self::finetune_optimizer();
         eprintln!("🔧 llama-finetune: optimizer={optimizer}");
+        // Honestidad de superficie (P1.26): `llama-finetune` no acepta rank,
+        // alpha ni congelado de capas. Aceptamos esos flags por compatibilidad
+        // con la CLI, pero no se aplican: el resultado es un fine-tune completo.
+        eprintln!(
+            "⚠️  llama-finetune hace fine-tune COMPLETO: --rank/--alpha se aceptan \
+             pero no se aplican (el binario no expone LoRA en entrenamiento). \
+             La salida pesa lo mismo que el modelo base. Audita el olvido antes \
+             de usarla (REQ-048)."
+        );
         // Contexto de entrenamiento acotado; igual para c/b/ub (requisito de
         // llama-finetune). 512 es el valor del ejemplo oficial.
         let train_ctx = lc.max_seq_length.clamp(64, 2048);
