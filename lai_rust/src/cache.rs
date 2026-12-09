@@ -74,16 +74,16 @@ impl CacheLevelStats {
 /// Caché multi-nivel con invalidación determinista.
 pub struct MultiLevelCache {
     /// Nivel 1: KV prefix (delegado a llama.cpp, solo métricas)
-    kv_prefix_stats: CacheLevelStats,
+    kv_prefix_stats: Mutex<CacheLevelStats>,
     /// Nivel 2: Análisis estático (RepoMap cache)
     static_analysis: Arc<Mutex<HashMap<String, CacheEntry<serde_json::Value>>>>,
-    static_analysis_stats: CacheLevelStats,
+    static_analysis_stats: Mutex<CacheLevelStats>,
     /// Nivel 3: Resultados de herramientas
     tool_results: Arc<Mutex<HashMap<String, CacheEntry<serde_json::Value>>>>,
-    tool_results_stats: CacheLevelStats,
+    tool_results_stats: Mutex<CacheLevelStats>,
     /// Nivel 3b: Resultados de tests
     test_results: Arc<Mutex<HashMap<String, CacheEntry<TestResultCache>>>>,
-    test_results_stats: CacheLevelStats,
+    test_results_stats: Mutex<CacheLevelStats>,
     /// Directorio base para persistencia
     base_dir: PathBuf,
 }
@@ -101,13 +101,13 @@ impl MultiLevelCache {
         let base_dir = base_dir.join(".lai").join("cache");
         std::fs::create_dir_all(&base_dir).ok();
         Self {
-            kv_prefix_stats: CacheLevelStats::default(),
+            kv_prefix_stats: Mutex::new(CacheLevelStats::default()),
             static_analysis: Arc::new(Mutex::new(HashMap::new())),
-            static_analysis_stats: CacheLevelStats::default(),
+            static_analysis_stats: Mutex::new(CacheLevelStats::default()),
             tool_results: Arc::new(Mutex::new(HashMap::new())),
-            tool_results_stats: CacheLevelStats::default(),
+            tool_results_stats: Mutex::new(CacheLevelStats::default()),
             test_results: Arc::new(Mutex::new(HashMap::new())),
-            test_results_stats: CacheLevelStats::default(),
+            test_results_stats: Mutex::new(CacheLevelStats::default()),
             base_dir,
         }
     }
@@ -162,12 +162,12 @@ impl MultiLevelCache {
     // ========== Nivel 2: Análisis Estático (AST/RepoMap) ==========
 
     /// Obtiene entrada de caché de análisis estático si es válida.
-    pub fn get_static_analysis(&mut self, file_path: &Path, deps_hash: &str) -> Option<serde_json::Value> {
+    pub fn get_static_analysis(&self, file_path: &Path, deps_hash: &str) -> Option<serde_json::Value> {
         let key = file_path.to_string_lossy().to_string();
         let mut cache = self.static_analysis.lock().unwrap();
         if let Some(entry) = cache.get(&key) {
             if entry.deps_hash == deps_hash {
-                self.static_analysis_stats.hits += 1;
+                self.static_analysis_stats.lock().unwrap().hits += 1;
                 let value = entry.value.clone();
                 let mut entry = entry.clone();
                 entry.access_count += 1;
@@ -176,10 +176,10 @@ impl MultiLevelCache {
             } else {
                 // Hash cambió: invalidar
                 cache.remove(&key);
-                self.static_analysis_stats.invalidations += 1;
+                self.static_analysis_stats.lock().unwrap().invalidations += 1;
             }
         }
-        self.static_analysis_stats.misses += 1;
+        self.static_analysis_stats.lock().unwrap().misses += 1;
         None
     }
 
@@ -194,14 +194,14 @@ impl MultiLevelCache {
             access_count: 0,
         };
         cache.insert(key, entry);
-        self.static_analysis_stats.entries = cache.len();
+        self.static_analysis_stats.lock().unwrap().entries = cache.len();
     }
 
     // ========== Nivel 3: Resultados de Herramientas ==========
 
     /// Obtiene resultado de herramienta si es válido.
     pub fn get_tool_result(
-        &mut self,
+        &self,
         tool_name: &str,
         args: &HashMap<String, serde_json::Value>,
         env: &HashMap<String, String>,
@@ -214,7 +214,7 @@ impl MultiLevelCache {
         let mut cache = self.tool_results.lock().unwrap();
         if let Some(entry) = cache.get(&key) {
             if entry.deps_hash == deps_hash {
-                self.tool_results_stats.hits += 1;
+                self.tool_results_stats.lock().unwrap().hits += 1;
                 let value = entry.value.clone();
                 let mut entry = entry.clone();
                 entry.access_count += 1;
@@ -222,10 +222,10 @@ impl MultiLevelCache {
                 return Some(value);
             } else {
                 cache.remove(&key);
-                self.tool_results_stats.invalidations += 1;
+                self.tool_results_stats.lock().unwrap().invalidations += 1;
             }
         }
-        self.tool_results_stats.misses += 1;
+        self.tool_results_stats.lock().unwrap().misses += 1;
         None
     }
 
@@ -250,14 +250,14 @@ impl MultiLevelCache {
             access_count: 0,
         };
         cache.insert(key, entry);
-        self.tool_results_stats.entries = cache.len();
+        self.tool_results_stats.lock().unwrap().entries = cache.len();
     }
 
     // ========== Nivel 3b: Resultados de Tests (Invalidación Estricta) ==========
 
     /// Obtiene resultado de test si es válido (invalidación estricta por archivos cubiertos).
     pub fn get_test_result(
-        &mut self,
+        &self,
         test_command: &str,
         covered_files: &[PathBuf],
     ) -> Option<TestResultCache> {
@@ -280,7 +280,7 @@ impl MultiLevelCache {
         let mut cache = self.test_results.lock().unwrap();
         if let Some(entry) = cache.get(&key) {
             if entry.deps_hash == deps_hash {
-                self.test_results_stats.hits += 1;
+                self.test_results_stats.lock().unwrap().hits += 1;
                 let value = entry.value.clone();
                 let mut entry = entry.clone();
                 entry.access_count += 1;
@@ -288,10 +288,10 @@ impl MultiLevelCache {
                 return Some(value);
             } else {
                 cache.remove(&key);
-                self.test_results_stats.invalidations += 1;
+                self.test_results_stats.lock().unwrap().invalidations += 1;
             }
         }
-        self.test_results_stats.misses += 1;
+        self.test_results_stats.lock().unwrap().misses += 1;
         None
     }
 
@@ -326,7 +326,7 @@ impl MultiLevelCache {
             access_count: 0,
         };
         cache.insert(key, entry);
-        self.test_results_stats.entries = cache.len();
+        self.test_results_stats.lock().unwrap().entries = cache.len();
     }
 
     // ========== KV Prefix (Nivel 1) - Solo métricas ==========
@@ -334,8 +334,8 @@ impl MultiLevelCache {
     /// Registra hit/miss de KV cache prefix (desde telemetry llama.cpp).
     pub fn record_kv_prefix(&mut self, cache_n: u64, prompt_n: u64) {
         if prompt_n > 0 {
-            self.kv_prefix_stats.hits += cache_n;
-            self.kv_prefix_stats.misses += prompt_n.saturating_sub(cache_n);
+            self.kv_prefix_stats.lock().unwrap().hits += cache_n;
+            self.kv_prefix_stats.lock().unwrap().misses += prompt_n.saturating_sub(cache_n);
         }
     }
 
@@ -344,15 +344,15 @@ impl MultiLevelCache {
     /// Obtiene estadísticas consolidadas de todos los niveles.
     pub fn get_stats(&self) -> MultiLevelCacheStats {
         MultiLevelCacheStats {
-            kv_prefix: self.kv_prefix_stats.clone(),
-            static_analysis: self.static_analysis_stats.clone(),
-            tool_results: self.tool_results_stats.clone(),
-            test_results: self.test_results_stats.clone(),
+            kv_prefix: self.kv_prefix_stats.lock().unwrap().clone(),
+            static_analysis: self.static_analysis_stats.lock().unwrap().clone(),
+            tool_results: self.tool_results_stats.lock().unwrap().clone(),
+            test_results: self.test_results_stats.lock().unwrap().clone(),
         }
     }
 
     /// Invalida toda la caché de un nivel (para testing o reset manual).
-    pub fn invalidate_level(&self, level: CacheLevel) {
+    pub fn invalidate_level(&mut self, level: CacheLevel) {
         match level {
             CacheLevel::StaticAnalysis => {
                 self.static_analysis.lock().unwrap().clear();
@@ -404,7 +404,7 @@ impl MultiLevelCache {
             let cache: HashMap<String, CacheEntry<serde_json::Value>> =
                 serde_json::from_str(&text).map_err(|e| e.to_string())?;
             *self.static_analysis.lock().unwrap() = cache;
-            self.static_analysis_stats.entries = self.static_analysis.lock().unwrap().len();
+            self.static_analysis_stats.lock().unwrap().entries = self.static_analysis.lock().unwrap().len();
         }
 
         // Nivel 3
@@ -414,7 +414,7 @@ impl MultiLevelCache {
             let cache: HashMap<String, CacheEntry<serde_json::Value>> =
                 serde_json::from_str(&text).map_err(|e| e.to_string())?;
             *self.tool_results.lock().unwrap() = cache;
-            self.tool_results_stats.entries = self.tool_results.lock().unwrap().len();
+            self.tool_results_stats.lock().unwrap().entries = self.tool_results.lock().unwrap().len();
         }
 
         // Nivel 3b
@@ -424,7 +424,7 @@ impl MultiLevelCache {
             let cache: HashMap<String, CacheEntry<TestResultCache>> =
                 serde_json::from_str(&text).map_err(|e| e.to_string())?;
             *self.test_results.lock().unwrap() = cache;
-            self.test_results_stats.entries = self.test_results.lock().unwrap().len();
+            self.test_results_stats.lock().unwrap().entries = self.test_results.lock().unwrap().len();
         }
 
         Ok(())

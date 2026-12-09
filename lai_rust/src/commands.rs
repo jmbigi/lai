@@ -2474,6 +2474,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     // mismo parche o sin progreso, se detiene la rama en vez de quemar turnos.
     let mut stagnation = crate::stagnation::StagnationDetector::new();
 
+    // Caché multi-nivel (Roadmap P1 #9): Level 3 Tool Results + Level 3b Test Results
+    let mut tool_cache = crate::cache::MultiLevelCache::new(&cwd);
+
     'agent: for iteration in 1..=max_iterations {
         // Reset modified files tracker for this iteration (for stagnation detection)
         modified_files_this_turn.clear();
@@ -3267,9 +3270,21 @@ Do not reply with analysis or questions — act."
             ) || (check_commands
                 && matches!(name_str, "run_command" | "bash" | "run_python"))
             {
-                tools.call_tool(name_str, arguments, tool_ctx.clone()).await
+                // Level 3: Tool Results Cache - check before execution (only for bash tools)
+                let dep_files = edited_files.iter().map(PathBuf::from).collect::<Vec<_>>();
+                if let Some(cached) = tool_cache.get_tool_result(name_str, &arguments, &HashMap::new(), &dep_files) {
+                    println!("  ↻ Cache hit for {}", name_str);
+                    // Deserialize cached JSON back to ToolResponseType
+                    match serde_json::from_value::<crate::tools::ToolResponseType>(cached) {
+                        Ok(response) => Ok(response),
+                        Err(_) => tools.call_tool(name_str, arguments.clone(), tool_ctx.clone()).await,
+                    }
+                } else {
+                    tools.call_tool(name_str, arguments.clone(), tool_ctx.clone()).await
+                }
             } else if let Some(func) = tools.tools.get(name_str) {
-                func(arguments, tool_ctx.clone()).await
+                // Skip cache for function tools (no simple serialization)
+                func(arguments.clone(), tool_ctx.clone()).await
             } else {
                 let mut available: Vec<String> = tools.tools.keys().cloned().collect();
                 available.sort();
@@ -3393,6 +3408,19 @@ Do not reply with analysis or questions — act."
                 }
             };
 
+            // Level 3: Tool Results Cache - store result after execution (only on success)
+            if !matches!(&tool_result, crate::tools::ToolResponseType::Error { .. }) {
+                let dep_files: Vec<PathBuf> = edited_files.iter().map(PathBuf::from).collect();
+                let mut empty_env = HashMap::new();
+                tool_cache.put_tool_result(
+                    name_str,
+                    &arguments,
+                    &mut empty_env,
+                    &dep_files,
+                    serde_json::to_value(&tool_result).unwrap_or(serde_json::Value::Null),
+                );
+            }
+
             if applied_patch_via_shell {
                 edits_made += 1;
             }
@@ -3474,10 +3502,32 @@ Do not reply with analysis or questions — act."
                 Ok(TestRun::Passed) => {
                     last_tests_passed = Some(true);
                     println!("✅ Tests passed after edits.");
+                    // Level 3b: Test Results Cache - store passing result
+                    tool_cache.put_test_result(
+                        "project_tests".to_string(),
+                        modified_files_this_turn.iter().map(PathBuf::from).collect(),
+                        crate::cache::TestResultCache {
+                            passed: true,
+                            output: "All tests passed".to_string(),
+                            duration_ms: 0,
+                            files_covered: modified_files_this_turn.clone(),
+                        },
+                    );
                 }
                 Ok(TestRun::Failed(output)) => {
                     last_tests_passed = Some(false);
                     println!("⚠ Tests failed after edits; giving feedback to the model.");
+                    // Level 3b: Test Results Cache - store failing result
+                    tool_cache.put_test_result(
+                        "project_tests".to_string(),
+                        modified_files_this_turn.iter().map(PathBuf::from).collect(),
+                        crate::cache::TestResultCache {
+                            passed: false,
+                            output: output.clone(),
+                            duration_ms: 0,
+                            files_covered: modified_files_this_turn.clone(),
+                        },
+                    );
                     if let Some(reason) =
                         stagnation_stop(&mut stagnation, &output, &batch_hash, task, Some(modified_files_this_turn.clone()))
                     {
@@ -3722,6 +3772,10 @@ Do not reply with analysis or questions — act."
     // Clean up temporary patch file
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let _ = std::fs::remove_file(cwd.join("auto_patch.diff"));
+
+    // Display multi-level cache statistics (Roadmap P1 #9)
+    println!("\n📊 Multi-Level Cache Statistics (Roadmap P1 #9):");
+    println!("{}", tool_cache.get_stats().render());
 }
 
 /// Escribe la transcripción de una sesión de `auto` en el directorio indicado.
