@@ -57,7 +57,7 @@ con comparación emparejada base vs adaptado y prueba de McNemar exacta.
 | Fecha | Comando | Resultado |
 |---|---|---|
 | 2026-12-09 | Revisión de `lai_rust/src/` (antes) | No existía auditoría de olvido (solo la mención de `training_pipeline.rs:9`). |
-| 2026-12-09 | `cargo test --lib forgetting_audit` | 10 tests pasan. |
+| 2026-12-09 | `cargo test --lib forgetting_audit` | 14 tests pasan. |
 | 2026-12-09 | `lai forgetting-audit` con 1200 ítems y 36 daños | −3,00 pp, McNemar p≈0, RECHAZADO, exit 2. |
 | 2026-12-09 | `lai forgetting-audit` con 144 ítems sin discordantes | MDE 11,7 pp; INCONCLUYENTE, exit 3 (no declara éxito). |
 

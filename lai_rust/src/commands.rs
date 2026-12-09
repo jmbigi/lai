@@ -7615,8 +7615,15 @@ fn print_stats(label: &str, stats: &crate::patch_refiner::PatchStats) {
 /// Carga resultados por ítem desde un array JSON o JSONL.
 fn load_item_outcomes(path: &str) -> Vec<crate::forgetting_audit::ItemOutcome> {
     let text = read_patch(path);
-    if let Ok(items) = serde_json::from_str::<Vec<crate::forgetting_audit::ItemOutcome>>(&text) {
-        return items;
+    let trimmed = text.trim_start();
+    if trimmed.starts_with('[') {
+        return match serde_json::from_str::<Vec<crate::forgetting_audit::ItemOutcome>>(&text) {
+            Ok(items) => items,
+            Err(e) => {
+                eprintln!("{path} parece un array JSON pero no se pudo leer: {e}");
+                std::process::exit(1);
+            }
+        };
     }
     let mut items = Vec::new();
     for (n, line) in text.lines().enumerate() {
@@ -7720,6 +7727,11 @@ pub fn cmd_patch_refine(patch_path: &str, scope: &[String], json: bool, output: 
             "after": outcome.after,
             "reduction_percent": outcome.reduction_percent(),
             "actions": outcome.actions,
+            "refined": if output.is_some() {
+                serde_json::Value::Null
+            } else {
+                serde_json::Value::String(outcome.refined.clone())
+            },
             "requires_verification": matches!(
                 outcome.decision,
                 crate::patch_refiner::Decision::Acceptable

@@ -57,7 +57,7 @@ verificación y el alcance autorizado, conservando siempre el parche original.
 | Fecha | Comando | Resultado |
 |---|---|---|
 | 2026-12-09 | `grep -r "patch_refiner" lai_rust/src` (antes) | Sin resultados: no existía. |
-| 2026-12-09 | `cargo test --lib patch_refiner` | 11 tests pasan. |
+| 2026-12-09 | `cargo test --lib patch_refiner` | 23 tests pasan. |
 | 2026-12-09 | `lai patch refine /tmp/t2.diff --scope src/` | Descarta `docs/x.md`, conserva `src/lib.rs`, reduce 50 % de cambios. |
 | 2026-12-09 | `lai patch refine` sobre un parche que toca `tests/` | Rechazado con código 2; no se devuelve parche. |
 | 2026-12-09 | `lai patch refine` sobre `git diff b93c6e2~1 b93c6e2` (16 archivos, 89 hunks, 979 cambios) | **0,0 % de reducción y salida idéntica byte a byte** (`diff -q`): un diff limpio se preserva. El valor del refinador está en parches del modelo con hunks fuera de alcance o duplicados, no en `git diff`. |

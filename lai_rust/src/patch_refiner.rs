@@ -62,9 +62,14 @@ impl PatchStats {
             for hunk in &section.hunks {
                 stats.hunks += 1;
                 for line in &hunk.lines {
-                    if line.starts_with('+') && !line.starts_with("+++") {
+                    // Las cabeceras `+++`/`---` viven en el preámbulo, nunca en
+                    // `hunk.lines`, así que aquí basta el primer carácter.
+                    if is_meta_line(line) {
+                        continue;
+                    }
+                    if line.starts_with('+') {
                         stats.lines_added += 1;
-                    } else if line.starts_with('-') && !line.starts_with("---") {
+                    } else if line.starts_with('-') {
                         stats.lines_removed += 1;
                     }
                 }
@@ -169,10 +174,23 @@ impl RefinePolicy {
         if self.allowed_prefixes.is_empty() {
             return true;
         }
+        // Una ruta con `..` puede escapar del prefijo (`src/../etc/x`), así que
+        // se considera fuera de alcance sin intentar normalizarla.
+        if path
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
+            return false;
+        }
         let text = path.to_string_lossy().replace('\\', "/");
-        self.allowed_prefixes
-            .iter()
-            .any(|prefix| text == *prefix || text.starts_with(prefix.as_str()))
+        self.allowed_prefixes.iter().any(|prefix| {
+            let prefix = prefix.trim_end_matches('/');
+            // Comparación por componente: `src` no debe casar con `src2/`.
+            text == prefix
+                || text
+                    .strip_prefix(prefix)
+                    .is_some_and(|rest| rest.starts_with('/'))
+        })
     }
 
     fn is_test(&self, path: &Path) -> bool {
@@ -202,8 +220,10 @@ pub fn refine(patch: &str, policy: &RefinePolicy) -> RefineOutcome {
     let before = PatchStats::from_sections(&sections);
     let mut actions = Vec::new();
 
-    // 1. Rechazo íntegro si alguna ruta toca pruebas: recortar un cambio de
-    //    pruebas dejaría un parche que no es el que se generó.
+    // 1. Rechazo íntegro si alguna ruta toca pruebas. Se comprueba ANTES del
+    //    filtro de alcance a propósito: un parche que modifica pruebas no es
+    //    «el mismo parche sin la parte de pruebas», es otro parche, y recortarlo
+    //    ocultaría que el modelo intentó tocar el oráculo.
     for section in &sections {
         if policy.is_test(&section.path) {
             let path = section.path.display().to_string();
@@ -221,6 +241,7 @@ pub fn refine(patch: &str, policy: &RefinePolicy) -> RefineOutcome {
     }
 
     // 2. Filtrado por alcance, vacíos, duplicados e inconsistencia.
+    let mut had_hunks: Vec<bool> = sections.iter().map(|s| !s.hunks.is_empty()).collect();
     for section in &mut sections {
         let path = section.path.display().to_string();
         let mut seen: Vec<String> = Vec::new();
@@ -253,7 +274,17 @@ pub fn refine(patch: &str, policy: &RefinePolicy) -> RefineOutcome {
         section.hunks = kept;
     }
 
-    sections.retain(|section| !section.hunks.is_empty());
+    // Una sección sin hunks que nunca tuvo hunks es un binario o un rename: se
+    // conserva tal cual (descartarla perdería contenido real sin avisar). Una
+    // sección que tenía hunks y se quedó sin ellos se elimina.
+    let mut index = 0usize;
+    sections.retain(|section| {
+        let keep = !section.hunks.is_empty() || !had_hunks[index];
+        index += 1;
+        keep
+    });
+    had_hunks.clear();
+
     let refined = render(&sections);
     let after = PatchStats::from_sections(&sections);
 
@@ -285,9 +316,11 @@ fn is_meta_line(line: &str) -> bool {
 }
 
 fn has_changes(hunk: &Hunk) -> bool {
-    hunk.lines.iter().any(|line| {
-        !is_meta_line(line) && (line.starts_with('+') || line.starts_with('-')) && line.len() > 1
-    })
+    // Una línea `+` sola (contenido vacío) SÍ es un cambio: añade una línea en
+    // blanco. Exigir `len() > 1` descartaba cambios legítimos.
+    hunk.lines
+        .iter()
+        .any(|line| !is_meta_line(line) && (line.starts_with('+') || line.starts_with('-')))
 }
 
 /// Comprueba que el cuerpo encaja con los contadores de la cabecera.
@@ -311,7 +344,6 @@ fn header_matches_body(hunk: &Hunk) -> Result<(), String> {
             new_seen += 1;
         }
     }
-    // Algunos generadores escriben `@@ -a +b @@` sin recuento (1 implícito).
     if old_seen == old_count && new_seen == new_count {
         Ok(())
     } else {
@@ -342,92 +374,142 @@ fn count_of(spec: &str) -> Option<usize> {
 }
 
 /// Parsea un parche unificado en secciones por archivo.
+///
+/// El fin de un hunk lo deciden los contadores de su cabecera, no el aspecto de
+/// la línea siguiente. Así una línea eliminada `-- x` (que se serializa como
+/// `--- x`) o una añadida `++ y` (`+++ y`) dentro del cuerpo no se confunden con
+/// una cabecera de archivo.
 pub fn parse(patch: &str) -> Vec<FileSection> {
     let normalized = patch.replace("\r\n", "\n");
-    let lines: Vec<&str> = normalized.lines().collect();
+    let mut sections: Vec<FileSection> = Vec::new();
+    let mut current: Option<FileSection> = None;
+    let mut hunk: Option<Hunk> = None;
+    // Líneas que faltan por consumir del hunk activo.
+    let mut remaining_old = 0usize;
+    let mut remaining_new = 0usize;
 
-    // Índices donde empieza cada sección de archivo. Un parche git abre con
-    // `diff --git` y repite `---`/`+++`; un parche unificado simple abre con
-    // `---` seguido de `+++`.
-    let mut starts: Vec<usize> = Vec::new();
-    for (i, line) in lines.iter().enumerate() {
-        let is_git = line.starts_with("diff --git");
-        let is_plain = line.starts_with("--- ")
-            && lines
-                .get(i + 1)
-                .is_some_and(|next| next.starts_with("+++ "));
-        if is_git || is_plain {
-            if let Some(&last) = starts.last() {
-                if lines[last].starts_with("diff --git") && is_plain {
-                    continue;
+    // `--- a/x` pendiente: si el `+++` es `/dev/null` (borrado) la ruta real
+    // está en el `---`, no en el `+++`.
+    let mut pending_old_path: Option<PathBuf> = None;
+
+    for line in normalized.lines() {
+        // ¿Sigue el hunk consumiendo líneas?
+        if hunk.is_some() && (remaining_old > 0 || remaining_new > 0) {
+            let mut consumed = false;
+            if is_meta_line(line) {
+                // No consume contadores.
+                consumed = true;
+            } else if line.starts_with('+') {
+                if remaining_new > 0 {
+                    remaining_new -= 1;
+                    consumed = true;
                 }
+            } else if line.starts_with('-') {
+                if remaining_old > 0 {
+                    remaining_old -= 1;
+                    consumed = true;
+                }
+            } else if remaining_old > 0 && remaining_new > 0 {
+                remaining_old -= 1;
+                remaining_new -= 1;
+                consumed = true;
             }
-            starts.push(i);
-        }
-    }
-
-    let mut sections = Vec::new();
-    for (n, &start) in starts.iter().enumerate() {
-        let end = starts.get(n + 1).copied().unwrap_or(lines.len());
-        let mut section = FileSection {
-            path: PathBuf::new(),
-            preamble: Vec::new(),
-            hunks: Vec::new(),
-        };
-        let mut hunk: Option<Hunk> = None;
-
-        for line in &lines[start..end] {
-            if line.starts_with("@@") {
-                if let Some(pending) = hunk.take() {
-                    section.hunks.push(pending);
+            if consumed {
+                if let Some(active) = hunk.as_mut() {
+                    active.lines.push(line.to_string());
                 }
-                let (header, context) = split_hunk_header(line);
-                hunk = Some(Hunk {
-                    header,
-                    context,
-                    lines: Vec::new(),
-                });
                 continue;
             }
+        }
 
-            if let Some(active) = hunk.as_mut() {
-                if is_hunk_line(line) {
-                    active.lines.push((*line).to_string());
-                    continue;
-                }
-                // Línea ajena al hunk: lo cierra y sigue como preámbulo.
-                if let Some(pending) = hunk.take() {
+        if line.starts_with("@@") {
+            if let Some(pending) = hunk.take() {
+                if let Some(section) = current.as_mut() {
                     section.hunks.push(pending);
                 }
             }
+            let (header, context) = split_hunk_header(line);
+            let (old_count, new_count) = parse_header_counts(&header).unwrap_or((0, 0));
+            remaining_old = old_count;
+            remaining_new = new_count;
+            hunk = Some(Hunk {
+                header,
+                context,
+                lines: Vec::new(),
+            });
+            continue;
+        }
 
-            if line.starts_with("+++ ") {
-                section.path = path_from_marker(line);
-            } else if section.path.as_os_str().is_empty() && line.starts_with("diff --git ") {
-                if let Some(path) = path_from_git_header(line) {
-                    section.path = path;
+        // Un `--- ` abre archivo nuevo solo si ya hay contenido previo en la
+        // sección actual. El hunk activo aún no está en `section.hunks`, así
+        // que también cuenta como contenido.
+        let has_previous_content =
+            hunk.is_some() || current.as_ref().is_some_and(|s| !s.hunks.is_empty());
+        let starts_new_file = line.starts_with("diff --git")
+            || (line.starts_with("--- ") && pending_old_path.is_none() && has_previous_content);
+
+        if starts_new_file {
+            if let Some(pending) = hunk.take() {
+                if let Some(section) = current.as_mut() {
+                    section.hunks.push(pending);
                 }
             }
-            section.preamble.push((*line).to_string());
+            if let Some(section) = current.take() {
+                sections.push(section);
+            }
+            current = Some(FileSection {
+                path: PathBuf::new(),
+                preamble: Vec::new(),
+                hunks: Vec::new(),
+            });
+            pending_old_path = None;
+            remaining_old = 0;
+            remaining_new = 0;
+        } else if current.is_none() {
+            current = Some(FileSection {
+                path: PathBuf::new(),
+                preamble: Vec::new(),
+                hunks: Vec::new(),
+            });
         }
 
-        if let Some(pending) = hunk.take() {
-            section.hunks.push(pending);
+        let section = current.as_mut().expect("current se crea arriba");
+
+        if line.starts_with("--- ") {
+            pending_old_path = Some(path_from_marker(line, "a/"));
+            section.preamble.push(line.to_string());
+            continue;
         }
-        if !section.path.as_os_str().is_empty() {
-            sections.push(section);
+        if line.starts_with("+++ ") {
+            let new_path = path_from_marker(line, "b/");
+            section.path = if new_path == Path::new("/dev/null") {
+                pending_old_path.clone().unwrap_or(new_path)
+            } else {
+                new_path
+            };
+            pending_old_path = None;
+            section.preamble.push(line.to_string());
+            continue;
         }
+        if section.path.as_os_str().is_empty() && line.starts_with("diff --git ") {
+            if let Some(path) = path_from_git_header(line) {
+                section.path = path;
+            }
+        }
+        section.preamble.push(line.to_string());
     }
 
-    sections
-}
+    if let Some(pending) = hunk.take() {
+        if let Some(section) = current.as_mut() {
+            section.hunks.push(pending);
+        }
+    }
+    if let Some(section) = current.take() {
+        sections.push(section);
+    }
 
-fn is_hunk_line(line: &str) -> bool {
-    line.is_empty()
-        || line.starts_with(' ')
-        || line.starts_with('+')
-        || line.starts_with('-')
-        || line.starts_with('\\')
+    sections.retain(|section| !section.path.as_os_str().is_empty());
+    sections
 }
 
 fn path_from_git_header(line: &str) -> Option<PathBuf> {
@@ -440,18 +522,25 @@ fn path_from_git_header(line: &str) -> Option<PathBuf> {
 fn split_hunk_header(line: &str) -> (String, String) {
     let trimmed = line.trim_end();
     // `@@ -a,b +c,d @@ contexto opcional`
-    let mut pieces = trimmed.splitn(3, '@');
-    let _ = pieces.next();
-    let _ = pieces.next();
-    let rest = pieces.next().unwrap_or("");
-    (trimmed.to_string(), rest.trim().to_string())
+    let mut rest = trimmed.trim_start_matches('@');
+    if let Some(pos) = rest.find("@@") {
+        let context = rest[pos + 2..].trim().to_string();
+        rest = &rest[..pos];
+        let _ = rest;
+        return (trimmed.to_string(), context);
+    }
+    (trimmed.to_string(), String::new())
 }
 
-fn path_from_marker(line: &str) -> PathBuf {
-    let raw = line.trim_start_matches("+++ ").trim();
+/// Extrae la ruta de una marca `--- a/x` / `+++ b/x`, recortando **un solo**
+/// prefijo (`a/` o `b/`). Recortar en cascada convertía `b/a/x.rs` en `x.rs`.
+fn path_from_marker(line: &str, prefix: &str) -> PathBuf {
+    let raw = line
+        .trim_start_matches("+++ ")
+        .trim_start_matches("--- ")
+        .trim();
     let raw = raw.split('\t').next().unwrap_or(raw);
-    let raw = raw.strip_prefix("b/").unwrap_or(raw);
-    let raw = raw.strip_prefix("a/").unwrap_or(raw);
+    let raw = raw.strip_prefix(prefix).unwrap_or(raw);
     PathBuf::from(raw)
 }
 
@@ -662,6 +751,166 @@ diff --git a/src/lib.rs b/src/lib.rs
         assert_eq!(outcome.after.lines_added, 1);
         assert_eq!(outcome.after.lines_removed, 1);
         assert!(outcome.refined.contains("No newline at end of file"));
+    }
+
+    #[test]
+    fn deleting_a_test_file_is_rejected() {
+        // En un borrado el `+++` es `/dev/null`; la ruta real está en `---`.
+        let patch = "\
+diff --git a/tests/old.rs b/tests/old.rs
+deleted file mode 100644
+--- a/tests/old.rs
++++ /dev/null
+@@ -1,2 +0,0 @@
+-fn a() {}
+-fn b() {}
+";
+        let outcome = refine(patch, &RefinePolicy::default());
+        match outcome.decision {
+            Decision::Rejected { reason } => {
+                assert!(reason.contains("tests/old.rs"), "ruta perdida: {reason}")
+            }
+            other => panic!("borrar una prueba debe rechazarse, fue {other:?}"),
+        }
+    }
+
+    #[test]
+    fn deleting_a_source_file_keeps_its_path_and_scope() {
+        let patch = "\
+--- a/src/old.rs
++++ /dev/null
+@@ -1,1 +0,0 @@
+-fn a() {}
+";
+        let outcome = refine(patch, &RefinePolicy::with_scope(vec!["src/"]));
+        assert_eq!(outcome.decision, Decision::Acceptable);
+        assert_eq!(outcome.after.lines_removed, 1);
+        assert!(
+            outcome.refined.contains("src/old.rs"),
+            "la ruta del borrado debe conservarse: {}",
+            outcome.refined
+        );
+    }
+
+    #[test]
+    fn binary_file_section_is_preserved() {
+        // Un binario no tiene hunks: descartarlo perdería el cambio en silencio.
+        let patch = "\
+diff --git a/assets/logo.png b/assets/logo.png
+index 1111111..2222222 100644
+Binary files a/assets/logo.png and b/assets/logo.png differ
+";
+        let outcome = refine(patch, &RefinePolicy::default());
+        assert_eq!(outcome.decision, Decision::Acceptable);
+        assert_eq!(outcome.after.files, 1, "el binario no debe desaparecer");
+        assert!(outcome.refined.contains("assets/logo.png"));
+    }
+
+    #[test]
+    fn marker_like_lines_inside_a_hunk_are_not_file_boundaries() {
+        // Una línea eliminada `-- x` se serializa como `--- x`; una añadida
+        // `++ y` como `+++ y`. No deben partir el hunk.
+        let patch = "\
+--- a/src/q.sql
++++ b/src/q.sql
+@@ -1,3 +1,3 @@
+--- comentario viejo
+++ comentario nuevo
+ select 1;
+--drop
++--keep
+";
+        let sections = parse(patch);
+        assert_eq!(
+            sections.len(),
+            1,
+            "no debe haber dos archivos: {sections:?}"
+        );
+        assert_eq!(sections[0].hunks.len(), 1);
+        let outcome = refine(patch, &RefinePolicy::default());
+        assert_eq!(outcome.decision, Decision::Acceptable);
+        assert_eq!(outcome.after.lines_added, 2);
+        assert_eq!(outcome.after.lines_removed, 2);
+    }
+
+    #[test]
+    fn stats_count_content_starting_with_plus_plus() {
+        // Añadir `++i;` produce la línea `+++i;`, que no es una cabecera.
+        let patch = "\
+--- a/src/c.c
++++ b/src/c.c
+@@ -1,1 +1,2 @@
+ int i;
++++i;
+";
+        let stats = stats(patch);
+        assert_eq!(stats.lines_added, 1, "`+++i;` es un cambio real");
+    }
+
+    #[test]
+    fn empty_line_addition_is_a_change() {
+        let patch = "\
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,1 +1,2 @@
+ a
++
+";
+        let outcome = refine(patch, &RefinePolicy::default());
+        assert_eq!(outcome.decision, Decision::Acceptable);
+        assert_eq!(outcome.after.lines_added, 1);
+    }
+
+    #[test]
+    fn scope_rejects_parent_dir_escape() {
+        let policy = RefinePolicy::with_scope(vec!["src/"]);
+        assert!(!policy.in_scope(std::path::Path::new("src/../etc/passwd")));
+        assert!(policy.in_scope(std::path::Path::new("src/lib.rs")));
+    }
+
+    #[test]
+    fn scope_does_not_match_partial_directory_names() {
+        let policy = RefinePolicy::with_scope(vec!["src"]);
+        assert!(policy.in_scope(std::path::Path::new("src/lib.rs")));
+        assert!(!policy.in_scope(std::path::Path::new("src2/lib.rs")));
+    }
+
+    #[test]
+    fn marker_strips_only_one_prefix() {
+        assert_eq!(
+            path_from_marker("+++ b/a/x.rs", "b/"),
+            PathBuf::from("a/x.rs")
+        );
+        assert_eq!(
+            path_from_marker("--- a/b/y.rs", "a/"),
+            PathBuf::from("b/y.rs")
+        );
+    }
+
+    #[test]
+    fn hunk_header_context_is_extracted() {
+        let (_, context) = split_hunk_header("@@ -1,3 +1,4 @@ fn main() {");
+        assert_eq!(context, "fn main() {");
+        let (_, empty) = split_hunk_header("@@ -1,3 +1,4 @@");
+        assert_eq!(empty, "");
+    }
+
+    #[test]
+    fn multiple_hunks_in_one_file_are_all_kept() {
+        let patch = "\
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,1 +1,2 @@
+ a
++b
+@@ -10,1 +11,2 @@
+ c
++d
+";
+        let outcome = refine(patch, &RefinePolicy::default());
+        assert_eq!(outcome.after.files, 1);
+        assert_eq!(outcome.after.hunks, 2);
+        assert_eq!(outcome.after.lines_added, 2);
     }
 
     #[test]

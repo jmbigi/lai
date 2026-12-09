@@ -59,7 +59,8 @@ pub struct AuditReport {
     pub mcnemar_p: f64,
     /// MDE aproximado al 80 % de potencia con este n (pp).
     pub mde_pp: f64,
-    /// `true` si n permite detectar efectos de ~2–3 pp.
+    /// `true` solo si el MDE de este n es ≤ [`TARGET_EFFECT_PP`]. Con n=1.000
+    /// es `false`: el MDE es ≈4,0 pp, no 2–3 pp.
     pub detects_small_forgetting: bool,
     /// n necesario para detectar una pérdida de [`TARGET_EFFECT_PP`] con 80 %
     /// de potencia (aprox. normal conservadora).
@@ -75,10 +76,10 @@ pub const MAX_ACCEPTABLE_LOSS_PP: f64 = 1.0;
 /// Efecto que la auditoría quiere poder detectar, en puntos porcentuales.
 pub const TARGET_EFFECT_PP: f64 = 2.5;
 
-/// Por debajo de este n el informe solo detecta olvido severo (REQ-048).
+/// n por debajo del cual el MDE supera los 4 pp (REQ-048). Es una referencia
+/// para el aviso, **no** el umbral de potencia: ese es [`TARGET_EFFECT_PP`].
 ///
-/// Derivado, no elegido: con la aproximación conservadora de [`mde_pp`],
-/// n=1000 da un MDE de ≈4,4 pp y hacen falta ≈3.100 ítems para bajar de 2,5 pp.
+/// Con la aproximación conservadora de [`mde_pp`], n=1000 da un MDE de ≈4,0 pp.
 pub const MIN_ITEMS_FOR_SMALL_EFFECTS: usize = 1000;
 
 /// Calcula la auditoría. `max_loss_pp` suele ser [`MAX_ACCEPTABLE_LOSS_PP`].
@@ -138,12 +139,16 @@ pub fn audit(items: &[ItemOutcome], max_loss_pp: f64) -> AuditReport {
     let delta_pp = (adapted_accuracy - base_accuracy) * 100.0;
     let mcnemar_p = mcnemar_exact(rescued, harmed);
     let mde_pp = mde_pp(n);
-    let detects_small_forgetting = n >= MIN_ITEMS_FOR_SMALL_EFFECTS;
+    // El indicador se deriva del MDE, no de un umbral redondo de n: con n=1.000
+    // el MDE es ≈4,0 pp y decir «detecto 2–3 pp» sería falso.
+    let detects_small_forgetting = mde_pp <= TARGET_EFFECT_PP;
 
     if !detects_small_forgetting {
         notes.push(format!(
-            "n={n} < {MIN_ITEMS_FOR_SMALL_EFFECTS}: el MDE es ≈{mde_pp:.1} pp, así que este \
-             informe solo detecta olvido severo. No concluyas «no hay olvido de 2–3 pp»."
+            "El MDE con n={n} es ≈{mde_pp:.1} pp (> {TARGET_EFFECT_PP:.1} pp): este informe \
+             solo detecta olvido severo. No concluyas «no hay olvido de 2–3 pp»; \
+             hacen falta ≈{} ítems.",
+            items_needed_for_pp(TARGET_EFFECT_PP)
         ));
     }
     notes.push(
@@ -158,11 +163,17 @@ pub fn audit(items: &[ItemOutcome], max_loss_pp: f64) -> AuditReport {
              McNemar exacto p={mcnemar_p:.4} sobre {discordant} pares discordantes",
             -delta_pp
         );
-        if !detects_small_forgetting {
+        let loss_pp = -delta_pp;
+        if loss_pp >= mde_pp {
             notes.push(format!(
-                "La pérdida ({:.2} pp) supera el MDE ({mde_pp:.1} pp): es detectable incluso \
-                 con este n.",
-                -delta_pp
+                "La pérdida ({loss_pp:.2} pp) supera el MDE ({mde_pp:.1} pp): es detectable \
+                 incluso con este n."
+            ));
+        } else {
+            notes.push(format!(
+                "La pérdida ({loss_pp:.2} pp) está por debajo del MDE ({mde_pp:.1} pp): el \
+                 rechazo se apoya en el umbral de política y en McNemar, no en que el \
+                 tamaño del efecto sea resoluble con este n."
             ));
         }
         AuditVerdict::Rejected { reason }
@@ -203,21 +214,23 @@ pub fn mcnemar_exact(rescued: usize, harmed: usize) -> f64 {
         return 1.0;
     }
     let observed = rescued.min(harmed);
-    // ln C(n, k) incremental y suma de la cola bilateral en espacio logarítmico
-    // para no desbordar con n grandes.
+    // ln C(n, k) se calcula de forma incremental en O(n) total:
+    // lnC(n,0)=0 y lnC(n,k)=lnC(n,k-1)+ln((n-k+1)/k).
     let ln2n = (n as f64) * std::f64::consts::LN_2;
-    let ln_pmf = |k: usize| -> f64 {
-        // ln C(n,k) = sum_{i=1..k} ln((n-k+i)/i)
-        let mut acc = 0.0;
-        for i in 1..=k {
-            acc += (((n - k + i) as f64) / (i as f64)).ln();
-        }
-        acc - ln2n
-    };
-    let threshold = ln_pmf(observed) + 1e-12;
+    let mut ln_c = 0.0f64; // lnC(n, 0)
+    let mut ln_pmf = Vec::with_capacity(n + 1);
+    ln_pmf.push(-ln2n);
+    for k in 1..=n {
+        ln_c += (((n - k + 1) as f64) / (k as f64)).ln();
+        ln_pmf.push(ln_c - ln2n);
+    }
+
+    // Tolerancia relativa en espacio logarítmico: dos colas simétricas deben
+    // entrar ambas. Un epsilon absoluto demasiado fino excluía el término
+    // simétrico y sesgaba p a la baja con n grande.
+    let threshold = ln_pmf[observed] + 1e-9;
     let mut p = 0.0;
-    for k in 0..=n {
-        let lp = ln_pmf(k);
+    for &lp in &ln_pmf {
         if lp <= threshold {
             p += lp.exp();
         }
@@ -314,10 +327,40 @@ mod tests {
     }
 
     #[test]
-    fn power_scales_with_n_as_expected() {
-        // n=1000 no llega a 2-3 pp: el MDE ronda 4,4 pp.
+    fn one_thousand_items_do_not_reach_two_and_a_half_pp() {
+        // El campo se deriva del MDE: con n=1.000 el MDE es ~4 pp, así que
+        // afirmar que detecta 2-3 pp sería falso.
         let report = audit(&items(&[(true, true); 1000]), MAX_ACCEPTABLE_LOSS_PP);
-        assert!(report.detects_small_forgetting);
+        assert!(report.mde_pp > TARGET_EFFECT_PP);
+        assert!(
+            !report.detects_small_forgetting,
+            "n=1000 no alcanza {TARGET_EFFECT_PP} pp (MDE={})",
+            report.mde_pp
+        );
+    }
+
+    #[test]
+    fn enough_items_flip_the_power_flag() {
+        let n = items_needed_for_pp(TARGET_EFFECT_PP);
+        let report = audit(&items(&vec![(true, true); n]), MAX_ACCEPTABLE_LOSS_PP);
+        assert!(report.detects_small_forgetting, "n={n} debería bastar");
+    }
+
+    #[test]
+    fn mcnemar_stays_fast_and_symmetric_with_many_discordants() {
+        // 20.000 discordantes: la versión O(n²) era inviable aquí.
+        let start = std::time::Instant::now();
+        let a = mcnemar_exact(9_000, 11_000);
+        let b = mcnemar_exact(11_000, 9_000);
+        assert!(start.elapsed().as_secs() < 5, "McNemar debe ser O(n)");
+        assert!((a - b).abs() < 1e-12);
+        assert!(a > 0.0 && a < 1.0);
+    }
+
+    #[test]
+    fn power_scales_with_n_as_expected() {
+        // n=1000 no llega a 2-3 pp: el MDE ronda 4 pp.
+        let report = audit(&items(&[(true, true); 1000]), MAX_ACCEPTABLE_LOSS_PP);
         assert!(
             (4.0..5.0).contains(&report.mde_pp),
             "con n=1000 el MDE debe estar entre 4 y 5 pp, fue {}",
@@ -358,6 +401,23 @@ mod tests {
         let report = audit(&[], MAX_ACCEPTABLE_LOSS_PP);
         assert!(matches!(report.verdict, AuditVerdict::Inconclusive { .. }));
         assert_eq!(report.pairs_used, 0);
+    }
+
+    #[test]
+    fn note_is_honest_when_loss_is_below_the_mde() {
+        // 36 daños en 1.200 ítems: -3,00 pp, pero el MDE es ~4 pp. El informe
+        // no debe afirmar que la pérdida supera el MDE.
+        let mut spec = vec![(true, true); 1164];
+        spec.extend(vec![(true, false); 36]);
+        let report = audit(&items(&spec), MAX_ACCEPTABLE_LOSS_PP);
+        assert!(matches!(report.verdict, AuditVerdict::Rejected { .. }));
+        assert!(report.delta_pp.abs() < report.mde_pp);
+        let joined = report.notes.join(" ");
+        assert!(
+            joined.contains("por debajo del MDE"),
+            "nota deshonesta: {joined}"
+        );
+        assert!(!joined.contains("supera el MDE"));
     }
 
     #[test]
