@@ -1519,3 +1519,24 @@
     habría dependido de una cifra de ruido ajena.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-090
+  proyecto: lai
+  fase: correccion
+  categoria: agentes
+  problema: >-
+    `lai auto` con `--profile bash` se auto-rechazaba aunque el agente hubiera
+    hecho el trabajo: (a) el parser descartaba tool calls con `"arguments"` como
+    string (`{"name":"bash","arguments":"touch x.py"}`), así que respondía «No
+    tool call emitted»; (b) las ediciones por shell (`sed`, redirecciones) no
+    incrementaban `edits_made`; (c) «sin framework de tests» se trataba como
+    «tests no pasaron». Resultado: hola.py correcto pero exit 1.
+  recomendacion: >-
+    Medir cada perfil con su propio flujo: si el perfil bash edita con shell,
+    la evidencia de cambio debe venir del sistema de ficheros
+    (`changed_source_files`), no solo de las tools de edición. Distinguir
+    «no aplicable» de «fallido» en las puertas de aceptación (tests_applicable),
+    y normalizar los formatos de tool call que usan los modelos pequeños
+    (arguments como string). Un test que falle con el formato string cubre (a).
+  estado: implementada
+  fecha: 2026-12-09

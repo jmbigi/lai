@@ -59,6 +59,11 @@ Un usuario reportó, en una sola sesión:
 - `detect_hardware` calcula GHz con `mhz_to_ghz` (MHz ÷ 1000). Antes dividía por
   1e6 (~0.002 GHz), forzaba el tier más bajo y recomendaba `qwen2.5-coder:1.5b`
   en vez de `qwen2.5-coder:7b` en un equipo de 16 GB/RTX 3070.
+- `parse_tool_call_json` normaliza `"arguments"` como string crudo para
+  `bash`/`run_command` (`{"command": s}`) y `run_python` (`{"code": s}`).
+- `auto`: las ediciones vía `bash` cuentan como edición (se detectan con
+  `changed_source_files`), y la puerta de aceptación (`acceptance::decide_auto`)
+  añade `tests_applicable` para no tratar "sin framework" como "tests fallidos".
 
 ## Evidencia (comandos ejecutados)
 
@@ -88,6 +93,10 @@ $ XDG_CONFIG_HOME=<tmp> lai --debug --base-url http://127.0.0.1:11434/v1 --model
 [debug] model=qwen2.5-coder:7b base_url=http://127.0.0.1:11434/v1   # flags mandan
 $ XDG_CONFIG_HOME=<vacío> lai --debug status
 [debug] model=qwen3-8b base_url=http://localhost:8080/v1            # default
+$ lai auto "Crea hola.py que imprima: hola desde lai" --profile bash
+✅ Aceptación de `auto`: edición verificada y sintaxis validada
+$ python3 hola.py
+hola desde lai
 ```
 
 ## Trazabilidad

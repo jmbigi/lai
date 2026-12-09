@@ -32,6 +32,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (~0.002 GHz), forzando siempre el tier más bajo y recomendando modelos
   diminutos. Ahora usa `mhz_to_ghz` (MHz ÷ 1000): en este equipo pasa de
   recomendar `qwen2.5-coder:1.5b` a `qwen2.5-coder:7b`.
+- El parser de tool calls descartaba llamadas con `"arguments"` como string
+  crudo (`{"name":"bash","arguments":"touch x.py"}`), típico de modelos pequeños
+  con `--profile bash`. Ahora normaliza el string a `{"command": ...}` (o
+  `{"code": ...}` para `run_python`).
+- `auto` se auto-rechazaba aunque el agente hubiera hecho el trabajo:
+  (a) las ediciones por `bash` (`sed`/redirecciones) no contaban como edición;
+  (b) "sin framework de tests" se trataba como "tests no pasaron". Ahora los
+  cambios de fuentes vía shell cuentan como edición y la puerta distingue
+  "tests no aplicables" de "tests fallidos".
 - `lai chat` interactivo imprimía la tool call cruda (p. ej.
   `{"name": "todo", ...}`) y terminaba sin ejecutarla cuando el modelo la emitía
   como JSON desnudo en texto. Ahora usa la misma detección (nativa + fallbacks)

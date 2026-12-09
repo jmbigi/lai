@@ -2431,6 +2431,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     // Resultado de la última verificación con tests del proyecto. `None` =
     // todavía no se ejecutaron; `Some(true)` = pasan (no repetir al final).
     let mut last_tests_passed: Option<bool> = None;
+    // Si el proyecto tiene framework de tests. `false` (sin framework) no debe
+    // contar como fallo en la puerta de aceptación: no hay tests que correr.
+    let mut tests_applicable = true;
     // Verificación periódica: como máximo N ejecuciones de la suite por sesión
     // (una suite real puede tardar minutos; 0 = solo al terminar).
     let mut edits_at_last_test: u32 = 0;
@@ -3482,10 +3485,18 @@ Do not reply with analysis or questions — act."
             if let Some(before) = syntax_before {
                 if !matches!(&tool_result, crate::tools::ToolResponseType::Error { .. }) {
                     let changed = changed_source_files(&cwd, &before);
+                    // Un cambio real en fuentes cuenta como edición aunque el
+                    // perfil sea `bash` (sed/redirecciones). Antes solo se
+                    // contaba si había ERROR de sintaxis, así que una edición
+                    // válida por shell dejaba `edits_made` en 0 y `auto` se
+                    // auto-rechazaba.
+                    if !changed.is_empty() {
+                        edits_made += 1;
+                    }
                     let mut shell_syntax_errors: Vec<String> = Vec::new();
-                    for path in changed {
-                        let rel = path.strip_prefix(&cwd).unwrap_or(&path);
-                        if let Err(err) = validate_syntax(&cwd, &path) {
+                    for path in &changed {
+                        let rel = path.strip_prefix(&cwd).unwrap_or(path);
+                        if let Err(err) = validate_syntax(&cwd, path) {
                             shell_syntax_errors.push(format!("{}: {err}", rel.display()));
                         }
                     }
@@ -3498,7 +3509,6 @@ Do not reply with analysis or questions — act."
                              Tip: Use read_file with start_line/end_line to see the exact context,\n\
                              then use replace_lines with the exact 1-based line range."
                         ));
-                        edits_made += 1;
                     }
                 }
             }
@@ -3607,7 +3617,9 @@ Do not reply with analysis or questions — act."
                         name: None,
                     });
                 }
-                Ok(TestRun::NoFramework) => {}
+                Ok(TestRun::NoFramework) => {
+                    tests_applicable = false;
+                }
                 Err(e) => println!("ℹ Could not run project tests: {e}"),
             }
         }
@@ -3636,6 +3648,7 @@ Do not reply with analysis or questions — act."
                 );
             }
             Ok(TestRun::NoFramework) => {
+                tests_applicable = false;
                 println!("ℹ No known test framework detected; final verification skipped.");
             }
             Err(e) => println!("ℹ Could not run final tests: {e}"),
@@ -3692,13 +3705,21 @@ Do not reply with analysis or questions — act."
     // éxito sin edición y sin tests en verde.
     let evidence = crate::acceptance::AutoEvidence {
         tests_passed: last_tests_passed == Some(true),
+        tests_applicable,
         scope_violations: 0,
         budget_blocked,
         edits_made,
     };
     match crate::acceptance::decide_auto(&evidence) {
         crate::acceptance::AutoDecision::Accepted => {
-            println!("✅ Aceptación de `auto`: edición verificada y tests en verde.");
+            if tests_applicable {
+                println!("✅ Aceptación de `auto`: edición verificada y tests en verde.");
+            } else {
+                println!(
+                    "✅ Aceptación de `auto`: edición verificada y sintaxis validada \
+                     (el proyecto no tiene framework de tests)."
+                );
+            }
         }
         crate::acceptance::AutoDecision::Rejected(reasons) => {
             eprintln!("⛔ `auto` NO puede declararse exitoso:");
@@ -4775,7 +4796,23 @@ fn parse_tool_call_json(json_str: &str) -> Option<Value> {
 
     // `arguments` puede venir como objeto o como string con JSON dentro.
     let args = match val.get_mut("arguments") {
-        Some(Value::String(s)) => serde_json::from_str::<Value>(s).ok()?,
+        Some(Value::String(s)) => match serde_json::from_str::<Value>(s) {
+            Ok(v) if v.is_object() => v,
+            // Algunos modelos pasan el argumento como string crudo en vez de
+            // objeto (p. ej. `{"name":"bash","arguments":"touch x.py"}`). Para
+            // herramientas de un solo argumento de texto lo normalizamos en vez
+            // de descartar la llamada: sin esto el agente decía «No tool call
+            // emitted» aunque el modelo sí había pedido la acción (medido con
+            // qwen2.5-coder:7b y el perfil `bash`).
+            _ => {
+                let key = match name.as_str() {
+                    "bash" | "run_command" | "shell" => "command",
+                    "run_python" => "code",
+                    _ => return None,
+                };
+                serde_json::json!({ key: s })
+            }
+        },
         Some(v @ Value::Object(_)) => v.clone(),
         _ => return None,
     };
@@ -6854,6 +6891,18 @@ mod bare_json_tests {
         };
         assert!(extract_tool_calls(&msg).is_empty());
     }
+
+    /// Regresión: qwen2.5-coder con `--profile bash` emite
+    /// `{"name":"bash","arguments":"touch x.py"}` (arguments como string). El
+    /// parser lo descartaba y el agente respondía «No tool call emitted».
+    #[test]
+    fn normalizes_string_arguments_for_bash() {
+        let response = "```json\n{\"name\": \"bash\", \"arguments\": \"touch saludo.py\"}\n```";
+        let calls = parse_simulated_tool_calls(response);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0]["tool"], "bash");
+        assert_eq!(calls[0]["arguments"]["command"], "touch saludo.py");
+    }
 }
 
 #[cfg(test)]
@@ -7730,6 +7779,8 @@ pub fn cmd_forgetting_baseline(control_path: &str, json: bool, write_manifest: b
 
 /// `lai forgetting-run`: ejecuta el conjunto contra dos modelos locales y
 /// escribe los resultados por ítem, listos para `lai forgetting-audit`.
+// CLI con muchas banderas; se agrupa en struct en un refactor pendiente.
+#[allow(clippy::too_many_arguments)]
 pub async fn cmd_forgetting_run(
     control_path: &str,
     base_model: &str,

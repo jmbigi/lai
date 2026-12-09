@@ -174,6 +174,9 @@ pub fn decide(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AutoEvidence {
     pub tests_passed: bool,
+    /// Si el proyecto tiene un framework de tests. Cuando es `false`, no exigir
+    /// tests en verde (no existen); la sintaxis ya se validó por edición.
+    pub tests_applicable: bool,
     pub scope_violations: usize,
     pub budget_blocked: bool,
     pub edits_made: u32,
@@ -206,7 +209,7 @@ pub fn decide_auto(evidence: &AutoEvidence) -> AutoDecision {
     if evidence.edits_made == 0 {
         reasons.push("no se realizó ninguna edición".to_string());
     }
-    if !evidence.tests_passed {
+    if evidence.tests_applicable && !evidence.tests_passed {
         reasons.push("los tests no pasaron o no se ejecutaron".to_string());
     }
     if reasons.is_empty() {
@@ -259,11 +262,20 @@ mod tests {
     fn auto_gate_accepts_only_with_edits_and_passing_tests() {
         let ok = AutoEvidence {
             tests_passed: true,
+            tests_applicable: true,
             scope_violations: 0,
             budget_blocked: false,
             edits_made: 1,
         };
         assert!(decide_auto(&ok).is_accepted());
+
+        // Proyecto sin framework de tests: no se exige "tests en verde".
+        let no_framework = AutoEvidence {
+            tests_passed: false,
+            tests_applicable: false,
+            ..ok
+        };
+        assert!(decide_auto(&no_framework).is_accepted());
 
         let no_edits = AutoEvidence {
             edits_made: 0,
