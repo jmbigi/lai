@@ -163,6 +163,74 @@ pub struct InitConfig {
 }
 
 /// Main wizard state
+/// Estado de una línea del stream de `POST /api/pull` de Ollama.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct PullProgress {
+    /// Texto de estado tal cual lo manda Ollama (p. ej. «pulling manifest»).
+    pub status: String,
+    /// Fracción 0..1 cuando Ollama reporta `total` y `completed`.
+    pub percent: Option<f64>,
+    /// «2,4 GB / 9,0 GB» cuando hay cifras.
+    pub detail: String,
+    /// `true` cuando Ollama manda `status: "success"`.
+    pub done: bool,
+    /// Error reportado por Ollama en el stream, si lo hay.
+    pub error: Option<String>,
+}
+
+/// Formatea bytes de forma legible (decimal, como hace Ollama).
+pub(crate) fn human_bytes(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1000.0 && unit + 1 < UNITS.len() {
+        value /= 1000.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{bytes} {}", UNITS[unit])
+    } else {
+        format!("{value:.1} {}", UNITS[unit])
+    }
+}
+
+/// Parsea una línea NDJSON del stream de `/api/pull`.
+///
+/// Antes la UI decía «Progreso simulado - ollama no expone progreso granular»,
+/// que es falso: Ollama publica `total` y `completed` por capa en cada línea.
+/// Se prefiere esto a leer la salida de `ollama pull`, que usa `\r` y colores.
+pub(crate) fn parse_pull_line(line: &str) -> Option<PullProgress> {
+    let value: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
+    let status = value
+        .get("status")
+        .and_then(|s| s.as_str())
+        .unwrap_or("")
+        .to_string();
+    let error = value
+        .get("error")
+        .and_then(|s| s.as_str())
+        .map(|s| s.to_string());
+
+    let total = value.get("total").and_then(|v| v.as_u64());
+    let completed = value.get("completed").and_then(|v| v.as_u64());
+
+    let (percent, detail) = match (total, completed) {
+        (Some(total), Some(completed)) if total > 0 => (
+            Some((completed as f64 / total as f64).clamp(0.0, 1.0)),
+            format!("{} / {}", human_bytes(completed), human_bytes(total)),
+        ),
+        _ => (None, String::new()),
+    };
+
+    Some(PullProgress {
+        done: status == "success",
+        status,
+        percent,
+        detail,
+        error,
+    })
+}
+
 pub struct InitWizard {
     hardware: Option<HardwareInfo>,
     recommendations: Vec<ModelRecommendation>,
@@ -173,6 +241,11 @@ pub struct InitWizard {
     progress: f64,
     status_message: String,
     error_message: Option<String>,
+    /// Progreso real de la descarga (0..1). `None` = desconocido (sin datos de
+    /// Ollama todavía). No se simula: si no hay dato, la UI lo dice.
+    download_percent: Option<f64>,
+    /// Detalle real de la descarga, p. ej. «2,4 GB / 9,0 GB».
+    download_detail: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -198,6 +271,8 @@ impl InitWizard {
             terminal: None,
             current_step: WizardStep::DetectHardware,
             progress: 0.0,
+            download_percent: None,
+            download_detail: String::new(),
             status_message: "Iniciando...".to_string(),
             error_message: None,
         }
@@ -797,6 +872,64 @@ impl InitWizard {
         Ok("qwen3-coder:7b".to_string())
     }
 
+    /// Descarga usando `POST /api/pull` de Ollama y actualiza el progreso real.
+    async fn download_via_api(&mut self, model: &str) -> Result<()> {
+        use futures_util::StreamExt;
+
+        let client = reqwest::Client::new();
+        let response = client
+            .post("http://127.0.0.1:11434/api/pull")
+            .json(&serde_json::json!({ "model": model, "stream": true }))
+            .timeout(std::time::Duration::from_secs(24 * 60 * 60))
+            .send()
+            .await
+            .context("no se pudo contactar con Ollama en 127.0.0.1:11434")?;
+
+        if !response.status().is_success() {
+            anyhow::bail!("Ollama respondió {}", response.status());
+        }
+
+        let mut stream = response.bytes_stream();
+        let mut buffer = String::new();
+        let mut last_draw = std::time::Instant::now();
+
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.context("error leyendo el stream de Ollama")?;
+            buffer.push_str(&String::from_utf8_lossy(&chunk));
+
+            // NDJSON: cada línea es un objeto completo.
+            while let Some(pos) = buffer.find('\n') {
+                let line: String = buffer.drain(..=pos).collect();
+                let Some(progress) = parse_pull_line(&line) else {
+                    continue;
+                };
+                if let Some(err) = progress.error {
+                    anyhow::bail!("Ollama: {err}");
+                }
+                if let Some(percent) = progress.percent {
+                    self.download_percent = Some(percent);
+                }
+                if !progress.detail.is_empty() {
+                    self.download_detail = progress.detail.clone();
+                }
+                if !progress.status.is_empty() {
+                    self.status_message = format!("{}: {}", progress.status, model);
+                }
+                // Redibujar como mucho 5 veces por segundo: cada draw es una
+                // escritura a terminal y no aporta más precisión.
+                if last_draw.elapsed() >= std::time::Duration::from_millis(200) {
+                    self.draw()?;
+                    last_draw = std::time::Instant::now();
+                }
+                if progress.done {
+                    return Ok(());
+                }
+            }
+        }
+
+        Ok(())
+    }
+
     async fn download_model(&mut self) -> Result<()> {
         let model = self
             .selected_model
@@ -818,35 +951,48 @@ impl InitWizard {
             return Ok(());
         }
 
-        // Pull capturando la salida: antes se hacía spawn con stdout/stderr
-        // piped y nunca se drenaban, así que (a) el motivo real del fallo se
-        // perdía y (b) una salida grande podía bloquear el proceso. Ahora se
-        // captura y se muestra el stderr de ollama, que es donde reporta el
-        // error (p.ej. "pull model manifest: file does not exist").
-        self.status_message = format!("Descargando {}...", model);
+        // Descarga con progreso REAL. Ollama expone `POST /api/pull`, que
+        // emite NDJSON con `total` y `completed` por capa. Antes la UI decía
+        // «progreso simulado», que era falso y además impedía cancelar a tiempo.
+        self.download_percent = Some(0.0);
+        self.download_detail.clear();
         self.draw()?;
 
         if debug_enabled() {
-            eprintln!("  [debug] ollama pull {}", model);
+            eprintln!("  [debug] POST /api/pull {}", model);
         }
 
-        let output = TokioCommand::new("ollama")
-            .args(["pull", &model])
-            .output()
-            .await?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            let detail = stderr.trim();
-            self.error_message = Some(format!("Error descargando '{}': {}", model, detail));
-            return Err(anyhow::anyhow!(
-                "Error descargando modelo '{}': {}\n{}",
-                model,
-                output.status,
-                detail
-            ));
+        match self.download_via_api(&model).await {
+            Ok(()) => {}
+            Err(api_err) => {
+                // Fallback honesto: si la API no está disponible se usa el CLI,
+                // pero se avisa de que no habrá progreso granular.
+                if debug_enabled() {
+                    eprintln!("  [debug] API /api/pull no disponible: {api_err}");
+                }
+                self.download_detail = "API de Ollama no disponible; usando CLI".to_string();
+                self.download_percent = None;
+                self.draw()?;
+                let output = TokioCommand::new("ollama")
+                    .args(["pull", &model])
+                    .output()
+                    .await?;
+                if !output.status.success() {
+                    let stderr = String::from_utf8_lossy(&output.stderr);
+                    let detail = stderr.trim();
+                    self.error_message = Some(format!("Error descargando '{}': {}", model, detail));
+                    return Err(anyhow::anyhow!(
+                        "Error descargando modelo '{}': {}\n{}",
+                        model,
+                        output.status,
+                        detail
+                    ));
+                }
+            }
         }
 
+        self.download_percent = Some(1.0);
+        self.status_message = format!("✓ Modelo {} descargado", model);
         self.status_message = format!("✓ Modelo {} descargado", model);
         self.progress = 0.55;
         self.draw()?;
@@ -1113,6 +1259,8 @@ _Añade aquí notas específicas del proyecto, decisiones de arquitectura, pendi
             let hardware = self.hardware.clone();
             let recommendations = self.recommendations.clone();
             let selected_model = self.selected_model.clone();
+            let download_percent = self.download_percent;
+            let download_detail = self.download_detail.clone();
 
             terminal.draw(move |f| {
                 Self::render_frame_static(
@@ -1124,6 +1272,8 @@ _Añade aquí notas específicas del proyecto, decisiones de arquitectura, pendi
                     hardware.as_ref(),
                     &recommendations,
                     selected_model.as_deref(),
+                    download_percent,
+                    &download_detail,
                 )
             })?;
         }
@@ -1158,6 +1308,8 @@ _Añade aquí notas específicas del proyecto, decisiones de arquitectura, pendi
         hardware: Option<&HardwareInfo>,
         recommendations: &[ModelRecommendation],
         selected_model: Option<&str>,
+        download_percent: Option<f64>,
+        download_detail: &str,
     ) {
         let area = f.area();
         let chunks = Layout::default()
@@ -1191,7 +1343,11 @@ _Añade aquí notas específicas del proyecto, decisiones de arquitectura, pendi
         let content = match current_step {
             WizardStep::DetectHardware => Self::render_hardware_detection_static(hardware),
             WizardStep::SelectModel => Self::render_model_list_static(recommendations, hardware),
-            WizardStep::DownloadModel => Self::render_download_progress_static(selected_model),
+            WizardStep::DownloadModel => Self::render_download_progress_static(
+                selected_model,
+                download_percent,
+                download_detail,
+            ),
             WizardStep::ConfigureGateway => Self::render_configuring_static("gateway"),
             WizardStep::GenerateAgentsMd => Self::render_configuring_static("AGENTS.md"),
             WizardStep::HealthCheck => Self::render_health_check_static(),
@@ -1200,12 +1356,17 @@ _Añade aquí notas específicas del proyecto, decisiones de arquitectura, pendi
         };
         f.render_widget(content, chunks[1]);
 
-        // Progress bar
+        // Progress bar. Durante la descarga se muestra el progreso REAL de
+        // Ollama; el `progress` del asistente es el avance entre pasos.
+        let (gauge_value, gauge_title) = match (current_step, download_percent) {
+            (WizardStep::DownloadModel, Some(download)) => (download, "Descarga"),
+            _ => (progress, "Progreso"),
+        };
         let progress_bar = Gauge::default()
-            .block(Block::default().borders(Borders::ALL).title("Progreso"))
+            .block(Block::default().borders(Borders::ALL).title(gauge_title))
             .gauge_style(Style::default().fg(Color::Green))
-            .percent((progress * 100.0) as u16)
-            .label(format!("{:.0}%", progress * 100.0));
+            .percent((gauge_value * 100.0) as u16)
+            .label(format!("{:.0}%", gauge_value * 100.0));
         f.render_widget(progress_bar, chunks[2]);
 
         // Status message
@@ -1466,7 +1627,23 @@ _Añade aquí notas específicas del proyecto, decisiones de arquitectura, pendi
             .block(Block::default().borders(Borders::ALL).title("Selección"))
     }
 
-    fn render_download_progress_static(selected_model: Option<&str>) -> Paragraph<'_> {
+    fn render_download_progress_static<'a>(
+        selected_model: Option<&'a str>,
+        download_percent: Option<f64>,
+        download_detail: &'a str,
+    ) -> Paragraph<'a> {
+        // Progreso real. Si Ollama aún no ha mandado cifras, se dice; no se
+        // inventa un porcentaje.
+        let progress_line = match download_percent {
+            Some(p) => format!("{:.0}%  {}", p * 100.0, download_detail),
+            None => "Esperando datos de Ollama...".to_string(),
+        };
+        let source = if download_percent.is_some() {
+            "Progreso real (API /api/pull de Ollama)"
+        } else {
+            "Sin progreso granular: usando la CLI de Ollama"
+        };
+
         Paragraph::new(Text::from(vec![
             Line::from(vec![Span::styled(
                 "⬇ Descargando modelo...\n",
@@ -1489,7 +1666,13 @@ _Añade aquí notas específicas del proyecto, decisiones de arquitectura, pendi
             )]),
             Line::from(""),
             Line::from(vec![Span::styled(
-                "Progreso simulado - ollama no expone progreso granular",
+                progress_line,
+                Style::default()
+                    .fg(Color::Green)
+                    .add_modifier(Modifier::BOLD),
+            )]),
+            Line::from(vec![Span::styled(
+                source,
                 Style::default().fg(Color::DarkGray),
             )]),
         ]))
@@ -1838,6 +2021,54 @@ pub async fn cmd_doctor(json: bool, need_mb: Option<u64>) -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn parses_ollama_pull_progress() {
+    let line = r#"{"status":"pulling ac9bc7a69dab","digest":"sha256:ac9b","total":9000000000,"completed":2400000000}"#;
+    let p = parse_pull_line(line).expect("debe parsear");
+    assert_eq!(p.status, "pulling ac9bc7a69dab");
+    assert!((p.percent.unwrap() - 0.2666).abs() < 0.001);
+    assert_eq!(p.detail, "2.4 GB / 9.0 GB");
+    assert!(!p.done);
+    assert!(p.error.is_none());
+}
+
+#[test]
+fn parses_manifest_line_without_numbers() {
+    let p = parse_pull_line(r#"{"status":"pulling manifest"}"#).unwrap();
+    assert_eq!(p.status, "pulling manifest");
+    assert!(p.percent.is_none(), "sin total no se inventa un porcentaje");
+    assert!(p.detail.is_empty());
+}
+
+#[test]
+fn detects_success_and_errors() {
+    assert!(parse_pull_line(r#"{"status":"success"}"#).unwrap().done);
+    let err = parse_pull_line(r#"{"error":"pull model manifest: file does not exist"}"#).unwrap();
+    assert_eq!(
+        err.error.as_deref(),
+        Some("pull model manifest: file does not exist")
+    );
+}
+
+#[test]
+fn ignores_non_json_noise() {
+    assert!(parse_pull_line("").is_none());
+    assert!(parse_pull_line("\u{001b}[2K\r").is_none());
+    assert!(parse_pull_line("not json").is_none());
+}
+
+#[test]
+fn percent_is_clamped() {
+    let line = r#"{"status":"x","total":100,"completed":250}"#;
+    assert_eq!(parse_pull_line(line).unwrap().percent, Some(1.0));
+}
+
+#[test]
+fn human_bytes_reads_like_ollama() {
+    assert_eq!(human_bytes(512), "512 B");
+    assert_eq!(human_bytes(1_500_000_000), "1.5 GB");
+    assert_eq!(human_bytes(9_000_000_000), "9.0 GB");
+}
 #[cfg(test)]
 mod tests {
     use super::*;

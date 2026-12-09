@@ -1679,3 +1679,20 @@
     mano (P0.3): cargo clean es la vía sancionada y solo afecta artefactos.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-089
+  proyecto: lai
+  fase: ux
+  categoria: honestidad
+  problema: >-
+    La pantalla de descarga de `lai init` decía "Progreso simulado - ollama no
+    expone progreso granular" y la barra mostraba el avance entre pasos del
+    asistente. Era falso: POST /api/pull devuelve total y completed por capa, y
+    el usuario no podía saber cuánto faltaba.
+  recomendacion: >-
+    Antes de escribir "no se puede" en la UI, comprobar la API del servicio. Un
+    texto que declara una limitación inexistente es tan engañoso como un éxito
+    falso: ambos hacen que el usuario no pueda decidir. Si de verdad no hay
+    dato, decirlo ("esperando datos"), nunca simular una barra.
+  estado: implementada
+  fecha: 2026-12-09

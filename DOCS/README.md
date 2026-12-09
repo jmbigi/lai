@@ -38,6 +38,7 @@ describe what was true on their date.
 | [PLAN_MEJORAS_2026-11-28.md](PLAN_MEJORAS_2026-11-28.md) | Improvement plan after the sandbox work |
 | [PLAN_SUPERAR_OPENCODE_2026-12-04.md](PLAN_SUPERAR_OPENCODE_2026-12-04.md) | Plan for lai to surpass opencode |
 | [AGENDA_INVESTIGACION_2026-12-08.md](AGENDA_INVESTIGACION_2026-12-08.md) | Research agenda: six lines grounded in measured gaps, each with a falsifiable prediction |
+| [PREREGISTRO_THINKING_CALIDAD_2026-12-09.md](PREREGISTRO_THINKING_CALIDAD_2026-12-09.md) | Pre-registered hypothesis on thinking truncation vs output quality (Regla 18) |
 | [PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md](PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md) | Pre-registered prediction and falsification criterion for the low-LR training experiment (Regla 18) |
 | [PREREGISTRO_JERARQUICO_2026-12-08.md](PREREGISTRO_JERARQUICO_2026-12-08.md) | Pre-registered hypothesis and falsification criterion for hierarchical planning (Regla 18) |
 | [PREREGISTRO_ESPECIALIZACION_2026-12-08.md](PREREGISTRO_ESPECIALIZACION_2026-12-08.md) | Pre-registration: can a specialised 0.5B compete with a generalist 8B? |
@@ -123,6 +124,7 @@ describe the state on their date and are not rewritten.
 | File | Description |
 |------|-------------|
 | [CAMBIOS_2026-12-09_ROADMAP_GAMA_BAJA.md](CAMBIOS_2026-12-09_ROADMAP_GAMA_BAJA.md) | Roadmap integration, reference verification and new requirements REQ-048…052 |
+| [CAMBIOS_2026-12-09_INIT_PROGRESO_REAL.md](CAMBIOS_2026-12-09_INIT_PROGRESO_REAL.md) | `lai init` now shows real Ollama download progress instead of a simulated bar |
 | [CAMBIOS_2026-12-09_INIT_CHAT_DEBUG.md](CAMBIOS_2026-12-09_INIT_CHAT_DEBUG.md) | `lai init`/`chat` fixes: real Ollama tags, interactive tool calls, version and `--debug`/`--verbose` |
 | [CAMBIOS_2026-12-09_R1_CONTROL_OLVIDO.md](CAMBIOS_2026-12-09_R1_CONTROL_OLVIDO.md) | Control set, reproducible generator and the measured same-model noise that forced a null control |
 | [CAMBIOS_2026-12-09_REQ048.md](CAMBIOS_2026-12-09_REQ048.md) | Forgetting audit (REQ-048): exact McNemar, MDE, required n, and the corrected sample-size figure |
