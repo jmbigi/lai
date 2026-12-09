@@ -465,6 +465,18 @@ enum Commands {
             help = "Scaffolding version for the agent (e.g., 'lai-auto-v1.2')"
         )]
         scaffolding_version: Option<String>,
+        /// Ejecutar piloto SWE con n≥30 (repitiendo el piloto varias veces)
+        #[arg(long, help = "Run pilot multiple times to reach n>=30 for benchmark")]
+        pilot_n30: bool,
+        /// Número de repeticiones del piloto para alcanzar n≥30 (default: 6)
+        #[arg(long, default_value = "6", help = "Pilot repetitions to reach n>=30")]
+        pilot_reps: u32,
+        /// Hardware tier para configuración automática (tier0, tier1, tier2)
+        #[arg(long, help = "Hardware tier for auto-configuration: tier0, tier1, tier2")]
+        hardware_tier: Option<String>,
+        /// Timeout por instancia en segundos
+        #[arg(long, help = "Timeout per instance in seconds")]
+        timeout_secs: Option<u64>,
     },
     /// Routing adaptativo (Fase 5)
     Routing {
@@ -907,6 +919,10 @@ async fn main() -> anyhow::Result<()> {
             run_id,
             predictions,
             scaffolding_version,
+                pilot_n30,
+                pilot_reps,
+                hardware_tier,
+                timeout_secs,
         }) => {
             let opts = lai::swebench_cli::SweBenchOptions {
                 model,
@@ -927,6 +943,10 @@ async fn main() -> anyhow::Result<()> {
                 run_id,
                 predictions,
                 scaffolding_version,
+                pilot_n30,
+                pilot_reps,
+                hardware_tier,
+                timeout_secs,
             };
             if let Err(e) = lai::swebench_cli::run(opts) {
                 eprintln!("bench-swe: {e}");
