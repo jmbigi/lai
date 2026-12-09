@@ -3,6 +3,7 @@
 //! REQ-039: Gestión de checkpoints y rollback
 //! Roadmap P1 #8: Checkpoints idempotentes y recuperación verificada (resume end-to-end)
 
+use crate::checkpoint_store::{CheckpointStore, DurableCheckpoint};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -10,7 +11,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
-use crate::checkpoint_store::{CheckpointStore, DurableCheckpoint};
 
 /// Execution state for the FSM
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -489,11 +489,14 @@ impl ChangeEngine {
     /// - Es idempotente: se puede llamar múltiples veces
     /// - Actualiza los checkpoints en memoria
     pub fn restore_durable_checkpoint(&self, checkpoint_id: &str) -> Result<()> {
-        let store = self.durable_store.as_ref()
+        let store = self
+            .durable_store
+            .as_ref()
             .ok_or_else(|| anyhow::anyhow!("Almacén duradero no disponible"))?;
 
-        let durable_cp = store.load(checkpoint_id)?
-            .ok_or_else(|| anyhow::anyhow!("Checkpoint duradero no encontrado: {}", checkpoint_id))?;
+        let durable_cp = store.load(checkpoint_id)?.ok_or_else(|| {
+            anyhow::anyhow!("Checkpoint duradero no encontrado: {}", checkpoint_id)
+        })?;
 
         // Restaurar archivos
         store.restore(&durable_cp)?;
@@ -504,7 +507,9 @@ impl ChangeEngine {
             id: durable_cp.id.clone(),
             changeset_id: "restored".to_string(),
             timestamp: durable_cp.timestamp,
-            file_snapshots: durable_cp.file_snapshots.iter()
+            file_snapshots: durable_cp
+                .file_snapshots
+                .iter()
                 .map(|(k, v)| (PathBuf::from(k), v.content.clone()))
                 .collect(),
             created_files: durable_cp.created_files.iter().map(PathBuf::from).collect(),

@@ -6,6 +6,12 @@
 //! ya existente en `repair_engine::RepairStrategy`, con un hash estable del
 //! error para agrupar fallos idénticos entre intentos.
 //!
+//! Además, implementa la lógica de **Refine Remainder Avanzado** (Roadmap P1/P2 #11):
+//! - Clasificación de errores por categoría (sintaxis, tipos, lógica, dependencias)
+//! - Selección de estrategia de reintento (retry, fallback model, human-in-the-loop)
+//! - Cache de intentos fallidos por fingerprint de error
+//! - Clasificación de errores para replanificación inteligente
+//!
 //! No aplica cambios por sí solo: es la señal que un bucle de reparación
 //! (humano o automático) puede consumir. Así no se simula una reparación que
 //! no se ha ejecutado.
@@ -13,14 +19,92 @@
 use crate::planner::VerificationLevel;
 use crate::repair_engine::RepairStrategy;
 use crate::verification_engine::{VerificationReport, VerificationVerdict};
+use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::sync::Mutex;
 
-/// Fallo clasificado de un nivel de verificación.
+/// Tipo de error más granular para clasificación precisa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ErrorCategory {
+    Syntax,
+    TypeError,
+    LogicError,
+    DependencyError,
+    RuntimeError,
+    SecurityVulnerability,
+    PerformanceIssue,
+    StyleError,
+    Unknown,
+}
+
+impl std::fmt::Display for ErrorCategory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = match self {
+            ErrorCategory::Syntax => "SyntaxError",
+            ErrorCategory::TypeError => "TypeError",
+            ErrorCategory::LogicError => "LogicError",
+            ErrorCategory::DependencyError => "DependencyError",
+            ErrorCategory::RuntimeError => "RuntimeError",
+            ErrorCategory::SecurityVulnerability => "SecurityVulnerability",
+            ErrorCategory::PerformanceIssue => "PerformanceIssue",
+            ErrorCategory::StyleError => "StyleError",
+            ErrorCategory::Unknown => "Unknown",
+        };
+        f.write_str(name)
+    }
+}
+
+/// Estrategia de reintento para un fallo específico.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RetryStrategy {
+    /// Reintentar con el mismo modelo y parámetros ajustados
+    Retry,
+    /// Cambiar a modelo fallback (más grande o diferente)
+    FallbackModel,
+    /// Requiere intervención humana
+    HumanInTheLoop,
+    /// No reintentar, marcar como no recuperable
+    Abort,
+}
+
+/// Cache de intentos fallidos por fingerprint de error.
+#[derive(Debug, Default)]
+pub struct FailureCache {
+    attempts: Mutex<HashMap<String, u32>>,
+}
+
+impl FailureCache {
+    /// Incrementa el contador para un fingerprint y devuelve el conteo actual.
+    pub fn record_failure(&self, fingerprint: &str) -> u32 {
+        let mut attempts = self.attempts.lock().unwrap();
+        let count = attempts.entry(fingerprint.to_string()).or_insert(0);
+        *count += 1;
+        *count
+    }
+
+    /// Obtiene el número de intentos previos para un fingerprint.
+    pub fn get_attempts(&self, fingerprint: &str) -> u32 {
+        self.attempts
+            .lock()
+            .unwrap()
+            .get(fingerprint)
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// Verifica si se ha superado el límite de reintentos para un fingerprint.
+    pub fn is_exhausted(&self, fingerprint: &str, max_retries: u32) -> bool {
+        self.get_attempts(fingerprint) >= max_retries
+    }
+}
+
+/// Fallo clasificado de un nivel de verificación con capacidades avanzadas.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FailureSignal {
     pub level: VerificationLevel,
-    pub category: String,
+    pub category: ErrorCategory,
     pub severity: String,
     /// El fallo cuenta para el veredicto acotado.
     pub in_scope: bool,
@@ -28,6 +112,10 @@ pub struct FailureSignal {
     /// SHA-256 truncado del detalle normalizado, para deduplicar intentos.
     pub error_hash: String,
     pub detail: String,
+    /// Número de intentos previos para este fingerprint.
+    pub attempt_count: u32,
+    /// Estrategia de reintento recomendada.
+    pub retry_strategy: RetryStrategy,
 }
 
 impl FailureSignal {
@@ -81,7 +169,106 @@ fn error_hash(level: VerificationLevel, detail: &str) -> String {
     format!("{:x}", hasher.finalize())[..16].to_string()
 }
 
-/// Clasifica los fallos de un informe. Devuelve lista vacía si no hay fallos.
+/// Cache global para tracking de intentos fallidos.
+static GLOBAL_FAILURE_CACHE: Lazy<FailureCache> = Lazy::new(FailureCache::default);
+
+/// Determina la estrategia de reintento basada en la categoría del error y el número de intentos.
+fn determine_retry_strategy(category: &ErrorCategory, attempt_count: u32) -> RetryStrategy {
+    match category {
+        ErrorCategory::Syntax | ErrorCategory::StyleError => {
+            // Errores de sintaxis/estilo: reintentar una vez, luego fallback
+            if attempt_count == 0 {
+                RetryStrategy::Retry
+            } else {
+                RetryStrategy::FallbackModel
+            }
+        }
+        ErrorCategory::TypeError => {
+            // Errores de tipos: reintentar una vez, luego fallback
+            if attempt_count == 0 {
+                RetryStrategy::Retry
+            } else {
+                RetryStrategy::FallbackModel
+            }
+        }
+        ErrorCategory::LogicError => {
+            // Errores lógicos: reintentar una vez, luego fallback, luego humano
+            match attempt_count {
+                0 => RetryStrategy::Retry,
+                1 => RetryStrategy::FallbackModel,
+                _ => RetryStrategy::HumanInTheLoop,
+            }
+        }
+        ErrorCategory::DependencyError => {
+            // Errores de dependencias: reintentar, luego fallback
+            if attempt_count == 0 {
+                RetryStrategy::Retry
+            } else {
+                RetryStrategy::FallbackModel
+            }
+        }
+        ErrorCategory::RuntimeError => {
+            // Errores en tiempo de ejecución: reintentar, luego humano
+            match attempt_count {
+                0 => RetryStrategy::Retry,
+                1 => RetryStrategy::FallbackModel,
+                _ => RetryStrategy::HumanInTheLoop,
+            }
+        }
+        ErrorCategory::SecurityVulnerability => {
+            // Vulnerabilidades: no reintentar, restaurar checkpoint
+            RetryStrategy::Abort
+        }
+        ErrorCategory::PerformanceIssue => {
+            // Problemas de rendimiento: reintentar una vez, luego fallar
+            if attempt_count == 0 {
+                RetryStrategy::Retry
+            } else {
+                RetryStrategy::Abort
+            }
+        }
+        ErrorCategory::Unknown => {
+            // Desconocido: reintentar una vez, luego humano
+            if attempt_count == 0 {
+                RetryStrategy::Retry
+            } else {
+                RetryStrategy::HumanInTheLoop
+            }
+        }
+    }
+}
+
+/// Clasifica un error en una categoría más granular basándose en el mensaje de error.
+fn categorize_error(level: VerificationLevel, detail: &str) -> ErrorCategory {
+    let detail_lower = detail.to_lowercase();
+    match level {
+        VerificationLevel::Syntax => ErrorCategory::Syntax,
+        VerificationLevel::Lint => ErrorCategory::StyleError,
+        VerificationLevel::TypeCheck => ErrorCategory::TypeError,
+        VerificationLevel::SecurityScan => ErrorCategory::SecurityVulnerability,
+        VerificationLevel::Performance => ErrorCategory::PerformanceIssue,
+        // Para tests y validación semántica, analizar el mensaje de error
+        VerificationLevel::UnitTests
+        | VerificationLevel::IntegrationTests
+        | VerificationLevel::RegressionTests
+        | VerificationLevel::SemanticValidation => {
+            if detail_lower.contains("import")
+                || detail_lower.contains("module")
+                || detail_lower.contains("dependency")
+            {
+                ErrorCategory::DependencyError
+            } else if detail_lower.contains("type") || detail_lower.contains("typeerror") {
+                ErrorCategory::TypeError
+            } else if detail_lower.contains("syntax") || detail_lower.contains("parse") {
+                ErrorCategory::Syntax
+            } else {
+                ErrorCategory::LogicError
+            }
+        }
+    }
+}
+
+/// Clasifica los fallos de un informe con capacidades avanzadas.
 pub fn classify_report(report: &VerificationReport) -> Vec<FailureSignal> {
     if matches!(
         report.overall_verdict,
@@ -95,18 +282,43 @@ pub fn classify_report(report: &VerificationReport) -> Vec<FailureSignal> {
         .iter()
         .filter(|result| !result.passed)
         .map(|result| {
-            let (category, severity, strategy) = classify_level(result.level);
+            let (_category, severity, strategy) = classify_level(result.level);
+            let category_enum = categorize_error(result.level, &result.details);
+            let err_hash = error_hash(result.level, &result.details);
+            let attempt_count = GLOBAL_FAILURE_CACHE.get_attempts(&err_hash);
+            let retry_strategy = determine_retry_strategy(
+                &categorize_error(result.level, &result.details),
+                attempt_count,
+            );
+
             FailureSignal {
                 level: result.level,
-                category: category.to_string(),
+                category: category_enum,
                 severity: severity.to_string(),
                 in_scope: result.in_scope,
                 strategy,
-                error_hash: error_hash(result.level, &result.details),
+                error_hash: err_hash,
                 detail: result.details.clone(),
+                attempt_count,
+                retry_strategy,
             }
         })
         .collect()
+}
+
+/// Registra un intento fallido en el cache global.
+pub fn record_failure(fingerprint: &str) -> u32 {
+    GLOBAL_FAILURE_CACHE.record_failure(fingerprint)
+}
+
+/// Obtiene el número de intentos previos para un fingerprint.
+pub fn get_failure_attempts(fingerprint: &str) -> u32 {
+    GLOBAL_FAILURE_CACHE.get_attempts(fingerprint)
+}
+
+/// Verifica si un fingerprint ha agotado sus reintentos.
+pub fn is_failure_exhausted(fingerprint: &str, max_retries: u32) -> bool {
+    GLOBAL_FAILURE_CACHE.is_exhausted(fingerprint, max_retries)
 }
 
 /// Texto listo para consola/log. Si no hay señales, lo dice explícitamente.

@@ -1,15 +1,14 @@
+use chrono;
+use serde::{Deserialize, Serialize};
+use std::fs;
 /// Entrenamiento métricas y validación
 ///
 /// Proporciona utilidades para rastrear, comparar y validar
 /// resultados de entrenamiento LoRA/QLoRA.
 ///
-/// REQ-050: Métricas de entrenamiento y validación
-
+/// REQ-050: Métricas de entrenamiento y validación.
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use std::fs;
-use serde::{Deserialize, Serialize};
-use chrono;
 
 /// Métricas de entrenamiento recolectadas durante el entrenamiento
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -35,7 +34,14 @@ impl TrainingMetrics {
         Self::default()
     }
 
-    pub fn record_epoch(&mut self, train_loss: f32, val_loss: Option<f32>, lr: f64, epoch_time: u64, memory_mb: u32) {
+    pub fn record_epoch(
+        &mut self,
+        train_loss: f32,
+        val_loss: Option<f32>,
+        lr: f64,
+        epoch_time: u64,
+        memory_mb: u32,
+    ) {
         self.epoch_losses.push(train_loss);
         if let Some(v) = val_loss {
             self.validation_losses.push(v);
@@ -49,7 +55,13 @@ impl TrainingMetrics {
         self.peak_memory_mb = self.peak_memory_mb.max(memory_mb);
     }
 
-    pub fn finalize(&mut self, total_duration: Duration, early_stopped: bool, early_stop_epoch: Option<usize>, convergence_epoch: Option<usize>) {
+    pub fn finalize(
+        &mut self,
+        total_duration: Duration,
+        early_stopped: bool,
+        early_stop_epoch: Option<usize>,
+        convergence_epoch: Option<usize>,
+    ) {
         self.total_duration_secs = total_duration.as_secs();
         self.early_stopped = early_stopped;
         self.early_stop_epoch = early_stop_epoch;
@@ -112,11 +124,17 @@ impl TrainingTracker {
     pub fn end_epoch(&mut self, train_loss: f32, val_loss: Option<f32>, lr: f64, memory_mb: u32) {
         if let Some(start) = self.epoch_start {
             let epoch_time = start.elapsed().as_secs();
-            self.metrics.record_epoch(train_loss, val_loss, lr, epoch_time, memory_mb);
+            self.metrics
+                .record_epoch(train_loss, val_loss, lr, epoch_time, memory_mb);
         }
     }
 
-    pub fn finalize(&mut self, _early_stopped: bool, _early_stop_epoch: Option<usize>, _convergence_epoch: Option<usize>) {
+    pub fn finalize(
+        &mut self,
+        _early_stopped: bool,
+        _early_stop_epoch: Option<usize>,
+        _convergence_epoch: Option<usize>,
+    ) {
         let total_duration = self.start_time.elapsed();
         self.metrics.finalize(
             std::time::Duration::from_secs(total_duration.as_secs()),
@@ -150,7 +168,8 @@ impl TrainingTracker {
             avg_epoch_time_secs: if self.metrics.epoch_times_secs.is_empty() {
                 0.0
             } else {
-                self.metrics.epoch_times_secs.iter().sum::<u64>() as f64 / self.metrics.epoch_times_secs.len() as f64
+                self.metrics.epoch_times_secs.iter().sum::<u64>() as f64
+                    / self.metrics.epoch_times_secs.len() as f64
             },
         }
     }
@@ -180,36 +199,40 @@ impl TrainingComparator {
     /// Compara dos resultados de entrenamiento
     pub fn compare(a: &TrainingMetrics, b: &TrainingMetrics) -> ComparisonResult {
         let mut result = ComparisonResult::default();
-        
+
         // Comparar loss final
         if let (Some(a_loss), Some(b_loss)) = (a.final_train_loss, b.final_train_loss) {
             result.train_loss_diff = a_loss - b_loss;
             result.a_better_train = a_loss < b_loss;
         }
-        
+
         if let (Some(a_loss), Some(b_loss)) = (a.final_val_loss, b.final_val_loss) {
             result.val_loss_diff = a_loss - b_loss;
             result.a_better_val = a_loss < b_loss;
         }
-        
+
         if let (Some(a_best), Some(b_best)) = (a.best_val_loss, b.best_val_loss) {
             result.best_val_diff = a_best - b_best;
             result.a_better_best_val = a_best < b_best;
         }
-        
+
         result.a_faster = a.total_duration_secs < b.total_duration_secs;
         result.a_less_memory = a.peak_memory_mb < b.peak_memory_mb;
         result.a_fewer_epochs = a.epoch_losses.len() < b.epoch_losses.len();
-        
+
         result
     }
 
     /// Compara múltiples entrenamientos y retorna el mejor
-    pub fn find_best<'a>(results: &'a [(&'a str, &'a TrainingMetrics)]) -> Option<(&'a str, &'a TrainingMetrics)> {
-        results.iter()
+    pub fn find_best<'a>(
+        results: &'a [(&'a str, &'a TrainingMetrics)],
+    ) -> Option<(&'a str, &'a TrainingMetrics)> {
+        results
+            .iter()
             .filter(|(_, m)| m.final_val_loss.is_some())
             .min_by(|a, b| {
-                a.1.final_val_loss.unwrap()
+                a.1.final_val_loss
+                    .unwrap()
                     .partial_cmp(&b.1.final_val_loss.unwrap())
                     .unwrap()
             })
@@ -219,26 +242,44 @@ impl TrainingComparator {
     /// Genera reporte de comparación
     pub fn generate_report(results: &[(&str, &TrainingMetrics)]) -> String {
         let mut report = String::from("## Training Comparison Report\n\n");
-        report.push_str(&format!("| Model | Train Loss | Val Loss | Best Val | Epochs | Time (s) | Memory (MB) |\n"));
-        report.push_str("|-------|------------|----------|----------|--------|----------|-------------|\n");
-        
+        report.push_str(
+            "| Model | Train Loss | Val Loss | Best Val | Epochs | Time (s) | Memory (MB) |\n",
+        );
+        report.push_str(
+            "|-------|------------|----------|----------|--------|----------|-------------|\n",
+        );
+
         for (name, metrics) in results {
-            let train_loss = metrics.final_train_loss.map(|v| format!("{:.4}", v)).unwrap_or("N/A".to_string());
-            let val_loss = metrics.final_val_loss.map(|v| format!("{:.4}", v)).unwrap_or("N/A".to_string());
-            let best_val = metrics.best_val_loss.map(|v| format!("{:.4}", v)).unwrap_or("N/A".to_string());
+            let train_loss = metrics
+                .final_train_loss
+                .map(|v| format!("{:.4}", v))
+                .unwrap_or("N/A".to_string());
+            let val_loss = metrics
+                .final_val_loss
+                .map(|v| format!("{:.4}", v))
+                .unwrap_or("N/A".to_string());
+            let best_val = metrics
+                .best_val_loss
+                .map(|v| format!("{:.4}", v))
+                .unwrap_or("N/A".to_string());
             let epochs = metrics.epoch_losses.len();
             let time = metrics.total_duration_secs;
             let mem = metrics.peak_memory_mb;
-            
-            report.push_str(&format!("| {} | {} | {} | {} | {} | {} | {} |\n", 
-                name, train_loss, val_loss, best_val, epochs, time, mem));
+
+            report.push_str(&format!(
+                "| {} | {} | {} | {} | {} | {} | {} |\n",
+                name, train_loss, val_loss, best_val, epochs, time, mem
+            ));
         }
-        
+
         if let Some((best_name, best_metrics)) = Self::find_best(results) {
-            report.push_str(&format!("\n**Best model: {}** (val loss: {:.4})\n", 
-                best_name, best_metrics.final_val_loss.unwrap_or(0.0)));
+            report.push_str(&format!(
+                "\n**Best model: {}** (val loss: {:.4})\n",
+                best_name,
+                best_metrics.final_val_loss.unwrap_or(0.0)
+            ));
         }
-        
+
         report
     }
 }
@@ -280,43 +321,55 @@ impl TrainingValidator {
         thresholds: &ValidationThresholds,
     ) -> ValidationResult {
         let mut result = ValidationResult::default();
-        
+
         if let Some(val_loss) = metrics.final_val_loss {
             if val_loss > thresholds.max_val_loss {
-                result.errors.push(format!("Val loss {:.4} exceeds threshold {:.4}", val_loss, thresholds.max_val_loss));
+                result.errors.push(format!(
+                    "Val loss {:.4} exceeds threshold {:.4}",
+                    val_loss, thresholds.max_val_loss
+                ));
             } else {
                 result.checks_passed.push("val_loss".to_string());
             }
         }
-        
+
         if let Some(train_loss) = metrics.final_train_loss {
             if train_loss > thresholds.max_train_loss {
-                result.errors.push(format!("Train loss {:.4} exceeds threshold {:.4}", train_loss, thresholds.max_train_loss));
+                result.errors.push(format!(
+                    "Train loss {:.4} exceeds threshold {:.4}",
+                    train_loss, thresholds.max_train_loss
+                ));
             } else {
                 result.checks_passed.push("train_loss".to_string());
             }
         }
-        
+
         if metrics.early_stopped && !thresholds.allow_early_stop {
             result.warnings.push("Training early stopped".to_string());
         }
-        
+
         if metrics.is_overfitting(5, 0.001) {
             result.warnings.push("Overfitting detected".to_string());
         }
-        
+
         if metrics.total_duration_secs > thresholds.max_duration_secs {
-            result.warnings.push(format!("Training took {}s, max allowed {}", metrics.total_duration_secs, thresholds.max_duration_secs));
+            result.warnings.push(format!(
+                "Training took {}s, max allowed {}",
+                metrics.total_duration_secs, thresholds.max_duration_secs
+            ));
         }
-        
+
         if metrics.peak_memory_mb > thresholds.max_memory_mb {
-            result.warnings.push(format!("Peak memory {}MB exceeds {}MB", metrics.peak_memory_mb, thresholds.max_memory_mb));
+            result.warnings.push(format!(
+                "Peak memory {}MB exceeds {}MB",
+                metrics.peak_memory_mb, thresholds.max_memory_mb
+            ));
         }
-        
+
         result.passed = result.errors.is_empty();
         result
     }
-    
+
     /// Valida contra un baseline (modelo previo)
     pub fn validate_against_baseline(
         current: &TrainingMetrics,
@@ -324,21 +377,23 @@ impl TrainingValidator {
         thresholds: &ValidationThresholds,
     ) -> ValidationResult {
         let mut result = Self::validate_against_thresholds(current, thresholds);
-        
+
         let comparison = TrainingComparator::compare(baseline, current);
-        
+
         if !comparison.a_better_val {
-            result.warnings.push("Validation loss worse than baseline".to_string());
+            result
+                .warnings
+                .push("Validation loss worse than baseline".to_string());
         }
-        
+
         if comparison.a_faster {
             result.checks_passed.push("faster_training".to_string());
         }
-        
+
         if comparison.a_less_memory {
             result.checks_passed.push("less_memory".to_string());
         }
-        
+
         result
     }
 }
@@ -359,7 +414,7 @@ impl Default for ValidationThresholds {
             max_val_loss: 2.0,
             max_train_loss: 3.0,
             max_duration_secs: 7200, // 2 hours
-            max_memory_mb: 8192, // 8GB
+            max_memory_mb: 8192,     // 8GB
             allow_early_stop: true,
             min_improvement: 0.01,
         }
@@ -378,7 +433,7 @@ impl ValidationResult {
     pub fn is_valid(&self) -> bool {
         self.passed && self.errors.is_empty()
     }
-    
+
     pub fn summary(&self) -> String {
         format!(
             "Validation: {} | Errors: {} | Warnings: {} | Checks: {}",
@@ -401,35 +456,50 @@ impl TrainingResultStore {
         Self { base_path }
     }
 
-    pub fn save(&self, run_id: &str, metrics: &TrainingMetrics, config: Option<&serde_json::Value>) -> Result<(), String> {
+    pub fn save(
+        &self,
+        run_id: &str,
+        metrics: &TrainingMetrics,
+        config: Option<&serde_json::Value>,
+    ) -> Result<(), String> {
         let run_dir = self.base_path.join(run_id);
         fs::create_dir_all(&run_dir).map_err(|e| e.to_string())?;
-        
+
         // Guardar métricas
         metrics.save_to_file(&run_dir.join("metrics.json"))?;
-        
+
         // Guardar config si existe
         if let Some(config) = config {
-            fs::write(run_dir.join("config.json"), serde_json::to_string_pretty(config).unwrap())
-                .map_err(|e| e.to_string())?;
+            fs::write(
+                run_dir.join("config.json"),
+                serde_json::to_string_pretty(config).unwrap(),
+            )
+            .map_err(|e| e.to_string())?;
         }
-        
+
         // Guardar metadata
         let metadata = serde_json::json!({
             "timestamp": chrono::Utc::now().to_rfc3339(),
             "run_id": run_id,
         });
-        fs::write(run_dir.join("metadata.json"), serde_json::to_string_pretty(&metadata).unwrap())
-            .map_err(|e| e.to_string())?;
-        
+        fs::write(
+            run_dir.join("metadata.json"),
+            serde_json::to_string_pretty(&metadata).unwrap(),
+        )
+        .map_err(|e| e.to_string())?;
+
         Ok(())
     }
 
-    pub fn load(&self, run_id: &str) -> Result<(TrainingMetrics, Option<serde_json::Value>), String> {
+    pub fn load(
+        &self,
+        run_id: &str,
+    ) -> Result<(TrainingMetrics, Option<serde_json::Value>), String> {
         let run_dir = self.base_path.join(run_id);
         let metrics = TrainingMetrics::load_from_file(&run_dir.join("metrics.json"))?;
         let config = if run_dir.join("config.json").exists() {
-            let content = fs::read_to_string(run_dir.join("config.json")).map_err(|e| e.to_string())?;
+            let content =
+                fs::read_to_string(run_dir.join("config.json")).map_err(|e| e.to_string())?;
             Some(serde_json::from_str(&content).unwrap())
         } else {
             None
@@ -457,7 +527,12 @@ impl TrainingResultStore {
                 results.push((run_id.to_string(), metrics));
             }
         }
-        Ok(TrainingComparator::generate_report(&results.iter().map(|(n, m)| (n.as_str(), m)).collect::<Vec<_>>()))
+        Ok(TrainingComparator::generate_report(
+            &results
+                .iter()
+                .map(|(n, m)| (n.as_str(), m))
+                .collect::<Vec<_>>(),
+        ))
     }
 }
 
@@ -472,7 +547,7 @@ mod tests {
         metrics.record_epoch(0.8, Some(0.7), 0.001, 10, 100);
         metrics.record_epoch(0.6, Some(0.6), 0.001, 10, 100);
         metrics.finalize(std::time::Duration::from_secs(30), false, None, None);
-        
+
         assert_eq!(metrics.epoch_losses.len(), 3);
         assert!(metrics.best_val_loss.is_some());
         assert_eq!(metrics.best_epoch, 2);
@@ -487,7 +562,7 @@ mod tests {
         metrics.record_epoch(0.6, Some(0.75), 0.001, 10, 100); // val sube
         metrics.record_epoch(0.4, Some(0.9), 0.001, 10, 100); // val sube más
         metrics.finalize(std::time::Duration::from_secs(40), false, None, None);
-        
+
         assert!(metrics.is_overfitting(3, 0.001));
     }
 
@@ -499,7 +574,7 @@ mod tests {
             metrics.record_epoch(0.5, Some(0.5), 0.001, 10, 100);
         }
         metrics.finalize(std::time::Duration::from_secs(100), false, None, None);
-        
+
         assert!(metrics.has_converged(5, 0.01));
     }
 
@@ -509,7 +584,7 @@ mod tests {
         tracker.start_epoch();
         std::thread::sleep(std::time::Duration::from_millis(10));
         tracker.end_epoch(1.0, Some(0.8), 0.001, 100);
-        
+
         tracker.finalize(false, None, None);
         let summary = tracker.get_summary();
         assert_eq!(summary.total_epochs, 1);
@@ -521,12 +596,12 @@ mod tests {
         a.record_epoch(1.0, Some(0.8), 0.001, 10, 100);
         a.record_epoch(0.8, Some(0.7), 0.001, 10, 100);
         a.finalize(std::time::Duration::from_secs(20), false, None, None);
-        
+
         let mut b = TrainingMetrics::new();
         b.record_epoch(1.2, Some(0.9), 0.001, 10, 100);
         b.record_epoch(1.0, Some(0.8), 0.001, 10, 100);
         b.finalize(std::time::Duration::from_secs(25), false, None, None);
-        
+
         let comparison = TrainingComparator::compare(&a, &b);
         assert!(comparison.a_better_val); // a tiene val loss menor
         assert!(comparison.a_faster); // a más rápido
@@ -543,11 +618,11 @@ mod tests {
             overfitting_detected: false,
             ..Default::default()
         };
-        
+
         let thresholds = ValidationThresholds::default();
         let result = TrainingValidator::validate_against_thresholds(&metrics, &thresholds);
         assert!(result.passed);
-        
+
         // Test failure case
         let bad_metrics = TrainingMetrics {
             final_val_loss: Some(3.0), // Exceeds threshold

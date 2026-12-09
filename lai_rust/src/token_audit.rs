@@ -283,19 +283,16 @@ pub fn audit_with_tokenizer(
     let registry = ToolRegistry::new();
     let tools = registry.get_tools_schema_for(profile);
     let tools_json = serde_json::to_string(&tools).unwrap_or_default();
-    
+
     let (tool_tokens, system_tokens) = if has_real_tokenizer(model_name) {
         (
             count_tokens_real(model_name, &tools_json),
             count_tokens_real(model_name, system_prompt),
         )
     } else {
-        (
-            estimate_tokens(&tools_json),
-            estimate_tokens(system_prompt),
-        )
+        (estimate_tokens(&tools_json), estimate_tokens(system_prompt))
     };
-    
+
     let safety_reserve = context_window.saturating_mul(5) / 100;
 
     let fixed = tool_tokens + system_tokens;
@@ -353,7 +350,15 @@ pub fn audit_all_with_tokenizer(
         ToolProfile::Minimal,
     ]
     .into_iter()
-    .map(|p| audit_with_tokenizer(context_window, model_name, p, system_prompt, response_reserve))
+    .map(|p| {
+        audit_with_tokenizer(
+            context_window,
+            model_name,
+            p,
+            system_prompt,
+            response_reserve,
+        )
+    })
     .collect()
 }
 

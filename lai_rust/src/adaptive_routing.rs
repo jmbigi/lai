@@ -255,11 +255,21 @@ impl RoutingHistory {
         Self::push_limited(&mut self.repairability, record, self.window_size);
     }
 
-    pub fn get_repairability(&self, task_class: &TaskClass, primary: &str, backup: &str) -> Option<f32> {
+    pub fn get_repairability(
+        &self,
+        task_class: &TaskClass,
+        primary: &str,
+        backup: &str,
+    ) -> Option<f32> {
         let relevant: Vec<&RepairabilityRecord> = self
             .repairability
             .iter()
-            .filter(|r| r.task_class == *task_class && r.primary_model == primary && r.backup_model == backup && r.escalated)
+            .filter(|r| {
+                r.task_class == *task_class
+                    && r.primary_model == primary
+                    && r.backup_model == backup
+                    && r.escalated
+            })
             .collect();
         if relevant.is_empty() {
             return None;

@@ -347,13 +347,13 @@ impl LoRATrainer {
                     if use_fim && fim_sample_count < fim_target {
                         // Formato FIM: <fim_prefix> prompt <fim_suffix> <fim_middle> completion
                         out.push_str(fim_prefix);
-                        out.push_str(" ");
+                        out.push(' ');
                         out.push_str(text.trim());
-                        out.push_str(" ");
+                        out.push(' ');
                         out.push_str(fim_suffix);
-                        out.push_str(" ");
+                        out.push(' ');
                         out.push_str(fim_middle);
-                        out.push_str(" ");
+                        out.push(' ');
                         // Para FIM, el completion sería el "middle" (lo que va en el medio)
                         // En este formato simple, usamos el completion como middle
                         out.push_str(match &sample.completion {

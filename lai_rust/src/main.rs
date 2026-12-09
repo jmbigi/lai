@@ -487,7 +487,10 @@ enum Commands {
         #[arg(long, default_value = "6", help = "Pilot repetitions to reach n>=30")]
         pilot_reps: u32,
         /// Hardware tier para configuración automática (tier0, tier1, tier2)
-        #[arg(long, help = "Hardware tier for auto-configuration: tier0, tier1, tier2")]
+        #[arg(
+            long,
+            help = "Hardware tier for auto-configuration: tier0, tier1, tier2"
+        )]
         hardware_tier: Option<String>,
         /// Timeout por instancia en segundos
         #[arg(long, help = "Timeout per instance in seconds")]
@@ -940,10 +943,10 @@ async fn main() -> anyhow::Result<()> {
             run_id,
             predictions,
             scaffolding_version,
-                pilot_n30,
-                pilot_reps,
-                hardware_tier,
-                timeout_secs,
+            pilot_n30,
+            pilot_reps,
+            hardware_tier,
+            timeout_secs,
         }) => {
             let opts = lai::swebench_cli::SweBenchOptions {
                 model,

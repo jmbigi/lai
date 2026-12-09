@@ -22,8 +22,8 @@
 //!
 //! Todos los niveles exponen métricas via telemetry para auditoría (Regla 14).
 
-use sha2::{Digest, Sha256};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -48,10 +48,10 @@ pub struct CacheEntry<V> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CacheLevel {
-    KvPrefix,      // Nivel 1: KV cache prefix reuse (llama.cpp)
+    KvPrefix,       // Nivel 1: KV cache prefix reuse (llama.cpp)
     StaticAnalysis, // Nivel 2: AST / análisis estático (RepoMap)
-    ToolResult,    // Nivel 3: Resultados de herramientas
-    TestResult,    // Nivel 3b: Resultados de tests (invalidación estricta)
+    ToolResult,     // Nivel 3: Resultados de herramientas
+    TestResult,     // Nivel 3b: Resultados de tests (invalidación estricta)
 }
 
 /// Estadísticas de un nivel de caché.
@@ -67,7 +67,11 @@ pub struct CacheLevelStats {
 impl CacheLevelStats {
     pub fn hit_rate(&self) -> Option<f64> {
         let total = self.hits + self.misses;
-        if total == 0 { None } else { Some(self.hits as f64 / total as f64) }
+        if total == 0 {
+            None
+        } else {
+            Some(self.hits as f64 / total as f64)
+        }
     }
 }
 
@@ -162,7 +166,11 @@ impl MultiLevelCache {
     // ========== Nivel 2: Análisis Estático (AST/RepoMap) ==========
 
     /// Obtiene entrada de caché de análisis estático si es válida.
-    pub fn get_static_analysis(&self, file_path: &Path, deps_hash: &str) -> Option<serde_json::Value> {
+    pub fn get_static_analysis(
+        &self,
+        file_path: &Path,
+        deps_hash: &str,
+    ) -> Option<serde_json::Value> {
         let key = file_path.to_string_lossy().to_string();
         let mut cache = self.static_analysis.lock().unwrap();
         if let Some(entry) = cache.get(&key) {
@@ -184,13 +192,21 @@ impl MultiLevelCache {
     }
 
     /// Almacena resultado de análisis estático.
-    pub fn put_static_analysis(&mut self, file_path: &Path, deps_hash: String, value: serde_json::Value) {
+    pub fn put_static_analysis(
+        &mut self,
+        file_path: &Path,
+        deps_hash: String,
+        value: serde_json::Value,
+    ) {
         let key = file_path.to_string_lossy().to_string();
         let mut cache = self.static_analysis.lock().unwrap();
         let entry = CacheEntry {
             value,
             deps_hash,
-            created_at: SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs(),
+            created_at: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_secs(),
             access_count: 0,
         };
         cache.insert(key, entry);
@@ -207,9 +223,13 @@ impl MultiLevelCache {
         env: &HashMap<String, String>,
         dep_files: &[PathBuf],
     ) -> Option<serde_json::Value> {
-        let content = format!("{}:{}", tool_name, serde_json::to_string(args).unwrap_or_default());
+        let content = format!(
+            "{}:{}",
+            tool_name,
+            serde_json::to_string(args).unwrap_or_default()
+        );
         let deps_hash = Self::compute_deps_hash(&content, args, env, dep_files);
-        let key = format!("{}::{}", tool_name, deps_hash[..16].to_string());
+        let key = format!("{}::{}", tool_name, &deps_hash[..16]);
 
         let mut cache = self.tool_results.lock().unwrap();
         if let Some(entry) = cache.get(&key) {
@@ -238,15 +258,22 @@ impl MultiLevelCache {
         dep_files: &[PathBuf],
         value: serde_json::Value,
     ) {
-        let content = format!("{}:{}", tool_name, serde_json::to_string(args).unwrap_or_default());
+        let content = format!(
+            "{}:{}",
+            tool_name,
+            serde_json::to_string(args).unwrap_or_default()
+        );
         let deps_hash = Self::compute_deps_hash(&content, args, env, dep_files);
-        let key = format!("{}::{}", tool_name, deps_hash[..16].to_string());
+        let key = format!("{}::{}", tool_name, &deps_hash[..16]);
 
         let mut cache = self.tool_results.lock().unwrap();
         let entry = CacheEntry {
             value,
             deps_hash,
-            created_at: SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs(),
+            created_at: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_secs(),
             access_count: 0,
         };
         cache.insert(key, entry);
@@ -275,7 +302,7 @@ impl MultiLevelCache {
             }
         }
         let deps_hash = format!("{:x}", hasher.finalize());
-        let key = format!("test::{}", deps_hash[..16].to_string());
+        let key = format!("test::{}", &deps_hash[..16]);
 
         let mut cache = self.test_results.lock().unwrap();
         if let Some(entry) = cache.get(&key) {
@@ -316,13 +343,16 @@ impl MultiLevelCache {
             }
         }
         let deps_hash = format!("{:x}", hasher.finalize());
-        let key = format!("test::{}", deps_hash[..16].to_string());
+        let key = format!("test::{}", &deps_hash[..16]);
 
         let mut cache = self.test_results.lock().unwrap();
         let entry = CacheEntry {
             value: result,
             deps_hash,
-            created_at: SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs(),
+            created_at: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_secs(),
             access_count: 0,
         };
         cache.insert(key, entry);
@@ -404,7 +434,8 @@ impl MultiLevelCache {
             let cache: HashMap<String, CacheEntry<serde_json::Value>> =
                 serde_json::from_str(&text).map_err(|e| e.to_string())?;
             *self.static_analysis.lock().unwrap() = cache;
-            self.static_analysis_stats.lock().unwrap().entries = self.static_analysis.lock().unwrap().len();
+            self.static_analysis_stats.lock().unwrap().entries =
+                self.static_analysis.lock().unwrap().len();
         }
 
         // Nivel 3
@@ -414,7 +445,8 @@ impl MultiLevelCache {
             let cache: HashMap<String, CacheEntry<serde_json::Value>> =
                 serde_json::from_str(&text).map_err(|e| e.to_string())?;
             *self.tool_results.lock().unwrap() = cache;
-            self.tool_results_stats.lock().unwrap().entries = self.tool_results.lock().unwrap().len();
+            self.tool_results_stats.lock().unwrap().entries =
+                self.tool_results.lock().unwrap().len();
         }
 
         // Nivel 3b
@@ -424,7 +456,8 @@ impl MultiLevelCache {
             let cache: HashMap<String, CacheEntry<TestResultCache>> =
                 serde_json::from_str(&text).map_err(|e| e.to_string())?;
             *self.test_results.lock().unwrap() = cache;
-            self.test_results_stats.lock().unwrap().entries = self.test_results.lock().unwrap().len();
+            self.test_results_stats.lock().unwrap().entries =
+                self.test_results.lock().unwrap().len();
         }
 
         Ok(())
@@ -442,33 +475,64 @@ pub struct MultiLevelCacheStats {
 
 impl MultiLevelCacheStats {
     pub fn total_hits(&self) -> u64 {
-        self.kv_prefix.hits + self.static_analysis.hits + self.tool_results.hits + self.test_results.hits
+        self.kv_prefix.hits
+            + self.static_analysis.hits
+            + self.tool_results.hits
+            + self.test_results.hits
     }
     pub fn total_misses(&self) -> u64 {
-        self.kv_prefix.misses + self.static_analysis.misses + self.tool_results.misses + self.test_results.misses
+        self.kv_prefix.misses
+            + self.static_analysis.misses
+            + self.tool_results.misses
+            + self.test_results.misses
     }
     pub fn overall_hit_rate(&self) -> Option<f64> {
         let total_hits = self.total_hits();
         let total = total_hits + self.total_misses();
-        if total == 0 { None } else { Some(total_hits as f64 / total as f64) }
+        if total == 0 {
+            None
+        } else {
+            Some(total_hits as f64 / total as f64)
+        }
     }
     pub fn render(&self) -> String {
         let mut out = String::new();
         out.push_str("=== Multi-Level Cache Stats ===\n");
-        out.push_str(&format!("  KV Prefix (L1):     hits={} misses={} rate={:.1}%\n",
-            self.kv_prefix.hits, self.kv_prefix.misses,
-            self.kv_prefix.hit_rate().unwrap_or(0.0) * 100.0));
-        out.push_str(&format!("  Static Analysis (L2): hits={} misses={} inval={} rate={:.1}% entries={}\n",
-            self.static_analysis.hits, self.static_analysis.misses, self.static_analysis.invalidations,
-            self.static_analysis.hit_rate().unwrap_or(0.0) * 100.0, self.static_analysis.entries));
-        out.push_str(&format!("  Tool Results (L3):    hits={} misses={} inval={} rate={:.1}% entries={}\n",
-            self.tool_results.hits, self.tool_results.misses, self.tool_results.invalidations,
-            self.tool_results.hit_rate().unwrap_or(0.0) * 100.0, self.tool_results.entries));
-        out.push_str(&format!("  Test Results (L3b):   hits={} misses={} inval={} rate={:.1}% entries={}\n",
-            self.test_results.hits, self.test_results.misses, self.test_results.invalidations,
-            self.test_results.hit_rate().unwrap_or(0.0) * 100.0, self.test_results.entries));
+        out.push_str(&format!(
+            "  KV Prefix (L1):     hits={} misses={} rate={:.1}%\n",
+            self.kv_prefix.hits,
+            self.kv_prefix.misses,
+            self.kv_prefix.hit_rate().unwrap_or(0.0) * 100.0
+        ));
+        out.push_str(&format!(
+            "  Static Analysis (L2): hits={} misses={} inval={} rate={:.1}% entries={}\n",
+            self.static_analysis.hits,
+            self.static_analysis.misses,
+            self.static_analysis.invalidations,
+            self.static_analysis.hit_rate().unwrap_or(0.0) * 100.0,
+            self.static_analysis.entries
+        ));
+        out.push_str(&format!(
+            "  Tool Results (L3):    hits={} misses={} inval={} rate={:.1}% entries={}\n",
+            self.tool_results.hits,
+            self.tool_results.misses,
+            self.tool_results.invalidations,
+            self.tool_results.hit_rate().unwrap_or(0.0) * 100.0,
+            self.tool_results.entries
+        ));
+        out.push_str(&format!(
+            "  Test Results (L3b):   hits={} misses={} inval={} rate={:.1}% entries={}\n",
+            self.test_results.hits,
+            self.test_results.misses,
+            self.test_results.invalidations,
+            self.test_results.hit_rate().unwrap_or(0.0) * 100.0,
+            self.test_results.entries
+        ));
         if let Some(overall) = self.overall_hit_rate() {
-            out.push_str(&format!("  OVERALL:              {:.1}%\n", overall * 100.0));
+            out.push_str(&format!(
+                "  OVERALL:              {:.1}%\n",
+                overall * 100.0
+            ));
         }
         out
     }
@@ -482,7 +546,10 @@ mod tests {
     #[test]
     fn test_deps_hash_deterministic() {
         let mut args = HashMap::new();
-        args.insert("pattern".to_string(), serde_json::Value::String("test".to_string()));
+        args.insert(
+            "pattern".to_string(),
+            serde_json::Value::String("test".to_string()),
+        );
         let mut env = HashMap::new();
         env.insert("PATH".to_string(), "/usr/bin".to_string());
         let deps = vec![PathBuf::from("/tmp/test.txt")];
@@ -493,7 +560,10 @@ mod tests {
 
         // Cambiar args -> hash diferente
         let mut args2 = args.clone();
-        args2.insert("pattern".to_string(), serde_json::Value::String("other".to_string()));
+        args2.insert(
+            "pattern".to_string(),
+            serde_json::Value::String("other".to_string()),
+        );
         let hash3 = MultiLevelCache::compute_deps_hash("grep test", &args2, &env, &deps);
         assert_ne!(hash1, hash3, "hash debe cambiar con args diferentes");
     }
@@ -527,24 +597,36 @@ mod tests {
         let mut cache = MultiLevelCache::new(dir.path());
 
         let mut args = HashMap::new();
-        args.insert("pattern".to_string(), serde_json::Value::String("test".to_string()));
+        args.insert(
+            "pattern".to_string(),
+            serde_json::Value::String("test".to_string()),
+        );
         let mut env = HashMap::new();
         env.insert("PATH".to_string(), "/usr/bin".to_string());
         let dep_files = vec![PathBuf::from("/tmp/test.txt")];
         let value = serde_json::json!({"output": "match found"});
 
         // Miss inicial
-        assert!(cache.get_tool_result("grep", &args, &env, &dep_files).is_none());
+        assert!(cache
+            .get_tool_result("grep", &args, &env, &dep_files)
+            .is_none());
 
         // Put y hit
         cache.put_tool_result("grep", &args, &env, &dep_files, value.clone());
-        let result = cache.get_tool_result("grep", &args, &env, &dep_files).unwrap();
+        let result = cache
+            .get_tool_result("grep", &args, &env, &dep_files)
+            .unwrap();
         assert_eq!(result, value);
 
         // Cambio en args -> miss (diferente key, no invalidación)
         let mut args2 = args.clone();
-        args2.insert("pattern".to_string(), serde_json::Value::String("other".to_string()));
-        assert!(cache.get_tool_result("grep", &args2, &env, &dep_files).is_none());
+        args2.insert(
+            "pattern".to_string(),
+            serde_json::Value::String("other".to_string()),
+        );
+        assert!(cache
+            .get_tool_result("grep", &args2, &env, &dep_files)
+            .is_none());
 
         // Test invalidación real: mismo key, diferente deps_hash (simulando cambio en deps)
         // Simulamos cambiando el hash de deps manualmente en la caché
@@ -573,7 +655,7 @@ mod tests {
         // Put y hit
         cache.put_test_result(test_cmd.clone(), covered.clone(), result.clone());
         let cached = cache.get_test_result(&test_cmd, &covered).unwrap();
-        assert_eq!(cached.passed, true);
+        assert!(cached.passed);
 
         // Modificar archivo cubierto -> invalidación estricta
         // (En test real se modificaría el archivo; aquí simulamos hash diferente)
@@ -586,13 +668,16 @@ mod tests {
         let file = dir.path().join("test.txt");
         std::fs::write(&file, "content v1").unwrap();
 
-        let mut args = HashMap::new();
+        let args = HashMap::new();
         let env = HashMap::new();
         let deps = vec![file.clone()];
 
         let hash1 = MultiLevelCache::compute_deps_hash("cat", &args, &env, &deps);
         std::fs::write(&file, "content v2").unwrap();
         let hash2 = MultiLevelCache::compute_deps_hash("cat", &args, &env, &deps);
-        assert_ne!(hash1, hash2, "hash debe cambiar cuando cambia contenido de archivo dep");
+        assert_ne!(
+            hash1, hash2,
+            "hash debe cambiar cuando cambia contenido de archivo dep"
+        );
     }
 }

@@ -12,7 +12,7 @@
 //! - `lai resume <checkpoint_id>` — restaura estado exacto y continúa
 //! - Verificación de integridad: SHA-256 del estado restaurado debe coincidir
 
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -157,8 +157,10 @@ impl CheckpointStore {
         let rows = stmt.query_map(params![session_id], |row| {
             let data_json: String = row.get(6)?;
             let created_json: String = row.get(7)?;
-            let file_snapshots: HashMap<String, FileSnapshot> = serde_json::from_str(&data_json).unwrap_or_default();
-            let created_files: Vec<String> = serde_json::from_str(&created_json).unwrap_or_default();
+            let file_snapshots: HashMap<String, FileSnapshot> =
+                serde_json::from_str(&data_json).unwrap_or_default();
+            let created_files: Vec<String> =
+                serde_json::from_str(&created_json).unwrap_or_default();
 
             Ok(DurableCheckpoint {
                 id: row.get(0)?,
@@ -222,7 +224,10 @@ impl CheckpointStore {
 
             // Verificar integridad del archivo restaurado
             if !snapshot.verify() {
-                anyhow::bail!("Integridad fallida al restaurar {}: hash no coincide", rel_path);
+                anyhow::bail!(
+                    "Integridad fallida al restaurar {}: hash no coincide",
+                    rel_path
+                );
             }
         }
 
@@ -235,7 +240,9 @@ impl CheckpointStore {
         }
 
         // 3. Verificar hash del estado completo
-        let all_paths: Vec<PathBuf> = checkpoint.file_snapshots.keys()
+        let all_paths: Vec<PathBuf> = checkpoint
+            .file_snapshots
+            .keys()
             .chain(checkpoint.created_files.iter())
             .map(PathBuf::from)
             .collect();
@@ -304,7 +311,10 @@ mod tests {
         let store = CheckpointStore::new(dir.path()).unwrap();
 
         let mut snapshots = HashMap::new();
-        snapshots.insert("test.txt".to_string(), FileSnapshot::new("hello world".to_string()));
+        snapshots.insert(
+            "test.txt".to_string(),
+            FileSnapshot::new("hello world".to_string()),
+        );
 
         let cp = DurableCheckpoint {
             id: "test-cp-1".to_string(),
@@ -322,7 +332,10 @@ mod tests {
         let loaded = store.load("test-cp-1").unwrap().unwrap();
         assert_eq!(loaded.id, "test-cp-1");
         assert_eq!(loaded.session_id, "session-1");
-        assert_eq!(loaded.file_snapshots.get("test.txt").unwrap().content, "hello world");
+        assert_eq!(
+            loaded.file_snapshots.get("test.txt").unwrap().content,
+            "hello world"
+        );
     }
 
     #[test]
@@ -334,9 +347,15 @@ mod tests {
         std::fs::write(dir.path().join("existing.txt"), "original").unwrap();
 
         let mut snapshots = HashMap::new();
-        snapshots.insert("existing.txt".to_string(), FileSnapshot::new("modified".to_string()));
+        snapshots.insert(
+            "existing.txt".to_string(),
+            FileSnapshot::new("modified".to_string()),
+        );
         // new_file.rs es un archivo nuevo - su contenido va en file_snapshots
-        snapshots.insert("new_file.rs".to_string(), FileSnapshot::new("new content".to_string()));
+        snapshots.insert(
+            "new_file.rs".to_string(),
+            FileSnapshot::new("new content".to_string()),
+        );
 
         let cp = DurableCheckpoint {
             id: "test-cp-2".to_string(),
@@ -354,10 +373,7 @@ mod tests {
         std::fs::write(dir.path().join("new_file.rs"), "new content").unwrap();
 
         // Calcular hash correcto DESPUÉS de escribir los archivos correctos
-        let all_paths = vec![
-            PathBuf::from("existing.txt"),
-            PathBuf::from("new_file.rs"),
-        ];
+        let all_paths = vec![PathBuf::from("existing.txt"), PathBuf::from("new_file.rs")];
         let correct_hash = store.compute_workspace_hash(&all_paths).unwrap();
 
         let mut cp_with_hash = cp;
@@ -372,8 +388,14 @@ mod tests {
         store.restore(&cp_with_hash).unwrap();
 
         // Verificar estado restaurado
-        assert_eq!(std::fs::read_to_string(dir.path().join("existing.txt")).unwrap(), "modified");
-        assert_eq!(std::fs::read_to_string(dir.path().join("new_file.rs")).unwrap(), "new content");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("existing.txt")).unwrap(),
+            "modified"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("new_file.rs")).unwrap(),
+            "new content"
+        );
     }
 
     #[test]

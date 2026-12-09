@@ -1208,7 +1208,13 @@ pub async fn create_plan_from_task(
         );
         let mut hierarchy_mut = hierarchy;
         let exec_result = hierarchy_mut
-            .execute_tree(&registry, &routing_policy, max_iterations, plan_budget, repair_budget)
+            .execute_tree(
+                &registry,
+                &routing_policy,
+                max_iterations,
+                plan_budget,
+                repair_budget,
+            )
             .await?;
         println!(
             "Ejecución completada: success={} state={:?} steps={} failed_step={:?}",
@@ -1304,11 +1310,33 @@ pub fn should_decompose(task: &str, workspace_files: usize) -> bool {
     if single && workspace_files == 0 {
         // Complejidad implícita: múltiples requisitos, casos de error, formatos específicos.
         const COMPLEXITY_MARKERS: &[&str] = &[
-            "formato", "format", "validad", "validat", "caso", "casos",
-            "error", "raise", "valueerror", "exception", "excepción",
-            "vacío", "empty", "múltiple", "multiple", "varios", "several",
-            "h/", "m/", "s/", "horas", "minutos", "segundos",
-            "parse", "convert", "convierte", "transform",
+            "formato",
+            "format",
+            "validad",
+            "validat",
+            "caso",
+            "casos",
+            "error",
+            "raise",
+            "valueerror",
+            "exception",
+            "excepción",
+            "vacío",
+            "empty",
+            "múltiple",
+            "multiple",
+            "varios",
+            "several",
+            "h/",
+            "m/",
+            "s/",
+            "horas",
+            "minutos",
+            "segundos",
+            "parse",
+            "convert",
+            "convierte",
+            "transform",
         ];
         let has_complexity = COMPLEXITY_MARKERS.iter().any(|m| lower.contains(m));
         if !has_complexity {

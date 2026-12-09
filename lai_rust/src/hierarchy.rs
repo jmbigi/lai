@@ -620,7 +620,15 @@ impl Hierarchy {
         plan_budget: Option<u32>,
         repair_budget: Option<u32>,
     ) -> Result<crate::change_engine::ExecutionResult, String> {
-        execute_subagent_tree(self, registry, routing_policy, max_iterations, plan_budget, repair_budget).await
+        execute_subagent_tree(
+            self,
+            registry,
+            routing_policy,
+            max_iterations,
+            plan_budget,
+            repair_budget,
+        )
+        .await
     }
 
     /// Busca un nodo mutable por ID.

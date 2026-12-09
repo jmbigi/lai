@@ -1347,7 +1347,7 @@ async fn execute_plan_steps(
                 break;
             }
         }
-       if let crate::session_budget::BudgetDecision::Blocked(reason) = session_budget.check_time()
+        if let crate::session_budget::BudgetDecision::Blocked(reason) = session_budget.check_time()
         {
             println!("⛔ Presupuesto de sesión agotado: {reason}");
             println!("   {}", session_budget.summary());
@@ -2716,17 +2716,21 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         let estimated_prompt =
             crate::session_budget::estimate_prompt_tokens(&messages, &native_tool_schemas);
         let mut reserve_tokens = estimated_prompt.saturating_add(4096);
-        
+
         // Primero intentar tokenizador local (Roadmap P1 #5)
         let model_name = &llm.model();
-        let local_tokens = crate::session_budget::estimate_prompt_tokens_real(model_name, &messages, &native_tool_schemas);
+        let local_tokens = crate::session_budget::estimate_prompt_tokens_real(
+            model_name,
+            &messages,
+            &native_tool_schemas,
+        );
         if local_tokens != estimated_prompt {
             println!(
                 "🔢 Tokens reales (tokenizador local): {local_tokens} (estimados {estimated_prompt})"
             );
             reserve_tokens = local_tokens.saturating_add(4096);
         }
-        
+
         // Si la estimación por caracteres se acerca al límite, se consulta el
         // tokenizador real de llama.cpp. Un fallo se reporta y se sigue con la
         // estimación conservadora (no se oculta).
@@ -3032,7 +3036,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                     Ok(TestRun::Passed) => {
                         last_tests_passed = Some(true);
                         println!("✅ Tests passed after edits.");
-                        
+
                         // B2: Contract properties validation (termination, side_effects, complexity)
                         // Parse contract from task description
                         let contract = crate::contract::Contract::from_description(opts.task);
@@ -3045,10 +3049,15 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                                     cwd.join(first_file)
                                 };
                                 if file_path.exists() {
-                                    println!("🔍 Validando propiedades del contrato ({})...", file_path.display());
+                                    println!(
+                                        "🔍 Validando propiedades del contrato ({})...",
+                                        file_path.display()
+                                    );
                                     let python = crate::contract::python_interpreter_for(&cwd);
                                     let timeout = std::time::Duration::from_secs(120);
-                                    match crate::contract::run_contract(&contract, &file_path, &python, timeout) {
+                                    match crate::contract::run_contract(
+                                        &contract, &file_path, &python, timeout,
+                                    ) {
                                         Ok(run) if run.passed => {
                                             println!("✅ Contrato superado: {}", run.summary());
                                         }
@@ -3077,7 +3086,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                                 }
                             }
                         }
-                        
+
                         emit(crate::tools::AgentEvent::TaskComplete {
                             success: true,
                             summary: "Project tests passed".into(),
@@ -3318,15 +3327,23 @@ Do not reply with analysis or questions — act."
             {
                 // Level 3: Tool Results Cache - check before execution (only for bash tools)
                 let dep_files = edited_files.iter().map(PathBuf::from).collect::<Vec<_>>();
-                if let Some(cached) = tool_cache.get_tool_result(name_str, &arguments, &HashMap::new(), &dep_files) {
+                if let Some(cached) =
+                    tool_cache.get_tool_result(name_str, &arguments, &HashMap::new(), &dep_files)
+                {
                     println!("  ↻ Cache hit for {}", name_str);
                     // Deserialize cached JSON back to ToolResponseType
                     match serde_json::from_value::<crate::tools::ToolResponseType>(cached) {
                         Ok(response) => Ok(response),
-                        Err(_) => tools.call_tool(name_str, arguments.clone(), tool_ctx.clone()).await,
+                        Err(_) => {
+                            tools
+                                .call_tool(name_str, arguments.clone(), tool_ctx.clone())
+                                .await
+                        }
                     }
                 } else {
-                    tools.call_tool(name_str, arguments.clone(), tool_ctx.clone()).await
+                    tools
+                        .call_tool(name_str, arguments.clone(), tool_ctx.clone())
+                        .await
                 }
             } else if let Some(func) = tools.tools.get(name_str) {
                 // Skip cache for function tools (no simple serialization)
@@ -3457,11 +3474,11 @@ Do not reply with analysis or questions — act."
             // Level 3: Tool Results Cache - store result after execution (only on success)
             if !matches!(&tool_result, crate::tools::ToolResponseType::Error { .. }) {
                 let dep_files: Vec<PathBuf> = edited_files.iter().map(PathBuf::from).collect();
-                let mut empty_env = HashMap::new();
+                let empty_env = HashMap::new();
                 tool_cache.put_tool_result(
                     name_str,
                     &arguments,
-                    &mut empty_env,
+                    &empty_env,
                     &dep_files,
                     serde_json::to_value(&tool_result).unwrap_or(serde_json::Value::Null),
                 );
@@ -3574,9 +3591,13 @@ Do not reply with analysis or questions — act."
                             files_covered: modified_files_this_turn.clone(),
                         },
                     );
-                    if let Some(reason) =
-                        stagnation_stop(&mut stagnation, &output, &batch_hash, task, Some(modified_files_this_turn.clone()))
-                    {
+                    if let Some(reason) = stagnation_stop(
+                        &mut stagnation,
+                        &output,
+                        &batch_hash,
+                        task,
+                        Some(modified_files_this_turn.clone()),
+                    ) {
                         eprintln!("⛔ {reason}");
                         emit(crate::tools::AgentEvent::TaskComplete {
                             success: false,
@@ -4368,16 +4389,15 @@ fn stagnation_stop(
     task: &str,
     modified_files: Option<Vec<String>>,
 ) -> Option<String> {
-    let fingerprint =
-        crate::stagnation::FailureFingerprint::from_output_extended(
-            test_output,
-            &[],
-            &[],
-            None,
-            modified_files,
-            Some(patch_hash.to_string()),
-            Vec::new(),
-        );
+    let fingerprint = crate::stagnation::FailureFingerprint::from_output_extended(
+        test_output,
+        &[],
+        &[],
+        None,
+        modified_files,
+        Some(patch_hash.to_string()),
+        Vec::new(),
+    );
     // La hipótesis es el propio texto de la tarea en este turno; si el modelo
     // cambia de enfoque, `patch_hash` cambia y se permite un reintento.
     match detector.observe(&fingerprint, patch_hash, task) {
@@ -6052,7 +6072,7 @@ pub async fn cmd_plan(
             planner,
             plan_budget,
             repair_budget,
-            .. 
+            ..
         } => {
             // Los flags deben tener efecto real; aceptarlos y ignorarlos sería
             // un no-op silencioso (P1.19).
@@ -6148,7 +6168,13 @@ pub async fn cmd_plan(
                 let _session_id = format!("plan-execute-decompose-{}", Uuid::new_v4());
                 let _emit = |_event: AgentEvent| {};
                 match hierarchy
-                    .execute_tree(&registry, &routing_policy, max_iterations, plan_budget, repair_budget)
+                    .execute_tree(
+                        &registry,
+                        &routing_policy,
+                        max_iterations,
+                        plan_budget,
+                        repair_budget,
+                    )
                     .await
                 {
                     Ok(result) => println!(
@@ -6199,7 +6225,7 @@ pub async fn cmd_plan(
             max_nodes,
             token_budget,
             time_budget,
-            .. 
+            ..
         } => {
             let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
             let tree_path = cwd.join("PLAN_TREE.json");

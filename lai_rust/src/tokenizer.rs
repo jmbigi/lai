@@ -14,20 +14,20 @@
 //! Si no hay tokenizador local, cae a la estimación conservadora.
 
 #[cfg(feature = "specialization")]
-use tokenizers::{Tokenizer, Encoding};
+use tokenizers::{Encoding, Tokenizer};
 
 #[cfg(feature = "specialization")]
-use std::path::{Path, PathBuf};
+use anyhow::{Context, Result};
 #[cfg(feature = "specialization")]
-use std::fs;
-#[cfg(feature = "specialization")]
-use std::sync::OnceLock;
+use dirs;
 #[cfg(feature = "specialization")]
 use std::collections::HashMap;
 #[cfg(feature = "specialization")]
-use anyhow::{Result, Context};
+use std::fs;
 #[cfg(feature = "specialization")]
-use dirs;
+use std::path::{Path, PathBuf};
+#[cfg(feature = "specialization")]
+use std::sync::OnceLock;
 
 /// Tokenizador local usando la librería HuggingFace tokenizers.
 #[cfg(feature = "specialization")]
@@ -100,12 +100,15 @@ impl LocalTokenizer {
                 for entry in fs::read_dir(&hf_cache)? {
                     let entry = entry?;
                     let name = entry.file_name().to_string_lossy().to_string();
-                    if name.starts_with("models--") && name.contains(&model_name.replace('/', "--")) {
+                    if name.starts_with("models--") && name.contains(&model_name.replace('/', "--"))
+                    {
                         let snapshots = entry.path().join("snapshots");
                         if snapshots.exists() {
                             for snap_entry in fs::read_dir(&snapshots)? {
                                 let snap = snap_entry?;
-                                for tokenizer_name in ["tokenizer.json", "tokenizer.model", "vocab.json"] {
+                                for tokenizer_name in
+                                    ["tokenizer.json", "tokenizer.model", "vocab.json"]
+                                {
                                     let p = snap.path().join(tokenizer_name);
                                     if p.exists() {
                                         paths.push(p);
@@ -171,14 +174,19 @@ impl LocalTokenizer {
     }
 
     /// Cuenta tokens en un chat (mensajes + tools).
-    pub fn count_chat(&self, messages: &[crate::llm::Message], tools: &[crate::llm::ToolSchema]) -> usize {
+    pub fn count_chat(
+        &self,
+        messages: &[crate::llm::Message],
+        tools: &[crate::llm::ToolSchema],
+    ) -> usize {
         let text = crate::session_budget::prompt_text(messages, tools);
         self.count(&text)
     }
 
     /// Codifica y devuelve los IDs de tokens.
     pub fn encode(&self, text: &str) -> Vec<u32> {
-        self.tokenizer.encode(text, false)
+        self.tokenizer
+            .encode(text, false)
             .map(|e| e.get_ids().to_vec())
             .unwrap_or_default()
     }
@@ -196,7 +204,8 @@ impl LocalTokenizer {
 
 /// Caché global de tokenizadores cargados.
 #[cfg(feature = "specialization")]
-static TOKENIZER_CACHE: OnceLock<std::sync::Mutex<HashMap<String, LocalTokenizer>>> = OnceLock::new();
+static TOKENIZER_CACHE: OnceLock<std::sync::Mutex<HashMap<String, LocalTokenizer>>> =
+    OnceLock::new();
 
 /// Obtiene o carga un tokenizador del caché.
 #[cfg(feature = "specialization")]
@@ -228,7 +237,11 @@ pub fn count_tokens_real(model_name: &str, text: &str) -> usize {
 }
 
 /// Cuenta tokens de un chat completo (mensajes + tools).
-pub fn count_chat_tokens_real(model_name: &str, messages: &[crate::llm::Message], tools: &[crate::llm::ToolSchema]) -> usize {
+pub fn count_chat_tokens_real(
+    model_name: &str,
+    messages: &[crate::llm::Message],
+    tools: &[crate::llm::ToolSchema],
+) -> usize {
     #[cfg(feature = "specialization")]
     {
         if let Ok(tk) = get_or_load_tokenizer(model_name) {

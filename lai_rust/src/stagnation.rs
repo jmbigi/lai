@@ -36,7 +36,15 @@ impl FailureFingerprint {
         failing_tests: &[String],
         location: Option<&str>,
     ) -> Self {
-        Self::from_output_extended(error_text, symbols, failing_tests, location, None, None, Vec::new())
+        Self::from_output_extended(
+            error_text,
+            symbols,
+            failing_tests,
+            location,
+            None,
+            None,
+            Vec::new(),
+        )
     }
 
     /// Versión extendida con archivos modificados y hash de parche.
