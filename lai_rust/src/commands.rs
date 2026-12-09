@@ -3032,6 +3032,52 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                     Ok(TestRun::Passed) => {
                         last_tests_passed = Some(true);
                         println!("✅ Tests passed after edits.");
+                        
+                        // B2: Contract properties validation (termination, side_effects, complexity)
+                        // Parse contract from task description
+                        let contract = crate::contract::Contract::from_description(opts.task);
+                        if !contract.is_empty() {
+                            // Get the first modified file to validate
+                            if let Some(first_file) = modified_files_this_turn.first() {
+                                let file_path = if first_file.starts_with('/') {
+                                    PathBuf::from(first_file)
+                                } else {
+                                    cwd.join(first_file)
+                                };
+                                if file_path.exists() {
+                                    println!("🔍 Validando propiedades del contrato ({})...", file_path.display());
+                                    let python = crate::contract::python_interpreter_for(&cwd);
+                                    let timeout = std::time::Duration::from_secs(120);
+                                    match crate::contract::run_contract(&contract, &file_path, &python, timeout) {
+                                        Ok(run) if run.passed => {
+                                            println!("✅ Contrato superado: {}", run.summary());
+                                        }
+                                        Ok(run) => {
+                                            eprintln!(
+                                                "⚠ Contrato NO superado: {}. Reintentando...",
+                                                run.summary()
+                                            );
+                                            // Feed contract failure back to model
+                                            messages.push(crate::llm::Message {
+                                                role: "user".into(),
+                                                content: format!(
+                                                    "EL CONTRATO FALLÓ. La implementación compila y pasa tests pero NO cumple la especificación.\n\nFallos del contrato:\n{}\n\nCorrige el comportamiento para cumplir la especificación. No hardcodees los ejemplos.\n\nTASK:\n{task}",
+                                                    run.summary()
+                                                ),
+                                                tool_calls: None,
+                                                tool_call_id: None,
+                                                name: None,
+                                            });
+                                            continue;
+                                        }
+                                        Err(e) => {
+                                            eprintln!("⚠ Error ejecutando contrato: {e}");
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        
                         emit(crate::tools::AgentEvent::TaskComplete {
                             success: true,
                             summary: "Project tests passed".into(),
