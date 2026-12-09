@@ -52,7 +52,7 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | R6 | Router por reparabilidad (REQ-051) | ❌ | Requiere corridas emparejadas base/escalado. |
 | R7 | Piloto IFIM (REQ-052) | ❌ | Bloqueado por R5; se evalúa con su métrica, no con SWE privado. |
 | R8 | KV `f16` vs `q8_0` medido en este equipo | ✅ | `DOCS/MEDICION_KV_CACHE_2026-12-09.md`: 104 MiB menos en 8K; velocidad sin diferencia detectable con n=3; perplejidad **no medida** (falta `llama-perplexity`). |
-| R9 | Medir especulación (`--spec-draft-n-max`) | ❌ | El flag existe y se pasa a llama.cpp; falta medición. |
+| R9 | Medir especulación | ✅ | `DOCS/MEDICION_ESPECULACION_2026-12-09.md`: `ngram-simple` +3,5 % con n=3 (no medible) en generación novel; no activar por defecto. |
 
 ## 3. Pendientes heredados (2026-12-06)
 
@@ -84,8 +84,7 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 2. ~~R2~~ — hecho: registrar un adaptador sin auditoría ya es un error explícito.
 3. **R3** — medir el refinador sobre parches de `auto`; si la muestra es pequeña,
    declararlo PRELIMINAR (Regla 12).
-4. ~~R8~~ — medido. **R9** (especulación) sigue pendiente: el flag existe y se
-   pasa a llama.cpp; falta medir con el mismo protocolo que R8.
+4. ~~R8~~ y ~~R9~~ — medidos. Ninguno muestra ganancia clara en CPU.
 5. **R4/R5** — solo con decisión explícita de Regla 0.
 6. **F2** — decisión del operador (instalar llama.cpp con `LLAMA_BUILD_TESTS=ON`).
 
