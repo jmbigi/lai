@@ -1400,3 +1400,20 @@
     test que falle si el extractor deja de detectar el JSON desnudo.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-077
+  proyecto: lai
+  fase: correccion
+  categoria: unidades
+  problema: >-
+    `lai init` generaba AGENTS.md con «15398.9 GB RAM» en un equipo de 16 GB.
+    `sysinfo::System::total_memory()` devuelve bytes desde la 0.26, pero el
+    código dividía solo por 1024 (dejaba KB) y el valor se etiquetaba como MB y
+    luego como GB, inflando la cifra x1024.
+  recomendacion: >-
+    Aislar las conversiones de unidades en funciones testables (p. ej.
+    bytes_to_mb = bytes / 1024²) y contrastar la cifra con una fuente externa
+    (`free -m`) en la verificación. Un test que compare 16 GiB -> 16384 MB
+    habría fallado antes del arreglo.
+  estado: implementada
+  fecha: 2026-12-09

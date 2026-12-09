@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - La descarga en modo interactivo descartaba el `stderr` de `ollama` (pipe
   nunca drenado) y ocultaba la causa real del fallo; ahora captura la salida y
   muestra el error de Ollama.
+- `lai init` reportaba la RAM multiplicada por 1024 («15398.9 GB» en un equipo
+  de 16 GB): `sysinfo` devuelve bytes y el código dividía solo por 1024. Ahora
+  convierte a MB con `bytes_to_mb` (÷ 1024²).
 - `lai chat` interactivo imprimía la tool call cruda (p. ej.
   `{"name": "todo", ...}`) y terminaba sin ejecutarla cuando el modelo la emitía
   como JSON desnudo en texto. Ahora usa la misma detección (nativa + fallbacks)

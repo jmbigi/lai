@@ -28,6 +28,15 @@ fn debug_enabled() -> bool {
     std::env::var_os("LAI_DEBUG").is_some()
 }
 
+/// Convierte bytes a mebibytes (MB) para las cifras de hardware.
+///
+/// `sysinfo::System::total_memory()` devuelve bytes desde la 0.26; el wizard
+/// almacena MB. Aislar la conversión permite testearla y evita repetir el
+/// factor 1024 por error.
+fn bytes_to_mb(bytes: u64) -> u64 {
+    bytes / (1024 * 1024)
+}
+
 /// Hardware information detected from the system
 #[derive(Debug, Clone)]
 pub struct HardwareInfo {
@@ -305,8 +314,11 @@ impl InitWizard {
         let mut sys = System::new_all();
         sys.refresh_all();
 
-        // RAM
-        let total_ram_mb = sys.total_memory() / 1024;
+        // RAM. `sysinfo` 0.30 devuelve `total_memory()` en **bytes**; el resto
+        // del wizard trabaja en MB. Dividir solo por 1024 dejaba KB etiquetados
+        // como MB y producía cifras x1024 (p. ej. «15398.9 GB» en un equipo de
+        // 16 GB). Ver `bytes_to_mb`.
+        let total_ram_mb = bytes_to_mb(sys.total_memory());
 
         // CPU
         let cpu_cores = num_cpus::get();
@@ -1783,6 +1795,16 @@ mod tests {
             has_neon: false,
         });
         w
+    }
+
+    /// Regresión: `sysinfo` devuelve bytes y el wizard mostraba «15398.9 GB» en
+    /// un equipo de 16 GB porque dividía solo por 1024 (dejaba KB como MB).
+    #[test]
+    fn bytes_to_mb_uses_mebibytes() {
+        let sixteen_gib = 16u64 * 1024 * 1024 * 1024;
+        assert_eq!(bytes_to_mb(sixteen_gib), 16 * 1024);
+        // Un equipo de 16 GB debe quedar en ~16 GB, no en ~15000.
+        assert!(bytes_to_mb(sixteen_gib) < 20 * 1024);
     }
 
     /// Regresión: los tags con sufijo `-q4`/`-q8` no existen en el registro de

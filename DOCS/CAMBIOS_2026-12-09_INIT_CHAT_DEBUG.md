@@ -39,8 +39,13 @@ Un usuario reportó, en una sola sesión:
   `qwen2.5-coder:7b-instruct-q8_0`, `qwen2.5-coder:14b`,
   `deepseek-coder-v2:16b`, `qwen2.5-coder:32b`, `qwen3-coder:30b`,
   `qwen3-coder:480b`, `gemma2:27b`.
+- `detect_hardware` usa `bytes_to_mb` (`sys.total_memory() / 1024²`). `AGENTS.md`
+  generado en un equipo de 16 GB muestra ahora `15.0 GB RAM` (antes `15398.9 GB`).
 - `download_model*` usan `.output()` y muestran el `stderr` de Ollama en el
   error. Se elimina la barra de progreso simulada (ficticia).
+- `detect_hardware` convierte la RAM de bytes a MB con `bytes_to_mb`
+  (`÷ 1024²`); antes dividía solo por 1024 y `AGENTS.md`/TUI mostraban
+  «15398.9 GB» en un equipo de 16 GB.
 - Nuevo `extract_tool_calls(msg)` que combina canal nativo + fallbacks
   (bloques ```json, XML, JSON desnudo). Lo usan **ambos** bucles de `cmd_chat`.
 - `about` deja de hardcodear la versión; `v5.0` queda como etiqueta de
@@ -68,13 +73,15 @@ $ cargo clippy --all-targets -- -D warnings   # OK
 $ cargo test --lib         # 680 passed; 0 failed; 14 ignored
 $ python3 scripts/check_tests.py     # OK
 $ python3 scripts/check_metarules.py # OK (110 comprobaciones)
+$ lai init --auto --model qwen2.5-coder:7b   # exit 0; AGENTS.md: "15.0GB RAM"
 ```
 
 ## Trazabilidad
 
-- REQ-045 (`init_wizard.rs`): catálogo de modelos y descarga.
+- REQ-045 (`init_wizard.rs`): catálogo de modelos, descarga y conversión de RAM.
 - REQ-002 (`commands.rs::extract_tool_calls`): bucle de tool calling.
 - Tests: `init_wizard::tests::recommended_models_use_real_ollama_tags`,
+  `init_wizard::tests::bytes_to_mb_uses_mebibytes`,
   `commands::bare_json_tests::extract_detects_bare_json_from_message`,
   `commands::bare_json_tests::extract_ignores_plain_text`.
 
