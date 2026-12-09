@@ -100,14 +100,30 @@ locales:
 #    puede "aprobar" con código incorrecto. Ver DOCS/ENTRENAMIENTO_METODOLOGIA.md
 lai specialist synthesize tasks.jsonl data/verified --model qwen3:1.7b --candidates 6
 
-# 2. Entrenar especialista LoRA/QLoRA sobre datos verificados
-lai specialist train --base-model-path ./qwen3-1.7b.gguf --data-path data/verified/train.jsonl --adapter-output adapter.gguf --rank 16 --alpha 32 --epochs 3 --qlora
+# 2. Entrenar especialista sobre datos verificados
+#    Los tres primeros argumentos son POSICIONALES: base, salida, datos.
+#    Requiere un modelo FP32/F16: llama-finetune no entrena GGUF cuantizados.
+lai specialist train ./qwen3-1.7b-f16.gguf adapter.gguf data/verified/train.jsonl \
+  --rank 16 --alpha 32 --epochs 3 --specialist-for CodeEdit
 
-# Cuantizar modelo/adaptador (AWQ/GPTQ vía llama.cpp)
-lai specialist quantize --model adapter.safetensors --method AWQ --bits 4 --group-size 128 --calib calib.jsonl --output model_q4.gguf
+# Cuantizar modelo (GGUF vía llama.cpp)
+lai specialist quantize model.gguf model_q4.gguf awq --bits 4 --group-size 128
 
 # Validar especialista (benchmark real)
-lai specialist validate --adapter adapter.safetensors --base qwen3-8b --class CodeEdit --n 10
+lai specialist validate <id> adapter.gguf qwen3-8b --task-classes CodeEdit --n-runs 10
+
+# Nota medida (2026-12-09): el upstream solo entrena modelos sin cuantizar.
+# Un fine-tune de 1,5B en CPU tarda ~16 min y produce un modelo. Audítalo
+# antes de usarlo: el primer intento perdió 10 pp de capacidad general.
+
+# Auditar el olvido ANTES de desplegar (REQ-048; obligatorio para QLoRA/LoRA)
+lai forgetting-run control.jsonl --base base --adapted tuned \
+  --base-url URL_BASE --adapted-url URL_ADAPTADO --out outcomes.jsonl
+lai forgetting-audit outcomes.jsonl --null-control null.jsonl
+
+# Registrar el especialista (exige --forgetting-audit si es QLoRA/LoRA)
+lai specialist register <id> qwen3-8b adapter.gguf QLoRA CodeEdit \
+  --forgetting-audit informe.json
 
 # Listar especialistas registrados
 lai specialist list --class CodeEdit
