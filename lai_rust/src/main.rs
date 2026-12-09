@@ -136,6 +136,21 @@ enum Commands {
             help = "KV cache quantization type for llama.cpp (fp16, fp8, q8_0, q4_0, etc.). Requires llama.cpp with KV cache quantization support."
         )]
         kv_cache_type: Option<String>,
+        #[arg(
+            long,
+            help = "LoRA adapter path for hot-swap (llama.cpp --lora). Enables base model + LoRA architecture."
+        )]
+        lora_adapter: Option<String>,
+        #[arg(
+            long,
+            help = "GBNF grammar for constrained decoding (llama.cpp). Forces valid JSON/structured output."
+        )]
+        grammar: Option<String>,
+        #[arg(
+            long,
+            help = "JSON Schema for constrained decoding (llama.cpp/Ollama). Alternative to GBNF."
+        )]
+        json_schema: Option<String>,
     },
     /// Run RepoMap indexer
     RepoMap {
@@ -722,6 +737,9 @@ async fn main() -> anyhow::Result<()> {
             planner,
             draft_model,
             kv_cache_type,
+            lora_adapter,
+            grammar,
+            json_schema,
         }) => {
             // El perfil puede fijarse por entorno (necesario para ablaciones
             // reproducibles sin cambiar la línea de comandos). `--profile`
@@ -761,6 +779,9 @@ async fn main() -> anyhow::Result<()> {
                 planner,
                 draft_model,
                 kv_cache_type,
+                lora_adapter,
+                grammar,
+                json_schema,
             })
             .await;
         }

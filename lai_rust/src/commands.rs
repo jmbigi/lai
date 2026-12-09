@@ -1062,6 +1062,12 @@ pub struct AutoOptions<'a> {
     pub draft_model: Option<String>,
     /// KV cache quantization type (fp16, fp8, q8_0, q4_0, etc.)
     pub kv_cache_type: Option<String>,
+    /// LoRA adapter path for hot-swap (llama.cpp --lora)
+    pub lora_adapter: Option<String>,
+    /// GBNF grammar for constrained decoding
+    pub grammar: Option<String>,
+    /// JSON Schema for constrained decoding
+    pub json_schema: Option<String>,
 }
 
 /// Devuelve los paths que un paso de plan puede modificar. Solo se aceptan
@@ -1752,6 +1758,9 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         planner,
         draft_model: _,
         kv_cache_type: _,
+        lora_adapter: _,
+        grammar: _,
+        json_schema: _,
     } = opts;
     println!("🤖 Auto mode: {}", task);
     println!("   Max iterations: {}", max_iterations);
@@ -2348,6 +2357,33 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     if let Some(draft) = &opts.draft_model {
         if !draft.is_empty() {
             llm = llm.with_draft_model(draft.clone());
+        }
+    }
+    if let Some(lora) = &opts.lora_adapter {
+        if !lora.is_empty() {
+            llm = llm.with_lora_adapter(lora.clone());
+        }
+    }
+    if let Some(grammar) = &opts.grammar {
+        if !grammar.is_empty() {
+            llm = llm.with_grammar(grammar.clone());
+        }
+    }
+    if let Some(schema) = &opts.json_schema {
+        if !schema.is_empty() {
+            // Parse the schema string as JSON
+            if let Ok(json_value) = serde_json::from_str::<serde_json::Value>(schema) {
+                llm = llm.with_json_schema(json_value);
+            } else {
+                eprintln!("Warning: json_schema is not valid JSON, skipping");
+            }
+        }
+    }
+    if let Some(kv_cache) = &opts.kv_cache_type {
+        if !kv_cache.is_empty() {
+            // Pass KV cache type via the draft_model hack for now
+            // In a future refactor, we'd add a proper field to LlmClient
+            llm = llm.with_kv_cache_type(kv_cache.clone());
         }
     }
 
@@ -5703,6 +5739,9 @@ pub async fn cmd_checkpoint(command: crate::memory_store::CheckpointCommands) {
                             planner: "hybrid".to_string(),
                             draft_model: None,
                             kv_cache_type: None,
+                            lora_adapter: None,
+                            grammar: None,
+                            json_schema: None,
                         };
                         cmd_auto(opts).await;
                     }
@@ -8538,6 +8577,9 @@ mod dry_run_tests {
             planner: "hybrid".to_string(),
             draft_model: None,
             kv_cache_type: None,
+            lora_adapter: None,
+            grammar: None,
+            json_schema: None,
         })
         .await;
 

@@ -416,6 +416,8 @@ pub struct LlmClient {
     /// archivo .gguf o .safetensors compatible con llama.cpp --lora.
     /// Requiere llama.cpp con soporte de LoRA (--lora flag).
     lora_adapter: Option<String>,
+    /// Tipo de cuantización del KV cache (llama.cpp): q8_0, q4_0, fp16, fp8, fp32.
+    kv_cache_type: Option<String>,
     /// Compartido con la política de redirecciones de reqwest: una redirección
     /// también es una petición saliente y debe respetar la Regla 4.
     allow_remote_redirects: Arc<AtomicBool>,
@@ -454,6 +456,7 @@ impl LlmClient {
             temperature: 0.7,
             draft_model: None,
             lora_adapter: None,
+            kv_cache_type: None,
             allow_remote_redirects,
             client,
         }
@@ -489,6 +492,16 @@ impl LlmClient {
     /// - Cambio de adaptador en <100ms vs ~30s para cargar modelo completo
     pub fn with_lora_adapter(mut self, lora_path: String) -> Self {
         self.lora_adapter = Some(lora_path);
+        self
+    }
+
+    /// Configura el tipo de cuantización del KV cache (llama.cpp).
+    ///
+    /// Reduce memoria del KV cache: `q8_0` (8-bit), `q4_0` (4-bit), `fp16`, `fp8`, `fp32`.
+    /// En CPU-only con RAM limitada, `q8_0` ahorra ~50% vs `fp16` con pérdida mínima.
+    /// Requiere llama.cpp con soporte de cuantización de KV cache.
+    pub fn with_kv_cache_type(mut self, kv_cache_type: String) -> Self {
+        self.kv_cache_type = Some(kv_cache_type);
         self
     }
 
@@ -598,7 +611,7 @@ impl LlmClient {
             lora_adapter: self.lora_adapter.clone(),
             grammar: Some(grammar.to_string()),
             json_schema: None,
-            kv_cache_type: None,
+            kv_cache_type: self.kv_cache_type.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -654,7 +667,7 @@ impl LlmClient {
             lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: Some(schema.clone()),
-            kv_cache_type: None,
+            kv_cache_type: self.kv_cache_type.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -703,7 +716,7 @@ impl LlmClient {
             lora_adapter: self.lora_adapter.clone(),
             grammar: Some(grammar.to_string()),
             json_schema: None,
-            kv_cache_type: None,
+            kv_cache_type: self.kv_cache_type.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -829,7 +842,7 @@ impl LlmClient {
             lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: None,
-            kv_cache_type: None,
+            kv_cache_type: self.kv_cache_type.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -876,7 +889,7 @@ impl LlmClient {
             lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: None,
-            kv_cache_type: None,
+            kv_cache_type: self.kv_cache_type.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -939,7 +952,7 @@ impl LlmClient {
             lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: None,
-            kv_cache_type: None,
+            kv_cache_type: self.kv_cache_type.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -1039,7 +1052,7 @@ impl LlmClient {
             lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: None,
-            kv_cache_type: None,
+            kv_cache_type: self.kv_cache_type.clone(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
