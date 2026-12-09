@@ -10,8 +10,8 @@ Checks
 ------
 1. Every `DOCS/*.md` (except `README.md` itself) is linked from `DOCS/README.md`.
 2. Every `pub mod X` declared in `lai_rust/src/lib.rs` is mentioned in `AGENTS.md`.
-3. Every relative markdown link in `DOCS/*.md`, `AGENTS.md` and the root
-   `README.md` resolves to an existing path.
+3. Every relative markdown link in `DOCS/*.md`, `.docs/**/*.md`, `AGENTS.md`
+   and the root `README.md` resolves to an existing path.
 
 Exit codes: 0 = complete, 1 = missing entries or broken links.
 
@@ -117,7 +117,11 @@ def check_links() -> None:
     """3. Every relative markdown link must resolve."""
     global checks
     checks += 1
-    sources = sorted(DOCS.glob("*.md")) + [AGENTS, ROOT / "README.md"]
+    sources = (
+        sorted(DOCS.glob("*.md"))
+        + sorted((ROOT / ".docs").rglob("*.md"))
+        + [AGENTS, ROOT / "README.md"]
+    )
     broken: list[str] = []
     for path in sources:
         if not path.is_file():

@@ -19,6 +19,10 @@ Todo el tráfico por defecto es loopback. `llm.rs::is_local_url()` y
 
 ## Componentes Rust
 
+Esta tabla es un **resumen curado**, no un inventario: el listado completo de los
+65 módulos de `lib.rs`, agrupado por área, está en
+[`AGENTS.md`](../../AGENTS.md) y lo verifica `scripts/check_docs_index.py`.
+
 | Módulo | Responsabilidad |
 |---|---|
 | `main.rs` | CLI clap y subcomandos. |
@@ -28,13 +32,31 @@ Todo el tráfico por defecto es loopback. `llm.rs::is_local_url()` y
 | `context_budget.rs` | Presupuesto de contexto y elisión. |
 | `planner.rs` | Planificador DAG y `SPEC.md`. |
 | `change_engine.rs` | Cambios controlados, diff/patch, checkpoints y rollback. |
+| `patch_refiner.rs` | Refinador determinista de parches: alcance, hunks vacíos/duplicados, rechazo si toca pruebas (REQ-049). |
 | `verification_engine.rs` | Verificación multinivel y veredictos acotados. |
 | `diagnostic_engine.rs` | Localización de fallos y causa raíz. |
 | `repair_engine.rs` | Reparación con validación y rollback. |
 | `sandbox.rs` | Bubblewrap opt-in y fail-closed. |
+| `landlock_guard.rs` | Confinamiento de escritura del proceso hijo (L3). |
 | `memory_store.rs` | Memoria en cuatro niveles con procedencia. |
+| `specialist.rs` | Registro de especialistas; `register_trained` exige auditoría de olvido (REQ-048). |
+| `forgetting_audit.rs` | McNemar exacto, MDE y n necesario antes de desplegar un adaptador (REQ-048). |
+| `training.rs` / `training_metrics.rs` | Entrenamiento LoRA/QLoRA y sus métricas (REQ-015/REQ-050). |
 | `tui.rs` | Interfaz de terminal. |
 | `mcp_server.rs` | Servidor MCP JSON-RPC 2.0. |
+
+## Capas de confianza
+
+El resultado de `auto` no se acepta por «parecer correcto». Cada capa añade una
+comprobación independiente y puede rechazar:
+
+1. `patch_refiner` — el parche es estructuralmente válido y está en alcance.
+2. `write_scope` / `landlock_guard` — la escritura no sale del workspace ni toca
+   pruebas protegidas.
+3. `verification_engine` / `verify_clean` — sintaxis, tests y ejecución en un
+   worktree limpio.
+4. `acceptance` — evidencia, hashes y manifiesto coinciden.
+5. `forgetting_audit` — un adaptador entrenado no degrada el control.
 
 ## Límites
 
