@@ -116,6 +116,7 @@ describe the state on their date and are not rewritten.
 | File | Description |
 |------|-------------|
 | [CAMBIOS_2026-12-09_ROADMAP_GAMA_BAJA.md](CAMBIOS_2026-12-09_ROADMAP_GAMA_BAJA.md) | Roadmap integration, reference verification and new requirements REQ-048…052 |
+| [CAMBIOS_2026-12-09_INIT_CHAT_DEBUG.md](CAMBIOS_2026-12-09_INIT_CHAT_DEBUG.md) | `lai init`/`chat` fixes: real Ollama tags, interactive tool calls, version and `--debug`/`--verbose` |
 | [CAMBIOS_2026-12-09_R1_CONTROL_OLVIDO.md](CAMBIOS_2026-12-09_R1_CONTROL_OLVIDO.md) | Control set, reproducible generator and the measured same-model noise that forced a null control |
 | [CAMBIOS_2026-12-09_REQ048.md](CAMBIOS_2026-12-09_REQ048.md) | Forgetting audit (REQ-048): exact McNemar, MDE, required n, and the corrected sample-size figure |
 | [CAMBIOS_2026-12-09_REQ049.md](CAMBIOS_2026-12-09_REQ049.md) | Deterministic patch refiner (REQ-049): module, `lai patch`, and the bug found by measuring on a real diff |
@@ -189,6 +190,7 @@ describe the state on their date and are not rewritten.
 | [ADR-0001-rama-fase-0-1-harness.md](ADR-0001-rama-fase-0-1-harness.md) | Decision: rescue sandbox + contracts from the old branch, archive the rest |
 | [decisions/ADR-0002-adopcion-metarreglas.md](decisions/ADR-0002-adopcion-metarreglas.md) | Decision: adopt the adapted ruleset, guardrails and traceability |
 | [decisions/ADR-0003-routing-jerarquico.md](decisions/ADR-0003-routing-jerarquico.md) | Routing and hierarchy decision |
+| [decisions/ADR-0010-entrenamiento-solo-local.md](decisions/ADR-0010-entrenamiento-solo-local.md) | Decision: RECAP and distillation are trained locally only; no external adapters or API teachers (Regla 0) |
 
 ## External References
 

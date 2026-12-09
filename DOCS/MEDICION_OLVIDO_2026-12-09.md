@@ -108,7 +108,25 @@ nadie lea «1,0 pp» cuando se aplicó otro umbral.
 | REQ-048: mecanismo sin datos | Mecanismo + datos + corrida real de control nulo |
 | Riesgo de falso rechazo | Detectado y corregido con `--null-control` |
 
-## 6. Siguiente paso honesto
+## 6. Ampliación a 3.200 ítems (misma sesión)
+
+Tras la primera revisión se generó el conjunto ampliado:
+
+| Campo | Valor |
+|---|---|
+| Fichero | `experiments/forgetting/control-3200.jsonl` |
+| Ítems | **3.200** |
+| SHA-256 | `5add1c1b8614d4dda49e14cd356a336c8a4a60c07be13d5d07be990e1e01aef6` |
+| Generador | `scripts/make_control_set.py --n 3200 --seed 20261209` |
+| MDE (80 % potencia) | **≈2,47 pp** |
+| ¿Alcanza el objetivo? | **Sí** (2,47 ≤ 2,5) |
+| Validación | `lai forgetting-baseline … --write-manifest` → 3.200 válidos, manifiesto escrito |
+
+Con esto, R1 deja de estar bloqueado por tamaño: la auditoría puede detectar
+2,5 pp **si** el conjunto mide lo que se quiere medir. El límite declarado sigue
+siendo que mide capacidades básicas, no conocimiento del mundo.
+
+## 7. Siguiente paso honesto
 
 Para detectar 2,5 pp hacen falta ≈3.136 ítems de conocimiento real. Opciones,
 todas con decisión del operador:

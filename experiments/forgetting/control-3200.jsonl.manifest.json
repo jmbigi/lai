@@ -1,0 +1,12 @@
+{
+  "frozen_at": "2026-12-09T16:25:49.758652800+00:00",
+  "items": 3200,
+  "items_needed_for_target": 3136,
+  "mde_pp": 2.4748737341529163,
+  "reaches_target": true,
+  "sha256": "5add1c1b8614d4dda49e14cd356a336c8a4a60c07be13d5d07be990e1e01aef6",
+  "source": "experiments/forgetting/control-3200.jsonl",
+  "warnings": [
+    "Un conjunto local verificado (aritmética, cadenas, orden, código) no mide conocimiento del mundo: mide pérdida de capacidades básicas."
+  ]
+}
