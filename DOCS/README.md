@@ -65,6 +65,8 @@ describe what was true on their date.
 | [MEDICION_REFINADOR_2026-12-09.md](MEDICION_REFINADOR_2026-12-09.md) | First real `auto` patch through the refiner: 0 % reduction, and the false-pass verification bug it exposed |
 | [MEDICION_ESPECULACION_2026-12-09.md](MEDICION_ESPECULACION_2026-12-09.md) | Measured `ngram-simple` speculation: +3,5 % with n=3, i.e. no measurable gain on novel code generation |
 | [MEDICION_KV_CACHE_2026-12-09.md](MEDICION_KV_CACHE_2026-12-09.md) | Measured `f16` vs `q8_0` KV cache: 104 MiB saved at 8K context, no detectable speed difference with n=3 |
+| [MEDICION_THINKING_2026-12-09.md](MEDICION_THINKING_2026-12-09.md) | Measured `thinking`/reasoning-effort truncation (Regla 14), opt-in, default unchanged |
+| [MEDICION_OLVIDO_LR_BAJO_2026-12-09.md](MEDICION_OLVIDO_LR_BAJO_2026-12-09.md) | Pre-registered hypothesis falsified: lr 20x lower did not prevent forgetting (-11,5 pp, p=0,0002) |
 | [MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md](MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md) | Real end-to-end audit: a locally trained model lost 10 pp (McNemar p=0.0008) against a 1 pp null-control noise; verdict REJECTED |
 | [MEDICION_OLVIDO_2026-12-09.md](MEDICION_OLVIDO_2026-12-09.md) | Forgetting control set (400 items, SHA-256) and the measured 10 % same-model noise that forces a null control |
 | [CORRECCIONES_MEDICION_2026-12-06.md](CORRECCIONES_MEDICION_2026-12-06.md) | Two real bugs found by measuring (bare-JSON tool calls, Dafny verdict) |

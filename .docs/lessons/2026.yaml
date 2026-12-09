@@ -1609,3 +1609,21 @@
     no un fallo.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-086
+  proyecto: lai
+  fase: entrenamiento
+  categoria: evaluacion
+  problema: >-
+    Se hipotetizó que el olvido de -10 pp venía del tamaño de paso y que bajar
+    el LR 20x (2e-4 -> 1e-5) lo evitaría. Medido: -11,50 pp con McNemar
+    p=0,000191. La hipótesis se falsó. El ruido del control nulo subió a 3,5 pp,
+    así que sin control nulo se habría confundido ruido con olvido.
+  recomendacion: >-
+    Cuando una intervención de hiperparámetro no mueve el resultado, mirar el
+    alcance de la herramienta antes de seguir barriendo: llama-finetune hace
+    fine-tune completo aunque se pasen --rank/--alpha, así que actualiza todos
+    los pesos. Registrar la falsación, no solo los éxitos, y no comparar dos
+    efectos que superan el MDE como si su diferencia fuera real.
+  estado: implementada
+  fecha: 2026-12-09
