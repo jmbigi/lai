@@ -8,10 +8,10 @@ como histórico.
 
 | Comando | Resultado |
 |---|---|
-| `cargo test --lib` | 663 passed, 0 failed, 14 ignored |
+| `cargo test --lib` | 692 passed, 0 failed, 14 ignored |
 | `cargo fmt --check` / `clippy --all-targets -D warnings` | limpios |
 | `python3 scripts/check_metarules.py` | OK (110 comprobaciones) |
-| `python3 scripts/check_docs_index.py` | OK (4 comprobaciones) |
+| `python3 scripts/check_docs_index.py` | OK (5 comprobaciones) |
 | `python3 scripts/check_docs_stats.py` | 39 subcomandos, 27 herramientas |
 | `python3 scripts/check_docs.py` | 0 fallos, 14 avisos históricos |
 
@@ -42,6 +42,9 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | H17 | Fix: proyecto Python sin manifiesto devolvía éxito sin verificar | `has_python_project` + 4 tests; verificado con `auto` real |
 | H18 | Primer parche real de `auto` medido con el refinador (R3) | `experiments/patch_refiner/real-patch-t1.diff` |
 | H19 | Experimento de LR bajo pre-registrado, ejecutado y **falsado** | `DOCS/PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md` + `DOCS/MEDICION_OLVIDO_LR_BAJO_2026-12-09.md` |
+| H20 | Recorte de thinking opt-in (`reasoning_effort=none`) implementado en `llm.rs` | `LAI_AUTO_THINK=0` / `LAI_REASONING_EFFORT=none`; medido 4-5× más rápido en chat trivial (qwen3:8b) |
+| H21 | Calidad del recorte medida a n=6: ON 6/6, OFF 6/6 (IC Wilson [61%,100%]); OFF más lento en auto | `DOCS/MEDICION_THINKING_CALIDAD_2026-12-09.md`; recorte se queda **opt-in** |
+| H22 | Pre-registro n=30 lanzado (6 tareas × 5 reps × 2 brazos) | `DOCS/PREREGISTRO_THINKING_CALIDAD_3_2026-12-09.md`; `experiments/thinking/runner3_n30.py` en curso |
 
 ## 2. Pendientes del roadmap de gama baja
 
@@ -77,7 +80,7 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 |---|---|---|
 | D1 | 24 documentos históricos de la raíz (`DOCUMENTACION_*.md`, `COMPARACION_*.md`) | ✅ Enlazados en una sección «historical» de `README.md`; no se reescriben |
 | D2 | 14 avisos informativos de `check_docs.py` | ✅ Declarados: son documentos históricos |
-| D3 | `LECCIONES_APRENDIDAS.md` sigue siendo narrativo y desactualizado en su parte antigua | ⚠️ La fuente estructurada es `.docs/lessons/2026.yaml` (71 lecciones) |
+| D3 | `LECCIONES_APRENDIDAS.md` sigue siendo narrativo y desactualizado en su parte antigua | ⚠️ La fuente estructurada es `.docs/lessons/2026.yaml` (94 lecciones) |
 | D4 | `CHECKLIST.md` (release) convive con `CHECKLIST_ENTREGA.md` | ⚠️ El segundo es el obligatorio; el primero está marcado como histórico en `README.md` |
 
 ## 5. Orden recomendado
@@ -96,3 +99,16 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 Cualquier comparación de R3/R4/R5 debe pre-registrar la predicción y el criterio
 de falsación **antes** de medir, como en
 `DOCS/PREREGISTRO_JERARQUICO_2026-12-08.md`.
+
+## 7. Experimento en curso: calidad del recorte de thinking (n=30)
+
+| Elemento | Estado |
+|---|---|
+| Pre-registro | `DOCS/PREREGISTRO_THINKING_CALIDAD_3_2026-12-09.md` |
+| Runner | `experiments/thinking/runner3_n30.py` |
+| Resultados | `/tmp/user/1000/think_results3.jsonl` (en curso) |
+| Progreso | 60 corridas totales (6 tareas × 5 reps × 2 brazos) |
+| Criterio de éxito (H2) | OFF ≥ 27/30 y OFF ≥ ON − 3 tareas |
+| Decisión pendiente | Si se cumple H2 y OFF es más rápido, evaluar activar por defecto; si no, se queda opt-in |
+
+Resultado previo (n=6, `MEDICION_THINKING_CALIDAD_2026-12-09.md`): ON 6/6 y OFF 6/6 (sin degradación), pero OFF fue más lento en auto (mediana 110.6 s vs 85.9 s). La ganancia de 4-5× medida en chat trivial **no se reprodujo** en `auto`.

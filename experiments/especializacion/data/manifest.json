@@ -1,0 +1,122 @@
+{
+  "tasks": 12,
+  "candidates_generated": 31,
+  "accepted": 22,
+  "rejected": 0,
+  "duplicates_removed": 9,
+  "decontaminated": 0,
+  "train_samples": 20,
+  "val_samples": 2,
+  "acceptance_rate": 0.7096774193548387,
+  "holdout_checked": 22,
+  "holdout_passed": 20,
+  "sub_goal_samples": 0,
+  "per_sub_goal": {},
+  "per_task": [
+    {
+      "task_id": "rle",
+      "attempts": 2,
+      "accepted": 2,
+      "rejected": 0,
+      "discard_reasons": []
+    },
+    {
+      "task_id": "merge_intervals",
+      "attempts": 3,
+      "accepted": 2,
+      "rejected": 0,
+      "discard_reasons": [
+        "intento 2: duplicado exacto de una muestra previa"
+      ]
+    },
+    {
+      "task_id": "parse_duration",
+      "attempts": 2,
+      "accepted": 2,
+      "rejected": 0,
+      "discard_reasons": []
+    },
+    {
+      "task_id": "slugify",
+      "attempts": 2,
+      "accepted": 2,
+      "rejected": 0,
+      "discard_reasons": []
+    },
+    {
+      "task_id": "chunk",
+      "attempts": 3,
+      "accepted": 2,
+      "rejected": 0,
+      "discard_reasons": [
+        "intento 2: duplicado exacto de una muestra previa"
+      ]
+    },
+    {
+      "task_id": "word_count",
+      "attempts": 2,
+      "accepted": 2,
+      "rejected": 0,
+      "discard_reasons": []
+    },
+    {
+      "task_id": "flatten",
+      "attempts": 4,
+      "accepted": 1,
+      "rejected": 0,
+      "discard_reasons": [
+        "intento 2: duplicado exacto de una muestra previa",
+        "intento 3: duplicado exacto de una muestra previa",
+        "intento 4: duplicado exacto de una muestra previa"
+      ]
+    },
+    {
+      "task_id": "dedupe",
+      "attempts": 4,
+      "accepted": 1,
+      "rejected": 0,
+      "discard_reasons": [
+        "intento 2: duplicado exacto de una muestra previa",
+        "intento 3: duplicado exacto de una muestra previa",
+        "intento 4: duplicado exacto de una muestra previa"
+      ]
+    },
+    {
+      "task_id": "clamp",
+      "attempts": 2,
+      "accepted": 2,
+      "rejected": 0,
+      "discard_reasons": []
+    },
+    {
+      "task_id": "roman",
+      "attempts": 2,
+      "accepted": 2,
+      "rejected": 0,
+      "discard_reasons": []
+    },
+    {
+      "task_id": "median",
+      "attempts": 3,
+      "accepted": 2,
+      "rejected": 0,
+      "discard_reasons": [
+        "intento 2: duplicado exacto de una muestra previa"
+      ]
+    },
+    {
+      "task_id": "is_palindrome",
+      "attempts": 2,
+      "accepted": 2,
+      "rejected": 0,
+      "discard_reasons": []
+    }
+  ],
+  "config": {
+    "candidates_per_task": 4,
+    "val_fraction": 0.15,
+    "seed": 42,
+    "max_accepted_per_task": 2
+  },
+  "train_sha256": "dbc196f9f4649202f6e1fb933269068d891dd127e61a10a30b07ef3c51f4d258"
+}

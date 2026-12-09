@@ -40,6 +40,7 @@ describe what was true on their date.
 | [AGENDA_INVESTIGACION_2026-12-08.md](AGENDA_INVESTIGACION_2026-12-08.md) | Research agenda: six lines grounded in measured gaps, each with a falsifiable prediction |
 | [PREREGISTRO_THINKING_CALIDAD_2026-12-09.md](PREREGISTRO_THINKING_CALIDAD_2026-12-09.md) | Pre-registered hypothesis on thinking truncation vs output quality (Regla 18) |
 | [PREREGISTRO_THINKING_CALIDAD_2_2026-12-09.md](PREREGISTRO_THINKING_CALIDAD_2_2026-12-09.md) | Second pre-registration: thinking ON vs OFF with a corrected protocol (Regla 18) |
+| [PREREGISTRO_THINKING_CALIDAD_3_2026-12-09.md](PREREGISTRO_THINKING_CALIDAD_3_2026-12-09.md) | Third pre-registration: thinking ON vs OFF quality at n=30 per arm (Regla 12/18) |
 | [MEDICION_THINKING_CALIDAD_2026-12-09.md](MEDICION_THINKING_CALIDAD_2026-12-09.md) | Measured quality with/without thinking truncation (Regla 14/18) |
 | [PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md](PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md) | Pre-registered prediction and falsification criterion for the low-LR training experiment (Regla 18) |
 | [PREREGISTRO_JERARQUICO_2026-12-08.md](PREREGISTRO_JERARQUICO_2026-12-08.md) | Pre-registered hypothesis and falsification criterion for hierarchical planning (Regla 18) |
@@ -49,6 +50,7 @@ describe what was true on their date.
 
 | File | Description |
 |------|-------------|
+| [ESTADO_2026-12-09.md](ESTADO_2026-12-09.md) | **Current** project state, measurements, and pending items (2026-12-09) |
 | [ESTADO_2026-12-06.md](ESTADO_2026-12-06.md) | Project state and verified capabilities (2026-12-06) |
 | [ESTADO_2026-12-05.md](ESTADO_2026-12-05.md) | Project state (2026-12-05) |
 | [ESTADO_2026-12-04.md](ESTADO_2026-12-04.md) | Project state: phases 0–5, specialist pipeline, real benchmarks |

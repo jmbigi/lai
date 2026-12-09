@@ -1,0 +1,185 @@
+Escribe chunk(items, size) en solution.py que divida una lista en trozos de tamaño size. size <= 0 -> ValueError. def chunk(items, size):
+    if size <= 0:
+        raise ValueError
+    result = []
+    for i in range(0, len(items), size):
+        result.append(items[i:i+size])
+    return result
+Escribe chunk(items, size) en solution.py que divida una lista en trozos de tamaño size. size <= 0 -> ValueError. def chunk(items, size):
+    if size <= 0:
+        raise ValueError("Size must be positive")
+    result = []
+    for i in range(0, len(items), size):
+        result.append(items[i:i+size])
+    return result
+Escribe clamp(x, lo, hi) en solution.py que limite x al rango [lo, hi]. Si lo > hi -> ValueError. def clamp(x, lo, hi):
+    if lo > hi:
+        raise ValueError("lo cannot be greater than hi")
+    return max(lo, min(x, hi))
+Escribe clamp(x, lo, hi) en solution.py que limite x al rango [lo, hi]. Si lo > hi -> ValueError. def clamp(x, lo, hi):
+    if lo > hi:
+        raise ValueError
+    return max(lo, min(x, hi))
+Escribe dedupe(items) en solution.py que elimine duplicados conservando el orden de primera aparición. def dedupe(items):
+    seen = set()
+    result = []
+    for item in items:
+        if item not in seen:
+            seen.add(item)
+            result.append(item)
+    return result
+Escribe flatten(nested) en solution.py que aplane listas anidadas de cualquier profundidad. def flatten(nested):
+    result = []
+    for element in nested:
+        if isinstance(element, list):
+            result.extend(flatten(element))
+        else:
+            result.append(element)
+    return result
+Escribe is_palindrome(s) en solution.py que indique si el texto es palíndromo ignorando mayúsculas y caracteres no alfanuméricos. import re
+
+def is_palindrome(s):
+    cleaned = re.sub(r'[^a-zA-Z0-9]', '', s).lower()
+    return cleaned == cleaned[::-1]
+Escribe is_palindrome(s) en solution.py que indique si el texto es palíndromo ignorando mayúsculas y caracteres no alfanuméricos. import re
+
+def is_palindrome(s):
+    cleaned = re.sub('[^a-zA-Z0-9]', '', s)
+    cleaned = cleaned.lower()
+    return cleaned == cleaned[::-1]
+Escribe merge_intervals(intervals) en solution.py que fusione intervalos [inicio, fin] solapados y los devuelva ordenados por inicio. Lista vacía -> []. def merge_intervals(intervals):
+    if not intervals:
+        return []
+    intervals.sort(key=lambda x: x[0])
+    merged = [intervals[0]]
+    for current in intervals[1:]:
+        last = merged[-1]
+        if current[0] <= last[1]:
+            merged[-1][1] = max(last[1], current[1])
+        else:
+            merged.append(current)
+    return merged
+Escribe merge_intervals(intervals) en solution.py que fusione intervalos [inicio, fin] solapados y los devuelva ordenados por inicio. Lista vacía -> []. def merge_intervals(intervals):
+    if not intervals:
+        return []
+    sorted_intervals = sorted(intervals, key=lambda x: x[0])
+    merged = [sorted_intervals[0]]
+    for interval in sorted_intervals[1:]:
+        last = merged[-1]
+        if interval[0] <= last[1]:
+            merged[-1][1] = max(last[1], interval[1])
+        else:
+            merged.append(interval)
+    return merged
+Escribe parse_duration(s) en solution.py que convierta '1h30m', '90s', '2h' a segundos totales. Cadena vacía -> 0. import re
+
+def parse_duration(s):
+    if not s:
+        return 0
+    total = 0
+    for match in re.finditer(r'(\d+)([hms])', s):
+        num = int(match.group(1))
+        unit = match.group(2)
+        if unit == 'h':
+            total += num * 3600
+        elif unit == 'm':
+            total += num * 60
+        elif unit == 's':
+            total += num
+    return total
+Escribe parse_duration(s) en solution.py que convierta '1h30m', '90s', '2h' a segundos totales. Cadena vacía -> 0. import re
+
+def parse_duration(s):
+    if not s:
+        return 0
+    total = 0
+    for num_str, unit in re.findall(r'(\d+)([hms])', s):
+        num = int(num_str)
+        if unit == 'h':
+            total += num * 3600
+        elif unit == 'm':
+            total += num * 60
+        elif unit == 's':
+            total += num
+    return total
+Escribe rle_encode(s) en el archivo solution.py que devuelva la codificación run-length como lista de pares [char, count]. Cadena vacía -> []. Ejemplo: 'aaabb' -> [['a',3],['b',2]]. def rle_encode(s):
+    if not s:
+        return []
+    result = []
+    current_char = s[0]
+    current_count = 1
+    for char in s[1:]:
+        if char == current_char:
+            current_count += 1
+        else:
+            result.append([current_char, current_count])
+            current_char = char
+            current_count = 1
+    result.append([current_char, current_count])
+    return result
+Escribe rle_encode(s) en el archivo solution.py que devuelva la codificación run-length como lista de pares [char, count]. Cadena vacía -> []. Ejemplo: 'aaabb' -> [['a',3],['b',2]]. def rle_encode(s):
+    if not s:
+        return []
+    result = []
+    current_char = s[0]
+    count = 1
+    for i in range(1, len(s)):
+        if s[i] == current_char:
+            count += 1
+        else:
+            result.append([current_char, count])
+            current_char = s[i]
+            count = 1
+    result.append([current_char, count])
+    return result
+Escribe to_roman(n) en solution.py que convierta un entero 1..3999 a número romano. def to_roman(n):
+    roman_numerals = [
+        (1000, 'M'), (900, 'CM'), (500, 'D'), (400, 'CD'),
+        (100, 'C'), (90, 'XC'), (50, 'L'), (40, 'XL'),
+        (10, 'X'), (9, 'IX'), (5, 'V'), (4, 'IV'), (1, 'I')
+    ]
+    res = ''
+    for value, symbol in roman_numerals:
+        while n >= value:
+            res += symbol
+            n -= value
+    return res
+Escribe to_roman(n) en solution.py que convierta un entero 1..3999 a número romano. def to_roman(n):
+    roman_numerals = [
+        (1000, 'M'), (900, 'CM'), (500, 'D'), (400, 'CD'),
+        (100, 'C'), (90, 'XC'), (50, 'L'), (40, 'XL'),
+        (10, 'X'), (9, 'IX'), (5, 'V'), (4, 'IV'), (1, 'I')
+    ]
+    result = ''
+    for value, symbol in roman_numerals:
+        while n >= value:
+            result += symbol
+            n -= value
+    return result
+Escribe slugify(s) en solution.py que convierta texto a slug: minúsculas, espacios y guiones bajos a '-', sin caracteres no alfanuméricos salvo '-'. import re
+
+def slugify(s):
+    s = s.lower()
+    s = re.sub(r'[ _]', '-', s)
+    s = re.sub(r'[^a-z0-9-]', '', s)
+    return s
+Escribe slugify(s) en solution.py que convierta texto a slug: minúsculas, espacios y guiones bajos a '-', sin caracteres no alfanuméricos salvo '-'. import re
+
+def slugify(s):
+    s = s.lower()
+    s = s.replace(' ', '-').replace('_', '-')
+    s = re.sub(r'[^a-z0-9-]', '', s)
+    return s
+Escribe word_count(text) en solution.py que devuelva un dict con la frecuencia de cada palabra en minúsculas separada por espacios. from collections import Counter
+
+def word_count(text):
+    return dict(Counter(word.lower() for word in text.split()))
+Escribe word_count(text) en solution.py que devuelva un dict con la frecuencia de cada palabra en minúsculas separada por espacios. def word_count(text):
+    counts = {}
+    for word in text.split():
+        lower_word = word.lower()
+        if lower_word in counts:
+            counts[lower_word] += 1
+        else:
+            counts[lower_word] = 1
+    return counts

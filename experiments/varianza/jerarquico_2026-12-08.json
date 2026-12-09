@@ -1,0 +1,101 @@
+{
+  "context": {
+    "model": "qwen3:8b",
+    "backend": "http://127.0.0.1:11434/v1",
+    "lai_binary": "lai_rust/target/release/lai",
+    "lai_binary_sha256": "25be826df2c1a8bc0d20c008f4b986a2d2b7fcc3e7c597cebac6ec536d92a0de",
+    "git_commit": "e166020",
+    "temperature": "0.2",
+    "max_iterations": 50,
+    "timeout_s": 2400,
+    "variants": {
+      "jerarquico": {
+        "LAI_STRUCTURED_PLANNING": "1"
+      }
+    },
+    "repeats": 3
+  },
+  "runs": [
+    {
+      "variant": "jerarquico",
+      "repeat": 1,
+      "task": "t1_merge",
+      "success": true,
+      "duration_s": 811.2,
+      "valid": true,
+      "status": "ok"
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 1,
+      "task": "t2_duration",
+      "success": false,
+      "duration_s": 1329.4,
+      "valid": true,
+      "status": "fallo"
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 1,
+      "task": "t3_rle",
+      "success": true,
+      "duration_s": 424.1,
+      "valid": true,
+      "status": "ok"
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 1,
+      "task": "t4_fixbug",
+      "success": false,
+      "duration_s": 1251.5,
+      "valid": true,
+      "status": "fallo"
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 1,
+      "task": "t5_validate",
+      "success": false,
+      "duration_s": 1017.4,
+      "valid": true,
+      "status": "fallo"
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 2,
+      "task": "t1_merge",
+      "success": true,
+      "duration_s": 648.9,
+      "valid": true,
+      "status": "ok"
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 2,
+      "task": "t2_duration",
+      "success": false,
+      "duration_s": 1640.5,
+      "valid": true,
+      "status": "fallo"
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 2,
+      "task": "t3_rle",
+      "success": true,
+      "duration_s": 731.1,
+      "valid": true,
+      "status": "ok"
+    },
+    {
+      "variant": "jerarquico",
+      "repeat": 2,
+      "task": "t4_fixbug",
+      "success": false,
+      "duration_s": 1477.1,
+      "valid": true,
+      "status": "fallo"
+    }
+  ]
+}
