@@ -227,7 +227,7 @@ recalibrarse tras cada adaptador desplegado**.
 | Fase | Prioridad | Objetivo | Entregable | Criterio de aceptación | Estado en lai (2026-12-09) |
 |---|---|---|---|---|---|
 | **0. Línea base, telemetría y auditoría de olvido** | **P0** | Congelar modelo cuantizado; piloto n=15; conjunto de control de olvido antes de entrenar | `registry.jsonl` + reporte PRELIMINAR + `forgetting_baseline.json` | Reproducibilidad exacta; control fijo y documentado | **Parcial.** Registro y Wilson existen (`swebench/`, `estimate.rs`); **no existe** conjunto de control ni auditoría de olvido. |
-| **1. Refinador determinista + RECAP** | **P0** | Limpieza de diffs y refinamiento post-generación | `patch_refiner`, `patch_comparator` | Cero regresiones; reducción medible de líneas/complejidad | **No existe.** Hay `change_engine`/`repair_engine`, pero sin refinador ni comparador de parches. |
+| **1. Refinador determinista + RECAP** | **P0** | Limpieza de diffs y refinamiento post-generación | `patch_refiner`, `patch_comparator` | Cero regresiones; reducción medible de líneas/complejidad | **Hecho el refinador** (REQ-049): `patch_refiner.rs` + `lai patch refine\|compare`, 11 tests. RECAP sigue pendiente: requiere decisión de Regla 0. |
 | **2. Memoria y contexto** | **P1** | Localización estática ≤8K; KV `f16` vs `q8_0`; especulación medida | `inference_optimization_report.md` | Menor tiempo por tarea sin exceder RAM/VRAM ni perder acierto | **Parcial.** `LAI_KV_CACHE_TYPE` y `--kv-cache-type` implementados; flag `--draft` existe; **no hay informe comparativo medido**. |
 | **3. Router de reparabilidad** | **P1** | Reglas de escalado/abstención; medir `R_fallback` y `H_harm` | `router_calibration_report.md` | Reducción de coste o aumento neto de aciertos | **Parcial.** `repair_router.rs` clasifica fallos y propone estrategia; **no** enruta por reparabilidad observada ni mide daño. |
 | **4. QLoRA de adaptación** | **P1** | Adaptador 4 bits con protocolo de 8 GB + auditoría de olvido | `adapter/` + `forgetting_audit_report.md` + pre/post | Mejora direccional sin pérdida >1 pp en control | **Parcial.** `specialist train/pipeline` delega en `llama-finetune` (CPU); **sin** QLoRA NF4, sin batch efectivo configurable, sin auditoría de olvido. |
@@ -302,7 +302,7 @@ Los requisitos están en `.docs/requirements/`:
 | REQ | Título | Prioridad | Estado |
 |---|---|---|---|
 | REQ-048 | Auditoría de olvido obligatoria antes de desplegar adaptadores | P0 | Borrador |
-| REQ-049 | Refinador determinista de parches post-generación | P0 | Borrador |
+| REQ-049 | Refinador determinista de parches post-generación | P0 | **Implementado** |
 | REQ-050 | Métricas y validación de entrenamiento | P1 | Implementado |
 | REQ-053 | Protocolo QLoRA de 4 bits para equipos de 4–8 GB | P1 | Borrador |
 | REQ-051 | Router por reparabilidad observada y recalibración | P1 | Borrador |
@@ -365,7 +365,7 @@ Detalle completo, con URL/DOI y qué se comprobó, en
 ## 10. Qué falta para que este roadmap sea una medida y no una expectativa
 
 1. Ejecutar la Fase 0 (conjunto de control + piloto n=15 reproducible).
-2. Implementar REQ-049 y medir reducción de líneas/complejidad con `patch_refiner`.
+2. ~~Implementar REQ-049~~ (hecho). Falta medirlo sobre parches reales de `auto`: hay que acumular una muestra y reportar la reducción con su n.
 3. Medir KV `f16` vs `q8_0` en este equipo y registrar tiempo/memoria.
 4. Implementar REQ-048 antes de cualquier QLoRA.
 5. Solo entonces, REQ-053 con presupuesto de 4 h y auditoría previa.

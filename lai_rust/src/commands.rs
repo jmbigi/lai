@@ -7583,6 +7583,132 @@ pub async fn cmd_tokens_cache_stats(json: bool) {
 }
 
 /// `lai contract <spec>`: muestra los sub-objetivos verificables del contrato.
+/// Lee un parche de un archivo o de stdin (`-`).
+fn read_patch(path: &str) -> String {
+    if path == "-" {
+        let mut buf = String::new();
+        match std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf) {
+            Ok(_) => buf,
+            Err(e) => {
+                eprintln!("No se pudo leer el parche de stdin: {e}");
+                std::process::exit(1);
+            }
+        }
+    } else {
+        match std::fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(e) => {
+                eprintln!("No se pudo leer {path}: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+}
+
+fn print_stats(label: &str, stats: &crate::patch_refiner::PatchStats) {
+    println!(
+        "{label}: {} archivo(s), {} hunk(s), +{} / -{} ({} cambios)",
+        stats.files, stats.hunks, stats.lines_added, stats.lines_removed, stats.total_changes
+    );
+}
+
+/// `lai patch refine`: refinador determinista (REQ-049). No aplica el parche.
+pub fn cmd_patch_refine(patch_path: &str, scope: &[String], json: bool, output: Option<&str>) {
+    let raw = read_patch(patch_path);
+    if raw.trim().is_empty() {
+        eprintln!("El parche está vacío.");
+        std::process::exit(1);
+    }
+    let policy = crate::patch_refiner::RefinePolicy::with_scope(scope.to_vec());
+    let outcome = crate::patch_refiner::refine(&raw, &policy);
+
+    if json {
+        let payload = serde_json::json!({
+            "decision": match &outcome.decision {
+                crate::patch_refiner::Decision::Acceptable => "acceptable",
+                crate::patch_refiner::Decision::Rejected { .. } => "rejected",
+            },
+            "reason": match &outcome.decision {
+                crate::patch_refiner::Decision::Rejected { reason } => Some(reason.clone()),
+                _ => None,
+            },
+            "before": outcome.before,
+            "after": outcome.after,
+            "reduction_percent": outcome.reduction_percent(),
+            "actions": outcome.actions,
+            "requires_verification": matches!(
+                outcome.decision,
+                crate::patch_refiner::Decision::Acceptable
+            ),
+        });
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&payload).unwrap_or_default()
+        );
+    } else {
+        print_stats("Antes", &outcome.before);
+        print_stats("Después", &outcome.after);
+        if matches!(outcome.decision, crate::patch_refiner::Decision::Acceptable) {
+            if let Some(pct) = outcome.reduction_percent() {
+                println!("Reducción de cambios totales: {pct:.1} %");
+            }
+        }
+        for action in &outcome.actions {
+            println!("  · {action:?}");
+        }
+        match &outcome.decision {
+            crate::patch_refiner::Decision::Acceptable => {
+                println!(
+                    "Veredicto: ACEPTABLE para verificación (no significa correcto: \
+                     falta ejecutar el verificador, REQ-036)."
+                );
+            }
+            crate::patch_refiner::Decision::Rejected { reason } => {
+                println!("Veredicto: RECHAZADO — {reason}");
+            }
+        }
+    }
+
+    match &outcome.decision {
+        crate::patch_refiner::Decision::Acceptable => {
+            if let Some(path) = output {
+                if let Err(e) = std::fs::write(path, &outcome.refined) {
+                    eprintln!("No se pudo escribir {path}: {e}");
+                    std::process::exit(1);
+                }
+            } else if !json {
+                print!("{}", outcome.refined);
+            }
+        }
+        crate::patch_refiner::Decision::Rejected { .. } => std::process::exit(2),
+    }
+}
+
+/// `lai patch compare`: métricas antes/después de dos parches.
+pub fn cmd_patch_compare(before_path: &str, after_path: &str, json: bool) {
+    let before = read_patch(before_path);
+    let after = read_patch(after_path);
+    let (before_stats, after_stats) = crate::patch_refiner::compare(&before, &after);
+
+    if json {
+        let payload = serde_json::json!({
+            "before": before_stats,
+            "after": after_stats,
+            "delta_total_changes": after_stats.total_changes as i64 - before_stats.total_changes as i64,
+        });
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&payload).unwrap_or_default()
+        );
+        return;
+    }
+
+    print_stats("Antes", &before_stats);
+    print_stats("Después", &after_stats);
+    let delta = after_stats.total_changes as i64 - before_stats.total_changes as i64;
+    println!("Delta de cambios totales: {delta:+}");
+}
+
 pub async fn cmd_contract(spec: &str, json: bool) {
     let text = match std::fs::read_to_string(spec) {
         Ok(t) => t,

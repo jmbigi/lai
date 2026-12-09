@@ -33,7 +33,7 @@
 | REQ-046 | Interfaz de usuario terminal (TUI) | Aprobado | P1 |
 | REQ-047 | Servidor MCP para exposición de herramientas | Aprobado | P1 |
 | REQ-048 | Auditoría de olvido obligatoria antes de desplegar adaptadores | Borrador | P0 |
-| REQ-049 | Refinador determinista de parches post-generación | Borrador | P0 |
+| REQ-049 | Refinador determinista de parches post-generación | Implementado | P0 |
 | REQ-050 | Métricas y validación de entrenamiento | Implementado | P1 |
 | REQ-051 | Router por reparabilidad observada y recalibración | Borrador | P1 |
 | REQ-052 | Piloto IFIM mínimo con métrica propia | Borrador | P2 |

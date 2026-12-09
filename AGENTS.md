@@ -32,7 +32,7 @@ This file provides guidance for AI agents working on the lai codebase.
 <!-- GENERATED:STATS:START -->
 | Métrica | Valor |
 |---|---|
-| Subcomandos Rust | 37 |
+| Subcomandos Rust | 38 |
 | Herramientas del agente | 27 |
 <!-- GENERATED:STATS:END -->
 
@@ -94,6 +94,7 @@ lai_rust/
 | `diagnostic_engine` | failure localisation and root-cause classification |
 | `repair_engine` | automated repair with validation and rollback (REQ-038) |
 | `repair_router` | classifies verification failures and proposes a repair strategy |
+| `patch_refiner` | deterministic post-generation patch refinement and comparison (REQ-049) |
 | `stagnation` | normalised failure fingerprint and stagnation detection |
 | `verification_engine` | multi-level verification with bounded verdicts (REQ-036) |
 | `verify_clean` | independent verifier in a clean worktree (SHA-256) |

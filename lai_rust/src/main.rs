@@ -193,6 +193,11 @@ enum Commands {
         #[arg(long, help = "Print JSON instead of text")]
         json: bool,
     },
+    /// Refine or compare a unified diff deterministically (REQ-049, no model)
+    Patch {
+        #[command(subcommand)]
+        command: PatchCommands,
+    },
     /// Verify a patch in a clean worktree (independent verifier, Fase 3)
     VerifyClean {
         #[arg(long, help = "Path to the repository")]
@@ -580,6 +585,35 @@ fn parse_task_class(s: &str) -> lai::routing::TaskClass {
     }
 }
 
+/// Patch subcommands (REQ-049: deterministic refinement, no model).
+#[derive(clap::Subcommand, Debug)]
+pub enum PatchCommands {
+    /// Refine a unified diff: drop out-of-scope, empty, duplicate or lying hunks
+    Refine {
+        #[arg(help = "Patch file, or - for stdin")]
+        patch: String,
+        #[arg(
+            long,
+            value_delimiter = ',',
+            help = "Authorized path prefixes (default: everything). A hunk outside them is dropped"
+        )]
+        scope: Vec<String>,
+        #[arg(long, help = "Print JSON instead of text")]
+        json: bool,
+        #[arg(long, help = "Write the refined patch to this file instead of stdout")]
+        output: Option<String>,
+    },
+    /// Compare the size of two patches (before/after refinement)
+    Compare {
+        #[arg(help = "Original patch file, or - for stdin")]
+        before: String,
+        #[arg(help = "Refined patch file")]
+        after: String,
+        #[arg(long, help = "Print JSON instead of text")]
+        json: bool,
+    },
+}
+
 /// Token audit subcommands
 #[derive(clap::Subcommand, Debug)]
 pub enum TokenCommands {
@@ -683,6 +717,13 @@ async fn cmd_git_worktree_remove(worktree_id: String, force: bool, path: Option<
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // Restaura el comportamiento por defecto de SIGPIPE: `lai ... | head` debe
+    // terminar en silencio, no con un panic de «Broken pipe».
+    #[cfg(unix)]
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
+
     let cli = Cli::parse();
 
     // `--sandbox` es un flag global: se propaga a cualquier ToolRegistry que se
@@ -832,6 +873,23 @@ async fn main() -> anyhow::Result<()> {
         Some(Commands::Contract { spec, json }) => {
             commands::cmd_contract(&spec, json).await;
         }
+        Some(Commands::Patch { command }) => match command {
+            PatchCommands::Refine {
+                patch,
+                scope,
+                json,
+                output,
+            } => {
+                commands::cmd_patch_refine(&patch, &scope, json, output.as_deref());
+            }
+            PatchCommands::Compare {
+                before,
+                after,
+                json,
+            } => {
+                commands::cmd_patch_compare(&before, &after, json);
+            }
+        },
         Some(Commands::VerifyClean {
             repo,
             base_commit,

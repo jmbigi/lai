@@ -1278,3 +1278,21 @@
     verificable (P0.1).
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-070
+  proyecto: lai
+  fase: implementacion
+  categoria: evaluacion
+  problema: >-
+    El refinador de parches (REQ-049) descartaba hunks válidos de un git diff
+    real porque contaba las líneas "\ No newline at end of file" como líneas de
+    contexto, desajustando los contadores de la cabecera. Los tests sintéticos
+    pasaban: el bug solo apareció al medir sobre un diff de 89 hunks generado
+    por git.
+  recomendacion: >-
+    Probar los parsers con artefactos reales, no solo con muestras escritas a
+    mano: un diff de git incluye metadatos (\ No newline, index, modos) que una
+    muestra mínima no tiene. Y cualquier filtro que descarte contenido debe
+    reportar cuánto descartó y por qué, para que el descarte sea auditable.
+  estado: implementada
+  fecha: 2026-12-09

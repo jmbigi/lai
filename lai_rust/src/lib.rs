@@ -62,6 +62,7 @@ pub mod memory_store;
 pub mod orchestration;
 #[cfg(feature = "otel")]
 pub mod otel;
+pub mod patch_refiner;
 pub mod planner;
 pub mod policy;
 pub mod quality;
