@@ -177,6 +177,25 @@ pub struct EscalationRecord {
     pub reason: String,
 }
 
+/// Registro de reparabilidad: ¿escalar de modelo A a B realmente corrigió el problema?
+///
+/// Clave: (task_class, modelo_primario, modelo_respaldo)
+/// Valor: tasa de éxito de la escalada (cuántas veces B corrigió lo que A falló).
+/// Responde a: "cuando la salida del SLM se marcó como de baja confianza,
+/// si escalar a ese modelo de respaldo específico realmente corrigió el problema"
+/// (Sugerencia 8 del roadmap / P1/P2 #12).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct RepairabilityRecord {
+    pub timestamp: String,
+    pub task_class: TaskClass,
+    pub primary_model: String,
+    pub backup_model: String,
+    pub escalated: bool,
+    pub success: bool,
+    /// Confianza del modelo primario (0.0-1.0), si se conoce
+    pub primary_confidence: Option<f32>,
+}
+
 /// Historial de routing (ventana deslizante).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RoutingHistory {
@@ -185,6 +204,7 @@ pub struct RoutingHistory {
     pub evidence: VecDeque<EvidenceSample>,
     pub adaptations: VecDeque<AdaptationRecord>,
     pub escalations: VecDeque<EscalationRecord>,
+    pub repairability: VecDeque<RepairabilityRecord>,
     pub window_size: usize,
 }
 
@@ -196,6 +216,7 @@ impl RoutingHistory {
             evidence: VecDeque::with_capacity(window_size.min(10_000)),
             adaptations: VecDeque::with_capacity(window_size.min(10_000)),
             escalations: VecDeque::with_capacity(window_size.min(10_000)),
+            repairability: VecDeque::with_capacity(window_size.min(10_000)),
             window_size,
         }
     }
@@ -228,6 +249,23 @@ impl RoutingHistory {
 
     pub fn add_escalation(&mut self, escalation: EscalationRecord) {
         Self::push_limited(&mut self.escalations, escalation, self.window_size);
+    }
+
+    pub fn add_repairability(&mut self, record: RepairabilityRecord) {
+        Self::push_limited(&mut self.repairability, record, self.window_size);
+    }
+
+    pub fn get_repairability(&self, task_class: &TaskClass, primary: &str, backup: &str) -> Option<f32> {
+        let relevant: Vec<&RepairabilityRecord> = self
+            .repairability
+            .iter()
+            .filter(|r| r.task_class == *task_class && r.primary_model == primary && r.backup_model == backup && r.escalated)
+            .collect();
+        if relevant.is_empty() {
+            return None;
+        }
+        let successes = relevant.iter().filter(|r| r.success).count() as f32;
+        Some(successes / relevant.len() as f32)
     }
 
     pub fn get_outcomes_for(&self, task_class: TaskClass, model_id: &str) -> Vec<&RoutingOutcome> {
@@ -431,6 +469,34 @@ impl AdaptiveRouter {
         }
     }
 
+    /// Registra la reparabilidad de una escalada (P1/P2 #12).
+    ///
+    /// Cuando un modelo primario falla y se escala a un modelo de respaldo,
+    /// se registra si la escalada realmente corrigió el problema.
+    /// Clave: (task_class, primary_model, backup_model).
+    pub fn record_repairability(
+        &mut self,
+        task_class: TaskClass,
+        primary_model: String,
+        backup_model: String,
+        success: bool,
+        primary_confidence: Option<f32>,
+    ) {
+        if !self.config.enabled {
+            return;
+        }
+        let record = RepairabilityRecord {
+            timestamp: chrono::Utc::now().to_rfc3339(),
+            task_class,
+            primary_model,
+            backup_model,
+            escalated: true,
+            success,
+            primary_confidence,
+        };
+        self.history.add_repairability(record);
+    }
+
     fn collect_stats(&self) -> BTreeMap<(TaskClass, String), KeyStats> {
         let mut stats: BTreeMap<(TaskClass, String), KeyStats> = BTreeMap::new();
 
@@ -607,6 +673,8 @@ pub struct AdaptiveDecision {
     pub decision_id: String,
     pub score: f32,
     pub escalated: bool,
+    /// Modelo de respaldo (backup) que se habría usado si escalaba
+    pub fallback_model: Option<String>,
     pub rationale: String,
     pub evidence_ids: Vec<String>,
 }
@@ -640,6 +708,7 @@ impl AdaptiveModelRegistry {
                 decision_id: String::new(),
                 score: NEUTRAL_WEIGHT,
                 escalated: false,
+                fallback_model: None,
                 rationale: "routing adaptativo deshabilitado: se usa routing estatico".to_string(),
                 evidence_ids: Vec::new(),
             });
@@ -786,11 +855,13 @@ impl AdaptiveModelRegistry {
                     .cloned()
             });
 
+        let fallback_for_decision = fallback.clone();
+        let fallback_for_return = fallback.clone();
         let mut decision = ModelRegistry::build_decision(
             request,
             policy,
             selected.clone(),
-            fallback,
+            fallback_for_decision,
             rationale.clone(),
         );
         decision.warnings.push(format!(
@@ -823,6 +894,7 @@ impl AdaptiveModelRegistry {
             decision_id,
             score: scores.get(&selected.id).copied().unwrap_or(NEUTRAL_WEIGHT),
             escalated,
+            fallback_model: fallback_for_return.as_ref().map(|p| p.id.clone()),
             rationale,
             evidence_ids,
         })
