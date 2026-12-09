@@ -2399,6 +2399,8 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     // `edit`/`write_file`: los cambios se hacen con `sed -i` o redirecciones,
     // así que `edits_made` no los ve. Los tests finales deben correr igual.
     let mut tool_calls_made: u32 = 0;
+    // Archivos modificados en el turno actual (para detección de estancamiento).
+    let mut modified_files_this_turn: Vec<String> = Vec::new();
     // Resultado de la última verificación con tests del proyecto. `None` =
     // todavía no se ejecutaron; `Some(true)` = pasan (no repetir al final).
     let mut last_tests_passed: Option<bool> = None;
@@ -2437,6 +2439,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     let mut stagnation = crate::stagnation::StagnationDetector::new();
 
     'agent: for iteration in 1..=max_iterations {
+        // Reset modified files tracker for this iteration (for stagnation detection)
+        modified_files_this_turn.clear();
+
         // D5: el presupuesto de CPU se alimenta con la medición real
         // (`getrusage`), no con una estimación. Antes `cpu_time_ms()` no se
         // llamaba en ningún sitio y el límite nunca podía dispararse.
@@ -3002,6 +3007,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                             &output,
                             &tool_batch_hash(&tool_calls),
                             task,
+                            Some(modified_files_this_turn.clone()),
                         ) {
                             eprintln!("⛔ {reason}");
                             emit(crate::tools::AgentEvent::TaskComplete {
@@ -3097,6 +3103,11 @@ Do not reply with analysis or questions — act."
             // patch, not in a `path` argument; without this, syntax validation
             // and auto-commit operated on ".".
             let edited_files = edited_file_paths(name_str, &arguments);
+            for f in &edited_files {
+                if !modified_files_this_turn.contains(f) {
+                    modified_files_this_turn.push(f.clone());
+                }
+            }
             let file_path = edited_files
                 .first()
                 .cloned()
@@ -3432,7 +3443,7 @@ Do not reply with analysis or questions — act."
                     last_tests_passed = Some(false);
                     println!("⚠ Tests failed after edits; giving feedback to the model.");
                     if let Some(reason) =
-                        stagnation_stop(&mut stagnation, &output, &batch_hash, task)
+                        stagnation_stop(&mut stagnation, &output, &batch_hash, task, Some(modified_files_this_turn.clone()))
                     {
                         eprintln!("⛔ {reason}");
                         emit(crate::tools::AgentEvent::TaskComplete {
@@ -4219,9 +4230,18 @@ fn stagnation_stop(
     test_output: &str,
     patch_hash: &str,
     task: &str,
+    modified_files: Option<Vec<String>>,
 ) -> Option<String> {
     let fingerprint =
-        crate::stagnation::FailureFingerprint::from_output(test_output, &[], &[], None);
+        crate::stagnation::FailureFingerprint::from_output_extended(
+            test_output,
+            &[],
+            &[],
+            None,
+            modified_files,
+            Some(patch_hash.to_string()),
+            Vec::new(),
+        );
     // La hipótesis es el propio texto de la tarea en este turno; si el modelo
     // cambia de enfoque, `patch_hash` cambia y se permite un reintento.
     match detector.observe(&fingerprint, patch_hash, task) {

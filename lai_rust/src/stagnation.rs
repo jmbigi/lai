@@ -22,6 +22,10 @@ pub struct FailureFingerprint {
     pub relevant_symbols: Vec<String>,
     pub failure_location: Option<String>,
     pub failing_tests: Vec<String>,
+    /// Archivos modificados en el intento fallido (para detectar bucles de edición)
+    pub modified_files: Vec<String>,
+    /// Hash del parche aplicado (para detectar parches idénticos)
+    pub patch_hash: Option<String>,
 }
 
 impl FailureFingerprint {
@@ -32,31 +36,51 @@ impl FailureFingerprint {
         failing_tests: &[String],
         location: Option<&str>,
     ) -> Self {
+        Self::from_output_extended(error_text, symbols, failing_tests, location, None, None, Vec::new())
+    }
+
+    /// Versión extendida con archivos modificados y hash de parche.
+    pub fn from_output_extended(
+        error_text: &str,
+        _symbols: &[String],
+        failing_tests: &[String],
+        location: Option<&str>,
+        modified_files: Option<Vec<String>>,
+        patch_hash: Option<String>,
+        relevant_symbols: Vec<String>,
+    ) -> Self {
         let error_type = classify_error(error_text);
-        let mut relevant: Vec<String> = symbols.to_vec();
+        let mut relevant = relevant_symbols;
         relevant.sort();
         relevant.dedup();
         let mut tests: Vec<String> = failing_tests.iter().map(|t| normalize_test_id(t)).collect();
         tests.sort();
         tests.dedup();
+        let mut files = modified_files.unwrap_or_default();
+        files.sort();
+        files.dedup();
         Self {
             error_type,
             normalized_message: normalize_message(error_text),
             relevant_symbols: relevant,
             failure_location: location.map(normalize_location),
             failing_tests: tests,
+            modified_files: files,
+            patch_hash,
         }
     }
 
     /// Clave estable para comparar intentos.
     pub fn key(&self) -> String {
         format!(
-            "{}|{}|{}|{}|{}",
+            "{}|{}|{}|{}|{}|{}|{}",
             self.error_type,
             self.normalized_message,
             self.relevant_symbols.join(","),
             self.failure_location.clone().unwrap_or_default(),
-            self.failing_tests.join(",")
+            self.failing_tests.join(","),
+            self.modified_files.join(","),
+            self.patch_hash.clone().unwrap_or_default()
         )
     }
 }
