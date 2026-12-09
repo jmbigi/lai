@@ -62,6 +62,7 @@ describe what was true on their date.
 |------|-------------|
 | [REGISTRO_SWE.md](REGISTRO_SWE.md) | **Generated** historical SWE ledger for local models (Regla 13) |
 | [MODELOS_LOCALES.md](MODELOS_LOCALES.md) | Local model inventory: which are measured and which are not (Regla 13) |
+| [MODELO_14B_DESCARGA_2026-12-09.md](MODELO_14B_DESCARGA_2026-12-09.md) | `qwen2.5-coder:14b` download and verification: 9,0 GB, works, but 69 % runs on CPU (10 GB > 8 GB VRAM) |
 | [MEDICION_A4_HOLDOUT_2026-12-06.md](MEDICION_A4_HOLDOUT_2026-12-06.md) | Measured synthesis with holdout cases |
 | [MEDICION_REFINADOR_2026-12-09.md](MEDICION_REFINADOR_2026-12-09.md) | First real `auto` patch through the refiner: 0 % reduction, and the false-pass verification bug it exposed |
 | [MEDICION_ESPECULACION_2026-12-09.md](MEDICION_ESPECULACION_2026-12-09.md) | Measured `ngram-simple` speculation: +3,5 % with n=3, i.e. no measurable gain on novel code generation |
