@@ -34,15 +34,18 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | H9 | Ruido del arnés medido: 10 % de ítems cambian con el mismo modelo | `DOCS/MEDICION_OLVIDO_2026-12-09.md` |
 | H10 | F2 reintentado con evidencia: binario presente, dos causas nuevas identificadas | `DOCS/ESTADO_ENTRENAMIENTO_2026-12-09.md` |
 | H11 | KV `f16` vs `q8_0` medido (R8) | `DOCS/MEDICION_KV_CACHE_2026-12-09.md` |
+| H12 | Control ampliado a 3.200 ítems (MDE 2,47 pp) | `experiments/forgetting/control-3200.jsonl` |
+| H13 | Rebuild aislado de llama.cpp (P0.5 autorizado) | `DOCS/REBUILD_LLAMACPP_2026-12-09.md` |
+| H14 | ADR-0010: RECAP/destilación solo en local | `DOCS/decisions/ADR-0010-entrenamiento-solo-local.md` |
 
 ## 2. Pendientes del roadmap de gama baja
 
 | # | Pendiente | Estado | Qué falta exactamente |
 |---|---|---|---|
-| R1 | Conjunto de control de olvido | ⚠️ | **Hecho parcial**: 400 ítems validados con SHA-256 y manifiesto, generador reproducible, corrida real y control nulo. Falta ampliar a ≈3.136 ítems de conocimiento real para detectar 2,5 pp (decisión del operador). |
+| R1 | Conjunto de control de olvido | ✅ | 3.200 ítems con SHA-256 y manifiesto, MDE 2,47 pp (alcanza 2,5 pp). Límite declarado: mide capacidades básicas, no conocimiento del mundo. |
 | R2 | Cablear la auditoría a `SpecialistRegistry` | ✅ | `register_trained` rechaza veredicto no desplegable; `lai specialist register` exige `--forgetting-audit` para QLoRA/LoRA. |
 | R3 | Medir el refinador sobre parches reales de `auto` | ❌ | Sobre `git diff` limpio la reducción es 0 % por diseño. Falta una muestra de parches del modelo, con n declarado. |
-| R4 | RECAP como refinador con modelo | 🔶 | Requiere decisión de Regla 0: entrenar en local o aceptar un artefacto de terceros con procedencia documentada. |
+| R4 | RECAP como refinador con modelo | ⚠️ | **Decidido** (ADR-0010): solo entrenamiento local, sin artefactos externos. Falta ejecutarlo. |
 | R5 | QLoRA 4 bits en 4–8 GB (REQ-053) | ❌ | NF4, r=16, batch efectivo ≥8, timeout de 4 h. Bloqueado por R1. |
 | R6 | Router por reparabilidad (REQ-051) | ❌ | Requiere corridas emparejadas base/escalado. |
 | R7 | Piloto IFIM (REQ-052) | ❌ | Bloqueado por R5; se evalúa con su métrica, no con SWE privado. |
@@ -61,7 +64,7 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | D1 | Separación real de privilegios | 🔶 | Requiere root (prohibido por P0.5) |
 | D5 | Presupuesto de CPU que bloquee, no solo mida | ⚠️ | `cpu_time_ms()` mide |
 | E2 | RAPL E2E | 🔶 | Requiere leer `powercap` (root) |
-| F2 | Entrenamiento real con datos verificados | ❌ | **Causa actualizada** (ver `DOCS/ESTADO_ENTRENAMIENTO_2026-12-09.md`): `llama-finetune` **sí** está instalado, pero su build aborta con `GGML_ASSERT(*cur_backend_id != -1)`; además los 725M GGUF locales no cargan |
+| F2 | Entrenamiento real con datos verificados | ⚠️ | **Causa raíz identificada**: el upstream exige modelos **FP32**; los GGUF estaban cuantizados. Build aislado hecho (`REBUILD_LLAMACPP_2026-12-09.md`), de-cuantizado a F16, entrenamiento en curso |
 
 ## 4. Deuda de documentación conocida
 

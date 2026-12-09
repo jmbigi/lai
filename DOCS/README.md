@@ -81,6 +81,7 @@ describe what was true on their date.
 
 | File | Description |
 |------|-------------|
+| [REBUILD_LLAMACPP_2026-12-09.md](REBUILD_LLAMACPP_2026-12-09.md) | Isolated llama.cpp rebuild for training (P0.5 authorized): what changed, what stayed intact, and the real FP32 cause of the blocker |
 | [INFERENCIA_LOCAL_BAJA_GAMA.md](INFERENCIA_LOCAL_BAJA_GAMA.md) | CPU inference guide for low-end teams (Regla 11) |
 | [SPECULATIVE_DECODING.md](SPECULATIVE_DECODING.md) | Speculative decoding in the gateway |
 | [TREE_SITTER_REPOMAP.md](TREE_SITTER_REPOMAP.md) | RepoMap with tree-sitter |
