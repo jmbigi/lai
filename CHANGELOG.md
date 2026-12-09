@@ -41,6 +41,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (b) "sin framework de tests" se trataba como "tests no pasaron". Ahora los
   cambios de fuentes vía shell cuentan como edición y la puerta distingue
   "tests no aplicables" de "tests fallidos".
+- `auto` (perfil por defecto `Full`) se atascaba en `todo` en tareas de un solo
+  paso. El prompt ahora prohíbe `todo` para crear/editar un archivo y, si el
+  modelo llama `todo` sin haber editado nada, el siguiente turno recibe un
+  empujón explícito hacia `write_file`/`edit`. Verificado: `lai auto "Crea
+  hola.py que imprima: hola desde lai"` (sin flags) -> exit 0 y `hola.py`
+  correcto.
+- `auto` podía declarar éxito con un archivo sintácticamente roto (un
+  `write_file` final pegaba el mensaje de estado de la tool como contenido).
+  Ahora (a) se rechaza escribir un mensaje de estado como contenido y (b) la
+  puerta de aceptación valida la sintaxis del estado FINAL de los archivos
+  tocados (`AutoEvidence.syntax_ok`).
 - `lai chat` interactivo imprimía la tool call cruda (p. ej.
   `{"name": "todo", ...}`) y terminaba sin ejecutarla cuando el modelo la emitía
   como JSON desnudo en texto. Ahora usa la misma detección (nativa + fallbacks)

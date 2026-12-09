@@ -2135,8 +2135,10 @@ tool calls in markdown code fences and do not invent function names.
 Call the function with its JSON arguments as the API expects. After each tool
 call, you will receive the result. Continue until the task is complete.
 
-For work with 3+ steps, call `todo` with action=set to record a short plan, then
-mark items done as you finish them. Keep it under 6 items.
+Act directly. Do NOT call `todo` for simple requests (create or edit a file):
+call `write_file`/`edit` immediately. Only for tasks that genuinely need 3+
+distinct steps across files may you call `todo` with action=set (never
+action=list) to record a short plan. Keep it under 6 items.
 
 EDITING RULES (important):
 - To change an existing file, first read it with `read_file` and `numbered: true`.
@@ -2247,8 +2249,10 @@ tool calls in markdown code fences and do not invent function names.
 Call the function with its JSON arguments as the API expects. After each tool
 call, you will receive the result. Continue until the task is complete.
 
-For work with 3+ steps, call `todo` with action=set to record a short plan, then
-mark items done as you finish them. Keep it under 6 items.
+Act directly. Do NOT call `todo` for simple requests (create or edit a file):
+call `write_file`/`edit` immediately. Only for tasks that genuinely need 3+
+distinct steps across files may you call `todo` with action=set (never
+action=list) to record a short plan. Keep it under 6 items.
 
 EDITING RULES (important):
 - To change an existing file, first read it with `read_file` and `numbered: true`.
@@ -2428,6 +2432,13 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     let mut tool_calls_made: u32 = 0;
     // Archivos modificados en el turno actual (para detección de estancamiento).
     let mut modified_files_this_turn: Vec<String> = Vec::new();
+    // Archivos fuente tocados en TODA la sesión. Se usa para validar la sintaxis
+    // del estado final antes de declarar éxito: `edits_made` solo dice que hubo
+    // alguna edición, no que el archivo quedase válido.
+    let mut session_edited: Vec<String> = Vec::new();
+    // Última salida de tool, para detectar el fallo de pegar el mensaje de
+    // estado ("Written to x.py ...") como si fuera contenido del archivo.
+    let mut last_tool_output = String::new();
     // Resultado de la última verificación con tests del proyecto. `None` =
     // todavía no se ejecutaron; `Some(true)` = pasan (no repetir al final).
     let mut last_tests_passed: Option<bool> = None;
@@ -3195,6 +3206,9 @@ Do not reply with analysis or questions — act."
                 if !modified_files_this_turn.contains(f) {
                     modified_files_this_turn.push(f.clone());
                 }
+                if !session_edited.contains(f) {
+                    session_edited.push(f.clone());
+                }
             }
             let file_path = edited_files
                 .first()
@@ -3294,7 +3308,19 @@ Do not reply with analysis or questions — act."
             } else {
                 None
             };
-            let tool_result = if let Some(result) = shell_patch {
+            // Guard: algunos modelos pegan el mensaje de estado de la tool
+            // ("Written to x.py ...") como contenido del archivo, corrompiéndolo.
+            let status_echo = status_echo_as_content(&arguments, name_str, &last_tool_output);
+            let tool_result = if status_echo {
+                println!("  ✗ Error: refusing to write a tool status message as file content");
+                Ok(crate::tools::ToolResponseType::Error {
+                    content: "That is the previous tool's status message, not file content. \
+                              Do not paste it. Write the real code/content of the file."
+                        .into(),
+                    metadata: None,
+                    code: Some("STATUS_ECHO".into()),
+                })
+            } else if let Some(result) = shell_patch {
                 match result {
                     Ok(message) => {
                         applied_patch_via_shell = true;
@@ -3482,9 +3508,33 @@ Do not reply with analysis or questions — act."
                 edits_made += 1;
             }
 
+            // Modelos pequeños tienden a llamar `todo` (a menudo action=list)
+            // en vez de actuar. Si todavía no hay ninguna edición, devolver un
+            // empujón explícito hacia la herramienta real en el próximo turno.
+            if name_str == "todo"
+                && edits_made == 0
+                && !matches!(&tool_result, crate::tools::ToolResponseType::Error { .. })
+            {
+                post_tool_feedback.push(
+                    "Do not call `todo`. Act now: to create a file call `write_file` \
+                     with the real path and content; to change one call `read_file` \
+                     then `edit`/`replace_lines`."
+                        .to_string(),
+                );
+            }
+
             if let Some(before) = syntax_before {
                 if !matches!(&tool_result, crate::tools::ToolResponseType::Error { .. }) {
                     let changed = changed_source_files(&cwd, &before);
+                    // Registrar los archivos tocados por shell para validar su
+                    // sintaxis al final (el perfil bash no usa edit/write_file).
+                    for path in &changed {
+                        let rel = path.strip_prefix(&cwd).unwrap_or(path);
+                        let rel = rel.to_string_lossy().to_string();
+                        if !session_edited.contains(&rel) {
+                            session_edited.push(rel);
+                        }
+                    }
                     // Un cambio real en fuentes cuenta como edición aunque el
                     // perfil sea `bash` (sed/redirecciones). Antes solo se
                     // contaba si había ERROR de sintaxis, así que una edición
@@ -3519,6 +3569,9 @@ Do not reply with analysis or questions — act."
                 crate::tools::ToolResponseType::Image { content, .. } => content.clone(),
             };
             let tool_result_str = truncate_tool_output(name_str, &tool_result_str);
+            // Recordar para detectar el "echo" del mensaje de estado como
+            // contenido en la siguiente llamada de escritura.
+            last_tool_output = tool_result_str.clone();
 
             messages.push(crate::llm::Message {
                 role: "tool".into(),
@@ -3703,9 +3756,22 @@ Do not reply with analysis or questions — act."
     // D6: puerta de aceptación al terminar `auto`. No sustituye a
     // `verify-clean` (que prueba el parche en limpio), pero impide declarar
     // éxito sin edición y sin tests en verde.
+    // Validar la sintaxis del estado FINAL de los archivos tocados. Sin esto,
+    // `auto` podía aceptar un archivo roto (medido: un `write_file` final con el
+    // texto de confirmación como contenido dejó hola.py inválido y auto dijo OK).
+    let mut syntax_ok = true;
+    for rel in &session_edited {
+        let p = PathBuf::from(rel);
+        let p = if p.is_absolute() { p } else { cwd.join(&p) };
+        if p.is_file() && validate_syntax(&cwd, &p).is_err() {
+            syntax_ok = false;
+        }
+    }
+
     let evidence = crate::acceptance::AutoEvidence {
         tests_passed: last_tests_passed == Some(true),
         tests_applicable,
+        syntax_ok,
         scope_violations: 0,
         budget_blocked,
         edits_made,
@@ -4285,6 +4351,58 @@ fn validate_syntax(cwd: &Path, file_path: &Path) -> Result<(), String> {
         }
     } else {
         Ok(())
+    }
+}
+
+/// ¿El argumento de escritura es en realidad el mensaje de estado de la tool
+/// anterior? Modelos pequeños a veces pegan "Written to x.py (N chars)" como
+/// contenido del archivo y lo dejan inválido. Solo aplica a `write_file`.
+fn status_echo_as_content(
+    args: &HashMap<String, Value>,
+    tool: &str,
+    last_tool_output: &str,
+) -> bool {
+    if tool != "write_file" {
+        return false;
+    }
+    let last = last_tool_output.trim();
+    if last.is_empty() {
+        return false;
+    }
+    let Some(content) = args.get("content").and_then(|v| v.as_str()) else {
+        return false;
+    };
+    let content = content.trim();
+    !content.is_empty() && (content == last || (content.len() <= 80 && last.contains(content)))
+}
+
+#[cfg(test)]
+mod status_echo_tests {
+    use super::*;
+
+    #[test]
+    fn detects_tool_status_pasted_as_content() {
+        let mut args = HashMap::new();
+        args.insert(
+            "content".to_string(),
+            serde_json::json!("Written to hola.py (23 chars)"),
+        );
+        assert!(status_echo_as_content(
+            &args,
+            "write_file",
+            "Written to hola.py (23 chars)"
+        ));
+    }
+
+    #[test]
+    fn allows_real_content() {
+        let mut args = HashMap::new();
+        args.insert("content".to_string(), serde_json::json!("print('hi')"));
+        assert!(!status_echo_as_content(
+            &args,
+            "write_file",
+            "Written to hola.py (23 chars)"
+        ));
     }
 }
 

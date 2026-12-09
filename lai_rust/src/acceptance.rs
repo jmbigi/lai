@@ -177,6 +177,9 @@ pub struct AutoEvidence {
     /// Si el proyecto tiene un framework de tests. Cuando es `false`, no exigir
     /// tests en verde (no existen); la sintaxis ya se validó por edición.
     pub tests_applicable: bool,
+    /// Sintaxis del estado FINAL de los archivos tocados. `edits_made > 0` no
+    /// garantiza que el archivo quedase válido (puede haberse roto al final).
+    pub syntax_ok: bool,
     pub scope_violations: usize,
     pub budget_blocked: bool,
     pub edits_made: u32,
@@ -208,6 +211,9 @@ pub fn decide_auto(evidence: &AutoEvidence) -> AutoDecision {
     }
     if evidence.edits_made == 0 {
         reasons.push("no se realizó ninguna edición".to_string());
+    }
+    if !evidence.syntax_ok {
+        reasons.push("la sintaxis del resultado no es válida".to_string());
     }
     if evidence.tests_applicable && !evidence.tests_passed {
         reasons.push("los tests no pasaron o no se ejecutaron".to_string());
@@ -263,6 +269,7 @@ mod tests {
         let ok = AutoEvidence {
             tests_passed: true,
             tests_applicable: true,
+            syntax_ok: true,
             scope_violations: 0,
             budget_blocked: false,
             edits_made: 1,
@@ -276,6 +283,16 @@ mod tests {
             ..ok
         };
         assert!(decide_auto(&no_framework).is_accepted());
+
+        // El estado final no puede ser sintácticamente inválido.
+        let broken = AutoEvidence {
+            syntax_ok: false,
+            ..ok
+        };
+        match decide_auto(&broken) {
+            AutoDecision::Rejected(r) => assert!(r.iter().any(|s| s.contains("sintaxis"))),
+            AutoDecision::Accepted => panic!("debe rechazar con sintaxis inválida"),
+        }
 
         let no_edits = AutoEvidence {
             edits_made: 0,

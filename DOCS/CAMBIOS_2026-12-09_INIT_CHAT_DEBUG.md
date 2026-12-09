@@ -64,6 +64,13 @@ Un usuario reportó, en una sola sesión:
 - `auto`: las ediciones vía `bash` cuentan como edición (se detectan con
   `changed_source_files`), y la puerta de aceptación (`acceptance::decide_auto`)
   añade `tests_applicable` para no tratar "sin framework" como "tests fallidos".
+- `auto` (perfil `Full` por defecto): el prompt prohíbe `todo` para tareas de
+  un solo paso y, si el modelo llama `todo` sin haber editado, se le empuja a
+  `write_file`/`edit` en el siguiente turno. Verificado sin `--profile`.
+- `auto`: se rechaza escribir el mensaje de estado de una tool como contenido
+  (`status_echo_as_content`) y la puerta de aceptación valida la sintaxis del
+  estado final de los archivos tocados. Sin esto, `auto` podía decir "OK" con
+  `hola.py` roto.
 
 ## Evidencia (comandos ejecutados)
 
