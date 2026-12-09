@@ -1296,3 +1296,20 @@
     reportar cuánto descartó y por qué, para que el descarte sea auditable.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-071
+  proyecto: lai
+  fase: evaluacion
+  categoria: estadistica
+  problema: >-
+    Dos revisiones sucesivas del mismo roadmap afirmaron cifras de potencia
+    estadística sin calcularlas: primero «100-200 ítems detectan 2-3 pp», luego
+    «≥1.000 ítems detectan 2-3 pp». Al implementar items_needed_for_pp, 1.000
+    ítems dan un MDE de ~4 pp y 2,5 pp exigen ~3.136.
+  recomendacion: >-
+    No aceptar una afirmación de potencia estadística sin recalcularla con el n
+    propuesto: el MDE depende del n y del diseño (emparejado o no), y una cifra
+    redonda («1.000») no es una justificación. Que el propio código emita el MDE
+    y el n necesario evita que el documento vuelva a prometer más de lo que mide.
+  estado: implementada
+  fecha: 2026-12-09

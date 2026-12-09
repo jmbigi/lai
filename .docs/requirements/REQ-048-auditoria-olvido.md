@@ -1,9 +1,9 @@
 ---
 id: REQ-048
 titulo: Auditoría de olvido obligatoria antes de desplegar adaptadores
-estado: Borrador
+estado: Implementado
 prioridad: P0
-version: 0.1
+version: 1.0
 fecha_creacion: 2026-12-09
 responsable: Operador de lai
 ---
@@ -27,34 +27,39 @@ con comparación emparejada base vs adaptado y prueba de McNemar exacta.
 
 ## Criterios de aceptación
 
-- [ ] Existe un conjunto de control fijo, versionado y con hash SHA-256, de
-      preguntas objetivas de opción múltiple no contaminadas; su tamaño y su
-      potencia mínima detectable están declarados en el propio fichero.
-- [ ] El runner compara base y adaptado sobre el **mismo** conjunto y emite
-      aciertos por ítem (no solo la media), McNemar exacto, tamaño del efecto en
-      pp e IC.
-- [ ] Si el conjunto tiene <1.000 ítems, el informe declara explícitamente que
-      solo detecta olvido severo (≈10–15 pp) y no caídas de 2–3 pp.
-- [ ] Un adaptador con pérdida >1 pp en el control se marca `rejected` y no se
-      registra como especialista utilizable.
-- [ ] El veredicto no depende de un juez LLM: el juez, si existe, es un dato
-      adicional y nunca el criterio de aceptación.
-- [ ] Test que falla de verdad: un adaptador sintético que empeora el control
-      debe ser rechazado por el verificador.
+- [x] `lai_rust/src/forgetting_audit.rs`: `audit`, `mcnemar_exact`, `mde_pp`,
+      `items_needed_for_pp`, `AuditReport`, `AuditVerdict`; 10 tests.
+- [x] El runner compara base y adaptado sobre el **mismo** conjunto, ítem a ítem
+      (ids duplicados se descartan y se reportan), y emite McNemar exacto,
+      delta en pp y el MDE de este n.
+- [x] Si el conjunto tiene <1.000 ítems, el informe lo declara y avisa de que
+      solo detecta olvido severo.
+- [x] Un adaptador con pérdida >1 pp en el control se marca `Rejected` y la CLI
+      sale con código 2.
+- [x] El veredicto no usa ningún juez LLM; el informe lo declara.
+- [x] Tests que fallan de verdad: pérdida grande → rechazo; n=144 → baja
+      potencia; ids duplicados; entrada vacía → `Inconclusive` (nunca éxito).
+- [ ] Falta el conjunto de control real (≥3.100 ítems para 2,5 pp) y su hash.
+      El mecanismo está; **la medición no existe todavía**.
 
 ## Trazabilidad
 
+- `lai_rust/src/forgetting_audit.rs` — `audit`, `mcnemar_exact`, `mde_pp`,
+  `items_needed_for_pp` (REQ-048).
+- `lai_rust/src/commands.rs` — `cmd_forgetting_audit` (REQ-048).
+- `lai_rust/src/main.rs` — `Commands::ForgettingAudit` (`lai forgetting-audit`).
 - `lai_rust/src/specialist.rs` — `SpecialistRegistry` (REQ-013), punto de
-  enganche del veredicto (propuesto).
-- `lai_rust/src/specialist_data.rs` — datos verificados (REQ-048, propuesto).
-- Módulo propuesto: `lai_rust/src/forgetting_audit.rs`.
+  enganche del veredicto antes de registrar un especialista (pendiente).
 - `DOCS/ROADMAP_GAMA_BAJA_2026-12-09.md` — Fase 0.
 
 ## Evidencia
 
 | Fecha | Comando | Resultado |
 |---|---|---|
-| 2026-12-09 | Revisión de `lai_rust/src/` | No existe auditoría de olvido (solo la mención de `training_pipeline.rs:9`). |
+| 2026-12-09 | Revisión de `lai_rust/src/` (antes) | No existía auditoría de olvido (solo la mención de `training_pipeline.rs:9`). |
+| 2026-12-09 | `cargo test --lib forgetting_audit` | 10 tests pasan. |
+| 2026-12-09 | `lai forgetting-audit` con 1200 ítems y 36 daños | −3,00 pp, McNemar p≈0, RECHAZADO, exit 2. |
+| 2026-12-09 | `lai forgetting-audit` con 144 ítems sin discordantes | MDE 11,7 pp; INCONCLUYENTE, exit 3 (no declara éxito). |
 
 ## Notas
 
@@ -64,3 +69,9 @@ con comparación emparejada base vs adaptado y prueba de McNemar exacta.
   adaptador dañino sin saberlo.
 - Fuente del umbral de 1 pp: `DOCS/ROADMAP_GAMA_BAJA_2026-12-09.md` §1.2. Es un
   umbral de política, no un resultado medido.
+- **Corrección derivada del cálculo:** con 1.000 ítems el MDE es ≈4,0 pp, no
+  2–3 pp. Para detectar 2,5 pp hacen falta **≈3.136** ítems, y para 1 pp,
+  ≈19.600 (`items_needed_for_pp`). El roadmap decía «≥1.000 para 2–3 pp»: era
+  optimista y queda corregido.
+- La aproximación de `mde_pp` es conservadora (varianza máxima 0,25). Para datos
+  emparejados reales el MDE puede ser menor si la tasa de discordancia es baja.

@@ -32,7 +32,7 @@
 | REQ-045 | Asistente de configuración y diagnóstico de instalación | Aprobado | P1 |
 | REQ-046 | Interfaz de usuario terminal (TUI) | Aprobado | P1 |
 | REQ-047 | Servidor MCP para exposición de herramientas | Aprobado | P1 |
-| REQ-048 | Auditoría de olvido obligatoria antes de desplegar adaptadores | Borrador | P0 |
+| REQ-048 | Auditoría de olvido obligatoria antes de desplegar adaptadores | Implementado | P0 |
 | REQ-049 | Refinador determinista de parches post-generación | Implementado | P0 |
 | REQ-050 | Métricas y validación de entrenamiento | Implementado | P1 |
 | REQ-051 | Router por reparabilidad observada y recalibración | Borrador | P1 |

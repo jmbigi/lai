@@ -253,7 +253,7 @@ mal atribuida.
 
 | # | Corrección | Efecto |
 |---|---|---|
-| 1 | Conjunto de control de olvido: **≥1.000 ítems** o declarar que solo se detecta olvido severo | Cambia el diseño de la Fase 0 y de REQ-048 |
+| 1 | Conjunto de control de olvido: dimensionarlo por su MDE (1.000 → ≈4,0 pp; **3.136 para 2,5 pp**; 19.600 para 1 pp) | Cambia el diseño de la Fase 0 y de REQ-048; corregida la cifra «≥1.000 para 2–3 pp» |
 | 2 | IFIM se evalúa con su métrica (adherencia/infilling), no con el benchmark SWE privado | Cambia el criterio de aceptación de la Fase 5 |
 | 3 | Autores/venue de las refs 6, 8, 10 y 12 corregidos | Bibliografía honesta (Regla 17) |
 | 4 | Refs 5, 9 y 15: no se les atribuye lo que no dicen | Se retiran dos justificaciones (`n_max=1`, «~30 % en Pro») |

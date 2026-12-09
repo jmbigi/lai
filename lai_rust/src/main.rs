@@ -193,6 +193,19 @@ enum Commands {
         #[arg(long, help = "Print JSON instead of text")]
         json: bool,
     },
+    /// Audit a trained adapter for catastrophic forgetting before deploying (REQ-048)
+    ForgettingAudit {
+        #[arg(help = "JSON array or JSONL of {id, base_correct, adapted_correct} per item")]
+        outcomes: String,
+        #[arg(
+            long,
+            default_value = "1.0",
+            help = "Maximum acceptable accuracy loss in percentage points (REQ-048)"
+        )]
+        max_loss_pp: f64,
+        #[arg(long, help = "Print JSON instead of text")]
+        json: bool,
+    },
     /// Refine or compare a unified diff deterministically (REQ-049, no model)
     Patch {
         #[command(subcommand)]
@@ -872,6 +885,13 @@ async fn main() -> anyhow::Result<()> {
         },
         Some(Commands::Contract { spec, json }) => {
             commands::cmd_contract(&spec, json).await;
+        }
+        Some(Commands::ForgettingAudit {
+            outcomes,
+            max_loss_pp,
+            json,
+        }) => {
+            commands::cmd_forgetting_audit(&outcomes, max_loss_pp, json);
         }
         Some(Commands::Patch { command }) => match command {
             PatchCommands::Refine {

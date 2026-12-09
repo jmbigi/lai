@@ -7612,6 +7612,90 @@ fn print_stats(label: &str, stats: &crate::patch_refiner::PatchStats) {
     );
 }
 
+/// Carga resultados por ítem desde un array JSON o JSONL.
+fn load_item_outcomes(path: &str) -> Vec<crate::forgetting_audit::ItemOutcome> {
+    let text = read_patch(path);
+    if let Ok(items) = serde_json::from_str::<Vec<crate::forgetting_audit::ItemOutcome>>(&text) {
+        return items;
+    }
+    let mut items = Vec::new();
+    for (n, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        match serde_json::from_str::<crate::forgetting_audit::ItemOutcome>(line) {
+            Ok(item) => items.push(item),
+            Err(e) => {
+                eprintln!("Línea {}: JSON inválido: {e}", n + 1);
+                std::process::exit(1);
+            }
+        }
+    }
+    items
+}
+
+/// `lai forgetting-audit`: McNemar exacto antes de desplegar un adaptador (REQ-048).
+pub fn cmd_forgetting_audit(outcomes: &str, max_loss_pp: f64, json: bool) {
+    let items = load_item_outcomes(outcomes);
+    if items.is_empty() {
+        eprintln!("No hay ítems en {outcomes}.");
+        std::process::exit(1);
+    }
+    let report = crate::forgetting_audit::audit(&items, max_loss_pp);
+
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report).unwrap_or_default()
+        );
+    } else {
+        println!(
+            "Ítems: {} usados de {} ({} duplicado(s) descartado(s))",
+            report.pairs_used, report.items, report.ids_discarded
+        );
+        println!(
+            "Exactitud base {:.2} % → adaptado {:.2} %  ({:+.2} pp)",
+            report.base_accuracy * 100.0,
+            report.adapted_accuracy * 100.0,
+            report.delta_pp
+        );
+        println!(
+            "Pares discordantes: {} (rescates {}, daños {})",
+            report.discordant, report.rescued, report.harmed
+        );
+        println!(
+            "McNemar exacto p = {:.6}; MDE (80 % potencia) ≈ {:.2} pp",
+            report.mcnemar_p, report.mde_pp
+        );
+        println!(
+            "n necesario para detectar {:.1} pp: {}",
+            crate::forgetting_audit::TARGET_EFFECT_PP,
+            report.items_needed_for_target
+        );
+        for note in &report.notes {
+            println!("  · {note}");
+        }
+        match &report.verdict {
+            crate::forgetting_audit::AuditVerdict::Deployable => {
+                println!("Veredicto: DESPLEGABLE (sin pérdida > {max_loss_pp:.1} pp en control).")
+            }
+            crate::forgetting_audit::AuditVerdict::Rejected { reason } => {
+                println!("Veredicto: RECHAZADO — {reason}")
+            }
+            crate::forgetting_audit::AuditVerdict::Inconclusive { reason } => {
+                println!("Veredicto: INCONCLUYENTE — {reason}")
+            }
+        }
+    }
+
+    match report.verdict {
+        crate::forgetting_audit::AuditVerdict::Deployable => {}
+        crate::forgetting_audit::AuditVerdict::Rejected { .. } => std::process::exit(2),
+        crate::forgetting_audit::AuditVerdict::Inconclusive { .. } => std::process::exit(3),
+    }
+}
+
 /// `lai patch refine`: refinador determinista (REQ-049). No aplica el parche.
 pub fn cmd_patch_refine(patch_path: &str, scope: &[String], json: bool, output: Option<&str>) {
     let raw = read_patch(patch_path);

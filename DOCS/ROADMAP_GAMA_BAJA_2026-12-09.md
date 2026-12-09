@@ -176,12 +176,16 @@ Zhang et al. (2026, `arXiv:2611.37140`) — **TERCEROS, verificado**:
 > control de **100–200 preguntas** y afirma que será «lo suficientemente grande
 > como para detectar una caída de ~2–3 pp». **No lo es.** El propio paper
 > necesitó 1.359 ítems para detectar 2,4–3,75 pp con p ≤ 0,039; con 144 el MDE
-> es ~13 pp. Un conjunto de 100–200 solo detecta caídas grandes (≈10–15 pp) y
-> dará falsos negativos con las pequeñas.
+> es ~13 pp. Un conjunto de 100–200 solo detecta caídas grandes y dará falsos
+> negativos con las pequeñas.
 >
-> Consecuencia operativa: o se usa un conjunto ≥1.000 ítems, o se declara
-> explícitamente que la auditoría solo detecta olvido severo. Ambas opciones son
-> válidas; lo que no es válido es afirmar que 150 ítems detectan 2 pp.
+> **Segunda corrección, calculada en `forgetting_audit::items_needed_for_pp`
+> (2026-12-09):** la versión anterior de este documento decía «≥1.000 ítems» para
+> 2–3 pp. También era optimista. Con la aproximación conservadora al 80 % de
+> potencia: **1.000 ítems → MDE ≈4,0 pp**; para 2,5 pp hacen falta **≈3.136**;
+> para 1 pp, **≈19.600**. Consecuencia operativa: el conjunto debe dimensionarse
+> según el efecto que se quiera detectar, y el informe debe declarar su MDE en
+> lugar de dar por hecho que detecta «lo pequeño».
 
 Reglas derivadas:
 
@@ -226,7 +230,7 @@ recalibrarse tras cada adaptador desplegado**.
 
 | Fase | Prioridad | Objetivo | Entregable | Criterio de aceptación | Estado en lai (2026-12-09) |
 |---|---|---|---|---|---|
-| **0. Línea base, telemetría y auditoría de olvido** | **P0** | Congelar modelo cuantizado; piloto n=15; conjunto de control de olvido antes de entrenar | `registry.jsonl` + reporte PRELIMINAR + `forgetting_baseline.json` | Reproducibilidad exacta; control fijo y documentado | **Parcial.** Registro y Wilson existen (`swebench/`, `estimate.rs`); **no existe** conjunto de control ni auditoría de olvido. |
+| **0. Línea base, telemetría y auditoría de olvido** | **P0** | Congelar modelo cuantizado; piloto n=15; conjunto de control de olvido antes de entrenar | `registry.jsonl` + reporte PRELIMINAR + `forgetting_baseline.json` | Reproducibilidad exacta; control fijo y documentado | **Mecanismo hecho** (REQ-048): `lai forgetting-audit` con McNemar exacto, MDE y n necesario, 10 tests. **Falta el conjunto de control real** (≥3.136 ítems para 2,5 pp). |
 | **1. Refinador determinista + RECAP** | **P0** | Limpieza de diffs y refinamiento post-generación | `patch_refiner`, `patch_comparator` | Cero regresiones; reducción medible de líneas/complejidad | **Hecho el refinador** (REQ-049): `patch_refiner.rs` + `lai patch refine\|compare`, 11 tests. RECAP sigue pendiente: requiere decisión de Regla 0. |
 | **2. Memoria y contexto** | **P1** | Localización estática ≤8K; KV `f16` vs `q8_0`; especulación medida | `inference_optimization_report.md` | Menor tiempo por tarea sin exceder RAM/VRAM ni perder acierto | **Parcial.** `LAI_KV_CACHE_TYPE` y `--kv-cache-type` implementados; flag `--draft` existe; **no hay informe comparativo medido**. |
 | **3. Router de reparabilidad** | **P1** | Reglas de escalado/abstención; medir `R_fallback` y `H_harm` | `router_calibration_report.md` | Reducción de coste o aumento neto de aciertos | **Parcial.** `repair_router.rs` clasifica fallos y propone estrategia; **no** enruta por reparabilidad observada ni mide daño. |
@@ -301,7 +305,7 @@ Los requisitos están en `.docs/requirements/`:
 
 | REQ | Título | Prioridad | Estado |
 |---|---|---|---|
-| REQ-048 | Auditoría de olvido obligatoria antes de desplegar adaptadores | P0 | Borrador |
+| REQ-048 | Auditoría de olvido obligatoria antes de desplegar adaptadores | P0 | **Implementado** (falta el conjunto de control) |
 | REQ-049 | Refinador determinista de parches post-generación | P0 | **Implementado** |
 | REQ-050 | Métricas y validación de entrenamiento | P1 | Implementado |
 | REQ-053 | Protocolo QLoRA de 4 bits para equipos de 4–8 GB | P1 | Borrador |

@@ -60,9 +60,11 @@ convertirlo en backlog ejecutable, sin violar las reglas de LAI.
 ## 4. Cambios de contenido respecto del documento original
 
 1. **Potencia del conjunto de control de olvido.** Se pasa de «100–200
-   preguntas» a «≥1.000 o declarar que solo se detecta olvido severo». Motivo:
-   Zhang et al. necesitaron 1.359 ítems para detectar 2,4–3,75 pp; con 144 el
-   MDE es ~13 pp.
+   preguntas» a un tamaño derivado del efecto a detectar. Motivo: Zhang et al.
+   necesitaron 1.359 ítems para detectar 2,4–3,75 pp; con 144 el MDE es ~13 pp.
+   Cálculo propio (`items_needed_for_pp`, 2026-12-09): 1.000 ítems → MDE ≈4,0 pp;
+   **3.136** para 2,5 pp; 19.600 para 1 pp. La cifra «≥1.000 para 2–3 pp» de la
+   primera revisión también era optimista y queda corregida.
 2. **IFIM.** Se separa de FIM mid-training y se evalúa con su métrica
    (adherencia a instrucción), no con el benchmark SWE privado.
 3. **Fase 4.** Se divide en 4a (1.5B–3B, recomendado) y 4b (7B, condicional),

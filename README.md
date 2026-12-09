@@ -181,7 +181,7 @@ principales.
 <!-- GENERATED:STATS:START -->
 | Métrica | Valor |
 |---|---|
-| Subcomandos Rust | 38 |
+| Subcomandos Rust | 39 |
 | Herramientas del agente | 27 |
 <!-- GENERATED:STATS:END -->
 
@@ -202,6 +202,7 @@ principales.
 | `verify-external` | Verificador formal externo (Dafny, TLA+/TLC, α,β-CROWN, Marabou, ERAN) |
 | `contract` | Inspecciona un contrato ejecutable y lo divide en sub-objetivos verificables |
 | `patch` | Refinador determinista de diffs: `refine` (alcance, hunks vacíos/duplicados, rechazo si toca pruebas) y `compare` (REQ-049) |
+| `forgetting-audit` | McNemar exacto sobre resultados por ítem antes de desplegar un adaptador; emite MDE y n necesario (REQ-048) |
 | `tokens` | Audita el coste fijo por perfil de herramientas y sugiere el que cabe (Regla 14) |
 | `diagnose` | Diagnóstico de un error o log |
 | `repair` | Diagnóstico + reparación multi-estrategia |

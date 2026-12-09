@@ -112,6 +112,7 @@ describe the state on their date and are not rewritten.
 | File | Description |
 |------|-------------|
 | [CAMBIOS_2026-12-09_ROADMAP_GAMA_BAJA.md](CAMBIOS_2026-12-09_ROADMAP_GAMA_BAJA.md) | Roadmap integration, reference verification and new requirements REQ-048…052 |
+| [CAMBIOS_2026-12-09_REQ048.md](CAMBIOS_2026-12-09_REQ048.md) | Forgetting audit (REQ-048): exact McNemar, MDE, required n, and the corrected sample-size figure |
 | [CAMBIOS_2026-12-09_REQ049.md](CAMBIOS_2026-12-09_REQ049.md) | Deterministic patch refiner (REQ-049): module, `lai patch`, and the bug found by measuring on a real diff |
 | [CAMBIOS_2026-12-09_DOCS.md](CAMBIOS_2026-12-09_DOCS.md) | Documentation overhaul: complete index, module inventory, docs checker, REQ-050/053 and build/lint hygiene |
 | [CAMBIOS_2026-12-08_VARIANZA.md](CAMBIOS_2026-12-08_VARIANZA.md) | Harness variance: harness fix and re-measurement |
