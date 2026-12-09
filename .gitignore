@@ -90,3 +90,6 @@ experiments/varianza/logs/
 
 # Model artefacts produced by experiments (never commit weights)
 experiments/**/*.gguf
+
+# Scratch local de la sesión (demos y modelos temporales)
+scratch_r3/
