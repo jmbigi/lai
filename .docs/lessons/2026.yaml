@@ -1486,3 +1486,36 @@
     la calidad perdida.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-082
+  proyecto: lai
+  fase: entrenamiento
+  categoria: usabilidad
+  problema: >-
+    `lai specialist train` aceptaba invocarse sin --specialist-for, entrenaba
+    durante 16 minutos y fallaba al final al registrar el perfil ("specialist_for
+    no puede estar vacío"). El coste del error era todo el cómputo.
+  recomendacion: >-
+    Validar los argumentos que el registro exigirá ANTES de empezar el trabajo
+    caro, no al terminarlo. Toda validación que ya existe en el consumidor debe
+    replicarse como puerta de entrada en el productor. Y fallar con código de
+    salida distinto de 0, no solo imprimir.
+  estado: implementada
+  fecha: 2026-12-09
+
+- id: L-2026-083
+  proyecto: lai
+  fase: evaluacion
+  categoria: estadistica
+  problema: >-
+    Dos corridas del mismo modelo dieron 5 pp de diferencia con n=40 y 1 pp con
+    n=200. Un umbral fijo de 1 pp habría juzgado el ruido como olvido en el
+    primer caso y el resultado real de 10 pp como "justo en el límite" en el
+    segundo.
+  recomendacion: >-
+    El ruido del arnés depende de n y hay que medirlo en el mismo experimento,
+    no reutilizar el de otra corrida. Con el control nulo del propio experimento
+    (1 pp) el efecto real (10 pp, p=0,0008) queda claro; sin él, la decisión
+    habría dependido de una cifra de ruido ajena.
+  estado: implementada
+  fecha: 2026-12-09

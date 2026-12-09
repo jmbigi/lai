@@ -257,6 +257,11 @@ enum Commands {
             help = "Local base URL"
         )]
         base_url: String,
+        #[arg(
+            long,
+            help = "Base URL for the adapted model (default: same as --base-url). Needed when each model runs in its own llama-server"
+        )]
+        adapted_url: Option<String>,
         #[arg(long, help = "Evaluate only the first N items")]
         limit: Option<usize>,
         #[arg(long, help = "Write outcomes JSONL here (default: stdout)")]
@@ -993,6 +998,7 @@ async fn main() -> anyhow::Result<()> {
             base,
             adapted,
             base_url,
+            adapted_url,
             limit,
             out,
             json,
@@ -1002,6 +1008,7 @@ async fn main() -> anyhow::Result<()> {
                 &base,
                 &adapted,
                 &base_url,
+                adapted_url.as_deref(),
                 limit,
                 out.as_deref(),
                 json,

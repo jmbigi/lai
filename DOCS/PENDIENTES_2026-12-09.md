@@ -37,12 +37,14 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | H12 | Control ampliado a 3.200 ítems (MDE 2,47 pp) | `experiments/forgetting/control-3200.jsonl` |
 | H13 | Rebuild aislado de llama.cpp (P0.5 autorizado) | `DOCS/REBUILD_LLAMACPP_2026-12-09.md` |
 | H14 | ADR-0010: RECAP/destilación solo en local | `DOCS/decisions/ADR-0010-entrenamiento-solo-local.md` |
+| H15 | Circuito completo entrenar → medir → decidir, con modelo real | `DOCS/MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md` |
+| H16 | `--adapted-url`: auditar dos servidores distintos | `lai forgetting-run` |
 
 ## 2. Pendientes del roadmap de gama baja
 
 | # | Pendiente | Estado | Qué falta exactamente |
 |---|---|---|---|
-| R1 | Conjunto de control de olvido | ✅ | 3.200 ítems con SHA-256 y manifiesto, MDE 2,47 pp (alcanza 2,5 pp). Límite declarado: mide capacidades básicas, no conocimiento del mundo. |
+| R1 | Conjunto de control de olvido | ✅ | 3.200 ítems con SHA-256 y manifiesto, MDE 2,47 pp. Validado de punta a punta con un modelo real: olvido de 10 pp detectado (p=0,0008) frente a 1 pp de ruido. |
 | R2 | Cablear la auditoría a `SpecialistRegistry` | ✅ | `register_trained` rechaza veredicto no desplegable; `lai specialist register` exige `--forgetting-audit` para QLoRA/LoRA. |
 | R3 | Medir el refinador sobre parches reales de `auto` | ❌ | Sobre `git diff` limpio la reducción es 0 % por diseño. Falta una muestra de parches del modelo, con n declarado. |
 | R4 | RECAP como refinador con modelo | ⚠️ | **Decidido** (ADR-0010): solo entrenamiento local, sin artefactos externos. Falta ejecutarlo. |
@@ -64,7 +66,7 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | D1 | Separación real de privilegios | 🔶 | Requiere root (prohibido por P0.5) |
 | D5 | Presupuesto de CPU que bloquee, no solo mida | ⚠️ | `cpu_time_ms()` mide |
 | E2 | RAPL E2E | 🔶 | Requiere leer `powercap` (root) |
-| F2 | Entrenamiento real con datos verificados | ⚠️ | **Causa raíz identificada**: el upstream exige modelos **FP32**; los GGUF estaban cuantizados. Build aislado hecho (`REBUILD_LLAMACPP_2026-12-09.md`), de-cuantizado a F16, entrenamiento en curso |
+| F2 | Entrenamiento real con datos verificados | ✅ | Entrenamiento completado (3,09 GB, ~2 min/paso en CPU) y modelo verificado generando código. Causa raíz documentada: el upstream exige FP32; los GGUF estaban cuantizados |
 
 ## 4. Deuda de documentación conocida
 

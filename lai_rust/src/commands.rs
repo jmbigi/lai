@@ -7735,6 +7735,7 @@ pub async fn cmd_forgetting_run(
     base_model: &str,
     adapted_model: &str,
     base_url: &str,
+    adapted_url: Option<&str>,
     limit: Option<usize>,
     out: Option<&str>,
     json: bool,
@@ -7756,11 +7757,16 @@ pub async fn cmd_forgetting_run(
         std::process::exit(1);
     }
 
+    let adapted_url = adapted_url.unwrap_or(base_url);
     let base_client = LlmClient::new(base_url.to_string(), base_model.to_string());
-    let adapted_client = LlmClient::new(base_url.to_string(), adapted_model.to_string());
+    let adapted_client = LlmClient::new(adapted_url.to_string(), adapted_model.to_string());
 
     if let Err(e) = base_client.check_endpoint() {
         eprintln!("Endpoint base no válido: {e}");
+        std::process::exit(1);
+    }
+    if let Err(e) = adapted_client.check_endpoint() {
+        eprintln!("Endpoint del adaptado no válido: {e}");
         std::process::exit(1);
     }
 

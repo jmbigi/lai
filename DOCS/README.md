@@ -62,6 +62,7 @@ describe what was true on their date.
 | [MODELOS_LOCALES.md](MODELOS_LOCALES.md) | Local model inventory: which are measured and which are not (Regla 13) |
 | [MEDICION_A4_HOLDOUT_2026-12-06.md](MEDICION_A4_HOLDOUT_2026-12-06.md) | Measured synthesis with holdout cases |
 | [MEDICION_KV_CACHE_2026-12-09.md](MEDICION_KV_CACHE_2026-12-09.md) | Measured `f16` vs `q8_0` KV cache: 104 MiB saved at 8K context, no detectable speed difference with n=3 |
+| [MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md](MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md) | Real end-to-end audit: a locally trained model lost 10 pp (McNemar p=0.0008) against a 1 pp null-control noise; verdict REJECTED |
 | [MEDICION_OLVIDO_2026-12-09.md](MEDICION_OLVIDO_2026-12-09.md) | Forgetting control set (400 items, SHA-256) and the measured 10 % same-model noise that forces a null control |
 | [CORRECCIONES_MEDICION_2026-12-06.md](CORRECCIONES_MEDICION_2026-12-06.md) | Two real bugs found by measuring (bare-JSON tool calls, Dafny verdict) |
 | [JERARQUICO_2026-12-08.md](JERARQUICO_2026-12-08.md) | Classic A/B vs hierarchical: statistical analysis |
