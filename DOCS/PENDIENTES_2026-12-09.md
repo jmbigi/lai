@@ -39,6 +39,8 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | H14 | ADR-0010: RECAP/destilación solo en local | `DOCS/decisions/ADR-0010-entrenamiento-solo-local.md` |
 | H15 | Circuito completo entrenar → medir → decidir, con modelo real | `DOCS/MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md` |
 | H16 | `--adapted-url`: auditar dos servidores distintos | `lai forgetting-run` |
+| H17 | Fix: proyecto Python sin manifiesto devolvía éxito sin verificar | `has_python_project` + 4 tests; verificado con `auto` real |
+| H18 | Primer parche real de `auto` medido con el refinador (R3) | `experiments/patch_refiner/real-patch-t1.diff` |
 
 ## 2. Pendientes del roadmap de gama baja
 
@@ -46,7 +48,7 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 |---|---|---|---|
 | R1 | Conjunto de control de olvido | ✅ | 3.200 ítems con SHA-256 y manifiesto, MDE 2,47 pp. Validado de punta a punta con un modelo real: olvido de 10 pp detectado (p=0,0008) frente a 1 pp de ruido. |
 | R2 | Cablear la auditoría a `SpecialistRegistry` | ✅ | `register_trained` rechaza veredicto no desplegable; `lai specialist register` exige `--forgetting-audit` para QLoRA/LoRA. |
-| R3 | Medir el refinador sobre parches reales de `auto` | ❌ | Sobre `git diff` limpio la reducción es 0 % por diseño. Falta una muestra de parches del modelo, con n declarado. |
+| R3 | Medir el refinador sobre parches reales de `auto` | ⚠️ | Primer parche real medido: 28 cambios, **0 % de reducción** y veredicto «aceptable para verificación». El refinador no es un corrector: el verificador cazó el parche malo (sintaxis + tests). Muestra n=1. |
 | R4 | RECAP como refinador con modelo | ⚠️ | **Decidido** (ADR-0010): solo entrenamiento local, sin artefactos externos. Falta ejecutarlo. |
 | R5 | QLoRA 4 bits en 4–8 GB (REQ-053) | ❌ | NF4, r=16, batch efectivo ≥8, timeout de 4 h. Bloqueado por R1. |
 | R6 | Router por reparabilidad (REQ-051) | ❌ | Requiere corridas emparejadas base/escalado. |

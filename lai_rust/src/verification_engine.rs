@@ -134,6 +134,58 @@ fn parse_cargo_test_summary(text: &str) -> (usize, usize) {
     (passed, failed)
 }
 
+/// ¿Es un proyecto Python? Manifiesto **o** presencia de ficheros `.py`.
+///
+/// Antes solo se miraba `pyproject.toml`/`setup.py`/`pytest.ini`/
+/// `requirements.txt`. Un proyecto con `stats.py` y `test_stats.py` (sin
+/// manifiesto) se trataba como «tipo desconocido» y la verificación devolvía
+/// **éxito sin compilar ni ejecutar nada** (falso positivo real, 2026-12-09).
+pub(crate) fn has_python_project(dir: &Path) -> bool {
+    const MANIFESTS: &[&str] = &[
+        "pyproject.toml",
+        "setup.py",
+        "setup.cfg",
+        "pytest.ini",
+        "tox.ini",
+        "requirements.txt",
+        "Pipfile",
+    ];
+    if MANIFESTS.iter().any(|name| dir.join(name).exists()) {
+        return true;
+    }
+    // Búsqueda acotada: raíz y subdirectorios de primer nivel.
+    fn has_py(dir: &Path, depth: usize) -> bool {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return false;
+        };
+        let mut subdirs = Vec::new();
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_file() && path.extension().is_some_and(|e| e == "py") {
+                return true;
+            }
+            if path.is_dir() {
+                let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                if name.starts_with('.')
+                    || matches!(
+                        name,
+                        "venv" | "env" | "node_modules" | "target" | "site-packages"
+                    )
+                {
+                    continue;
+                }
+                subdirs.push(path);
+            }
+        }
+        if depth > 0 {
+            subdirs.into_iter().any(|sub| has_py(&sub, depth - 1))
+        } else {
+            false
+        }
+    }
+    has_py(dir, 1)
+}
+
 /// Extrae `passed`/`failed` del resumen de pytest (`3 passed, 1 failed in ...`).
 fn parse_pytest_summary(text: &str) -> (usize, usize) {
     let mut passed = 0;
@@ -355,10 +407,8 @@ impl VerificationEngine {
                 Err(e) => (false, 0.0, format!("cargo check failed: {}", e), vec![]),
             }
         }
-        // Python
-        else if self.working_dir.join("pyproject.toml").exists()
-            || self.working_dir.join("setup.py").exists()
-        {
+        // Python (manifiesto o cualquier .py)
+        else if has_python_project(&self.working_dir) {
             let output = Command::new("python3")
                 // `py_compile` recibe archivos, no directorios: pasarle "."
                 // fallaba siempre con "Is a directory". `compileall` sí recorre
@@ -754,10 +804,8 @@ impl VerificationEngine {
                 Err(e) => (false, 0.0, format!("cargo test failed: {}", e), vec![]),
             }
         }
-        // Python
-        else if self.working_dir.join("pyproject.toml").exists()
-            || self.working_dir.join("pytest.ini").exists()
-        {
+        // Python (manifiesto o cualquier .py)
+        else if has_python_project(&self.working_dir) {
             // Sin `--json-report`: depende de un plugin que puede no estar
             // instalado, y su ausencia se interpretaba como "todo pasó".
             let output = Command::new("python3")
@@ -1118,11 +1166,8 @@ impl VerificationEngine {
             }
         }
 
-        // Python project
-        if self.working_dir.join("pyproject.toml").exists()
-            || self.working_dir.join("pytest.ini").exists()
-            || self.working_dir.join("requirements.txt").exists()
-        {
+        // Python project (manifiesto o cualquier .py)
+        if has_python_project(&self.working_dir) {
             let output = Command::new("python3")
                 .args(["-m", "pytest", "-q"])
                 .current_dir(&self.working_dir)
@@ -1162,6 +1207,55 @@ impl VerificationEngine {
             "Semantic validation: no specific failing tests identified".to_string(),
             vec![],
         )
+    }
+}
+
+#[cfg(test)]
+mod python_detection_tests {
+    use super::has_python_project;
+    use std::fs;
+    use tempfile::TempDir;
+
+    #[test]
+    fn detects_python_by_manifest() {
+        let dir = TempDir::new().unwrap();
+        fs::write(dir.path().join("pyproject.toml"), "").unwrap();
+        assert!(has_python_project(dir.path()));
+    }
+
+    #[test]
+    fn detects_python_by_py_file_without_manifest() {
+        // El caso real que falló: stats.py + test_stats.py, sin manifiesto.
+        let dir = TempDir::new().unwrap();
+        fs::write(dir.path().join("stats.py"), "x = 1\n").unwrap();
+        assert!(
+            has_python_project(dir.path()),
+            "un .py suelto debe bastar para detectar Python"
+        );
+    }
+
+    #[test]
+    fn detects_python_one_level_down_but_ignores_venv() {
+        let dir = TempDir::new().unwrap();
+        fs::create_dir(dir.path().join("pkg")).unwrap();
+        fs::write(dir.path().join("pkg/mod.py"), "x = 1\n").unwrap();
+        assert!(has_python_project(dir.path()));
+
+        let dir2 = TempDir::new().unwrap();
+        fs::create_dir(dir2.path().join("venv")).unwrap();
+        fs::write(dir2.path().join("venv/lib.py"), "x = 1\n").unwrap();
+        assert!(
+            !has_python_project(dir2.path()),
+            "lo que hay dentro de venv no define el proyecto"
+        );
+    }
+
+    #[test]
+    fn does_not_claim_python_for_a_rust_project() {
+        let dir = TempDir::new().unwrap();
+        fs::write(dir.path().join("Cargo.toml"), "[package]\n").unwrap();
+        fs::write(dir.path().join("main.rs"), "fn main() {}\n").unwrap();
+        assert!(!has_python_project(dir.path()));
     }
 }
 

@@ -1,0 +1,33 @@
+diff --git a/stats.py b/stats.py
+index b00079b..8558c83 100644
+--- a/stats.py
++++ b/stats.py
+@@ -1,2 +1,26 @@
+-def promedio(nums):
+-    return sum(nums) / len(nums)
++def resta(a, b):
++    """Resta dos números y devuelve el resultado.
++
++:param a: El primer número.
++:param b: El segundo número.
++:return: La diferencia entre a y b.
++    """
++    """Resta dos números y devuelve el resultado.
++
++:param a: El primer número.
++:param b: El segundo número.
++:return: La diferencia entre a y b.
++    """
++"""Resta dos números y devuelve el resultado.
++
++:param a: El primer número.
++:param b: El segundo número.
++:return: La diferencia entre a y b.
++"""
++    """Resta dos números y devuelve el resultado.
++
++    :param a: El primer número.
++    :param b: El segundo número.
++    :return: La diferencia entre a y b.
++    """
++    return a - b
