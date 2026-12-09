@@ -1540,3 +1540,72 @@
     (arguments como string). Un test que falle con el formato string cubre (a).
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-091
+  proyecto: lai
+  fase: correccion
+  categoria: agentes
+  problema: >-
+    Con el perfil `Full` (27 herramientas, el elegido por ventana en 32K),
+    qwen2.5-coder:7b se atascaba llamando `todo` (incluso action=list) en una
+    tarea trivial de crear un archivo, y `auto` terminaba sin editarlo.
+  recomendacion: >-
+    Un prompt que invita a «planificar con todo para 3+ pasos» empuja a los
+    modelos pequeños a planificar donde no hace falta. Prohibir `todo` para
+    tareas de un paso y reforzarlo en el bucle cuando se llama sin haber editado
+    (empujón a write_file/edit) convierte el fallo en éxito. Verificar con la
+    corrida real del perfil por defecto, no solo con el perfil bash.
+  estado: implementada
+  fecha: 2026-12-09
+
+- id: L-2026-092
+  proyecto: lai
+  fase: correccion
+  categoria: agentes
+  problema: >-
+    `auto` declaró éxito con hola.py sintácticamente roto: tras escribir el
+    contenido correcto, el 7B hizo un segundo write_file con el mensaje de
+    estado de la tool ("Written to hola.py (23 chars)") como contenido. La
+    puerta solo comprobaba "hubo alguna edición", no el estado final.
+  recomendacion: >-
+    Una puerta de aceptación debe validar el estado FINAL, no solo que hubo
+    actividad: revalidar la sintaxis de los archivos tocados al terminar y
+    rechazar si falla. Además, bloquear el patrón concreto observado (pegar la
+    salida de la tool como contenido) con una guarda testeable. "Hubo edición"
+    no implica "el resultado es válido".
+  estado: implementada
+  fecha: 2026-12-09
+
+- id: L-2026-084
+  proyecto: lai
+  fase: verificacion
+  categoria: correccion
+  problema: >-
+    verification_engine detectaba un proyecto Python solo por pyproject.toml,
+    setup.py, pytest.ini o requirements.txt. Un proyecto con stats.py y
+    test_stats.py no tenía ninguno, así que respondía "No syntax checker
+    available" / "No test runner available" y devolvía éxito: auto declaraba
+    "All in-scope verifications passed" sin compilar ni ejecutar nada.
+  recomendacion: >-
+    Detectar el lenguaje por contenido, no solo por manifiesto: la presencia de
+    ficheros .py basta, con profundidad acotada y excluyendo venv/. Y revisar
+    los caminos "no aplica": si la ausencia de herramienta devuelve éxito, es un
+    falso positivo silencioso. Un "no verificado" nunca debe ser verde.
+  estado: implementada
+  fecha: 2026-12-09
+
+- id: L-2026-085
+  proyecto: lai
+  fase: evaluacion
+  categoria: metodologia
+  problema: >-
+    Se esperaba que el refinador determinista redujera un parche real de auto.
+    Medido: 0 % de reducción, porque el parche estaba en alcance y no tocaba
+    pruebas. El refinador no detecta borrado de código ni verbosidad.
+  recomendacion: >-
+    No atribuir al refinador determinista la función de RECAP: filtra alcance y
+    pruebas, no calidad. Para verbosidad/borrado hace falta un modelo. Medir
+    con parches reales antes de prometer reducciones; el 0 % es un resultado,
+    no un fallo.
+  estado: implementada
+  fecha: 2026-12-09
