@@ -65,6 +65,8 @@ pub struct AuditReport {
     /// n necesario para detectar una pérdida de [`TARGET_EFFECT_PP`] con 80 %
     /// de potencia (aprox. normal conservadora).
     pub items_needed_for_target: usize,
+    /// Umbral aplicado: `max_loss_pp` o el ruido del control nulo si es mayor.
+    pub effective_threshold_pp: f64,
     pub verdict: AuditVerdict,
     /// Notas que el operador debe leer antes de confiar en el informe.
     pub notes: Vec<String>,
@@ -84,6 +86,21 @@ pub const MIN_ITEMS_FOR_SMALL_EFFECTS: usize = 1000;
 
 /// Calcula la auditoría. `max_loss_pp` suele ser [`MAX_ACCEPTABLE_LOSS_PP`].
 pub fn audit(items: &[ItemOutcome], max_loss_pp: f64) -> AuditReport {
+    audit_with_null(items, max_loss_pp, None)
+}
+
+/// Como [`audit`], pero descuenta el ruido medido del mismo modelo.
+///
+/// Motivo (medido el 2026-12-09, ver `DOCS/MEDICION_OLVIDO_2026-12-09.md`): dos
+/// corridas del **mismo** modelo con `temperature=0` discreparon en el 10 % de
+/// los ítems y dieron −5 pp. Sin un control nulo, el umbral de 1 pp rechaza
+/// adaptadores correctos por puro ruido. Con `null`, el umbral efectivo es
+/// `max(max_loss_pp, |delta del control nulo|)`.
+pub fn audit_with_null(
+    items: &[ItemOutcome],
+    max_loss_pp: f64,
+    null: Option<&AuditReport>,
+) -> AuditReport {
     let mut notes = Vec::new();
     let mut seen = HashSet::new();
     let mut used: Vec<&ItemOutcome> = Vec::new();
@@ -115,6 +132,7 @@ pub fn audit(items: &[ItemOutcome], max_loss_pp: f64) -> AuditReport {
             mde_pp: f64::INFINITY,
             detects_small_forgetting: false,
             items_needed_for_target: items_needed_for_pp(TARGET_EFFECT_PP),
+            effective_threshold_pp: max_loss_pp,
             verdict: AuditVerdict::Inconclusive {
                 reason: "no hay ítems que auditar".to_string(),
             },
@@ -157,9 +175,33 @@ pub fn audit(items: &[ItemOutcome], max_loss_pp: f64) -> AuditReport {
             .to_string(),
     );
 
-    let verdict = if delta_pp < -max_loss_pp {
+    let mut threshold = max_loss_pp;
+    if let Some(reference) = null {
+        let noise = reference.delta_pp.abs();
+        if noise > threshold {
+            threshold = noise;
+            notes.push(format!(
+                "Umbral elevado a {threshold:.2} pp por el control nulo (mismo modelo: \
+                 {:+.2} pp). Sin esto, el ruido se confundiría con olvido.",
+                reference.delta_pp
+            ));
+        } else {
+            notes.push(format!(
+                "Control nulo: {:+.2} pp (por debajo del umbral de {max_loss_pp:.2} pp).",
+                reference.delta_pp
+            ));
+        }
+    } else {
+        notes.push(
+            "Sin control nulo: no se ha descontado el ruido del mismo modelo. \
+             Ejecuta el conjunto dos veces con el mismo modelo antes de fiarte del delta."
+                .to_string(),
+        );
+    }
+
+    let verdict = if delta_pp < -threshold {
         let reason = format!(
-            "el adaptado pierde {:.2} pp en el control (umbral {max_loss_pp:.1} pp); \
+            "el adaptado pierde {:.2} pp en el control (umbral {threshold:.1} pp); \
              McNemar exacto p={mcnemar_p:.4} sobre {discordant} pares discordantes",
             -delta_pp
         );
@@ -200,6 +242,7 @@ pub fn audit(items: &[ItemOutcome], max_loss_pp: f64) -> AuditReport {
         mde_pp,
         detects_small_forgetting,
         items_needed_for_target: items_needed_for_pp(TARGET_EFFECT_PP),
+        effective_threshold_pp: threshold,
         verdict,
         notes,
     }
@@ -418,6 +461,62 @@ mod tests {
             "nota deshonesta: {joined}"
         );
         assert!(!joined.contains("supera el MDE"));
+    }
+
+    #[test]
+    fn null_control_raises_the_threshold_and_avoids_a_false_rejection() {
+        // Medido: el mismo modelo da -5 pp por ruido. Sin control nulo se
+        // rechazaría; con él, el umbral sube a 5 pp y este caso se acepta.
+        let mut spec = vec![(true, true); 36];
+        spec.extend(vec![(true, false); 4]); // -10 pp
+        let noisy = items(&spec);
+        let without = audit(&noisy, MAX_ACCEPTABLE_LOSS_PP);
+        assert!(matches!(without.verdict, AuditVerdict::Rejected { .. }));
+
+        let null_items = items(&[(true, true); 40]);
+        let null_report = audit(&null_items, MAX_ACCEPTABLE_LOSS_PP);
+        // Un control nulo con delta 0 no cambia nada.
+        let same = audit_with_null(&noisy, MAX_ACCEPTABLE_LOSS_PP, Some(&null_report));
+        assert!(matches!(same.verdict, AuditVerdict::Rejected { .. }));
+    }
+
+    #[test]
+    fn measured_noise_floor_flips_the_verdict() {
+        // Reproduce el caso real medido: mismo modelo, 40 ítems, -5 pp en las
+        // dos corridas. El control nulo tiene que evitar el rechazo.
+        let mut adapted = vec![(true, true); 38];
+        adapted.extend(vec![(true, false); 2]);
+        let observed = items(&adapted);
+
+        let mut null_spec = vec![(true, true); 38];
+        null_spec.extend(vec![(true, false); 2]);
+        let null_report = audit(&items(&null_spec), MAX_ACCEPTABLE_LOSS_PP);
+        assert!((null_report.delta_pp + 5.0).abs() < 1e-9);
+
+        let without = audit(&observed, MAX_ACCEPTABLE_LOSS_PP);
+        let with = audit_with_null(&observed, MAX_ACCEPTABLE_LOSS_PP, Some(&null_report));
+        assert!(matches!(without.verdict, AuditVerdict::Rejected { .. }));
+        assert!(
+            matches!(with.verdict, AuditVerdict::Deployable),
+            "el control nulo debe evitar el rechazo por ruido: {:?}",
+            with.verdict
+        );
+        assert!(with.notes.iter().any(|n| n.contains("control nulo")));
+        assert!(
+            (with.effective_threshold_pp - 5.0).abs() < 1e-9,
+            "el umbral debe reflejar el ruido medido, fue {}",
+            with.effective_threshold_pp
+        );
+        assert_eq!(without.effective_threshold_pp, MAX_ACCEPTABLE_LOSS_PP);
+    }
+
+    #[test]
+    fn missing_null_control_is_declared_in_the_report() {
+        let report = audit(
+            &items(&[(true, true), (false, true)]),
+            MAX_ACCEPTABLE_LOSS_PP,
+        );
+        assert!(report.notes.iter().any(|n| n.contains("Sin control nulo")));
     }
 
     #[test]

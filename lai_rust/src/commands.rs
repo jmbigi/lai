@@ -7612,6 +7612,197 @@ fn print_stats(label: &str, stats: &crate::patch_refiner::PatchStats) {
     );
 }
 
+/// `lai forgetting-baseline`: valida y congela un conjunto de control (REQ-048).
+pub fn cmd_forgetting_baseline(control_path: &str, json: bool, write_manifest: bool) {
+    let set = match crate::forgetting_control::load(Path::new(control_path)) {
+        Ok(set) => set,
+        Err(e) => {
+            eprintln!("Conjunto de control inválido: {e}");
+            std::process::exit(1);
+        }
+    };
+
+    if json {
+        let payload = serde_json::json!({
+            "source": set.source,
+            "items": set.items.len(),
+            "sha256": set.sha256,
+            "mde_pp": set.mde_pp,
+            "items_needed_for_target": set.items_needed_for_target,
+            "reaches_target": set.reaches_target,
+            "warnings": set.warnings,
+        });
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&payload).unwrap_or_default()
+        );
+    } else {
+        println!("Conjunto de control: {}", set.source);
+        println!("Ítems válidos: {}", set.items.len());
+        println!("SHA-256: {}", set.sha256);
+        println!("MDE (80 % potencia) ≈ {:.2} pp", set.mde_pp);
+        println!(
+            "Ítems necesarios para {:.1} pp: {}",
+            crate::forgetting_audit::TARGET_EFFECT_PP,
+            set.items_needed_for_target
+        );
+        println!(
+            "¿Alcanza el objetivo? {}",
+            if set.reaches_target {
+                "sí"
+            } else {
+                "NO (solo olvido severo)"
+            }
+        );
+        for warning in &set.warnings {
+            println!("  · {warning}");
+        }
+    }
+
+    if write_manifest {
+        let path = format!("{control_path}.manifest.json");
+        let manifest = serde_json::json!({
+            "source": set.source,
+            "items": set.items.len(),
+            "sha256": set.sha256,
+            "mde_pp": set.mde_pp,
+            "items_needed_for_target": set.items_needed_for_target,
+            "reaches_target": set.reaches_target,
+            "warnings": set.warnings,
+            "frozen_at": chrono::Utc::now().to_rfc3339(),
+        });
+        match std::fs::write(
+            &path,
+            serde_json::to_string_pretty(&manifest).unwrap_or_default(),
+        ) {
+            Ok(_) => println!("Manifiesto escrito en {path}"),
+            Err(e) => {
+                eprintln!("No se pudo escribir {path}: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+}
+
+/// `lai forgetting-run`: ejecuta el conjunto contra dos modelos locales y
+/// escribe los resultados por ítem, listos para `lai forgetting-audit`.
+pub async fn cmd_forgetting_run(
+    control_path: &str,
+    base_model: &str,
+    adapted_model: &str,
+    base_url: &str,
+    limit: Option<usize>,
+    out: Option<&str>,
+    json: bool,
+) {
+    let set = match crate::forgetting_control::load(Path::new(control_path)) {
+        Ok(set) => set,
+        Err(e) => {
+            eprintln!("Conjunto de control inválido: {e}");
+            std::process::exit(1);
+        }
+    };
+
+    let items: Vec<_> = match limit {
+        Some(n) => set.items.iter().take(n).collect(),
+        None => set.items.iter().collect(),
+    };
+    if items.is_empty() {
+        eprintln!("No hay ítems que ejecutar.");
+        std::process::exit(1);
+    }
+
+    let base_client = LlmClient::new(base_url.to_string(), base_model.to_string());
+    let adapted_client = LlmClient::new(base_url.to_string(), adapted_model.to_string());
+
+    if let Err(e) = base_client.check_endpoint() {
+        eprintln!("Endpoint base no válido: {e}");
+        std::process::exit(1);
+    }
+
+    eprintln!(
+        "Ejecutando {} ítems con base={} y adaptado={} en {}",
+        items.len(),
+        base_model,
+        adapted_model,
+        base_url
+    );
+
+    let mut outcomes = Vec::with_capacity(items.len());
+    for (index, item) in items.iter().enumerate() {
+        let prompt = crate::forgetting_control::prompt_for(item);
+        let base_answer = ask_for_letter(&base_client, &prompt).await;
+        let adapted_answer = ask_for_letter(&adapted_client, &prompt).await;
+
+        let base_correct = base_answer
+            .as_deref()
+            .and_then(crate::forgetting_control::extract_answer)
+            .is_some_and(|c| c.to_string() == item.answer);
+        let adapted_correct = adapted_answer
+            .as_deref()
+            .and_then(crate::forgetting_control::extract_answer)
+            .is_some_and(|c| c.to_string() == item.answer);
+
+        if index % 25 == 0 {
+            eprintln!("  {}/{}", index + 1, items.len());
+        }
+        outcomes.push(crate::forgetting_audit::ItemOutcome {
+            id: item.id.clone(),
+            base_correct,
+            adapted_correct,
+        });
+    }
+
+    let body: String = outcomes
+        .iter()
+        .map(|o| serde_json::to_string(o).unwrap_or_default())
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    match out {
+        Some(path) => {
+            if let Err(e) = std::fs::write(path, format!("{body}\n")) {
+                eprintln!("No se pudo escribir {path}: {e}");
+                std::process::exit(1);
+            }
+            eprintln!("Resultados escritos en {path}");
+        }
+        None => println!("{body}"),
+    }
+
+    let report = crate::forgetting_audit::audit(&outcomes, 1.0);
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report).unwrap_or_default()
+        );
+    } else {
+        eprintln!(
+            "Resumen: base {:.2} % vs adaptado {:.2} % ({:+.2} pp), McNemar p={:.4}",
+            report.base_accuracy * 100.0,
+            report.adapted_accuracy * 100.0,
+            report.delta_pp,
+            report.mcnemar_p
+        );
+        eprintln!(
+            "Conjunto sha256={} · MDE ≈{:.2} pp",
+            set.sha256, report.mde_pp
+        );
+    }
+}
+
+/// Pregunta al modelo y devuelve el texto; un error de red se propaga como
+/// `None` para que el ítem cuente como fallo en vez de romper la corrida.
+async fn ask_for_letter(client: &LlmClient, prompt: &str) -> Option<String> {
+    match client.chat_text_with_max_tokens(prompt, 8).await {
+        Ok(text) => Some(text),
+        Err(e) => {
+            eprintln!("  aviso: fallo de inferencia: {e}");
+            None
+        }
+    }
+}
+
 /// Carga resultados por ítem desde un array JSON o JSONL.
 fn load_item_outcomes(path: &str) -> Vec<crate::forgetting_audit::ItemOutcome> {
     let text = read_patch(path);
@@ -7643,13 +7834,27 @@ fn load_item_outcomes(path: &str) -> Vec<crate::forgetting_audit::ItemOutcome> {
 }
 
 /// `lai forgetting-audit`: McNemar exacto antes de desplegar un adaptador (REQ-048).
-pub fn cmd_forgetting_audit(outcomes: &str, max_loss_pp: f64, json: bool) {
+pub fn cmd_forgetting_audit(
+    outcomes: &str,
+    max_loss_pp: f64,
+    json: bool,
+    null_control: Option<&str>,
+) {
     let items = load_item_outcomes(outcomes);
     if items.is_empty() {
         eprintln!("No hay ítems en {outcomes}.");
         std::process::exit(1);
     }
-    let report = crate::forgetting_audit::audit(&items, max_loss_pp);
+    let null_report = null_control.map(|path| {
+        let null_items = load_item_outcomes(path);
+        if null_items.is_empty() {
+            eprintln!("El control nulo {path} no tiene ítems.");
+            std::process::exit(1);
+        }
+        crate::forgetting_audit::audit(&null_items, max_loss_pp)
+    });
+    let report =
+        crate::forgetting_audit::audit_with_null(&items, max_loss_pp, null_report.as_ref());
 
     if json {
         println!(
@@ -7685,7 +7890,10 @@ pub fn cmd_forgetting_audit(outcomes: &str, max_loss_pp: f64, json: bool) {
         }
         match &report.verdict {
             crate::forgetting_audit::AuditVerdict::Deployable => {
-                println!("Veredicto: DESPLEGABLE (sin pérdida > {max_loss_pp:.1} pp en control).")
+                println!(
+                    "Veredicto: DESPLEGABLE (sin pérdida > {:.1} pp en control).",
+                    report.effective_threshold_pp
+                )
             }
             crate::forgetting_audit::AuditVerdict::Rejected { reason } => {
                 println!("Veredicto: RECHAZADO — {reason}")

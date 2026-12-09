@@ -1313,3 +1313,20 @@
     y el n necesario evita que el documento vuelva a prometer más de lo que mide.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-072
+  proyecto: lai
+  fase: evaluacion
+  categoria: estadistica
+  problema: >-
+    Al medir el olvido con un control nulo (mismo modelo en los dos papeles,
+    temperature=0) se obtuvo -5 pp en una corrida y 0 pp en otra, con 4 de 40
+    ítems (10 %) cambiando de respuesta. El umbral fijo de 1 pp habría rechazado
+    un adaptador correcto por ruido del propio arnés.
+  recomendacion: >-
+    Antes de atribuir una diferencia a un cambio de modelo, medir el control
+    nulo: el mismo modelo dos veces. El umbral debe ser al menos el ruido
+    observado, y el informe debe exponer el umbral efectivamente aplicado
+    (effective_threshold_pp) para que nadie lea 1 pp cuando se aplicó 5.
+  estado: implementada
+  fecha: 2026-12-09

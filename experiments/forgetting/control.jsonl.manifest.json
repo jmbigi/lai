@@ -1,0 +1,13 @@
+{
+  "frozen_at": "2026-12-09T15:57:41.829281460+00:00",
+  "items": 400,
+  "items_needed_for_target": 3136,
+  "mde_pp": 6.999999999999999,
+  "reaches_target": false,
+  "sha256": "bbf69e7da315fe4a641c8e3bc9b080a24b8cf702fb6f309ac4cb2aa51baeeb33",
+  "source": "experiments/forgetting/control.jsonl",
+  "warnings": [
+    "n=400 → MDE ≈7.0 pp: el conjunto solo detecta olvido severo. Para 2.5 pp hacen falta ≈3136 ítems.",
+    "Un conjunto local verificado (aritmética, cadenas, orden, código) no mide conocimiento del mundo: mide pérdida de capacidades básicas."
+  ]
+}

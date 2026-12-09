@@ -30,12 +30,14 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | H5 | SIGPIPE restaurado | `lai … \| head` ya no provoca panic |
 | H6 | REQ-050 documentado (`training_metrics.rs` lo citaba sin existir) | `.docs/requirements/REQ-050-metricas-entrenamiento.md` |
 | H7 | Auditoría de olvido cableada al registro de especialistas (R2) | `register_trained` + `--forgetting-audit`, 2 tests |
+| H8 | Conjunto de control + control nulo (R1) | `forgetting_control.rs`, `make_control_set.py`, `lai forgetting-baseline\|run`, `--null-control` |
+| H9 | Ruido del arnés medido: 10 % de ítems cambian con el mismo modelo | `DOCS/MEDICION_OLVIDO_2026-12-09.md` |
 
 ## 2. Pendientes del roadmap de gama baja
 
 | # | Pendiente | Estado | Qué falta exactamente |
 |---|---|---|---|
-| R1 | Conjunto de control de olvido real | ❌ | ≥3.136 ítems objetivos no contaminados (2,5 pp) o ≥19.600 (1 pp), con hash SHA-256. Sin él, REQ-048 es un mecanismo sin datos. |
+| R1 | Conjunto de control de olvido | ⚠️ | **Hecho parcial**: 400 ítems validados con SHA-256 y manifiesto, generador reproducible, corrida real y control nulo. Falta ampliar a ≈3.136 ítems de conocimiento real para detectar 2,5 pp (decisión del operador). |
 | R2 | Cablear la auditoría a `SpecialistRegistry` | ✅ | `register_trained` rechaza veredicto no desplegable; `lai specialist register` exige `--forgetting-audit` para QLoRA/LoRA. |
 | R3 | Medir el refinador sobre parches reales de `auto` | ❌ | Sobre `git diff` limpio la reducción es 0 % por diseño. Falta una muestra de parches del modelo, con n declarado. |
 | R4 | RECAP como refinador con modelo | 🔶 | Requiere decisión de Regla 0: entrenar en local o aceptar un artefacto de terceros con procedencia documentada. |
@@ -70,8 +72,8 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 
 ## 5. Orden recomendado
 
-1. **R1** — construir el conjunto de control. Es el desbloqueo de todo lo demás
-   y no necesita GPU para prepararse (sí para ejecutarse).
+1. ~~R1~~ — mecanismo y conjunto de 400 ítems hechos. Queda decidir si se amplía
+   a ≈3.136 (sintético) o se incorpora C-Eval/CMMLU (Regla 0).
 2. ~~R2~~ — hecho: registrar un adaptador sin auditoría ya es un error explícito.
 3. **R3** — medir el refinador sobre parches de `auto`; si la muestra es pequeña,
    declararlo PRELIMINAR (Regla 12).

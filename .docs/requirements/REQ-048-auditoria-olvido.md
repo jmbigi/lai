@@ -42,8 +42,18 @@ con comparación emparejada base vs adaptado y prueba de McNemar exacta.
 - [x] Cableado al registro: `SpecialistRegistry::register_trained` rechaza un
       adaptador cuyo veredicto no sea `Deployable`, y `lai specialist register`
       exige `--forgetting-audit` para QLoRA/LoRA (sale con código 2).
-- [ ] Falta el conjunto de control real (≥3.136 ítems para 2,5 pp) y su hash.
-      El mecanismo está; **la medición no existe todavía**.
+- [x] Conjunto de control creado, validado y congelado: 400 ítems,
+      SHA-256 `bbf69e7d…`, manifiesto en
+      `experiments/forgetting/control.jsonl.manifest.json`
+      (`lai forgetting-baseline`, 9 tests).
+- [x] Ejecución de punta a punta contra un modelo local
+      (`lai forgetting-run`), con **control nulo** medido: 10 % de ítems cambian
+      entre dos corridas del mismo modelo con temperature=0.
+- [x] Umbral corregido: `--null-control` eleva el umbral efectivo al ruido
+      medido, para no rechazar por ruido. Ver `DOCS/MEDICION_OLVIDO_2026-12-09.md`.
+- [ ] El conjunto de 400 ítems solo detecta olvido severo (MDE 7,0 pp). Para
+      2,5 pp hacen falta ≈3.136 ítems de conocimiento real: decisión del
+      operador (ampliar sintético o incorporar C-Eval/CMMLU).
 
 ## Trazabilidad
 
@@ -51,6 +61,8 @@ con comparación emparejada base vs adaptado y prueba de McNemar exacta.
   `items_needed_for_pp` (REQ-048).
 - `lai_rust/src/commands.rs` — `cmd_forgetting_audit` (REQ-048).
 - `lai_rust/src/main.rs` — `Commands::ForgettingAudit` (`lai forgetting-audit`).
+- `lai_rust/src/forgetting_control.rs` — `parse_and_validate`, `content_hash`,
+  `prompt_for`, `extract_answer` (REQ-048).
 - `lai_rust/src/specialist.rs` — `SpecialistRegistry::register_trained`,
   `ForgettingAuditSummary`, `load_audit_report` (REQ-048, cableado).
 - `DOCS/ROADMAP_GAMA_BAJA_2026-12-09.md` — Fase 0.
@@ -65,6 +77,9 @@ con comparación emparejada base vs adaptado y prueba de McNemar exacta.
 | 2026-12-09 | `lai forgetting-audit` con 144 ítems sin discordantes | MDE 11,7 pp; INCONCLUYENTE, exit 3 (no declara éxito). |
 | 2026-12-09 | `lai specialist register … QLoRA` sin auditoría | Error explícito, exit 2. |
 | 2026-12-09 | `lai specialist register … --forgetting-audit` con informe rechazado | Error con motivo y métricas, exit 2. |
+| 2026-12-09 | `lai forgetting-baseline experiments/forgetting/control.jsonl` | 400 ítems, SHA-256 `bbf69e7d…`, MDE 7,0 pp, manifiesto escrito. |
+| 2026-12-09 | `lai forgetting-run … --base qwen2.5:1.5b --adapted qwen2.5:1.5b --limit 40` ×2 | −5,00 pp y 0,00 pp con el **mismo** modelo: 4/40 ítems (10 %) discrepan. |
+| 2026-12-09 | `lai forgetting-audit … --null-control …` | Umbral elevado a 5,0 pp; el falso rechazo desaparece. |
 
 ## Notas
 

@@ -26,6 +26,7 @@ pub mod diagnostic_engine;
 pub mod estimate;
 pub mod external_verifiers;
 pub mod forgetting_audit;
+pub mod forgetting_control;
 pub mod hierarchy;
 pub mod init_wizard;
 pub mod landlock;

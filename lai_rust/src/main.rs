@@ -205,6 +205,44 @@ enum Commands {
         max_loss_pp: f64,
         #[arg(long, help = "Print JSON instead of text")]
         json: bool,
+        #[arg(
+            long,
+            help = "Outcomes JSONL from running the same model twice (null control); raises the threshold by its noise"
+        )]
+        null_control: Option<String>,
+    },
+    /// Validate and freeze a forgetting control set, with its SHA-256 (REQ-048)
+    ForgettingBaseline {
+        #[arg(help = "Control set in JSONL (id, question, 4 choices, answer)")]
+        control: String,
+        #[arg(long, help = "Print JSON instead of text")]
+        json: bool,
+        #[arg(
+            long,
+            help = "Write a frozen manifest next to the control set (<control>.manifest.json)"
+        )]
+        write_manifest: bool,
+    },
+    /// Run a control set against two local models and write per-item outcomes (REQ-048)
+    ForgettingRun {
+        #[arg(help = "Control set in JSONL")]
+        control: String,
+        #[arg(long, help = "Model used as the base")]
+        base: String,
+        #[arg(long, help = "Model used as the adapted/after model")]
+        adapted: String,
+        #[arg(
+            long,
+            default_value = "http://localhost:11434/v1",
+            help = "Local base URL"
+        )]
+        base_url: String,
+        #[arg(long, help = "Evaluate only the first N items")]
+        limit: Option<usize>,
+        #[arg(long, help = "Write outcomes JSONL here (default: stdout)")]
+        out: Option<String>,
+        #[arg(long, help = "Print JSON summary instead of text")]
+        json: bool,
     },
     /// Refine or compare a unified diff deterministically (REQ-049, no model)
     Patch {
@@ -890,8 +928,36 @@ async fn main() -> anyhow::Result<()> {
             outcomes,
             max_loss_pp,
             json,
+            null_control,
         }) => {
-            commands::cmd_forgetting_audit(&outcomes, max_loss_pp, json);
+            commands::cmd_forgetting_audit(&outcomes, max_loss_pp, json, null_control.as_deref());
+        }
+        Some(Commands::ForgettingBaseline {
+            control,
+            json,
+            write_manifest,
+        }) => {
+            commands::cmd_forgetting_baseline(&control, json, write_manifest);
+        }
+        Some(Commands::ForgettingRun {
+            control,
+            base,
+            adapted,
+            base_url,
+            limit,
+            out,
+            json,
+        }) => {
+            commands::cmd_forgetting_run(
+                &control,
+                &base,
+                &adapted,
+                &base_url,
+                limit,
+                out.as_deref(),
+                json,
+            )
+            .await;
         }
         Some(Commands::Patch { command }) => match command {
             PatchCommands::Refine {
