@@ -1349,3 +1349,22 @@
     resultado simulado: lai devolvió el código del proceso hijo y su salida.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-074
+  proyecto: lai
+  fase: medicion
+  categoria: metodologia
+  problema: >-
+    Al medir el ahorro de KV q8_0 frente a f16, la primera versión comparó
+    contextos distintos (f16 a 2k vs q8_0 a 8k) y usó prompt_per_second de
+    llamadas sucesivas, que es artefacto del caché de prompt. Además, dos
+    comandos de limpieza (pkill -f "port N") mataron el propio shell porque el
+    patrón casaba con su propia línea de comandos.
+  recomendacion: >-
+    Una sola variable por medición y mismo contexto en ambos brazos; descartar
+    métricas contaminadas por caché (usar solo la primera llamada) y no afirmar
+    diferencias de velocidad con n=3 cuando los rangos se solapan. Para señalar
+    procesos, usar pgrep -x con el nombre exacto: los patrones amplios de
+    pgrep/pkill -f coinciden con el comando que los lanza.
+  estado: implementada
+  fecha: 2026-12-09

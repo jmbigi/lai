@@ -33,6 +33,7 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | H8 | Conjunto de control + control nulo (R1) | `forgetting_control.rs`, `make_control_set.py`, `lai forgetting-baseline\|run`, `--null-control` |
 | H9 | Ruido del arnés medido: 10 % de ítems cambian con el mismo modelo | `DOCS/MEDICION_OLVIDO_2026-12-09.md` |
 | H10 | F2 reintentado con evidencia: binario presente, dos causas nuevas identificadas | `DOCS/ESTADO_ENTRENAMIENTO_2026-12-09.md` |
+| H11 | KV `f16` vs `q8_0` medido (R8) | `DOCS/MEDICION_KV_CACHE_2026-12-09.md` |
 
 ## 2. Pendientes del roadmap de gama baja
 
@@ -45,7 +46,7 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | R5 | QLoRA 4 bits en 4–8 GB (REQ-053) | ❌ | NF4, r=16, batch efectivo ≥8, timeout de 4 h. Bloqueado por R1. |
 | R6 | Router por reparabilidad (REQ-051) | ❌ | Requiere corridas emparejadas base/escalado. |
 | R7 | Piloto IFIM (REQ-052) | ❌ | Bloqueado por R5; se evalúa con su métrica, no con SWE privado. |
-| R8 | KV `f16` vs `q8_0` medido en este equipo | ❌ | El flag existe; falta el informe con tiempo/memoria. |
+| R8 | KV `f16` vs `q8_0` medido en este equipo | ✅ | `DOCS/MEDICION_KV_CACHE_2026-12-09.md`: 104 MiB menos en 8K; velocidad sin diferencia detectable con n=3; perplejidad **no medida** (falta `llama-perplexity`). |
 | R9 | Medir especulación (`--spec-draft-n-max`) | ❌ | El flag existe y se pasa a llama.cpp; falta medición. |
 
 ## 3. Pendientes heredados (2026-12-06)
@@ -78,7 +79,8 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 2. ~~R2~~ — hecho: registrar un adaptador sin auditoría ya es un error explícito.
 3. **R3** — medir el refinador sobre parches de `auto`; si la muestra es pequeña,
    declararlo PRELIMINAR (Regla 12).
-4. **R8/R9** — mediciones baratas de inferencia que ya tienen flag.
+4. ~~R8~~ — medido. **R9** (especulación) sigue pendiente: el flag existe y se
+   pasa a llama.cpp; falta medir con el mismo protocolo que R8.
 5. **R4/R5** — solo con decisión explícita de Regla 0.
 6. **F2** — decisión del operador (instalar llama.cpp con `LLAMA_BUILD_TESTS=ON`).
 
