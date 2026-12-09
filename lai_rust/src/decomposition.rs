@@ -434,6 +434,10 @@ impl Decomposer {
                                 routing: None, // Se asigna en hierarchy.rs
                                 decomposition: DecompositionStatus::Leaf,
                                 children: Vec::new(),
+                                aggregated_summary: None,
+                                key_findings: None,
+                                aggregation_confidence: None,
+                                tool_outputs: Vec::new(),
                             };
                             hierarchy_children.push(hn);
                         }

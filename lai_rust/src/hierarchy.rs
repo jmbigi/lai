@@ -139,6 +139,13 @@ impl DecompositionStatus {
     }
 }
 
+/// Registro de salida de herramienta para agregación semántica.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ToolOutputRecord {
+    pub tool_name: String,
+    pub output: String,
+}
+
 /// Nodo del arbol. Conserva la trazabilidad del routing y del paso original.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct HierarchyNode {
@@ -154,6 +161,16 @@ pub struct HierarchyNode {
     pub routing: Option<RoutingDecision>,
     pub decomposition: DecompositionStatus,
     pub children: Vec<HierarchyNode>,
+    // Agregación semántica de resultados de hijos (Roadmap P1 #9 / ROMA).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aggregated_summary: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_findings: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aggregation_confidence: Option<f32>,
+    // Salidas de herramientas para agregación semántica (no serializadas en JSON del plan).
+    #[serde(skip)]
+    pub tool_outputs: Vec<ToolOutputRecord>,
 }
 
 /// Arbol completo de un plan.
@@ -296,6 +313,10 @@ impl Hierarchy {
                 routing: None,
                 decomposition: DecompositionStatus::Leaf,
                 children,
+                aggregated_summary: None,
+                key_findings: None,
+                aggregation_confidence: None,
+                tool_outputs: Vec::new(),
             });
         }
 
@@ -336,6 +357,10 @@ impl Hierarchy {
             routing: None,
             decomposition: DecompositionStatus::Leaf,
             children: phases,
+            aggregated_summary: None,
+            key_findings: None,
+            aggregation_confidence: None,
+            tool_outputs: Vec::new(),
         };
 
         let max_depth_reached = max_depth(&root);
@@ -680,6 +705,10 @@ fn build_step_node(
         routing,
         decomposition,
         children: Vec::new(),
+        aggregated_summary: None,
+        key_findings: None,
+        aggregation_confidence: None,
+        tool_outputs: Vec::new(),
     }
 }
 

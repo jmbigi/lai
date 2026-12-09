@@ -2,6 +2,7 @@
 //! REQ-010
 
 use crate::adaptive_routing::{AdaptiveConfig, AdaptiveModelRegistry, AdaptiveRouter};
+use crate::aggregation::{AggregationRequest, Aggregator, DeterministicAggregationValidator};
 use crate::change_engine::ChangeEngine;
 use crate::hierarchy::HierarchyNode;
 use crate::llm::{LlmClient, Message};
@@ -876,6 +877,50 @@ pub async fn execute_tree(
         }
     }
 
+    // Agregación semántica de resultados de hojas (Roadmap P1 #9 / ROMA).
+    // Sintetiza los resultados de los nodos hoja en un resumen para el nodo padre.
+    let mut aggregated_results: HashMap<String, String> = HashMap::new();
+    for node_id in &leaf_nodes {
+        if let Some(node) = hierarchy.find_node(node_id) {
+            // Recopilar salidas de herramientas del nodo
+            let outputs: Vec<String> = node
+                .tool_outputs
+                .iter()
+                .map(|o| format!("{}: {}", o.tool_name, o.output))
+                .collect();
+            if !outputs.is_empty() {
+                aggregated_results.insert(node.id.clone(), outputs.join("\n---\n"));
+            }
+        }
+    }
+
+    // Agregar resumen al nodo raíz si hay resultados
+    if !aggregated_results.is_empty() {
+        let mut aggregator = Aggregator::new(
+            LlmClient::new(
+                "http://127.0.0.1:8081/v1".to_string(),
+                "qwen3-8b".to_string(),
+            )
+            .with_allow_remote(false),
+            DeterministicAggregationValidator::new(),
+        );
+
+        let parent_task = hierarchy.root.description.clone();
+        let children_outputs: Vec<String> = aggregated_results.values().cloned().collect();
+        let request = AggregationRequest {
+            parent_task,
+            children_outputs,
+            context_budget: 4096,
+        };
+
+        // Ejecutar agregación (best-effort, no falla la ejecución si falla)
+        if let Ok(agg_result) = aggregator.aggregate(request).await {
+            hierarchy.root.aggregated_summary = Some(agg_result.summary);
+            hierarchy.root.key_findings = Some(agg_result.key_findings);
+            hierarchy.root.aggregation_confidence = Some(agg_result.confidence);
+        }
+    }
+
     let success = failed_node.is_none() && budget_error.is_none() && completed == leaf_nodes.len();
 
     Ok(crate::change_engine::ExecutionResult {
@@ -1070,6 +1115,10 @@ mod leaf_guard_tests {
                 reason: "test".into(),
             },
             children: vec![],
+            aggregated_summary: None,
+            key_findings: None,
+            aggregation_confidence: None,
+            tool_outputs: Vec::new(),
         };
         assert!(collect_leaf_nodes(&node).is_empty());
     }
