@@ -12,6 +12,7 @@ pub mod baseline;
 pub mod benchmark;
 pub mod best_of_n;
 pub mod budget_store;
+pub mod cache;
 pub mod change_engine;
 pub mod checkpoint_store;
 pub mod commands;
