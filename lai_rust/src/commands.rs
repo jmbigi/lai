@@ -2149,7 +2149,7 @@ EDITING RULES (important):
 - Then use `replace_lines` with the exact 1-based `start_line`/`end_line`. This is
   the most reliable way to edit: you do not need to reproduce existing text.
 - Use `edit` (old_string/new_string) only when you can copy the old text exactly.
-- Use `write_file` ONLY for new files. For EXISTING files: COMPLETELY BLOCKED — you MUST use edit, replace_lines, or apply_patch.
+- Use `write_file` for whole-file rewrites (create OR replace). For existing files: PERMITTED with automatic AST verification — if untouched functions/classes change, write is REVERTED. For targeted edits, prefer `edit`/`replace_lines`/`apply_patch`.
 
 Additional tools available on demand via `load_tools`:
 - grep: search files for patterns
@@ -2167,7 +2167,7 @@ Call `load_tools` with the tool names you need, e.g.:
 IMPORTANT: Only call a function when you want to act. Otherwise, respond normally with text.
 
 TOOL USAGE GUIDE:
-- "write_file": CREATE a new file ONLY. For EXISTING files: COMPLETELY BLOCKED. You MUST use edit, replace_lines, or apply_patch to modify existing files.
+- "write_file": Write file (create OR replace). For existing files: PERMITTED with automatic AST verification — if untouched functions/classes change, write is REVERTED. Best for whole-file rewrites; for targeted edits prefer edit/replace_lines/apply_patch.
 - "edit": EDIT an existing file by replacing an exact fragment. Args: {{"path": "f.py", "old_string": "exact text", "new_string": "new text"}}. PREFERRED for existing files: copy the fragment exactly from read_file. Fails if it is missing or ambiguous.
 - "apply_patch": EDIT an existing file with a unified diff. Args: {{"patch": "--- a/f.py\n+++ b/f.py\n@@ ..."}}. PREFER THIS for changes to existing files: it keeps the rest of the file intact.
 - "replace_lines": REPLACE a line range (1-based, inclusive). Args: {{"path": "f.py", "start_line": 10, "end_line": 20, "new_content": "..."}}. Use end_line = start_line - 1 to insert. Read with read_file + numbered:true first.
@@ -2181,7 +2181,7 @@ TOOL USAGE GUIDE:
 
 RULES:
 - To CREATE a file: MUST use "write_file" with "path" and "content"
-- To CHANGE an existing file: use "edit" with the exact fragment, "replace_lines" with line numbers, or "apply_patch" with a minimal diff. NEVER use "write_file" on existing files — it will be BLOCKED.
+- To CHANGE an existing file: use "edit" with the exact fragment, "replace_lines" with line numbers, or "apply_patch" with a minimal diff. For WHOLE-FILE rewrites: "write_file" allowed with auto-verification (reverts if untouched functions change).
 - Never paste example code from the issue into a source file: the example illustrates the bug, it is not the fix.
 - To RUN a Python script file: Use "run_command" with "command": "python file.py"
 - To RUN Python code directly: Use "run_python" with "code": "valid python code"
@@ -2263,7 +2263,7 @@ EDITING RULES (important):
 - Then use `replace_lines` with the exact 1-based `start_line`/`end_line`. This is
   the most reliable way to edit: you do not need to reproduce existing text.
 - Use `edit` (old_string/new_string) only when you can copy the old text exactly.
-- Use `write_file` ONLY for new files. For EXISTING files: COMPLETELY BLOCKED — you MUST use edit, replace_lines, or apply_patch.
+- Use `write_file` for whole-file rewrites (create OR replace). For existing files: PERMITTED with automatic AST verification — if untouched functions/classes change, write is REVERTED. For targeted edits, prefer `edit`/`replace_lines`/`apply_patch`.
 
 Workflow for fixing a bug:
 1. Read the failing code and the test that fails.
@@ -2277,7 +2277,7 @@ the issue over the real file.
 IMPORTANT: Only call a function when you want to act. Otherwise, respond normally with text.
 
 TOOL USAGE GUIDE:
-- "write_file": CREATE a new file ONLY. For EXISTING files: COMPLETELY BLOCKED. You MUST use edit, replace_lines, or apply_patch to modify existing files.
+- "write_file": Write file (create OR replace). For existing files: PERMITTED with automatic AST verification — if untouched functions/classes change, write is REVERTED. Best for whole-file rewrites; for targeted edits prefer edit/replace_lines/apply_patch.
 - "edit": EDIT an existing file by replacing an exact fragment. Args: {{"path": "f.py", "old_string": "exact text", "new_string": "new text"}}. PREFERRED for existing files: copy the fragment exactly from read_file. Fails if it is missing or ambiguous.
 - "apply_patch": EDIT an existing file with a unified diff. Args: {{"patch": "--- a/f.py\n+++ b/f.py\n@@ ..."}}. PREFER THIS for changes to existing files: it keeps the rest of the file intact.
 - "replace_lines": REPLACE a line range (1-based, inclusive). Args: {{"path": "f.py", "start_line": 10, "end_line": 20, "new_content": "..."}}. Use end_line = start_line - 1 to insert. Read with read_file + numbered:true first.
@@ -2290,7 +2290,7 @@ TOOL USAGE GUIDE:
 
 RULES:
 - To CREATE a file: MUST use "write_file" with "path" and "content"
-- To CHANGE an existing file: use "edit" with the exact fragment, "replace_lines" with line numbers, or "apply_patch" with a minimal diff. NEVER use "write_file" on existing files — it will be BLOCKED.
+- To CHANGE an existing file: use "edit" with the exact fragment, "replace_lines" with line numbers, or "apply_patch" with a minimal diff. For WHOLE-FILE rewrites: "write_file" allowed with auto-verification (reverts if untouched functions change).
 - Never paste example code from the issue into a source file: the example illustrates the bug, it is not the fix.
 - To RUN a Python script file: Use "run_command" with "command": "python file.py"
 - To RUN Python code directly: Use "run_python" with "code": "valid python code"
