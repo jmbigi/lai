@@ -1717,3 +1717,22 @@
     declara y se repite con protocolo corregido, sin editar el anterior.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-095
+  proyecto: lai
+  fase: medicion
+  categoria: metodologia
+  problema: >-
+    El recorte de thinking (reasoning_effort=none) no degrada la calidad a n=30
+    (ON 29/30 vs OFF 29/30, IC Wilson [83.3%,99.4%]), pero tampoco aporta
+    ventaja de velocidad en auto (OFF más lento: 83.6s vs 69.5s mediana). La
+    ganancia de 4-5x medida en chat trivial no se reproduce en el bucle de
+    agente.
+  recomendacion: >-
+    Mantener el recorte de thinking como opt-in (LAI_AUTO_THINK=0); no activar
+    por defecto. La calidad no degrada pero no hay beneficio medido en auto, y
+    el IC de Wilson [83.3%,99.4%] a n=30 no permite afirmar equivalencia fuerte.
+    Para activar por defecto haría falta n >= 100 con tareas multifichero y
+    medir tasa de verificacion, no solo acierto de tarea.
+  estado: implementada
+  fecha: 2026-12-09

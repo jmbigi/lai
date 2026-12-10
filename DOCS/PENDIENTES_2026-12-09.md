@@ -100,15 +100,17 @@ Cualquier comparación de R3/R4/R5 debe pre-registrar la predicción y el criter
 de falsación **antes** de medir, como en
 `DOCS/PREREGISTRO_JERARQUICO_2026-12-08.md`.
 
-## 7. Experimento en curso: calidad del recorte de thinking (n=30)
+## 7. Experimento completado: calidad del recorte de thinking (n=30)
 
 | Elemento | Estado |
 |---|---|
 | Pre-registro | `DOCS/PREREGISTRO_THINKING_CALIDAD_3_2026-12-09.md` |
 | Runner | `experiments/thinking/runner3_n30.py` |
-| Resultados | `/tmp/user/1000/think_results3.jsonl` (en curso) |
-| Progreso | 60 corridas totales (6 tareas × 5 reps × 2 brazos) |
-| Criterio de éxito (H2) | OFF ≥ 27/30 y OFF ≥ ON − 3 tareas |
-| Decisión pendiente | Si se cumple H2 y OFF es más rápido, evaluar activar por defecto; si no, se queda opt-in |
+| Resultados | 60/60 corridas completadas: ON 29/30, OFF 29/30 |
+| Medición | `DOCS/MEDICION_THINKING_CALIDAD_3_2026-12-09.md` |
+| Decisión | **Se queda opt-in** (no hay degradación, pero OFF más lento en auto) |
 
-Resultado previo (n=6, `MEDICION_THINKING_CALIDAD_2026-12-09.md`): ON 6/6 y OFF 6/6 (sin degradación), pero OFF fue más lento en auto (mediana 110.6 s vs 85.9 s). La ganancia de 4-5× medida en chat trivial **no se reprodujo** en `auto`.
+Resultado: ON 29/30 vs OFF 29/30 (IC95 % Wilson [83.3 %, 99.4 %] ambos).
+Sin degradación de calidad, pero OFF fue más lento en auto (mediana 83.6 s
+vs 69.5 s). La ganancia de 4-5× medida en chat trivial **no se reprodujo** en
+`auto`. El recorte **sigue opt-in**; el default no cambia.
