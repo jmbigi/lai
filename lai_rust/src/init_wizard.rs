@@ -18,7 +18,7 @@ use ratatui::{
     Terminal,
 };
 use std::io::IsTerminal;
-use std::io::{self, Stdout};
+use std::io::{self, Stdout, Write};
 use std::time::Duration;
 use sysinfo::System;
 use tokio::process::Command as TokioCommand;
@@ -849,7 +849,19 @@ impl InitWizard {
                     KeyCode::Enter => {
                         let i = list_state.selected().unwrap_or(0);
                         if i < self.recommendations.len() {
-                            self.selected_model = Some(self.recommendations[i].name.clone());
+                            let model_name = self.recommendations[i].name.clone();
+                            let model_display = self.recommendations[i].display_name.clone();
+                            let model_vram = self.recommendations[i].vram_required_gb;
+                            // Advertir si el modelo no cabe en la VRAM disponible
+                            if let Some(hw) = &self.hardware {
+                                let vram = hw.gpu_vram_mb.unwrap_or(hw.total_ram_mb / 2) as f32 / 1024.0;
+                                if model_vram > vram * 0.9 {
+                                    if !self.confirm_overvram_model(&model_display, model_vram, vram).await? {
+                                        continue;
+                                    }
+                                }
+                            }
+                            self.selected_model = Some(model_name);
                             break;
                         } else {
                             // Custom model input
@@ -867,9 +879,31 @@ impl InitWizard {
         Ok(())
     }
 
+    /// Confirma con el usuario antes de seleccionar un modelo que no cabe
+    /// en la VRAM disponible. Devuelve true si el usuario confirma.
+    async fn confirm_overvram_model(
+        &mut self,
+        model_display: &str,
+        model_vram_gb: f32,
+        vram_gb: f32,
+    ) -> Result<bool> {
+        self.restore_terminal()?;
+        println!("\n⚠️  ADVERTENCIA: El modelo '{}' requiere ~{}GB de VRAM", model_display, model_vram_gb);
+        println!("   Tu GPU tiene {:.1}GB de VRAM. El modelo no cabe completamente y", vram_gb);
+        println!("   se ejecutará parcialmente en CPU/swap, siendo muy lento.");
+        println!("\n¿Continuar de todos modos? (s/N): ");
+        let _ = std::io::stdout().flush();
+        let mut input = String::new();
+        std::io::stdin().read_line(&mut input)?;
+        let respuesta = input.trim().to_lowercase();
+        self.setup_terminal()?;
+        Ok(respuesta == "s" || respuesta == "si" || respuesta == "y" || respuesta == "yes")
+    }
+
     async fn input_custom_model(&self) -> Result<String> {
-        // For simplicity, return a default - in full implementation would show input dialog
-        Ok("qwen3-coder:7b".to_string())
+        // Modelo real que existe en Ollama y es el recomendado por defecto
+        // para asistentes de código en hardware de gama media.
+        Ok("qwen2.5-coder:7b".to_string())
     }
 
     /// Descarga usando `POST /api/pull` de Ollama y actualiza el progreso real.

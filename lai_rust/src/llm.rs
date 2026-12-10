@@ -466,6 +466,13 @@ pub struct LlmClient {
     /// también es una petición saliente y debe respetar la Regla 4.
     allow_remote_redirects: Arc<AtomicBool>,
     client: reqwest::Client,
+    /// Algunos modelos (ej. deepseek-coder-v2:16b) no soportan tool calling
+    /// nativo. Cuando es false, lai no envía el campo `tools` en la petición
+    /// HTTP y en su lugar inyecta las descripciones de herramientas en el
+    /// system prompt, usando los parsers existentes
+    /// (parse_simulated_tool_calls, parse_bare_json_tool_calls,
+    /// parse_xml_tool_calls) para extraer tool calls del texto generado.
+    supports_native_tools: bool,
 }
 
 impl LlmClient {
@@ -502,9 +509,29 @@ impl LlmClient {
             lora_adapter: None,
             kv_cache_type: None,
             reasoning_effort: resolve_reasoning_effort(),
+            supports_native_tools: true,
             allow_remote_redirects,
             client,
         }
+    }
+
+    /// Indica si el modelo soporta tool calling nativo (envía `tools` en la
+    /// petición HTTP). Cuando es false, lai no envía `tools` al servidor y en
+    /// su lugar inyecta las descripciones de herramientas en el system prompt,
+    /// usando los parsers existentes para extraer tool calls del texto
+    /// generado. Útil para modelos como deepseek-coder-v2:16b que no soportan
+    /// tool calling nativo.
+    pub fn with_supports_native_tools(mut self, supports: bool) -> Self {
+        self.supports_native_tools = supports;
+        self
+    }
+
+    /// Indica si el modelo soporta tool calling nativo (envía `tools` en la
+    /// petición HTTP). Cuando es false, lai no envía `tools` al servidor y en
+    /// su lugar inyecta las descripciones de herramientas en el system prompt,
+    /// usando los parsers existentes para extraer tool calls del texto.
+    pub fn supports_native_tools(&self) -> bool {
+        self.supports_native_tools
     }
 
     /// Ajusta la temperatura de muestreo (0.0 = determinista).
@@ -985,8 +1012,16 @@ impl LlmClient {
         let payload = NativeChatRequest {
             model: self.model.clone(),
             messages,
-            tools,
-            tool_choice,
+            tools: if self.supports_native_tools {
+                tools
+            } else {
+                None
+            },
+            tool_choice: if self.supports_native_tools {
+                tool_choice
+            } else {
+                None
+            },
             stream: Some(false),
             temperature: Some(self.temperature),
             max_tokens: Some(max_tokens as i32),
@@ -1055,6 +1090,53 @@ impl LlmClient {
             usage: data.usage,
             timings: data.timings,
         })
+    }
+
+    /// Chat de un solo turno con `max_tokens` explícito; devuelve el `ChatOutcome`
+    /// completo (uso y timings) para medición.
+    ///
+    /// Inyecta las descripciones de herramientas en el primer mensaje del
+    /// sistema (si existe) y envía la petición SIN el campo `tools`, para que
+    /// modelos que no soportan tool calling nativo (ej. deepseek-coder-v2:16b)
+    /// no rechacen la petición con HTTP 400. Los tool calls del modelo se
+    /// extraen del texto generado usando los parsers existentes
+    /// (`parse_simulated_tool_calls`, `parse_bare_json_tool_calls`,
+    /// `parse_xml_tool_calls`) en `commands.rs`.
+    pub async fn chat_with_text_tools_max_tokens(
+        &self,
+        messages: Vec<Message>,
+        tools_descriptions: Option<String>,
+        max_tokens: u32,
+    ) -> Result<ChatOutcome> {
+        let mut messages = messages;
+
+        // Inyectar las descripciones de herramientas en el primer mensaje
+        // del sistema, si existe uno.
+        if let Some(desc) = &tools_descriptions {
+            if let Some(first_msg) = messages.iter_mut().find(|m| m.role == "system") {
+                first_msg.content = format!(
+                    "{}\n\n# HERRAMIENTAS DISPONIBLES\n\n{}",
+                    first_msg.content, desc
+                );
+            } else {
+                // Si no hay mensaje de sistema, crear uno al principio
+                messages.insert(0, Message {
+                    role: "system".to_string(),
+                    content: format!("{}", desc),
+                    tool_calls: None,
+                    tool_call_id: None,
+                    name: None,
+                });
+            }
+        }
+
+        self.chat_with_native_tools_max_tokens(
+            messages,
+            None,
+            None,
+            max_tokens,
+        )
+        .await
     }
 
     /// Chat de un solo turno con `max_tokens` explícito; devuelve el `ChatOutcome`
