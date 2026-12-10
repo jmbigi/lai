@@ -57,6 +57,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `LAI_NATIVE_TOOLS` (0/false/no/off → false; default true).
 - `AutoOptions` gana `no_native_tools: bool`; `main.rs` flag global
   `--no-native-tools`.
+- **write_file ahora BLOQUEA cualquier archivo existente**: el modelo DEBE usar
+  `edit`, `replace_lines` o `apply_patch` para modificaciones. Esto evita que
+  modelos pequeños (≤1.5B) destruyan código existente sobrescribiendo archivos
+  enteros. Tests actualizados en `tools.rs`.
 
 ## [Unreleased] - 2026-12-09
 

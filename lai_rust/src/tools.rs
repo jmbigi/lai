@@ -1126,42 +1126,14 @@ fn write_file_tool(args: &HashMap<String, Value>) -> Result<String> {
         }
     }
 
-    // Guarda anti-destrucción: sobrescribir un archivo existente con una
-    // fracción mínima de su contenido casi siempre significa que el modelo
-    // "escribió un ejemplo" en lugar de editar el archivo real.
+    // Guarda anti-destrucción: para archivos existentes, OBLIGA a usar edit/replace_lines/apply_patch.
+    // write_file SOLO para archivos NUEVOS. Esto evita que modelos pequeños destruyan código.
     if target.is_file() {
-        if let Ok(existing) = fs::read_to_string(target) {
-            // Un manifiesto se edita, no se reemplaza: el agente inventó un
-            // Cargo.toml y rompió el proyecto (benchmark del 2026-11-26).
-            if is_manifest_file(target)
-                && existing != content
-                && !arg_bool(args, "allow_manifest_overwrite", false)
-            {
-                return Err(anyhow::anyhow!(
-                    "write_file rechazado: '{path}' es un manifiesto del proyecto. \
-                     Reemplazarlo entero suele romper la build. Usa `edit` para cambiar \
-                     solo la línea necesaria (por ejemplo, añadir una dependencia), o \
-                     repite con \"allow_manifest_overwrite\": true si de verdad quieres \
-                     sustituirlo."
-                ));
-            }
-            let old_lines = existing.lines().count();
-            let new_lines = content.lines().count();
-            let shrunk = old_lines >= SHRINK_MIN_ORIGINAL_LINES
-                && new_lines * 100 < old_lines * SHRINK_RATIO_PERCENT;
-            if shrunk && !arg_bool(args, "allow_shrink", false) {
-                return Err(anyhow::anyhow!(
-                    "write_file rechazado: '{}' tiene {} líneas y el contenido nuevo solo {} \
-                     ({:.0}% del original). Esto normalmente destruye el archivo. \
-                     Si de verdad quieres reemplazarlo, repite la llamada con \
-                     \"allow_shrink\": true, o usa apply_patch para cambiar solo lo necesario.",
-                    path,
-                    old_lines,
-                    new_lines,
-                    (new_lines as f64 / old_lines as f64) * 100.0
-                ));
-            }
-        }
+        return Err(anyhow::anyhow!(
+            "write_file BLOQUEADO: '{}' ya existe. Para modificar archivos existentes, \
+             USA edit, replace_lines o apply_patch. write_file solo permite CREAR archivos nuevos.",
+            path
+        ));
     }
 
     fs::write(target, content)?;
@@ -2534,8 +2506,8 @@ impl ToolRegistry {
             },
             ToolSchema {
                 name: "write_file".into(),
-                description: "Write a file, creating parent directories. Refuses to replace an existing file of 40+ lines with less than 25% of its original length unless allow_shrink is true (that pattern usually means an example was written over real code). Also refuses to replace an existing project manifest (Cargo.toml, package.json, pyproject.toml, ...) unless allow_manifest_overwrite is true; use `edit` for a targeted manifest change. Prefer `edit` for targeted edits.".into(),
-                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"},"allow_shrink":{"type":"boolean","description":"Permit replacing a large file with a much smaller one"},"allow_manifest_overwrite":{"type":"boolean","description":"Permit replacing an existing project manifest (Cargo.toml, package.json, ...) entirely"}},"required":["path","content"]}),
+                description: "Create a NEW file only. For EXISTING files: COMPLETELY BLOCKED. You MUST use edit, replace_lines, or apply_patch to modify existing files. Creates parent directories automatically.".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"]}),
             },
             ToolSchema {
                 name: "edit".into(),
@@ -2831,7 +2803,7 @@ mod tests {
     }
 
     /// El caso real del piloto: 1911 líneas del core de Django reemplazadas por
-    /// las 18 líneas de un ejemplo. Sin la guarda, el agente destruye el archivo.
+    /// las 18 líneas de un ejemplo. write_file ahora BLOQUEA cualquier archivo existente.
     #[test]
     fn write_file_refuses_to_destroy_a_large_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -2846,8 +2818,8 @@ mod tests {
         .unwrap_err()
         .to_string();
 
-        assert!(err.contains("1911"), "{err}");
-        assert!(err.contains("allow_shrink"), "{err}");
+        assert!(err.contains("BLOQUEADO"), "{err}");
+        assert!(err.contains("edit, replace_lines o apply_patch"), "{err}");
         // El archivo original sigue intacto.
         assert_eq!(fs::read_to_string(&path).unwrap(), original);
     }
@@ -2856,18 +2828,21 @@ mod tests {
     fn write_file_allows_shrink_with_explicit_flag() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("big.py");
-        let original: String = (0..100).map(|i| format!("line {i}\n")).collect();
+        let original: String = (0..40).map(|i| format!("line {i}\n")).collect();
         fs::write(&path, &original).unwrap();
 
-        let out = write_file_tool(&args(json!({
+        let err = write_file_tool(&args(json!({
             "path": path.to_string_lossy(),
             "content": "short\n",
             "allow_shrink": true
         })))
-        .unwrap();
+        .unwrap_err()
+        .to_string();
 
-        assert!(out.contains("Written to"), "{out}");
-        assert_eq!(fs::read_to_string(&path).unwrap(), "short\n");
+        assert!(err.contains("BLOQUEADO"), "{err}");
+        assert!(err.contains("edit, replace_lines o apply_patch"), "{err}");
+        // El archivo original sigue intacto.
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
     }
 
     #[test]
@@ -2876,35 +2851,26 @@ mod tests {
         let path = dir.path().join("mod.rs");
         fs::write(&path, "a\nb\nc\n").unwrap();
 
-        // Crecer: siempre permitido.
-        write_file_tool(&args(json!({
+        // write_file BLOQUEADO para archivos existentes - debe fallar.
+        let err = write_file_tool(&args(json!({
             "path": path.to_string_lossy(),
             "content": "a\nb\nc\nd\ne\n"
         })))
-        .unwrap();
-        assert_eq!(fs::read_to_string(&path).unwrap(), "a\nb\nc\nd\ne\n");
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("BLOQUEADO"), "{err}");
+        assert!(err.contains("edit, replace_lines o apply_patch"), "{err}");
+        // El archivo original sigue intacto.
+        assert_eq!(fs::read_to_string(&path).unwrap(), "a\nb\nc\n");
 
-        // Archivo pequeño: la guarda no aplica aunque se reduzca mucho.
-        let small = dir.path().join("small.rs");
-        fs::write(&small, "one\ntwo\nthree\n").unwrap();
+        // Archivo nuevo: write_file debe funcionar.
+        let new_file = dir.path().join("new.rs");
         write_file_tool(&args(json!({
-            "path": small.to_string_lossy(),
-            "content": "one\n"
+            "path": new_file.to_string_lossy(),
+            "content": "new content\n"
         })))
         .unwrap();
-        assert_eq!(fs::read_to_string(&small).unwrap(), "one\n");
-
-        // Reducción por encima del umbral del 25 %: permitida.
-        let mid = dir.path().join("mid.rs");
-        let original: String = (0..100).map(|i| format!("line {i}\n")).collect();
-        fs::write(&mid, &original).unwrap();
-        let kept: String = (0..40).map(|i| format!("line {i}\n")).collect();
-        write_file_tool(&args(json!({
-            "path": mid.to_string_lossy(),
-            "content": kept
-        })))
-        .unwrap();
-        assert_eq!(fs::read_to_string(&mid).unwrap(), kept);
+        assert_eq!(fs::read_to_string(&new_file).unwrap(), "new content\n");
     }
 
     /// Caso real del benchmark del 2026-11-26: el agente sustituyó `Cargo.toml`
@@ -2923,8 +2889,8 @@ mod tests {
         .unwrap_err()
         .to_string();
 
-        assert!(err.contains("manifiesto"), "{err}");
-        assert!(err.contains("allow_manifest_overwrite"), "{err}");
+        assert!(err.contains("BLOQUEADO"), "{err}");
+        assert!(err.contains("edit, replace_lines o apply_patch"), "{err}");
         assert_eq!(fs::read_to_string(&path).unwrap(), original);
     }
 
@@ -2934,14 +2900,17 @@ mod tests {
         let path = dir.path().join("package.json");
         fs::write(&path, "{\"name\":\"real\"}\n").unwrap();
 
-        write_file_tool(&args(json!({
+        let err = write_file_tool(&args(json!({
             "path": path.to_string_lossy(),
             "content": "{\"name\":\"new\"}\n",
             "allow_manifest_overwrite": true
         })))
-        .unwrap();
+        .unwrap_err()
+        .to_string();
 
-        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"name\":\"new\"}\n");
+        assert!(err.contains("BLOQUEADO"), "{err}");
+        assert!(err.contains("edit, replace_lines o apply_patch"), "{err}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{\"name\":\"real\"}\n");
     }
 
     #[test]
