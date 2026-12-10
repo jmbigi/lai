@@ -1,18 +1,20 @@
 //! Demo Rust library with simple functions for testing lai auto
 
 /// Returns the sum of two integers
+/// 
+/// # Arguments
+/// * `a` - The first integer
+/// * `b` - The second integer
+/// 
+/// # Returns
+/// The sum of `a` and `b` as an `i32`.
 pub fn add(a: i32, b: i32) -> i32 {
     a + b
 }
 
 /// Returns the product of two integers
 pub fn multiply(a: i32, b: i32) -> i32 {
-fn divide(a: i32, b: i32) -> i32 {
-    if b == 0 {
-        panic!('Division by zero');
-    }
-    a / b
-}
+    a * b
 }
 
 /// Checks if a number is even

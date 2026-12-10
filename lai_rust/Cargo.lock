@@ -2072,6 +2072,7 @@ dependencies = [
  "http",
  "is-terminal",
  "landlock",
+ "lazy_static",
  "libc",
  "libseccomp",
  "lru 0.18.5",

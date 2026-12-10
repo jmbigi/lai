@@ -1,17 +1,85 @@
 use crate::policy::{PolicyConfig, PolicyEngine};
 use crate::repomap::{extract_symbols, is_skipped_dir};
 use anyhow::Result;
+use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs;
 use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
 use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex as SyncMutex};
+use std::sync::{Arc, Mutex, Mutex as SyncMutex};
 use std::time::{Duration, Instant};
 use walkdir::WalkDir;
+
+/// Simple file read tracker using once_cell::Lazy for global state.
+/// Tracks SHA-256 hashes of recently read files to enforce read-before-edit
+/// and detect stale files.
+struct FileReadTracker {
+    reads: Mutex<HashMap<String, (String, Instant)>>,
+    ttl: Duration,
+}
+
+impl FileReadTracker {
+    fn new() -> Self {
+        Self {
+            reads: Mutex::new(HashMap::new()),
+            ttl: Duration::from_secs(300), // 5 minutos
+        }
+    }
+
+    fn compute_hash(path: &Path) -> Result<String> {
+        let content = fs::read_to_string(path)?;
+        let mut hasher = Sha256::new();
+        hasher.update(content.as_bytes());
+        Ok(format!("{:x}", hasher.finalize()))
+    }
+
+    /// Registra que se leyó un archivo, guarda su hash y timestamp
+    fn record_read(&self, path: &Path) -> Result<String> {
+        let hash = Self::compute_hash(path)?;
+        let path_str = path.to_string_lossy().to_string();
+        let mut reads = self.reads.lock().unwrap();
+        reads.insert(path_str.clone(), (hash.clone(), Instant::now()));
+        Ok(hash)
+    }
+
+    /// Verifica que el archivo no haya cambiado desde que se leyó (hash coincide)
+    /// Solo enforcement si LAI_ENFORCE_READ_BEFORE_EDIT=1
+    fn verify_not_stale(&self, path: &Path) -> Result<()> {
+        // Solo enforcement si la variable de entorno está activada
+        if std::env::var("LAI_ENFORCE_READ_BEFORE_EDIT").unwrap_or_default() != "1" {
+            return Ok(());
+        }
+        let current_hash = Self::compute_hash(path)?;
+        let reads = self.reads.lock().unwrap();
+        let path_str = path.to_string_lossy().to_string();
+        match reads.get(&path_str) {
+            Some((recorded_hash, _)) if *recorded_hash == current_hash => Ok(()),
+            Some((recorded_hash, _)) => Err(anyhow::anyhow!(
+                "Archivo '{}' MODIFICADO desde que se leyó (hash cambió: {} -> {}). \
+                 Debes volver a leerlo con read_file antes de editar.",
+                path.display(), recorded_hash, current_hash
+            )),
+            None => Err(anyhow::anyhow!(
+                "Archivo '{}' NO se ha leído en esta sesión. \
+                 Debes leerlo primero con read_file (numbered: true) antes de editar.",
+                path.display()
+            )),
+        }
+    }
+}
+
+/// Tracker global para la sesión (thread-safe)
+static FILE_TRACKER: Lazy<FileReadTracker> = Lazy::new(|| FileReadTracker::new());
+
+/// Acceso al tracker global
+fn file_tracker() -> &'static FileReadTracker {
+    &FILE_TRACKER
+}
 
 /// Tool response types matching opencode's structured responses
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -693,6 +761,7 @@ fn read_file_tool(args: &HashMap<String, Value>) -> Result<String> {
     }
     let (path, path_note) = resolve_input_path(path);
     let path = path.as_str();
+    let path_buf = Path::new(path).to_path_buf();
     let bytes = fs::read(path).map_err(|e| anyhow::anyhow!("read_file {path}: {e}"))?;
     if bytes.iter().take(8192).any(|b| *b == 0) {
         return Err(anyhow::anyhow!(
@@ -735,14 +804,15 @@ fn read_file_tool(args: &HashMap<String, Value>) -> Result<String> {
         ));
     }
     let end = end.max(start).min(total);
+    
+    // FORZAR numbered: true por defecto - los modelos cuentan mal las líneas
+    let force_numbered = arg_bool(args, "numbered", true);
+    
     let mut out = format!("{path}: lines {start}-{end} of {total}\n");
     if let Some(note) = &path_note {
         out.push_str(&format!("({note})\n"));
     }
-    // Con números de línea el modelo puede razonar por rangos y usar
-    // `replace_lines`, que no exige copiar texto exacto. Sin ellos solo puede
-    // copiar fragmentos, y ahí falla (16 de 17 parches vacíos el 2026-11-29).
-    if arg_bool(args, "numbered", false) {
+    if force_numbered {
         for (offset, line) in lines[start - 1..end].iter().enumerate() {
             out.push_str(&format!("{:>6}\t{}\n", start + offset, line));
         }
@@ -753,10 +823,22 @@ fn read_file_tool(args: &HashMap<String, Value>) -> Result<String> {
     }
     if end < total {
         out.push_str(&format!(
-            "\n... ({} more lines; use start_line/end_line to read them)",
-            total - end
+            "\n... ({} more lines; use start_line={}, end_line={} to read them)",
+            total - end, end + 1, total
         ));
     }
+    
+    // REGISTRAR LECTURA en el tracker (hash + timestamp) para read-before-edit
+    let _ = crate::tools::file_tracker().record_read(&Path::new(path));
+    
+    // Footer con hint para continuación
+    if end < total {
+        out.push_str(&format!(
+            "\n[CONTINUAR: read_file(path=\"{path}\", start_line={}, end_line={})]",
+            end + 1, total
+        ));
+    }
+    
     Ok(out)
 }
 
@@ -1369,6 +1451,17 @@ fn replace_lines_tool(args: &HashMap<String, Value>) -> Result<String> {
     }
     let (path, path_note) = resolve_input_path(path);
     let path = path.as_str();
+    
+    // ENFORZAR read-before-edit: el archivo debe haber sido leído recientemente
+    let path_buf = Path::new(path);
+    let tracker = crate::tools::file_tracker();
+    tracker.verify_not_stale(&path_buf).map_err(|e| {
+        anyhow::anyhow!(
+            "{}\n\nSOLUCIÓN: lee el archivo primero con:\n  read_file(path=\"{path}\", numbered: true, start_line=1, end_line=N)",
+            e
+        )
+    })?;
+    
     let new_content = args
         .get("new_content")
         .and_then(|v| v.as_str())
@@ -1490,6 +1583,17 @@ fn edit_file_tool(args: &HashMap<String, Value>) -> Result<String> {
     if path.is_empty() {
         return Err(anyhow::anyhow!("edit requiere 'path'"));
     }
+    
+    // ENFORZAR read-before-edit: el archivo debe haber sido leído recientemente
+    let path_buf = Path::new(path);
+    let tracker = crate::tools::file_tracker();
+    tracker.verify_not_stale(&path_buf).map_err(|e| {
+        anyhow::anyhow!(
+            "{}\n\nSOLUCIÓN: lee el archivo primero con:\n  read_file(path=\"{path}\", numbered: true, start_line=1, end_line=N)",
+            e
+        )
+    })?;
+    
     let old = args
         .get("old_string")
         .and_then(|v| v.as_str())
@@ -2880,7 +2984,8 @@ mod tests {
         .unwrap();
 
         assert!(out.contains("lines 2-3 of 4"), "{out}");
-        assert!(out.contains("two\nthree"), "{out}");
+        // Con numbered:true, las líneas vienen con número y tab: "2\ttwo"
+        assert!(out.contains("2\t") && out.contains("\tthree"), "{out}");
         assert!(!out.contains("one"), "{out}");
     }
 

@@ -32,6 +32,7 @@ glob = "0.3"
 regex = "1.10"
 tempfile = "3.8"
 sha2 = "0.10"
+lazy_static = "1.4"
 # tree-sitter for advanced symbol extraction
 tree-sitter = { version = "0.27", features = ["std"] }
 tree-sitter-rust = "0.24"
