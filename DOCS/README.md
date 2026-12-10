@@ -46,6 +46,7 @@ describe what was true on their date.
 | [PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md](PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md) | Pre-registered prediction and falsification criterion for the low-LR training experiment (Regla 18) |
 | [PREREGISTRO_JERARQUICO_2026-12-08.md](PREREGISTRO_JERARQUICO_2026-12-08.md) | Pre-registered hypothesis and falsification criterion for hierarchical planning (Regla 18) |
 | [PREREGISTRO_ESPECIALIZACION_2026-12-08.md](PREREGISTRO_ESPECIALIZACION_2026-12-08.md) | Pre-registration: can a specialised 0.5B compete with a generalist 8B? |
+| [PREREGISTRO_LORA_2026-12-10.md](PREREGISTRO_LORA_2026-12-10.md) | Pre-registration: LoRA real on CPU for 0.5B specialist, measured with Wilson and McNemar (Regla 18) |
 
 ## 4. Project state and pending work
 
@@ -68,6 +69,7 @@ describe what was true on their date.
 | [REGISTRO_SWE.md](REGISTRO_SWE.md) | **Generated** historical SWE ledger for local models (Regla 13) |
 | [MODELOS_LOCALES.md](MODELOS_LOCALES.md) | Local model inventory: which are measured and which are not (Regla 13) |
 | [MODELO_14B_DESCARGA_2026-12-09.md](MODELO_14B_DESCARGA_2026-12-09.md) | `qwen2.5-coder:14b` download and verification: 9,0 GB, works, but 69 % runs on CPU (10 GB > 8 GB VRAM) |
+| [SWE_PILOT_GUIDE.md](SWE_PILOT_GUIDE.md) | Pilot guide for SWE-bench evaluation with local models (Docker, Ollama, binary build) |
 | [MEDICION_A4_HOLDOUT_2026-12-06.md](MEDICION_A4_HOLDOUT_2026-12-06.md) | Measured synthesis with holdout cases |
 | [MEDICION_REFINADOR_2026-12-09.md](MEDICION_REFINADOR_2026-12-09.md) | First real `auto` patch through the refiner: 0 % reduction, and the false-pass verification bug it exposed |
 | [MEDICION_ESPECULACION_2026-12-09.md](MEDICION_ESPECULACION_2026-12-09.md) | Measured `ngram-simple` speculation: +3,5 % with n=3, i.e. no measurable gain on novel code generation |
@@ -130,6 +132,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-10_LOWEND.md](CAMBIOS_2026-12-10_LOWEND.md) | Windows portability, text-tools fallback, LoRA training on CPU, honest falsification (Regla 18) |
 | [CAMBIOS_2026-12-09_ROADMAP_GAMA_BAJA.md](CAMBIOS_2026-12-09_ROADMAP_GAMA_BAJA.md) | Roadmap integration, reference verification and new requirements REQ-048…052 |
 | [CAMBIOS_2026-12-09_INIT_PROGRESO_REAL.md](CAMBIOS_2026-12-09_INIT_PROGRESO_REAL.md) | `lai init` now shows real Ollama download progress instead of a simulated bar |
 | [CAMBIOS_2026-12-09_INIT_CHAT_DEBUG.md](CAMBIOS_2026-12-09_INIT_CHAT_DEBUG.md) | `lai init`/`chat` fixes: real Ollama tags, interactive tool calls, version and `--debug`/`--verbose` |

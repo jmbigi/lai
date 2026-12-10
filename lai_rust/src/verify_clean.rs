@@ -22,6 +22,22 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+/// Shell nativo para los comandos autorizados del verificador.
+fn verification_shell(command: &str) -> Command {
+    #[cfg(windows)]
+    {
+        let mut cmd = Command::new("cmd");
+        cmd.arg("/C").arg(command);
+        cmd
+    }
+    #[cfg(not(windows))]
+    {
+        let mut cmd = Command::new("sh");
+        cmd.arg("-c").arg(command);
+        cmd
+    }
+}
+
 /// Estado acotado del veredicto. No es un booleano: `Inconclusive` es un
 /// resultado legítimo cuando no se pudo demostrar nada.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -444,8 +460,8 @@ pub fn run_clean_verification(request: &VerificationRequest) -> VerificationResu
                     }
                 }
             } else {
-                let mut cmd = Command::new("sh");
-                cmd.arg("-c").arg(command).current_dir(&worktree);
+                let mut cmd = verification_shell(command);
+                cmd.current_dir(&worktree);
                 cmd
             };
             // Sin red por defecto en el verificador.
@@ -572,6 +588,34 @@ mod tests {
     use super::*;
     use std::process::Command;
 
+    fn shell_true() -> String {
+        if cfg!(windows) {
+            "exit 0".to_string()
+        } else {
+            "true".to_string()
+        }
+    }
+
+    fn shell_exit(code: i32) -> String {
+        format!("exit {code}")
+    }
+
+    fn shell_read_file(name: &str) -> String {
+        if cfg!(windows) {
+            format!("type {name}")
+        } else {
+            format!("cat {name}")
+        }
+    }
+
+    fn shell_sleep(seconds: u64) -> String {
+        if cfg!(windows) {
+            format!("ping -n {} 127.0.0.1 > nul", seconds + 1)
+        } else {
+            format!("sleep {seconds}")
+        }
+    }
+
     fn git_ok(dir: &Path, args: &[&str]) {
         let out = Command::new("git")
             .arg("-C")
@@ -620,7 +664,7 @@ mod tests {
             base_commit: head,
             patch_path: patch,
             patch_sha256: sha,
-            commands: vec!["cat file.txt".into()],
+            commands: vec![shell_read_file("file.txt")],
             timeout_per_command: Duration::from_secs(10),
             profile: "unit".into(),
             policy_version: "1".into(),
@@ -633,7 +677,9 @@ mod tests {
         assert_eq!(result.test_results.len(), 1);
         // El repo original sigue en "one".
         assert_eq!(
-            std::fs::read_to_string(dir.path().join("file.txt")).unwrap(),
+            std::fs::read_to_string(dir.path().join("file.txt"))
+                .unwrap()
+                .replace("\r\n", "\n"),
             "one\n"
         );
     }
@@ -651,7 +697,7 @@ mod tests {
             base_commit: head,
             patch_path: patch,
             patch_sha256: "0".repeat(64),
-            commands: vec!["true".into()],
+            commands: vec![shell_true()],
             timeout_per_command: Duration::from_secs(10),
             profile: "unit".into(),
             policy_version: "1".into(),
@@ -675,7 +721,7 @@ mod tests {
             base_commit: head,
             patch_path: patch,
             patch_sha256: sha,
-            commands: vec!["exit 3".into()],
+            commands: vec![shell_exit(3)],
             timeout_per_command: Duration::from_secs(10),
             profile: "unit".into(),
             policy_version: "1".into(),
@@ -698,7 +744,7 @@ mod tests {
             base_commit: head,
             patch_path: patch,
             patch_sha256: sha,
-            commands: vec!["sleep 5".into()],
+            commands: vec![shell_sleep(5)],
             timeout_per_command: Duration::from_secs(1),
             profile: "unit".into(),
             policy_version: "1".into(),
@@ -729,7 +775,7 @@ mod tests {
             base_commit: head,
             patch_path: patch,
             patch_sha256: sha,
-            commands: vec!["true".into()],
+            commands: vec![shell_true()],
             timeout_per_command: Duration::from_secs(10),
             profile: "unit".into(),
             policy_version: "1".into(),
@@ -767,7 +813,7 @@ mod tests {
             base_commit: head,
             patch_path: patch,
             patch_sha256: sha,
-            commands: vec!["true".into()],
+            commands: vec![shell_true()],
             timeout_per_command: Duration::from_secs(10),
             profile: "unit".into(),
             policy_version: "1".into(),
@@ -798,7 +844,7 @@ mod tests {
             base_commit: head,
             patch_path: patch,
             patch_sha256: sha,
-            commands: vec!["true".into()],
+            commands: vec![shell_true()],
             timeout_per_command: Duration::from_secs(10),
             profile: "unit".into(),
             policy_version: "1".into(),
@@ -840,7 +886,7 @@ mod tests {
             base_commit: "abc".into(),
             patch_path: dir.path().join("p"),
             patch_sha256: "1".repeat(64),
-            commands: vec!["true".into()],
+            commands: vec![shell_true()],
             timeout_per_command: Duration::from_secs(1),
             profile: "unit".into(),
             policy_version: "1".into(),
@@ -864,7 +910,7 @@ mod tests {
             base_commit: "abc".into(),
             patch_path: PathBuf::from("/tmp/p"),
             patch_sha256: "1".repeat(64),
-            commands: vec!["true".into()],
+            commands: vec![shell_true()],
             timeout_per_command: Duration::from_secs(1),
             profile: "unit".into(),
             policy_version: "1".into(),

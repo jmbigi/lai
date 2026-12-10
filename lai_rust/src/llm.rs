@@ -509,7 +509,14 @@ impl LlmClient {
             lora_adapter: None,
             kv_cache_type: None,
             reasoning_effort: resolve_reasoning_effort(),
-            supports_native_tools: true,
+            supports_native_tools: std::env::var("LAI_NATIVE_TOOLS")
+                .map(|value| {
+                    !matches!(
+                        value.trim().to_ascii_lowercase().as_str(),
+                        "0" | "false" | "no" | "off"
+                    )
+                })
+                .unwrap_or(true),
             allow_remote_redirects,
             client,
         }
@@ -1114,29 +1121,29 @@ impl LlmClient {
         // del sistema, si existe uno.
         if let Some(desc) = &tools_descriptions {
             if let Some(first_msg) = messages.iter_mut().find(|m| m.role == "system") {
-                first_msg.content = format!(
-                    "{}\n\n# HERRAMIENTAS DISPONIBLES\n\n{}",
-                    first_msg.content, desc
-                );
+                if !first_msg.content.contains("Available tools:") {
+                    first_msg.content = format!(
+                        "{}\n\n# HERRAMIENTAS DISPONIBLES\n\n{}",
+                        first_msg.content, desc
+                    );
+                }
             } else {
                 // Si no hay mensaje de sistema, crear uno al principio
-                messages.insert(0, Message {
-                    role: "system".to_string(),
-                    content: format!("{}", desc),
-                    tool_calls: None,
-                    tool_call_id: None,
-                    name: None,
-                });
+                messages.insert(
+                    0,
+                    Message {
+                        role: "system".to_string(),
+                        content: desc.to_string(),
+                        tool_calls: None,
+                        tool_call_id: None,
+                        name: None,
+                    },
+                );
             }
         }
 
-        self.chat_with_native_tools_max_tokens(
-            messages,
-            None,
-            None,
-            max_tokens,
-        )
-        .await
+        self.chat_with_native_tools_max_tokens(messages, None, None, max_tokens)
+            .await
     }
 
     /// Chat de un solo turno con `max_tokens` explícito; devuelve el `ChatOutcome`
@@ -1262,6 +1269,17 @@ mod tests {
         }
         // LAI_AUTO_THINK=1 no cambia nada.
         assert_eq!(parse_reasoning_effort(None, Some("1")), None);
+    }
+
+    #[test]
+    fn native_tools_can_be_disabled_for_text_fallback() {
+        let client = LlmClient::new(
+            "http://127.0.0.1:11434/v1".to_string(),
+            "modelo-sin-tools".to_string(),
+        );
+        assert!(client.supports_native_tools());
+        let client = client.with_supports_native_tools(false);
+        assert!(!client.supports_native_tools());
     }
 
     #[test]

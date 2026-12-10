@@ -29,6 +29,7 @@ pub mod forgetting_audit;
 pub mod forgetting_control;
 pub mod hierarchy;
 pub mod init_wizard;
+#[cfg(target_os = "linux")]
 pub mod landlock;
 #[cfg(target_os = "linux")]
 pub mod landlock_guard;
@@ -55,6 +56,11 @@ pub mod landlock_guard {
 
     pub fn required_from_env() -> bool {
         false
+    }
+
+    /// En esta plataforma no hay Landlock; se declara explícitamente.
+    pub fn supported_abi() -> Option<i32> {
+        None
     }
 }
 pub mod llm;

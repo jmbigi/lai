@@ -8,9 +8,8 @@
 //!
 //! This module defines the capability-based interface and platform-specific implementations.
 
-use anyhow::Context;
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 /// Sandbox capabilities - what the sandbox guarantees
@@ -106,7 +105,7 @@ pub mod linux {
     use super::*;
     use crate::landlock::manager::{LandlockConfig, LandlockManager};
     use anyhow::{anyhow, Result};
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
     use std::process::Command;
 
     /// Bubblewrap sandbox backend with Landlock integration
@@ -304,7 +303,6 @@ pub mod linux {
 pub mod windows {
     use super::*;
     use anyhow::{anyhow, Context, Result};
-    use std::os::windows::process::CommandExt;
     use std::path::Path;
     use std::process::Command;
 
@@ -328,8 +326,7 @@ pub mod windows {
             #[cfg(windows)]
             {
                 use std::ptr;
-                use winapi::um::securityappcontainer::CreateAppContainerProfile;
-                use winapi::um::winbase::APP_CONTAINER_PROFILE_FLAG_NONE;
+                use winapi::um::userenv::CreateAppContainerProfile;
 
                 // Try to create a test profile to verify capability
                 let name = "lai_test_sandbox\0".encode_utf16().collect::<Vec<_>>();
@@ -341,7 +338,7 @@ pub mod windows {
                         name.as_ptr(),
                         desc.as_ptr(),
                         desc.as_ptr(),
-                        ptr::null(),
+                        ptr::null_mut(),
                         0,
                         &mut moniker,
                     ) == 0

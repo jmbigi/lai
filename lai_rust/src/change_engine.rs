@@ -407,8 +407,26 @@ impl ChangeEngine {
             }
         }
 
-        // Remove files that exist now but didn't exist at the checkpoint
+        // Remove files that exist now but didn't exist at the checkpoint.
+        // Metadata directories are never part of the user changeset: deleting
+        // them fails on Windows while their handles are open (SQLite) and would
+        // destroy the durable checkpoint store.
+        let checkpoint_rel = self
+            .config
+            .checkpoint_dir
+            .strip_prefix(&self.workspace_root)
+            .ok()
+            .map(|p| p.to_path_buf());
         for path in current_files {
+            if path.starts_with(".lai")
+                || path.starts_with(".git")
+                || checkpoint_rel
+                    .as_ref()
+                    .map(|cp| path.starts_with(cp))
+                    .unwrap_or(false)
+            {
+                continue;
+            }
             if !checkpoint_files.contains(&path) {
                 let full_path = self.workspace_root.join(&path);
                 if full_path.is_dir() {

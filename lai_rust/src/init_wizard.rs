@@ -854,9 +854,13 @@ impl InitWizard {
                             let model_vram = self.recommendations[i].vram_required_gb;
                             // Advertir si el modelo no cabe en la VRAM disponible
                             if let Some(hw) = &self.hardware {
-                                let vram = hw.gpu_vram_mb.unwrap_or(hw.total_ram_mb / 2) as f32 / 1024.0;
+                                let vram =
+                                    hw.gpu_vram_mb.unwrap_or(hw.total_ram_mb / 2) as f32 / 1024.0;
                                 if model_vram > vram * 0.9 {
-                                    if !self.confirm_overvram_model(&model_display, model_vram, vram).await? {
+                                    if !self
+                                        .confirm_overvram_model(&model_display, model_vram, vram)
+                                        .await?
+                                    {
                                         continue;
                                     }
                                 }
@@ -888,8 +892,14 @@ impl InitWizard {
         vram_gb: f32,
     ) -> Result<bool> {
         self.restore_terminal()?;
-        println!("\n⚠️  ADVERTENCIA: El modelo '{}' requiere ~{}GB de VRAM", model_display, model_vram_gb);
-        println!("   Tu GPU tiene {:.1}GB de VRAM. El modelo no cabe completamente y", vram_gb);
+        println!(
+            "\n⚠️  ADVERTENCIA: El modelo '{}' requiere ~{}GB de VRAM",
+            model_display, model_vram_gb
+        );
+        println!(
+            "   Tu GPU tiene {:.1}GB de VRAM. El modelo no cabe completamente y",
+            vram_gb
+        );
         println!("   se ejecutará parcialmente en CPU/swap, siendo muy lento.");
         println!("\n¿Continuar de todos modos? (s/N): ");
         let _ = std::io::stdout().flush();

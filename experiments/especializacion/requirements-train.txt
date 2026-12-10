@@ -1,0 +1,15 @@
+# Entrenamiento LoRA local en CPU (Regla 0: sin API keys ni cloud).
+# Instalación recomendada con Python 3.12:
+#   py -3.12 -m venv venv
+#   .\venv\Scripts\python.exe -m pip install --upgrade pip
+#   .\venv\Scripts\python.exe -m pip install \
+#       --extra-index-url https://download.pytorch.org/whl/cpu \
+#       -r experiments/especializacion/requirements-train.txt
+torch==2.15.0
+transformers==5.27.0
+peft==0.22.0
+datasets==5.2.0
+accelerate==1.16.0
+safetensors==0.8.0
+sentencepiece==0.2.3
+psutil==7.2.2

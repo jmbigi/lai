@@ -336,6 +336,7 @@ mod tests {
     /// E2: medición real de energía. Requiere `/sys/class/powercap/intel-rapl:*`
     /// legible (habitualmente root). Se ejecuta con `--ignored`; en la suite
     /// normal aparece como `ignored`, no como `ok` sin haber medido nada.
+    #[cfg(unix)]
     #[test]
     #[ignore = "requiere RAPL legible (root o permisos en powercap); ejecutar con --ignored"]
     fn real_rapl_energy_increases_with_work() {
@@ -419,6 +420,7 @@ mod tests {
     }
 
     /// Crea un árbol `powercap` falso con las zonas indicadas y su energía.
+    #[cfg(unix)]
     fn fake_powercap(dir: &Path, zones: &[(&str, &str, u64)]) {
         for (zone_dir, name, energy) in zones {
             let path = dir.join(zone_dir);
@@ -428,6 +430,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn from_base_path_discovers_and_sums_zones() {
         let tmp = tempfile::tempdir().unwrap();
@@ -461,6 +464,7 @@ mod tests {
         assert!(err.contains("no se encontraron zonas"), "{err}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn stop_without_start_fails() {
         let tmp = tempfile::tempdir().unwrap();
@@ -470,6 +474,7 @@ mod tests {
         assert!(err.contains("sin start"), "{err}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn stop_computes_wh_delta_from_counters() {
         let tmp = tempfile::tempdir().unwrap();
@@ -489,6 +494,7 @@ mod tests {
         assert_eq!(dram_wh, 0.0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn zones_filter_excludes_dram() {
         let tmp = tempfile::tempdir().unwrap();
@@ -510,6 +516,7 @@ mod tests {
         assert_eq!(snapshot.dram_uj, 0);
     }
 
+    #[cfg(unix)]
     #[test]
     fn measure_returns_closure_result_and_energy() {
         let tmp = tempfile::tempdir().unwrap();

@@ -79,6 +79,10 @@ models/
 datasets/
 tmp_repos/
 
+# Adaptadores LoRA: se regeneran con train_lora.py. La evidencia medida
+# (metrics.json y JSON de evaluación) se copia a results/ y sí se versiona.
+experiments/especializacion/adapter-*/
+
 # Estado local generado por las corridas de especialistas/medición.
 # Se regenera en cada ejecución y contiene rutas y marcas de tiempo de la
 # máquina; la evidencia se resume en DOCS/CAMBIOS_*.md, no se versiona.

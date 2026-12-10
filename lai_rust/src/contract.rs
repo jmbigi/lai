@@ -29,6 +29,7 @@
 
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 /// Un caso de aceptación: expresión a evaluar y resultado esperado.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,6 +145,7 @@ impl Contract {
 import importlib.util
 import signal
 import sys
+import time
 
 CASES = [
 {cases_src}]
@@ -151,13 +153,34 @@ CASES = [
 class _CaseTimeout(Exception):
     """El caso excedió su límite de tiempo (propiedad `termination`)."""
 
-def _alarm(seconds):
-    signal.alarm(seconds)
+_deadline = None
 
 def _on_alarm(signum, frame):
     raise _CaseTimeout()
 
-signal.signal(signal.SIGALRM, _on_alarm)
+def _trace(frame, event, arg):
+    if _deadline is not None and time.monotonic() > _deadline:
+        raise _CaseTimeout()
+    return _trace
+
+def _alarm(seconds):
+    global _deadline
+    if not seconds:
+        _deadline = None
+        if hasattr(signal, "SIGALRM"):
+            signal.alarm(0)
+        else:
+            sys.settrace(None)
+        return
+    if hasattr(signal, "SIGALRM"):
+        signal.alarm(seconds)
+        return
+    # Windows no tiene SIGALRM: el trace hook comprueba el plazo por línea.
+    _deadline = time.monotonic() + seconds
+    sys.settrace(_trace)
+
+if hasattr(signal, "SIGALRM"):
+    signal.signal(signal.SIGALRM, _on_alarm)
 
 def _nest_call(call_src):
     """Convierte `f(args)` en `f(f(args))` para comprobar idempotencia."""
@@ -408,19 +431,44 @@ pub fn python_interpreter_for(workspace: &Path) -> String {
             return explicit.to_string();
         }
     }
-    for candidate in [".venv/bin/python", "venv/bin/python"] {
+    for candidate in [
+        ".venv/bin/python",
+        "venv/bin/python",
+        ".venv/Scripts/python.exe",
+        "venv/Scripts/python.exe",
+    ] {
         let path = workspace.join(candidate);
         if path.is_file() {
             return path.to_string_lossy().to_string();
         }
     }
-    "python3".to_string()
+    if cfg!(windows) {
+        "python".to_string()
+    } else {
+        "python3".to_string()
+    }
 }
 
 impl Contract {
     /// ¿El contrato incluye casos de comando (`!cmd == código`)?
     pub fn has_commands(&self) -> bool {
         self.cases.iter().any(|c| c.call.starts_with('!'))
+    }
+}
+
+/// Ejecuta un caso de comando con el shell nativo de la plataforma.
+fn command_shell(command: &str) -> Command {
+    #[cfg(windows)]
+    {
+        let mut cmd = Command::new("cmd");
+        cmd.arg("/C").arg(command);
+        cmd
+    }
+    #[cfg(not(windows))]
+    {
+        let mut cmd = Command::new("sh");
+        cmd.arg("-c").arg(command);
+        cmd
     }
 }
 
@@ -452,8 +500,8 @@ pub fn run_command_contract(
             .trim()
             .parse()
             .map_err(|_| anyhow::anyhow!("código esperado inválido: {}", case.expected))?;
-        let mut command = std::process::Command::new("sh");
-        command.arg("-c").arg(cmd).current_dir(workspace);
+        let mut command = command_shell(cmd);
+        command.current_dir(workspace);
         match crate::tools::run_with_timeout(command, timeout) {
             Ok(out) => {
                 let code = out.status.code().unwrap_or(-1);
@@ -858,9 +906,18 @@ mod tests {
 
     #[test]
     fn command_cases_are_language_agnostic() {
-        let c = Contract::from_description(
-            "CONTRACT:\n!test -f marker.txt == 0\n!test -f missing.txt == 0\n",
-        );
+        let existing = if cfg!(windows) {
+            "if exist marker.txt (exit 0) else (exit 1)"
+        } else {
+            "test -f marker.txt"
+        };
+        let missing = if cfg!(windows) {
+            "if exist missing.txt (exit 0) else (exit 1)"
+        } else {
+            "test -f missing.txt"
+        };
+        let description = format!("CONTRACT:\n!{existing} == 0\n!{missing} == 0\n");
+        let c = Contract::from_description(&description);
         assert_eq!(c.cases.len(), 2);
         assert!(c.has_commands());
 
@@ -876,7 +933,7 @@ mod tests {
 
     #[test]
     fn passing_command_contract_reports_success() {
-        let c = Contract::from_description("CONTRACT:\n!true == 0\n");
+        let c = Contract::from_description("CONTRACT:\n!exit 0 == 0\n");
         let dir = tempfile::TempDir::new().unwrap();
         let module = dir.path().join("x.txt");
         std::fs::write(&module, "").unwrap();

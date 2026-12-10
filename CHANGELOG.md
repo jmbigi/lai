@@ -5,6 +5,59 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-10
+
+### Added
+- **Fallback text-tools para modelos sin tool calling nativo** (`--no-native-tools` /
+  `LAI_NATIVE_TOOLS=0`): inyecta catálogo de herramientas en el system prompt y usa
+  parsers de texto (`<tool_call>`, JSON, XML) en lugar de `tools=` nativo. Opt-in
+  porque el fallback es menos fiable. Ver `DOCS/PREREGISTRO_LORA_2026-12-10.md` y
+  `AGENTS.md`.
+- **Entrenamiento LoRA local en CPU** (`experiments/especializacion/train_lora.py`):
+  PyTorch/PEFT/transformers sin cloud; guarda adaptador + métricas con hashes,
+  parámetros entrenables, runtime y peak RSS. Dependencias en
+  `experiments/especializacion/requirements-train.txt`.
+- **Evaluación LoRA determinista** (`experiments/especializacion/eval_lora.py`):
+  Wilson 95%, McNemar exacto, control de olvido (100 items), comparación vs base
+  (`--compare-to`). Salida JSON estructurada.
+
+### Measured
+- **LoRA r=16, α=32, dropout=0.05, 3 épocas, batch efectivo 8, ctx 512 en
+  Qwen2.5-Coder-0.5B-Instruct (20 ejemplos): ENTRENADO Y EVALUADO**. 
+  - Entrenamiento: 523 s (8 min 43 s), 9 pasos, pérdida final 0.2014, peak RSS
+    2.9 GB, 8.8 M parámetros entrenables (1.75 %).
+  - Evaluación heldout (12 tareas): **Base 11/12 vs LoRA 9/12** (visible);
+    **Base 11/12 vs LoRA 10/12** (ocultos). McNemar visible p=0.5, ocultos p=1.0.
+  - Control de olvido 100 items: Base 27% → LoRA 28% (delta +1 pp, McNemar p=1.0).
+  - **HIPÓTESIS H1 FALSIFICADA (Regla 18)**: el adaptador **no mejora**; hay
+    regresión en 2 tareas visibles (caesar, is_anagram) y 1 oculta (title_case).
+    Etiqueta PRELIMINAR (n=12). Sin evidencia de ventaja. Ver
+    `DOCS/CAMBIOS_2026-12-10_LOWEND.md` y `experiments/especializacion/results/`.
+
+### Fixed
+- **Windows build**: `libseccomp`/`landlock`/`nix` movidos a
+  `[target.'cfg(target_os = "linux")'.dependencies]` en `Cargo.toml`; `winapi`
+  con feature `userenv` para sandbox cross-platform.
+- **Sandbox Windows**: `CreateAppContainerProfile` resuelto desde
+  `winapi::um::userenv`; stubs no-Linux compilables.
+- **change_engine rollback**: ya no borra `.lai`, `.git` ni checkpoints (evita
+  error 32 en Windows por SQLite abierto).
+- **Contratos Python portables**: sin `SIGALRM` (usa `sys.settrace` + deadline);
+  shell `cmd /C` en Windows, `sh -c` en Unix; resuelve `.venv/Scripts/python.exe`
+  y `venv/Scripts/python.exe`.
+- **Verificador limpio portable**: `verification_shell()` usa `cmd /C` en Windows;
+  tests con helpers `shell_true()`/`shell_exit()`/`shell_read_file()`/`shell_sleep()`.
+- **Tests Unix-only gateados**: RAPL, sandbox bwrap; tests de `current_dir`
+  adaptados a Windows.
+
+### Changed
+- `cargo fmt` aplicado (corregía formato preexistente en `init_wizard.rs` y
+  `llm.rs`).
+- `lai_rust/src/llm.rs`: `supports_native_tools` inicializado desde
+  `LAI_NATIVE_TOOLS` (0/false/no/off → false; default true).
+- `AutoOptions` gana `no_native_tools: bool`; `main.rs` flag global
+  `--no-native-tools`.
+
 ## [Unreleased] - 2026-12-09
 
 ### Added

@@ -570,6 +570,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     fn argv_with_net(command: &str, allow_net: bool) -> Vec<String> {
         match build_command_full(
             command,
@@ -591,6 +592,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn wrap_argv_has_isolation_flags() {
         let argv = argv_with_net("echo hi", false);
@@ -635,6 +637,7 @@ mod tests {
         assert!(result.is_none(), "debe indicar que no hay sandbox");
     }
 
+    #[cfg(unix)]
     #[test]
     fn network_is_blocked_by_default() {
         let argv = argv_with_net("echo hi", false);
@@ -643,6 +646,7 @@ mod tests {
         assert!(!argv.iter().any(|a| a == "--share-net"), "{argv:?}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn network_can_be_allowed_explicitly() {
         let argv = argv_with_net("echo hi", true);

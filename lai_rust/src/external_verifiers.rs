@@ -706,7 +706,15 @@ mod tests {
         let cases = [Path::new("good.dfy").to_path_buf(), with_dir];
         for file in cases {
             let dir = verifier_workdir(&file);
-            let ok = std::process::Command::new("true")
+            #[cfg(windows)]
+            let mut probe = {
+                let mut cmd = std::process::Command::new("cmd");
+                cmd.args(["/C", "exit 0"]);
+                cmd
+            };
+            #[cfg(not(windows))]
+            let mut probe = std::process::Command::new("true");
+            let ok = probe
                 .current_dir(dir)
                 .status()
                 .map(|s| s.success())

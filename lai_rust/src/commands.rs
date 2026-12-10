@@ -1059,6 +1059,9 @@ pub struct AutoOptions<'a> {
     pub grammar: Option<String>,
     /// JSON Schema for constrained decoding
     pub json_schema: Option<String>,
+    /// El modelo no soporta tool calling nativo: no enviar `tools` y usar el
+    /// fallback de texto (descripciones en el system prompt + parsers).
+    pub no_native_tools: bool,
 }
 
 /// Devuelve los paths que un paso de plan puede modificar. Solo se aceptan
@@ -1752,6 +1755,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         lora_adapter: _,
         grammar: _,
         json_schema: _,
+        no_native_tools,
     } = opts;
     println!("🤖 Auto mode: {}", task);
     println!("   Max iterations: {}", max_iterations);
@@ -2349,6 +2353,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     let mut llm = LlmClient::new(base_url.to_string(), model.to_string())
         .with_allow_remote(allow_remote)
         .with_temperature(temperature);
+    if no_native_tools {
+        llm = llm.with_supports_native_tools(false);
+    }
     if let Some(draft) = &opts.draft_model {
         if !draft.is_empty() {
             llm = llm.with_draft_model(draft.clone());
@@ -2809,13 +2816,24 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             }
         }
 
-        let result = llm
-            .chat_with_native_tools(
+        let result = if llm.supports_native_tools() {
+            llm.chat_with_native_tools(
                 messages.clone(),
                 Some(native_tool_schemas.clone()),
                 Some(crate::llm::ToolChoice::Auto),
             )
-            .await;
+            .await
+        } else {
+            // Modelos sin tool calling nativo (p. ej. deepseek-coder-v2:16b):
+            // el catálogo ya está en el system prompt; el método evita
+            // duplicarlo y los parsers de texto extraen la llamada.
+            llm.chat_with_text_tools_max_tokens(
+                messages.clone(),
+                Some(tools_description.clone()),
+                4096,
+            )
+            .await
+        };
 
         match result {
             Ok(outcome) => {
@@ -6031,6 +6049,7 @@ pub async fn cmd_checkpoint(command: crate::memory_store::CheckpointCommands) {
                             lora_adapter: None,
                             grammar: None,
                             json_schema: None,
+                            no_native_tools: false,
                         };
                         cmd_auto(opts).await;
                     }
@@ -9298,15 +9317,16 @@ mod plan_snapshot_tests {
 
     #[test]
     fn snapshot_paths_normalize_relative_and_absolute_inside_workspace() {
-        let workspace = std::path::Path::new("/tmp/ws");
+        let workspace = std::env::temp_dir().join("lai-plan-ws");
+        let absolute = workspace.join("src/main.rs");
         let write = step(
             "edit",
             serde_json::json!({
                 "path": "./src/lib.rs",
-                "file_path": "/tmp/ws/src/main.rs"
+                "file_path": absolute.to_string_lossy()
             }),
         );
-        let paths = plan_step_snapshot_paths(&write, workspace);
+        let paths = plan_step_snapshot_paths(&write, &workspace);
         assert_eq!(
             paths,
             vec![
@@ -9355,6 +9375,7 @@ mod dry_run_tests {
             lora_adapter: None,
             grammar: None,
             json_schema: None,
+            no_native_tools: false,
         })
         .await;
 

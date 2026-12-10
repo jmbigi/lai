@@ -42,6 +42,13 @@ struct Cli {
     #[arg(
         long,
         global = true,
+        help = "Model without native tool calling: inject tool descriptions and parse text tool calls (also LAI_NATIVE_TOOLS=0)"
+    )]
+    no_native_tools: bool,
+
+    #[arg(
+        long,
+        global = true,
         help = "Require a verified bubblewrap sandbox for shell/Python execution (fail-closed)"
     )]
     sandbox: bool,
@@ -931,6 +938,7 @@ async fn main() -> anyhow::Result<()> {
                 lora_adapter,
                 grammar,
                 json_schema,
+                no_native_tools: cli.no_native_tools,
             })
             .await;
         }
