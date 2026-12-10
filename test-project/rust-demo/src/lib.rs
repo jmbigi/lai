@@ -9,7 +9,7 @@ pub fn add(a: i32, b: i32) -> i32 {
 pub fn multiply(a: i32, b: i32) -> i32 {
 fn divide(a: i32, b: i32) -> i32 {
     if b == 0 {
-        panic!('Division by zero');
+        panic!('Cannot divide by zero');
     }
     a / b
 }
