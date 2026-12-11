@@ -132,6 +132,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-11_TOOL_CLASSIFIER.md](CAMBIOS_2026-12-11_TOOL_CLASSIFIER.md) | Tool RAG: clasificador DeBERTa multi-label para selección de tools (TinyAgent style) |
 | [CAMBIOS_2026-12-11_REGLA19.md](CAMBIOS_2026-12-11_REGLA19.md) | Regla 19: modelos locales ultra-ligeros especializados y bases de conocimiento verificables (Rules 0/11/17/18) |
 | [CAMBIOS_2026-12-11_REGLA17.md](CAMBIOS_2026-12-11_REGLA17.md) | Regla 17 reforzada: investigación externa obligatoria, IA/LLM solo apoyo (Rules 0/16/17) |
 | [CAMBIOS_2026-12-11_TOOLS_ESCRITURA.md](CAMBIOS_2026-12-11_TOOLS_ESCRITURA.md) | Write guards and read-before-edit: tree-sitter verification before writing, shrink guard restored, tracker fixed (Rules 10/15/17) |
