@@ -56,6 +56,7 @@ lai_rust/
 |---|---|
 | `commands` | implementations of the CLI subcommands |
 | `llm` | HTTP client for llama.cpp / Ollama; Rule 4 local-only guard |
+| `tool_classifier` | Tool Classifier Service - DeBERTa-v3-small multi-label classification for Tool RAG (REQ-051, REQ-054) |
 | `tools` | `ToolRegistry` (27 tools) + JSON schemas + profiles (auto/full/lazy/atomic/bash/minimal) |
 | `policy` | policy engine used by tools (path allowlist, denials) |
 | `planner` | DAG planner + `SPEC.md` + `PLAN_TREE.json` |
