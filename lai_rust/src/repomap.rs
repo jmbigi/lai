@@ -63,23 +63,178 @@ pub fn extract_symbols_tree_sitter(
     content: &str,
     language: tree_sitter::Language,
 ) -> Vec<SymbolInfo> {
-    let mut parser = tree_sitter::Parser::new();
-    if parser.set_language(&language).is_err() {
-        return extract_symbols_regex(content);
+    match extract_symbol_details_tree_sitter(content, language) {
+        Some(details) => details
+            .into_iter()
+            .map(|detail| SymbolInfo {
+                kind: detail.kind,
+                name: detail.name,
+                line: detail.line,
+            })
+            .collect(),
+        None => extract_symbols_regex(content),
     }
+}
 
-    let tree = match parser.parse(content, None) {
-        Some(t) => t,
-        None => return extract_symbols_regex(content),
-    };
-
+/// Extrae símbolos con sus rangos de bytes. Devuelve `None` si el parser no
+/// está disponible o no pudo parsear; el llamador decide el fallback.
+pub fn extract_symbol_details_tree_sitter(
+    content: &str,
+    language: tree_sitter::Language,
+) -> Option<Vec<SymbolDetail>> {
+    let mut parser = tree_sitter::Parser::new();
+    parser.set_language(&language).ok()?;
+    let tree = parser.parse(content, None)?;
     let root = tree.root_node();
     let mut symbols = Vec::new();
-    extract_symbols_from_node(&root, content, &mut symbols);
-    symbols
+    extract_symbol_details_from_node(&root, content, &mut symbols);
+    Some(symbols)
+}
+
+fn extract_symbol_details_from_node(
+    node: &tree_sitter::Node,
+    source: &str,
+    symbols: &mut Vec<SymbolDetail>,
+) {
+    let node_type = node.kind();
+
+    // Define which node types represent symbols we want to extract
+    let (kind, name) = match node_type {
+        // Rust
+        "function_item" | "function_signature_item" => {
+            let name = extract_rust_name(node, source, "function");
+            ("fn", name)
+        }
+        "struct_item" => {
+            let name = extract_rust_name(node, source, "struct");
+            ("struct", name)
+        }
+        "enum_item" => {
+            let name = extract_rust_name(node, source, "enum");
+            ("enum", name)
+        }
+        "trait_item" => {
+            let name = extract_rust_name(node, source, "trait");
+            ("trait", name)
+        }
+        "impl_item" => {
+            let name = extract_rust_name(node, source, "impl");
+            ("impl", name)
+        }
+        "mod_item" => {
+            let name = extract_rust_name(node, source, "mod");
+            ("mod", name)
+        }
+        "const_item" | "static_item" => {
+            let name = extract_rust_name(node, source, "const");
+            ("const", name)
+        }
+        "macro_definition" => {
+            let name = extract_rust_name(node, source, "macro");
+            ("macro", name)
+        }
+        // Python
+        "function_definition" => {
+            let name = extract_python_name(node, source, "function");
+            if name.is_empty() {
+                // C/C++ usan el mismo kind; probar el declarador de C++.
+                let name = extract_cpp_name(node, source, "function");
+                ("fn", name)
+            } else {
+                ("def", name)
+            }
+        }
+        "class_definition" => {
+            let name = extract_python_name(node, source, "class");
+            ("class", name)
+        }
+        "async_function_definition" => {
+            let name = extract_python_name(node, source, "async function");
+            ("async def", name)
+        }
+        // JavaScript/TypeScript / Go / C/C++
+        // Note: function_declaration appears in JS/TS, Go, and C/C++
+        // We handle them all here with language-specific extractors
+        "function_declaration" | "function_expression" | "arrow_function" => {
+            // This will be called for JS/TS, Go, and C/C++
+            // The extractor functions will handle language-specific differences
+            // since they check the node kind internally
+            let name = extract_js_name(node, source, "function");
+            if name.is_empty() {
+                let name = extract_go_name(node, source, "function");
+                if name.is_empty() {
+                    let name = extract_cpp_name(node, source, "function");
+                    ("fn", name)
+                } else {
+                    ("fn", name)
+                }
+            } else {
+                ("fn", name)
+            }
+        }
+        "class_declaration" => {
+            let name = extract_js_name(node, source, "class");
+            if name.is_empty() {
+                let name = extract_cpp_name(node, source, "struct");
+                ("struct", name)
+            } else {
+                ("class", name)
+            }
+        }
+        "method_definition" => {
+            let name = extract_js_name(node, source, "method");
+            if name.is_empty() {
+                let name = extract_go_name(node, source, "method");
+                if name.is_empty() {
+                    let name = extract_cpp_name(node, source, "struct");
+                    ("method", name)
+                } else {
+                    ("method", name)
+                }
+            } else {
+                ("method", name)
+            }
+        }
+        // Go-specific
+        "type_declaration" => {
+            let name = extract_go_name(node, source, "type");
+            ("type", name)
+        }
+        // C/C++
+        "struct_specifier" | "class_specifier" => {
+            let name = extract_cpp_name(node, source, "struct");
+            ("struct", name)
+        }
+        _ => {
+            // Not a symbol we care about, but still recurse into children
+            let mut cursor = node.walk();
+            for child in node.children(&mut cursor) {
+                extract_symbol_details_from_node(&child, source, symbols);
+            }
+            return;
+        }
+    };
+
+    if !name.is_empty() {
+        let range = node.byte_range();
+        symbols.push(SymbolDetail {
+            kind: kind.to_string(),
+            name: name.to_string(),
+            line: node.start_position().row + 1,
+            start_byte: range.start,
+            end_byte: range.end,
+        });
+    }
+
+    // Recursively process children
+    let mut cursor = node.walk();
+    for child in node.children(&mut cursor) {
+        extract_symbol_details_from_node(&child, source, symbols);
+    }
 }
 
 #[allow(unreachable_patterns)]
+#[allow(dead_code)]
 fn extract_symbols_from_node(
     node: &tree_sitter::Node,
     source: &str,
@@ -379,6 +534,16 @@ pub struct SymbolInfo {
     pub kind: String,
     pub name: String,
     pub line: usize,
+}
+
+/// Símbolo con información de rango para detección de renombrados/eliminaciones.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SymbolDetail {
+    pub kind: String,
+    pub name: String,
+    pub line: usize,
+    pub start_byte: usize,
+    pub end_byte: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

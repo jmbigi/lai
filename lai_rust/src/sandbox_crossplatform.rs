@@ -104,7 +104,7 @@ pub trait SandboxBackend: Send + Sync {
 pub mod linux {
     use super::*;
     use crate::landlock::manager::{LandlockConfig, LandlockManager};
-    use anyhow::{anyhow, Result};
+    use anyhow::{anyhow, Context, Result};
     use std::path::{Path, PathBuf};
     use std::process::Command;
 

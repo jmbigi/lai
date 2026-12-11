@@ -213,16 +213,19 @@ demuestra nada, ocupa tiempo de ejecución y da una falsa sensación de cobertur
 - **Costo de reversión:** ¿qué pasa si falla? Cambios irreversibles exigen mayor evidencia.
 - **Prohibido:** cambiar por cambiar, "limpieza" sin propósito medible, adoptar patrones de moda sin justificación, o presentar como mejora lo que solo es distinto.
 
-### Regla 17: Cambios basados en estudios científicos y referencias confiables
+### Regla 17: Investigación externa obligatoria y referencias verificables
 
-**Todo cambio al proyecto LAI debe fundamentarse en estudios científicos, investigaciones revisadas por pares, documentación técnica oficial, benchmarks reproducibles, o referencias técnicas confiables y verificables. No se aceptan cambios basados únicamente en "conocimiento interno" de LLMs, intuiciones, tendencias de moda, o afirmaciones sin evidencia trazable.**
+**Antes de modificar código, configuración o lógica de LAI, es obligatorio investigar en internet con fuentes confiables y verificables: documentación oficial, estándares, papers con DOI/arXiv, repositorios reconocidos o benchmarks reproducibles. Todo cambio debe incluir las referencias consultadas. Las respuestas de IAs y LLMs solo pueden usarse como apoyo para localizar o contrastar fuentes; nunca como única fuente ni como evidencia. Los LLMs no razonan con garantías: producen texto plausible a partir de patrones y pueden alucinar.**
 
-- **Evidencia obligatoria:** Antes de proponer cualquier cambio arquitectónico, de algoritmo, de modelo, de estrategia de inferencia, de cuantización, de prompting, o de cualquier decisión técnica significativa, se debe citar y vincular la fuente: paper (con DOI/arXiv), documentación oficial del proveedor (llama.cpp, Ollama, Hugging Face, etc.), benchmark reproducido localmente, o análisis medido en el proyecto.
-- **Prohibido:** basar decisiones en "el modelo sabe que...", "es conocimiento común que...", "los LLMs tienden a...", "mejor práctica general...", o cualquier afirmación que no tenga una referencia concreta y verificable.
-- **Reproducción local:** Cuando sea posible, la evidencia debe incluir una medición propia en el entorno de LAI (hardware local, modelos locales, configuración real). Cifras de papers o benchmarks de terceros se marcan como *no reproducidas por LAI* hasta que exista una corrida propia (consistente con Reglas 11 y 12).
-- **Trazabilidad:** Cada cambio significativo debe referenciar su evidencia en el documento de cambios (Regla 10) y, si aplica, en el registro SWE (Regla 13) o en los requisitos `.docs/requirements/REQ-XXX.md`.
-- **Excepción documentada:** En áreas donde no exista literatura científica madura (p. ej. heurísticas de prompting novedosas), se permite experimentación controlada **siempre que** se documente como hipótesis, se mida el resultado, y se publique el resultado (éxito o fracaso) con la misma rigurosidad. No se presenta una heurística no validada como hecho establecido.
-- **Alineación con Regla 0:** Esta regla refuerza la soberanía técnica: al exigir referencias verificables y medición local, se evita la dependencia de narrativas de marketing de proveedores cloud o de "conocimiento" opaco de modelos cerrados.
+- **Investigación previa:** la búsqueda y lectura de fuentes primarias ocurre **antes** de escribir el cambio, no después para justificarlo. Si la fuente contradice la idea inicial, se cambia la idea, no la cita.
+- **Fuentes aceptadas:** documentación oficial del lenguaje, biblioteca o herramienta; estándares (ISO/IEC/IEEE, NIST, OWASP); papers revisados por pares con DOI/arXiv; repositorios y notas de release reconocidos; benchmarks locales reproducibles. Los blogs y respuestas de foros solo valen como pistas para llegar a una fuente primaria.
+- **Referencias obligatorias:** cada cambio incluye una sección `Referencias` en el documento de cambios (Regla 10) o en el commit/PR, con URL/DOI, fecha de consulta y qué decisión respalda cada fuente. Si no existe literatura aplicable, se declara la ausencia y se aporta la medición o el test local que justifica el cambio. Prohibido inventar o atribuir citas.
+- **IA/LLM como apoyo, nunca como fuente:** un LLM puede proponer hipótesis, términos de búsqueda o resúmenes, pero toda afirmación debe contrastarse con una fuente primaria o una medición local. No se acepta "el modelo lo dijo", "es conocimiento del modelo" ni una cita generada por el modelo sin verificar.
+- **Alcance:** código, configuración, lógica y documentación técnica que describa comportamiento. La regla se aplica también a cambios pequeños; para correcciones de formato o erratas basta citar la norma o documentación de estilo aplicable.
+- **Excepción documentada:** en áreas sin literatura madura se permite experimentación controlada si se documenta como hipótesis, se mide el resultado y se publica (éxito o fracaso). La ausencia de fuentes se declara; no se sustituye por una cita inventada.
+- **Verificación:** `CHECKLIST_ENTREGA.md` exige la investigación y las referencias; `scripts/check_metarules.py` comprueba que esta regla y el ítem del checklist existen. La calidad y pertinencia de las fuentes es revisión humana (P1.15).
+- **Fundamento:** NIST AI RMF 1.0 (validez, fiabilidad y supervisión humana); OWASP LLM09:2025 (alucinación y sobreconfianza); Dziri et al., NeurIPS 2023 (límites de razonamiento composicional); Kambhampati et al., ICML 2024 (los LLM no planifican ni se autoverifican; necesitan verificadores externos). Referencias completas en `DOCS/CAMBIOS_2026-12-11_REGLA17.md`.
+- **Alineación con Regla 0:** exigir fuentes verificables y medición local evita depender de narrativas de proveedores cloud o del "conocimiento" opaco de modelos cerrados.
 
 ### Regla 18: Equidad de hipótesis (evaluar donde el mecanismo aplica, sin sesgo)
 
@@ -275,6 +278,25 @@ demostrada). La Regla 18 protege la *evaluación*; la Regla 16 protege el
   Psychology: Undisclosed Flexibility in Data Collection and Analysis Allows
   Presenting Anything as Significant*. Psychological Science. DOI
   [10.1177/0956797611417632](https://doi.org/10.1177/0956797611417632)
+
+### Regla 19: Modelos locales ultra-ligeros especializados y bases de conocimiento verificables
+
+**Para el desarrollo, pruebas, documentación y soporte de LAI, la prioridad es entrenar y usar modelos locales de gama ultra baja (parámetros reducidos, cuantizados, especializados en las tareas del proyecto) y bases de conocimiento actualizadas y verificables. Se busca reducir la dependencia de modelos externos grandes, mantener control total sobre los datos y facilitar la reproducibilidad. Todo modelo local o base de conocimiento usado debe documentarse: origen de los datos, fecha de actualización, alcance, limitaciones y criterios de validación. Cuando el resultado afecte código o decisiones críticas, debe contrastarse con fuentes confiables.**
+
+- **Especialización sobre escala general:** Entrenar/ajustar modelos pequeños (≤ 3B parámetros) para tareas concretas del proyecto (revisión de código, reparación, planificación, validación) en lugar de usar modelos grandes de propósito general. La evidencia muestra que modelos de 0.5B–2.7B bien curados (phi-1/1.5/2, Qwen2.5-0.5B/1.5B, SmolLM, TinyLlama) pueden igualar o superar a modelos 10× mayores en dominios estrechos cuando se entrenan con datos de alta calidad ("textbook quality") y conocimiento destilado.
+- **Pipeline reproducible:** El ciclo completo (curación de datos → entrenamiento LoRA/QLoRA en CPU → cuantización GGUF → evaluación controlada) debe ejecutarse localmente, sin API keys ni cuentas cloud, y ser reproducible desde el registro de corridas y el manifiesto de datos.
+- **Bases de conocimiento con trazabilidad:** Cualquier base de datos vectorial, RAG o índice de conocimiento usada por LAI debe versionarse, incluir metadatos obligatorios (fuente, fecha, licencia, hash SHA-256, criterios de calidad/recall@k) y someterse a validación periódica. No se aceptan índices opacos ni "embeddings de terceros" sin auditoría.
+- **Validación obligatoria antes de impacto:** Salidas de modelos ultra-ligeros o consultas a bases de conocimiento que modifiquen código, configuración o documentación técnica deben verificarse con fuentes primarias (documentación oficial, tests, compilador, linter) antes de aplicarse. La regla refuerza la Regla 17 (investigación externa) y la Regla 6 (honestidad 100 %).
+- **Registro y falsación:** Cada modelo entrenado o base de conocimiento construida se registra con `run_id`, métricas (perplexity, pass@k en benchmarks del proyecto, tokens/s, RAM pico) y criterio de falsación pre-registrado (Regla 18). Si no supera el baseline, se descarta y se documenta el resultado negativo.
+- **Evidencia externa (no reproducida por LAI, verificada):**
+  - Gunasekar et al., *Textbooks Are All You Need* (phi-1, 1.3B, 50.6 % HumanEval), arXiv:2306.11644, Microsoft Research, 2023.
+  - Li et al., *Phi-2: The surprising power of small language models*, Microsoft Research Blog, 2023; Phi-2 (2.7B) supera a Llama-2-70B en razonamiento multi-paso.
+  - NVIDIA, *Minitron: Pruning + KD* (Nemotron-4 15B → 8B/4B con 40× menos tokens), NeurIPS 2024.
+  - Hong et al., *BitDistiller: Sub-4-bit LLMs via Self-Distillation*, ACL 2024.
+  - Ma et al., *From Large to Super-Tiny: End-to-End Optimization*, arXiv:2504.13471, 2025 (0.5B/0.4B con KD+RL+pruning).
+  - Liu et al., *Small Language Models: A Systematic Review*, arXiv:2409.15790, 2024.
+  - FLAME (60M params) supera a Codex 175B en reparación de fórmulas Excel, arXiv:2306.09969.
+- **Alineación con Regla 0 y Regla 11:** Solo modelos locales, sin cloud, medidos en hardware real; cifras externas citadas como externas hasta reproducirlas localmente.
   (verificado vía Crossref el 2026-12-08).
 - Fisher, R. A. (1935). *The Design of Experiments*. Oliver & Boyd. Referencia
   clásica sobre control de confusores; sin DOI.

@@ -2,7 +2,7 @@
 
 This directory contains technical documentation for lai.
 
-**Verified 2026-12-09:** every file in `DOCS/` is listed below, and
+**Verified 2026-12-11:** every file in `DOCS/` is listed below, and
 `python3 scripts/check_docs_index.py` fails if a new document is not indexed or
 a relative link breaks. The index is grouped by purpose; change records
 (`CAMBIOS_*`) are historical and are **not** corrected retroactively — they
@@ -69,7 +69,7 @@ describe what was true on their date.
 | [REGISTRO_SWE.md](REGISTRO_SWE.md) | **Generated** historical SWE ledger for local models (Regla 13) |
 | [MODELOS_LOCALES.md](MODELOS_LOCALES.md) | Local model inventory: which are measured and which are not (Regla 13) |
 | [MODELO_14B_DESCARGA_2026-12-09.md](MODELO_14B_DESCARGA_2026-12-09.md) | `qwen2.5-coder:14b` download and verification: 9,0 GB, works, but 69 % runs on CPU (10 GB > 8 GB VRAM) |
-| [SWE_PILOT_GUIDE.md](SWE_PILOT_GUIDE.md) | Pilot guide for SWE-bench evaluation with local models (Docker, Ollama, binary build) |
+| [SWE_PILOT_GUIDE.md](../docs/SWE_PILOT_GUIDE.md) | Pilot guide for SWE-bench evaluation with local models (Docker, Ollama, binary build) |
 | [MEDICION_A4_HOLDOUT_2026-12-06.md](MEDICION_A4_HOLDOUT_2026-12-06.md) | Measured synthesis with holdout cases |
 | [MEDICION_REFINADOR_2026-12-09.md](MEDICION_REFINADOR_2026-12-09.md) | First real `auto` patch through the refiner: 0 % reduction, and the false-pass verification bug it exposed |
 | [MEDICION_ESPECULACION_2026-12-09.md](MEDICION_ESPECULACION_2026-12-09.md) | Measured `ngram-simple` speculation: +3,5 % with n=3, i.e. no measurable gain on novel code generation |
@@ -132,6 +132,9 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-11_REGLA19.md](CAMBIOS_2026-12-11_REGLA19.md) | Regla 19: modelos locales ultra-ligeros especializados y bases de conocimiento verificables (Rules 0/11/17/18) |
+| [CAMBIOS_2026-12-11_REGLA17.md](CAMBIOS_2026-12-11_REGLA17.md) | Regla 17 reforzada: investigación externa obligatoria, IA/LLM solo apoyo (Rules 0/16/17) |
+| [CAMBIOS_2026-12-11_TOOLS_ESCRITURA.md](CAMBIOS_2026-12-11_TOOLS_ESCRITURA.md) | Write guards and read-before-edit: tree-sitter verification before writing, shrink guard restored, tracker fixed (Rules 10/15/17) |
 | [CAMBIOS_2026-12-10_LOWEND.md](CAMBIOS_2026-12-10_LOWEND.md) | Windows portability, text-tools fallback, LoRA training on CPU, honest falsification (Regla 18) |
 | [CAMBIOS_2026-12-09_ROADMAP_GAMA_BAJA.md](CAMBIOS_2026-12-09_ROADMAP_GAMA_BAJA.md) | Roadmap integration, reference verification and new requirements REQ-048…052 |
 | [CAMBIOS_2026-12-09_INIT_PROGRESO_REAL.md](CAMBIOS_2026-12-09_INIT_PROGRESO_REAL.md) | `lai init` now shows real Ollama download progress instead of a simulated bar |

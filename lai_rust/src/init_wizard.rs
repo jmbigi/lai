@@ -856,13 +856,12 @@ impl InitWizard {
                             if let Some(hw) = &self.hardware {
                                 let vram =
                                     hw.gpu_vram_mb.unwrap_or(hw.total_ram_mb / 2) as f32 / 1024.0;
-                                if model_vram > vram * 0.9 {
-                                    if !self
+                                if model_vram > vram * 0.9
+                                    && !self
                                         .confirm_overvram_model(&model_display, model_vram, vram)
                                         .await?
-                                    {
-                                        continue;
-                                    }
+                                {
+                                    continue;
                                 }
                             }
                             self.selected_model = Some(model_name);

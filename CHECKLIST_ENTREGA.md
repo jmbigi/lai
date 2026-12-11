@@ -42,7 +42,7 @@ better-project).
 - [ ] No hay datos personales ni rutas privadas en el cambio.
 - [ ] Si encontré un secreto, lo reporté y propuse rotación/purga.
 
-## 5. Tests, lint, build y alcance (P1.1/P1.2/P1.6)
+## 5. Tests, lint, build, alcance e investigación externa (P1.1/P1.2/P1.6, Regla 17)
 
 - [ ] Ejecuté la verificación que corresponde al cambio:
       - Python: `python3 -m py_compile <archivo>` y `pytest` si aplica.
@@ -52,6 +52,11 @@ better-project).
 - [ ] Los tests pueden fallar de verdad; no hay tests vacíos ni `@ts-ignore`.
 - [ ] Solo cambié lo necesario; lo fuera de alcance quedó señalado.
 - [ ] Tras 2 fallos consecutivos, paré y consulté.
+- [ ] **Investigación externa realizada antes del cambio** (Regla 17): cité fuentes
+      verificables (documentación oficial, estándares, papers con DOI/arXiv,
+      repositorios reconocidos, benchmarks reproducibles) en el documento de
+      cambio o commit/PR. La IA/LLM se usó solo como apoyo, nunca como única
+      fuente. Si no había literatura aplicable, se declaró y se midió localmente.
 
 ## 6. Autoría y revisión humana (P1.13–P1.15)
 
@@ -90,11 +95,17 @@ better-project).
 - [ ] Las operaciones son idempotentes y tienen timeouts/reintentos acotados.
 - [ ] Los despliegues usan staging/canary/aprobación humana cuando aplica.
 
-## 11. Cadena de suministro, consumo y embeddings (P0.18–P0.20)
+## 11. Cadena de suministro, consumo, embeddings y modelos locales ultra-ligeros (P0.18–P0.20, Regla 19)
 
 - [ ] Revisé SBOM y vulnerabilidades de las dependencias nuevas.
 - [ ] Los límites de consumo (tokens, coste, tiempo) están declarados.
 - [ ] Si hay RAG/embeddings, validé hash, procedencia y recall@10 ≥ 0.7.
+- [ ] **Modelos locales ultra-ligeros y bases de conocimiento** (Regla 19): si el
+      cambio usa o produce un modelo ≤ 3B parámetros o una base de conocimiento,
+      documenté: origen de los datos, fecha de actualización, alcance,
+      limitaciones y criterios de validación. Pipeline reproducible local
+      (curación → LoRA/QLoRA en CPU → GGUF → eval). Salidas que afecten código
+      o decisiones críticas se contrastaron con fuentes primarias.
 
 ---
 

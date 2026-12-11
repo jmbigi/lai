@@ -167,8 +167,10 @@ lai_rust/
     Verificación: `python scripts/check_tests.py` (en `make check`). Ver
     `DOCS/REGLA15_TESTS.md`.
 12. **Regla 16**: Validar que todo cambio sea una mejora real. Antes de cualquier cambio: diagnosticar el problema, evaluar la propuesta, comparar alternativas, exigir evidencia y analizar costo de reversión. Prohíbe cambios sin propósito medible.
-13. **Regla 17**: Cambios basados en estudios científicos y referencias confiables. Todo cambio al proyecto LAI debe fundamentarse en papers, documentación oficial, benchmarks reproducidos localmente, o referencias técnicas verificables. Prohibido basarse en "conocimiento de LLM", intuiciones, o afirmaciones sin evidencia trazable. Refuerza la soberanía técnica (Regla 0). Ver `DOCUMENTACION_REGLAS.md`.
+13. **Regla 17**: Investigación externa obligatoria antes de cambiar código, configuración o lógica. Todo cambio debe citar fuentes verificables (documentación oficial, estándares, papers, repositorios reconocidos o benchmarks reproducibles) en el documento de cambio o commit/PR. La IA/LLM solo es apoyo, nunca evidencia única. Si no hay literatura aplicable, se declara y se mide localmente. Ver `DOCUMENTACION_REGLAS.md` y `DOCS/CAMBIOS_2026-12-11_REGLA17.md`.
 14. **Regla 18**: Equidad de hipótesis. Antes de concluir que una técnica "no aporta" hay que demostrar que se le dio oportunidad justa: régimen donde el mecanismo aplica, recursos equitativos, mecanismo verificado (sin fallback silencioso), pre-registro de la predicción y falsación honesta. Protege la evaluación del sesgo de confirmación y del sesgo de pre-entrenamiento del propio agente. Ver `DOCUMENTACION_REGLAS.md` y `DOCS/PREREGISTRO_JERARQUICO_2026-12-08.md`.
+
+15. **Regla 19**: Modelos locales ultra-ligeros especializados y bases de conocimiento verificables. Prioridad a entrenar/usar modelos ≤ 3B parámetros ajustados a tareas del proyecto (revisión, reparación, planificación) y bases de conocimiento versionadas con trazabilidad. Todo modelo/base debe documentar: datos, fecha, alcance, limitaciones, validación. Salidas que afecten código/decisiones se contrastan con fuentes primarias. Pipeline reproducible local (curación → LoRA/QLoRA en CPU → GGUF → eval). Ver `DOCUMENTACION_REGLAS.md` y `DOCS/CAMBIOS_2026-12-11_REGLA19.md`.
 
 ## Planning and local routing
 
@@ -286,6 +288,11 @@ cargo install --path .
   reemplazos que eliminen ≥75 % del manifiesto o lo borren, salvo
   `allow_manifest_overwrite: true`); el perfil `bash` puede saltarla con
   `cat > Cargo.toml`.
+- `write_file` sobre un archivo existente permite la reescritura "whole file"
+  (la más fiable para modelos pequeños) con verificación tree-sitter **antes**
+  de escribir: rechaza errores de sintaxis, funciones/clases eliminadas y
+  recortes ≥75 % sin `allow_shrink: true`; si falla, el archivo original queda
+  intacto.
 - AutoMode only on trusted repositories
 - Gateway binds to loopback; no auth by default
 - Never expose gateway/llama.cpp to public interfaces
@@ -302,16 +309,20 @@ cargo install --path .
   `LAI_VERIFY_SANDBOX=1` (`verify-clean` inside bubblewrap; without it no `Success`),
   `LAI_SANDBOX_ALLOW_NET=1` (network inside the sandbox),
   `LAI_COMMAND_ALLOWLIST=1` + `LAI_ALLOW_COMMANDS=a,b` (opt-in command allowlist
-  in `auto`), `LAI_PROTECTED_PATHS=…` (extra protected paths)
+  in `auto`), `LAI_PROTECTED_PATHS=…` (extra protected paths),
+  `LAI_ENFORCE_READ_BEFORE_EDIT=1` (exige leer un archivo antes de editarlo y
+  detecta cambios externos por SHA-256; el registro se actualiza tras cada
+  escritura propia)
 - `read_file`/`grep` refuse credential paths (`~/.ssh`, `~/.aws`, `*.pem`,
   `id_rsa`, …) unless `allow_sensitive_read: true`.
 - `auto` does not execute tool calls from a response with
   `finish_reason == "length"` (they may be truncated).
 - `cache_prompt: true` is sent on every request (disable with
   `LAI_CACHE_PROMPT=0`); `LAI_DEBUG_TIMINGS=1` prints llama.cpp timings.
-- Editing: `read_file` with `numbered: true` then `replace_lines` (deterministic
-  line range) is the primary path; `edit` needs exact text. `LAI_KV_CACHE_TYPE=q8_0`
-  or `q4_0` quantizes the KV cache (measured: doubles context at ~same speed).
+- Editing: `read_file` (line numbers by default) then `replace_lines`
+  (deterministic line range) is the primary path; `edit` needs exact text.
+  `LAI_KV_CACHE_TYPE=q8_0` or `q4_0` quantizes the KV cache (measured: doubles
+  context at ~same speed).
 - `auto` reads the real context window from `/props` when
   `LAI_CONTEXT_WINDOW` is unset.
 - `LAI_MODEL_TESTS=1` runs the slow real-model integration test (~8 min).

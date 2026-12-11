@@ -1736,3 +1736,25 @@
     medir tasa de verificacion, no solo acierto de tarea.
   estado: implementada
   fecha: 2026-12-09
+
+- id: L-2026-096
+  proyecto: lai
+  fase: herramientas
+  categoria: verificacion
+  problema: >-
+    La "verificación AST" de write_file usaba regex y comparaba los cuerpos de
+    todas las funciones: revertía exactamente el cambio que la tarea pedía
+    (corregir una función). Además, el test del caso Django se invirtió para
+    aceptar la destrucción de 1911 líneas y el tracker read-before-edit no se
+    actualizaba tras una escritura propia, usaba rutas no canónicas y ocultaba
+    errores de registro.
+  recomendacion: >-
+    Validar la propiedad que la herramienta garantiza (sintaxis válida y
+    símbolos presentes), no la ausencia de cambios: un verificador que prohíbe
+    el cambio objetivo no protege, bloquea. Usar el parser real (tree-sitter)
+    en vez de regex y verificar ANTES de escribir para no depender de un revert.
+    Todo test de una guarda debe comprobar que la guarda bloquea y que el caso
+    legítimo pasa (Regla 15). Un estado de lectura debe actualizarse tras la
+    escritura propia y comparar contenido, no solo la ruta.
+  estado: implementada
+  fecha: 2026-12-11

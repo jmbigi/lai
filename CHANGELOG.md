@@ -5,6 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-11
+
+### Fixed
+- **write_file whole-file**: la verificación posterior con regex revertía
+  cualquier corrección del cuerpo de una función, es decir, el cambio que la
+  tarea pide. Ahora la verificación es tree-sitter y ocurre **antes** de
+  escribir: rechaza errores de sintaxis, funciones/clases eliminadas y recortes
+  ≥75 % (sin `allow_shrink`), pero permite cambiar cuerpos. Si falla, el archivo
+  original queda intacto.
+- **Read-before-edit**: el tracker usaba la ruta sin canonicalizar, no se
+  actualizaba tras una escritura propia y ocultaba errores de registro. Ahora
+  usa ruta canónica, se actualiza tras cada escritura propia y falla en voz
+  alta. Sigue opt-in con `LAI_ENFORCE_READ_BEFORE_EDIT=1`.
+- **`cargo clippy --all-targets -- -D warnings`**: faltaba
+  `anyhow::Context` en `sandbox_crossplatform.rs`, sobraba una variable en
+  `tools.rs` y `init_wizard.rs` tenía un `collapsible_if`.
+- **`read_file`**: un footer duplicado indicaba dos veces cómo continuar la
+  lectura; ahora hay uno solo con el rango exacto.
+
+### Added
+- **Regla 17 reforzada**: investigación externa obligatoria antes de cambiar
+  código/configuración/lógica. IA/LLM solo apoyo, nunca evidencia única.
+  Documento `DOCS/CAMBIOS_2026-12-11_REGLA17.md`.
+- **Regla 19**: modelos locales ultra-ligeros especializados (≤ 3B) y bases
+  de conocimiento verificables con trazabilidad. Documento
+  `DOCS/CAMBIOS_2026-12-11_REGLA19.md`.
+
+### Changed
+- `read_file` numera las líneas por defecto (`numbered: true`); se puede
+  desactivar con `numbered: false`.
+- El schema de `write_file` documenta y acepta `allow_shrink` y
+  `allow_manifest_overwrite`, que el código ya leía.
+- Los system prompts (perfiles Full y Lazy) describen la verificación real:
+  errores de sintaxis y símbolos eliminados se rechazan antes de escribir; los
+  cambios de cuerpo están permitidos.
+
+### Tests
+- Regresiones nuevas: reescritura del cuerpo de una función (Rust y Python con
+  líneas en blanco), cambios dentro de bloques anidados, eliminación de una
+  función, sintaxis inválida, shrink de 1911 líneas, tracker obsoleto/no
+  leído/actualizado tras escritura y `read_file` numerado por defecto.
+  `cargo test`: 729 passed, 0 failed (36 ignorados que requieren servicios
+  reales o son doc-tests).
+
 ## [Unreleased] - 2026-12-10
 
 ### Added
@@ -57,10 +101,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `LAI_NATIVE_TOOLS` (0/false/no/off → false; default true).
 - `AutoOptions` gana `no_native_tools: bool`; `main.rs` flag global
   `--no-native-tools`.
-- **write_file ahora BLOQUEA cualquier archivo existente**: el modelo DEBE usar
-  `edit`, `replace_lines` o `apply_patch` para modificaciones. Esto evita que
-  modelos pequeños (≤1.5B) destruyan código existente sobrescribiendo archivos
-  enteros. Tests actualizados en `tools.rs`.
+- **write_file bloqueó temporalmente cualquier archivo existente** (commit
+  7c359db): el modelo debía usar `edit`, `replace_lines` o `apply_patch`. La
+  entrada 2026-12-11 documenta el comportamiento final: whole-file permitido con
+  verificación estructural previa.
 
 ## [Unreleased] - 2026-12-09
 

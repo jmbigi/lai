@@ -1,5 +1,5 @@
 use crate::policy::{PolicyConfig, PolicyEngine};
-use crate::repomap::{extract_symbols, is_skipped_dir};
+use crate::repomap::{extract_symbols, extract_symbols_tree_sitter, is_skipped_dir};
 use anyhow::Result;
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
@@ -15,19 +15,17 @@ use std::sync::{Arc, Mutex, Mutex as SyncMutex};
 use std::time::{Duration, Instant};
 use walkdir::WalkDir;
 
-/// Simple file read tracker using once_cell::Lazy for global state.
-/// Tracks SHA-256 hashes of recently read files to enforce read-before-edit
-/// and detect stale files.
+/// Registro en memoria de los archivos leídos durante la sesión
+/// (ruta canónica → SHA-256). Permite rechazar ediciones basadas en contenido
+/// obsoleto cuando `LAI_ENFORCE_READ_BEFORE_EDIT=1`.
 struct FileReadTracker {
-    reads: Mutex<HashMap<String, (String, Instant)>>,
-    ttl: Duration,
+    reads: Mutex<HashMap<String, String>>,
 }
 
 impl FileReadTracker {
     fn new() -> Self {
         Self {
             reads: Mutex::new(HashMap::new()),
-            ttl: Duration::from_secs(300), // 5 minutos
         }
     }
 
@@ -38,45 +36,80 @@ impl FileReadTracker {
         Ok(format!("{:x}", hasher.finalize()))
     }
 
-    /// Registra que se leyó un archivo, guarda su hash y timestamp
-    fn record_read(&self, path: &Path) -> Result<String> {
-        let hash = Self::compute_hash(path)?;
-        let path_str = path.to_string_lossy().to_string();
-        let mut reads = self.reads.lock().unwrap();
-        reads.insert(path_str.clone(), (hash.clone(), Instant::now()));
-        Ok(hash)
+    /// Clave estable: la ruta canónica evita que `read_file("src/x.rs")` y
+    /// `edit("src/x.rs")`/`edit("./src/x.rs")` no se reconozcan entre sí.
+    fn key(path: &Path) -> String {
+        fs::canonicalize(path)
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_else(|_| path.to_string_lossy().into_owned())
     }
 
-    /// Verifica que el archivo no haya cambiado desde que se leyó (hash coincide)
-    /// Solo enforcement si LAI_ENFORCE_READ_BEFORE_EDIT=1
-    fn verify_not_stale(&self, path: &Path) -> Result<()> {
-        // Solo enforcement si la variable de entorno está activada
-        if std::env::var("LAI_ENFORCE_READ_BEFORE_EDIT").unwrap_or_default() != "1" {
+    fn lock_reads(&self) -> std::sync::MutexGuard<'_, HashMap<String, String>> {
+        self.reads
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Registra que el archivo se leyó (o que se acaba de escribir).
+    fn record_read(&self, path: &Path) -> Result<()> {
+        let hash = Self::compute_hash(path)
+            .map_err(|e| anyhow::anyhow!("no se pudo hashear '{}': {e}", path.display()))?;
+        self.lock_reads().insert(Self::key(path), hash);
+        Ok(())
+    }
+
+    /// Tras una escritura propia, el contenido en disco es la nueva base:
+    /// actualizar el registro evita un falso "archivo modificado" en la
+    /// siguiente edición de la misma sesión (patrón de Claude Code).
+    fn update_after_write(&self, path: &Path) -> Result<()> {
+        self.record_read(path)
+    }
+
+    /// Verifica que el archivo no haya cambiado desde que se leyó.
+    /// `enforce` lo decide `read_before_edit_enforced()`; los tests pueden
+    /// ejercitar la comprobación sin mutar variables de entorno globales.
+    fn verify_not_stale(&self, path: &Path, enforce: bool) -> Result<()> {
+        if !enforce {
             return Ok(());
         }
-        let current_hash = Self::compute_hash(path)?;
-        let reads = self.reads.lock().unwrap();
-        let path_str = path.to_string_lossy().to_string();
-        match reads.get(&path_str) {
-            Some((recorded_hash, _)) if *recorded_hash == current_hash => Ok(()),
-            Some((recorded_hash, _)) => Err(anyhow::anyhow!(
-                "Archivo '{}' MODIFICADO desde que se leyó (hash cambió: {} -> {}). \
-                 Debes volver a leerlo con read_file antes de editar.",
-                path.display(), recorded_hash, current_hash
+        let current_hash = Self::compute_hash(path)
+            .map_err(|e| anyhow::anyhow!("no se pudo leer '{}': {e}", path.display()))?;
+        let reads = self.lock_reads();
+        let key = Self::key(path);
+        match reads.get(&key) {
+            Some(recorded_hash) if *recorded_hash == current_hash => Ok(()),
+            Some(recorded_hash) => Err(anyhow::anyhow!(
+                "el archivo '{}' cambió desde que se leyó (hash {} → {}). \
+                 Vuelve a leerlo antes de editarlo para no pisar cambios externos.",
+                path.display(),
+                &recorded_hash[..12.min(recorded_hash.len())],
+                &current_hash[..12.min(current_hash.len())]
             )),
             None => Err(anyhow::anyhow!(
-                "Archivo '{}' NO se ha leído en esta sesión. \
-                 Debes leerlo primero con read_file (numbered: true) antes de editar.",
+                "el archivo '{}' no se ha leído en esta sesión. \
+                 Léelo primero con read_file (numbered: true) antes de editarlo.",
                 path.display()
             )),
         }
     }
 }
 
-/// Tracker global para la sesión (thread-safe)
-static FILE_TRACKER: Lazy<FileReadTracker> = Lazy::new(|| FileReadTracker::new());
+/// `LAI_ENFORCE_READ_BEFORE_EDIT=1|true|yes|on` activa read-before-edit.
+fn read_before_edit_enforced() -> bool {
+    std::env::var("LAI_ENFORCE_READ_BEFORE_EDIT")
+        .map(|value| {
+            matches!(
+                value.trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes" | "on"
+            )
+        })
+        .unwrap_or(false)
+}
 
-/// Acceso al tracker global
+/// Tracker global para la sesión (thread-safe).
+static FILE_TRACKER: Lazy<FileReadTracker> = Lazy::new(FileReadTracker::new);
+
+/// Acceso al tracker global.
 fn file_tracker() -> &'static FileReadTracker {
     &FILE_TRACKER
 }
@@ -761,7 +794,6 @@ fn read_file_tool(args: &HashMap<String, Value>) -> Result<String> {
     }
     let (path, path_note) = resolve_input_path(path);
     let path = path.as_str();
-    let path_buf = Path::new(path).to_path_buf();
     let bytes = fs::read(path).map_err(|e| anyhow::anyhow!("read_file {path}: {e}"))?;
     if bytes.iter().take(8192).any(|b| *b == 0) {
         return Err(anyhow::anyhow!(
@@ -804,15 +836,18 @@ fn read_file_tool(args: &HashMap<String, Value>) -> Result<String> {
         ));
     }
     let end = end.max(start).min(total);
-    
-    // FORZAR numbered: true por defecto - los modelos cuentan mal las líneas
-    let force_numbered = arg_bool(args, "numbered", true);
-    
+
+    // Con números de línea el modelo puede razonar por rangos y usar
+    // `replace_lines`, que no exige copiar texto exacto. Sin ellos solo puede
+    // copiar fragmentos, y ahí falla (16 de 17 parches vacíos el 2026-11-29).
+    // Por eso es el valor por defecto; se puede desactivar con numbered=false.
+    let numbered = arg_bool(args, "numbered", true);
+
     let mut out = format!("{path}: lines {start}-{end} of {total}\n");
     if let Some(note) = &path_note {
         out.push_str(&format!("({note})\n"));
     }
-    if force_numbered {
+    if numbered {
         for (offset, line) in lines[start - 1..end].iter().enumerate() {
             out.push_str(&format!("{:>6}\t{}\n", start + offset, line));
         }
@@ -822,23 +857,22 @@ fn read_file_tool(args: &HashMap<String, Value>) -> Result<String> {
         out.push_str(&lines[start - 1..end].join("\n"));
     }
     if end < total {
+        let next_end = end.saturating_add(DEFAULT_LINES).min(total);
         out.push_str(&format!(
-            "\n... ({} more lines; use start_line={}, end_line={} to read them)",
-            total - end, end + 1, total
+            "\n... ({} more lines; continúa con read_file(path=\"{path}\", start_line={}, end_line={}))",
+            total - end,
+            end + 1,
+            next_end
         ));
     }
-    
-    // REGISTRAR LECTURA en el tracker (hash + timestamp) para read-before-edit
-    let _ = crate::tools::file_tracker().record_read(&Path::new(path));
-    
-    // Footer con hint para continuación
-    if end < total {
-        out.push_str(&format!(
-            "\n[CONTINUAR: read_file(path=\"{path}\", start_line={}, end_line={})]",
-            end + 1, total
-        ));
-    }
-    
+
+    // Registra el hash para detectar ediciones sobre contenido obsoleto
+    // (LAI_ENFORCE_READ_BEFORE_EDIT=1). Si no se puede registrar, fallar en
+    // voz alta: un tracker vacío daría una falsa sensación de protección.
+    file_tracker()
+        .record_read(Path::new(path))
+        .map_err(|e| anyhow::anyhow!("read_file {path}: {e}"))?;
+
     Ok(out)
 }
 
@@ -1190,187 +1224,145 @@ fn sensitive_read_violation(path: &str) -> Option<String> {
     None
 }
 
-/// Verifica que las funciones/clases no modificadas en el archivo original
-/// permanezcan idénticas en el nuevo contenido (AST-level comparison).
-/// Si detecta cambios en funciones no solicitadas, retorna error y el caller
-/// debe revertir la escritura.
-fn verify_ast_unchanged(original: &str, new: &str, path: &str) -> Result<()> {
-    let ext = Path::new(path).extension()
+/// Lenguaje con parser tree-sitter disponible para verificar reescrituras.
+#[derive(Clone, Copy)]
+enum RewriteLang {
+    Rust,
+    Python,
+    JavaScript,
+    TypeScript,
+    Tsx,
+    Go,
+    C,
+    Cpp,
+}
+
+impl RewriteLang {
+    fn parser_language(self) -> tree_sitter::Language {
+        match self {
+            Self::Rust => tree_sitter_rust::LANGUAGE.into(),
+            Self::Python => tree_sitter_python::LANGUAGE.into(),
+            Self::JavaScript => tree_sitter_javascript::LANGUAGE.into(),
+            Self::TypeScript => tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into(),
+            Self::Tsx => tree_sitter_typescript::LANGUAGE_TSX.into(),
+            Self::Go => tree_sitter_go::LANGUAGE.into(),
+            Self::C => tree_sitter_c::LANGUAGE.into(),
+            Self::Cpp => tree_sitter_cpp::LANGUAGE.into(),
+        }
+    }
+}
+
+fn rewrite_language(path: &str) -> Option<RewriteLang> {
+    let ext = Path::new(path)
+        .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("");
-    
-    match ext {
-        "rs" => verify_rust_ast_unchanged(original, new),
-        "py" => verify_python_ast_unchanged(original, new),
-        "js" | "ts" | "jsx" | "tsx" => verify_js_ts_ast_unchanged(original, new),
-        _ => {
-            // Para otros lenguajes: comparación simple de líneas no vacías
-            // que no sean la función/clase modificada (heurística básica)
-            Ok(())
-        }
+    match ext.to_ascii_lowercase().as_str() {
+        "rs" => Some(RewriteLang::Rust),
+        "py" => Some(RewriteLang::Python),
+        "js" | "jsx" => Some(RewriteLang::JavaScript),
+        "ts" => Some(RewriteLang::TypeScript),
+        "tsx" => Some(RewriteLang::Tsx),
+        "go" => Some(RewriteLang::Go),
+        "c" | "h" => Some(RewriteLang::C),
+        "cc" | "cpp" | "cxx" | "hpp" | "hh" | "hxx" => Some(RewriteLang::Cpp),
+        _ => None,
     }
 }
 
-/// Verificación AST para Rust: extrae firmas de fn/struct/enum/trait/impl y compara
-fn verify_rust_ast_unchanged(original: &str, new: &str) -> Result<()> {
-    use regex::Regex;
-    
-    // Regex para encontrar definiciones de funciones, structs, enums, traits, impl blocks
-    // Captura: tipo (fn/struct/enum/trait/impl), nombre, y el bloque completo hasta el cierre
-    let fn_re = Regex::new(r"(?m)^(?:pub\s+)?(?:async\s+)?(?:const\s+)?(?:unsafe\s+)?(?:fn|struct|enum|trait|impl)(?:\s+<[^>]*>)?\s+(\w+)").unwrap();
-    
-    let mut original_items = Vec::new();
-    for cap in fn_re.captures_iter(original) {
-        if let Some(name) = cap.get(1) {
-            original_items.push(name.as_str().to_string());
-        }
-    }
-    
-    let mut new_items = Vec::new();
-    for cap in fn_re.captures_iter(new) {
-        if let Some(name) = cap.get(1) {
-            new_items.push(name.as_str().to_string());
-        }
-    }
-    
-    // Verificar que todos los items originales existen en el nuevo
-    for item in &original_items {
-        if !new_items.contains(item) {
-            return Err(anyhow::anyhow!(
-                "Función/estructura '{}' desaparecida en la reescritura", item
-            ));
-        }
-    }
-    
-    // Verificación más profunda: comparar cuerpos de funciones no modificadas
-    // Para cada función en original, si existe en new, verificar que su cuerpo no cambió
-    // (heurística: comparar líneas entre llaves de la función)
-    let body_re = Regex::new(r"(?ms)(?:pub\s+)?(?:async\s+)?(?:const\s+)?(?:unsafe\s+)?fn\s+(\w+)\s*\([^)]*\)\s*(?:->\s*[^{]+)?\s*\{([^}]*)\}").unwrap();
-    
-    let mut original_bodies = std::collections::HashMap::new();
-    for cap in body_re.captures_iter(original) {
-        let name = cap.get(1).unwrap().as_str();
-        let body = cap.get(2).unwrap().as_str().trim();
-        original_bodies.insert(name.to_string(), body.to_string());
-    }
-    
-    for cap in body_re.captures_iter(new) {
-        let name = cap.get(1).unwrap().as_str();
-        let body = cap.get(2).unwrap().as_str().trim();
-        if let Some(orig_body) = original_bodies.get(name) {
-            if orig_body != body {
-                // Si el cuerpo cambió, verificar si fue intencional
-                // Heurística: si la función se menciona en la tarea como modificada, permitir
-                // Por ahora: cualquier cambio en función existente es error
-                return Err(anyhow::anyhow!(
-                    "Cuerpo de función '{}' modificado sin autorización explícita", name
-                ));
-            }
-        }
-    }
-    
-    Ok(())
+/// ¿El contenido tiene nodos ERROR/MISSING de tree-sitter?
+fn parse_has_errors(content: &str, lang: RewriteLang) -> Result<bool> {
+    let mut parser = tree_sitter::Parser::new();
+    parser
+        .set_language(&lang.parser_language())
+        .map_err(|e| anyhow::anyhow!("no se pudo cargar el parser: {e}"))?;
+    let tree = parser
+        .parse(content, None)
+        .ok_or_else(|| anyhow::anyhow!("el parser no devolvió un árbol de sintaxis"))?;
+    Ok(tree.root_node().has_error())
 }
 
-/// Verificación AST para Python: extrae def/class y compara
-fn verify_python_ast_unchanged(original: &str, new: &str) -> Result<()> {
-    use regex::Regex;
-    
-    // Encontrar definiciones de funciones y clases
-    let def_re = Regex::new(r"(?m)^(?:async\s+)?def\s+(\w+)\s*\(").unwrap();
-    let class_re = Regex::new(r"(?m)^class\s+(\w+)").unwrap();
-    
-    let mut original_items = Vec::new();
-    for cap in def_re.captures_iter(original) {
-        if let Some(name) = cap.get(1) {
-            original_items.push(("fn", name.as_str().to_string()));
+fn symbol_counts(content: &str, lang: RewriteLang) -> HashMap<(String, String), usize> {
+    let mut counts = HashMap::new();
+    for symbol in extract_symbols_tree_sitter(content, lang.parser_language()) {
+        if symbol.name.is_empty() {
+            continue;
         }
+        *counts.entry((symbol.kind, symbol.name)).or_insert(0) += 1;
     }
-    for cap in class_re.captures_iter(original) {
-        if let Some(name) = cap.get(1) {
-            original_items.push(("class", name.as_str().to_string()));
-        }
-    }
-    
-    let mut new_items = Vec::new();
-    for cap in def_re.captures_iter(new) {
-        if let Some(name) = cap.get(1) {
-            new_items.push(("fn", name.as_str().to_string()));
-        }
-    }
-    for cap in class_re.captures_iter(new) {
-        if let Some(name) = cap.get(1) {
-            new_items.push(("class", name.as_str().to_string()));
-        }
-    }
-    
-    for (kind, name) in &original_items {
-        if !new_items.iter().any(|(k, n)| k == kind && n == name) {
-            return Err(anyhow::anyhow!(
-                "{} '{}' desaparecida en la reescritura", kind, name
-            ));
-        }
-    }
-    
-    // Verificar cuerpos de funciones (heurística simple sin look-ahead)
-    // Captura desde def hasta la siguiente def/class o fin de archivo
-    let body_re = Regex::new(r"(?ms)^(?:async\s+)?def\s+(\w+)\s*\([^)]*\)\s*(?:->\s*[^:]+)?:\s*\n((?:(?:    |\t)[^\n]*\n)*)").unwrap();
-    
-    let mut original_bodies = std::collections::HashMap::new();
-    for cap in body_re.captures_iter(original) {
-        let name = cap.get(1).unwrap().as_str();
-        let body = cap.get(2).unwrap().as_str().trim();
-        original_bodies.insert(name.to_string(), body.to_string());
-    }
-    
-    for cap in body_re.captures_iter(new) {
-        let name = cap.get(1).unwrap().as_str();
-        let body = cap.get(2).unwrap().as_str().trim();
-        if let Some(orig_body) = original_bodies.get(name) {
-            if orig_body != body {
-                return Err(anyhow::anyhow!(
-                    "Cuerpo de función '{}' modificado sin autorización explícita", name
-                ));
-            }
-        }
-    }
-    
-    Ok(())
+    counts
 }
 
-/// Verificación AST simple para JS/TS: extrae function/const/arrow/class
-fn verify_js_ts_ast_unchanged(original: &str, new: &str) -> Result<()> {
-    use regex::Regex;
-    
-    let fn_re = Regex::new(r"(?m)(?:export\s+)?(?:async\s+)?(?:function\s+(\w+)|const\s+(\w+)\s*=\s*(?:async\s+)?\([^)]*\)\s*=>|class\s+(\w+))").unwrap();
-    
-    let mut original_items = Vec::new();
-    for cap in fn_re.captures_iter(original) {
-        for i in 1..=3 {
-            if let Some(name) = cap.get(i) {
-                original_items.push(name.as_str().to_string());
-            }
+/// Verificación estructural de una reescritura whole-file.
+///
+/// No exige que los cuerpos de funciones existentes sean idénticos: cambiar el
+/// cuerpo de la función objetivo **es** la tarea. Lo que bloquea es la
+/// destrucción estructural: introducir errores de sintaxis o hacer desaparecer
+/// funciones/clases existentes. `allow_shrink` autoriza explícitamente una
+/// eliminación intencional.
+///
+/// Evidencia: el benchmark de Aider muestra que "whole file" es el formato más
+/// fiable para modelos pequeños; CODESTRUCT y NeuroAST muestran que la
+/// validación AST detecta símbolos perdidos y errores de sintaxis, pero no
+/// cambios semánticos de cuerpo (por eso no se bloquean).
+fn verify_rewrite_structure(
+    original: &str,
+    new: &str,
+    path: &str,
+    allow_shrink: bool,
+) -> Result<String> {
+    let Some(lang) = rewrite_language(path) else {
+        return Ok(String::new());
+    };
+
+    let original_had_errors = parse_has_errors(original, lang)?;
+    if parse_has_errors(new, lang)? && !original_had_errors {
+        return Err(anyhow::anyhow!(
+            "write_file rechazado: la reescritura introduce errores de sintaxis en '{path}'. \
+             Corrige el contenido (o usa edit/replace_lines) y vuelve a intentarlo; \
+             el archivo no se modificó."
+        ));
+    }
+    if original_had_errors {
+        return Ok(" (el original ya tenía errores de sintaxis; no se compararon símbolos)".into());
+    }
+
+    let original_symbols = symbol_counts(original, lang);
+    let new_symbols = symbol_counts(new, lang);
+    let mut missing = Vec::new();
+    for ((kind, name), count) in &original_symbols {
+        let found = new_symbols
+            .get(&(kind.clone(), name.clone()))
+            .copied()
+            .unwrap_or(0);
+        if found < *count {
+            missing.push(format!("{kind} {name}"));
         }
     }
-    
-    let mut new_items = Vec::new();
-    for cap in fn_re.captures_iter(new) {
-        for i in 1..=3 {
-            if let Some(name) = cap.get(i) {
-                new_items.push(name.as_str().to_string());
-            }
-        }
-    }
-    
-    for item in &original_items {
-        if !new_items.contains(item) {
+    if !missing.is_empty() {
+        missing.sort();
+        if !allow_shrink {
             return Err(anyhow::anyhow!(
-                "Función/clase '{}' desaparecida en la reescritura", item
+                "write_file rechazado: la reescritura elimina símbolos existentes ({}). \
+                 Reescribe el archivo conservando las funciones/clases que no cambian, \
+                 usa edit/replace_lines para una edición dirigida, o repite con \
+                 \"allow_shrink\": true si la eliminación es intencional. \
+                 El archivo no se modificó.",
+                missing.join(", ")
             ));
         }
+        return Ok(format!(
+            ", {} símbolos eliminados con allow_shrink",
+            missing.len()
+        ));
     }
-    
-    Ok(())
+
+    let total: usize = original_symbols.values().sum();
+    if total == 0 {
+        Ok(String::new())
+    } else {
+        Ok(format!(", {total} símbolos conservados"))
+    }
 }
 
 fn write_file_tool(args: &HashMap<String, Value>) -> Result<String> {
@@ -1391,44 +1383,69 @@ fn write_file_tool(args: &HashMap<String, Value>) -> Result<String> {
         }
     }
 
-    // Guarda anti-destrucción: para archivos existentes, write_file PERMITIDO
-    // pero con VERIFICACIÓN ESTRICTA post-escritura (AST de funciones intactas).
-    // Si la verificación falla, se revierte automáticamente.
-    // Esto permite el formato "whole file" que es el más fiable para modelos ≤1.5B
-    // (Big Iron 2026-11-19: 7/7 tareas vs 2/7 para edit y 0/7 para diff unificado).
+    let allow_shrink = arg_bool(args, "allow_shrink", false);
+
+    // Guarda anti-destrucción para archivos existentes: se permite la
+    // reescritura "whole file" (el formato más fiable para modelos pequeños,
+    // según el benchmark de Aider), pero con verificación previa. Si la
+    // reescritura pierde la mayor parte del archivo o elimina funciones/clases
+    // existentes, se rechaza salvo autorización explícita (allow_shrink).
     if target.is_file() {
-        if let Ok(existing) = fs::read_to_string(target) {
-            // Para manifiestos, seguimos exigiendo edit dirigido.
-            if is_manifest_file(target)
-                && existing != content
-                && !arg_bool(args, "allow_manifest_overwrite", false)
-            {
-                return Err(anyhow::anyhow!(
-                    "write_file rechazado: '{path}' es un manifiesto del proyecto. \
-                     Reemplazarlo entero suele romper la build. Usa `edit` para cambiar \
-                     solo la línea necesaria (por ejemplo, añadir una dependencia), o \
-                     repite con \"allow_manifest_overwrite\": true si de verdad quieres \
-                     sustituirlo."
-                ));
-            }
-            // Escribe el archivo
-            fs::write(target, content)?;
-            
-            // VERIFICACIÓN POST-ESCRITURA: comparar AST de funciones no modificadas
-            if let Err(e) = verify_ast_unchanged(&existing, &content, path) {
-                // REVERTIR: restaurar contenido original
-                fs::write(target, existing)?;
-                return Err(anyhow::anyhow!(
-                    "write_file REVERTIDO: verificación AST falló - {}. Archivo restaurado.",
-                    e
-                ));
-            }
-            
-            return Ok(format!("Written to {} ({} chars, verificado)", path, content.len()));
+        let existing = fs::read_to_string(target).map_err(|e| {
+            anyhow::anyhow!(
+                "write_file {path}: no se pudo leer el archivo existente para verificarlo: {e}"
+            )
+        })?;
+
+        // Para manifiestos, seguimos exigiendo edit dirigido.
+        if is_manifest_file(target)
+            && existing != content
+            && !arg_bool(args, "allow_manifest_overwrite", false)
+        {
+            return Err(anyhow::anyhow!(
+                "write_file rechazado: '{path}' es un manifiesto del proyecto. \
+                 Reemplazarlo entero suele romper la build. Usa `edit` para cambiar \
+                 solo la línea necesaria (por ejemplo, añadir una dependencia), o \
+                 repite con \"allow_manifest_overwrite\": true si de verdad quieres \
+                 sustituirlo."
+            ));
         }
+
+        // El caso real del piloto (1911 líneas de Django reemplazadas por 18)
+        // se sigue bloqueando aunque el archivo no tenga funciones.
+        let old_lines = existing.lines().count();
+        let new_lines = content.lines().count();
+        let shrunk = old_lines >= SHRINK_MIN_ORIGINAL_LINES
+            && new_lines * 100 < old_lines * SHRINK_RATIO_PERCENT;
+        if shrunk && !allow_shrink {
+            return Err(anyhow::anyhow!(
+                "write_file rechazado: '{}' tiene {} líneas y el contenido nuevo solo {} \
+                 ({:.0}% del original). Esto normalmente destruye el archivo. \
+                 Si de verdad quieres reemplazarlo, repite la llamada con \
+                 \"allow_shrink\": true, o usa apply_patch/edit para cambiar solo lo necesario.",
+                path,
+                old_lines,
+                new_lines,
+                (new_lines as f64 / old_lines as f64) * 100.0
+            ));
+        }
+
+        // Verificar ANTES de escribir: si algo falla, el archivo original
+        // permanece intacto y no hay ventana con contenido roto.
+        let verification = verify_rewrite_structure(&existing, content, path, allow_shrink)?;
+
+        fs::write(target, content)?;
+        file_tracker().update_after_write(target)?;
+        return Ok(format!(
+            "Written to {} ({} chars, verificado{})",
+            path,
+            content.len(),
+            verification
+        ));
     }
 
     fs::write(target, content)?;
+    file_tracker().update_after_write(target)?;
     Ok(format!("Written to {} ({} chars)", path, content.len()))
 }
 
@@ -1451,17 +1468,18 @@ fn replace_lines_tool(args: &HashMap<String, Value>) -> Result<String> {
     }
     let (path, path_note) = resolve_input_path(path);
     let path = path.as_str();
-    
-    // ENFORZAR read-before-edit: el archivo debe haber sido leído recientemente
-    let path_buf = Path::new(path);
-    let tracker = crate::tools::file_tracker();
-    tracker.verify_not_stale(&path_buf).map_err(|e| {
-        anyhow::anyhow!(
-            "{}\n\nSOLUCIÓN: lee el archivo primero con:\n  read_file(path=\"{path}\", numbered: true, start_line=1, end_line=N)",
-            e
-        )
-    })?;
-    
+
+    // Read-before-edit (opt-in): rechaza editar contenido obsoleto. La ruta se
+    // canonicaliza dentro del tracker, así read_file y edit coinciden.
+    file_tracker()
+        .verify_not_stale(Path::new(path), read_before_edit_enforced())
+        .map_err(|e| {
+            anyhow::anyhow!(
+                "{}\n\nSOLUCIÓN: lee el archivo primero con:\n  read_file(path=\"{path}\", numbered: true, start_line=1, end_line=N)",
+                e
+            )
+        })?;
+
     let new_content = args
         .get("new_content")
         .and_then(|v| v.as_str())
@@ -1547,6 +1565,7 @@ fn replace_lines_tool(args: &HashMap<String, Value>) -> Result<String> {
         updated.push('\n');
     }
     fs::write(path, &updated)?;
+    file_tracker().update_after_write(Path::new(path))?;
 
     // Devolver el resultado real para que el modelo lo verifique sin releer todo.
     let show_from = from + 1;
@@ -1583,17 +1602,18 @@ fn edit_file_tool(args: &HashMap<String, Value>) -> Result<String> {
     if path.is_empty() {
         return Err(anyhow::anyhow!("edit requiere 'path'"));
     }
-    
-    // ENFORZAR read-before-edit: el archivo debe haber sido leído recientemente
-    let path_buf = Path::new(path);
-    let tracker = crate::tools::file_tracker();
-    tracker.verify_not_stale(&path_buf).map_err(|e| {
-        anyhow::anyhow!(
-            "{}\n\nSOLUCIÓN: lee el archivo primero con:\n  read_file(path=\"{path}\", numbered: true, start_line=1, end_line=N)",
-            e
-        )
-    })?;
-    
+
+    // Read-before-edit (opt-in): rechaza editar contenido obsoleto. La ruta se
+    // canonicaliza dentro del tracker, así read_file y edit coinciden.
+    file_tracker()
+        .verify_not_stale(Path::new(path), read_before_edit_enforced())
+        .map_err(|e| {
+            anyhow::anyhow!(
+                "{}\n\nSOLUCIÓN: lee el archivo primero con:\n  read_file(path=\"{path}\", numbered: true, start_line=1, end_line=N)",
+                e
+            )
+        })?;
+
     let old = args
         .get("old_string")
         .and_then(|v| v.as_str())
@@ -1724,6 +1744,7 @@ fn edit_file_tool(args: &HashMap<String, Value>) -> Result<String> {
     }
 
     fs::write(path, &updated)?;
+    file_tracker().update_after_write(Path::new(path))?;
     Ok(format!(
         "Edited {path}: {} reemplazo(s), {} → {} líneas",
         if replace_all { occurrences } else { 1 },
@@ -2815,13 +2836,13 @@ impl ToolRegistry {
         vec![
             ToolSchema {
                 name: "read_file".into(),
-                description: "Read a file or a 1-based line range. Large files are capped at 400 lines by default; use start_line/end_line/max_lines for precise reads. Set numbered=true to prefix line numbers, which is what replace_lines needs. Refuses to read credential files (~/.ssh, ~/.aws, *.pem, id_rsa, ...) unless allow_sensitive_read is true.".into(),
-                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"start_line":{"type":"integer","description":"First line, 1-based (default 1)"},"end_line":{"type":"integer","description":"Last line, inclusive"},"max_lines":{"type":"integer","description":"Maximum lines to return (default 400, max 2000)"},"numbered":{"type":"boolean","description":"Prefix each line with its 1-based number (needed before replace_lines)"},"allow_sensitive_read":{"type":"boolean","description":"Permit reading a credential-like path"}},"required":["path"]}),
+                description: "Read a file or a 1-based line range. Large files are capped at 400 lines by default; use start_line/end_line/max_lines for precise reads. Lines are prefixed with their 1-based number by default (numbered=false disables it); replace_lines needs those numbers. Refuses to read credential files (~/.ssh, ~/.aws, *.pem, id_rsa, ...) unless allow_sensitive_read is true.".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"start_line":{"type":"integer","description":"First line, 1-based (default 1)"},"end_line":{"type":"integer","description":"Last line, inclusive"},"max_lines":{"type":"integer","description":"Maximum lines to return (default 400, max 2000)"},"numbered":{"type":"boolean","description":"Prefix each line with its 1-based number (default true; needed before replace_lines)"},"allow_sensitive_read":{"type":"boolean","description":"Permit reading a credential-like path"}},"required":["path"]}),
             },
             ToolSchema {
                 name: "write_file".into(),
-                description: "Write a file (create or replace). For EXISTING files: permitted with automatic AST verification — if functions/classes not intended to change are modified, the write is REVERTED automatically. Use for whole-file rewrites; for targeted edits prefer edit/replace_lines/apply_patch. Creates parent directories automatically.".into(),
-                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"}},"required":["path","content"]}),
+                description: "Write a file (create or replace). For EXISTING files, whole-file rewrites are allowed and checked BEFORE writing with tree-sitter: syntax errors and deletion of existing functions/classes are rejected (the file is left untouched); changing a function body is allowed. Refuses to shrink a 40+ line file below 25% unless allow_shrink is true. Project manifests require allow_manifest_overwrite. Creates parent directories automatically.".into(),
+                parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"},"allow_shrink":{"type":"boolean","description":"Authorise a rewrite that deletes most of the file or existing functions/classes"},"allow_manifest_overwrite":{"type":"boolean","description":"Authorise replacing an existing project manifest (Cargo.toml, package.json, ...)"}},"required":["path","content"]}),
             },
             ToolSchema {
                 name: "edit".into(),
@@ -3117,8 +3138,10 @@ mod tests {
         assert!(text(&out).contains("alpha/"));
     }
 
-    /// write_file ahora PERMITE reescritura con verificación AST.
-    /// Si el archivo no tiene funciones (solo líneas), la verificación pasa.
+    /// El caso real del piloto: 1911 líneas del core de Django reemplazadas por
+    /// las 18 líneas de un ejemplo. Sin `allow_shrink`, write_file debe
+    /// bloquearlo aunque el archivo no tenga funciones: la guarda de tamaño no
+    /// depende del lenguaje.
     #[test]
     fn write_file_refuses_to_destroy_a_large_file() {
         let dir = tempfile::tempdir().unwrap();
@@ -3126,16 +3149,17 @@ mod tests {
         let original: String = (0..1911).map(|i| format!("line {i}\n")).collect();
         fs::write(&path, &original).unwrap();
 
-        // Ahora write_file PERMITIDO con verificación. Al no haber funciones, pasa.
-        let out = write_file_tool(&args(json!({
+        let err = write_file_tool(&args(json!({
             "path": path.to_string_lossy(),
             "content": "from uuid import uuid4\nfrom django.db import models\n"
         })))
-        .unwrap();
+        .unwrap_err()
+        .to_string();
 
-        assert!(out.contains("verificado"), "{out}");
-        // El contenido nuevo está escrito.
-        assert_eq!(fs::read_to_string(&path).unwrap(), "from uuid import uuid4\nfrom django.db import models\n");
+        assert!(err.contains("allow_shrink"), "{err}");
+        assert!(err.contains("1911"), "{err}");
+        // El archivo original sigue intacto.
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
     }
 
     #[test]
@@ -3145,7 +3169,7 @@ mod tests {
         let original: String = (0..40).map(|i| format!("line {i}\n")).collect();
         fs::write(&path, &original).unwrap();
 
-        // Ahora write_file PERMITIDO con verificación. Al no haber funciones, pasa.
+        // Con autorización explícita se permite la reescritura destructiva.
         let out = write_file_tool(&args(json!({
             "path": path.to_string_lossy(),
             "content": "short\n",
@@ -3180,6 +3204,108 @@ mod tests {
         })))
         .unwrap();
         assert_eq!(fs::read_to_string(&new_file).unwrap(), "new content\n");
+    }
+
+    /// Regresión: una reescritura whole-file que corrige el cuerpo de una
+    /// función DEBE permitirse. La verificación protege contra la pérdida de
+    /// funciones, no contra el cambio que la tarea pide.
+    #[test]
+    fn write_file_allows_rewriting_a_function_body() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("lib.rs");
+        fs::write(&path, "pub fn add(a: i32, b: i32) -> i32 {\n    a - b\n}\n").unwrap();
+
+        let out = write_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "content": "pub fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n"
+        })))
+        .unwrap();
+
+        assert!(out.contains("verificado"), "{out}");
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "pub fn add(a: i32, b: i32) -> i32 {\n    a + b\n}\n"
+        );
+    }
+
+    /// Los cuerpos con líneas en blanco también deben poder cambiar: la
+    /// heurística regex anterior cortaba el cuerpo en la primera línea vacía.
+    #[test]
+    fn write_file_allows_python_body_change_with_blank_lines() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("math_utils.py");
+        let original = "def multiply(a, b):\n    result = a * b\n\n    return result\n";
+        fs::write(&path, original).unwrap();
+
+        let out = write_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "content": "def multiply(a, b):\n    result = a * b\n\n    return -result\n"
+        })))
+        .unwrap();
+
+        assert!(out.contains("verificado"), "{out}");
+        assert!(fs::read_to_string(&path)
+            .unwrap()
+            .contains("return -result"));
+    }
+
+    /// Los bloques anidados no deben confundir la verificación (el regex
+    /// anterior se detenía en la primera llave de cierre).
+    #[test]
+    fn write_file_allows_changes_inside_nested_blocks() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("nested.rs");
+        let original =
+            "pub fn sign(x: i32) -> i32 {\n    if x > 0 {\n        1\n    } else {\n        -1\n    }\n}\n";
+        fs::write(&path, original).unwrap();
+
+        let out = write_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "content": "pub fn sign(x: i32) -> i32 {\n    if x >= 0 {\n        1\n    } else {\n        -1\n    }\n}\n"
+        })))
+        .unwrap();
+
+        assert!(out.contains("verificado"), "{out}");
+    }
+
+    /// Eliminar una función existente es destructivo: se rechaza antes de
+    /// escribir y el archivo queda intacto.
+    #[test]
+    fn write_file_rejects_removing_an_existing_function() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("lib.py");
+        let original = "def add(a, b):\n    return a + b\n\ndef sub(a, b):\n    return a - b\n";
+        fs::write(&path, original).unwrap();
+
+        let err = write_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "content": "def add(a, b):\n    return a + b\n"
+        })))
+        .unwrap_err()
+        .to_string();
+
+        assert!(err.contains("elimina símbolos"), "{err}");
+        assert!(err.contains("sub"), "{err}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    }
+
+    /// Una reescritura que rompe la sintaxis se rechaza antes de escribir.
+    #[test]
+    fn write_file_rejects_a_rewrite_that_introduces_syntax_errors() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("broken.py");
+        let original = "def add(a, b):\n    return a + b\n";
+        fs::write(&path, original).unwrap();
+
+        let err = write_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "content": "def add(a, b)\n    return a + b\n"
+        })))
+        .unwrap_err()
+        .to_string();
+
+        assert!(err.contains("errores de sintaxis"), "{err}");
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
     }
 
     /// Caso real del benchmark del 2026-11-26: el agente sustituyó `Cargo.toml`
@@ -4636,5 +4762,66 @@ async def go():\n\
 
         assert!(out.contains("1\tuno"), "{out}");
         assert!(out.contains("3\ttres"), "{out}");
+    }
+
+    #[test]
+    fn read_file_numbers_lines_by_default() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("code.py");
+        fs::write(&path, "uno\ndos\n").unwrap();
+
+        let out = read_file_tool(&args(json!({
+            "path": path.to_string_lossy()
+        })))
+        .unwrap();
+
+        assert!(out.contains("1\tuno"), "{out}");
+        assert!(out.contains("2\tdos"), "{out}");
+    }
+
+    #[test]
+    fn file_tracker_detects_stale_and_unread_files() {
+        let tracker = FileReadTracker::new();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.py");
+        fs::write(&path, "x = 1\n").unwrap();
+
+        // Sin lectura previa, la comprobación falla.
+        let err = tracker
+            .verify_not_stale(&path, true)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("no se ha leído"), "{err}");
+
+        // Tras registrar la lectura, la misma ruta (canonicalizada) pasa.
+        tracker.record_read(&path).unwrap();
+        tracker.verify_not_stale(&path, true).unwrap();
+        let alias = dir.path().join(".").join("a.py");
+        tracker.verify_not_stale(&alias, true).unwrap();
+
+        // Un cambio externo invalida la lectura.
+        fs::write(&path, "x = 2\n").unwrap();
+        let err = tracker
+            .verify_not_stale(&path, true)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("cambió desde que se leyó"), "{err}");
+
+        // Con enforcement desactivado no bloquea.
+        tracker.verify_not_stale(&path, false).unwrap();
+    }
+
+    #[test]
+    fn file_tracker_updates_after_own_write() {
+        let tracker = FileReadTracker::new();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.py");
+        fs::write(&path, "x = 1\n").unwrap();
+        tracker.record_read(&path).unwrap();
+
+        fs::write(&path, "x = 2\n").unwrap();
+        tracker.update_after_write(&path).unwrap();
+
+        tracker.verify_not_stale(&path, true).unwrap();
     }
 }
