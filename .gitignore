@@ -97,3 +97,4 @@ experiments/**/*.gguf
 
 # Scratch local de la sesión (demos y modelos temporales)
 scratch_r3/
+experiments/especializacion/out/
