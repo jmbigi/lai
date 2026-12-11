@@ -59,6 +59,11 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | R7 | Piloto IFIM (REQ-052) | ❌ | Bloqueado por R5; se evalúa con su métrica, no con SWE privado. |
 | R8 | KV `f16` vs `q8_0` medido en este equipo | ✅ | `DOCS/MEDICION_KV_CACHE_2026-12-09.md`: 104 MiB menos en 8K; velocidad sin diferencia detectable con n=3; perplejidad **no medida** (falta `llama-perplexity`). |
 | R9 | Medir especulación | ✅ | `DOCS/MEDICION_ESPECULACION_2026-12-09.md`: `ngram-simple` +3,5 % con n=3 (no medible) en generación novel; no activar por defecto. |
+| **R10** | **Núcleo mínimo de Inferencia Activa (REQ-054)** | ❌ | **NUEVO (Regla 20)**: implementar VFE/EFE/EIG en Rust (POMDP tiempo discreto, matrices A/B/C/D, actualización Dirichlet, Bayesian Model Reduction). Criterio de aceptación: causalidad epistémica en laberinto en T (éxito ≥95 % con EIG, ≤55 % sin EIG, n≥200, IC Wilson 95 %). |
+| **R11** | **Criterio de causalidad epistémica automatizado (REQ-055)** | ❌ | Test automatizado del laberinto en T como gate en `cargo test` / `make check`. Pre-registro de predicción y criterio de falsación obligatorio (Regla 18). |
+| **R12** | **LLM como proponente de modelos del mundo (REQ-056)** | ❌ | Bucle: LLM genera (A,B,C) → núcleo FEP instancia POMDP → minimiza G(π) → ejecuta política epistémica → VFE F supera umbral → refutación → reconsulta LLM con evidencia. Integración con `planner.rs`/`hierarchy.rs`. |
+| **R13** | **Router de reparación por EIG (REQ-058)** | ❌ | Sustituir heurísticas de incertidumbre (entropía, AUROC 0.53–0.57 TERCEROS) por EIG sobre causas raíz: maximizar I(Causa; Evidencia | π). Recalibrar tras cada adaptador (Fase 4) vía aprendizaje de B. |
+| **R14** | **Métricas VFE/EIG en telemetría y registro SWE (REQ-059)** | ❌ | Registrar `free_energy_trace.jsonl` junto a `registry.jsonl`; medir (tokens/tarea, resueltas/intentadas) con/sin bucle FEP en misma muestra (n≥30, Regla 12). |
 
 ## 3. Pendientes heredados (2026-12-06)
 
@@ -93,6 +98,10 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 4. ~~R8~~ y ~~R9~~ — medidos. Ninguno muestra ganancia clara en CPU.
 5. **R4/R5** — solo con decisión explícita de Regla 0.
 6. **F2** — decisión del operador (instalar llama.cpp con `LLAMA_BUILD_TESTS=ON`).
+7. **R10/R11** — **núcleo FEP + causalidad epistémica** (Regla 20, P0). Sin esto no hay inferencia activa real; es la base para R12/R13/R14. Pre-registro obligatorio (Regla 18).
+8. **R12** — LLM proponente (Wen 2025; Chouhan 2026). Requiere R10/R11 hechos.
+9. **R13** — Router por EIG (integra con `repair_router.rs`, `stagnation.rs`). Requiere R10.
+10. **R14** — Métricas VFE/EIG en telemetría (integra con `telemetry.rs`, `estimate.rs`, `registry.py`). Requiere R10.
 
 ## 6. Regla 18 (pre-registro)
 
