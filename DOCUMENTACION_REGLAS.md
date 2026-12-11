@@ -308,6 +308,57 @@ intentado falsarla con el mismo rigor.
 
 ---
 
+### Regla 20: Inferencia Activa como núcleo de agencia autónoma (Active Inference Core)
+
+**LAI no debe confundir la predicción del siguiente token (inferencia amortizada pasiva) con la inferencia activa derivada del Principio de Energía Libre (FEP) de Karl Friston. Todo agente autónomo en LAI debe implementar, como mínimo, un bucle explícito de percepción-acción-aprendizaje bajo la minimización de la Energía Libre Variacional (VFE) y la Energía Libre Esperada (EFE), donde el término epistémico (Ganancia de Información Esperada, EIG) impulse la exploración dirigida por incertidumbre.**
+
+**Fundamento matemático (obligatorio):**
+- **VFE (Percepción):** $F[q] = \mathbb{E}_{q(s)}[\log q(s) - \log p(o,s)]$ — cota superior de la sorpresa; la percepción minimiza $F$ respecto a $q(s)$.
+- **EFE (Acción):** $G(\pi) = \mathbb{E}_{q(o,s|\pi)}[\log q(s|\pi) - \log \tilde{p}(o,s)]$ — se descompone en:
+  - **Término epistémico (curiosidad intrínseca):** $-\mathbb{E}_{q(o|\pi)}[D_{\mathrm{KL}}(q(s|o,\pi)\Vert q(s|\pi))] = -I(S;O|\pi)$ (ganancia de información esperada).
+  - **Término pragmático (riesgo):** $D_{\mathrm{KL}}(q(o|\pi)\Vert \tilde{p}(o))$ — divergencia entre observaciones esperadas y preferidas.
+- **EIG exacta (1 paso):** $\text{EIG}(a) = H(q(o_{t+1}|a)) - \mathbb{E}_{q(s_{t+1}|a)}[H(p(o_{t+1}|s_{t+1}))]$ — información mutua entre estados ocultos y observaciones futuras.
+- **Aprendizaje de estructura (Bayesian Model Reduction):** la EFE se generaliza a la discriminación entre modelos generativos rivales, formalizando la experimentación científica.
+
+**Implementación mínima requerida (regla de aceptación):**
+Todo componente que se presente como "agente de inferencia activa" debe:
+1. **Modelo generativo explícito:** factorización $p(o,s) = p(s_0)\prod_t p(s_t|s_{t-1},a_{t-1})p(o_t|s_t)$ con matrices $\mathbf{A}$ (verosimilitud), $\mathbf{B}$ (transiciones), $\mathbf{D}$ (prior inicial), $\mathbf{C}$ (log-preferencias).
+2. **Causalidad del término epistémico:** anular $\text{EIG}=0$ debe alterar sistemáticamente las trayectorias, eliminando la búsqueda activa de evidencia (criterio del laberinto en T / habitación oscura con pista).
+3. **Acoplamiento bajo un único funcional:** percepción ($q(s)$), aprendizaje ($q(\theta)$ via Dirichlet conjugado) y acción ($q(\pi)$) optimizan cotas del mismo funcional de energía libre.
+
+**Arquitecturas híbridas permitidas (sentido débil → fuerte):**
+- **LLM como proponente de modelos del mundo:** el LLM genera hipótesis estructurales (entidades, dinámicas $\mathbf{B}$, preferencias $\mathbf{C}$); el núcleo de inferencia activa instancia el POMDP, minimiza $G(\pi)$ y ejecuta políticas epistémicas. Si $F$ (VFE) supera umbral → refutación y reconsulta al LLM (bucle *hipótesis → acción epistémica → refutación → revisión*).
+- **Reducción de modelos bayesiana sobre hipótesis LLM:** el LLM propone $\{\mathcal{M}_1,\dots,\mathcal{M}_K\}$; el núcleo calcula políticas maximizando $I(\mathcal{M};O|\pi)$ y descarta hipótesis con reducción bayesiana.
+- **Modulación por energía libre en agentes LLM:** entropía epistémica sobre trayectorias de razonamiento para decidir cuándo detener muestreo, consultar herramientas o explorar ramas (FEP-Agent, Free-Energy-Driven RL).
+
+**Prohibido (inferencia activa débil/retórica):**
+- Usar "curiosidad" o "exploración" como bonos heurísticos ($\epsilon$-greedy, entropía de política) desconectados de la incertidumbre epistémica del modelo generativo.
+- Añadir términos de predicción auxiliares sin factorización explícita $p(o,s)$ ni minimización de $G(\pi)$.
+- Entrenar pesos por descenso de gradiente desconectado (entropía cruzada) y usar EFE solo como filtro de salidas.
+
+**Evidencia externa (no reproducida por LAI, verificada):**
+- Friston, K., FitzGerald, T., Rigoli, F., Schwartenbeck, P., & Pezzulo, G. (2017). *Active Inference: A Process Theory*. Neural Computation, 29(1), 1–49. DOI: 10.1162/NECO_a_00912
+- Da Costa, L., Parr, T., Sajid, N., Veselic, S., Neacsu, V., & Friston, K. (2020). *Active inference on discrete state-spaces: A synthesis*. Journal of Mathematical Psychology, 99, 102447. DOI: 10.1016/j.jmp.2020.102447
+- Parr, T., Pezzulo, G., & Friston, K. J. (2022). *Active Inference: The Free Energy Principle in Mind, Brain, and Behavior*. MIT Press.
+- Champion, T., Bowman, H., Marković, D., & Grześ, M. (2025). *A concise mathematical description of active inference in discrete time*. Journal of Mathematical Psychology / arXiv preprint.
+- Friston, K., Da Costa, L., Tschantz, A., Heins, C., Buckley, C. L., Verbelen, T., & Parr, T. (2025/2026). *Active inference and artificial reasoning*. arXiv:2512.21129 / Nature Communications.
+- Wen, Z. (2025). *World Model Proposal and Iterative Falsification with Large Language Models and Active Inference*. arXiv preprint.
+- Chouhan, R. (2026). *Toward Turing's Child Machine: Active Inference with LLMs in the Era of Experience*. Zenodo (mayo 2026).
+- Soothsayer Analytics & VERSES AI (2025–2026). *Third-Party Validation of AXIOM on the Gameworld 10k Benchmark*.
+- Heins, C., et al. (2022). *pymdp: A Python library for active inference in discrete state spaces*. JOSS, 7(73), 4098. DOI: 10.21105/joss.04098
+
+**Alineación con reglas existentes:**
+- Refuerza **Regla 0** (soberanía local: el bucle de inferencia activa se ejecuta localmente, sin API cloud).
+- Refuerza **Regla 4** (generación con modelo local: el núcleo de inferencia activa es código determinista local).
+- Refuerza **Regla 14** (optimizar tokens: la acción epistémica reduce incertidumbre, acortando el contexto necesario).
+- Refuerza **Regla 16** (cambios con mejora real: EIG es criterio medible de exploración útil).
+- Refuerza **Regla 17** (investigación externa: citas arriba son fuentes primarias verificables).
+- Refuerza **Regla 18** (equidad de hipótesis: el criterio 2 de causalidad epistémica exige pre-registro y falsación honesta).
+- Refuerza **Regla 19** (modelos ultra-ligeros: el núcleo de inferencia activa es simbólico/probabilístico, no requiere LLM grande).
+
+---
+
+
 ## 2. Definiciones para evitar ambigüedades
 
 | Término | Significado |
