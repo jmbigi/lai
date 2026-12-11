@@ -132,6 +132,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-11_LORA_TOOLCALL.md](CAMBIOS_2026-12-11_LORA_TOOLCALL.md) | LoRA Qwen2.5-0.5B tool-call: CPU training 73 min, 26.5% EM, 39.4% F1 (GPU eval) |
 | [CAMBIOS_2026-12-11_TOOL_CLASSIFIER.md](CAMBIOS_2026-12-11_TOOL_CLASSIFIER.md) | Tool RAG: clasificador DeBERTa multi-label para selección de tools (TinyAgent style) |
 | [CAMBIOS_2026-12-11_REGLA19.md](CAMBIOS_2026-12-11_REGLA19.md) | Regla 19: modelos locales ultra-ligeros especializados y bases de conocimiento verificables (Rules 0/11/17/18) |
 | [CAMBIOS_2026-12-11_REGLA17.md](CAMBIOS_2026-12-11_REGLA17.md) | Regla 17 reforzada: investigación externa obligatoria, IA/LLM solo apoyo (Rules 0/16/17) |
