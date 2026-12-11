@@ -373,3 +373,67 @@ Detalle completo, con URL/DOI y qué se comprobó, en
 3. Medir KV `f16` vs `q8_0` en este equipo y registrar tiempo/memoria.
 4. Implementar REQ-048 antes de cualquier QLoRA.
 5. Solo entonces, REQ-053 con presupuesto de 4 h y auditoría previa.
+
+---
+
+## 11. Inferencia Activa (Active Inference) — Integración con el roadmap de gama baja
+
+**Motivación:** La Regla 20 establece que LAI no debe confundir predicción de siguiente token (inferencia amortizada pasiva) con inferencia activa bajo el Principio de Energía Libre (FEP). En hardware de 4–8 GB, la inferencia activa aporta **exploración dirigida por incertidumbre (EIG)** que reduce drásticamente el contexto y los tokens necesarios (Regla 14), sustituyendo heurísticas ciegas ($\epsilon$-greedy, temperatura) por un término calculable de ganancia de información.
+
+### 11.1 Cómo encaja en las fases existentes
+
+| Fase del roadmap actual | Integración de Inferencia Activa |
+|---|---|
+| **Fase 0 (Línea base, telemetría, auditoría de olvido)** | Añadir métricas de VFE (sorpresa) y EIG por paso; registrar `free_energy_trace.jsonl` junto a `registry.jsonl`. |
+| **Fase 1 (Refinador determinista + RECAP)** | El refinador determinista (REQ-049) es compatible: limpia diffs antes de que el bucle FEP evalúe $G(\pi)$. RECAP (si se decide local, Regla 0) sería un proponente de $\mathbf{B}'$ (transiciones refinadas). |
+| **Fase 2 (Memoria y contexto: KV `q8_0`, especulación)** | **Alto impacto:** la acción epistémica (maximizar EIG) reduce la necesidad de contexto largo. Medir: tokens/tarea con EIG vs. sin EIG en benchmarks propios. KV `q8_0` amplía ventana; EIG la usa eficientemente. |
+| **Fase 3 (Router de reparabilidad)** | Sustituir heurísticas de incertidumbre (entropía, AUROC 0.53–0.57 TERCEROS) por **EIG sobre causas raíz**: acciones de diagnóstico que maximizan $I(\text{Causa}; \text{Evidencia} \mid \pi)$. Recalibrar router tras cada adaptador (Fase 4) vía aprendizaje de $\mathbf{B}$. |
+| **Fase 4 (QLoRA adaptación)** | El núcleo FEP aprende $\mathbf{A}, \mathbf{B}, \mathbf{D}$ online (Dirichlet conjugado) **sin GPU**. QLoRA solo para comprimir el modelo base si el tamaño del POMDP lo requiere. Auditoría de olvido (REQ-048) se extiende a: ¿el adaptador degrada la capacidad de inferencia activa (EIG en tareas de diagnóstico)? |
+| **Fase 5 (IFIM / FIM mínimo)** | IFIM propone $\mathbf{B}_{\text{FIM}}$ (transiciones de infilling); FEP evalúa su EIG en tareas de completado. Métrica propia: adherencia a instrucción + ganancia de información. |
+| **Fase 6 (Destilación)** | Estudiante 1.5B distila **política FEP** ($\pi^* = \arg\min G(\pi)$), no solo logits. Profesor = núcleo FEP + LLM proponente (Wen 2025). Requiere decisión Regla 0 sobre profesor. |
+
+### 11.2 Nuevos REQs derivados (para `.docs/requirements/`)
+
+| REQ | Título | Prioridad | Dependencia |
+|---|---|---|---|
+| REQ-054 | Núcleo Mínimo de Inferencia Activa (VFE/EFE/EIG en NumPy/Rust) | P0 | Fase 0 |
+| REQ-055 | Criterio de Causalidad Epistémica (test laberinto en T automatizado) | P0 | REQ-054 |
+| REQ-056 | LLM como Proponente de Modelos del Mundo (bucle hipótesis→refutación) | P1 | REQ-054, Fase 3 |
+| REQ-057 | Reducción de Modelos Bayesiana sobre Hipótesis LLM | P1 | REQ-056 |
+| REQ-058 | Router de Reparación por EIG (diagnóstico dirigido por información) | P1 | REQ-054, Fase 3 |
+| REQ-059 | Métricas de VFE/EIG en Telemetría y Registro SWE | P1 | REQ-054, Fase 0 |
+
+### 11.3 Validación empírica en 4–8 GB (Regla 12/18)
+
+- **Laberinto en T (implementación NumPy de referencia, §3 del documento base):** éxito ≥ 95 % con EIG, ≤ 55 % sin EIG ($n \ge 200$, IC Wilson 95 %). Criterio de falsación: si con EIG=1.0 no supera 90 % en 200 episodios, revisar implementación.
+- **SWE-bench piloto propio:** medir `(tokens/tarea, resueltas/intentadas)` con y sin bucle FEP en la misma muestra ($n \ge 30$ para comparar, Regla 12).
+- **Gameworld 10k (VERSES AXIOM, TERCEROS):** referencia de eficiencia muestral ~3.175 pasos / 950K params vs DreamerV3 24.207 pasos / 420M. **No medido en LAI**; registrar como TERCEROS.
+- **ARC-AGI-3 `ls20` (Chouhan 2026, TERCEROS):** bucle hipótesis→acción epistémica→refutación→revisión sin recompensa externa.
+
+### 11.4 Alineación con reglas del proyecto
+
+| Regla | Cómo se refuerza |
+|---|---|
+| **Regla 0** | Núcleo FEP 100 % local (NumPy/Rust), sin API cloud. LLM proponente opcional, local (Ollama/llama.cpp). |
+| **Regla 4** | Generación de código de usuario sigue usando LLM local; FEP gobierna *qué* acciones tomar (exploración, diagnóstico, planificación). |
+| **Regla 14** | EIG reduce tokens/contexto al dirigir la exploración a observaciones informativas. Medible: `lai tokens` con/sin FEP. |
+| **Regla 16** | Criterio de causalidad epistémica (EIG=0 vs EIG=1) es evidencia de mejora real, no intuición. |
+| **Regla 17** | Referencias primarias verificadas (Friston 2017, Da Costa 2020, Parr 2022, Champion 2025, Friston 2025/26, Wen 2025, Chouhan 2026, Heins 2022). |
+| **Regla 18** | Pre-registro obligatorio: predicción (EIG>0 mejora éxito) y criterio de falsación (≤90 % en laberinto en T) **antes** de medir. |
+| **Regla 19** | Núcleo FEP es simbólico/probabilístico (≤ 100 KB), no requiere LLM grande. Compatible con modelos ultra-ligeros como proponentes. |
+
+---
+
+## 12. Referencias de Inferencia Activa (añadidas a la tabla del §9)
+
+| # | Referencia | Estado |
+|---|---|---|
+| 17 | Friston, FitzGerald, Rigoli, Schwartenbeck, Pezzulo (2017), *Active Inference: A Process Theory*, Neural Computation 29(1) | ✅ Verificada (DOI 10.1162/NECO_a_00912) |
+| 18 | Da Costa, Parr, Sajid, Veselic, Neacsu, Friston (2020), *Active inference on discrete state-spaces*, J. Math. Psych. 99 | ✅ Verificada (DOI 10.1016/j.jmp.2020.102447) |
+| 19 | Parr, Pezzulo, Friston (2022), *Active Inference: The Free Energy Principle in Mind, Brain, and Behavior*, MIT Press | ✅ Verificada (libro) |
+| 20 | Champion, Bowman, Marković, Grześ (2025), *A concise mathematical description of active inference in discrete time*, J. Math. Psych. / arXiv | ⚠️ Existe (preprint/artículo); verificar DOI final |
+| 21 | Friston, Da Costa, Tschantz, Heins, Buckley, Verbelen, Parr (2025/2026), *Active inference and artificial reasoning*, arXiv:2512.21129 / Nature Communications | ⚠️ Preprint / en revisión; citar como preprint |
+| 22 | Wen (2025), *World Model Proposal and Iterative Falsification with LLMs and Active Inference*, arXiv preprint | ⚠️ Preprint; verificar versión final |
+| 23 | Chouhan (2026), *Toward Turing's Child Machine: Active Inference with LLMs*, Zenodo (mayo 2026) | ⚠️ Preprint Zenodo; no peer-reviewed |
+| 24 | Soothsayer Analytics & VERSES AI (2025–2026), *Third-Party Validation of AXIOM on Gameworld 10k* | ⚠️ Informe técnico terceros; no paper académico |
+| 25 | Heins, Millidge, Demekas, Klein, Friston, Couzin, Tschantz (2022), *pymdp: A Python library for active inference*, JOSS 7(73) | ✅ Verificada (DOI 10.21105/joss.04098) |
