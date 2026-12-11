@@ -127,6 +127,57 @@ lai bench run lai.testing.property --iterations 30
 
 ---
 
+### 7. Núcleo de Inferencia Activa (Active Inference Core) — **NUEVO (Regla 20)**
+**Prioridad: ALTA** | **Estimación: 4-8 semanas**
+
+Implementación del bucle de percepción-acción-aprendizaje bajo el Principio de Energía Libre (FEP) de Friston, diferenciando explícitamente la inferencia activa de la predicción de siguiente token (inferencia amortizada pasiva). Ver **Regla 20** en `DOCUMENTACION_REGLAS.md`.
+
+#### 7.1 Núcleo matemático mínimo (POMDP tiempo discreto)
+- [ ] **Modelo generativo explícito**: matrices $\mathbf{A}$ (verosimilitud $p(o|s)$), $\mathbf{B}$ (transiciones $p(s'|s,a)$), $\mathbf{D}$ (prior $p(s_0)$), $\mathbf{C}$ (log-preferencias $\log \tilde{p}(o)$).
+- [ ] **VFE (Percepción)**: minimización de $F[q] = \mathbb{E}_{q(s)}[\log q(s) - \log p(o,s)]$ respecto a $q(s)$ (actualización bayesiana exacta o campo medio).
+- [ ] **EFE (Acción/Planificación)**: evaluación de políticas $\pi$ via $G(\pi) = \text{Riesgo}(\pi) - \text{EIG}(\pi)$ con:
+  - **Término epistémico (EIG exacta)**: $I(S;O|\pi) = H(q(o|\pi)) - \mathbb{E}_{q(s|\pi)}[H(p(o|s))]$ — ganancia de información esperada.
+  - **Término pragmático (Riesgo)**: $D_{\mathrm{KL}}(q(o|\pi)\Vert \tilde{p}(o))$.
+- [ ] **Aprendizaje de parámetros**: actualización conjugada Dirichlet sobre $\mathbf{A}, \mathbf{B}, \mathbf{D}$ con pseudo-conteos ponderados por $q(s)$.
+- [ ] **Aprendizaje de estructura (Bayesian Model Reduction)**: discriminación entre modelos generativos rivales $\{\mathcal{M}_k\}$ via EFE generalizada.
+
+#### 7.2 Criterios de aceptación (Regla 20 — obligatorios)
+- [ ] **Causalidad epistémica**: anular $\text{EIG}=0$ altera sistemáticamente trayectorias en el entorno de prueba "laberinto en T / habitación oscura con pista" (éxito 100 % con EIG vs ~50 % sin EIG).
+- [ ] **Acoplamiento único**: percepción, aprendizaje y acción optimizan cotas del mismo funcional $F/G$.
+- [ ] **Modelo generativo inspeccionable**: matrices A, B, C, D accesibles y auditables (no caja negra).
+
+#### 7.3 Arquitecturas híbridas LLM + Inferencia Activa (sentido débil → fuerte)
+- [ ] **LLM como proponente de modelos del mundo (Wen 2025; Chouhan 2026)**: LLM genera hipótesis $(\mathbf{A}, \mathbf{B}, \mathbf{C})$ desde descripción simbólica; núcleo FEP instancia POMDP, minimiza $G(\pi)$, ejecuta políticas epistémicas. Bucle cerrado: VFE $F$ supera umbral → refutación → reconsulta LLM con evidencia.
+- [ ] **Reducción de modelos bayesiana sobre hipótesis LLM**: LLM propone conjunto $\{\mathcal{M}_1,\dots,\mathcal{M}_K\}$; núcleo calcula políticas maximizando $I(\mathcal{M};O|\pi)$ y descarta hipótesis via reducción bayesiana.
+- [ ] **Modulación por energía libre en agentes LLM (FEP-Agent, 2026)**: entropía epistémica sobre trayectorias de razonamiento para decidir detener muestreo, consultar herramientas o explorar ramas.
+
+#### 7.4 Integración con stack actual de LAI
+- [ ] **Planner jerárquico (`hierarchy.rs`, `decomposition.rs`)**: sustituir heurísticas de descomposición por políticas que minimizan $G(\pi)$ con horizonte $T>1$.
+- [ ] **Router de reparación (`repair_router.rs`)**: usar término epistémico para seleccionar acciones de diagnóstico que maximicen información sobre causa raíz (vs. escalado ciego).
+- [ ] **Subagent executor (`subagent_executor.rs`)**: cada hoja del plan ejecuta bucle VFE/EFE local con presupuesto de tokens y checkpoint/rollback.
+- [ ] **Contratos de verificación (`contract.rs`, `acceptance.rs`)**: VFE como cota de sorpresa; aceptación requiere $F < \epsilon$ y evidencia de ganancia de información.
+
+#### 7.5 Benchmarks de validación (Regla 12/18)
+- [ ] **Laberinto en T / Dark Room con pista** (implementación NumPy de referencia): éxito ≥ 95 % con EIG, ≤ 55 % sin EIG ($n \ge 200$, IC Wilson 95 %).
+- [ ] **Gameworld 10k (VERSES AXIOM)**: replicar eficiencia muestral ~3k pasos / 950K params vs DreamerV3 24k pasos / 420M params (TERCEROS, no medido en LAI).
+- [ ] **ARC-AGI-3 `ls20` (Chouhan 2026)**: bucle hipótesis→acción epistémica→refutación→revisión sin recompensas externas.
+- [ ] **SWE-bench (piloto propio)**: medir reducción de tokens/contexto al usar acciones epistémicas dirigidas vs. exploración $\epsilon$-greedy.
+
+#### 7.6 Referencias primarias (verificadas, Regla 17)
+- Friston et al. (2017) *Active Inference: A Process Theory*. Neural Computation 29(1). DOI: 10.1162/NECO_a_00912
+- Da Costa et al. (2020) *Active inference on discrete state-spaces*. J. Math. Psych. 99. DOI: 10.1016/j.jmp.2020.102447
+- Parr, Pezzulo, Friston (2022) *Active Inference: The Free Energy Principle in Mind, Brain, and Behavior*. MIT Press.
+- Champion et al. (2025) *A concise mathematical description of active inference in discrete time*. J. Math. Psych. / arXiv.
+- Friston et al. (2025/2026) *Active inference and artificial reasoning*. arXiv:2512.21129 / Nature Communications.
+- Wen (2025) *World Model Proposal and Iterative Falsification with LLMs and Active Inference*. arXiv.
+- Chouhan (2026) *Toward Turing's Child Machine: Active Inference with LLMs*. Zenodo.
+- Soothsayer Analytics & VERSES (2025–2026) *Third-Party Validation of AXIOM on Gameworld 10k*.
+- Heins et al. (2022) *pymdp: A Python library for active inference*. JOSS 7(73). DOI: 10.21105/joss.04098
+
+---
+
+## 🚀 COMANDOS ÚTILES
+
 ## 🚀 COMANDOS ÚTILES
 
 ```bash
