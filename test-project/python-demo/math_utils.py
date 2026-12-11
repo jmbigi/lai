@@ -36,7 +36,7 @@ def fibonacci(n: int) -> int:
     for _ in range(1, n):
         a, b = b, a + b
     return b
-def divide(a: int, b: int) -> int:
+def divide(a: int, b: int) -> float:
     if b == 0:
         raise ZeroDivisionError('Cannot divide by zero')
     return a / b
