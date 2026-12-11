@@ -1,14 +1,14 @@
 {
   "frozen_at": "2026-12-11T00:00:00+00:00",
-  "items": 1537,
+  "items": 5224,
   "items_needed_for_target": 3136,
-  "mde_pp": 4.9994,
-  "reaches_target": false,
-  "sha256": "d18490ad7a69a6f90821971cc4fecd33b8e5aa2a35d316ebd9ad0ada21e6a86c",
-  "source": "combined_ceval_mmlu_deduped",
+  "mde_pp": 2.7118,
+  "reaches_target": true,
+  "sha256": "86be8e88d33f26065a9e8e13abbc3f3ebdd7c8ef6f0a7614bbe8b884f718f266",
+  "source": "combined_ceval_mmlu_expanded_v3",
   "warnings": [
-    "Combined CEval (856) + MMLU (681) = 1537 questions",
-    "MDE \u2248 5.0 pp at 80% power for n=1537",
+    "Combined CEval + MMLU = 5224 questions",
+    "MDE \u2248 2.7 pp at 80% power for n=5224",
     "For 2.5 pp detection at 80% power need ~3136 items",
     "This control set measures CS/AI knowledge forgetting, not basic capabilities"
   ]
