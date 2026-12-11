@@ -4,6 +4,7 @@
 
 pub mod acceptance;
 pub mod acp_server;
+pub mod active_inference;
 pub mod adaptation;
 pub mod adaptive_routing;
 pub mod admission;

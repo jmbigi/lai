@@ -77,6 +77,7 @@ lai_rust/
 | `routing` | model registry + deterministic local-only routing (REQ-007) |
 | `adaptive_routing` | adaptive routing based on observed evidence (REQ-014) |
 | `adaptation` | turns real measurements/verifications into routing evidence (REQ-014) |
+| `active_inference` | Active Inference core (VFE/EFE/EIG) + T-maze epistemic test (REQ-054, REQ-055) |
 | `hierarchy` | deterministic plan tree + depth/cost summary (REQ-008) |
 | `decomposition` | semantic decomposition of hierarchical nodes (local LLM + validator) |
 | `subagent_executor` | per-leaf-node LLM subagents with budget, checkpoint and rollback (REQ-010) |
