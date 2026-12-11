@@ -178,6 +178,12 @@ enum Commands {
             help = "JSON Schema for constrained decoding (llama.cpp/Ollama). Alternative to GBNF."
         )]
         json_schema: Option<String>,
+        #[arg(
+            long,
+            default_value = "false",
+            help = "Enable Tool RAG + Active Inference for intelligent tool selection (REQ-051, REQ-054, REQ-055)"
+        )]
+        tool_rag: bool,
     },
     /// Run RepoMap indexer
     RepoMap {
@@ -896,6 +902,7 @@ async fn main() -> anyhow::Result<()> {
             lora_adapter,
             grammar,
             json_schema,
+            tool_rag,
         }) => {
             // El perfil puede fijarse por entorno (necesario para ablaciones
             // reproducibles sin cambiar la línea de comandos). `--profile`
@@ -939,6 +946,7 @@ async fn main() -> anyhow::Result<()> {
                 grammar,
                 json_schema,
                 no_native_tools: cli.no_native_tools,
+                tool_rag,
             })
             .await;
         }

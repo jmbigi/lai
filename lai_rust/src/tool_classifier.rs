@@ -1,6 +1,7 @@
 //! Tool Classifier Service - DeBERTa-v3-small multi-label classification (REQ-051, REQ-054).
 //!
-//! Simple keyword-based heuristic classifier (fallback until DeBERTa model is ready).
+//! Combines keyword-based heuristic with DeBERTa-v3-small multi-label classification.
+//! Falls back to heuristic when model is not available.
 //!
 //! Referencias:
 //! - TinyAgent (arXiv:2409.00608): DeBERTa-v3-small 16-label multi-label, recall 0.998
@@ -9,6 +10,7 @@
 
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
+use std::process::Command;
 
 /// Tool labels (orden fijo = índice en vector de salida)
 pub const TOOL_LABELS: [&str; 16] = [
@@ -88,11 +90,39 @@ impl ToolClassifier {
         Ok(())
     }
 
-    /// Clasifica una query usando heurística de palabras clave (fallback)
+    /// Clasifica una query usando DeBERTa + heurística de palabras clave
     pub fn classify(&mut self, query: &str) -> anyhow::Result<ToolClassification> {
         self.ensure_initialized()?;
         
-        let query_lower = query.to_lowercase();
+        // Try DeBERTa first
+        let deberta_result = deberta_classify(query, self.config.threshold, &self.config.model_path);
+        
+        if let Ok(mut deberta_class) = deberta_result {
+            // Always include essential tools
+            for essential in essential_tools() {
+                if !deberta_class.tools.contains(&essential.to_string()) {
+                    deberta_class.tools.push(essential.to_string());
+                }
+            }
+            
+            // Ensure probabilities exist for all tools
+            for tool in TOOL_LABELS {
+                deberta_class.probabilities.entry(tool.to_string()).or_insert(0.0);
+            }
+            
+            // Combine DeBERTa above_threshold with essential tools
+            let mut combined_above = deberta_class.above_threshold;
+            for essential in essential_tools() {
+                if !combined_above.contains(&essential.to_string()) {
+                    combined_above.push(essential.to_string());
+                }
+            }
+            deberta_class.above_threshold = combined_above;
+            
+            return Ok(deberta_class);
+        }
+        
+        // Fallback to keyword heuristic
         let mut scores = HashMap::new();
         
         // Puntuación por palabras clave
@@ -110,7 +140,6 @@ impl ToolClassifier {
         
         // Normalizar y filtrar
         let mut probabilities = HashMap::new();
-        let mut above_threshold: Vec<String> = Vec::new();
         let mut tools: Vec<String> = Vec::new();
         
         let max_score = scores.values().fold(0.0f32, |a, &b| a.max(b));
@@ -132,9 +161,8 @@ impl ToolClassifier {
         }
         
         // Fill probabilities for all tools
-        let mut probabilities: HashMap<String, f32> = HashMap::new();
         for tool in TOOL_LABELS {
-            probabilities.insert(tool.to_string(), 0.0);
+            probabilities.entry(tool.to_string()).or_insert(0.0);
         }
         for (tool, &score) in &scores {
             let max_score = scores.values().fold(0.0f32, |a, &b| a.max(b));
@@ -151,7 +179,7 @@ impl ToolClassifier {
         
         Ok(ToolClassification {
             tools: if tools.is_empty() { vec!["read_file".to_string()] } else { tools },
-            probabilities: HashMap::new(),
+            probabilities,
             above_threshold,
         })
     }
@@ -159,7 +187,6 @@ impl ToolClassifier {
     /// Filters tool schemas to only include predicted tools
     pub fn filter_tools(&mut self, all_schemas: &[crate::tools::ToolSchema], query: &str) -> anyhow::Result<Vec<crate::tools::ToolSchema>> {
         let classification = self.classify(query)?;
-        let predicted: HashSet<String> = classification.above_threshold.iter().cloned().collect();
         
         let mut filtered = Vec::new();
         for s in all_schemas {
@@ -174,6 +201,48 @@ impl ToolClassifier {
 
 fn essential_tools() -> HashSet<&'static str> {
     ["read_file", "write_file", "edit", "replace_lines", "grep"].into_iter().collect()
+}
+
+/// Llama al script Python de inferencia DeBERTa
+fn deberta_classify(query: &str, threshold: f32, model_path: &str) -> anyhow::Result<ToolClassification> {
+    let output = Command::new("python3")
+        .args([
+            "/home/kubuntu/lai/experiments/especializacion/infer_tool_classifier.py",
+            query,
+            &threshold.to_string(),
+            model_path,
+        ])
+        .output()?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(anyhow::anyhow!("DeBERTa inference failed: {}", stderr));
+    }
+
+    let stdout = String::from_utf8(output.stdout)?;
+    let result: serde_json::Value = serde_json::from_str(&stdout.trim())?;
+    
+    if let Some(error) = result.get("error") {
+        return Err(anyhow::anyhow!("DeBERTa error: {}", error));
+    }
+
+    let tools = result["tools"].as_array()
+        .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
+        .unwrap_or_default();
+    
+    let probabilities = result["probabilities"].as_object()
+        .map(|obj| obj.iter().filter_map(|(k, v)| v.as_f64().map(|f| (k.clone(), f as f32))).collect())
+        .unwrap_or_default();
+    
+    let above_threshold = result["above_threshold"].as_array()
+        .map(|arr| arr.iter().filter_map(|v| v.as_str().map(|s| s.to_string())).collect())
+        .unwrap_or_default();
+
+    Ok(ToolClassification {
+        tools,
+        probabilities,
+        above_threshold,
+    })
 }
 
 // Global singleton

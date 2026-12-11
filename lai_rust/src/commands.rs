@@ -1062,6 +1062,8 @@ pub struct AutoOptions<'a> {
     /// El modelo no soporta tool calling nativo: no enviar `tools` y usar el
     /// fallback de texto (descripciones en el system prompt + parsers).
     pub no_native_tools: bool,
+    /// Enable Tool RAG + Active Inference for intelligent tool selection (REQ-051, REQ-054, REQ-055)
+    pub tool_rag: bool,
 }
 
 /// Devuelve los paths que un paso de plan puede modificar. Solo se aceptan
@@ -1756,6 +1758,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         grammar: _,
         json_schema: _,
         no_native_tools,
+        tool_rag,
     } = opts;
     println!("🤖 Auto mode: {}", task);
     println!("   Max iterations: {}", max_iterations);
@@ -2081,7 +2084,37 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     let tools = ToolRegistry::new();
 
     // Build tool schema descriptions for the system prompt
-    let tool_schemas = tools.get_tools_schema_for(tool_profile);
+    let mut tool_schemas = tools.get_tools_schema_for(tool_profile);
+
+    // Tool RAG + Active Inference integration (REQ-051, REQ-054, REQ-055)
+    // Filters tools based on the task query using DeBERTa classifier + Active Inference
+    if tool_rag {
+        println!("🧠 Tool RAG + Active Inference enabled: selecting tools for task...");
+        let mut tool_rag_service = crate::tool_rag::ToolRAGService::new(
+            crate::tool_rag::ToolRAGConfig::default()
+        );
+        match tool_rag_service.select_tools(task, &tool_schemas) {
+            Ok(selection) => {
+                println!(
+                    "   Selected {} tools (filtered {}): {}",
+                    selection.selected_tools.len(),
+                    selection.filtered_tools.len(),
+                    selection.selected_tools.join(", ")
+                );
+                if selection.used_active_inference {
+                    println!("   Active Inference used for tool selection");
+                }
+                // Filter tool_schemas to only include selected tools
+                let selected_set: std::collections::HashSet<&str> =
+                    selection.selected_tools.iter().map(|s| s.as_str()).collect();
+                tool_schemas.retain(|t| selected_set.contains(t.name.as_str()));
+            }
+            Err(e) => {
+                eprintln!("⚠ Tool RAG selection failed: {e}. Using all tools.");
+            }
+        }
+    }
+
     let tools_description = build_tools_description(&tool_schemas);
 
     // Native function-calling schemas ([OI]-compatible) for models that support tools
@@ -6050,6 +6083,7 @@ pub async fn cmd_checkpoint(command: crate::memory_store::CheckpointCommands) {
                             grammar: None,
                             json_schema: None,
                             no_native_tools: false,
+                            tool_rag: false,
                         };
                         cmd_auto(opts).await;
                     }
@@ -9376,6 +9410,7 @@ mod dry_run_tests {
             grammar: None,
             json_schema: None,
             no_native_tools: false,
+            tool_rag: false,
         })
         .await;
 
