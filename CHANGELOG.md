@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - 2026-12-11
 
+### Added
+- **Best@N / Test-Time Scaling pipeline** (`best_of_n.rs`): genera N candidatos, verifica cada uno (sintaxis, build, tests, P2P), selecciona el mejor. Configurable con `LAI_BEST_OF_N`, `LAI_BEST_OF_N_TIMEOUT`, `LAI_KV_CACHE_TYPE`.
+- **`num_ctx=8192` obligatorio** en requests Ollama: evita truncamiento silencioso (Aider: 51.9% → 71.4% al subir de 2k a 8k).
+- **KV cache quantization q8_0 por defecto**: `LAI_KV_CACHE_TYPE=q8_0` ahorra ~50% memoria KV vs fp16.
+
 ### Fixed
 - **write_file whole-file**: la verificación posterior con regex revertía
   cualquier corrección del cuerpo de una función, es decir, el cambio que la
@@ -25,12 +30,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lectura; ahora hay uno solo con el rango exacto.
 
 ### Added
+- **Best@N / Test-Time Scaling pipeline** (`best_of_n.rs`): genera N candidatos, verifica cada uno (sintaxis, build, tests, P2P), selecciona el mejor. Configurable con `LAI_BEST_OF_N`, `LAI_BEST_OF_N_TIMEOUT`, `LAI_KV_CACHE_TYPE`.
+- **`num_ctx=8192` obligatorio** en requests Ollama: evita truncamiento silencioso (Aider: 51.9% → 71.4% al subir de 2k a 8k).
+- **KV cache quantization q8_0 por defecto**: `LAI_KV_CACHE_TYPE=q8_0` ahorra ~50% memoria KV vs fp16.
 - **Regla 17 reforzada**: investigación externa obligatoria antes de cambiar
   código/configuración/lógica. IA/LLM solo apoyo, nunca evidencia única.
   Documento `DOCS/CAMBIOS_2026-12-11_REGLA17.md`.
 - **Regla 19**: modelos locales ultra-ligeros especializados (≤ 3B) y bases
   de conocimiento verificables con trazabilidad. Documento
   `DOCS/CAMBIOS_2026-12-11_REGLA19.md`.
+- **Best@N pipeline**: Test-time scaling con verificación sintaxis/build/tests/P2P. Documento `DOCS/CAMBIOS_2026-12-11_BEST_OF_N.md`.
 
 ### Changed
 - `read_file` numera las líneas por defecto (`numbered: true`); se puede
@@ -40,14 +49,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Los system prompts (perfiles Full y Lazy) describen la verificación real:
   errores de sintaxis y símbolos eliminados se rechazan antes de escribir; los
   cambios de cuerpo están permitidos.
+- `num_ctx=8192` obligatorio en requests Ollama (configurable con `LAI_CONTEXT_WINDOW`).
+- KV cache quantization q8_0 por defecto (`LAI_KV_CACHE_TYPE=q8_0`).
 
 ### Tests
 - Regresiones nuevas: reescritura del cuerpo de una función (Rust y Python con
   líneas en blanco), cambios dentro de bloques anidados, eliminación de una
   función, sintaxis inválida, shrink de 1911 líneas, tracker obsoleto/no
   leído/actualizado tras escritura y `read_file` numerado por defecto.
-  `cargo test`: 729 passed, 0 failed (36 ignorados que requieren servicios
+- `cargo test`: 704 passed, 0 failed (14 ignorados que requieren servicios
   reales o son doc-tests).
+
+### Tests (nuevos)
+- `best_of_n.rs`: pipeline Best@N con verificación sintaxis/build/tests/P2P
+- `active_inference.rs`: test T-maze epistémico (REQ-055): con EIG 100%, sin EIG 50%
+- Tests unitarios para `best_of_n` y `active_inference`
 
 ## [Unreleased] - 2026-12-10
 

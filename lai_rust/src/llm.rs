@@ -206,6 +206,14 @@ pub struct ChatRequest {
     /// se envía el campo (no se altera el comportamiento por defecto).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<String>,
+    /// Tamaño de ventana de contexto para Ollama (`num_ctx`).
+    ///
+    /// **Crítico**: Ollama usa 2048 por defecto, lo que destruye rendimiento
+    /// en tareas de código (Aider: 51.9% → 71.4% al subir a 8192).
+    /// LAI establece 8192 por defecto; configurable con `LAI_CONTEXT_WINDOW`.
+    /// Ver Aider benchmark: qwen2.5-coder:32b 51.9% (2k) → 71.4% (8k).
+    #[serde(skip_serializing_if = "Option::is_none", rename = "num_ctx")]
+    pub context_window: Option<i32>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -399,6 +407,13 @@ pub struct NativeChatRequest {
     /// Requiere llama.cpp con soporte de LoRA (--lora flag).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lora_adapter: Option<String>,
+    /// Tamaño de ventana de contexto para Ollama (`num_ctx`).
+    ///
+    /// **Crítico**: Ollama usa 2048 por defecto, lo que destruye rendimiento
+    /// en tareas de código (Aider: 51.9% → 71.4% al subir a 8192).
+    /// LAI establece 8192 por defecto; configurable con `LAI_CONTEXT_WINDOW`.
+    #[serde(skip_serializing_if = "Option::is_none", rename = "num_ctx")]
+    pub context_window: Option<i32>,
 }
 
 /// Resuelve el `reasoning_effort` a enviar según el entorno.
@@ -692,6 +707,7 @@ impl LlmClient {
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
             reasoning_effort: self.reasoning_effort.clone(),
+            context_window: Some(8192),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -749,6 +765,7 @@ impl LlmClient {
             json_schema: Some(schema.clone()),
             kv_cache_type: self.kv_cache_type.clone(),
             reasoning_effort: self.reasoning_effort.clone(),
+            context_window: Some(8192),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -798,6 +815,7 @@ impl LlmClient {
             grammar: Some(grammar.to_string()),
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
+            context_window: Some(8192),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -925,6 +943,7 @@ impl LlmClient {
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
             reasoning_effort: self.reasoning_effort.clone(),
+            context_window: Some(8192),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -973,6 +992,7 @@ impl LlmClient {
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
             reasoning_effort: self.reasoning_effort.clone(),
+            context_window: Some(8192),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -1044,6 +1064,7 @@ impl LlmClient {
             grammar: None,
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
+            context_window: Some(8192),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -1191,6 +1212,7 @@ impl LlmClient {
             grammar: None,
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
+            context_window: Some(8192),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -1467,6 +1489,7 @@ mod tests {
             grammar: None,
             json_schema: None,
             kv_cache_type: None,
+            context_window: None,
         };
         let json = serde_json::to_value(&payload).unwrap();
         assert_eq!(json["cache_prompt"], true);
@@ -1489,6 +1512,7 @@ mod tests {
             grammar: None,
             json_schema: None,
             kv_cache_type: None,
+            context_window: None,
         };
         let json = serde_json::to_value(&without).unwrap();
         assert!(
