@@ -94,6 +94,7 @@ pub mod test_manifest;
 pub mod token_audit;
 pub mod token_budget;
 pub mod tokenizer;
+pub mod tool_rag;
 pub mod tool_classifier;
 pub mod tools;
 pub mod training;
