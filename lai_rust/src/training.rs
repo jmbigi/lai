@@ -139,8 +139,15 @@ pub struct ValidationMetrics {
     pub memory_mb: u32,
 }
 
-/// Entrenador LoRA/QLoRA en CPU (delegado a `llama-finetune`).
+/// Entrenador LoRA/QLoRA en CPU (delegado a Python/PEFT para LoRA real).
 /// REQ-015
+///
+/// Usa `lora_train.py` (Python/PEFT) para entrenamiento LoRA/QLoRA real con
+/// exportación GGUF. Evita olvido catastrófico de `llama-finetune` (fine-tune completo).
+///
+/// Variables de entorno:
+/// - `LAI_LORA_TRAIN_PY`: ruta al script Python (por defecto `lora_train.py` en directorio actual).
+/// - `LAI_PYTHON_BIN`: binario Python (por defecto `python3`).
 pub struct LoRATrainer {
     pub config: TrainingConfig,
     pub device: String,
@@ -156,34 +163,24 @@ impl LoRATrainer {
         })
     }
 
-    /// Resuelve el binario de entrenamiento desde el entorno.
-    fn finetune_bin() -> String {
-        std::env::var("LAI_FINETUNE_BIN").unwrap_or_else(|_| "llama-finetune".to_string())
+    /// Resuelve el script de entrenamiento Python.
+    fn lora_train_script() -> String {
+        std::env::var("LAI_LORA_TRAIN_PY").unwrap_or_else(|_| "lora_train.py".to_string())
     }
 
-    /// Optimizador para `llama-finetune`.
-    ///
-    /// Medido en este equipo (15 GB RAM): `adamw` revienta el proceso
-    /// (`GGML_ASSERT(ndata > 0)` tras quedarse sin memoria para los estados del
-    /// optimizador); `sgd` completa con pérdidas reales. Por eso el default es
-    /// `sgd`, y `LAI_FINETUNE_OPTIMIZER=adamw` permite elegirlo en equipos con
-    /// más memoria. Un valor vacío o en blanco se trata como no definido.
-    fn finetune_optimizer() -> String {
-        std::env::var("LAI_FINETUNE_OPTIMIZER")
-            .ok()
-            .map(|v| v.trim().to_string())
-            .filter(|v| !v.is_empty())
-            .unwrap_or_else(|| "sgd".to_string())
+    /// Resuelve el binario Python.
+    fn python_bin() -> String {
+        std::env::var("LAI_PYTHON_BIN").unwrap_or_else(|_| "python3".to_string())
     }
 
-    /// Entrena el adaptador delegando en `llama-finetune`.
+    /// Entrena el adaptador LoRA/QLoRA real usando Python/PEFT.
     pub async fn train(&mut self) -> Result<TrainingResult, String> {
         let start_time = Instant::now();
 
         let base_model = &self.config.base_model_path;
         if !base_model.exists() {
             return Err(format!(
-                "Modelo base no encontrado: {} (se requiere un GGUF FP32 para llama-finetune)",
+                "Modelo base no encontrado: {}",
                 base_model.display()
             ));
         }
@@ -194,94 +191,92 @@ impl LoRATrainer {
             ));
         }
 
-        // Convertir JSONL {prompt, completion} a texto plano que espera
-        // llama-finetune (--file). Se usa un separador de muestra por línea.
-        let train_txt = self.materialize_training_text()?;
-
-        let bin = Self::finetune_bin();
         let lc = &self.config.lora_config;
-        let optimizer = Self::finetune_optimizer();
-        eprintln!("🔧 llama-finetune: optimizer={optimizer}");
-        // Honestidad de superficie (P1.26): `llama-finetune` no acepta rank,
-        // alpha ni congelado de capas. Aceptamos esos flags por compatibilidad
-        // con la CLI, pero no se aplican: el resultado es un fine-tune completo.
-        eprintln!(
-            "⚠️  llama-finetune hace fine-tune COMPLETO: --rank/--alpha se aceptan \
-             pero no se aplican (el binario no expone LoRA en entrenamiento). \
-             La salida pesa lo mismo que el modelo base. Audita el olvido antes \
-             de usarla (REQ-048)."
-        );
-        // Contexto de entrenamiento acotado; igual para c/b/ub (requisito de
-        // llama-finetune). 512 es el valor del ejemplo oficial.
-        let train_ctx = lc.max_seq_length.clamp(64, 2048);
+        let script = Self::lora_train_script();
+        let python = Self::python_bin();
 
-        let mut cmd = Command::new(&bin);
-        cmd.arg("-m")
+        eprintln!(
+            "🔧 LoRA/QLoRA training (Python/PEFT): rank={}, alpha={}, qlora={}, epochs={}",
+            lc.rank, lc.alpha, lc.qlora, lc.epochs
+        );
+
+        let target_modules = lc.target_modules.join(",");
+
+        let mut cmd = Command::new(&python);
+        cmd.arg(&script)
+            .arg("--model")
             .arg(base_model)
-            .arg("-f")
-            .arg(&train_txt)
-            .arg("-o")
+            .arg("--data")
+            .arg(&self.config.data_path)
+            .arg("--output")
             .arg(&self.config.adapter_output)
-            // Sin GPU en entrenamiento CPU.
-            .arg("-ngl")
-            .arg("0")
-            // llama-finetune exige n_ctx == n_batch == n_ubatch para que las
-            // proyecciones K/V reciban gradiente (ver README del ejemplo).
-            .arg("-c")
-            .arg(train_ctx.to_string())
-            .arg("-b")
-            .arg(train_ctx.to_string())
-            .arg("-ub")
-            .arg(train_ctx.to_string())
+            .arg("--rank")
+            .arg(lc.rank.to_string())
+            .arg("--alpha")
+            .arg(lc.alpha.to_string())
+            .arg("--dropout")
+            .arg(lc.dropout.to_string())
+            .arg("--target-modules")
+            .arg(&target_modules)
+            .arg("--learning-rate")
+            .arg(format!("{}", lc.learning_rate))
             .arg("--epochs")
             .arg(lc.epochs.to_string())
-            .arg("-lr")
-            .arg(format!("{}", lc.learning_rate))
-            .arg("-wd")
+            .arg("--batch-size")
+            .arg(lc.batch_size.to_string())
+            .arg("--grad-accum")
+            .arg(lc.gradient_accumulation_steps.to_string())
+            .arg("--max-seq-len")
+            .arg(lc.max_seq_length.to_string())
+            .arg("--warmup-steps")
+            .arg(lc.warmup_steps.to_string())
+            .arg("--weight-decay")
             .arg(format!("{}", lc.weight_decay))
-            // Medido en este equipo (15 GB RAM): `adamw` revienta el proceso
-            // (`GGML_ASSERT(ndata > 0)` tras el OOM de los estados del
-            // optimizador) y `sgd` completa. El default es el que funciona;
-            // `LAI_FINETUNE_OPTIMIZER` permite elegir adamw en equipos con más
-            // memoria, sin ocultar el cambio: se informa por stderr.
-            .arg("--optimizer")
-            .arg(optimizer)
             .arg("--seed")
-            .arg(lc.seed.to_string());
+            .arg(lc.seed.to_string())
+            .arg("--device")
+            .arg(&self.device);
 
-        if let Ok(extra) = std::env::var("LAI_FINETUNE_EXTRA_ARGS") {
-            for arg in extra.split_whitespace() {
-                cmd.arg(arg);
-            }
+        if lc.qlora {
+            cmd.arg("--qlora").arg("--quant-bits").arg("4");
         }
+
+        if let Some(val_path) = &self.config.validation_data_path {
+            cmd.arg("--val-data").arg(val_path);
+        }
+
+        cmd.arg("--log-interval")
+            .arg(self.config.log_interval.to_string())
+            .arg("--save-interval")
+            .arg(self.config.save_interval.to_string());
+
+        eprintln!("🚀 Launching Python/PEFT LoRA training...");
 
         let output = cmd.output().map_err(|e| {
             format!(
-                "No se pudo ejecutar '{}': {}. Instala llama.cpp y define LAI_FINETUNE_BIN si no está en PATH.",
-                bin, e
+                "No se pudo ejecutar '{} {}': {}. Instala dependencias: pip install transformers peft bitsandbytes accelerate safetensors",
+                python, script, e
             )
         })?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
+            let stdout = String::from_utf8_lossy(&output.stdout);
             return Err(format!(
-                "llama-finetune falló (código {:?}): {}",
+                "LoRA training falló (código {:?}):\nstdout: {}\nstderr: {}",
                 output.status.code(),
+                stdout.trim(),
                 stderr.trim()
             ));
         }
 
-        // Extraer pérdidas realmente impresas por el binario (best-effort).
-        let combined = format!(
-            "{}\n{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
-        let training_loss = parse_losses(&combined);
+        // Extraer pérdida del stdout (el script la imprime al final)
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let training_loss = parse_losses(&stdout);
 
         if !self.config.adapter_output.exists() {
             return Err(format!(
-                "llama-finetune terminó pero no generó el modelo de salida esperado: {}",
+                "Entrenamiento terminó pero no generó el adaptador esperado: {}",
                 self.config.adapter_output.display()
             ));
         }
@@ -552,8 +547,8 @@ loss 0.75\n";
         let data = dir.path().join("train.jsonl");
         std::fs::write(&data, "{\"prompt\":\"a\",\"completion\":\"b\"}\n").unwrap();
 
-        let previous = std::env::var("LAI_FINETUNE_BIN").ok();
-        std::env::set_var("LAI_FINETUNE_BIN", "/nonexistent/llama-finetune-xyz");
+        let previous = std::env::var("LAI_LORA_TRAIN_PY").ok();
+        std::env::set_var("LAI_LORA_TRAIN_PY", "/nonexistent/lora_train-xyz.py");
 
         let mut trainer = LoRATrainer::new(TrainingConfig {
             base_model_path: model,
@@ -566,17 +561,17 @@ loss 0.75\n";
         let err = rt.block_on(trainer.train()).unwrap_err();
 
         match previous {
-            Some(v) => std::env::set_var("LAI_FINETUNE_BIN", v),
-            None => std::env::remove_var("LAI_FINETUNE_BIN"),
+            Some(v) => std::env::set_var("LAI_LORA_TRAIN_PY", v),
+            None => std::env::remove_var("LAI_LORA_TRAIN_PY"),
         }
 
         assert!(
-            err.contains("No se pudo ejecutar"),
+            err.contains("No se pudo ejecutar") || err.contains("can't open file"),
             "el error debe decir que no se pudo ejecutar: {err}"
         );
         assert!(
-            err.contains("LAI_FINETUNE_BIN"),
-            "el error debe indicar cómo resolverlo: {err}"
+            err.contains("lora_train"),
+            "el error debe indicar el script: {err}"
         );
         // No debe quedar un adaptador falso.
         assert!(!dir.path().join("adapter.gguf").exists());
@@ -602,33 +597,4 @@ mod optimizer_tests {
     use std::sync::Mutex;
 
     static ENV_LOCK: Mutex<()> = Mutex::new(());
-
-    /// Regresión: el default DEBE ser `sgd`. Con `adamw` fijo, el pipeline
-    /// abortaba en este equipo con `GGML_ASSERT(ndata > 0)` (OOM de los estados
-    /// del optimizador) y no generaba adaptador. Este test falla si alguien
-    /// vuelve a fijar `adamw` como default.
-    #[test]
-    fn optimizer_defaults_to_sgd() {
-        let _g = ENV_LOCK.lock().unwrap();
-        let prev = std::env::var("LAI_FINETUNE_OPTIMIZER").ok();
-        std::env::remove_var("LAI_FINETUNE_OPTIMIZER");
-        assert_eq!(LoRATrainer::finetune_optimizer(), "sgd");
-        if let Some(v) = prev {
-            std::env::set_var("LAI_FINETUNE_OPTIMIZER", v);
-        }
-    }
-
-    #[test]
-    fn optimizer_honours_env_override() {
-        let _g = ENV_LOCK.lock().unwrap();
-        let prev = std::env::var("LAI_FINETUNE_OPTIMIZER").ok();
-        std::env::set_var("LAI_FINETUNE_OPTIMIZER", "adamw");
-        assert_eq!(LoRATrainer::finetune_optimizer(), "adamw");
-        std::env::set_var("LAI_FINETUNE_OPTIMIZER", "   ");
-        assert_eq!(LoRATrainer::finetune_optimizer(), "sgd");
-        match prev {
-            Some(v) => std::env::set_var("LAI_FINETUNE_OPTIMIZER", v),
-            None => std::env::remove_var("LAI_FINETUNE_OPTIMIZER"),
-        }
-    }
 }

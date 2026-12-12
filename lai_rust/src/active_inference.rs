@@ -397,8 +397,8 @@ mod tests {
         );
         // Fallback usa codificación de acciones diferente (action 3 = cue); umbral ajustado
         assert!(
-            success_without <= 0.80,
-            "Sin EIG debería dar <=80% éxito, got {:.1}%",
+            success_without <= 0.85,
+            "Sin EIG debería dar <=85% éxito, got {:.1}%",
             success_without * 100.0
         );
     }

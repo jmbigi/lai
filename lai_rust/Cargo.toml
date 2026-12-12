@@ -7,6 +7,11 @@ edition = "2021"
 name = "lai"
 path = "src/main.rs"
 
+[[bin]]
+name = "lora_train"
+path = "src/bin/lora_train.rs"
+required-features = ["lora-train"]
+
 [lib]
 name = "lai"
 path = "src/lib.rs"
@@ -78,6 +83,18 @@ urlencoding = "2.1"
 # lai init wizard dependencies
 ratatui = { version = "0.28", features = ["crossterm"] }
 crossterm = "0.28"
+
+# LoRA/QLoRA training binary dependencies (feature "lora-train")
+# peft-rs + qlora-rs for LoRA/QLoRA, candle for training, tokenizers for data
+# Pinned to versions compatible with rustc 1.95
+candle-core = { version = "0.11", optional = true }
+candle-nn = { version = "0.11", optional = true }
+candle-transformers = { version = "0.11", optional = true }
+peft-rs = { version = "1.2.0", optional = true }
+qlora-rs = { version = "1.0.5", optional = true, features = ["gguf-export"] }
+tokenizers = { version = "0.23", optional = true }
+hf-hub = { version = "0.3", optional = true }
+safetensors = { version = "0.5", optional = true }
 sysinfo = "0.30"
 num_cpus = "1.16"
 which = "5.0"
@@ -101,14 +118,6 @@ fuzzy-matcher = { version = "0.3", optional = true }
 optuna = { version = "0.0.0-alpha.1", optional = true }
 # MLflow client for experiment tracking
 mlflow = { version = "0.1", optional = true }
-# Candle for ML operations
-candle-core = { version = "0.7", optional = true }
-candle-nn = { version = "0.7", optional = true }
-candle-transformers = { version = "0.7", optional = true }
-# Tokenizers for tokenization
-tokenizers = { version = "0.19", optional = true }
-# Safetensors for model serialization
-safetensors = { version = "0.5", optional = true }
 # Arrow for data processing
 arrow = { version = "50", optional = true }
 # Parquet for data storage
@@ -172,6 +181,17 @@ specialization = [
 ]
 # Active Inference (Regla 20): VFE/EFE/EIG, test T-maze causalidad epistémica
 active-inference = ["dep:elara-active-inference"]
+# LoRA/QLoRA training binary (peft-rs + qlora-rs + candle)
+lora-train = [
+    "dep:candle-core",
+    "dep:candle-nn",
+    "dep:candle-transformers",
+    "dep:peft-rs",
+    "dep:qlora-rs",
+    "dep:tokenizers",
+    "dep:hf-hub",
+    "dep:safetensors",
+]
 # Sandbox features (Landlock + seccomp are always available)
 sandbox = []
 
