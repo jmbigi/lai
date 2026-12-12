@@ -3,12 +3,15 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **9**. Modelos: **4** (`gpt-oss:20b`, `qwen2.5-0.5b`, `qwen3-8b`, `qwen3:1.7b`).
+Corridas registradas: **13**. Modelos: **6** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen3-8b`, `qwen3:1.7b`).
 
 ## Tabla histórica
 
 | Fecha | Modelo | Config | n | Resueltas | Tasa e2e | IC 95 % | Estado |
 |---|---|---|---:|---:|---:|---|---|
+| — | `Qwen2.5-0.5B-Instruct` | — | 0 | 0 | — | [— – —] | ✔ reportable |
+| — | `patch_refiner (deterministic)` | — | 0 | 0 | — | [— – —] | ✔ reportable |
+| — | `Qwen2.5-0.5B-Instruct` | — | 0 | 0 | — | [— – —] | ✔ reportable |
 | 2026-11-27 | `qwen3-8b` | ctx 18432, ngl 50, full, Q4_K_M | 10 | 2 | 20.0 % | [5.7 % – 51.0 %] | ⚠ preliminar |
 | 2026-11-28 | `qwen3-8b` | ctx 16384, ngl 99, full, Q4_K_M | 10 | 1 | 10.0 % | [1.8 % – 40.4 %] | ⚠ preliminar |
 | 2026-11-28 | `qwen3-8b` | ctx 16384, ngl 99, full, Q4_K_M | 62 | 8 | 12.9 % | [6.7 % – 23.4 %] | ✔ reportable |
@@ -18,6 +21,18 @@ Corridas registradas: **9**. Modelos: **4** (`gpt-oss:20b`, `qwen2.5-0.5b`, `qwe
 | 2026-12-02 | `gpt-oss:20b` | ctx 32768, bash | 10 | 1 | 10.0 % | [1.8 % – 40.4 %] | ⚠ preliminar |
 | 2026-12-07 | `qwen2.5-0.5b` | ctx 16384, ngl 0, bash, Q4_K_M | 3 | 0 | 0.0 % | [0.0 % – 56.1 %] | ⚠ preliminar |
 | 2026-12-07 | `qwen3:1.7b` | ctx 16384, ngl 0, bash, Q4_K_M | 30 | 1 | 3.3 % | [0.6 % – 16.7 %] | ✔ reportable |
+| 2026-12-12 | `qwen3-8b` | ctx 32768, ngl 99, full, Q4_K_M | 10 | 1 | 10.0 % | [1.8 % – 40.4 %] | ⚠ preliminar |
+
+## Progreso — `Qwen2.5-0.5B-Instruct`
+
+```
+Progreso de `Qwen2.5-0.5B-Instruct` (2 corrida(s) registrada(s))
+
+    lora_toolcall_qwen0.5b_20261211  None/None = 0.0 % [0.0 % – 0.0 %]  —
+    qlora_qwen0.5b_20261211_test     None/None = 0.0 % [0.0 % – 0.0 %]  (+0.0 pp)  —
+
+Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
+```
 
 ## Progreso — `gpt-oss:20b`
 
@@ -25,6 +40,16 @@ Corridas registradas: **9**. Modelos: **4** (`gpt-oss:20b`, `qwen2.5-0.5b`, `qwe
 Progreso de `gpt-oss:20b` (1 corrida(s) registrada(s))
 
   2026-12-02  gptoss-20b-pilot10               1/10 = 10.0 % [1.8 % – 40.4 %]  ctx 32768, bash
+
+Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
+```
+
+## Progreso — `patch_refiner (deterministic)`
+
+```
+Progreso de `patch_refiner (deterministic)` (1 corrida(s) registrada(s))
+
+    patch_refiner_measurement_20261211 None/None = 0.0 % [0.0 % – 0.0 %]  —
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```
@@ -42,7 +67,7 @@ Los deltas solo son interpretables si las corridas comparten muestra y harness (
 ## Progreso — `qwen3-8b`
 
 ```
-Progreso de `qwen3-8b` (6 corrida(s) registrada(s))
+Progreso de `qwen3-8b` (7 corrida(s) registrada(s))
 
   2026-11-27  qwen3-8b-final                   2/10 = 20.0 % [5.7 % – 51.0 %]  ctx 18432, ngl 50, full, Q4_K_M
   2026-11-28  qwen3-8b-20261128-local          1/10 = 10.0 % [1.8 % – 40.4 %]  (-10.0 pp)  ctx 16384, ngl 99, full, Q4_K_M
@@ -50,6 +75,7 @@ Progreso de `qwen3-8b` (6 corrida(s) registrada(s))
   2026-11-29  qwen3-8b-n62-fixes               8/62 = 12.9 % [6.7 % – 23.4 %]  (+0.0 pp)  ctx 16384, ngl 99, full, Q4_K_M
   2026-11-29  qwen3-8b-n62-clean               7/62 = 11.3 % [5.6 % – 21.5 %]  (-1.6 pp)  ctx 16384, ngl 99, full, Q4_K_M
   2026-11-30  qwen3-8b-n62-editproto           7/62 = 11.3 % [5.6 % – 21.5 %]  (+0.0 pp)  ctx 32768, ngl 99, full, Q4_K_M
+  2026-12-12  qwen3-8b-toolrag-20261212        1/10 = 10.0 % [1.8 % – 40.4 %]  (-1.3 pp)  ctx 32768, ngl 99, full, Q4_K_M
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```
@@ -68,15 +94,16 @@ Los deltas solo son interpretables si las corridas comparten muestra y harness (
 
 | Motivo | Casos |
 |---|---:|
-| `tool_edit_not_found` | 7 |
-| `tool_repeat_identical` | 6 |
-| `tool_already_applied` | 5 |
-| `finished_without_edit` | 5 |
-| `truncated_output` | 2 |
-| `tool_path_missing` | 2 |
-| `tool_patch_rejected` | 1 |
-| `loop_stopped` | 1 |
+| `tool_edit_not_found` | 8 |
+| `tool_repeat_identical` | 7 |
+| `finished_without_edit` | 7 |
+| `tool_already_applied` | 6 |
+| `tool_path_missing` | 4 |
+| `truncated_output` | 3 |
+| `tool_patch_rejected` | 2 |
+| `loop_stopped` | 2 |
 | `explored_without_edit` | 1 |
+| `no_tool_calls` | 1 |
 
 Clasificado automáticamente de la salida del agente (`run_eval.classify_empty_reason`). Un parche vacío por fallo de herramienta es arreglable; uno por `finished_without_edit` es capacidad del modelo.
 
