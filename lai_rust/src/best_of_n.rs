@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 use tokio::time::timeout;
 
 use crate::llm::LlmClient;
-use crate::tools::{ToolRegistry, ToolContext};
+use crate::tools::{ToolContext, ToolRegistry};
 
 /// Configuración de Best@N
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -100,7 +100,10 @@ pub struct PatchVerifier {
 impl PatchVerifier {
     pub fn new(config: BestOfNConfig) -> Self {
         let project_dir = config.project_dir.clone();
-        Self { config, project_dir }
+        Self {
+            config,
+            project_dir,
+        }
     }
 
     /// Verifica un patch aplicándolo y comprobando sintaxis/build/tests
@@ -244,7 +247,14 @@ impl PatchVerifier {
     async fn run_rust_syntax_check(&self, path: &Path) -> bool {
         // Check single file with rustc --emit=metadata
         let output = Command::new("rustc")
-            .args(["--edition", "2021", "--emit=metadata", "-o", "/dev/null", path.to_str().unwrap()])
+            .args([
+                "--edition",
+                "2021",
+                "--emit=metadata",
+                "-o",
+                "/dev/null",
+                path.to_str().unwrap(),
+            ])
             .current_dir(&self.project_dir)
             .output();
         match output {
@@ -302,12 +312,22 @@ impl PatchVerifier {
 
     fn calculate_score(&self, result: &CandidateResult) -> f64 {
         let mut score = 0.0;
-        if result.syntax_ok { score += 1.0; }
-        if result.build_ok { score += 2.0; }
-        if result.tests_passed { score += 3.0; }
-        if result.p2p_ok { score += 2.0; }
+        if result.syntax_ok {
+            score += 1.0;
+        }
+        if result.build_ok {
+            score += 2.0;
+        }
+        if result.tests_passed {
+            score += 3.0;
+        }
+        if result.p2p_ok {
+            score += 2.0;
+        }
         // Penalize errors
-        if result.error.is_some() { score -= 5.0; }
+        if result.error.is_some() {
+            score -= 5.0;
+        }
         score
     }
 
@@ -330,7 +350,12 @@ pub struct BestOfNPipeline {
 impl BestOfNPipeline {
     pub fn new(llm: LlmClient, config: BestOfNConfig, tools: ToolRegistry) -> Self {
         let verifier = PatchVerifier::new(config.clone());
-        Self { llm, verifier, config, tools }
+        Self {
+            llm,
+            verifier,
+            config,
+            tools,
+        }
     }
 
     /// Ejecuta Best@N para una tarea de generación de código
@@ -352,7 +377,7 @@ impl BestOfNPipeline {
             }
 
             let candidate_start = Instant::now();
-            
+
             // Generate candidate with LLM
             let prompt = self.build_generation_prompt(task, context, i);
             let response = self.generate_with_timeout(&prompt).await;
@@ -363,17 +388,17 @@ impl BestOfNPipeline {
                 // Extract patch from response
                 if let Some(patch) = self.extract_patch(&response) {
                     let files = self.extract_files(&patch);
-                    
+
                     // Verify
                     let mut result = self.verifier.verify_patch(&patch, &files).await;
                     result.index = n_generated;
                     result.generation_time_ms = generation_time;
-                    
+
                     n_generated += 1;
                     if result.error.is_none() || result.score > 0.0 {
                         n_verified += 1;
                     }
-                    
+
                     if result.score > best_score {
                         best_score = result.score;
                         best = Some(result.clone());
@@ -403,14 +428,16 @@ impl BestOfNPipeline {
 
     async fn detect_project_type(&mut self) {
         let project_path = Path::new(&self.config.project_dir);
-        
+
         // Rust
         if project_path.join("Cargo.toml").exists() {
             self.config.build_cmd = Some("cargo build".to_string());
             self.config.test_cmd = Some("cargo test".to_string());
         }
         // Python
-        else if project_path.join("pyproject.toml").exists() || project_path.join("requirements.txt").exists() {
+        else if project_path.join("pyproject.toml").exists()
+            || project_path.join("requirements.txt").exists()
+        {
             self.config.build_cmd = Some("python -m py_compile".to_string());
             self.config.test_cmd = Some("pytest".to_string());
         }
@@ -426,28 +453,37 @@ impl BestOfNPipeline {
         prompt.push_str("Eres un ingeniero de software experto. Genera un parche (diff unificado) para resolver la tarea.\n\n");
         prompt.push_str(&format!("TAREA: {}\n\n", task));
         prompt.push_str(&format!("CONTEXTO:\n{}\n\n", context));
-        prompt.push_str("FORMATO DE SALIDA: Diff unificado (git diff) con encabezados --- y +++.\n");
+        prompt
+            .push_str("FORMATO DE SALIDA: Diff unificado (git diff) con encabezados --- y +++.\n");
         prompt.push_str("Solo responde con el diff, sin explicaciones adicionales.\n");
-        
+
         if attempt > 0 {
-            prompt.push_str(&format!("\nINTENTO {}: Intenta un enfoque diferente al anterior.\n", attempt + 1));
+            prompt.push_str(&format!(
+                "\nINTENTO {}: Intenta un enfoque diferente al anterior.\n",
+                attempt + 1
+            ));
         }
-        
+
         prompt
     }
 
     async fn generate_with_timeout(&self, prompt: &str) -> Result<String> {
         let timeout_duration = Duration::from_secs(self.config.max_per_candidate_secs);
         let prompt_with_cache = format!("cache_prompt: true\n{}", prompt);
-        
-        let result = timeout(Duration::from_secs(self.config.max_per_candidate_secs), 
-            self.llm.chat_text_with_max_tokens(&prompt_with_cache, 4096)
-        ).await;
+
+        let result = timeout(
+            Duration::from_secs(self.config.max_per_candidate_secs),
+            self.llm.chat_text_with_max_tokens(&prompt_with_cache, 4096),
+        )
+        .await;
 
         match result {
             Ok(Ok(response)) => Ok(response),
             Ok(Err(e)) => Err(e),
-            Err(_) => anyhow::bail!("Generation timeout after {}s", self.config.max_per_candidate_secs),
+            Err(_) => anyhow::bail!(
+                "Generation timeout after {}s",
+                self.config.max_per_candidate_secs
+            ),
         }
     }
 
@@ -455,13 +491,13 @@ impl BestOfNPipeline {
         // Extract unified diff from response
         // Look for ```diff ... ``` or raw diff
         if let Some(start) = response.find("```diff") {
-            if let Some(end) = response[start+7..].find("```") {
-                return Some(response[start+7..start+7+end].trim().to_string());
+            if let Some(end) = response[start + 7..].find("```") {
+                return Some(response[start + 7..start + 7 + end].trim().to_string());
             }
         }
         if let Some(start) = response.find("--- ") {
             if let Some(end) = response[start..].find("\n\n") {
-                return Some(response[start..start+end].trim().to_string());
+                return Some(response[start..start + end].trim().to_string());
             }
             return Some(response[start..].trim().to_string());
         }
@@ -510,14 +546,14 @@ mod tests {
     async fn test_patch_verifier_apply() {
         let config = BestOfNConfig::default();
         let verifier = PatchVerifier::new(config);
-        
+
         let patch = r#"--- a/test.txt
 +++ b/test.txt
 @@ -1 +1 @@
 -old
 +new
 "#;
-        
+
         let result = verifier.apply_patch(patch).await;
         // This will fail in test env but shouldn't panic
         assert!(result.is_err() || result.is_ok());

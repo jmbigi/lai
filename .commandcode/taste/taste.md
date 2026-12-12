@@ -1,0 +1,1 @@
+- Expects deeper, more exhaustive internet research before finalizing analysis or recommendations; an initial verification pass may be considered insufficient. Confidence: 0.6

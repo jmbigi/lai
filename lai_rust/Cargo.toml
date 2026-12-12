@@ -124,6 +124,13 @@ libseccomp = { version = "0.3" }
 # nix for Landlock syscall wrappers
 nix = { version = "0.28" }
 
+# Inferencia Activa (VFE/EFE/EIG) sobre POMDPs discretos — Regla 20
+# Puro Rust, cero dependencias. VFE (percepción), EFE (planificación con EIG exacta),
+# aprendizaje Dirichlet conjugado, test T-maze causalidad epistémica.
+elara-active-inference = { version = "0.1", optional = true }
+
+
+
 # Windows AppContainer backend for the cross-platform sandbox.
 [target.'cfg(target_os = "windows")'.dependencies]
 winapi = { version = "0.3", features = [
@@ -163,6 +170,8 @@ specialization = [
     "dep:arrow",
     "dep:parquet",
 ]
+# Active Inference (Regla 20): VFE/EFE/EIG, test T-maze causalidad epistémica
+active-inference = ["dep:elara-active-inference"]
 # Sandbox features (Landlock + seccomp are always available)
 sandbox = []
 

@@ -1,0 +1,1 @@
+{"rustc":5654409564506437737,"features":"[]","declared_features":"[\"nightly\"]","target":4712552111018528150,"profile":17665183640080672258,"path":17755110817371193834,"deps":[],"local":[{"CheckDepInfo":{"dep_info":"release/.fingerprint/static_assertions-87fdb49a085f58eb/dep-lib-static_assertions","checksum":false}}],"rustflags":[],"config":8247474407144887393,"compile_kind":0}

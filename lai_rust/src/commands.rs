@@ -2090,9 +2090,8 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     // Filters tools based on the task query using DeBERTa classifier + Active Inference
     if tool_rag {
         println!("🧠 Tool RAG + Active Inference enabled: selecting tools for task...");
-        let mut tool_rag_service = crate::tool_rag::ToolRAGService::new(
-            crate::tool_rag::ToolRAGConfig::default()
-        );
+        let mut tool_rag_service =
+            crate::tool_rag::ToolRAGService::new(crate::tool_rag::ToolRAGConfig::default());
         match tool_rag_service.select_tools(task, &tool_schemas) {
             Ok(selection) => {
                 println!(
@@ -2105,8 +2104,11 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
                     println!("   Active Inference used for tool selection");
                 }
                 // Filter tool_schemas to only include selected tools
-                let selected_set: std::collections::HashSet<&str> =
-                    selection.selected_tools.iter().map(|s| s.as_str()).collect();
+                let selected_set: std::collections::HashSet<&str> = selection
+                    .selected_tools
+                    .iter()
+                    .map(|s| s.as_str())
+                    .collect();
                 tool_schemas.retain(|t| selected_set.contains(t.name.as_str()));
             }
             Err(e) => {

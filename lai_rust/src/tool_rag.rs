@@ -12,6 +12,9 @@
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
 
+#[cfg(feature = "active-inference")]
+use crate::active_inference::ActiveInferenceEngine;
+#[cfg(not(feature = "active-inference"))]
 use crate::active_inference::SimpleAgent;
 use crate::tools::ToolSchema;
 
@@ -116,6 +119,9 @@ pub struct AIPlanStep {
 pub struct ToolRAGService {
     config: ToolRAGConfig,
     classifier: Option<crate::tool_classifier::ToolClassifier>,
+    #[cfg(feature = "active-inference")]
+    ai_agent: Option<ActiveInferenceEngine>,
+    #[cfg(not(feature = "active-inference"))]
     ai_agent: Option<SimpleAgent>,
     initialized: bool,
 }
@@ -138,14 +144,23 @@ impl ToolRAGService {
 
         // Inicializar classifier
         if self.config.enable_classifier {
-            let config = self.config.classifier_config.clone()
-                .unwrap_or_default();
+            let config = self.config.classifier_config.clone().unwrap_or_default();
             self.classifier = Some(crate::tool_classifier::ToolClassifier::new(config));
         }
 
         // Inicializar Active Inference agent
         if self.config.enable_active_inference {
-            self.ai_agent = Some(SimpleAgent::new());
+            #[cfg(feature = "active-inference")]
+            {
+                let (a, b, c, d) = crate::active_inference::build_tmaze_pomdp();
+                let engine = crate::active_inference::ActiveInferenceEngine::new(a, b, c, d)
+                    .map_err(|e| anyhow::anyhow!("ActiveInferenceEngine init failed: {}", e))?;
+                self.ai_agent = Some(engine);
+            }
+            #[cfg(not(feature = "active-inference"))]
+            {
+                self.ai_agent = Some(SimpleAgent::new());
+            }
         }
 
         self.initialized = true;
@@ -153,7 +168,11 @@ impl ToolRAGService {
     }
 
     /// Selecciona tools usando classifier + Active Inference
-    pub fn select_tools(&mut self, query: &str, available_tools: &[ToolSchema]) -> Result<ToolSelection> {
+    pub fn select_tools(
+        &mut self,
+        query: &str,
+        available_tools: &[ToolSchema],
+    ) -> Result<ToolSelection> {
         self.ensure_initialized()?;
 
         let mut selected = Vec::new();
@@ -182,7 +201,14 @@ impl ToolRAGService {
                     eig_values.insert(tool.to_string(), eig);
 
                     // Si EIG > threshold, añadir a selección
-                    if self.config.ai_config.as_ref().map(|c| c.eig_threshold).unwrap_or(0.3) < eig {
+                    if self
+                        .config
+                        .ai_config
+                        .as_ref()
+                        .map(|c| c.eig_threshold)
+                        .unwrap_or(0.3)
+                        < eig
+                    {
                         if !selected.contains(&tool.to_string()) {
                             selected.push(tool.to_string());
                         }
@@ -228,8 +254,8 @@ impl ToolRAGService {
         })
     }
 
-    /// Estima EIG para una herramienta (método estático para evitar problemas de borrow checker)
-    fn estimate_tool_eig_static(_agent: &SimpleAgent, tool: &str) -> f32 {
+    /// Estima EIG para una herramienta (genérico para ambos tipos de agente)
+    fn estimate_tool_eig_static(_agent: &dyn std::any::Any, tool: &str) -> f32 {
         // EIG aproximado basado en la política actual del agente
         // Tool epistémicas (grep, find_files, repo_map) tienen EIG alto
         match tool {
@@ -256,10 +282,17 @@ impl ToolRAGService {
         if self.config.enable_active_inference {
             // First, select tools (this may initialize ai_agent)
             let tools = self.select_tools(query, available_tools)?;
-            
+
             // Then use ai_agent if available
             if let Some(ref mut ai_agent) = self.ai_agent {
                 // Usar Active Inference para planificar
+                #[cfg(feature = "active-inference")]
+                let _ctx = {
+                    // Con feature: usar test T-maze real
+                    let _ = crate::active_inference::tmaze_causality_gate();
+                    "epistemic"
+                };
+                #[cfg(not(feature = "active-inference"))]
                 let _ctx = if crate::active_inference::run_tmaze_epistemic_test(1, true) > 0.9 {
                     "epistemic"
                 } else {
@@ -269,15 +302,15 @@ impl ToolRAGService {
                 for (i, tool) in tools.selected_tools.iter().enumerate() {
                     let eig = Self::estimate_tool_eig_static(ai_agent, tool);
                     total_eig += eig;
-                    
+
                     steps.push(AIPlanStep {
                         tool: tool.clone(),
                         args: serde_json::json!({}),
                         eig,
-                        rationale: format!("Paso {}: usar {} para {}", i+1, tool, query),
+                        rationale: format!("Paso {}: usar {} para {}", i + 1, tool, query),
                     });
                 }
-                
+
                 total_vfe = 0.5;
                 total_efe = total_eig + 0.5;
             }
@@ -294,22 +327,37 @@ impl ToolRAGService {
 
 // Tool labels (deben coincidir con tool_classifier)
 pub const TOOL_LABELS: [&str; 16] = [
-    "read_file", "write_file", "edit", "replace_lines", "grep",
-    "find_files", "list_dir", "run_command", "bash", "run_python",
-    "apply_patch", "repo_map", "todo", "load_tools", "git_add", "git_commit",
+    "read_file",
+    "write_file",
+    "edit",
+    "replace_lines",
+    "grep",
+    "find_files",
+    "list_dir",
+    "run_command",
+    "bash",
+    "run_python",
+    "apply_patch",
+    "repo_map",
+    "todo",
+    "load_tools",
+    "git_add",
+    "git_commit",
 ];
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::{ToolRegistry, ToolProfile};
+    use crate::tools::{ToolProfile, ToolRegistry};
 
     #[test]
     fn test_tool_selection_with_classifier() {
         let mut service = ToolRAGService::new(ToolRAGConfig::default());
         let tools = ToolRegistry::new().get_tools_schema_for(ToolProfile::Full);
-        
-        let result = service.select_tools("lee el archivo src/main.rs", &tools).unwrap();
+
+        let result = service
+            .select_tools("lee el archivo src/main.rs", &tools)
+            .unwrap();
         assert!(result.selected_tools.contains(&"read_file".to_string()));
     }
 
@@ -320,7 +368,9 @@ mod tests {
             ..Default::default()
         });
         let tools = ToolRegistry::new().get_tools_schema_for(ToolProfile::Full);
-        let plan = service.generate_plan("lee archivo y busca TODO", &tools).unwrap();
+        let plan = service
+            .generate_plan("lee archivo y busca TODO", &tools)
+            .unwrap();
         assert!(!plan.steps.is_empty());
     }
 }

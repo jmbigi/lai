@@ -10,6 +10,12 @@
 //! binario imprima). Si el binario o el modelo no existen, se falla de forma
 //! explícita en lugar de simular un resultado.
 //!
+//! NOTA: `llama-finetune` realiza fine-tune COMPLETO (reescribe todos los pesos),
+//! no LoRA real. Esto causa olvido catastrófico (−10 pp, McNemar p=0.0008, ADR-0011).
+//! Backend LoRA real (`aprender-train` v0.76+) tiene conflictos de dependencias
+//! (candle-core, arrow) y no tiene binario CLI. Pendiente: evaluar alternativas
+//! (axolotl-rs, PEFT bindings, o PR llama.cpp LoRA nativo).
+//!
 //! Variables de entorno:
 //! - `LAI_FINETUNE_BIN`: ruta al binario (por defecto `llama-finetune` en PATH).
 //! - `LAI_FINETUNE_EXTRA_ARGS`: argumentos adicionales separados por espacios.

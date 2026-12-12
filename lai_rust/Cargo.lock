@@ -1172,6 +1172,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
+name = "elara-active-inference"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "071ca3ba4e239bf544e94736ea4ab5ea06d253fde947cb03897d6417498ecdb6"
+
+[[package]]
 name = "encode_unicode"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2074,6 +2080,7 @@ dependencies = [
  "crossterm",
  "difference",
  "dirs",
+ "elara-active-inference",
  "futures-util",
  "fuzzy-matcher",
  "glob",
