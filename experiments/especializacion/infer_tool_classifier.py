@@ -42,7 +42,7 @@ def classify_query(model, tokenizer, query, device, threshold=0.5, max_len=256):
     # Build result
     probabilities = {tool: float(probs[i]) for i, tool in enumerate(LAI_TOOLS)}
     selected = [tool for i, tool in enumerate(LAI_TOOLS) if probs[i] >= threshold]
-    above_threshold = [tool for i, tool in enumerate(LAI_TOOLS) if probs[i] >= 0.3]
+    above_threshold = [tool for i, tool in enumerate(LAI_TOOLS) if probs[i] >= threshold]
     
     # Always include at least read_file
     if not selected:

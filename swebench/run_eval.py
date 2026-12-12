@@ -519,6 +519,7 @@ def run_instance(
     network: str,
     profile: str = "full",
     context_window: int | None = None,
+    tool_rag: bool = False,
 ) -> dict:
     iid = instance["instance_id"]
     image = image_name(instance)
@@ -539,7 +540,8 @@ def run_instance(
         "git checkout -- . 2>/dev/null || true; git clean -fdq 2>/dev/null || true; "
         f"lai --model {shlex.quote(model)} --base-url {shlex.quote(container_base_url(base_url, network))} "
         'auto "$(cat /tmp/lai_problem.txt)" '
-        f"--max-iterations {int(max_iter)} --profile {shlex.quote(profile)} 2>&1; "
+        f"--max-iterations {int(max_iter)} --profile {shlex.quote(profile)} "
+        f"{'--tool-rag' if tool_rag else ''} 2>&1; "
         "LAI_RC=$?; "
         # lai guarda sesiones en <cwd>/.lai; no son parte del arreglo y no
         # deben viajar en el parche del modelo. Se excluyen del índice.
@@ -720,6 +722,11 @@ def main() -> int:
         default=0,
         help="Ventana de contexto del modelo en tokens (0 = la del binario)",
     )
+    parser.add_argument(
+        "--tool-rag",
+        action="store_true",
+        help="Enable Tool RAG + Active Inference for tool selection (REQ-051, REQ-054, REQ-055)"
+    )
     parser.add_argument("--platform", default=None, help="Plataforma Docker, p. ej. linux/amd64")
     parser.add_argument("--network", default="host", help="Red del contenedor (host para Ollama)")
     parser.add_argument(
@@ -828,6 +835,7 @@ def main() -> int:
             args.network,
             args.profile,
             args.context_window or None,
+            args.tool_rag,
         )
         ran += 1
 

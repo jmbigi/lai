@@ -61,7 +61,7 @@ impl Default for ToolClassifierConfig {
         Self {
             model_path: "/home/kubuntu/lai/experiments/especializacion/out/deberta_tool_classifier".to_string(),
             tokenizer_path: "/home/kubuntu/lai/experiments/especializacion/out/deberta_tool_classifier".to_string(),
-            threshold: 0.5,
+            threshold: 0.05,
             max_length: 256,
         }
     }

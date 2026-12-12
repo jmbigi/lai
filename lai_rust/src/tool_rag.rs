@@ -39,7 +39,7 @@ impl Default for ToolRAGConfig {
         Self {
             enable_classifier: true,
             enable_active_inference: true,
-            classifier_threshold: 0.5,
+            classifier_threshold: 0.05,
             eig_threshold: 0.3,
             max_tools: 10,
             classifier_config: None,
