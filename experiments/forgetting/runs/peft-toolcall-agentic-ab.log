@@ -1,0 +1,14 @@
+base t1: exit=0 accepted=True file_ok=True tools=si tokens=31192 27.1s
+base t2: exit=0 accepted=True file_ok=True tools=si tokens=31250 18.7s
+base t3: exit=1 accepted=False file_ok=False tools=si tokens=31836 22.0s
+base t4: exit=0 accepted=True file_ok=False tools=si tokens=31222 19.5s
+base t5: exit=0 accepted=True file_ok=True tools=si tokens=31204 18.8s
+base t6: exit=0 accepted=True file_ok=True tools=si tokens=31286 23.0s
+RESUMEN base: aceptadas=4/6 artefactos=4/6 tokens=187990
+adapted t1: exit=0 accepted=True file_ok=True tools=si tokens=31216 33.6s
+adapted t2: exit=0 accepted=True file_ok=False tools=si tokens=31244 21.2s
+adapted t3: exit=0 accepted=True file_ok=False tools=si tokens=31266 20.3s
+adapted t4: exit=0 accepted=True file_ok=False tools=si tokens=31228 22.8s
+adapted t5: exit=0 accepted=True file_ok=True tools=si tokens=31226 20.9s
+adapted t6: exit=0 accepted=True file_ok=False tools=si tokens=31242 21.9s
+RESUMEN adapted: aceptadas=2/6 artefactos=2/6 tokens=187422

@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Agéntico del adaptador PEFT**: H1 falsada (base 4/6 vs adaptado 2/6
+  en `auto` completo, n=6 PRELIMINAR). Sin despliegue; deuda anotada:
+  el gate acepta artefactos incorrectos sin tests que lo verifiquen.
 - **Dominio del adaptador PEFT tool-call**: A/B equitativo (n=83)
   adaptado EM 91,6 %/F1 0,988 vs base 28,9 %/0,289 (McNemar p=4,4e-16),
   latencia 0,69 s vs 3,49 s. Registrado vía `register_trained` con el

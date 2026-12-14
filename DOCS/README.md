@@ -47,6 +47,7 @@ describe what was true on their date.
 | [PREREGISTRO_ROUTING_ESPECIALISTA_2026-12-14.md](PREREGISTRO_ROUTING_ESPECIALISTA_2026-12-14.md) | Pre-registration: measured small-model routing in auto — H1 falsified by battery (Regla 18) |
 | [PREREGISTRO_AUDITORIA_OLVIDO_PEFT_2026-12-14.md](PREREGISTRO_AUDITORIA_OLVIDO_PEFT_2026-12-14.md) | Pre-registration: REQ-048 forgetting audit of the PEFT tool-call adapter (Regla 18) |
 | [PREREGISTRO_DOMINIO_PEFT_2026-12-14.md](PREREGISTRO_DOMINIO_PEFT_2026-12-14.md) | Pre-registration: base vs adapted domain A/B (tool-call classification, Regla 18) |
+| [PREREGISTRO_AGENTICO_PEFT_2026-12-14.md](PREREGISTRO_AGENTICO_PEFT_2026-12-14.md) | Pre-registration: agentic base vs adapted A/B — H1 falsified (Regla 18) |
 | [MEDICION_THINKING_CALIDAD_3_2026-12-09.md](MEDICION_THINKING_CALIDAD_3_2026-12-09.md) | Measured quality with/without thinking truncation at n=30 (Regla 12/18) |
 | [MEDICION_THINKING_CALIDAD_2026-12-09.md](MEDICION_THINKING_CALIDAD_2026-12-09.md) | Measured quality with/without thinking truncation (Regla 14/18) |
 | [PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md](PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md) | Pre-registered prediction and falsification criterion for the low-LR training experiment (Regla 18) |
@@ -85,6 +86,7 @@ describe what was true on their date.
 | [MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md](MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md) | Real end-to-end audit: a locally trained model lost 10 pp (McNemar p=0.0008) against a 1 pp null-control noise; verdict REJECTED |
 | [MEDICION_OLVIDO_PEFT_TOOLCALL_2026-12-14.md](MEDICION_OLVIDO_PEFT_TOOLCALL_2026-12-14.md) | REQ-048 audit of the PEFT tool-call adapter: +5,34 pp, verdict Deployable (n=5224) |
 | [MEDICION_DOMINIO_PEFT_TOOLCALL_2026-12-14.md](MEDICION_DOMINIO_PEFT_TOOLCALL_2026-12-14.md) | Domain A/B base vs PEFT adapter: EM 91,6 % vs 28,9 %, F1 0,988 vs 0,289 (n=83) |
+| [MEDICION_AGENTICO_PEFT_TOOLCALL_2026-12-14.md](MEDICION_AGENTICO_PEFT_TOOLCALL_2026-12-14.md) | Agentic A/B: adapter 2/6 vs base 4/6 (H1 falsified, no deployment) |
 | [MEDICION_OLVIDO_2026-12-09.md](MEDICION_OLVIDO_2026-12-09.md) | Forgetting control set (400 items, SHA-256) and the measured 10 % same-model noise that forces a null control |
 | [CORRECCIONES_MEDICION_2026-12-06.md](CORRECCIONES_MEDICION_2026-12-06.md) | Two real bugs found by measuring (bare-JSON tool calls, Dafny verdict) |
 | [JERARQUICO_2026-12-08.md](JERARQUICO_2026-12-08.md) | Classic A/B vs hierarchical: statistical analysis |
@@ -140,6 +142,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-14_AGENTICO_PEFT.md](CAMBIOS_2026-12-14_AGENTICO_PEFT.md) | Agéntico del adaptador PEFT: H1 falsada (2/6 vs 4/6), cero despliegue |
 | [CAMBIOS_2026-12-14_DOMINIO_PEFT.md](CAMBIOS_2026-12-14_DOMINIO_PEFT.md) | Dominio del adaptador PEFT: A/B equitativo ganado y registrado, sin despliegue en auto |
 | [CAMBIOS_2026-12-14_AUDITORIA_OLVIDO_PEFT.md](CAMBIOS_2026-12-14_AUDITORIA_OLVIDO_PEFT.md) | REQ-048 del adaptador PEFT tool-call: Deployable, evidencia archivada, sin despliegue en auto |
 | [CAMBIOS_2026-12-14_ROUTING_ESPECIALISTA.md](CAMBIOS_2026-12-14_ROUTING_ESPECIALISTA.md) | Routing al pequeño medido (opt-in): registro real + H1 falsada por batería |
