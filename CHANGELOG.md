@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Dominio del adaptador PEFT tool-call**: A/B equitativo (n=83)
+  adaptado EM 91,6 %/F1 0,988 vs base 28,9 %/0,289 (McNemar p=4,4e-16),
+  latencia 0,69 s vs 3,49 s. Registrado vía `register_trained` con el
+  veredicto REQ-048; sin despliegue en `auto`.
 - **Auditoría REQ-048 del adaptador PEFT tool-call**: veredicto
   **Deployable** (n=5224, Δ +5,34 pp, McNemar p=2,6e-19, control nulo
   +1,50 pp). Evidencia en `experiments/forgetting/runs/`. Sin despliegue
