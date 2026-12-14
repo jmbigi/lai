@@ -1,0 +1,351 @@
+{
+  "base": {
+    "accepted_ok": 15,
+    "artifacts": 15,
+    "false_positives": 1,
+    "tokens": 634928,
+    "wilson95": [
+      0.5313,
+      0.8881
+    ],
+    "results": [
+      {
+        "tid": "t01",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31230,
+        "dt": 25.0
+      },
+      {
+        "tid": "t02",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31254,
+        "dt": 16.7
+      },
+      {
+        "tid": "t03",
+        "exit": 1,
+        "accepted": false,
+        "file_ok": false,
+        "tokens": 31852,
+        "dt": 19.8
+      },
+      {
+        "tid": "t04",
+        "exit": 1,
+        "accepted": false,
+        "file_ok": false,
+        "tokens": 31238,
+        "dt": 17.5
+      },
+      {
+        "tid": "t05",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31230,
+        "dt": 17.4
+      },
+      {
+        "tid": "t06",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31292,
+        "dt": 18.1
+      },
+      {
+        "tid": "t07",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31244,
+        "dt": 18.2
+      },
+      {
+        "tid": "t08",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31230,
+        "dt": 18.0
+      },
+      {
+        "tid": "t09",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31352,
+        "dt": 21.7
+      },
+      {
+        "tid": "t10",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": false,
+        "tokens": 31264,
+        "dt": 18.7
+      },
+      {
+        "tid": "t11",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31222,
+        "dt": 18.6
+      },
+      {
+        "tid": "t12",
+        "exit": 1,
+        "accepted": false,
+        "file_ok": false,
+        "tokens": 39842,
+        "dt": 23.2
+      },
+      {
+        "tid": "t13",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31220,
+        "dt": 18.9
+      },
+      {
+        "tid": "t14",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31222,
+        "dt": 18.9
+      },
+      {
+        "tid": "t15",
+        "exit": 1,
+        "accepted": false,
+        "file_ok": false,
+        "tokens": 31886,
+        "dt": 22.8
+      },
+      {
+        "tid": "t16",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31230,
+        "dt": 19.2
+      },
+      {
+        "tid": "t17",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31358,
+        "dt": 19.6
+      },
+      {
+        "tid": "t18",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31218,
+        "dt": 19.9
+      },
+      {
+        "tid": "t19",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31212,
+        "dt": 19.1
+      },
+      {
+        "tid": "t20",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31332,
+        "dt": 20.1
+      }
+    ]
+  },
+  "adapted_v2": {
+    "accepted_ok": 15,
+    "artifacts": 15,
+    "false_positives": 2,
+    "tokens": 625162,
+    "wilson95": [
+      0.5313,
+      0.8881
+    ],
+    "results": [
+      {
+        "tid": "t01",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31236,
+        "dt": 31.9
+      },
+      {
+        "tid": "t02",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31264,
+        "dt": 20.0
+      },
+      {
+        "tid": "t03",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31312,
+        "dt": 22.0
+      },
+      {
+        "tid": "t04",
+        "exit": 1,
+        "accepted": false,
+        "file_ok": false,
+        "tokens": 31244,
+        "dt": 23.6
+      },
+      {
+        "tid": "t05",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31232,
+        "dt": 20.7
+      },
+      {
+        "tid": "t06",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31272,
+        "dt": 20.0
+      },
+      {
+        "tid": "t07",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31254,
+        "dt": 20.3
+      },
+      {
+        "tid": "t08",
+        "exit": 1,
+        "accepted": false,
+        "file_ok": false,
+        "tokens": 31246,
+        "dt": 20.2
+      },
+      {
+        "tid": "t09",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": false,
+        "tokens": 31282,
+        "dt": 18.8
+      },
+      {
+        "tid": "t10",
+        "exit": 1,
+        "accepted": false,
+        "file_ok": false,
+        "tokens": 31266,
+        "dt": 19.7
+      },
+      {
+        "tid": "t11",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31220,
+        "dt": 20.2
+      },
+      {
+        "tid": "t12",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": false,
+        "tokens": 31278,
+        "dt": 19.5
+      },
+      {
+        "tid": "t13",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31234,
+        "dt": 19.6
+      },
+      {
+        "tid": "t14",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31218,
+        "dt": 20.1
+      },
+      {
+        "tid": "t15",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31322,
+        "dt": 19.8
+      },
+      {
+        "tid": "t16",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31206,
+        "dt": 19.8
+      },
+      {
+        "tid": "t17",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31340,
+        "dt": 20.5
+      },
+      {
+        "tid": "t18",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31220,
+        "dt": 20.3
+      },
+      {
+        "tid": "t19",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31224,
+        "dt": 21.0
+      },
+      {
+        "tid": "t20",
+        "exit": 0,
+        "accepted": true,
+        "file_ok": true,
+        "tokens": 31292,
+        "dt": 24.1
+      }
+    ]
+  },
+  "mcnemar": {
+    "base_only": 2,
+    "adapted_only": 2,
+    "p": 1.0
+  }
+}

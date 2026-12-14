@@ -49,6 +49,7 @@ describe what was true on their date.
 | [PREREGISTRO_DOMINIO_PEFT_2026-12-14.md](PREREGISTRO_DOMINIO_PEFT_2026-12-14.md) | Pre-registration: base vs adapted domain A/B (tool-call classification, Regla 18) |
 | [PREREGISTRO_AGENTICO_PEFT_2026-12-14.md](PREREGISTRO_AGENTICO_PEFT_2026-12-14.md) | Pre-registration: agentic base vs adapted A/B — H1 falsified (Regla 18) |
 | [PREREGISTRO_ENTRENAMIENTO_AGENTICO_2026-12-14.md](PREREGISTRO_ENTRENAMIENTO_AGENTICO_2026-12-14.md) | Pre-registration: fast agentic specialist training with verified trajectories (Regla 18/19) |
+| [PREREGISTRO_DESPLIEGUE_V2_2026-12-14.md](PREREGISTRO_DESPLIEGUE_V2_2026-12-14.md) | Pre-registration: measured deployment of v2 (n=20 battery, Regla 18) |
 | [MEDICION_THINKING_CALIDAD_3_2026-12-09.md](MEDICION_THINKING_CALIDAD_3_2026-12-09.md) | Measured quality with/without thinking truncation at n=30 (Regla 12/18) |
 | [MEDICION_THINKING_CALIDAD_2026-12-09.md](MEDICION_THINKING_CALIDAD_2026-12-09.md) | Measured quality with/without thinking truncation (Regla 14/18) |
 | [PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md](PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md) | Pre-registered prediction and falsification criterion for the low-LR training experiment (Regla 18) |
@@ -89,6 +90,7 @@ describe what was true on their date.
 | [MEDICION_DOMINIO_PEFT_TOOLCALL_2026-12-14.md](MEDICION_DOMINIO_PEFT_TOOLCALL_2026-12-14.md) | Domain A/B base vs PEFT adapter: EM 91,6 % vs 28,9 %, F1 0,988 vs 0,289 (n=83) |
 | [MEDICION_AGENTICO_PEFT_TOOLCALL_2026-12-14.md](MEDICION_AGENTICO_PEFT_TOOLCALL_2026-12-14.md) | Agentic A/B: adapter 2/6 vs base 4/6 (H1 falsified, no deployment) |
 | [MEDICION_ENTRENAMIENTO_AGENTICO_V2_2026-12-14.md](MEDICION_ENTRENAMIENTO_AGENTICO_V2_2026-12-14.md) | Agentic specialist v2: trained in 427 s GPU, 5/6 agentic, REQ-048 Deployable |
+| [MEDICION_DESPLIEGUE_V2_2026-12-14.md](MEDICION_DESPLIEGUE_V2_2026-12-14.md) | Measured deployment: 20-task battery tie 15/20, opt-in routing live |
 | [MEDICION_OLVIDO_2026-12-09.md](MEDICION_OLVIDO_2026-12-09.md) | Forgetting control set (400 items, SHA-256) and the measured 10 % same-model noise that forces a null control |
 | [CORRECCIONES_MEDICION_2026-12-06.md](CORRECCIONES_MEDICION_2026-12-06.md) | Two real bugs found by measuring (bare-JSON tool calls, Dafny verdict) |
 | [JERARQUICO_2026-12-08.md](JERARQUICO_2026-12-08.md) | Classic A/B vs hierarchical: statistical analysis |
@@ -144,6 +146,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-14_DESPLIEGUE_V2.md](CAMBIOS_2026-12-14_DESPLIEGUE_V2.md) | Despliegue medido del v2: perfil measured + routing opt-in verificado en vivo |
 | [CAMBIOS_2026-12-14_ENTRENAMIENTO_AGENTICO_V2.md](CAMBIOS_2026-12-14_ENTRENAMIENTO_AGENTICO_V2.md) | Entrenamiento rápido v2 (GPU 427 s): agéntico 5/6, registrado sin despliegue |
 | [CAMBIOS_2026-12-14_GATE_SIN_FRAMEWORK.md](CAMBIOS_2026-12-14_GATE_SIN_FRAMEWORK.md) | Gate final: contenido exacto/contrato verificables o mensaje honesto sin oráculo |
 | [CAMBIOS_2026-12-14_AGENTICO_PEFT.md](CAMBIOS_2026-12-14_AGENTICO_PEFT.md) | Agéntico del adaptador PEFT: H1 falsada (2/6 vs 4/6), cero despliegue |

@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Despliegue medido del especialista v2**: batería n=20 empate
+  15/20 con su base (McNemar p=1,0); perfil `measured:true` y routing
+  opt-in `LAI_ROUTE_SMALL=1` verificado en vivo. Registro descubierto
+  también junto al ejecutable (antes solo desde el cwd del repo).
 - **Especialista agéntico v2** entrenado rápido en GPU (427 s, 688
   ejemplos con 24 trayectorias verificadas por ejecución): agéntico
   5/6 vs base 4/6 y v1 2/6; REQ-048 Deployable (+4,54 pp); dominio

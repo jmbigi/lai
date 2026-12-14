@@ -44,6 +44,23 @@
       "input_cost_usd_per_million": 0.0,
       "output_cost_usd_per_million": 0.0,
       "energy_wh_per_1k_tokens": null
+    },
+    {
+      "id": "peft-agentic-0.5b-v2",
+      "endpoint": "http://127.0.0.1:18081/v1",
+      "model": "adapted-0.5b",
+      "parameter_count_b": 0.5,
+      "context_window": 8192,
+      "max_output_tokens": 4096,
+      "task_classes": ["code_edit", "tool_calling"],
+      "quantization": "LoRA r16 sobre Qwen2.5-0.5B-Instruct (llama.cpp --lora)",
+      "measured": true,
+      "evidence": "Bateria agentica n=20 PRELIMINAR 2026-12-14: 15/20 aceptadas+artefacto (base 15/20, McNemar p=1.0); REQ-048 Deployable +4.54pp n=5224; dominio F1 0.871. Requiere llama-server en :18081 con el adaptador GGUF; ver DOCS/MEDICION_DESPLIEGUE_V2_2026-12-14.md",
+      "measured_success_rate": 0.75,
+      "measured_sample_size": 20,
+      "input_cost_usd_per_million": 0.0,
+      "output_cost_usd_per_million": 0.0,
+      "energy_wh_per_1k_tokens": null
     }
   ]
 }

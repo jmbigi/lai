@@ -558,8 +558,12 @@ impl ModelRegistry {
         best
     }
 
-    /// Carga `LAI_MODEL_REGISTRY`, luego `lai_models.json`, o crea un perfil
-    /// sintetico unico marcado como no medido.
+    /// Carga `LAI_MODEL_REGISTRY`, luego `lai_models.json` (cwd y, si no,
+    /// junto al ejecutable), o crea un perfil sintetico unico marcado
+    /// como no medido. La búsqueda junto al ejecutable evita que el
+    /// routing dependa silenciosamente del directorio desde el que se
+    /// invoca lai (medido 2026-12-14: desde /tmp el registro no aparecía
+    /// y el sustituto medido no se elegía).
     pub fn from_env_or_single(base_url: &str, model: &str) -> Result<Self, String> {
         if let Ok(path) = std::env::var("LAI_MODEL_REGISTRY") {
             let path = path.trim();
@@ -571,6 +575,25 @@ impl ModelRegistry {
         let local_registry = Path::new("lai_models.json");
         if local_registry.exists() {
             return Self::load(local_registry);
+        }
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                // Junto al ejecutable y hacia la raíz del repo: debug es
+                // lai_rust/target/debug/ (tres niveles: debug→target→lai_rust→raíz).
+                let mut candidates = vec![dir.join("lai_models.json")];
+                let mut ancestor = dir.to_path_buf();
+                for _ in 0..3 {
+                    if !ancestor.pop() {
+                        break;
+                    }
+                    candidates.push(ancestor.join("lai_models.json"));
+                }
+                for candidate in &candidates {
+                    if candidate.exists() {
+                        return Self::load(candidate);
+                    }
+                }
+            }
         }
 
         let context_window = std::env::var("LAI_CONTEXT_WINDOW")
