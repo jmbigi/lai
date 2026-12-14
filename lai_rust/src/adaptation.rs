@@ -23,6 +23,10 @@ pub struct MeasurementRecord {
     pub trials: u32,
     pub successes: u32,
     pub latency_ms: u64,
+    /// Energía medida por token (J/token) derivada de la energía RAPL
+    /// total y los tokens reales de las corridas; `None` si no se midió.
+    #[serde(default)]
+    pub energy_j_per_token: Option<f64>,
     pub timestamp: String,
     pub context: String,
 }
@@ -45,6 +49,21 @@ impl MeasurementRecord {
             .map_err(|_| "Medición con demasiadas corridas".to_string())?;
         let successes = result.runs.iter().filter(|run| run.success).count() as u32;
 
+        // J/token solo desde energía REAL medida (RAPL); el coeficiente
+        // declarado del perfil no se presenta como medición.
+        let energy_j_per_token = result.energy_wh_estimate.and_then(|wh| {
+            let total_tokens: u64 = result
+                .runs
+                .iter()
+                .map(|run| u64::from(run.prompt_tokens) + u64::from(run.completion_tokens))
+                .sum();
+            if total_tokens == 0 || !wh.is_finite() || wh < 0.0 {
+                None
+            } else {
+                Some(wh * 3600.0 / total_tokens as f64)
+            }
+        });
+
         Ok(Self {
             id: format!(
                 "measurement:{}:{:?}:{}",
@@ -55,6 +74,7 @@ impl MeasurementRecord {
             trials,
             successes: successes.min(trials),
             latency_ms: result.latency_ms_avg,
+            energy_j_per_token,
             timestamp: result.timestamp.clone(),
             context: format!(
                 "measurement: p50={} ms, p95={} ms, muestras={}",
@@ -75,6 +95,13 @@ impl MeasurementRecord {
                 "MeasurementRecord invalido: successes {} > trials {}",
                 self.successes, self.trials
             ));
+        }
+        if let Some(energy) = self.energy_j_per_token {
+            if !energy.is_finite() || energy < 0.0 {
+                return Err(format!(
+                    "MeasurementRecord invalido: energy_j_per_token debe ser finito y >= 0, recibido {energy}"
+                ));
+            }
         }
         Ok(())
     }
@@ -168,6 +195,7 @@ impl AdaptationEngine {
             trials: record.trials,
             successes: record.successes,
             latency_ms: record.latency_ms,
+            energy_j_per_token: record.energy_j_per_token,
             source: EvidenceSource::Measurement,
             context: record.context.clone(),
             timestamp: record.timestamp.clone(),
@@ -187,6 +215,7 @@ impl AdaptationEngine {
             trials: 1,
             successes: u32::from(record.success),
             latency_ms: record.latency_ms,
+            energy_j_per_token: None,
             source: EvidenceSource::Verification,
             context: record.context.clone(),
             timestamp: record.timestamp.clone(),
@@ -352,6 +381,7 @@ mod tests {
             trials: 1,
             successes: 2,
             latency_ms: 100,
+            energy_j_per_token: None,
             timestamp: chrono::Utc::now().to_rfc3339(),
             context: "bad".to_string(),
         };

@@ -28,6 +28,12 @@ pub struct RaplMonitor {
     /// Rutas a los archivos `energy_uj` de cada zona RAPL.
     package_paths: Vec<PathBuf>,
     dram_paths: Vec<PathBuf>,
+    /// `max_energy_range_uj` por zona (mismo orden que las rutas), para
+    /// corregir el wrap de cada contador por su propio dominio
+    /// (patrón del PR #31872 de llama.cpp; sin esto, un wrap entre
+    /// baseline y stop se perdía con saturating_sub).
+    package_ranges: Vec<u64>,
+    dram_ranges: Vec<u64>,
     /// Lectura inicial para calcular delta.
     baseline: Option<RaplSnapshot>,
 }
@@ -91,6 +97,10 @@ pub struct RaplSnapshot {
     pub package_uj: u64,
     pub dram_uj: u64,
     pub timestamp: Instant,
+    /// Valores por zona (mismo orden que las rutas del monitor) para
+    /// corregir el wrap de cada dominio en `stop()`; el total es su suma.
+    package_zones: Vec<u64>,
+    dram_zones: Vec<u64>,
 }
 
 impl RaplMonitor {
@@ -125,6 +135,8 @@ impl RaplMonitor {
 
         let mut package_paths = Vec::new();
         let mut dram_paths = Vec::new();
+        let mut package_ranges = Vec::new();
+        let mut dram_ranges = Vec::new();
 
         for entry in std::fs::read_dir(base)
             .map_err(|e| format!("No se pudo leer {}: {}", base.display(), e))?
@@ -146,16 +158,23 @@ impl RaplMonitor {
             if !energy_path.exists() {
                 continue;
             }
+            // Rango de wrap de ESTE dominio; si no es legible, 0 = sin corrección.
+            let max_range = std::fs::read_to_string(path.join("max_energy_range_uj"))
+                .ok()
+                .and_then(|s| s.trim().parse::<u64>().ok())
+                .unwrap_or(0);
 
             match name.as_str() {
                 "package-0" | "package-1" | "package-2" | "package-3" => {
                     if config.include_package {
                         package_paths.push(energy_path);
+                        package_ranges.push(max_range);
                     }
                 }
                 "dram" | "dram-0" | "dram-1" => {
                     if config.include_dram {
                         dram_paths.push(energy_path);
+                        dram_ranges.push(max_range);
                     }
                 }
                 _ => {
@@ -171,6 +190,8 @@ impl RaplMonitor {
         Ok(Self {
             package_paths,
             dram_paths,
+            package_ranges,
+            dram_ranges,
             baseline: None,
         })
     }
@@ -184,29 +205,25 @@ impl RaplMonitor {
     ///
     /// Nunca falla por permisos de lectura: las zonas ilegibles se cuentan como 0.
     pub fn read(&self) -> RaplSnapshot {
-        let mut package_uj = 0u64;
-        let mut dram_uj = 0u64;
-
-        for path in &self.package_paths {
-            if let Ok(content) = std::fs::read_to_string(path) {
-                if let Ok(val) = content.trim().parse::<u64>() {
-                    package_uj = package_uj.saturating_add(val);
-                }
-            }
-        }
-
-        for path in &self.dram_paths {
-            if let Ok(content) = std::fs::read_to_string(path) {
-                if let Ok(val) = content.trim().parse::<u64>() {
-                    dram_uj = dram_uj.saturating_add(val);
-                }
-            }
-        }
-
+        let read_zones = |paths: &[PathBuf]| -> Vec<u64> {
+            paths
+                .iter()
+                .map(|path| {
+                    std::fs::read_to_string(path)
+                        .ok()
+                        .and_then(|c| c.trim().parse::<u64>().ok())
+                        .unwrap_or(0)
+                })
+                .collect()
+        };
+        let package_zones = read_zones(&self.package_paths);
+        let dram_zones = read_zones(&self.dram_paths);
         RaplSnapshot {
-            package_uj,
-            dram_uj,
+            package_uj: package_zones.iter().sum(),
+            dram_uj: dram_zones.iter().sum(),
             timestamp: Instant::now(),
+            package_zones,
+            dram_zones,
         }
     }
 
@@ -232,10 +249,35 @@ impl RaplMonitor {
             .duration_since(baseline.timestamp)
             .as_secs_f64();
 
-        // Los contadores RAPL son de 32 o 64 bits y pueden wrapear.
-        // Usamos saturating_sub para evitar underflow si hubo wrap.
-        let package_delta = current.package_uj.saturating_sub(baseline.package_uj);
-        let dram_delta = current.dram_uj.saturating_sub(baseline.dram_uj);
+        // Delta por dominio con corrección de wrap usando SU
+        // max_energy_range_uj (patrón PR #31872): si current < baseline
+        // y hay rango conocido, el contador dio la vuelta una vez.
+        // `max_energy_range_uj` es el MÓDULO del contador (cuenta
+        // 0..=max_range-1 y vuelve a 0), así que el delta corregido es
+        // (max_range - b) + a, sin +1. Sin rango legible no se inventa
+        // energía: delta 0 para esa zona (issue codecarbon#1309).
+        let zone_delta = |before: &[u64], after: &[u64], ranges: &[u64]| -> u64 {
+            before
+                .iter()
+                .zip(after.iter())
+                .zip(ranges.iter())
+                .map(|((&b, &a), &max_range)| {
+                    if a >= b {
+                        a - b
+                    } else if max_range > 0 {
+                        (max_range - b).saturating_add(a)
+                    } else {
+                        0
+                    }
+                })
+                .sum()
+        };
+        let package_delta = zone_delta(
+            &baseline.package_zones,
+            &current.package_zones,
+            &self.package_ranges,
+        );
+        let dram_delta = zone_delta(&baseline.dram_zones, &current.dram_zones, &self.dram_ranges);
 
         // Convertir µJ -> Wh (1 Wh = 3_600_000_000 µJ)
         const UJ_PER_WH: f64 = 3_600_000_000.0;
@@ -408,15 +450,56 @@ mod tests {
             package_uj: u64::MAX - 100,
             dram_uj: 0,
             timestamp: Instant::now(),
+            package_zones: vec![u64::MAX - 100],
+            dram_zones: vec![],
         };
         let current = RaplSnapshot {
             package_uj: 200,
             dram_uj: 0,
             timestamp: Instant::now(),
+            package_zones: vec![200],
+            dram_zones: vec![],
         };
         // saturating_sub evita underflow
         let delta = current.package_uj.saturating_sub(baseline.package_uj);
         assert_eq!(delta, 0); // saturating_sub devuelve 0 si current < baseline
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stop_corrects_wrap_with_zone_range() {
+        // Contador con módulo 10_000: baseline 9_000 -> current 500 debe
+        // dar delta 1_500 µJ, no 0 (saturating_sub legacy) ni un negativo.
+        let tmp = tempfile::tempdir().unwrap();
+        let zone = tmp.path().join("intel-rapl:0");
+        std::fs::create_dir_all(&zone).unwrap();
+        std::fs::write(zone.join("name"), "package-0\n").unwrap();
+        std::fs::write(zone.join("max_energy_range_uj"), "10000\n").unwrap();
+        std::fs::write(zone.join("energy_uj"), "9000\n").unwrap();
+        let mut monitor = RaplMonitor::from_base_path(tmp.path()).unwrap();
+        monitor.start().unwrap();
+        std::fs::write(zone.join("energy_uj"), "500\n").unwrap();
+        let (package_wh, dram_wh, _secs) = monitor.stop().unwrap();
+        let expected_wh = 1500.0 / 3_600_000_000.0;
+        assert!(
+            (package_wh - expected_wh).abs() < 1e-15,
+            "wrap corregido: package_wh={package_wh}, esperado {expected_wh}"
+        );
+        assert_eq!(dram_wh, 0.0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stop_without_range_yields_zero_on_wrap() {
+        // Sin max_energy_range_uj legible no se inventa energía ante un
+        // contador que retrocede (issue codecarbon#1309).
+        let tmp = tempfile::tempdir().unwrap();
+        fake_powercap(tmp.path(), &[("intel-rapl:0", "package-0", 5_000)]);
+        let mut monitor = RaplMonitor::from_base_path(tmp.path()).unwrap();
+        monitor.start().unwrap();
+        std::fs::write(tmp.path().join("intel-rapl:0").join("energy_uj"), "100\n").unwrap();
+        let (package_wh, _dram_wh, _secs) = monitor.stop().unwrap();
+        assert_eq!(package_wh, 0.0);
     }
 
     /// Crea un árbol `powercap` falso con las zonas indicadas y su energía.

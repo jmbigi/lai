@@ -99,6 +99,10 @@ pub struct EvidenceSample {
     pub trials: u32,
     pub successes: u32,
     pub latency_ms: u64,
+    /// Energía medida por token (J/token, RAPL) cuando la medición la
+    /// aporta. `None` = no medida; nunca se inventa un coste.
+    #[serde(default)]
+    pub energy_j_per_token: Option<f64>,
     pub source: EvidenceSource,
     pub context: String,
     pub timestamp: String,
@@ -117,6 +121,13 @@ impl EvidenceSample {
                 "EvidenceSample invalida: successes {} > trials {}",
                 self.successes, self.trials
             ));
+        }
+        if let Some(energy) = self.energy_j_per_token {
+            if !energy.is_finite() || energy < 0.0 {
+                return Err(format!(
+                    "EvidenceSample invalida: energy_j_per_token debe ser finito y >= 0, recibido {energy}"
+                ));
+            }
         }
         Ok(())
     }
@@ -297,6 +308,10 @@ struct KeyStats {
     trials: u64,
     successes: u64,
     latency_sum: u64,
+    /// Suma ponderada por trials de J/token medido; None si ninguna
+    /// evidencia de la clave lo midió.
+    energy_weighted_sum: f64,
+    energy_trials: u64,
     source_ids: Vec<String>,
 }
 
@@ -306,7 +321,17 @@ impl KeyStats {
             trials: 0,
             successes: 0,
             latency_sum: 0,
+            energy_weighted_sum: 0.0,
+            energy_trials: 0,
             source_ids: Vec::new(),
+        }
+    }
+
+    fn avg_energy_j_per_token(&self) -> Option<f64> {
+        if self.energy_trials == 0 {
+            None
+        } else {
+            Some(self.energy_weighted_sum / self.energy_trials as f64)
         }
     }
 
@@ -536,6 +561,12 @@ impl AdaptiveRouter {
             entry.trials += u64::from(evidence.trials);
             entry.successes += u64::from(evidence.successes);
             entry.latency_sum += evidence.latency_ms * u64::from(evidence.trials);
+            if let Some(energy) = evidence.energy_j_per_token {
+                if energy.is_finite() && energy >= 0.0 {
+                    entry.energy_weighted_sum += energy * f64::from(evidence.trials);
+                    entry.energy_trials += u64::from(evidence.trials);
+                }
+            }
             entry.source_ids.push(evidence.id.clone());
         }
 
@@ -822,6 +853,31 @@ impl AdaptiveModelRegistry {
             let baseline_in_pool = pool
                 .iter()
                 .find(|profile| profile.id == baseline.selected.id);
+            // Desempate energético (Tema 8/10): entre candidatos con peso
+            // de precisión empatado (<= 0.02), gana el de menor J/token
+            // MEDIDO. Fuera del margen manda la precisión; sin energía
+            // medida en ambos, orden actual. Nunca sacrifica precisión
+            // sustancial por vatios.
+            const ENERGY_TIE_MARGIN: f32 = 0.02;
+            let energy_of = |id: &str| {
+                self.router
+                    .collect_stats()
+                    .get(&(request.task_class, id.to_string()))
+                    .and_then(|stats| stats.avg_energy_j_per_token())
+            };
+            let best_energy = energy_of(&best.id);
+            let baseline_energy = baseline_in_pool.and_then(|profile| energy_of(&profile.id));
+            let energy_pick = ranked
+                .iter()
+                .filter(|profile| {
+                    let weight = self.router.get_weight(&request.task_class, &profile.id);
+                    let best_weight = self.router.get_weight(&request.task_class, &best.id);
+                    (weight - best_weight).abs() <= ENERGY_TIE_MARGIN
+                })
+                .filter_map(|profile| energy_of(&profile.id).map(|energy| (energy, *profile)))
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(_, profile)| profile);
+
             let selected = match baseline_in_pool {
                 Some(baseline_profile)
                     if (scores.get(&best.id).copied().unwrap_or(NEUTRAL_WEIGHT)
@@ -832,9 +888,38 @@ impl AdaptiveModelRegistry {
                     .abs()
                         <= 0.05 =>
                 {
-                    baseline_profile
+                    // Dentro del empate con la decisión estática, el
+                    // desempate energético solo actúa si el baseline no
+                    // tiene energía medida o cuesta más que la alternativa.
+                    match (energy_pick, baseline_energy) {
+                        (Some(pick), Some(base_e)) if pick.id != baseline_profile.id => {
+                            let pick_weight = self.router.get_weight(&request.task_class, &pick.id);
+                            let base_weight = self
+                                .router
+                                .get_weight(&request.task_class, &baseline_profile.id);
+                            if (pick_weight - base_weight).abs() <= ENERGY_TIE_MARGIN
+                                && energy_of(&pick.id).unwrap_or(f64::INFINITY) < base_e
+                            {
+                                pick
+                            } else {
+                                baseline_profile
+                            }
+                        }
+                        _ => baseline_profile,
+                    }
                 }
-                _ => best,
+                _ => match energy_pick {
+                    Some(pick)
+                        if (self.router.get_weight(&request.task_class, &pick.id)
+                            - self.router.get_weight(&request.task_class, &best.id))
+                        .abs()
+                            <= ENERGY_TIE_MARGIN
+                            && best_energy.is_some() =>
+                    {
+                        pick
+                    }
+                    _ => best,
+                },
             };
             let score = scores.get(&selected.id).copied().unwrap_or(NEUTRAL_WEIGHT);
             let weight = self.router.get_weight(&request.task_class, &selected.id);
@@ -967,6 +1052,29 @@ mod tests {
         }
     }
 
+    fn record_evidence_with_energy(
+        router: &mut AdaptiveRouter,
+        model_id: &str,
+        successes: u32,
+        trials: u32,
+        energy_j_per_token: Option<f64>,
+    ) {
+        router
+            .record_evidence(EvidenceSample {
+                id: Uuid::new_v4().to_string(),
+                task_class: TaskClass::CodeEdit,
+                model_id: model_id.to_string(),
+                trials,
+                successes,
+                latency_ms: 100,
+                energy_j_per_token,
+                source: EvidenceSource::Measurement,
+                context: "test-energy".to_string(),
+                timestamp: chrono::Utc::now().to_rfc3339(),
+            })
+            .unwrap();
+    }
+
     fn record_evidence(router: &mut AdaptiveRouter, model_id: &str, successes: u32, trials: u32) {
         router
             .record_evidence(EvidenceSample {
@@ -976,6 +1084,7 @@ mod tests {
                 trials,
                 successes,
                 latency_ms: 100,
+                energy_j_per_token: None,
                 source: EvidenceSource::Measurement,
                 context: "test".to_string(),
                 timestamp: chrono::Utc::now().to_rfc3339(),
@@ -1158,6 +1267,65 @@ mod tests {
     }
 
     #[test]
+    fn energy_tiebreak_prefers_cheaper_model_on_equal_weight() {
+        // Misma evidencia de precisión; J/token invertido a propósito:
+        // el estático elige "small" (menor), pero "small" cuesta 10x
+        // más por token. Sin desempate energético ganaría "small" por la
+        // rama baseline; con él debe ganar "large" (barato medido).
+        let mut router = AdaptiveRouter::new(config(5), RoutingPolicy::default());
+        record_evidence_with_energy(&mut router, "small", 10, 10, Some(0.010));
+        record_evidence_with_energy(&mut router, "large", 10, 10, Some(0.001));
+        router.learn();
+        let w_small = router.get_weight(&TaskClass::CodeEdit, "small");
+        let w_large = router.get_weight(&TaskClass::CodeEdit, "large");
+        assert!(
+            (w_small - w_large).abs() <= 0.02,
+            "precondición del empate: small={w_small} large={w_large}"
+        );
+        let mut adaptive = AdaptiveModelRegistry::new(registry(), router);
+        let decision = adaptive
+            .route(&request(), &RoutingPolicy::default())
+            .unwrap();
+        assert_eq!(
+            decision.decision.selected.id, "large",
+            "con precisión empatada debe ganar el J/token medido menor"
+        );
+    }
+
+    #[test]
+    fn energy_never_overrides_clear_precision_gap() {
+        // small es 10x más barato pero mucho peor: no debe ganar.
+        let mut router = AdaptiveRouter::new(config(5), RoutingPolicy::default());
+        record_evidence_with_energy(&mut router, "small", 0, 20, Some(0.0005));
+        record_evidence_with_energy(&mut router, "large", 20, 20, Some(0.010));
+        router.learn();
+        let mut adaptive = AdaptiveModelRegistry::new(registry(), router);
+        let decision = adaptive
+            .route(&request(), &RoutingPolicy::default())
+            .unwrap();
+        assert_eq!(decision.decision.selected.id, "large");
+    }
+
+    #[test]
+    fn invalid_energy_evidence_is_rejected() {
+        let mut router = AdaptiveRouter::new(config(5), RoutingPolicy::default());
+        let err = router.record_evidence(EvidenceSample {
+            id: "bad-energy".to_string(),
+            task_class: TaskClass::CodeEdit,
+            model_id: "small".to_string(),
+            trials: 1,
+            successes: 1,
+            latency_ms: 100,
+            energy_j_per_token: Some(f64::NAN),
+            source: EvidenceSource::Measurement,
+            context: "test".to_string(),
+            timestamp: chrono::Utc::now().to_rfc3339(),
+        });
+        assert!(err.is_err(), "NaN en J/token debe rechazarse");
+        assert!(router.history.evidence.is_empty());
+    }
+
+    #[test]
     fn disabled_router_does_not_record() {
         let mut router = AdaptiveRouter::new(AdaptiveConfig::default(), RoutingPolicy::default());
         assert!(router
@@ -1168,6 +1336,7 @@ mod tests {
                 trials: 1,
                 successes: 1,
                 latency_ms: 100,
+                energy_j_per_token: None,
                 source: EvidenceSource::Verification,
                 context: "test".to_string(),
                 timestamp: chrono::Utc::now().to_rfc3339(),

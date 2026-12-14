@@ -414,10 +414,15 @@ impl MeasurementEngine {
             .find(|p| p.id == result.model_id)
             .ok_or_else(|| format!("Modelo '{}' no encontrado", result.model_id))?;
 
-        // Estimar energía si hay coeficiente
-        let measured_energy = profile.energy_wh_per_1k_tokens.map(|coeff| {
-            let total_tokens = result.prompt_tokens_avg + result.completion_tokens_avg;
-            coeff * total_tokens as f64 / 1000.0
+        // Energía REAL medida por RAPL en esta corrida; solo si no se
+        // midió se cae al coeficiente declarado del perfil (estimación,
+        // nunca presentada como medición). Antes se usaba solo el
+        // coeficiente y la energía RAPL real se perdía al actualizar.
+        let measured_energy = result.energy_wh_estimate.or_else(|| {
+            profile.energy_wh_per_1k_tokens.map(|coeff| {
+                let total_tokens = result.prompt_tokens_avg + result.completion_tokens_avg;
+                coeff * total_tokens as f64 / 1000.0
+            })
         });
 
         *profile = profile.clone().with_measured_metrics(
