@@ -52,6 +52,7 @@ describe what was true on their date.
 | [PREREGISTRO_DESPLIEGUE_V2_2026-12-14.md](PREREGISTRO_DESPLIEGUE_V2_2026-12-14.md) | Pre-registration: measured deployment of v2 (n=20 battery, Regla 18) |
 | [PREREGISTRO_SWE_TEMA10_2026-12-14.md](PREREGISTRO_SWE_TEMA10_2026-12-14.md) | Pre-registration: SWE pilot with rebuilt binary (Tema 10, Regla 18) |
 | [PREREGISTRO_REGIMEN_SWE_2026-12-14.md](PREREGISTRO_REGIMEN_SWE_2026-12-14.md) | Pre-registration: native tool-calling regime pilot (Regla 18) |
+| [PREREGISTRO_CONVERSION_PARCHE_2026-12-14.md](PREREGISTRO_CONVERSION_PARCHE_2026-12-14.md) | Pre-registration: insufficient-close fix — H1 falsified on conversion (Regla 18) |
 | [MEDICION_THINKING_CALIDAD_3_2026-12-09.md](MEDICION_THINKING_CALIDAD_3_2026-12-09.md) | Measured quality with/without thinking truncation at n=30 (Regla 12/18) |
 | [MEDICION_THINKING_CALIDAD_2026-12-09.md](MEDICION_THINKING_CALIDAD_2026-12-09.md) | Measured quality with/without thinking truncation (Regla 14/18) |
 | [PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md](PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md) | Pre-registered prediction and falsification criterion for the low-LR training experiment (Regla 18) |
@@ -149,6 +150,7 @@ describe the state on their date and are not rewritten.
 | File | Description |
 |------|-------------|
 | [CAMBIOS_2026-12-14_GATE_FIRMA.md](CAMBIOS_2026-12-14_GATE_FIRMA.md) | Gate de firma: la función derivada de la tarea debe existir en el artefacto |
+| [CAMBIOS_2026-12-14_CONVERSION_PARCHE.md](CAMBIOS_2026-12-14_CONVERSION_PARCHE.md) | Cierre insuficiente: sin evidencia verificable no hay éxito declarado |
 | [CAMBIOS_2026-12-14_REGIMEN_SWE.md](CAMBIOS_2026-12-14_REGIMEN_SWE.md) | Régimen SWE viable: piloto qwen3:1.7b con parches evaluables, 1/35 |
 | [CAMBIOS_2026-12-14_SWE_TEMA10.md](CAMBIOS_2026-12-14_SWE_TEMA10.md) | Piloto SWE Tema 10: binario reconstruido, 0/8 PRELIMINAR registrado |
 | [CAMBIOS_2026-12-14_DESPLIEGUE_V2.md](CAMBIOS_2026-12-14_DESPLIEGUE_V2.md) | Despliegue medido del v2: perfil measured + routing opt-in verificado en vivo |

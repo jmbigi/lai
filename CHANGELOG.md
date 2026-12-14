@@ -47,6 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (REQ-058) y traza `free_energy_trace.jsonl` en `telemetry` (REQ-059).
 
 ### Fixed
+- **Cierre insuficiente en `auto`**: dejar de emitir tools sin evidencia
+  verificable ya no declara éxito; empuja a actuar hasta agotar nudges.
+  Re-corrida SWE: 0/5 nuevos evaluables (H1 falsada en conversión;
+  variabilidad alta del 1.7B).
 - **Gate de firma en `auto`**: si la tarea nombra una función requerida,
   su definición debe existir en el artefacto; cierra el falso positivo
   t12 (`print('hola')` aceptado donde se pedía `def saluda()`).

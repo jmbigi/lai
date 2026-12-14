@@ -3246,7 +3246,19 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 }
             }
 
-            if !has_edited && nudges < MAX_NUDGES && iteration < max_iterations {
+            // Cierre insuficiente (2026-12-14): dejar de emitir tools NO es
+            // terminar cuando no hay evidencia verificable. Antes, si el
+            // modelo había editado algo (aunque fuera un archivo inventado),
+            // se declaraba «Task completed» con success:true y el gate final
+            // rechazaba después (medido: django/sphinx del piloto SWE).
+            // Ahora se empuja a actuar también tras editar, hasta agotar
+            // nudges; el cierre exitoso exige tests en verde o verificación
+            // de contenido/contrato/firma derivable de la tarea.
+            let has_verification = last_tests_passed == Some(true)
+                || verify_exact_content(&cwd, task, &session_edited) == Some(true)
+                || verify_signature_present(&cwd, task, &session_edited) == Some(true);
+            let insufficient_close = !has_verification;
+            if insufficient_close && nudges < MAX_NUDGES && iteration < max_iterations {
                 nudges += 1;
                 println!(
                     "↻ No tool call emitted; asking the model to act ({}/{})",
@@ -3256,7 +3268,7 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 messages.push(crate::llm::Message {
                     role: "user".into(),
                     content: format!(
-                        "You stopped without editing any file, but the task is not done yet.\n\
+                        "You stopped without a verified result, but the task is not done yet.\n\
 Iterations left: {remaining}.\n\n\
 TASK:\n{task}\n\n\
 Call a tool now. If you already know the fix: {edit_how}\n\
@@ -3268,11 +3280,21 @@ Do not reply with analysis or questions — act."
                 });
                 continue;
             }
-            println!("✅ Task completed (no tool calls requested)");
-            emit(crate::tools::AgentEvent::TaskComplete {
-                success: true,
-                summary: "Task completed without tool calls".into(),
-            });
+            if !has_verification && has_edited && !auto_tests_enabled() {
+                // Sin tests del bucle y sin verificación derivable: cerrar el
+                // bucle sin declarar éxito es honesto; el gate final manda.
+                println!("✅ Task completed (no tool calls requested)");
+                emit(crate::tools::AgentEvent::TaskComplete {
+                    success: false,
+                    summary: "Stopped without verified evidence; final gate decides".into(),
+                });
+            } else {
+                println!("✅ Task completed (no tool calls requested)");
+                emit(crate::tools::AgentEvent::TaskComplete {
+                    success: true,
+                    summary: "Task completed without tool calls".into(),
+                });
+            }
             break;
         }
 
