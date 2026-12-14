@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - 2026-12-14
 
+### Added
+- **P0-1 aprender-train** (`lora-aprender`, ADR-0014): dependencia
+  opcional compilable + mapeo validado `to_aprender_mapping`/
+  `to_aprender_config` con tests contra el tipo real del crate
+  (`entrenar::lora::LoRAConfig`). El entrenamiento por defecto sigue en
+  Python/PEFT; rusqlite unificado en 0.41 (conflicto `links="sqlite3"`).
+- **P0-3 Inferencia activa** (Regla 20): EIG exacto puro
+  `information_gain`, `efe_plan` sin mutación, gate T-maze determinista
+  (semilla fija, brazo EIG=0 = mismo motor sin preferencia de cue) en
+  `make check`; ranking diagnóstico por EIG en `repair_router`
+  (REQ-058) y traza `free_energy_trace.jsonl` en `telemetry` (REQ-059).
+
 ### Fixed
 - **Suite determinista**: tests que mutan `cwd` aislados en
   `lai_rust/tests/process_global_state.rs` (proceso separado, `CWD_LOCK` +

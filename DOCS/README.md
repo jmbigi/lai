@@ -135,6 +135,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-14_P0_APRENDER_ELARA.md](CAMBIOS_2026-12-14_P0_APRENDER_ELARA.md) | P0: aprender-train feature-gated + inferencia activa cableada (EIG exacto, T-maze determinista) |
 | [CAMBIOS_2026-12-14_SUITE_DETERMINISTA_FIM_HIGIENE.md](CAMBIOS_2026-12-14_SUITE_DETERMINISTA_FIM_HIGIENE.md) | Suite determinista, FIM restaurado, higiene de artefactos + verificación local real |
 | [CAMBIOS_2026-12-11_LORA_TOOLCALL.md](CAMBIOS_2026-12-11_LORA_TOOLCALL.md) | LoRA Qwen2.5-0.5B tool-call: CPU training 73 min, 26.5% EM, 39.4% F1 (GPU eval) |
 | [CAMBIOS_2026-12-11_QLORA_4BIT.md](CAMBIOS_2026-12-11_QLORA_4BIT.md) | Protocolo QLoRA 4-bit NF4 para 4-8 GB VRAM/RAM (REQ-053) |

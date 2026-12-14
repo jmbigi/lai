@@ -50,9 +50,13 @@ tree-sitter-cpp = "0.23"
 tree-sitter-c = "0.23"
 uuid = { version = "1.10", features = ["v4", "serde"] }
 dirs = "5.0"
-rand = "0.8"
-# rusqlite 0.33 usa libsqlite3-sys >=0.39 (fix RUSTSEC-2026-0459)
-rusqlite = { version = "0.33", features = ["chrono", "serde_json"] }
+rand = { version = "0.8", features = ["small_rng"] }
+# rusqlite: una sola versión para todo el grafo. aprender-train 0.76 exige
+# ^0.41 (bundled); lai usaba 0.33 y ambos `libsqlite3-sys` declaran
+# `links = "sqlite3"`, así que cargo no puede resolver dos copias.
+# La API usada (params, Connection, OptionalExtension, Row,
+# TransactionBehavior) es estable entre 0.33 y 0.41; se verifica con tests.
+rusqlite = { version = "0.41", features = ["bundled", "chrono", "serde_json"] }
 once_cell = "1.19"
 async-trait = "0.1"
 thiserror = "1.0"
@@ -138,6 +142,13 @@ nix = { version = "0.28" }
 # aprendizaje Dirichlet conjugado, test T-maze causalidad epistémica.
 elara-active-inference = { version = "0.1", optional = true }
 
+# Backend LoRA/QLoRA en Rust puro (ADR-0014) — SOLO bajo la feature
+# `lora-aprender`, nunca en default. Ojo: NO se puede desactivar el
+# default `tui` del crate (verificado 2026-12-14: sin él, su módulo
+# `monitor::tui` no compila por fallos E0433 contra `presentar_terminal`);
+# por eso `lora-aprender` arrastra esa UI solo cuando se activa a mano.
+aprender-train = { version = "0.76", optional = true }
+
 
 
 # Windows AppContainer backend for the cross-platform sandbox.
@@ -181,6 +192,9 @@ specialization = [
 ]
 # Active Inference (Regla 20): VFE/EFE/EIG, test T-maze causalidad epistémica
 active-inference = ["dep:elara-active-inference"]
+# Backend LoRA/QLoRA aprender-train (ADR-0014): compila y mapea config; el
+# entrenamiento por defecto sigue siendo Python/PEFT (ver training.rs).
+lora-aprender = ["dep:aprender-train"]
 # LoRA/QLoRA training binary (peft-rs + qlora-rs + candle)
 lora-train = [
     "dep:candle-core",

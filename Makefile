@@ -1,4 +1,4 @@
-.PHONY: help check metarules docs-check docs-fix lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check gateway-check sandbox-check swe-estimate swe-register swe-registry vuln-check
+.PHONY: help check metarules docs-check docs-fix lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check active-inference-check gateway-check sandbox-check swe-estimate swe-register swe-registry vuln-check
 
 # Default target
 help:
@@ -30,7 +30,7 @@ help:
 	@echo "  clean        Remove build artifacts and caches"
 
 # Quality checks
-check: compile lint test rust-check docs-check tests-check metarules vuln-check
+check: compile lint test rust-check active-inference-check docs-check tests-check metarules vuln-check
 
 # Vulnerability check (RustSec advisories for high-profile crates)
 vuln-check:
@@ -112,6 +112,11 @@ rust-check:
 	cd lai_rust && cargo fmt --check
 	cd lai_rust && cargo clippy --all-targets -- -D warnings
 	cd lai_rust && cargo test
+
+# Gate T-maze con elara-active-inference (Regla 20/18): determinista
+# (semilla fija), n=200. Tarda ~16 s; se ejecuta como parte de `check`.
+active-inference-check:
+	cd lai_rust && cargo test --features active-inference active_inference
 
 # Gateway Go (opcional: no lo necesita el agente para funcionar).
 gateway-check:

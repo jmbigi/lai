@@ -318,7 +318,7 @@ impl BaselineStore {
         ).map_err(|e| e.to_string())?;
 
         let rows = stmt
-            .query_map([limit], |row| self.row_to_baseline(row))
+            .query_map([limit as i64], |row| self.row_to_baseline(row))
             .map_err(|e| e.to_string())?;
 
         let mut baselines = Vec::new();

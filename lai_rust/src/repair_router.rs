@@ -336,6 +336,69 @@ pub fn render_signals(signals: &[FailureSignal]) -> String {
     lines.join("\n")
 }
 
+/// Una acción diagnóstica candidata con su ganancia de información (REQ-058).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RankedAction {
+    pub action: String,
+    /// EIG exacto `I(Causa;Evidencia|acción)` en nats; `0.0` declarado
+    /// cuando no hay modelo A/B para calcularlo.
+    pub eig: f64,
+}
+
+/// Ordena acciones diagnósticas por EIG descendente (Regla 20, REQ-058).
+///
+/// Sustituye a ordenar por heurísticas de incertidumbre (entropía cruda,
+/// longitud de respuesta): la acción que más información mutua aporta
+/// sobre las causas candidatas va primero, que es lo que un bucle de
+/// reparación debería ejecutar antes de gastar tokens en adivinar.
+///
+/// - Con modelo (`a`, `b`, `beliefs`): EIG exacto vía
+///   [`crate::active_inference::information_gain`], el mismo funcional
+///   del engine; `action_indices[i]` es la acción POMDP de `actions[i]`.
+/// - Sin modelo (algún slice `None` o longitudes distintas): se conserva
+///   el orden de entrada y `eig = 0.0` en todas, declarado en el resultado
+///   — nunca se inventa un ranking.
+pub fn rank_diagnostic_actions(
+    actions: &[String],
+    action_indices: Option<&[usize]>,
+    a: Option<&[Vec<f64>]>,
+    b: Option<&[Vec<Vec<f64>>]>,
+    beliefs: Option<&[f64]>,
+) -> Vec<RankedAction> {
+    let model = match (action_indices, a, b, beliefs) {
+        (Some(idx), Some(a), Some(b), Some(beliefs))
+            if idx.len() == actions.len() && !beliefs.is_empty() =>
+        {
+            Some((idx, a, b, beliefs))
+        }
+        _ => None,
+    };
+
+    let mut ranked: Vec<RankedAction> = actions
+        .iter()
+        .enumerate()
+        .map(|(i, name)| RankedAction {
+            action: name.clone(),
+            eig: match model {
+                Some((idx, a, b, beliefs)) => {
+                    crate::active_inference::information_gain(a, b, beliefs, idx[i])
+                }
+                None => 0.0,
+            },
+        })
+        .collect();
+
+    if model.is_some() {
+        // Orden estable: a igual EIG se conserva el orden de entrada.
+        ranked.sort_by(|x, y| {
+            y.eig
+                .partial_cmp(&x.eig)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+    }
+    ranked
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -415,5 +478,53 @@ mod tests {
         )]));
         assert!(signals.is_empty());
         assert_eq!(render_signals(&signals), "Sin fallos que enrutar.");
+    }
+
+    /// REQ-058: con modelo A/B, la acción que revela la causa (observación
+    /// = estado) debe rankear primera con EIG = ln 2, por encima de una
+    /// acción que no observa nada (EIG = 0). Falsable: un orden por
+    /// entropía de respuesta o por orden de entrada pondría "ciega" antes.
+    #[test]
+    fn ranks_diagnostic_action_by_exact_eig() {
+        // 2 causas equiprobables. Acción 0 ("observar"): B identidad y
+        // A identidad ⇒ la observación revela la causa (EIG = ln 2).
+        // Acción 1 ("ciega"): B colapsa a un estado fijo ⇒ tras ella no
+        // queda incertidumbre que resolver (EIG = 0).
+        let a = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
+        let identity = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
+        let collapsed = vec![vec![1.0, 1.0], vec![0.0, 0.0]];
+        let b = vec![identity, collapsed];
+        let beliefs = vec![0.5, 0.5];
+
+        let ranked = rank_diagnostic_actions(
+            &["ciega".to_string(), "observar".to_string()],
+            Some(&[1usize, 0usize]),
+            Some(&a),
+            Some(&b),
+            Some(&beliefs),
+        );
+        assert_eq!(ranked[0].action, "observar");
+        assert!(
+            (ranked[0].eig - std::f64::consts::LN_2).abs() < 1e-9,
+            "EIG(observar) debe ser ln2, fue {}",
+            ranked[0].eig
+        );
+        assert_eq!(ranked[1].action, "ciega");
+        assert_eq!(ranked[1].eig, 0.0, "EIG(ciega) debe ser 0 exacto");
+    }
+
+    /// Sin modelo no se inventa ranking: orden de entrada y EIG 0.0.
+    #[test]
+    fn ranking_without_model_preserves_input_order() {
+        let ranked = rank_diagnostic_actions(
+            &["a".to_string(), "b".to_string(), "c".to_string()],
+            None,
+            None,
+            None,
+            None,
+        );
+        let names: Vec<&str> = ranked.iter().map(|r| r.action.as_str()).collect();
+        assert_eq!(names, vec!["a", "b", "c"]);
+        assert!(ranked.iter().all(|r| r.eig == 0.0));
     }
 }

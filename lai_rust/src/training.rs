@@ -12,13 +12,17 @@
 //!
 //! NOTA: `llama-finetune` realiza fine-tune COMPLETO (reescribe todos los pesos),
 //! no LoRA real. Esto causa olvido catastrófico (−10 pp, McNemar p=0.0008, ADR-0011).
-//! Backend LoRA real (`aprender-train` v0.76+) tiene conflictos de dependencias
-//! (candle-core, arrow) y no tiene binario CLI. Pendiente: evaluar alternativas
-//! (axolotl-rs, PEFT bindings, o PR llama.cpp LoRA nativo).
+//! El backend por defecto es Python/PEFT (`lora_train.py`), que sí hace LoRA
+//! real. [`to_aprender_mapping`] mapea esta configuración a la API de
+//! `aprender-train` (feature `lora-aprender`, ADR-0014) con validación
+//! falsable; sustituir el entrenamiento por ese backend exige antes el smoke
+//! de carga en llama.cpp y la auditoría de olvido REQ-048 (paso 4–5 del ADR),
+//! no se declara hecho sin esa evidencia.
 //!
 //! Variables de entorno:
 //! - `LAI_FINETUNE_BIN`: ruta al binario (por defecto `llama-finetune` en PATH).
 //! - `LAI_FINETUNE_EXTRA_ARGS`: argumentos adicionales separados por espacios.
+//! - `LAI_LORA_TRAIN_PY`: script Python/PEFT (por defecto `lora_train.py`).
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -423,6 +427,108 @@ fn parse_losses(log: &str) -> Vec<f32> {
     losses
 }
 
+/// Mapeo validado de [`LoRAConfig`] a los parámetros que espera
+/// `aprender-train::lora::LoRAConfig` (rank, alpha, módulos destino).
+///
+/// Existe sin la feature `lora-aprender` a propósito: la validación es
+/// lógica pura de lai y debe poder testearse en el build por defecto;
+/// solo la construcción del tipo del crate queda tras el `cfg`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AprenderMapping {
+    pub rank: usize,
+    pub alpha: f32,
+    pub target_modules: Vec<String>,
+    pub qlora: bool,
+}
+
+/// Expande los shorthand de aprender-train (`all_linear`, `attention`,
+/// `qv`, `mlp`) igual que `LoRAConfig::expand_shorthand` del crate;
+/// cualquier otro nombre pasa intacto. Duplicar la tabla aquí es
+/// deliberado: permite validar sin depender del crate, y el test con la
+/// feature contrasta ambas expansiones.
+fn expand_target_shorthand(modules: &[String]) -> Vec<String> {
+    if modules.len() == 1 {
+        match modules[0].as_str() {
+            "all_linear" => {
+                return [
+                    "q_proj",
+                    "k_proj",
+                    "v_proj",
+                    "o_proj",
+                    "gate_proj",
+                    "up_proj",
+                    "down_proj",
+                ]
+                .iter()
+                .map(ToString::to_string)
+                .collect()
+            }
+            "attention" => {
+                return ["q_proj", "k_proj", "v_proj", "o_proj"]
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect()
+            }
+            "qv" => {
+                return ["q_proj", "v_proj"]
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect()
+            }
+            "mlp" => {
+                return ["gate_proj", "up_proj", "down_proj"]
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect()
+            }
+            _ => {}
+        }
+    }
+    modules.to_vec()
+}
+
+/// Valida y mapea la configuración de lai a parámetros de aprender-train.
+///
+/// Falla explícito (nunca recorta en silencio) si: rank es 0, alpha no es
+/// finito positivo, o no queda ningún módulo destino tras expandir.
+/// `qlora` se propaga tal cual: aprender usa QLoRA cuando el llamador
+/// pide base cuantizada 4-bit; aquí solo se transporta la intención.
+pub fn to_aprender_mapping(config: &LoRAConfig) -> Result<AprenderMapping, String> {
+    if config.rank == 0 {
+        return Err("rank debe ser >= 1 para aprender-train".to_string());
+    }
+    if !config.alpha.is_finite() || config.alpha <= 0.0 {
+        return Err(format!(
+            "alpha debe ser finito y positivo, recibido {}",
+            config.alpha
+        ));
+    }
+    let mut target_modules = expand_target_shorthand(&config.target_modules);
+    target_modules.retain(|m| !m.trim().is_empty());
+    if target_modules.is_empty() {
+        return Err("target_modules no puede quedar vacío tras expandir".to_string());
+    }
+    Ok(AprenderMapping {
+        rank: config.rank,
+        alpha: config.alpha,
+        target_modules,
+        qlora: config.qlora,
+    })
+}
+
+/// Construye el `entrenar::lora::LoRAConfig` real desde el mapeo.
+///
+/// El crate `aprender-train` se enlaza con nombre de librería `entrenar`
+/// (su `[lib] name`), por eso la ruta es `entrenar::`, no `aprender_train::`.
+///
+/// Solo existe con la feature `lora-aprender`: sin ella el crate no se
+/// enlaza y el binario por defecto no paga su coste de compilación.
+#[cfg(feature = "lora-aprender")]
+pub fn to_aprender_config(mapping: &AprenderMapping) -> entrenar::lora::LoRAConfig {
+    let refs: Vec<&str> = mapping.target_modules.iter().map(String::as_str).collect();
+    entrenar::lora::LoRAConfig::new(mapping.rank, mapping.alpha).target_modules(&refs)
+}
+
 /// Muestra de entrenamiento.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TrainingSample {
@@ -597,5 +703,81 @@ loss 0.75\n";
         let rt = tokio::runtime::Runtime::new().unwrap();
         let err = rt.block_on(trainer.train()).unwrap_err();
         assert!(err.contains("Modelo base no encontrado"));
+    }
+
+    #[test]
+    fn aprender_mapping_carries_validated_config() {
+        let mapping = to_aprender_mapping(&LoRAConfig::default()).unwrap();
+        assert_eq!(mapping.rank, 16);
+        assert_eq!(mapping.alpha, 32.0);
+        assert!(!mapping.qlora);
+        assert_eq!(mapping.target_modules.len(), 7);
+        assert!(mapping.target_modules.contains(&"q_proj".to_string()));
+        assert!(mapping.target_modules.contains(&"down_proj".to_string()));
+    }
+
+    #[test]
+    fn aprender_mapping_rejects_invalid_config() {
+        let rank_zero = LoRAConfig {
+            rank: 0,
+            ..Default::default()
+        };
+        let err = to_aprender_mapping(&rank_zero).unwrap_err();
+        assert!(err.contains("rank"), "error debe nombrar rank: {err}");
+
+        let bad_alpha = LoRAConfig {
+            alpha: f32::NAN,
+            ..Default::default()
+        };
+        let err = to_aprender_mapping(&bad_alpha).unwrap_err();
+        assert!(err.contains("alpha"), "error debe nombrar alpha: {err}");
+
+        let no_targets = LoRAConfig {
+            target_modules: vec!["  ".to_string()],
+            ..Default::default()
+        };
+        let err = to_aprender_mapping(&no_targets).unwrap_err();
+        assert!(
+            err.contains("target_modules"),
+            "error debe nombrar target_modules: {err}"
+        );
+    }
+
+    #[test]
+    fn aprender_mapping_expands_shorthand() {
+        let config = LoRAConfig {
+            rank: 32,
+            alpha: 64.0,
+            qlora: true,
+            target_modules: vec!["attention".to_string()],
+            ..Default::default()
+        };
+        let mapping = to_aprender_mapping(&config).unwrap();
+        assert!(mapping.qlora);
+        assert_eq!(
+            mapping.target_modules,
+            vec![
+                "q_proj".to_string(),
+                "k_proj".to_string(),
+                "v_proj".to_string(),
+                "o_proj".to_string()
+            ]
+        );
+    }
+
+    #[cfg(feature = "lora-aprender")]
+    #[test]
+    fn aprender_config_matches_upstream_type() {
+        use entrenar::lora::LoRAConfig as UpstreamConfig;
+        let mapping = to_aprender_mapping(&LoRAConfig::default()).unwrap();
+        let upstream = to_aprender_config(&mapping);
+        assert_eq!(upstream.rank, 16);
+        assert_eq!(upstream.alpha, 32.0);
+        assert_eq!(upstream.num_target_modules(), 7);
+        assert!(upstream.should_apply("q_proj", Some(0)));
+        assert!(!upstream.should_apply("embed_tokens", Some(0)));
+        // La expansión local y la del crate deben coincidir (misma tabla).
+        let crate_side = UpstreamConfig::expand_shorthand(&["attention".to_string()]);
+        assert_eq!(crate_side.len(), 4);
     }
 }

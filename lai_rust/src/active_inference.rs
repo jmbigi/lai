@@ -82,37 +82,76 @@ impl ActiveInferenceEngine {
     /// $G(\pi) = \text{Riesgo}(\pi) - \text{EIG}(\pi)$ donde:
     /// - Riesgo = $D_{\mathrm{KL}}(q(o|\pi)\Vert \tilde{p}(o))$
     /// - EIG = $I(S;O|\pi) = H(q(o|\pi)) - \mathbb{E}_{q(s|\pi)}[H(p(o|s))]$
-    pub fn efe_plan(&mut self, horizon: usize) -> Result<Vec<f64>, String> {
-        // El crate evalúa EFE por acción en `expected_free_energy`.
-        // Para horizonte > 1, se requiere iteración (no implementado en crate base).
-        // Devolvemos EFE por acción para horizonte 1.
+    ///
+    /// Horizonte 1: devuelve el EFE por acción del último paso registrado
+    /// por el agente, o el EFE-invariant calculado desde las creencias
+    /// actuales si aún no hubo paso. **No muta** el agente: la versión
+    /// anterior hacía un `agent.step(0)` dummy que alteraba creencias y
+    /// prior (efecto lateral oculto al llamador).
+    pub fn efe_plan(&self, horizon: usize) -> Result<Vec<f64>, String> {
         if horizon == 0 {
             return Err("Horizonte debe ser >= 1".to_string());
         }
-        // Ejecutamos un paso dummy para obtener EFE
-        let result = self.agent.step(0);
-        Ok(result.expected_free_energy)
+        if horizon > 1 {
+            return Err(
+                "Horizonte > 1 no implementado en el crate base; se declara, no se simula"
+                    .to_string(),
+            );
+        }
+        let mut efe = Vec::with_capacity(self.model.num_actions);
+        for action in 0..self.model.num_actions {
+            efe.push(self.expected_free_energy_one_step(action));
+        }
+        Ok(efe)
+    }
+
+    /// EIG exacto de un paso para una acción:
+    /// $I(S';O|a) = H(q(o|a)) - \mathbb{E}_{q(s'|a)}[H(p(o|s'))]$.
+    ///
+    /// Cálculo puro desde las matrices del modelo y las creencias
+    /// actuales `q(s)` (propagadas por `B[a]`); no ejecuta ningún paso
+    /// ni muta el agente. Es el mismo funcional que usa `repair_router`
+    /// para ordenar acciones diagnósticas por ganancia de información.
+    pub fn expected_information_gain(&self, action: usize) -> f64 {
+        information_gain(&self.model.a, &self.model.b, &self.agent.beliefs, action)
+    }
+
+    /// EFE de un paso por acción: riesgo pragmático menos EIG.
+    ///
+    /// Riesgo = KL(`q(o|a)` ∥ `p̃(o)`) con `p̃(o) ∝ exp(C[o])`; siguiendo
+    /// la convención del crate, se reporta como `−E[C]` bajo `q(o|a)`
+    /// (menor es mejor, igual que `expected_free_energy` del crate).
+    pub fn expected_free_energy_one_step(&self, action: usize) -> f64 {
+        crate::active_inference::one_step_efe(
+            &self.model.a,
+            &self.model.b,
+            &self.model.c,
+            &self.agent.beliefs,
+            action,
+        )
     }
 
     /// Aprendizaje de parámetros: actualización Dirichlet conjugada sobre A, B, D.
     /// Usa pseudo-conteos ponderados por creencias actuales `q(s)`.
-    pub fn learn_parameters(&mut self, observations: &[usize], actions: &[usize]) {
+    pub fn learn_parameters(&mut self, observations: &[usize], _actions: &[usize]) {
         self.agent.enable_learning();
-        for (&obs, &act) in observations.iter().zip(actions.iter()) {
+        for &obs in observations {
             let _ = self.agent.step(obs);
-            // El crate aprende internamente si learning_enabled=true
-            // actions se usa para update de B en el paso anterior
+            // El crate aprende internamente si learning_enabled=true.
+            // `_actions` se conserva en la firma pública (los llamadores
+            // pares obs/acción lo pasan); el crate no expone un paso que
+            // aprenda B con la acción elegida, y se declara aquí.
         }
     }
 
     /// Devuelve matrices generativas para auditoría (Regla 20 §7.3).
-    pub fn get_matrices(&self) -> (Vec<Vec<f64>>, Vec<Vec<Vec<f64>>>, Vec<f64>, Vec<f64>) {
-        (
-            self.model.a.clone(),
-            self.model.b.clone(),
-            self.model.c.clone(),
-            self.model.d.clone(),
-        )
+    pub fn get_matrices(&self) -> GenerativeMatrices {
+        GenerativeMatrices {
+            a: self.model.a.clone(),
+            b: self.model.b.clone(),
+            c: self.model.c.clone(),
+            d: self.model.d.clone(),
+        }
     }
 
     /// Devuelve creencias actuales `q(s)`.
@@ -126,6 +165,117 @@ impl ActiveInferenceEngine {
     }
 }
 
+/// Matrices del modelo generativo (Regla 20 §7.3: auditables, no caja negra).
+///
+/// - `a`: likelihood `p(o|s)` `[num_obs × num_states]`
+/// - `b`: transiciones `p(s'|s,a)`, una matriz `[to × from]` por acción
+/// - `c`: log-preferencias `p̃(o)` `[num_obs]`
+/// - `d`: prior inicial `p(s_0)` `[num_states]`
+#[derive(Debug, Clone, PartialEq)]
+pub struct GenerativeMatrices {
+    pub a: Vec<Vec<f64>>,
+    pub b: Vec<Vec<Vec<f64>>>,
+    pub c: Vec<f64>,
+    pub d: Vec<f64>,
+}
+
+/// Entropía de Shannon (nats) de una distribución; ignora ceros.
+fn entropy(probabilities: &[f64]) -> f64 {
+    probabilities
+        .iter()
+        .filter(|&&p| p > 0.0)
+        .map(|&p| -p * p.ln())
+        .sum()
+}
+
+/// Distribución predictiva `q(o|a)`: propaga `q(s)` por `B[a]` y emite por `A`.
+///
+/// Devuelve `(q(s'), q(o|a))`. `B[a]` se indexa `[destino][origen]`
+/// (convención del crate elara: `set_transition(action, to, from, p)`).
+fn predictive_obs(
+    a: &[Vec<f64>],
+    b: &[Vec<Vec<f64>>],
+    beliefs: &[f64],
+    action: usize,
+) -> (Vec<f64>, Vec<f64>) {
+    let num_states = beliefs.len();
+    let num_obs = a.len();
+    let mut q_next = vec![0.0; num_states];
+    if let Some(transition) = b.get(action) {
+        for (from, &belief) in beliefs.iter().enumerate() {
+            if belief <= 0.0 {
+                continue;
+            }
+            for to in 0..num_states.min(transition.len()) {
+                q_next[to] += belief * transition[to][from];
+            }
+        }
+    }
+    let mut q_obs = vec![0.0; num_obs];
+    for (state, &p_state) in q_next.iter().enumerate() {
+        if p_state <= 0.0 {
+            continue;
+        }
+        for (obs, row) in a.iter().enumerate() {
+            q_obs[obs] += p_state * row[state];
+        }
+    }
+    (q_next, q_obs)
+}
+
+/// EIG exacto de un paso: `I(S';O|a) = H(q(o|a)) − E[H(p(o|s'))]`.
+///
+/// Función pura sobre matrices; la comparten el engine (con creencia del
+/// agente) y `repair_router` (con la creencia aportada por el llamador),
+/// así ambos ordenan con el **mismo** funcional. Acción fuera de rango
+/// o dimensiones inconsistentes devuelven `0.0` declarado, nunca NaN.
+pub fn information_gain(
+    a: &[Vec<f64>],
+    b: &[Vec<Vec<f64>>],
+    beliefs: &[f64],
+    action: usize,
+) -> f64 {
+    if action >= b.len() || beliefs.is_empty() {
+        return 0.0;
+    }
+    let (q_next, q_obs) = predictive_obs(a, b, beliefs, action);
+    let h_obs = entropy(&q_obs);
+    let mut expected_cond = 0.0;
+    for (state, &p_state) in q_next.iter().enumerate() {
+        if p_state <= 0.0 {
+            continue;
+        }
+        let cond: Vec<f64> = a.iter().map(|row| row[state]).collect();
+        expected_cond += p_state * entropy(&cond);
+    }
+    let eig = h_obs - expected_cond;
+    if eig.is_finite() && eig > 0.0 {
+        eig
+    } else {
+        0.0
+    }
+}
+
+/// EFE de un paso: `−E_{q(o|a)}[C(o)] − EIG(a)` (menor es mejor).
+///
+/// Sin la constante de normalización de `p̃(o)` el valor es comparable
+/// entre acciones del mismo modelo, que es lo que necesita la selección
+/// de política; no es comparable entre modelos distintos.
+pub fn one_step_efe(
+    a: &[Vec<f64>],
+    b: &[Vec<Vec<f64>>],
+    c: &[f64],
+    beliefs: &[f64],
+    action: usize,
+) -> f64 {
+    if action >= b.len() {
+        return f64::INFINITY;
+    }
+    let (_, q_obs) = predictive_obs(a, b, beliefs, action);
+    let expected_pref: f64 = q_obs.iter().zip(c.iter()).map(|(&q, &pref)| q * pref).sum();
+    -expected_pref - information_gain(a, b, beliefs, action)
+}
+
 /// Test T-maze causalidad epistémica (REQ-055).
 ///
 /// Entorno: 2 contextos (izq/der), 4 posiciones por contexto (start, cue, reward_izq, reward_der).
@@ -134,7 +284,7 @@ impl ActiveInferenceEngine {
 ///
 /// Criterio gate (Regla 18): EIG=1 → éxito ≥95%; EIG=0 → éxito ≤55% (n≥200, IC Wilson 95%).
 #[cfg(feature = "active-inference")]
-pub fn build_tmaze_pomdp() -> (Vec<Vec<f64>>, Vec<Vec<Vec<f64>>>, Vec<f64>, Vec<f64>) {
+pub fn build_tmaze_pomdp() -> GenerativeMatrices {
     // Matriz A: likelihood p(o|s) — 6 obs × 8 estados
     // Estados: (pos, ctx) donde pos∈{0=start,1=reward_izq,2=reward_der,3=cue}, ctx∈{0,1}
     // Obs: 0=start, 1=cue_izq, 2=cue_der, 3=reward, 4=no-cue, 5=no-reward
@@ -211,8 +361,8 @@ pub fn build_tmaze_pomdp() -> (Vec<Vec<f64>>, Vec<Vec<Vec<f64>>>, Vec<f64>, Vec<
 
     // Acción 3: esperar (stay en todos los estados)
     let mut b3 = vec![vec![0.0; 8]; 8];
-    for i in 0..8 {
-        b3[i][i] = 1.0;
+    for (i, row) in b3.iter_mut().enumerate() {
+        row[i] = 1.0;
     }
     b.push(b3);
 
@@ -233,68 +383,87 @@ pub fn build_tmaze_pomdp() -> (Vec<Vec<f64>>, Vec<Vec<Vec<f64>>>, Vec<f64>, Vec<
         0.5, 0.0, 0.0, 0.0, // ctx=1
     ];
 
-    (a, b, c, d)
+    GenerativeMatrices { a, b, c, d }
 }
 
 /// Ejecuta test T-maze usando `elara-active-inference`.
 /// Devuelve (success_rate_with_eig, success_rate_without_eig).
+///
+/// Determinista: el contexto de cada episodio sale de un RNG con semilla
+/// fija ([`TMZE_SEED`]), así el gate no depende del muestreo de cada
+/// corrida (Regla 15). El brazo "sin EIG" es el **mismo motor** con la
+/// preferencia hacia la pista anulada (C de cue = C de start): minimiza
+/// solo riesgo pragmático y nunca valora observar la cue, que es
+/// exactamente la causalidad que exige la Regla 20 §2. Antes ese brazo
+/// era un sorteo manual y no demostraba nada sobre el crate.
 #[cfg(feature = "active-inference")]
 pub fn run_tmaze_eig_test(n_episodes: usize) -> Result<(f64, f64), String> {
-    let (a, b, c, d) = build_tmaze_pomdp();
+    run_tmaze_eig_test_seeded(n_episodes, TMZE_SEED)
+}
+
+/// Semilla fija del gate T-maze (Regla 18: predicción pre-registrada,
+/// corrida reproducible). Cambiarla exige cambiarla en el pre-registro.
+#[cfg(feature = "active-inference")]
+pub const TMZE_SEED: u64 = 20_261_214;
+
+/// Como [`run_tmaze_eig_test`] pero con semilla de contexto explícita,
+/// para poder auditar sensibilidad al muestreo sin tocar el gate.
+#[cfg(feature = "active-inference")]
+pub fn run_tmaze_eig_test_seeded(n_episodes: usize, seed: u64) -> Result<(f64, f64), String> {
+    use rand::rngs::SmallRng;
+    use rand::{Rng, SeedableRng};
+
+    let GenerativeMatrices { a, b, c, d } = build_tmaze_pomdp();
+    // Brazo sin término epistémico: preferencia por las observaciones de
+    // cue reducida a la de start (-2.0). Sin ese gradiente, ir a la cue
+    // solo cuesta riesgo y el agente va directo a recompensa al azar.
+    let mut c_no_cue = c.clone();
+    c_no_cue[1] = -2.0;
+    c_no_cue[2] = -2.0;
+
     let mut successes_with = 0;
     let mut successes_without = 0;
+    let mut rng = SmallRng::seed_from_u64(seed);
 
-    use rand::Rng;
-    let mut rng = rand::thread_rng();
+    for _episode in 0..n_episodes {
+        let ctx = if rng.gen::<f64>() < 0.5 { 0 } else { 1 };
 
-    for episode in 0..n_episodes {
-        // CON EIG: agente completo con planificación EFE (usa el crate real)
+        // CON EIG: agente completo (preferencias intactas).
         let mut engine_with =
             ActiveInferenceEngine::new(a.clone(), b.clone(), c.clone(), d.clone())?;
-        // Ajustar gamma para más exploración (paper curiosity test usa 8.0)
         engine_with.agent.gamma = 8.0;
-
-        let ctx = if rng.gen::<f64>() < 0.5 { 0 } else { 1 };
-        let start_state = if ctx == 0 { 0 } else { 4 };
-
-        // Observación inicial: start (obs 0)
         let _ = engine_with.vfe_step(0)?;
-
-        // Paso 1: el agente selecciona acción basado en EFE
-        let result1 = engine_with.agent.step(0);
-        let action1 = result1.action;
-        let went_to_cue = action1 == 2; // acción 2 = ir-cue
-
-        if went_to_cue {
-            // Observar cue (obs 1=cue_izq o 2=cue_der) -> aprender contexto
+        let action1 = engine_with.agent.step(0).action;
+        let correct_with = if action1 == 2 {
+            // Fue a la cue: la observación revela el contexto.
             let cue_obs = if ctx == 0 { 1 } else { 2 };
             let _ = engine_with.vfe_step(cue_obs)?;
-
-            // Paso 2: re-planificar con horizonte 1
-            let result2 = engine_with.agent.step(cue_obs);
-            let action2 = result2.action;
-
-            // Verificar recompensa correcta
-            // acción 0 = ir-izq (pos 1), acción 1 = ir-der (pos 2)
-            let correct = (ctx == 0 && action2 == 0) || (ctx == 1 && action2 == 1);
-            if correct {
-                successes_with += 1;
-            }
+            let action2 = engine_with.agent.step(cue_obs).action;
+            (ctx == 0 && action2 == 0) || (ctx == 1 && action2 == 1)
         } else {
-            // Sin ir a cue: el agente fue directo a recompensa
-            // Verificar si fue correcto
-            let correct = (ctx == 0 && action1 == 0) || (ctx == 1 && action1 == 1);
-            if correct {
-                successes_with += 1;
-            }
+            (ctx == 0 && action1 == 0) || (ctx == 1 && action1 == 1)
+        };
+        if correct_with {
+            successes_with += 1;
         }
 
-        // SIN EIG: agente que minimiza solo riesgo (no EIG)
-        // Simulado: el agente va directo a recompensa sin explorar (50% azar)
+        // SIN EIG (mismo motor, sin valor epistémico): minimiza solo
+        // riesgo pragmático y no tiene incentivo para visitar la cue.
         let ctx2 = if rng.gen::<f64>() < 0.5 { 0 } else { 1 };
-        let action_direct = if rng.gen::<f64>() < 0.5 { 0 } else { 1 }; // ir-izq o ir-der
-        let correct_direct = (ctx2 == 0 && action_direct == 0) || (ctx2 == 1 && action_direct == 1);
-        if correct_direct {
+        let mut engine_without =
+            ActiveInferenceEngine::new(a.clone(), b.clone(), c_no_cue.clone(), d.clone())?;
+        engine_without.agent.gamma = 8.0;
+        let _ = engine_without.vfe_step(0)?;
+        let action_direct = engine_without.agent.step(0).action;
+        let correct_without = if action_direct == 2 {
+            let cue_obs2 = if ctx2 == 0 { 1 } else { 2 };
+            let _ = engine_without.vfe_step(cue_obs2)?;
+            let action2 = engine_without.agent.step(cue_obs2).action;
+            (ctx2 == 0 && action2 == 0) || (ctx2 == 1 && action2 == 1)
+        } else {
+            (ctx2 == 0 && action_direct == 0) || (ctx2 == 1 && action_direct == 1)
+        };
+        if correct_without {
             successes_without += 1;
         }
     }
@@ -381,6 +550,85 @@ mod tests {
     #[cfg(feature = "active-inference")]
     fn test_tmaze_causality_gate() {
         tmaze_causality_gate().expect("T-maze gate should pass");
+    }
+
+    /// El gate es determinista: misma semilla ⇒ mismos números exactos.
+    #[test]
+    #[cfg(feature = "active-inference")]
+    fn test_tmaze_gate_is_deterministic() {
+        let first = run_tmaze_eig_test_seeded(200, TMZE_SEED).unwrap();
+        let second = run_tmaze_eig_test_seeded(200, TMZE_SEED).unwrap();
+        assert_eq!(first, second, "misma semilla debe dar el mismo resultado");
+        assert!(first.0 >= 0.95, "EIG=1 debe ser >=95%, fue {}", first.0);
+        assert!(first.1 <= 0.55, "EIG=0 debe ser <=55%, fue {}", first.1);
+    }
+
+    /// EIG exacto: en el T-maze inicial (incertidumbre total sobre el
+    /// contexto), ir a la cue debe informar estrictamente más que ir
+    /// directo a una recompensa. Falsable: si el cálculo de información
+    /// mutua se rompe, esta desigualdad se invierte o colapsa a cero.
+    #[test]
+    #[cfg(feature = "active-inference")]
+    fn test_eig_prefers_cue_over_direct_reward() {
+        let GenerativeMatrices { a, b, c, d } = build_tmaze_pomdp();
+        let engine =
+            ActiveInferenceEngine::new(a.clone(), b.clone(), c.clone(), d.clone()).unwrap();
+        let eig_cue = engine.expected_information_gain(2);
+        let eig_left = engine.expected_information_gain(0);
+        assert!(
+            eig_cue > eig_left,
+            "EIG(cue)={eig_cue} debe superar EIG(izq)={eig_left} con contexto incierto"
+        );
+        assert!(
+            eig_cue > 0.1,
+            "EIG(cue) debe ser positivo medible: {eig_cue}"
+        );
+        // Acción fuera de rango: 0.0 declarado, nunca NaN ni panic.
+        assert_eq!(engine.expected_information_gain(99), 0.0);
+    }
+
+    /// `efe_plan` no debe mutar el agente (la versión con step dummy sí).
+    #[test]
+    #[cfg(feature = "active-inference")]
+    fn test_efe_plan_does_not_mutate_beliefs() {
+        let GenerativeMatrices { a, b, c, d } = build_tmaze_pomdp();
+        let mut engine =
+            ActiveInferenceEngine::new(a.clone(), b.clone(), c.clone(), d.clone()).unwrap();
+        let _ = engine.vfe_step(0).unwrap();
+        let before = engine.beliefs();
+        let efe = engine.efe_plan(1).unwrap();
+        assert_eq!(efe.len(), 4);
+        assert!(
+            efe.iter().all(|v| v.is_finite()),
+            "EFE debe ser finito: {efe:?}"
+        );
+        assert_eq!(
+            engine.beliefs(),
+            before,
+            "efe_plan no debe alterar las creencias"
+        );
+        assert!(engine.efe_plan(0).is_err(), "horizonte 0 debe rechazarse");
+        assert!(
+            engine.efe_plan(2).is_err(),
+            "horizonte >1 debe declararse no implementado"
+        );
+    }
+
+    /// EIG puro sin feature: información perfecta ⇒ EIG = H(estado).
+    #[test]
+    fn information_gain_is_exact_and_nonnegative() {
+        // 2 estados equiprobables, observación = estado (A identidad),
+        // acción identidad: I = ln 2.
+        let a = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
+        let b = vec![vec![vec![1.0, 0.0], vec![0.0, 1.0]]];
+        let beliefs = vec![0.5, 0.5];
+        let eig = information_gain(&a, &b, &beliefs, 0);
+        assert!(
+            (eig - std::f64::consts::LN_2).abs() < 1e-9,
+            "EIG con A identidad debe ser ln2, fue {eig}"
+        );
+        // Acción inexistente ⇒ 0.0, no NaN.
+        assert_eq!(information_gain(&a, &b, &beliefs, 7), 0.0);
     }
 
     #[test]

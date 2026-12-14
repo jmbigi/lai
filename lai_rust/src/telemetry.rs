@@ -191,6 +191,14 @@ pub enum TelemetryEventKind {
         details: String,
         artifacts: Vec<String>,
     },
+    /// Paso de inferencia activa (REQ-059): VFE/EFE/EIG por paso.
+    FreeEnergyStep {
+        step: u64,
+        free_energy: f64,
+        expected_free_energy: Vec<f64>,
+        eig: Vec<f64>,
+        action: usize,
+    },
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -494,6 +502,78 @@ pub fn task_span(task_id: &str, task_type: &str, description: &str) {
     });
 }
 
+/// Registra un paso de inferencia activa como evento (REQ-059).
+pub fn record_free_energy_step(
+    task_id: &str,
+    step: u64,
+    free_energy: f64,
+    expected_free_energy: Vec<f64>,
+    eig: Vec<f64>,
+    action: usize,
+) {
+    with_telemetry(|t| {
+        let event = TelemetryEvent {
+            timestamp: now(),
+            session_id: t.session_id.clone(),
+            task_id: Some(task_id.to_string()),
+            kind: TelemetryEventKind::FreeEnergyStep {
+                step,
+                free_energy,
+                expected_free_energy,
+                eig,
+                action,
+            },
+            data: serde_json::json!({}),
+        };
+        t.record_event(event);
+    });
+}
+
+/// Anexa una línea JSON a `<log_dir>/free_energy_trace.jsonl` (REQ-059).
+///
+/// Devuelve `false` sin escribir cuando no hay `log_dir` configurado
+/// (destino declarado por `TelemetryConfig`/env `LAI_LOG_DIR`): la
+/// ausencia de destino no es un error silencioso, es un no-op visible
+/// para el llamador. El archivo se crea/añade; nunca se trunca.
+pub fn append_free_energy_trace(
+    log_dir: Option<&std::path::Path>,
+    step: u64,
+    free_energy: f64,
+    expected_free_energy: &[f64],
+    eig: &[f64],
+    action: usize,
+) -> bool {
+    let Some(dir) = log_dir else {
+        return false;
+    };
+    if std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let line = serde_json::json!({
+        "timestamp": now(),
+        "step": step,
+        "free_energy": free_energy,
+        "expected_free_energy": expected_free_energy,
+        "eig": eig,
+        "action": action,
+    });
+    let Ok(mut text) = serde_json::to_string(&line) else {
+        return false;
+    };
+    text.push('\n');
+    use std::io::Write;
+    let path = dir.join("free_energy_trace.jsonl");
+    let mut file = match std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
+        Ok(f) => f,
+        Err(_) => return false,
+    };
+    file.write_all(text.as_bytes()).is_ok()
+}
+
 pub fn end_task_span(task_id: &str, success: bool, duration: Duration, summary: &str) {
     with_telemetry(|t| {
         let event = TelemetryEvent {
@@ -549,5 +629,48 @@ mod tests {
         assert_eq!(metrics.tool_calls, 1);
         assert_eq!(metrics.errors, 1);
         assert_eq!(telemetry.events.len(), 5);
+    }
+
+    /// REQ-059: sin log_dir no se escribe nada y se devuelve false
+    /// (no-op declarado, no error silencioso ni archivo inventado).
+    #[test]
+    fn free_energy_trace_without_dir_is_declared_noop() {
+        assert!(!append_free_energy_trace(None, 0, 1.0, &[0.0], &[0.0], 0));
+    }
+
+    /// REQ-059: con log_dir se anexa una línea JSONL válida por paso y
+    /// la segunda llamada no trunca la primera.
+    #[test]
+    fn free_energy_trace_appends_jsonl_lines() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(append_free_energy_trace(
+            Some(dir.path()),
+            0,
+            2.5,
+            &[1.0, -1.0],
+            &[0.69, 0.0],
+            0
+        ));
+        assert!(append_free_energy_trace(
+            Some(dir.path()),
+            1,
+            1.5,
+            &[0.5, -0.5],
+            &[0.2, 0.1],
+            1
+        ));
+        let content = std::fs::read_to_string(dir.path().join("free_energy_trace.jsonl")).unwrap();
+        let lines: Vec<&str> = content.lines().collect();
+        assert_eq!(
+            lines.len(),
+            2,
+            "deben existir 2 líneas anexadas: {content:?}"
+        );
+        let first: serde_json::Value = serde_json::from_str(lines[0]).unwrap();
+        assert_eq!(first["step"], 0);
+        assert_eq!(first["action"], 0);
+        let second: serde_json::Value = serde_json::from_str(lines[1]).unwrap();
+        assert_eq!(second["step"], 1);
+        assert_eq!(second["action"], 1);
     }
 }

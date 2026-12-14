@@ -152,7 +152,8 @@ impl ToolRAGService {
         if self.config.enable_active_inference {
             #[cfg(feature = "active-inference")]
             {
-                let (a, b, c, d) = crate::active_inference::build_tmaze_pomdp();
+                let crate::active_inference::GenerativeMatrices { a, b, c, d } =
+                    crate::active_inference::build_tmaze_pomdp();
                 let engine = crate::active_inference::ActiveInferenceEngine::new(a, b, c, d)
                     .map_err(|e| anyhow::anyhow!("ActiveInferenceEngine init failed: {}", e))?;
                 self.ai_agent = Some(engine);
