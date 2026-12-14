@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Auditoría REQ-048 del adaptador PEFT tool-call**: veredicto
+  **Deployable** (n=5224, Δ +5,34 pp, McNemar p=2,6e-19, control nulo
+  +1,50 pp). Evidencia en `experiments/forgetting/runs/`. Sin despliegue
+  en `auto` hasta medir dominio en régimen válido.
 - **Routing al pequeño medido en `auto`** (REQ-007, opt-in
   `LAI_ROUTE_SMALL=1`): solo perfiles locales `measured:true` sustituyen
   al modelo del CLI, con la decisión impresa. La batería pre-registrada
