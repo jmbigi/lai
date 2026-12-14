@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Routing al pequeño medido en `auto`** (REQ-007, opt-in
+  `LAI_ROUTE_SMALL=1`): solo perfiles locales `measured:true` sustituyen
+  al modelo del CLI, con la decisión impresa. La batería pre-registrada
+  (n=6, PRELIMINAR) falsó el despliegue por defecto al 1.7b (0/6
+  aceptaciones vs 6/6 del 8b); el default global no cambia.
+- **`lai_models.json` real**: perfiles Ollama verificados (1.5b/1.7b/8b),
+  todos `measured:false` con evidencia; el perfil 0.5b anterior apuntaba
+  a un endpoint inexistente.
 - **P0-1 aprender-train** (`lora-aprender`, ADR-0014): dependencia
   opcional compilable + mapeo validado `to_aprender_mapping`/
   `to_aprender_config` con tests contra el tipo real del crate

@@ -44,6 +44,7 @@ describe what was true on their date.
 | [PREREGISTRO_THINKING_CALIDAD_2026-12-09.md](PREREGISTRO_THINKING_CALIDAD_2026-12-09.md) | Pre-registered hypothesis on thinking truncation vs output quality (Regla 18) |
 | [PREREGISTRO_THINKING_CALIDAD_2_2026-12-09.md](PREREGISTRO_THINKING_CALIDAD_2_2026-12-09.md) | Second pre-registration: thinking ON vs OFF with a corrected protocol (Regla 18) |
 | [PREREGISTRO_THINKING_CALIDAD_3_2026-12-09.md](PREREGISTRO_THINKING_CALIDAD_3_2026-12-09.md) | Third pre-registration: thinking ON vs OFF quality at n=30 per arm (Regla 12/18) |
+| [PREREGISTRO_ROUTING_ESPECIALISTA_2026-12-14.md](PREREGISTRO_ROUTING_ESPECIALISTA_2026-12-14.md) | Pre-registration: measured small-model routing in auto — H1 falsified by battery (Regla 18) |
 | [MEDICION_THINKING_CALIDAD_3_2026-12-09.md](MEDICION_THINKING_CALIDAD_3_2026-12-09.md) | Measured quality with/without thinking truncation at n=30 (Regla 12/18) |
 | [MEDICION_THINKING_CALIDAD_2026-12-09.md](MEDICION_THINKING_CALIDAD_2026-12-09.md) | Measured quality with/without thinking truncation (Regla 14/18) |
 | [PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md](PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md) | Pre-registered prediction and falsification criterion for the low-LR training experiment (Regla 18) |
@@ -135,6 +136,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-14_ROUTING_ESPECIALISTA.md](CAMBIOS_2026-12-14_ROUTING_ESPECIALISTA.md) | Routing al pequeño medido (opt-in): registro real + H1 falsada por batería |
 | [CAMBIOS_2026-12-14_AUTO_TOOLCALL_FALLBACK_GATE.md](CAMBIOS_2026-12-14_AUTO_TOOLCALL_FALLBACK_GATE.md) | Por qué fallaba `auto`, parser multilínea + gate de edición por shell |
 | [CAMBIOS_2026-12-14_P0_APRENDER_ELARA.md](CAMBIOS_2026-12-14_P0_APRENDER_ELARA.md) | P0: aprender-train feature-gated + inferencia activa cableada (EIG exacto, T-maze determinista) |
 | [CAMBIOS_2026-12-14_SUITE_DETERMINISTA_FIM_HIGIENE.md](CAMBIOS_2026-12-14_SUITE_DETERMINISTA_FIM_HIGIENE.md) | Suite determinista, FIM restaurado, higiene de artefactos + verificación local real |

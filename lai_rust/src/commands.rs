@@ -2391,6 +2391,62 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     if no_native_tools {
         llm = llm.with_supports_native_tools(false);
     }
+
+    // Routing efectivo al pequeño (REQ-007, pre-registro 2026-12-14):
+    // solo con opt-in explicito `LAI_ROUTE_SMALL=1`, solo para tareas
+    // acotadas y solo hacia perfiles `measured:true` locales. La bateria
+    // pre-registrada falso el despliegue por defecto al 1.7b (0/6
+    // aceptadas frente a 6/6 del 8b), asi que sin opt-in el modelo del
+    // CLI no cambia. La decision siempre se imprime.
+    let route_small_opt_in = std::env::var("LAI_ROUTE_SMALL")
+        .map(|v| v.trim() == "1")
+        .unwrap_or(false);
+    if route_small_opt_in && !is_bug_task {
+        match crate::routing::ModelRegistry::from_env_or_single(base_url, model) {
+            Ok(registry) => {
+                let current_params = registry
+                    .profiles()
+                    .iter()
+                    .find(|p| p.model == model)
+                    .and_then(|p| p.parameter_count_b);
+                let request = crate::routing::RouteRequest {
+                    task_class: crate::routing::TaskClass::CodeEdit,
+                    constraint: crate::routing::TaskConstraint::SchemaBound,
+                    risk: crate::routing::RiskLevel::Low,
+                    estimated_prompt_tokens: 2000,
+                    estimated_completion_tokens: 1024,
+                    requires_reasoning: false,
+                };
+                match registry.measured_small_substitute(&request, model, current_params) {
+                    Some(profile) => {
+                        println!(
+                            "   Routing (LAI_ROUTE_SMALL=1): {} -> {} ({}B, medido)",
+                            model,
+                            profile.model,
+                            profile.parameter_count_b.unwrap_or(0.0)
+                        );
+                        llm = LlmClient::new(profile.endpoint.clone(), profile.model.clone())
+                            .with_allow_remote(allow_remote)
+                            .with_temperature(temperature);
+                        if no_native_tools {
+                            llm = llm.with_supports_native_tools(false);
+                        }
+                    }
+                    None => {
+                        println!(
+                            "   Routing (LAI_ROUTE_SMALL=1): sin perfil pequeno medido capaz; se conserva {}",
+                            model
+                        );
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!(
+                    "Aviso: LAI_ROUTE_SMALL=1 pero el registro no cargo ({e}); se conserva {model}."
+                );
+            }
+        }
+    }
     if let Some(draft) = &opts.draft_model {
         if !draft.is_empty() {
             llm = llm.with_draft_model(draft.clone());

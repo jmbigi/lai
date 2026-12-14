@@ -508,6 +508,56 @@ impl ModelRegistry {
         Self::new(profiles)
     }
 
+    /// Elige un sustituto pequeño y **medido** para tareas acotadas de
+    /// `auto` (REQ-007 desplegado con freno, 2026-12-14).
+    ///
+    /// Devuelve `Some(profile)` solo si se cumplen TODAS las condiciones:
+    /// tarea acotada (no abierta, sin razonamiento, riesgo ≤ medio),
+    /// perfil local, `measured == true`, capaz para la clase, con
+    /// parámetros declarados y estrictamente menor que el modelo actual.
+    /// En cualquier otro caso devuelve `None` y el llamador conserva su
+    /// modelo: nunca cambia de modelo en silencio ni por un perfil sin
+    /// medir. La batería pre-registrada falsó el despliegue por defecto
+    /// al 1.7b (0/6 aceptadas); por eso esto exige opt-in del llamador.
+    pub fn measured_small_substitute(
+        &self,
+        request: &RouteRequest,
+        current_model: &str,
+        current_params_b: Option<f64>,
+    ) -> Option<ModelProfile> {
+        if request.needs_large_model() || request.risk >= RiskLevel::High {
+            return None;
+        }
+        let current = current_params_b.unwrap_or(f64::INFINITY);
+        let mut best: Option<ModelProfile> = None;
+        for profile in &self.profiles {
+            if !profile.measured || !profile.is_local() || !profile.supports(request.task_class) {
+                continue;
+            }
+            if profile.model == current_model {
+                continue;
+            }
+            let Some(size) = profile.parameter_count_b else {
+                continue;
+            };
+            if size >= current || !size.is_finite() || size <= 0.0 {
+                continue;
+            }
+            let replace = match &best {
+                None => true,
+                Some(prev) => {
+                    size < prev.parameter_count_b.unwrap_or(f64::INFINITY)
+                        || (size == prev.parameter_count_b.unwrap_or(f64::INFINITY)
+                            && profile.id < prev.id)
+                }
+            };
+            if replace {
+                best = Some(profile.clone());
+            }
+        }
+        best
+    }
+
     /// Carga `LAI_MODEL_REGISTRY`, luego `lai_models.json`, o crea un perfil
     /// sintetico unico marcado como no medido.
     pub fn from_env_or_single(base_url: &str, model: &str) -> Result<Self, String> {
@@ -878,6 +928,77 @@ mod tests {
             .unwrap();
         assert_eq!(decision.selected.id, "large");
         assert_eq!(decision.fallback.as_ref().unwrap().id, "small");
+    }
+
+    fn small_request() -> RouteRequest {
+        RouteRequest {
+            task_class: TaskClass::CodeEdit,
+            constraint: TaskConstraint::SchemaBound,
+            risk: RiskLevel::Low,
+            estimated_prompt_tokens: 1000,
+            estimated_completion_tokens: 500,
+            requires_reasoning: false,
+        }
+    }
+
+    fn measured_profile(id: &str, size: f64, measured: bool) -> ModelProfile {
+        let mut profile = local_profile(id, size, vec![TaskClass::CodeEdit]);
+        if measured {
+            profile = profile.with_measured("medicion de test");
+        }
+        profile
+    }
+
+    /// Pre-registro 2026-12-14: sin `measured:true` NO hay sustituto,
+    /// aunque el perfil sea pequeño y capaz. Es el freno que evita
+    /// desplegar por defecto lo que la batería falsó.
+    #[test]
+    fn small_substitute_requires_measured_profile() {
+        let registry = ModelRegistry::new(vec![
+            measured_profile("small-unmeasured", 1.7, false),
+            measured_profile("current-8b", 8.0, true),
+        ])
+        .unwrap();
+        assert!(
+            registry
+                .measured_small_substitute(&small_request(), "current-8b", Some(8.0))
+                .is_none(),
+            "un perfil sin medir nunca debe sustituir al actual"
+        );
+    }
+
+    #[test]
+    fn small_substitute_picks_smallest_measured_local() {
+        let registry = ModelRegistry::new(vec![
+            measured_profile("mid-3b", 3.0, true),
+            measured_profile("small-1.7b", 1.7, true),
+            measured_profile("current-8b", 8.0, true),
+        ])
+        .unwrap();
+        let chosen = registry
+            .measured_small_substitute(&small_request(), "current-8b", Some(8.0))
+            .expect("debe elegir el menor medido");
+        assert_eq!(chosen.id, "small-1.7b");
+    }
+
+    #[test]
+    fn small_substitute_refuses_large_or_risky_tasks() {
+        let registry = ModelRegistry::new(vec![measured_profile("small-1.7b", 1.7, true)]).unwrap();
+        let mut open = small_request();
+        open.constraint = TaskConstraint::OpenEnded;
+        assert!(registry
+            .measured_small_substitute(&open, "current-8b", Some(8.0))
+            .is_none());
+        let mut risky = small_request();
+        risky.risk = RiskLevel::High;
+        assert!(registry
+            .measured_small_substitute(&risky, "current-8b", Some(8.0))
+            .is_none());
+        let mut reasoning = small_request();
+        reasoning.requires_reasoning = true;
+        assert!(registry
+            .measured_small_substitute(&reasoning, "current-8b", Some(8.0))
+            .is_none());
     }
 
     #[test]
