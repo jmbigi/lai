@@ -89,10 +89,13 @@ EST_RC=$?
 
 echo
 echo "== Registro histórico (Regla 13) =="
-"$PYTHON" swebench/registry.py --register "$RUN_ID" \
-  --context "${CONTEXT_WINDOW:-}" --profile "${PROFILE:-full}" \
-  --max-iterations "${MAX_ITER:-}" --sample "${SAMPLE:-}" \
-  --notes "run_pilot.sh"
+# Flags opcionales solo si tienen valor: pasar --context "" rompía el
+# registro (invalid int) y perdía la fila aunque la corrida fuera válida.
+REG_ARGS=(--register "$RUN_ID" --profile "${PROFILE:-full}" --notes "run_pilot.sh")
+if [ -n "${CONTEXT_WINDOW:-}" ]; then REG_ARGS+=(--context "$CONTEXT_WINDOW"); fi
+if [ -n "${MAX_ITER:-}" ]; then REG_ARGS+=(--max-iterations "$MAX_ITER"); fi
+if [ -n "${SAMPLE:-}" ]; then REG_ARGS+=(--sample "$SAMPLE"); fi
+"$PYTHON" swebench/registry.py "${REG_ARGS[@]}"
 REG_RC=$?
 
 echo
