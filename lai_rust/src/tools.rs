@@ -3623,9 +3623,18 @@ async def go():\n\
         let registry = ToolRegistry::new();
         let func = registry.tools.get("bash").unwrap();
         let ctx = ToolContext::new();
-        let out = func(args(json!({"command": "echo hola", "sandbox": false})), ctx)
-            .await
-            .unwrap();
+        // cwd explícito: evita depender del cwd global del proceso, que otros
+        // tests mutan durante la ejecución en paralelo.
+        let out = func(
+            args(json!({
+                "command": "echo hola",
+                "sandbox": false,
+                "cwd": env!("CARGO_MANIFEST_DIR")
+            })),
+            ctx,
+        )
+        .await
+        .unwrap();
         let content = match out {
             ToolResponseType::Text { content, .. } => content,
             _ => panic!("expected Text"),
@@ -3729,7 +3738,12 @@ async def go():\n\
             "sleep 5"
         };
         let err = func(
-            args(json!({"command": command, "timeout": 1, "sandbox": false})),
+            args(json!({
+                "command": command,
+                "timeout": 1,
+                "sandbox": false,
+                "cwd": env!("CARGO_MANIFEST_DIR")
+            })),
             ctx,
         )
         .await
@@ -3929,7 +3943,11 @@ async def go():\n\
     #[test]
     fn run_shell_tool_without_sandbox_runs_plain() {
         let out = run_shell_tool_with(
-            &args(json!({"command": "echo plain-ok", "sandbox": false})),
+            &args(json!({
+                "command": "echo plain-ok",
+                "sandbox": false,
+                "cwd": env!("CARGO_MANIFEST_DIR")
+            })),
             false,
         )
         .unwrap();
@@ -3950,7 +3968,11 @@ async def go():\n\
             return; // sin bwrap no se puede comprobar el camino feliz
         }
         let out = run_shell_tool_with(
-            &args(json!({"command": "echo sandbox-ok", "sandbox": true})),
+            &args(json!({
+                "command": "echo sandbox-ok",
+                "sandbox": true,
+                "cwd": env!("CARGO_MANIFEST_DIR")
+            })),
             true,
         )
         .unwrap();

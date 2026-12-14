@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-14
+
+### Fixed
+- **Suite determinista**: tests que mutan `cwd` aislados en
+  `lai_rust/tests/process_global_state.rs` (proceso separado, `CWD_LOCK` +
+  restauración por `Drop`); resto de tests con rutas absolutas.
+- **`contract_workdir()`**: normaliza `Path::parent() == Some("")` a `"."`
+  (antes ENOENT con módulos relativos).
+- **FIM restaurado**: `LoRATrainer::train()` vuelve a usar
+  `materialize_training_text()`; `lora_train.py` carga `.txt` pre-formateado.
+
+### Changed
+- Higiene: `swebench/target/` y `/lai_test_binary` ya no se versionan.
+
 ## [Unreleased] - 2026-12-11
 
 ### Added

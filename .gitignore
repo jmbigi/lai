@@ -63,6 +63,9 @@ htmlcov/
 # Gateway logs (rotated)
 gateway-go/*.log
 lai_rust/target/
+# Artefactos de build de SWE-bench y binario temporal (se regeneran; nunca versionar)
+swebench/target/
+/lai_test_binary
 
 # Local knowledge/lessons storage (never commit generated indexes)
 .docs/.storage/

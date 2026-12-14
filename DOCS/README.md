@@ -27,6 +27,8 @@ describe what was true on their date.
 | [REGLA15_TESTS.md](REGLA15_TESTS.md) | Rule 15: tests must be able to fail; audit of vacuous tests and the deterministic checker |
 | [decisions/README.md](decisions/README.md) | Architecture decision records (ADR) index |
 | [decisions/ADR-0002-adopcion-metarreglas.md](decisions/ADR-0002-adopcion-metarreglas.md) | Decision: adopt the adapted ruleset, guardrails and traceability |
+| [ADR-0014-backend-lora-aprender.md](ADR-0014-backend-lora-aprender.md) | Decision: replace `llama-finetune` with a real LoRA/QLoRA backend (ADR-0014) |
+| [ADR-0015-active-inference-elara.md](ADR-0015-active-inference-elara.md) | Decision: adopt an Active Inference (VFE/EFE/EIG) core for Rule 20 (ADR-0015) |
 
 ## 3. Roadmaps and plans
 
@@ -36,6 +38,7 @@ describe what was true on their date.
 | [PLAN_2026-12-03_SLM_JERARQUICO.md](PLAN_2026-12-03_SLM_JERARQUICO.md) | Phased plan for SLM routing and hierarchy |
 | [PLAN_MAESTRO_ESTADO.md](PLAN_MAESTRO_ESTADO.md) | Master plan execution status with evidence per item |
 | [PLAN_MEJORAS_2026-11-28.md](PLAN_MEJORAS_2026-11-28.md) | Improvement plan after the sandbox work |
+| [PLAN_MEJORAS_2026-12-11_EXTERNAS.md](PLAN_MEJORAS_2026-12-11_EXTERNAS.md) | Improvement plan from verified external evidence (2026-12-11) |
 | [PLAN_SUPERAR_OPENCODE_2026-12-04.md](PLAN_SUPERAR_OPENCODE_2026-12-04.md) | Plan for lai to surpass opencode |
 | [AGENDA_INVESTIGACION_2026-12-08.md](AGENDA_INVESTIGACION_2026-12-08.md) | Research agenda: six lines grounded in measured gaps, each with a falsifiable prediction |
 | [PREREGISTRO_THINKING_CALIDAD_2026-12-09.md](PREREGISTRO_THINKING_CALIDAD_2026-12-09.md) | Pre-registered hypothesis on thinking truncation vs output quality (Regla 18) |
@@ -132,6 +135,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-14_SUITE_DETERMINISTA_FIM_HIGIENE.md](CAMBIOS_2026-12-14_SUITE_DETERMINISTA_FIM_HIGIENE.md) | Suite determinista, FIM restaurado, higiene de artefactos + verificación local real |
 | [CAMBIOS_2026-12-11_LORA_TOOLCALL.md](CAMBIOS_2026-12-11_LORA_TOOLCALL.md) | LoRA Qwen2.5-0.5B tool-call: CPU training 73 min, 26.5% EM, 39.4% F1 (GPU eval) |
 | [CAMBIOS_2026-12-11_QLORA_4BIT.md](CAMBIOS_2026-12-11_QLORA_4BIT.md) | Protocolo QLoRA 4-bit NF4 para 4-8 GB VRAM/RAM (REQ-053) |
 | [CAMBIOS_2026-12-11_BEST_OF_N.md](CAMBIOS_2026-12-11_BEST_OF_N.md) | Best@N pipeline: test-time scaling, P2P filtering, num_ctx=8192 obligatorio, KV cache q8_0 |

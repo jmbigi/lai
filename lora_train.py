@@ -61,13 +61,33 @@ def load_jsonl_data(path: Path) -> List[Tuple[str, str]]:
                 continue
             try:
                 obj = json.loads(line)
-                prompt = obj.get("prompt", "")
-                completion = obj.get("completion", "")
-                if prompt and completion:
-                    data.append((prompt, completion))
             except json.JSONDecodeError:
                 continue
+            messages = obj.get("messages")
+            if messages:
+                prompt = "\n".join(
+                    f"{m.get('role', 'user')}: {m.get('content', '')}"
+                    for m in messages
+                )
+                completion = ""
+            else:
+                prompt = obj.get("prompt", "")
+                completion = obj.get("completion", "")
+            if prompt:
+                data.append((prompt, completion))
     return data
+
+
+def load_training_data(path: Path) -> List[Tuple[str, str]]:
+    """Load JSONL samples or FIM-preformatted plain text.
+
+    El backend Rust pre-formatea el dataset con tokens <fim_*> cuando FIM está
+    habilitado y pasa un .txt; en ese caso cada línea ya es el texto completo.
+    """
+    if path.suffix.lower() == ".txt":
+        with open(path, "r") as f:
+            return [(line.rstrip("\n"), "") for line in f if line.strip()]
+    return load_jsonl_data(path)
 
 
 def main():
@@ -151,7 +171,7 @@ def main():
 
     # Load data
     print(f"📚 Loading training data from {args.data}...")
-    train_data = load_jsonl_data(args.data)
+    train_data = load_training_data(args.data)
     print(f"   Loaded {len(train_data)} examples")
 
     # Prepare dataset
@@ -168,7 +188,7 @@ def main():
 
         def __getitem__(self, idx):
             prompt, completion = self.data[idx]
-            text = prompt + " " + completion + tokenizer.eos_token
+            text = prompt + ((" " + completion) if completion else "") + tokenizer.eos_token
             enc = self.tokenizer(
                 text,
                 truncation=True,
@@ -185,7 +205,7 @@ def main():
     train_dataset = TextDataset(train_data, tokenizer, args.max_seq_len)
     val_dataset = None
     if args.val_data:
-        val_data = load_jsonl_data(args.val_data)
+        val_data = load_training_data(args.val_data)
         val_dataset = TextDataset(val_data, tokenizer, args.max_seq_len)
 
     # Training arguments

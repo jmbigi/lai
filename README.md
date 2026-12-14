@@ -502,6 +502,9 @@ lai manages three local services:
 | [`CHANGELOG.md`](CHANGELOG.md) | Version history |
 | [`ESTADO_2026-12-09.md`](ESTADO_2026-12-09.md) | Latest project state (commits, tests, pending work) |
 | [`ROADMAP.md`](ROADMAP.md) | v5.0 roadmap and pending tasks |
+| [`ROADMAP_DETAILED_TABLE.md`](ROADMAP_DETAILED_TABLE.md) | Detailed roadmap table with scores and success probability |
+| [`ROADMAP_STATUS_TABLE.md`](ROADMAP_STATUS_TABLE.md) | Roadmap status by theme with evidence (2026-12-11) |
+| [`TOP10_IMPROVEMENTS.md`](TOP10_IMPROVEMENTS.md) | Top 10 prioritised improvements with plan and rationale |
 | [`DOCS/README.md`](DOCS/README.md) | Index of every document in `DOCS/` |
 | [`DOCS/REGLAS_METAPROYECTOS.md`](DOCS/REGLAS_METAPROYECTOS.md) | Adapted thinker/better-ai/better-project ruleset |
 | [`DOCS/ROADMAP_GAMA_BAJA_2026-12-09.md`](DOCS/ROADMAP_GAMA_BAJA_2026-12-09.md) | Low-end hardware roadmap (frugal inference + 4–8 GB training) |

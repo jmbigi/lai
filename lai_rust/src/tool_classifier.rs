@@ -8,7 +8,6 @@
 //! - DispatchQA (EMNLP 2025): sintético query→function_call
 //! - Salesforce XLAM: 60k function calling samples
 
-use anyhow::Result;
 use std::collections::{HashMap, HashSet};
 use std::process::Command;
 
@@ -312,7 +311,7 @@ fn deberta_classify(
     }
 
     let stdout = String::from_utf8(output.stdout)?;
-    let result: serde_json::Value = serde_json::from_str(&stdout.trim())?;
+    let result: serde_json::Value = serde_json::from_str(stdout.trim())?;
 
     if let Some(error) = result.get("error") {
         return Err(anyhow::anyhow!("DeBERTa error: {}", error));
@@ -352,10 +351,7 @@ fn deberta_classify(
     })
 }
 
-// Global singleton
-static TOOL_CLASSIFIER: std::sync::OnceLock<std::sync::Mutex<Option<ToolClassifier>>> =
-    std::sync::OnceLock::new();
-
+// Global singleton (una única instancia perezosa para todo el proceso).
 fn get_classifier_lock() -> std::sync::MutexGuard<'static, Option<ToolClassifier>> {
     static INSTANCE: std::sync::OnceLock<std::sync::Mutex<Option<ToolClassifier>>> =
         std::sync::OnceLock::new();

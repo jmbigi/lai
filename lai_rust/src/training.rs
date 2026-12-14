@@ -202,12 +202,21 @@ impl LoRATrainer {
 
         let target_modules = lc.target_modules.join(",");
 
+        // Restaura el soporte FIM que tenía el backend Rust anterior: el
+        // dataset se pre-formatea aquí y el script Python lo carga como texto
+        // plano cuando la extensión es .txt.
+        let data_path = if lc.fim_mid_training && lc.fim_ratio > 0.0 {
+            self.materialize_training_text()?
+        } else {
+            self.config.data_path.clone()
+        };
+
         let mut cmd = Command::new(&python);
         cmd.arg(&script)
             .arg("--model")
             .arg(base_model)
             .arg("--data")
-            .arg(&self.config.data_path)
+            .arg(&data_path)
             .arg("--output")
             .arg(&self.config.adapter_output)
             .arg("--rank")
@@ -589,12 +598,4 @@ loss 0.75\n";
         let err = rt.block_on(trainer.train()).unwrap_err();
         assert!(err.contains("Modelo base no encontrado"));
     }
-}
-
-#[cfg(test)]
-mod optimizer_tests {
-    use super::*;
-    use std::sync::Mutex;
-
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
 }

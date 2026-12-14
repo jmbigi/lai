@@ -348,7 +348,9 @@ pub fn run_tmaze_epistemic_test(n_episodes: usize, use_eig: bool) -> f64 {
     let mut rng = rand::thread_rng();
 
     for _ in 0..n_episodes {
-        let ctx = if rng.gen::<f64>() < 0.5 { 0 } else { 1 };
+        // Se conserva el sorteo para no alterar la secuencia del RNG, aunque
+        // el simulador fallback no use el contexto.
+        let _ctx = if rng.gen::<f64>() < 0.5 { 0 } else { 1 };
         let went_to_cue = if use_eig {
             // Simulación simple: con EIG va a cue
             true
@@ -441,29 +443,24 @@ impl SimpleAgent {
             let h_qs = Self::entropy(&qs);
 
             let mut risk = 0.0;
-            for s in 0..8 {
+            for (s, &q) in qs.iter().enumerate() {
                 let reward = if (s == 1 && s / 4 == 0) || (s == 2 && s / 4 == 1) {
                     1.0
                 } else {
                     0.0
                 };
-                risk -= qs[s] * reward;
+                risk -= q * reward;
             }
 
-            let mut epistemic = 0.0;
-            if a == 3 {
-                epistemic = h_qs;
-            } else {
-                epistemic = 0.0;
-            }
+            let epistemic = if a == 3 { h_qs } else { 0.0 };
 
             total_efe += risk - epistemic;
 
             let mut qs_next = [0.0; 8];
-            for s in 0..8 {
-                if qs[s] > 0.0 {
+            for (s, &q) in qs.iter().enumerate() {
+                if q > 0.0 {
                     let next = transition(s, a);
-                    qs_next[next] += qs[s];
+                    qs_next[next] += q;
                 }
             }
             qs = qs_next;
@@ -474,13 +471,13 @@ impl SimpleAgent {
 
     pub fn infer_policies(&mut self) {
         let mut efe = [0.0; 4];
-        for pi in 0..4 {
-            efe[pi] = self.compute_efe(pi);
+        for (pi, e) in efe.iter_mut().enumerate() {
+            *e = self.compute_efe(pi);
         }
         let max_logp = efe.iter().map(|&x| -x).fold(f64::NEG_INFINITY, f64::max);
         let mut probs = [0.0; 4];
-        for i in 0..4 {
-            probs[i] = (-efe[i] - max_logp).exp();
+        for (i, p) in probs.iter_mut().enumerate() {
+            *p = (-efe[i] - max_logp).exp();
         }
         let sum: f64 = probs.iter().sum();
         for val in probs.iter_mut() {
@@ -510,6 +507,13 @@ impl SimpleAgent {
 
     fn entropy(p: &[f64]) -> f64 {
         p.iter().filter(|&&x| x > 0.0).map(|&x| -x * x.ln()).sum()
+    }
+}
+
+#[cfg(not(feature = "active-inference"))]
+impl Default for SimpleAgent {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

@@ -1044,10 +1044,17 @@ mod tests {
 
     #[tokio::test]
     async fn test_dataset_pipeline() {
-        let config = DatasetPipelineConfig::default();
+        // Directorios absolutos: el cwd del proceso es estado global y otros
+        // tests lo mutan durante la ejecución en paralelo.
+        let dir = tempfile::tempdir().unwrap();
+        let config = DatasetPipelineConfig {
+            input_dir: dir.path().join("raw"),
+            output_dir: dir.path().join("processed"),
+            ..Default::default()
+        };
         let pipeline = DatasetPipeline::new(config).unwrap();
-        // Test básico de creación
         assert!(pipeline.config.input_dir.exists());
+        assert!(pipeline.config.output_dir.exists());
     }
 
     #[test]

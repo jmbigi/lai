@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 use tokio::time::timeout;
 
 use crate::llm::LlmClient;
-use crate::tools::{ToolContext, ToolRegistry};
+use crate::tools::ToolRegistry;
 
 /// Configuración de Best@N
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -143,7 +143,7 @@ impl PatchVerifier {
 
         // Verify syntax
         if self.config.verify_syntax {
-            result.syntax_ok = self.verify_syntax(&files).await;
+            result.syntax_ok = self.verify_syntax(files).await;
             if !result.syntax_ok {
                 result.error = Some("Syntax verification failed".to_string());
                 self.restore_backups(&backups).await;
@@ -344,7 +344,9 @@ pub struct BestOfNPipeline {
     llm: LlmClient,
     verifier: PatchVerifier,
     config: BestOfNConfig,
-    tools: ToolRegistry,
+    /// Se conserva en la API (los llamadores pasan el registro) aunque la
+    /// verificación actual la hace `PatchVerifier`; evita romper `new`.
+    _tools: ToolRegistry,
 }
 
 impl BestOfNPipeline {
@@ -354,7 +356,7 @@ impl BestOfNPipeline {
             llm,
             verifier,
             config,
-            tools,
+            _tools: tools,
         }
     }
 
@@ -472,7 +474,7 @@ impl BestOfNPipeline {
         let prompt_with_cache = format!("cache_prompt: true\n{}", prompt);
 
         let result = timeout(
-            Duration::from_secs(self.config.max_per_candidate_secs),
+            timeout_duration,
             self.llm.chat_text_with_max_tokens(&prompt_with_cache, 4096),
         )
         .await;

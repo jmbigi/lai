@@ -177,7 +177,7 @@ impl ToolRAGService {
 
         let mut selected = Vec::new();
         let mut filtered = Vec::new();
-        let mut probabilities = HashMap::new();
+        let probabilities = HashMap::new();
         let mut eig_values = HashMap::new();
         let mut used_ai = false;
 
@@ -208,10 +208,9 @@ impl ToolRAGService {
                         .map(|c| c.eig_threshold)
                         .unwrap_or(0.3)
                         < eig
+                        && !selected.contains(&tool.to_string())
                     {
-                        if !selected.contains(&tool.to_string()) {
-                            selected.push(tool.to_string());
-                        }
+                        selected.push(tool.to_string());
                     }
                 }
             }

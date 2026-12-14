@@ -544,6 +544,17 @@ pub fn run_command_contract(
     })
 }
 
+/// Directorio de trabajo para ejecutar el arnés junto al módulo.
+///
+/// `Path::parent()` de un nombre relativo ("x.py") es `Some("")`, y
+/// `current_dir("")` falla con ENOENT. Se normaliza a ".".
+fn contract_workdir(module_path: &Path) -> PathBuf {
+    match module_path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
+        _ => PathBuf::from("."),
+    }
+}
+
 /// Escribe el arnés junto al módulo y lo ejecuta con el intérprete indicado.
 pub fn run_contract(
     contract: &Contract,
@@ -555,22 +566,14 @@ pub fn run_contract(
         anyhow::bail!("el contrato no tiene casos");
     }
     if contract.has_commands() {
-        let dir = match module_path.parent() {
-            Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
-            _ => PathBuf::from("."),
-        };
+        let dir = contract_workdir(module_path);
         return run_command_contract(contract, &dir, timeout);
     }
     let stem = module_path
         .file_stem()
         .and_then(|s| s.to_str())
         .context("el módulo no tiene nombre de archivo válido")?;
-    // `Path::parent()` de un nombre relativo ("x.py") es `Some("")`, y
-    // `current_dir("")` falla con ENOENT. Se normaliza a ".".
-    let dir = match module_path.parent() {
-        Some(p) if !p.as_os_str().is_empty() => p.to_path_buf(),
-        _ => PathBuf::from("."),
-    };
+    let dir = contract_workdir(module_path);
     let harness_path = dir.join(format!(".lai_contract_{stem}.py"));
     std::fs::write(&harness_path, contract.harness(stem))
         .with_context(|| format!("escribiendo el arnés en {}", harness_path.display()))?;
@@ -808,13 +811,22 @@ mod tests {
     }
 
     #[test]
-    fn relative_module_path_works() {
+    fn bare_relative_module_resolves_to_current_dir() {
         // Regresión: `Path::parent()` de "x.py" es Some("") y `current_dir("")`
-        // fallaba con ENOENT. Debe evaluarse desde el directorio actual.
+        // fallaba con ENOENT. Debe normalizarse a ".".
+        assert_eq!(contract_workdir(Path::new("rel.py")), PathBuf::from("."));
+        assert_eq!(
+            contract_workdir(Path::new("sub/rel.py")),
+            PathBuf::from("sub")
+        );
+    }
+
+    #[test]
+    fn absolute_module_path_runs_the_contract() {
+        // E2E sin mutar el cwd del proceso: el arnés se escribe junto al módulo
+        // (ruta absoluta), así que no interfiere con otros tests en paralelo.
         let dir = tempfile::TempDir::new().unwrap();
         std::fs::write(dir.path().join("rel.py"), "def f():\n    return 7\n").unwrap();
-        let cwd = std::env::current_dir().unwrap();
-        std::env::set_current_dir(dir.path()).unwrap();
         let contract = Contract {
             cases: vec![Case {
                 call: "f()".into(),
@@ -823,12 +835,11 @@ mod tests {
         };
         let run = run_contract(
             &contract,
-            Path::new("rel.py"),
+            &dir.path().join("rel.py"),
             "python3",
             std::time::Duration::from_secs(30),
-        );
-        std::env::set_current_dir(cwd).unwrap();
-        let run = run.unwrap();
+        )
+        .unwrap();
         assert!(run.passed, "{}", run.output);
     }
 

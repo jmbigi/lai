@@ -812,6 +812,9 @@ mod tests {
     fn repeated_operation_limit_is_enforced() {
         let cfg = PolicyConfig {
             max_consecutive_calls: 2,
+            // Raíz estable: no depender del cwd del proceso, que otros tests
+            // mutan mientras se ejecutan en paralelo.
+            workspace_root: PathBuf::from(env!("CARGO_MANIFEST_DIR")),
             ..Default::default()
         };
         let mut engine = PolicyEngine::new(cfg);
@@ -829,6 +832,9 @@ mod tests {
     fn different_operations_reset_the_repetition_counter() {
         let cfg = PolicyConfig {
             max_consecutive_calls: 1,
+            // Raíz estable: no depender del cwd del proceso, que otros tests
+            // mutan mientras se ejecutan en paralelo.
+            workspace_root: PathBuf::from(env!("CARGO_MANIFEST_DIR")),
             ..Default::default()
         };
         let mut engine = PolicyEngine::new(cfg);

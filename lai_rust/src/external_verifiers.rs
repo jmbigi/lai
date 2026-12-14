@@ -653,16 +653,15 @@ mod tests {
         );
     }
 
-    /// Regresión end-to-end: `DafnyVerifier::verify` con una ruta RELATIVA debe
-    /// ejecutar el binario, no reportar «no encontrado». Se usa un `dafny` falso
-    /// en un PATH temporal, así que no depende de que Dafny esté instalado.
+    /// E2E: `DafnyVerifier::verify` ejecuta el binario y parsea su salida.
+    /// Se usa un `dafny` falso en un PATH temporal, así que no depende de que
+    /// Dafny esté instalado. No se muta el cwd del proceso para no interferir
+    /// con otros tests en paralelo; el caso relativo sin directorio
+    /// (parent == "") lo cubre `verifier_workdir_uses_dot_for_bare_filenames`.
     #[cfg(unix)]
     #[test]
-    fn dafny_verify_accepts_a_relative_path() {
+    fn dafny_verify_runs_the_resolved_binary() {
         use std::os::unix::fs::PermissionsExt;
-        use std::sync::Mutex;
-        static LOCK: Mutex<()> = Mutex::new(());
-        let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
 
         let tmp = tempfile::tempdir().unwrap();
         let bin = tmp.path().join("dafny");
@@ -672,19 +671,17 @@ mod tests {
         )
         .unwrap();
         std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
-        std::fs::write(tmp.path().join("good.dfy"), "method M() {}").unwrap();
+        let file = tmp.path().join("good.dfy");
+        std::fs::write(&file, "method M() {}").unwrap();
 
         let prev_path = std::env::var("PATH").unwrap_or_default();
-        let prev_dir = std::env::current_dir().unwrap();
         std::env::set_var("PATH", format!("{}:{}", tmp.path().display(), prev_path));
-        std::env::set_current_dir(tmp.path()).unwrap();
 
-        let result = DafnyVerifier.verify(Path::new("good.dfy"), 30);
+        let result = DafnyVerifier.verify(&file, 30);
 
-        std::env::set_current_dir(prev_dir).unwrap();
         std::env::set_var("PATH", prev_path);
 
-        let result = result.expect("con ruta relativa debe ejecutar dafny, no fallar con ENOENT");
+        let result = result.expect("debe ejecutar el dafny falso, no fallar con ENOENT");
         assert!(
             matches!(result.verdict, ExternalVerdict::Safe),
             "salida '1 verified, 0 errors' debe ser Safe; fue {:?}",
