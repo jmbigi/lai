@@ -1,0 +1,21 @@
+{
+  "items": 5224,
+  "pairs_used": 5224,
+  "ids_discarded": 0,
+  "base_accuracy": 0.08939509954058193,
+  "adapted_accuracy": 0.13476263399693722,
+  "delta_pp": 4.5367534456355285,
+  "rescued": 543,
+  "harmed": 306,
+  "discordant": 849,
+  "mcnemar_p": 3.5693197356694843e-16,
+  "mde_pp": 1.936985865193699,
+  "detects_small_forgetting": true,
+  "items_needed_for_target": 3136,
+  "effective_threshold_pp": 2.0000000000000004,
+  "verdict": "Deployable",
+  "notes": [
+    "El veredicto no usa ningún juez LLM: un juez con n pequeño puede empatar y enmascarar una mejora real (Zhang et al., 2026).",
+    "Umbral elevado a 2.00 pp por el control nulo (mismo modelo: -2.00 pp). Sin esto, el ruido se confundiría con olvido."
+  ]
+}

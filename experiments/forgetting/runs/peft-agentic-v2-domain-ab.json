@@ -1,0 +1,4018 @@
+{
+  "base": {
+    "em": 0.2891566265060241,
+    "f1": 0.2891566265060241,
+    "parsable": 0.0,
+    "lat_mean": 4.101799772446414,
+    "lat_median": 3.1027159690856934
+  },
+  "adapted": {
+    "em": 0.7469879518072289,
+    "f1": 0.8714859437751004,
+    "parsable": 0.963855421686747,
+    "lat_mean": 0.7348870254424681,
+    "lat_median": 0.5942020416259766
+  },
+  "mcnemar": {
+    "base_only": 7,
+    "adapted_only": 45,
+    "p": 6.973810151578164e-08
+  },
+  "details": {
+    "base": {
+      "em": 0.2891566265060241,
+      "f1": 0.2891566265060241,
+      "parsable": 0.0,
+      "lat_mean": 4.101799772446414,
+      "lat_median": 3.1027159690856934,
+      "details": [
+        {
+          "i": 0,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 9.348100662231445,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "list_dir",
+              "args": {
+                "path": "src/"
+              }
+            }
+          ]
+        },
+        {
+          "i": 1,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 2.1833808422088623,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 2,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.41904187202453613,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 3,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 2.1347270011901855,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 10,
+                "end_line": 10,
+                "new_content": "expect(\"msg\")"
+              }
+            }
+          ]
+        },
+        {
+          "i": 4,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 9.164169073104858,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 5,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.7988009452819824,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 6,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.8743641376495361,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 7,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 8.927457809448242,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 8,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 9.039083480834961,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "edit",
+              "args": {
+                "path": "config.yaml",
+                "old_string": "debug: false",
+                "new_string": "debug: true"
+              }
+            }
+          ]
+        },
+        {
+          "i": 9,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 1.215852975845337,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer repo",
+                  "implementar fix",
+                  "test"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "i": 10,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 4.170290231704712,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 11,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5832712650299072,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 12,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 5.691937685012817,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "solution.py",
+                "content": "def chunk(items, size):\n    ...\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 13,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 9.48488974571228,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "edit",
+              "args": {
+                "path": "config.yaml",
+                "old_string": "debug: false",
+                "new_string": "debug: true"
+              }
+            }
+          ]
+        },
+        {
+          "i": 14,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 6.853349208831787,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 15,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 4.228989124298096,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "cwd": ".",
+                "timeout": 300,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 16,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 3.738140106201172,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 17,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 1.2256073951721191,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 18,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 9.033971071243286,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 19,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 2.028729200363159,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 20,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 1.1945316791534424,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer repo",
+                  "implementar fix",
+                  "test"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "i": 21,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 9.466618061065674,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 10,
+                "end_line": 10,
+                "new_content": "expect(\"msg\")"
+              }
+            }
+          ]
+        },
+        {
+          "i": 22,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.5621838569641113,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "edit",
+              "args": {
+                "path": "config.yaml",
+                "old_string": "debug: false",
+                "new_string": "debug: true"
+              }
+            }
+          ]
+        },
+        {
+          "i": 23,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 2.966294050216675,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 24,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 10.68101954460144,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": ".",
+                "regex": false,
+                "case_insensitive": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 25,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 7.750107049942017,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 26,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 1.3512938022613525,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 27,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 7.245524644851685,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 28,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 1.1590569019317627,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "solution.py",
+                "content": "def chunk(items, size):\n    ...\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 29,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 10.299869537353516,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "repo_map",
+              "args": {
+                "path": ".",
+                "max_chars": 8000,
+                "query": "auth"
+              }
+            }
+          ]
+        },
+        {
+          "i": 30,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 1.19124174118042,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 31,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 2.095979690551758,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 32,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 6.444605827331543,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 33,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.9690341949462891,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 34,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 7.337814569473267,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 10,
+                "end_line": 10,
+                "new_content": "expect(\"msg\")"
+              }
+            }
+          ]
+        },
+        {
+          "i": 35,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 7.780111074447632,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 36,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 9.401855707168579,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 37,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 10.351685285568237,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 38,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.8825113773345947,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 39,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.8177688121795654,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 40,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 2.808593988418579,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "find_files",
+              "args": {
+                "pattern": "src/**/*.rs",
+                "path": "."
+              }
+            }
+          ]
+        },
+        {
+          "i": 41,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.40116024017333984,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 42,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 10.86599588394165,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "list_dir",
+              "args": {
+                "path": "src/"
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "SUMMARY.md",
+                "content": "# Resumen\n..."
+              }
+            }
+          ]
+        },
+        {
+          "i": 43,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.23291873931884766,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 44,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 1.188617467880249,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 45,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 4.882076978683472,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "list_dir",
+              "args": {
+                "path": "src/"
+              }
+            }
+          ]
+        },
+        {
+          "i": 46,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.18683147430419922,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 47,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.41167521476745605,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 1,
+                "end_line": 50,
+                "numbered": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 48,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 3.1027159690856934,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "repo_map",
+              "args": {
+                "path": ".",
+                "max_chars": 8000,
+                "query": "auth"
+              }
+            }
+          ]
+        },
+        {
+          "i": 49,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 1.2855734825134277,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 50,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 8.673621416091919,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 10,
+                "end_line": 10,
+                "new_content": "expect(\"msg\")"
+              }
+            }
+          ]
+        },
+        {
+          "i": 51,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 4.708786487579346,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 52,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 1.0235977172851562,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 53,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 1.3620057106018066,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 54,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 5.85043740272522,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 55,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 8.725009202957153,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 56,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.30176806449890137,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 57,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.19013309478759766,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "bash",
+              "args": {
+                "command": "ls -la",
+                "cwd": "."
+              }
+            }
+          ]
+        },
+        {
+          "i": 58,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 2.3654727935791016,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 59,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.43550658226013184,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 1,
+                "end_line": 50,
+                "numbered": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 60,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 8.393803834915161,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 61,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 5.732651948928833,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 62,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 3.545280933380127,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 63,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 8.423738956451416,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 64,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 8.486021041870117,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 65,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.860724925994873,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "solution.py",
+                "content": "def chunk(items, size):\n    ...\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 66,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 4.681710720062256,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "solution.py",
+                "content": "def chunk(items, size):\n    ...\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 67,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 8.445185661315918,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "list_dir",
+              "args": {
+                "path": "src/"
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "SUMMARY.md",
+                "content": "# Resumen\n..."
+              }
+            }
+          ]
+        },
+        {
+          "i": 68,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 8.617750406265259,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 10,
+                "end_line": 10,
+                "new_content": "expect(\"msg\")"
+              }
+            }
+          ]
+        },
+        {
+          "i": 69,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 3.569258689880371,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "edit",
+              "args": {
+                "path": "config.yaml",
+                "old_string": "debug: false",
+                "new_string": "debug: true"
+              }
+            }
+          ]
+        },
+        {
+          "i": 70,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 4.543087005615234,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 71,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 6.5056471824646,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 72,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.29722070693969727,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 73,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.8714678287506104,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 74,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.38306713104248047,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 75,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 4.504381418228149,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "find_files",
+              "args": {
+                "pattern": "src/**/*.rs",
+                "path": "."
+              }
+            }
+          ]
+        },
+        {
+          "i": 76,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 4.456541538238525,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 77,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 5.622588157653809,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "apply_patch",
+              "args": {
+                "path": ".",
+                "patch": "diff --git a/file b/file\n..."
+              }
+            }
+          ]
+        },
+        {
+          "i": 78,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.7357203960418701,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "repo_map",
+              "args": {
+                "path": ".",
+                "max_chars": 8000,
+                "query": "auth"
+              }
+            }
+          ]
+        },
+        {
+          "i": 79,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.2238330841064453,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 80,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.5080299377441406,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 1,
+                "end_line": 50,
+                "numbered": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 81,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.792626142501831,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 82,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.15328431129455566,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        }
+      ]
+    },
+    "adapted": {
+      "em": 0.7469879518072289,
+      "f1": 0.8714859437751004,
+      "parsable": 0.963855421686747,
+      "lat_mean": 0.7348870254424681,
+      "lat_median": 0.5942020416259766,
+      "details": [
+        {
+          "i": 0,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.46895289421081543,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "list_dir",
+              "args": {
+                "path": "src/"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "list_dir",
+              "args": {
+                "path": "src/"
+              }
+            }
+          ]
+        },
+        {
+          "i": 1,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 1.312039852142334,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 2,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5983459949493408,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 3,
+          "exact": false,
+          "f1": 0.6666666666666666,
+          "lat": 0.6524691581726074,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": ".",
+                "regex": false,
+                "case_insensitive": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 10,
+                "end_line": 10,
+                "new_content": "expect(\"msg\")"
+              }
+            }
+          ]
+        },
+        {
+          "i": 4,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5505132675170898,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 5,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.47812318801879883,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 6,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.8259665966033936,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 7,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.4135301113128662,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "write_code",
+              "args": {
+                "text": "print('hello')"
+              }
+            }
+          ],
+          "gold": []
+        },
+        {
+          "i": 8,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.6516664028167725,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "edit",
+              "args": {
+                "path": "config.yaml",
+                "old_string": "debug: false",
+                "new_string": "debug: true"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "edit",
+              "args": {
+                "path": "config.yaml",
+                "old_string": "debug: false",
+                "new_string": "debug: true"
+              }
+            }
+          ]
+        },
+        {
+          "i": 9,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.6120073795318604,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer repo",
+                  "implementar fix",
+                  "test"
+                ]
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer repo",
+                  "implementar fix",
+                  "test"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "i": 10,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5855410099029541,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 11,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.4863440990447998,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 12,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.6124451160430908,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "solution.py",
+                "content": "def chunk(items, size):\n    ...\n"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "solution.py",
+                "content": "def chunk(items, size):\n    ...\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 13,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5645477771759033,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "edit",
+              "args": {
+                "path": "config.yaml",
+                "old_string": "debug: false",
+                "new_string": "debug: true"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "edit",
+              "args": {
+                "path": "config.yaml",
+                "old_string": "debug: false",
+                "new_string": "debug: true"
+              }
+            }
+          ]
+        },
+        {
+          "i": 14,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.3409574031829834,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "write_code",
+              "args": {
+                "text": "print('hello')"
+              }
+            }
+          ],
+          "gold": []
+        },
+        {
+          "i": 15,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.6323666572570801,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "cwd": ".",
+                "timeout": 300,
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "cwd": ".",
+                "timeout": 300,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 16,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 1.0589399337768555,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 17,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 1.119807481765747,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 18,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.5892782211303711,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "write_code",
+              "args": {
+                "data": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": []
+        },
+        {
+          "i": 19,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.4852426052093506,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "write_code",
+              "args": {
+                "tool_args": {
+                  "command": "echo successful operations",
+                  "cwd": "."
+                }
+              }
+            }
+          ],
+          "gold": []
+        },
+        {
+          "i": 20,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5547816753387451,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer repo",
+                  "implementar fix",
+                  "test"
+                ]
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer repo",
+                  "implementar fix",
+                  "test"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "i": 21,
+          "exact": false,
+          "f1": 0.6666666666666666,
+          "lat": 0.5573160648345947,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": ".",
+                "regex": false,
+                "case_insensitive": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 10,
+                "end_line": 10,
+                "new_content": "expect(\"msg\")"
+              }
+            }
+          ]
+        },
+        {
+          "i": 22,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.6108949184417725,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "edit",
+              "args": {
+                "path": "config.yaml",
+                "old_string": "debug: false",
+                "new_string": "debug: true"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "edit",
+              "args": {
+                "path": "config.yaml",
+                "old_string": "debug: false",
+                "new_string": "debug: true"
+              }
+            }
+          ]
+        },
+        {
+          "i": 23,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 1.0743985176086426,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 24,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.6672754287719727,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": ".",
+                "regex": false,
+                "case_insensitive": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": ".",
+                "regex": false,
+                "case_insensitive": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 25,
+          "exact": false,
+          "f1": 1.0,
+          "lat": 2.2502756118774414,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "plan",
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 26,
+          "exact": false,
+          "f1": 1.0,
+          "lat": 1.9117634296417236,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "plan",
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 27,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.36140918731689453,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "write_code",
+              "args": {
+                "text": "print('hello')"
+              }
+            }
+          ],
+          "gold": []
+        },
+        {
+          "i": 28,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.616095781326294,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "solution.py",
+                "content": "def chunk(items, size):\n    ...\n"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "solution.py",
+                "content": "def chunk(items, size):\n    ...\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 29,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5944271087646484,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "repo_map",
+              "args": {
+                "path": ".",
+                "max_chars": 8000,
+                "query": "auth"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "repo_map",
+              "args": {
+                "path": ".",
+                "max_chars": 8000,
+                "query": "auth"
+              }
+            }
+          ]
+        },
+        {
+          "i": 30,
+          "exact": false,
+          "f1": 1.0,
+          "lat": 2.086303234100342,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "plan",
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 31,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 1.0595855712890625,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 32,
+          "exact": false,
+          "f1": 1.0,
+          "lat": 1.8995118141174316,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "plan",
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 33,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.8094382286071777,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 34,
+          "exact": false,
+          "f1": 0.6666666666666666,
+          "lat": 0.6226134300231934,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": ".",
+                "regex": false,
+                "case_insensitive": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 10,
+                "end_line": 10,
+                "new_content": "expect(\"msg\")"
+              }
+            }
+          ]
+        },
+        {
+          "i": 35,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.8490920066833496,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 36,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.8024086952209473,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 37,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 1.0721032619476318,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 38,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.45148468017578125,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 39,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5420258045196533,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 40,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.4499826431274414,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "find_files",
+              "args": {
+                "pattern": "src/**/*.rs",
+                "path": "."
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "find_files",
+              "args": {
+                "pattern": "src/**/*.rs",
+                "path": "."
+              }
+            }
+          ]
+        },
+        {
+          "i": 41,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.49041295051574707,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 42,
+          "exact": false,
+          "f1": 0.5,
+          "lat": 0.4101138114929199,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "list_dir",
+              "args": {
+                "path": "src/"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "list_dir",
+              "args": {
+                "path": "src/"
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "SUMMARY.md",
+                "content": "# Resumen\n..."
+              }
+            }
+          ]
+        },
+        {
+          "i": 43,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5077822208404541,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 44,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.5953402519226074,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "write_code",
+              "args": {
+                "data": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": []
+        },
+        {
+          "i": 45,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.3911271095275879,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "list_dir",
+              "args": {
+                "path": "src/"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "list_dir",
+              "args": {
+                "path": "src/"
+              }
+            }
+          ]
+        },
+        {
+          "i": 46,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.4696195125579834,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 47,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.8588638305664062,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 1,
+                "end_line": 50,
+                "numbered": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 1,
+                "end_line": 50,
+                "numbered": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 48,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5942020416259766,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "repo_map",
+              "args": {
+                "path": ".",
+                "max_chars": 8000,
+                "query": "auth"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "repo_map",
+              "args": {
+                "path": ".",
+                "max_chars": 8000,
+                "query": "auth"
+              }
+            }
+          ]
+        },
+        {
+          "i": 49,
+          "exact": false,
+          "f1": 1.0,
+          "lat": 2.3174805641174316,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "plan",
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 50,
+          "exact": false,
+          "f1": 0.6666666666666666,
+          "lat": 0.5122506618499756,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": ".",
+                "regex": false,
+                "case_insensitive": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 10,
+                "end_line": 10,
+                "new_content": "expect(\"msg\")"
+              }
+            }
+          ]
+        },
+        {
+          "i": 51,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5933256149291992,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 52,
+          "exact": false,
+          "f1": 0.5,
+          "lat": 0.6078698635101318,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": ".",
+                "regex": false,
+                "case_insensitive": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 53,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5040848255157471,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 54,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.4459819793701172,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 55,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.5342433452606201,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "write_code",
+              "args": {
+                "data": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": []
+        },
+        {
+          "i": 56,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.4347398281097412,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 57,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.4491767883300781,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "bash",
+              "args": {
+                "command": "ls -la",
+                "cwd": "."
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "bash",
+              "args": {
+                "command": "ls -la",
+                "cwd": "."
+              }
+            }
+          ]
+        },
+        {
+          "i": 58,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 1.4391272068023682,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 59,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.6878786087036133,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 1,
+                "end_line": 50,
+                "numbered": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 1,
+                "end_line": 50,
+                "numbered": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 60,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 1.018522024154663,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 61,
+          "exact": false,
+          "f1": 1.0,
+          "lat": 1.9210338592529297,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "plan",
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "todo",
+              "args": {
+                "action": "set",
+                "items": [
+                  "leer",
+                  "fix",
+                  "test"
+                ]
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            },
+            {
+              "tool": "run_command",
+              "args": {
+                "command": "cargo test",
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 62,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5210309028625488,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 63,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5166778564453125,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 64,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.6904191970825195,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 65,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5971944332122803,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "solution.py",
+                "content": "def chunk(items, size):\n    ...\n"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "solution.py",
+                "content": "def chunk(items, size):\n    ...\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 66,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5448815822601318,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "solution.py",
+                "content": "def chunk(items, size):\n    ...\n"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "solution.py",
+                "content": "def chunk(items, size):\n    ...\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 67,
+          "exact": false,
+          "f1": 0.0,
+          "lat": 0.7286844253540039,
+          "parsable": false,
+          "pred": [],
+          "gold": [
+            {
+              "tool": "list_dir",
+              "args": {
+                "path": "src/"
+              }
+            },
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "write_file",
+              "args": {
+                "path": "SUMMARY.md",
+                "content": "# Resumen\n..."
+              }
+            }
+          ]
+        },
+        {
+          "i": 68,
+          "exact": false,
+          "f1": 0.6666666666666666,
+          "lat": 0.548062801361084,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": ".",
+                "regex": false,
+                "case_insensitive": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "grep",
+              "args": {
+                "pattern": "TODO",
+                "path": "."
+              }
+            },
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 10,
+                "end_line": 10,
+                "new_content": "expect(\"msg\")"
+              }
+            }
+          ]
+        },
+        {
+          "i": 69,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.7222485542297363,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "edit",
+              "args": {
+                "path": "config.yaml",
+                "old_string": "debug: false",
+                "new_string": "debug: true"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "edit",
+              "args": {
+                "path": "config.yaml",
+                "old_string": "debug: false",
+                "new_string": "debug: true"
+              }
+            }
+          ]
+        },
+        {
+          "i": 70,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 1.0478661060333252,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "numbered": true
+              }
+            },
+            {
+              "tool": "edit",
+              "args": {
+                "path": "src/main.rs",
+                "old_string": "foo",
+                "new_string": "bar"
+              }
+            }
+          ]
+        },
+        {
+          "i": 71,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5781104564666748,
+          "parsable": false,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 72,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.4435420036315918,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 73,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.7353909015655518,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 74,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.4137697219848633,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 75,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.43555545806884766,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "find_files",
+              "args": {
+                "pattern": "src/**/*.rs",
+                "path": "."
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "find_files",
+              "args": {
+                "pattern": "src/**/*.rs",
+                "path": "."
+              }
+            }
+          ]
+        },
+        {
+          "i": 76,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5136544704437256,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "run_python",
+              "args": {
+                "code": "print('hello')",
+                "timeout": 60,
+                "sandbox": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 77,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5378215312957764,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "apply_patch",
+              "args": {
+                "path": ".",
+                "patch": "diff --git a/file b/file\n..."
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "apply_patch",
+              "args": {
+                "path": ".",
+                "patch": "diff --git a/file b/file\n..."
+              }
+            }
+          ]
+        },
+        {
+          "i": 78,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.5106370449066162,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "repo_map",
+              "args": {
+                "path": ".",
+                "max_chars": 8000,
+                "query": "auth"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "repo_map",
+              "args": {
+                "path": ".",
+                "max_chars": 8000,
+                "query": "auth"
+              }
+            }
+          ]
+        },
+        {
+          "i": 79,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.45751357078552246,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        },
+        {
+          "i": 80,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.6782839298248291,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 1,
+                "end_line": 50,
+                "numbered": true
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "read_file",
+              "args": {
+                "path": "src/main.rs",
+                "start_line": 1,
+                "end_line": 50,
+                "numbered": true
+              }
+            }
+          ]
+        },
+        {
+          "i": 81,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.6944279670715332,
+          "parsable": true,
+          "pred": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ],
+          "gold": [
+            {
+              "tool": "replace_lines",
+              "args": {
+                "path": "main.rs",
+                "start_line": 10,
+                "end_line": 20,
+                "new_content": "// nuevo c\u00f3digo\n"
+              }
+            }
+          ]
+        },
+        {
+          "i": 82,
+          "exact": true,
+          "f1": 1.0,
+          "lat": 0.4144010543823242,
+          "parsable": true,
+          "pred": [],
+          "gold": []
+        }
+      ]
+    }
+  }
+}

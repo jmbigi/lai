@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Especialista agéntico v2** entrenado rápido en GPU (427 s, 688
+  ejemplos con 24 trayectorias verificadas por ejecución): agéntico
+  5/6 vs base 4/6 y v1 2/6; REQ-048 Deployable (+4,54 pp); dominio
+  74,7 %/F1 0,871. Registrado; sin despliegue por defecto (n=6).
 - **Agéntico del adaptador PEFT**: H1 falsada (base 4/6 vs adaptado 2/6
   en `auto` completo, n=6 PRELIMINAR). Sin despliegue; deuda anotada:
   el gate acepta artefactos incorrectos sin tests que lo verifiquen.

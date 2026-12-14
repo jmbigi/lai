@@ -151,6 +151,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--grad-accum", type=int, default=8)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--threads", type=int, default=8)
+    parser.add_argument(
+        "--device",
+        choices=["cpu", "cuda"],
+        default="cpu",
+        help="cpu (defecto histórico) o cuda si hay GPU local disponible",
+    )
     return parser.parse_args()
 
 
@@ -181,10 +187,15 @@ def main() -> int:
 
     model = AutoModelForCausalLM.from_pretrained(
         model_path,
-        dtype=torch.float32,
+        dtype=torch.float32 if args.device == "cpu" else torch.float16,
         low_cpu_mem_usage=True,
         trust_remote_code=False,
     )
+    if args.device == "cuda":
+        if not torch.cuda.is_available():
+            raise SystemExit("--device cuda pero torch.cuda.is_available() es False")
+        model = model.to("cuda")
+        torch.cuda.init()
     model.config.use_cache = False
     model.gradient_checkpointing_enable(
         gradient_checkpointing_kwargs={"use_reentrant": False}
@@ -223,8 +234,8 @@ def main() -> int:
         logging_steps=1,
         save_strategy="no",
         report_to=[],
-        use_cpu=True,
-        fp16=False,
+        use_cpu=args.device == "cpu",
+        fp16=args.device == "cuda",
         bf16=False,
         gradient_checkpointing=True,
         optim="adamw_torch",

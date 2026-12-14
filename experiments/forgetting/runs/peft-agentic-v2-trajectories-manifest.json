@@ -1,0 +1,56 @@
+{
+  "schema": "lai.agentic_trajectories.v1",
+  "cases": [
+    {
+      "task": "Crea el archivo nota.txt con exactamente la palabra listo",
+      "file": "nota.txt",
+      "expected_sha256": "fee981365e329cbf45bdaecc332777df1aae93ce69e21e223f1bd8b6868f4a95",
+      "verified": true
+    },
+    {
+      "task": "Crea el archivo saludo.txt con exactamente la frase hola mundo",
+      "file": "saludo.txt",
+      "expected_sha256": "0b894166d3336435c800bea36ff21b29eaa801a52f584c006c49289a0dcf6e2f",
+      "verified": true
+    },
+    {
+      "task": "Crea el archivo contador.txt con exactamente el número 42",
+      "file": "contador.txt",
+      "expected_sha256": "73475cb40a568e8da8a045ced110137e159f890ac4da883b6b17dc651b3a8049",
+      "verified": true
+    },
+    {
+      "task": "Crea el archivo datos.md con exactamente la línea # Datos",
+      "file": "datos.md",
+      "expected_sha256": "3c4d5d651560e8afc1e9bf7e66b632b8e5ab49e5140f2b468d2dd817e2002a83",
+      "verified": true
+    },
+    {
+      "task": "Crea suma.py con una función suma(a, b) que devuelve a + b",
+      "file": "suma.py",
+      "expected_sha256": "f58d0643f2e175651e3429a0452b90bf2acbe8c235737427b183a241622920b9",
+      "verified": true
+    },
+    {
+      "task": "Crea eco.py con una función eco(x) que devuelve x sin cambios",
+      "file": "eco.py",
+      "expected_sha256": "c55b056b79889b44f57b95a5518ec594900e26a6f5d6e2dd7dc9928da144209e",
+      "verified": true
+    },
+    {
+      "task": "Crea lista.py con una función lista() que devuelve [1, 2, 3]",
+      "file": "lista.py",
+      "expected_sha256": "04d051528b7a127275815b091fcc972b84f2f2db15d35d4de28eb3383ca48257",
+      "verified": true
+    },
+    {
+      "task": "Crea saludo.py con una función saludo() que devuelve 'hola'",
+      "file": "saludo.py",
+      "expected_sha256": "c633329e55dd610d37646a960f389111687906114e7204f86cd88b55b7230af6",
+      "verified": true
+    }
+  ],
+  "rows": 24,
+  "tasks_sha256": "94c512a4f84d8b6b4a30575f0b5c5839befc903742fa1c8ab37e83acf3faa032",
+  "note": "Cada caso ejecutado en sandbox temporal y verificado (contenido exacto o py_compile) antes de incluirlo."
+}
