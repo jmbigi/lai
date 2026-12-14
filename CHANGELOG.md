@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (REQ-058) y traza `free_energy_trace.jsonl` en `telemetry` (REQ-059).
 
 ### Fixed
+- **Parser de tool calls en modo texto**: acepta JSON multilínea indentado
+  (`{"tool": ...}` en varias líneas), antes descartado en silencio.
+- **Gate de edición de `auto`**: crear archivos no-fuente por shell
+  (p. ej. `hello.txt`) cuenta como edición; antes el gate solo miraba
+  fuentes y auto-rechazaba corridas correctas.
 - **Suite determinista**: tests que mutan `cwd` aislados en
   `lai_rust/tests/process_global_state.rs` (proceso separado, `CWD_LOCK` +
   restauración por `Drop`); resto de tests con rutas absolutas.

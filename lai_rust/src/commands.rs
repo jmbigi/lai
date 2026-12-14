@@ -3349,6 +3349,14 @@ Do not reply with analysis or questions — act."
             } else {
                 None
             };
+            // Foto genérica (todas las extensiones) para el gate de edición:
+            // crear `hello.txt` por shell es una edición real aunque no sea
+            // código fuente, y antes `auto` se auto-rechazaba con 0 ediciones.
+            let any_files_before = if matches!(name_str, "bash" | "run_command") {
+                Some(snapshot_changed_files(&cwd))
+            } else {
+                None
+            };
             // gpt-oss suele enviar `apply_patch <<'PATCH' …` como comando de
             // shell. No es un ejecutable: interpretarlo aquí evita perder el
             // turno y aplica el cambio con la misma semántica que `edit`.
@@ -3559,6 +3567,24 @@ Do not reply with analysis or questions — act."
 
             if applied_patch_via_shell {
                 edits_made += 1;
+            }
+
+            // Gate de edición para archivos no-fuente creados/modificados por
+            // shell (p. ej. `hello.txt`): si la foto genérica cambió y el
+            // conteo por fuentes no lo vio, cuenta 1 edición. Sin doble
+            // conteo: solo suma cuando ninguna edición se registró aún en
+            // este turno para este comando.
+            if let Some(before_any) = &any_files_before {
+                if !matches!(&tool_result, crate::tools::ToolResponseType::Error { .. }) {
+                    let changed_any = changed_files(&cwd, before_any);
+                    let counted_source = syntax_before
+                        .as_ref()
+                        .map(|before| !changed_source_files(&cwd, before).is_empty())
+                        .unwrap_or(false);
+                    if !changed_any.is_empty() && !counted_source && !applied_patch_via_shell {
+                        edits_made += 1;
+                    }
+                }
             }
 
             // Modelos pequeños tienden a llamar `todo` (a menudo action=list)
@@ -4540,6 +4566,64 @@ fn changed_source_files(
     changed
 }
 
+/// Foto de mtimes de **todos** los archivos (sin filtro de extensión) para
+/// el gate de edición: crear un `.txt`, `.md` o `.json` por shell también
+/// es una edición, aunque no haya sintaxis que validar. Mismos directorios
+/// omitidos y presupuesto que la foto de fuentes.
+fn snapshot_changed_files(cwd: &Path) -> HashMap<PathBuf, std::time::SystemTime> {
+    let mut map = HashMap::new();
+    let mut budget = 2_000usize;
+    collect_changed_mtimes(cwd, 0, &mut map, &mut budget);
+    map
+}
+
+fn collect_changed_mtimes(
+    dir: &Path,
+    depth: usize,
+    map: &mut HashMap<PathBuf, std::time::SystemTime>,
+    budget: &mut usize,
+) {
+    if depth > 6 || *budget == 0 {
+        return;
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if *budget == 0 {
+            return;
+        }
+        let path = entry.path();
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if path.is_dir() {
+            if !SNAPSHOT_SKIP_DIRS.contains(&name.as_ref()) {
+                collect_changed_mtimes(&path, depth + 1, map, budget);
+            }
+            continue;
+        }
+        *budget -= 1;
+        if let Ok(meta) = entry.metadata() {
+            if let Ok(mtime) = meta.modified() {
+                map.insert(path, mtime);
+            }
+        }
+    }
+}
+
+/// Archivos (de cualquier extensión) nuevos o con mtime distinto.
+fn changed_files(cwd: &Path, before: &HashMap<PathBuf, std::time::SystemTime>) -> Vec<PathBuf> {
+    let after = snapshot_changed_files(cwd);
+    let mut changed: Vec<PathBuf> = after
+        .iter()
+        .filter(|(path, mtime)| before.get(*path) != Some(*mtime))
+        .map(|(path, _)| path.clone())
+        .collect();
+    changed.sort();
+    changed.truncate(20);
+    changed
+}
+
 /// Resultado de ejecutar los tests del proyecto.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum TestRun {
@@ -4810,13 +4894,17 @@ fn parse_simulated_tool_calls(response: &str) -> Vec<Value> {
 /// Fallback para modelos que emiten tool calls como **JSON desnudo**, sin
 /// vallas de código ni `tool_calls` nativos.
 ///
-/// Es el formato más común en modelos pequeños servidos por Ollama: una línea
-/// `{"name": "bash", "arguments": {"command": "touch x.py"}}`. Sin este parser
-/// el agente respondía «No tool call emitted» aunque el modelo sí había pedido
-/// la acción (medido con qwen2.5-coder:7b: 0 archivos creados en 5 tareas).
-///
-/// Solo acepta líneas que, tras recortar, empiezan por `{` y parsean a un
-/// objeto con nombre de herramienta y argumentos: no inventa llamadas.
+/// Dos pasadas, ambas exigentes (nombre de herramienta + argumentos objeto
+/// vía [`parse_tool_call_json`]; nunca se inventan llamadas):
+/// 1. Por línea: `{"name": "bash", "arguments": {"command": "touch x.py"}}`.
+///    Es el formato más común en modelos pequeños servidos por Ollama; sin
+///    este parser el agente respondía «No tool call emitted» aunque el
+///    modelo sí había pedido la acción (medido con qwen2.5-coder:7b:
+///    0 archivos creados en 5 tareas).
+/// 2. Multilínea: objetos JSON indentados en varias líneas, frecuentes
+///    cuando el modelo «explica» la llamada con formato bonito en modo
+///    texto (`--no-native-tools`). Se extraen por balanceo de llaves
+///    respetando strings y escapes; un objeto incompleto se descarta.
 fn parse_bare_json_tool_calls(response: &str) -> Vec<Value> {
     let mut calls = Vec::new();
     for line in response.lines() {
@@ -4828,7 +4916,76 @@ fn parse_bare_json_tool_calls(response: &str) -> Vec<Value> {
             calls.push(call);
         }
     }
+    if calls.is_empty() {
+        calls = parse_multiline_json_tool_calls(response);
+    }
     calls
+}
+
+/// Extrae objetos JSON multilínea con balanceo de llaves (strings incluidos).
+fn parse_multiline_json_tool_calls(response: &str) -> Vec<Value> {
+    let mut calls = Vec::new();
+    let bytes = response.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] != b'{' {
+            i += 1;
+            continue;
+        }
+        match scan_json_object(response, i) {
+            Some(end) => {
+                if end > i {
+                    if let Some(call) = parse_tool_call_json(&response[i..end]) {
+                        calls.push(call);
+                    }
+                }
+                i = end;
+            }
+            None => {
+                i += 1;
+            }
+        }
+    }
+    calls
+}
+
+/// Desde un `{` en `start`, devuelve el índice justo tras su `}` de cierre
+/// respetando strings y escapes; `None` si el objeto nunca cierra.
+fn scan_json_object(text: &str, start: usize) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let mut depth: i32 = 0;
+    let mut in_string = false;
+    let mut escaped = false;
+    let mut j = start;
+    while j < bytes.len() {
+        let b = bytes[j];
+        if in_string {
+            if escaped {
+                escaped = false;
+            } else if b == b'\\' {
+                escaped = true;
+            } else if b == b'"' {
+                in_string = false;
+            }
+        } else {
+            match b {
+                b'"' => in_string = true,
+                b'{' => depth += 1,
+                b'}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some(j + 1);
+                    }
+                    if depth < 0 {
+                        return None;
+                    }
+                }
+                _ => {}
+            }
+        }
+        j += 1;
+    }
+    None
 }
 
 /// Fallback para modelos que emiten tool calls en XML en lugar de JSON:
@@ -7035,6 +7192,36 @@ mod bare_json_tests {
         assert_eq!(calls[0]["tool"], "edit");
     }
 
+    /// Regresión 2026-12-14: el modelo en modo texto emite el JSON
+    /// indentado en varias líneas; antes ningún parser lo aceptaba y
+    /// `auto` terminaba sin ejecutar la herramienta.
+    #[test]
+    fn parses_multiline_indented_json_tool_call() {
+        let response = "Voy a crear el archivo:\n{\n  \"tool\": \"write_file\",\n  \"arguments\": {\n    \"path\": \"hello.txt\",\n    \"content\": \"hello\"\n  }\n}\n";
+        let calls = parse_bare_json_tool_calls(response);
+        assert_eq!(
+            calls.len(),
+            1,
+            "debe rescatar la llamada multilínea: {calls:?}"
+        );
+        assert_eq!(calls[0]["tool"], "write_file");
+        assert_eq!(calls[0]["arguments"]["path"], "hello.txt");
+        assert_eq!(calls[0]["arguments"]["content"], "hello");
+    }
+
+    /// Multilínea sin nombre de herramienta ni argumentos: no inventar.
+    #[test]
+    fn multiline_without_tool_fields_is_ignored() {
+        let response = "{\n  \"result\": 42,\n  \"detail\": \"sin llamada\"\n}";
+        assert!(parse_bare_json_tool_calls(response).is_empty());
+        let incomplete =
+            "{\n  \"tool\": \"write_file\",\n  \"arguments\": {\n    \"path\": \"x.txt\"\n";
+        assert!(
+            parse_bare_json_tool_calls(incomplete).is_empty(),
+            "objeto sin cerrar debe descartarse"
+        );
+    }
+
     /// Regresión del modo interactivo de `chat`: un modelo que emite la tool
     /// call como JSON desnudo en `content` (qwen2.5-coder vía Ollama) antes se
     /// imprimía tal cual y el bucle terminaba sin ejecutar la herramienta.
@@ -7303,6 +7490,31 @@ mod auto_harness_tests {
         std::thread::sleep(std::time::Duration::from_millis(50));
         let changed = changed_source_files(dir.path(), &before);
         assert!(changed.contains(&file), "changed={changed:?}");
+    }
+
+    /// Regresión 2026-12-14: crear `hello.txt` por shell es una edición
+    /// real aunque no sea fuente; el gate genérico debe detectarlo y el
+    /// de fuentes, correctamente, no.
+    #[test]
+    fn detects_non_source_files_created_by_shell() {
+        let dir = tempfile::tempdir().unwrap();
+        let before_any = snapshot_changed_files(dir.path());
+        let before_src = snapshot_source_mtimes(dir.path());
+        let txt = dir.path().join("hello.txt");
+        fs::write(&txt, "hello").unwrap();
+        let changed_any = changed_files(dir.path(), &before_any);
+        assert!(
+            changed_any.contains(&txt),
+            "el gate genérico debe ver el .txt creado: {changed_any:?}"
+        );
+        let changed_src = changed_source_files(dir.path(), &before_src);
+        assert!(
+            changed_src.is_empty(),
+            "el gate de fuentes no debe contar un .txt: {changed_src:?}"
+        );
+        // Sin cambios nuevos: la foto estable devuelve vacío.
+        let stable = snapshot_changed_files(dir.path());
+        assert!(changed_files(dir.path(), &stable).is_empty());
     }
 
     #[test]
