@@ -4682,6 +4682,45 @@ fn validate_rust_syntax(cwd: &Path, file_path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Recorre un árbol de proyecto y valida la sintaxis de cada fuente conocida.
+/// Devuelve un fallo por archivo inválido (ruta + error del validador).
+fn collect_syntax_failures(root: &Path) -> Vec<String> {
+    let mut failures = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                if !matches!(
+                    name.as_str(),
+                    ".git" | "target" | "node_modules" | "__pycache__" | ".venv"
+                ) {
+                    stack.push(path);
+                }
+                continue;
+            }
+            let is_source = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|ext| matches!(ext, "py" | "rs" | "js" | "ts" | "jsx" | "tsx" | "go"))
+                .unwrap_or(false);
+            if is_source {
+                if let Err(e) = validate_syntax(root, &path) {
+                    failures.push(format!("{}: {e}", path.display()));
+                }
+            }
+        }
+    }
+    failures
+}
+
 /// Validate syntax based on file extension
 fn validate_syntax(cwd: &Path, file_path: &Path) -> Result<(), String> {
     if let Some(ext) = file_path.extension().and_then(|s| s.to_str()) {
@@ -9900,12 +9939,113 @@ The project should be production-ready and follow best practices."#;
                 }
             }
 
-            println!("✅ Project generated at: {}", target.display());
+            // Verificación post-generación (2026-12-14): un proyecto no se
+            // anuncia como éxito sin ejecutar nada. Sintaxis por archivo
+            // fuente + tests del proyecto generado, con la maquinaria
+            // existente. Si falla, el código queda en disco para inspección
+            // pero el veredicto es rechazo honesto (exit 1).
+            let syntax_failures = collect_syntax_failures(&target);
+            if !syntax_failures.is_empty() {
+                eprintln!(
+                    "❌ Project generated but NOT valid (syntax): {} file(s) failed",
+                    syntax_failures.len()
+                );
+                for failure in &syntax_failures {
+                    eprintln!("   - {failure}");
+                }
+                std::process::exit(1);
+            }
+
+            match run_tests(&target) {
+                Ok(TestRun::Passed) => {
+                    println!("✅ Tests passed.");
+                    println!("✅ Project generated at: {}", target.display());
+                }
+                Ok(TestRun::Failed(output)) => {
+                    eprintln!("❌ Project generated but its tests FAIL. Not a success:");
+                    let tail: Vec<&str> = output
+                        .lines()
+                        .rev()
+                        .take(20)
+                        .collect::<Vec<_>>()
+                        .into_iter()
+                        .rev()
+                        .collect();
+                    for line in tail {
+                        eprintln!("   {line}");
+                    }
+                    std::process::exit(1);
+                }
+                Ok(TestRun::NoFramework) => {
+                    println!(
+                        "⚠️  Project generated at: {} (sin oráculo de comportamiento: no se detectó framework de tests; solo se verificó sintaxis).",
+                        target.display()
+                    );
+                }
+                Err(e) => {
+                    eprintln!("⚠️  No se pudieron ejecutar los tests del proyecto generado: {e}");
+                    println!(
+                        "✅ Project generated at: {} (sin veredicto de tests)",
+                        target.display()
+                    );
+                }
+            }
         }
         Err(e) => {
             eprintln!("Project generation failed: {e}");
             std::process::exit(1);
         }
+    }
+}
+
+#[cfg(test)]
+mod project_verification_tests {
+    use super::*;
+
+    #[test]
+    fn syntax_failures_detect_broken_python_and_accept_valid() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("ok.py"), "def f():\n    return 1\n").unwrap();
+        assert!(
+            collect_syntax_failures(dir.path()).is_empty(),
+            "un proyecto válido no debe reportar fallos"
+        );
+        std::fs::write(dir.path().join("bad.py"), "def f(:\n    return 1\n").unwrap();
+        let failures = collect_syntax_failures(dir.path());
+        assert_eq!(
+            failures.len(),
+            1,
+            "debe detectar solo el archivo roto: {failures:?}"
+        );
+        assert!(failures[0].contains("bad.py"), "{failures:?}");
+    }
+
+    #[test]
+    fn run_tests_on_generated_python_project_distinguishes_pass_fail() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("mod.py"),
+            "def suma(a, b):\n    return a + b\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("test_mod.py"),
+            "from mod import suma\n\ndef test_suma():\n    assert suma(2, 3) == 5\n",
+        )
+        .unwrap();
+        assert!(
+            matches!(run_tests(dir.path()), Ok(TestRun::Passed)),
+            "proyecto mínimo válido debe pasar sus tests"
+        );
+        std::fs::write(
+            dir.path().join("test_mod.py"),
+            "from mod import suma\n\ndef test_suma():\n    assert suma(2, 3) == 99\n",
+        )
+        .unwrap();
+        assert!(
+            matches!(run_tests(dir.path()), Ok(TestRun::Failed(_))),
+            "test en rojo debe reportarse como Failed, nunca como éxito"
+        );
     }
 }
 
