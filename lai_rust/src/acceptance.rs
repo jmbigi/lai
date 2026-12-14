@@ -180,6 +180,14 @@ pub struct AutoEvidence {
     /// Sintaxis del estado FINAL de los archivos tocados. `edits_made > 0` no
     /// garantiza que el archivo quedase válido (puede haberse roto al final).
     pub syntax_ok: bool,
+    /// Contenido exacto derivado de la tarea verificado (`Some(true)`),
+    /// refutado (`Some(false)`) o no derivable/sin destino (`None`).
+    /// `Some(false)` bloquea: es el falso positivo medido el 2026-12-14
+    /// («hello world» aceptado donde se pedía «hola mundo»).
+    pub exact_content_ok: Option<bool>,
+    /// Contrato ejecutable derivado de la tarea ejecutado al final:
+    /// `Some(true)` superado, `Some(false)` fallado, `None` no aplicado.
+    pub contract_ok: Option<bool>,
     pub scope_violations: usize,
     pub budget_blocked: bool,
     pub edits_made: u32,
@@ -214,6 +222,14 @@ pub fn decide_auto(evidence: &AutoEvidence) -> AutoDecision {
     }
     if !evidence.syntax_ok {
         reasons.push("la sintaxis del resultado no es válida".to_string());
+    }
+    if evidence.exact_content_ok == Some(false) {
+        reasons.push(
+            "el contenido exacto derivado de la tarea no coincide con el resultado".to_string(),
+        );
+    }
+    if evidence.contract_ok == Some(false) {
+        reasons.push("el contrato derivado de la tarea no se superó".to_string());
     }
     if evidence.tests_applicable && !evidence.tests_passed {
         reasons.push("los tests no pasaron o no se ejecutaron".to_string());
@@ -270,6 +286,8 @@ mod tests {
             tests_passed: true,
             tests_applicable: true,
             syntax_ok: true,
+            exact_content_ok: None,
+            contract_ok: None,
             scope_violations: 0,
             budget_blocked: false,
             edits_made: 1,
@@ -320,6 +338,37 @@ mod tests {
             AutoDecision::Rejected(r) => assert!(r.iter().any(|s| s.contains("scope"))),
             AutoDecision::Accepted => panic!("debe rechazar con violaciones de scope"),
         }
+
+        // Falso positivo medido 2026-12-14: contenido exacto incorrecto
+        // con sintaxis válida y sin framework NO puede aceptarse.
+        let wrong_content = AutoEvidence {
+            tests_passed: false,
+            tests_applicable: false,
+            exact_content_ok: Some(false),
+            ..ok
+        };
+        match decide_auto(&wrong_content) {
+            AutoDecision::Rejected(r) => {
+                assert!(r.iter().any(|s| s.contains("contenido exacto")), "{r:?}")
+            }
+            AutoDecision::Accepted => {
+                panic!("debe rechazar contenido exacto incorrecto aunque la sintaxis sea válida")
+            }
+        }
+
+        let failed_contract = AutoEvidence {
+            contract_ok: Some(false),
+            ..ok
+        };
+        match decide_auto(&failed_contract) {
+            AutoDecision::Rejected(r) => {
+                assert!(r.iter().any(|s| s.contains("contrato")), "{r:?}")
+            }
+            AutoDecision::Accepted => panic!("debe rechazar con contrato fallido"),
+        }
+
+        // Sin expectativa derivable (None): no se inventa rechazo.
+        assert!(decide_auto(&no_framework).is_accepted());
     }
 
     #[test]

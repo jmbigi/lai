@@ -3903,10 +3903,59 @@ Do not reply with analysis or questions — act."
         }
     }
 
+    // Puerta de contenido (2026-12-14): expectativa exacta derivable de la
+    // tarea + contrato ejecutable. Sin expectativa ni contrato no se
+    // inventa rechazo, pero el mensaje de aceptación ya no afirma
+    // «verificado» donde solo hubo sintaxis.
+    //
+    // Los candidatos incluyen `session_edited` (tools de edición) y, si la
+    // expectativa nombra un archivo, ese archivo TAL CUAL existe en el
+    // workspace: `edited_file_paths` no ve creaciones por `bash`, y exigir
+    // presencia en `session_edited` dejaba la puerta ciega justo en el
+    // falso positivo medido (creación por shell de un .txt incorrecto).
+    let mut content_candidates = session_edited.clone();
+    if let Some((expected_file, _)) = exact_content_expectation(task) {
+        if cwd.join(&expected_file).is_file()
+            && !content_candidates.iter().any(|p| p == &expected_file)
+        {
+            content_candidates.push(expected_file.clone());
+        }
+    }
+    let exact_content_ok = verify_exact_content(&cwd, task, &content_candidates);
+    let contract_ok: Option<bool> = {
+        let contract = crate::contract::Contract::from_description(task);
+        if contract.is_empty() || session_edited.is_empty() {
+            None
+        } else {
+            let first = &session_edited[0];
+            let file_path = if Path::new(first).is_absolute() {
+                PathBuf::from(first)
+            } else {
+                cwd.join(first)
+            };
+            if !file_path.is_file() {
+                None
+            } else {
+                let python = crate::contract::python_interpreter_for(&cwd);
+                match crate::contract::run_contract(
+                    &contract,
+                    &file_path,
+                    &python,
+                    std::time::Duration::from_secs(60),
+                ) {
+                    Ok(run) => Some(run.passed),
+                    Err(_) => Some(false),
+                }
+            }
+        }
+    };
+
     let evidence = crate::acceptance::AutoEvidence {
         tests_passed: last_tests_passed == Some(true),
         tests_applicable,
         syntax_ok,
+        exact_content_ok,
+        contract_ok,
         scope_violations: 0,
         budget_blocked,
         edits_made,
@@ -3915,10 +3964,15 @@ Do not reply with analysis or questions — act."
         crate::acceptance::AutoDecision::Accepted => {
             if tests_applicable {
                 println!("✅ Aceptación de `auto`: edición verificada y tests en verde.");
+            } else if exact_content_ok == Some(true) || contract_ok == Some(true) {
+                println!(
+                    "✅ Aceptación de `auto`: contenido/contrato verificado y sintaxis válida \
+                     (sin framework de tests)."
+                );
             } else {
                 println!(
-                    "✅ Aceptación de `auto`: edición verificada y sintaxis validada \
-                     (el proyecto no tiene framework de tests)."
+                    "✅ Aceptación de `auto`: edición y sintaxis válidas, sin oráculo de \
+                     contenido (no hay framework de tests ni expectativa exacta derivable)."
                 );
             }
         }
@@ -4375,6 +4429,83 @@ fn build_minimal_context(cwd: &Path) -> String {
     }
 
     parts.join("\n")
+}
+
+/// Expectativa de contenido exacto derivada determinísticamente de la tarea.
+///
+/// Solo reconoce formulaciones inequívocas de contenido literal completo:
+/// «containing exactly the word/phrase X», «exactly the number N»,
+/// «exactly the line …». Devuelve `(archivo_destino, contenido_esperado)`
+/// o `None` si no hay formulación inequívoca o no se identifica un único
+/// archivo destino en la tarea. Nunca inventa una expectativa: sin
+/// derivación, la puerta no comprueba contenido (se declara en el mensaje).
+fn exact_content_expectation(task: &str) -> Option<(String, String)> {
+    let lower = task.to_lowercase();
+    let marker = "exactly ";
+    let start = lower.find(marker)? + marker.len();
+    let rest = &task[start..];
+    let rest_trim = rest.trim_start();
+    // Forma: "exactly the word X" — tras "exactly " viene "the word X";
+    // con "the " pelado también se acepta ("exactly the line ...").
+    let expected_raw = if let Some(stripped) = rest_trim.strip_prefix("the word ") {
+        stripped
+    } else if let Some(stripped) = rest_trim.strip_prefix("the phrase ") {
+        stripped
+    } else if let Some(stripped) = rest_trim.strip_prefix("the number ") {
+        stripped
+    } else if let Some(stripped) = rest_trim.strip_prefix("the line ") {
+        stripped
+    } else if let Some(stripped) = rest_trim.strip_prefix("the ") {
+        stripped
+    } else {
+        return None;
+    };
+    let expected = expected_raw.trim().trim_end_matches(['.', ',', ';']);
+    if expected.is_empty() {
+        return None;
+    }
+    // El archivo destino: primer token con extensión en la tarea.
+    let mut file_tokens = task.split_whitespace().filter(|tok| {
+        let t =
+            tok.trim_matches(|c: char| !c.is_alphanumeric() && c != '.' && c != '_' && c != '-');
+        t.contains('.')
+            && t.rsplit('.')
+                .next()
+                .map(|ext| {
+                    !ext.is_empty() && ext.len() <= 5 && ext.chars().all(|c| c.is_alphanumeric())
+                })
+                .unwrap_or(false)
+    });
+    let file = file_tokens.next()?.trim_matches(|c: char| {
+        !c.is_alphanumeric() && c != '.' && c != '_' && c != '-' && c != '/'
+    });
+    if file_tokens.next().is_some() {
+        return None; // Destino ambiguo: no se inventa.
+    }
+    Some((file.to_string(), expected.to_string()))
+}
+
+/// Comprueba el contenido exacto de un archivo destino con la expectativa
+/// derivada. `Some(true)` coincide (trim de espacios extremos),
+/// `Some(false)` no coincide, `None` sin expectativa/destino.
+fn verify_exact_content(cwd: &Path, task: &str, edited_files: &[String]) -> Option<bool> {
+    let (file, expected) = exact_content_expectation(task)?;
+    let base = |p: &str| {
+        std::path::Path::new(p)
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| p.to_string())
+    };
+    let target_base = base(&file);
+    let in_session = edited_files
+        .iter()
+        .any(|rel| base(rel) == target_base || rel == &file);
+    if !in_session {
+        return None;
+    }
+    let path = cwd.join(&file);
+    let content = std::fs::read_to_string(path).ok()?;
+    Some(content.trim() == expected.trim())
 }
 
 /// Detect if a task is a bug-fix task (for conditional bug preamble)
@@ -7571,6 +7702,53 @@ mod auto_harness_tests {
         // Sin cambios nuevos: la foto estable devuelve vacío.
         let stable = snapshot_changed_files(dir.path());
         assert!(changed_files(dir.path(), &stable).is_empty());
+    }
+
+    /// Falso positivo medido 2026-12-14: «hello world» aceptado donde se
+    /// pedía «hola mundo». La derivación debe encontrar la expectativa y
+    /// la comprobación debe refutarla; sin formulación exacta, `None`.
+    #[test]
+    fn exact_content_gate_refutes_wrong_content() {
+        let dir = tempfile::tempdir().unwrap();
+        let task = "Create a file saludo.txt containing exactly the phrase hola mundo";
+        let (file, expected) = exact_content_expectation(task).expect("debe derivar expectativa");
+        assert_eq!(file, "saludo.txt");
+        assert_eq!(expected, "hola mundo");
+
+        fs::write(dir.path().join("saludo.txt"), "hello world").unwrap();
+        assert_eq!(
+            verify_exact_content(dir.path(), task, &["saludo.txt".to_string()]),
+            Some(false),
+            "contenido incorrecto debe refutarse"
+        );
+
+        fs::write(dir.path().join("saludo.txt"), "hola mundo\n").unwrap();
+        assert_eq!(
+            verify_exact_content(dir.path(), task, &["saludo.txt".to_string()]),
+            Some(true),
+            "contenido correcto (con salto final) debe aceptarse"
+        );
+
+        // Sin formulación exacta: no se inventa expectativa.
+        assert!(exact_content_expectation("Create a Python file with a helper").is_none());
+        assert!(exact_content_expectation("Fix the bug in parser.rs").is_none());
+
+        // Creación por shell: el destino no está en edited_files; la
+        // puerta lo incluye si el archivo esperado existe en el cwd.
+        fs::write(dir.path().join("saludo.txt"), "hello world").unwrap();
+        let mut candidates = vec!["otro.py".to_string()];
+        if let Some((expected_file, _)) = exact_content_expectation(task) {
+            if dir.path().join(&expected_file).is_file()
+                && !candidates.iter().any(|p| p == &expected_file)
+            {
+                candidates.push(expected_file);
+            }
+        }
+        assert_eq!(
+            verify_exact_content(dir.path(), task, &candidates),
+            Some(false),
+            "shell-created wrong content must be refuted"
+        );
     }
 
     #[test]

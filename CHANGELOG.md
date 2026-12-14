@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (REQ-058) y traza `free_energy_trace.jsonl` en `telemetry` (REQ-059).
 
 ### Fixed
+- **Gate final de `auto` sin framework**: expectativa de contenido exacto
+  derivable de la tarea y contrato ejecutable bloquean la aceptación si
+  fallan; sin oráculo, el mensaje ya no afirma «verificado». Falso
+  positivo medido: «hello world» aceptado donde se pedía «hola mundo».
 - **Parser de tool calls en modo texto**: acepta JSON multilínea indentado
   (`{"tool": ...}` en varias líneas), antes descartado en silencio.
 - **Gate de edición de `auto`**: crear archivos no-fuente por shell

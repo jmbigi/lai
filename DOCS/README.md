@@ -142,6 +142,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-14_GATE_SIN_FRAMEWORK.md](CAMBIOS_2026-12-14_GATE_SIN_FRAMEWORK.md) | Gate final: contenido exacto/contrato verificables o mensaje honesto sin oráculo |
 | [CAMBIOS_2026-12-14_AGENTICO_PEFT.md](CAMBIOS_2026-12-14_AGENTICO_PEFT.md) | Agéntico del adaptador PEFT: H1 falsada (2/6 vs 4/6), cero despliegue |
 | [CAMBIOS_2026-12-14_DOMINIO_PEFT.md](CAMBIOS_2026-12-14_DOMINIO_PEFT.md) | Dominio del adaptador PEFT: A/B equitativo ganado y registrado, sin despliegue en auto |
 | [CAMBIOS_2026-12-14_AUDITORIA_OLVIDO_PEFT.md](CAMBIOS_2026-12-14_AUDITORIA_OLVIDO_PEFT.md) | REQ-048 del adaptador PEFT tool-call: Deployable, evidencia archivada, sin despliegue en auto |
