@@ -188,6 +188,11 @@ pub struct AutoEvidence {
     /// Contrato ejecutable derivado de la tarea ejecutado al final:
     /// `Some(true)` superado, `Some(false)` fallado, `None` no aplicado.
     pub contract_ok: Option<bool>,
+    /// Firma de función derivable de la tarea presente en el destino
+    /// (`Some(true)`), ausente (`Some(false)`) o no derivable (`None`).
+    /// `Some(false)` bloquea: falso positivo t12 del 2026-12-14
+    /// (`print('hola')` aceptado donde se pedía `def saluda()`).
+    pub signature_ok: Option<bool>,
     pub scope_violations: usize,
     pub budget_blocked: bool,
     pub edits_made: u32,
@@ -230,6 +235,10 @@ pub fn decide_auto(evidence: &AutoEvidence) -> AutoDecision {
     }
     if evidence.contract_ok == Some(false) {
         reasons.push("el contrato derivado de la tarea no se superó".to_string());
+    }
+    if evidence.signature_ok == Some(false) {
+        reasons
+            .push("la firma de función derivada de la tarea no está en el resultado".to_string());
     }
     if evidence.tests_applicable && !evidence.tests_passed {
         reasons.push("los tests no pasaron o no se ejecutaron".to_string());
@@ -288,6 +297,7 @@ mod tests {
             syntax_ok: true,
             exact_content_ok: None,
             contract_ok: None,
+            signature_ok: None,
             scope_violations: 0,
             budget_blocked: false,
             edits_made: 1,
@@ -365,6 +375,22 @@ mod tests {
                 assert!(r.iter().any(|s| s.contains("contrato")), "{r:?}")
             }
             AutoDecision::Accepted => panic!("debe rechazar con contrato fallido"),
+        }
+
+        // Falso positivo t12: sintaxis válida sin la firma pedida.
+        let missing_signature = AutoEvidence {
+            tests_passed: false,
+            tests_applicable: false,
+            signature_ok: Some(false),
+            ..ok
+        };
+        match decide_auto(&missing_signature) {
+            AutoDecision::Rejected(r) => {
+                assert!(r.iter().any(|s| s.contains("firma")), "{r:?}")
+            }
+            AutoDecision::Accepted => {
+                panic!("debe rechazar firma ausente aunque la sintaxis sea válida")
+            }
         }
 
         // Sin expectativa derivable (None): no se inventa rechazo.

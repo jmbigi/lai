@@ -146,6 +146,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-14_GATE_FIRMA.md](CAMBIOS_2026-12-14_GATE_FIRMA.md) | Gate de firma: la función derivada de la tarea debe existir en el artefacto |
 | [CAMBIOS_2026-12-14_DESPLIEGUE_V2.md](CAMBIOS_2026-12-14_DESPLIEGUE_V2.md) | Despliegue medido del v2: perfil measured + routing opt-in verificado en vivo |
 | [CAMBIOS_2026-12-14_ENTRENAMIENTO_AGENTICO_V2.md](CAMBIOS_2026-12-14_ENTRENAMIENTO_AGENTICO_V2.md) | Entrenamiento rápido v2 (GPU 427 s): agéntico 5/6, registrado sin despliegue |
 | [CAMBIOS_2026-12-14_GATE_SIN_FRAMEWORK.md](CAMBIOS_2026-12-14_GATE_SIN_FRAMEWORK.md) | Gate final: contenido exacto/contrato verificables o mensaje honesto sin oráculo |

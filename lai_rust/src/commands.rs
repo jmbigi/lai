@@ -3921,7 +3921,15 @@ Do not reply with analysis or questions — act."
             content_candidates.push(expected_file.clone());
         }
     }
+    if let Some((expected_file, _)) = signature_expectation(task) {
+        if cwd.join(&expected_file).is_file()
+            && !content_candidates.iter().any(|p| p == &expected_file)
+        {
+            content_candidates.push(expected_file.clone());
+        }
+    }
     let exact_content_ok = verify_exact_content(&cwd, task, &content_candidates);
+    let signature_ok = verify_signature_present(&cwd, task, &content_candidates);
     let contract_ok: Option<bool> = {
         let contract = crate::contract::Contract::from_description(task);
         if contract.is_empty() || session_edited.is_empty() {
@@ -3956,6 +3964,7 @@ Do not reply with analysis or questions — act."
         syntax_ok,
         exact_content_ok,
         contract_ok,
+        signature_ok,
         scope_violations: 0,
         budget_blocked,
         edits_made,
@@ -3964,7 +3973,10 @@ Do not reply with analysis or questions — act."
         crate::acceptance::AutoDecision::Accepted => {
             if tests_applicable {
                 println!("✅ Aceptación de `auto`: edición verificada y tests en verde.");
-            } else if exact_content_ok == Some(true) || contract_ok == Some(true) {
+            } else if exact_content_ok == Some(true)
+                || contract_ok == Some(true)
+                || signature_ok == Some(true)
+            {
                 println!(
                     "✅ Aceptación de `auto`: contenido/contrato verificado y sintaxis válida \
                      (sin framework de tests)."
@@ -4506,6 +4518,73 @@ fn verify_exact_content(cwd: &Path, task: &str, edited_files: &[String]) -> Opti
     let path = cwd.join(&file);
     let content = std::fs::read_to_string(path).ok()?;
     Some(content.trim() == expected.trim())
+}
+
+/// Expectativa de firma derivada de la tarea: función requerida y destino.
+///
+/// Solo reconoce «una función NOMBRE(…» / «a function NOMBRE(…» con un
+/// único archivo `.py` destino en la tarea. Falso positivo que cierra:
+/// t12 («print('hola')» aceptado donde se pedía `def saluda()`).
+/// Sin formulación inequívoca devuelve `None` y no se inventa rechazo.
+fn signature_expectation(task: &str) -> Option<(String, String)> {
+    let lower = task.to_lowercase();
+    let marker = if let Some(pos) = lower.find("función ") {
+        pos + "función ".len()
+    } else if let Some(pos) = lower.find("funcion ") {
+        pos + "funcion ".len()
+    } else if let Some(pos) = lower.find("function ") {
+        pos + "function ".len()
+    } else {
+        return None;
+    };
+    let rest = task[marker..].trim_start();
+    let name_end = rest.find('(')?;
+    let name = rest[..name_end].trim();
+    if name.is_empty()
+        || !name.chars().all(|c| c.is_alphanumeric() || c == '_')
+        || name.chars().next().map(|c| c.is_numeric()).unwrap_or(false)
+    {
+        return None;
+    }
+    let mut file_tokens = task.split_whitespace().filter(|tok| {
+        let t = tok.trim_matches(|c: char| {
+            !c.is_alphanumeric() && c != '.' && c != '_' && c != '-' && c != '/'
+        });
+        t.ends_with(".py") && t.len() > 3
+    });
+    let file = file_tokens.next()?.trim_matches(|c: char| {
+        !c.is_alphanumeric() && c != '.' && c != '_' && c != '-' && c != '/'
+    });
+    if file_tokens.next().is_some() {
+        return None;
+    }
+    Some((file.to_string(), name.to_string()))
+}
+
+/// `Some(true)` si el destino define la función derivada, `Some(false)` si
+/// el destino existe entre los editados pero no la define, `None` sin
+/// expectativa o sin destino en la sesión.
+fn verify_signature_present(cwd: &Path, task: &str, edited_files: &[String]) -> Option<bool> {
+    let (file, name) = signature_expectation(task)?;
+    let base = |p: &str| {
+        std::path::Path::new(p)
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| p.to_string())
+    };
+    let target_base = base(&file);
+    let in_session = edited_files
+        .iter()
+        .any(|rel| base(rel) == target_base || rel == &file);
+    if !in_session {
+        return None;
+    }
+    let content = std::fs::read_to_string(cwd.join(&file)).ok()?;
+    let needle = format!("def {name}(");
+    let present = content
+        .lines()
+        .any(|line| line.trim_start().starts_with(&needle));
+    Some(present)
 }
 
 /// Detect if a task is a bug-fix task (for conditional bug preamble)
@@ -7749,6 +7828,49 @@ mod auto_harness_tests {
             Some(false),
             "shell-created wrong content must be refuted"
         );
+    }
+
+    /// Falso positivo t12 (2026-12-14): sin la función pedida debe
+    /// refutarse aunque la sintaxis sea válida; una mención en un string
+    /// no cuenta como definición; sin formulación no se inventa nada.
+    #[test]
+    fn signature_gate_refutes_missing_function() {
+        let dir = tempfile::tempdir().unwrap();
+        let task = "Crea saluda.py con una función saluda() que devuelve 'hola'";
+        let (file, name) = signature_expectation(task).expect("debe derivar firma");
+        assert_eq!(file, "saluda.py");
+        assert_eq!(name, "saluda");
+
+        fs::write(dir.path().join("saluda.py"), "print('hola')\n").unwrap();
+        assert_eq!(
+            verify_signature_present(dir.path(), task, &["saluda.py".to_string()]),
+            Some(false),
+            "sin def saluda( debe refutarse (caso t12)"
+        );
+
+        fs::write(
+            dir.path().join("saluda.py"),
+            "x = 'def saluda():'\nprint(x)\n",
+        )
+        .unwrap();
+        assert_eq!(
+            verify_signature_present(dir.path(), task, &["saluda.py".to_string()]),
+            Some(false),
+            "una mención dentro de un string no es una definición"
+        );
+
+        fs::write(
+            dir.path().join("saluda.py"),
+            "def saluda():\n    return 'hola'\n",
+        )
+        .unwrap();
+        assert_eq!(
+            verify_signature_present(dir.path(), task, &["saluda.py".to_string()]),
+            Some(true)
+        );
+
+        assert!(signature_expectation("Create a file with a helper").is_none());
+        assert!(signature_expectation("Fix the bug in parser.py").is_none());
     }
 
     #[test]

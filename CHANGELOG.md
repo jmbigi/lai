@@ -47,6 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (REQ-058) y traza `free_energy_trace.jsonl` en `telemetry` (REQ-059).
 
 ### Fixed
+- **Gate de firma en `auto`**: si la tarea nombra una función requerida,
+  su definición debe existir en el artefacto; cierra el falso positivo
+  t12 (`print('hola')` aceptado donde se pedía `def saluda()`).
 - **Gate final de `auto` sin framework**: expectativa de contenido exacto
   derivable de la tarea y contrato ejecutable bloquean la aceptación si
   fallan; sin oráculo, el mensaje ya no afirma «verificado». Falso
