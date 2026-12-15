@@ -3633,6 +3633,14 @@ Do not reply with analysis or questions — act."
                             _ => String::new(),
                         };
                         println!("  ✗ Error: {}", message);
+                        // Recuperación accionable (2026-12-15): si el fallo es
+                        // «sandbox pedido pero no disponible», el modelo tiende a
+                        // repetir la MISMA llamada con sandbox hasta agotar
+                        // iteraciones (medido en el piloto SWE). Se le dice
+                        // exactamente qué cambiar, sin debilitar el fail-closed.
+                        if let Some(hint) = sandbox_unavailable_hint(&message) {
+                            post_tool_feedback.push(hint);
+                        }
                         emit(crate::tools::AgentEvent::ToolCallError {
                             name: name_str.to_string(),
                             id: call_id.clone(),
@@ -4866,6 +4874,24 @@ fn validate_rust_syntax(cwd: &Path, file_path: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// Texto accionable cuando el sandbox pedido no está disponible.
+///
+/// No desactiva el aislamiento: solo dice al modelo qué debe cambiar
+/// (reintentar la MISMA acción sin `sandbox`) en vez de repetir el error.
+fn sandbox_unavailable_hint(message: &str) -> Option<String> {
+    let lower = message.to_ascii_lowercase();
+    if lower.contains("sandbox") && lower.contains("no disponible") {
+        Some(
+            "RECUPERACIÓN: el sandbox no está disponible en este entorno. \
+             Repite la MISMA acción sin el campo \"sandbox\" (no cambies el comando); \
+             no vuelvas a pedir sandbox."
+                .to_string(),
+        )
+    } else {
+        None
+    }
 }
 
 /// Recorre un árbol de proyecto y valida la sintaxis de cada fuente conocida.
@@ -10298,6 +10324,17 @@ mod project_verification_tests {
             matches!(run_tests(&sub), Ok(TestRun::Passed)),
             "un proyecto anidado correcto debe pasar sus tests"
         );
+    }
+
+    /// El error de sandbox ausente debe producir una instrucción accionable
+    /// (reintentar sin sandbox), no un mensaje genérico que el modelo repita.
+    #[test]
+    fn sandbox_unavailable_error_yields_actionable_recovery() {
+        let msg = "sandbox solicitado pero no disponible: bubblewrap (bwrap) no está instalado o no es ejecutable. Ejecuta sin \"sandbox\": true o instala bubblewrap.";
+        let hint = sandbox_unavailable_hint(msg).expect("debe haber pista");
+        assert!(hint.contains("sin el campo"));
+        assert!(hint.contains("no vuelvas a pedir sandbox"));
+        assert!(sandbox_unavailable_hint("edit requiere 'path'").is_none());
     }
 }
 
