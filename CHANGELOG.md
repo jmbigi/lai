@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Memoria episódica en `auto`** (REQ-040, Tema 15): recuerdos previos
+  relevantes se inyectan como bloque delimitado no confiable (opt-out
+  `LAI_MEMORY_INJECT=0`) y cada sesión guarda su veredicto REAL. Medido:
+  inyección activa (+1,5 % prompt); aceptación sin cambio a n=1 par.
 - **Despliegue medido del especialista v2**: batería n=20 empate
   15/20 con su base (McNemar p=1,0); perfil `measured:true` y routing
   opt-in `LAI_ROUTE_SMALL=1` verificado en vivo. Registro descubierto
