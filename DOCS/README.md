@@ -154,6 +154,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md](CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md) | Sandbox Docker real en Windows, verificación formal Dafny/TLC/Z3/cvc5 y planificación jerárquica conectada a auto |
 | [CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md](CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md) | Reparación real, verificación por lenguaje, prompt compacto, telemetría JSONL y ACP con modelo local |
 | [CAMBIOS_2026-12-15_PYTEST_INTERPRETE.md](CAMBIOS_2026-12-15_PYTEST_INTERPRETE.md) | pytest elige un intérprete que pueda importar pytest; 719 tests sin fallos |
 | [CAMBIOS_2026-12-14_MEMORIA_AUTO.md](CAMBIOS_2026-12-14_MEMORIA_AUTO.md) | Memoria episódica en auto: inyección delimitada, registro del veredicto real |

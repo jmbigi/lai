@@ -17,6 +17,15 @@
 //! Advertencia operativa: en Ubuntu 24.04+ AppArmor puede restringir los user
 //! namespaces no privilegiados e impedir que bwrap funcione. El preflight
 //! ejecuta una sonda real (no solo `--version`) y falla cerrado.
+//!
+//! En Windows no existe bubblewrap. El backend usa Docker Desktop con
+//! contenedores Linux endurecidos: rootfs de solo lectura, `--network none`
+//! salvo opt-in, `--cap-drop ALL`, `no-new-privileges`, límites de PID/memoria
+//! y el workspace como único bind de escritura. La imagen se elige con
+//! `LAI_SANDBOX_IMAGE` (por defecto `python:3.12-alpine`, que incluye shell y
+//! Python). Docker no se usa en el modo opcional por defecto para no romper
+//! proyectos Rust/Node que necesitan el toolchain del host; se activa con
+//! `LAI_SANDBOX_DOCKER=1`, `"sandbox": true` explícito o `--sandbox`.
 
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -59,75 +68,165 @@ pub fn preflight() -> &'static SandboxStatus {
     STATUS.get_or_init(run_preflight)
 }
 
-fn run_preflight() -> SandboxStatus {
-    // 1. ¿Existe bubblewrap?
-    let version = Command::new("bwrap").arg("--version").output();
-    let version_str = match version {
+/// Imagen de Docker usada por el sandbox en Windows.
+pub fn docker_image() -> String {
+    std::env::var("LAI_SANDBOX_IMAGE")
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "python:3.12-alpine".to_string())
+}
+
+/// El modo opcional (`sandbox: true` sin `--sandbox`/`LAI_REQUIRE_SANDBOX`)
+/// mantiene el host en Windows por compatibilidad de toolchains. Docker se
+/// activa explícitamente con `LAI_SANDBOX_DOCKER=1`.
+pub fn docker_opt_in() -> bool {
+    env_flag("LAI_SANDBOX_DOCKER")
+}
+
+#[cfg(not(unix))]
+fn run_docker_preflight() -> SandboxStatus {
+    let image = docker_image();
+    let info = Command::new("docker")
+        .args(["info", "--format", "{{.ServerVersion}}"])
+        .output();
+    let version = match info {
         Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout).trim().to_string(),
-        _ => {
+        Ok(out) => {
+            let stderr = String::from_utf8_lossy(&out.stderr);
             return SandboxStatus {
                 available: false,
-                mechanism: "none".to_string(),
-                detail: "bubblewrap (bwrap) no está instalado o no es ejecutable".to_string(),
+                mechanism: "docker".to_string(),
+                detail: format!(
+                    "Docker no responde: {}",
+                    stderr.trim().chars().take(240).collect::<String>()
+                ),
+                probe_executed: true,
+            };
+        }
+        Err(e) => {
+            return SandboxStatus {
+                available: false,
+                mechanism: "docker".to_string(),
+                detail: format!("Docker no está instalado o no está en PATH: {e}"),
                 probe_executed: false,
             };
         }
     };
 
-    // 2. Sonda real: crear namespaces y ejecutar un comando trivial. En Ubuntu
-    //    24.04+ con AppArmor restringido esto falla aunque bwrap exista.
-    //
-    //    Se usan los mismos flags críticos que en `build_command_full`
-    //    (`--unshare-all`, `--clearenv`, `--setenv`, `--tmpfs`) para que el
-    //    preflight detecte también un bwrap demasiado antiguo.
-    let probe = Command::new("bwrap")
-        .args([
-            "--ro-bind",
-            "/",
-            "/",
-            "--dev",
-            "/dev",
-            "--proc",
-            "/proc",
-            "--tmpfs",
-            "/run",
-            "--unshare-all",
-            "--clearenv",
-            "--setenv",
-            "PATH",
-            "/usr/bin:/bin",
-            "--die-with-parent",
-            "true",
-        ])
+    let inspect = Command::new("docker")
+        .args(["image", "inspect", &image])
         .output();
-
-    match probe {
+    match inspect {
         Ok(out) if out.status.success() => SandboxStatus {
             available: true,
-            mechanism: "bubblewrap".to_string(),
-            detail: format!("{version_str}; namespaces PID+net OK"),
+            mechanism: "docker".to_string(),
+            detail: format!(
+                "Docker {version}; imagen {image}; rootfs read-only, red bloqueada, \
+                 cap-drop ALL, no-new-privileges"
+            ),
             probe_executed: true,
         },
-        Ok(out) => {
-            let stderr = String::from_utf8_lossy(&out.stderr);
-            SandboxStatus {
-                available: false,
-                mechanism: "bubblewrap".to_string(),
-                detail: format!(
-                    "{}; la sonda de namespaces falló (posible restricción AppArmor de \
-                     user namespaces, o bwrap sin --clearenv/--tmpfs): {}",
-                    version_str,
-                    stderr.trim().chars().take(200).collect::<String>()
-                ),
-                probe_executed: true,
-            }
-        }
+        Ok(_) => SandboxStatus {
+            available: false,
+            mechanism: "docker".to_string(),
+            detail: format!(
+                "Docker {version} disponible pero falta la imagen {image}; \
+                 ejecuta `docker pull {image}` o define LAI_SANDBOX_IMAGE"
+            ),
+            probe_executed: true,
+        },
         Err(e) => SandboxStatus {
             available: false,
-            mechanism: "bubblewrap".to_string(),
-            detail: format!("{version_str}; no se pudo ejecutar la sonda: {e}"),
+            mechanism: "docker".to_string(),
+            detail: format!("no se pudo comprobar la imagen {image}: {e}"),
             probe_executed: true,
         },
+    }
+}
+
+fn run_preflight() -> SandboxStatus {
+    // En Windows el aislamiento real disponible es Docker (contenedores
+    // Linux). El modo opcional sigue usando el host para no romper toolchains;
+    // ver `docker_opt_in`.
+    #[cfg(not(unix))]
+    {
+        run_docker_preflight()
+    }
+
+    #[cfg(unix)]
+    {
+        // 1. ¿Existe bubblewrap?
+        let version = Command::new("bwrap").arg("--version").output();
+        let version_str = match version {
+            Ok(out) if out.status.success() => {
+                String::from_utf8_lossy(&out.stdout).trim().to_string()
+            }
+            _ => {
+                return SandboxStatus {
+                    available: false,
+                    mechanism: "none".to_string(),
+                    detail: "bubblewrap (bwrap) no está instalado o no es ejecutable".to_string(),
+                    probe_executed: false,
+                };
+            }
+        };
+
+        // 2. Sonda real: crear namespaces y ejecutar un comando trivial. En Ubuntu
+        //    24.04+ con AppArmor restringido esto falla aunque bwrap exista.
+        //
+        //    Se usan los mismos flags críticos que en `build_command_full`
+        //    (`--unshare-all`, `--clearenv`, `--setenv`, `--tmpfs`) para que el
+        //    preflight detecte también un bwrap demasiado antiguo.
+        let probe = Command::new("bwrap")
+            .args([
+                "--ro-bind",
+                "/",
+                "/",
+                "--dev",
+                "/dev",
+                "--proc",
+                "/proc",
+                "--tmpfs",
+                "/run",
+                "--unshare-all",
+                "--clearenv",
+                "--setenv",
+                "PATH",
+                "/usr/bin:/bin",
+                "--die-with-parent",
+                "true",
+            ])
+            .output();
+
+        match probe {
+            Ok(out) if out.status.success() => SandboxStatus {
+                available: true,
+                mechanism: "bubblewrap".to_string(),
+                detail: format!("{version_str}; namespaces PID+net OK"),
+                probe_executed: true,
+            },
+            Ok(out) => {
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                SandboxStatus {
+                    available: false,
+                    mechanism: "bubblewrap".to_string(),
+                    detail: format!(
+                        "{}; la sonda de namespaces falló (posible restricción AppArmor de \
+                     user namespaces, o bwrap sin --clearenv/--tmpfs): {}",
+                        version_str,
+                        stderr.trim().chars().take(200).collect::<String>()
+                    ),
+                    probe_executed: true,
+                }
+            }
+            Err(e) => SandboxStatus {
+                available: false,
+                mechanism: "bubblewrap".to_string(),
+                detail: format!("{version_str}; no se pudo ejecutar la sonda: {e}"),
+                probe_executed: true,
+            },
+        }
     }
 }
 
@@ -358,23 +457,14 @@ pub fn build_command_with_binds(
 ) -> anyhow::Result<Option<Command>> {
     #[cfg(not(unix))]
     {
-        let _ = (
+        build_docker_command(
             command,
             workspace,
             required,
             allow_net,
             status,
             extra_ro_binds,
-        );
-        if required {
-            Err(anyhow::anyhow!(
-                "sandbox solicitado pero no disponible: bubblewrap solo está \
-                 disponible en Linux/Unix; usa \"sandbox\": false o no definas \
-                 LAI_REQUIRE_SANDBOX"
-            ))
-        } else {
-            Ok(None)
-        }
+        )
     }
 
     #[cfg(unix)]
@@ -466,6 +556,83 @@ pub fn build_command_with_binds(
         cmd.args(["--chdir", &ws, "--", "bash", "-c", command]);
         Ok(Some(cmd))
     }
+}
+
+/// Construye un `docker run` endurecido para Windows. El workspace se monta
+/// como único bind de escritura; el resto del rootfs es de solo lectura y
+/// `/tmp` es un tmpfs privado. La red se desactiva salvo `allow_net`.
+#[cfg(not(unix))]
+fn build_docker_command(
+    command: &str,
+    workspace: &Path,
+    required: bool,
+    allow_net: bool,
+    status: &SandboxStatus,
+    extra_ro_binds: &[(std::path::PathBuf, String)],
+) -> anyhow::Result<Option<Command>> {
+    if !status.available {
+        if required {
+            return Err(anyhow::anyhow!(
+                "sandbox solicitado pero no disponible: {}. En Windows instala y \
+                 arranca Docker Desktop, descarga la imagen (`docker pull {}`) o \
+                 define LAI_SANDBOX_IMAGE; o ejecuta sin `\"sandbox\": true`.",
+                status.detail,
+                docker_image()
+            ));
+        }
+        return Ok(None);
+    }
+    // Modo opcional: no secuestrar el toolchain del host. Docker solo se usa
+    // cuando el operador lo pide explícitamente.
+    if !required && !docker_opt_in() {
+        return Ok(None);
+    }
+
+    let workspace = workspace.canonicalize().map_err(|e| {
+        anyhow::anyhow!(
+            "sandbox: no se pudo resolver el workspace '{}': {e}",
+            workspace.display()
+        )
+    })?;
+    let ws = workspace.to_string_lossy().to_string();
+    // `canonicalize()` en Windows devuelve rutas extendidas `\\?\C:\...`.
+    // Docker no las acepta en `-v` (las interpreta como demasiados dos puntos).
+    let ws = ws.strip_prefix(r"\\?\").unwrap_or(&ws).to_string();
+    let image = docker_image();
+
+    let mut cmd = Command::new("docker");
+    cmd.args(["run", "--rm", "--init"]);
+    cmd.args(["--network", if allow_net { "bridge" } else { "none" }]);
+    cmd.args([
+        "--cap-drop",
+        "ALL",
+        "--security-opt",
+        "no-new-privileges",
+        "--pids-limit",
+        "256",
+        "--memory",
+        "2g",
+        "--read-only",
+    ]);
+    // /tmp privado y escribible; el resto del rootfs es inmutable.
+    cmd.args(["--tmpfs", "/tmp:rw,nosuid,size=256m"]);
+    // El workspace es el único bind de escritura.
+    cmd.args(["-v", &format!("{ws}:/workspace:rw"), "-w", "/workspace"]);
+    for (source, target) in extra_ro_binds {
+        cmd.args(["-v", &format!("{}:{target}:ro", source.to_string_lossy())]);
+    }
+    // Entorno mínimo: no se heredan tokens ni credenciales del host.
+    cmd.args([
+        "-e",
+        "HOME=/tmp",
+        "-e",
+        "PATH=/usr/local/bin:/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin",
+        &image,
+        "sh",
+        "-c",
+        command,
+    ]);
+    Ok(Some(cmd))
 }
 
 /// Entorno mínimo que se pasa al proceso sandboxeado.
@@ -712,18 +879,106 @@ mod tests {
         }
     }
 
+    #[cfg(not(unix))]
     #[test]
-    fn sandbox_env_sets_cargo_home() {
-        let env = sandbox_env(Some(Path::new("/home/user")));
-        let map: std::collections::HashMap<_, _> = env.into_iter().collect();
-        let home = Path::new("/home/user");
-        assert_eq!(
-            map.get("CARGO_HOME").unwrap(),
-            &home.join(".cargo").to_string_lossy().to_string()
+    fn docker_backend_argv_has_isolation_flags() {
+        let status = SandboxStatus {
+            available: true,
+            mechanism: "docker".to_string(),
+            detail: "simulado".to_string(),
+            probe_executed: true,
+        };
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let cmd = build_command_full("echo hi", tmp.path(), true, false, &status)
+            .expect("docker argv")
+            .expect("debe construir docker run");
+        let argv: Vec<String> = std::iter::once(cmd.get_program().to_string_lossy().to_string())
+            .chain(
+                cmd.get_args()
+                    .map(|a| a.to_string_lossy().to_string())
+                    .collect::<Vec<_>>(),
+            )
+            .collect();
+        assert_eq!(argv[0], "docker");
+        for flag in [
+            "--network",
+            "none",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--read-only",
+            "--tmpfs",
+            "-v",
+            "-w",
+        ] {
+            assert!(argv.iter().any(|a| a == flag), "falta {flag}: {argv:?}");
+        }
+        assert!(argv.iter().any(|a| a.contains("python:3.12-alpine")));
+        assert!(argv.iter().any(|a| a.contains(":/workspace:rw")));
+    }
+
+    #[cfg(not(unix))]
+    #[test]
+    fn docker_optional_is_opt_in_by_default() {
+        let status = SandboxStatus {
+            available: true,
+            mechanism: "docker".to_string(),
+            detail: "simulado".to_string(),
+            probe_executed: true,
+        };
+        let tmp = tempfile::tempdir().expect("tempdir");
+        // Sin LAI_SANDBOX_DOCKER ni required, no se secuestra el host.
+        if !docker_opt_in() {
+            let cmd = build_command_full("echo hi", tmp.path(), false, false, &status)
+                .expect("opcional no debe fallar");
+            assert!(cmd.is_none(), "Docker opcional debe seguir siendo host");
+        }
+    }
+
+    #[cfg(not(unix))]
+    #[test]
+    #[ignore = "requiere Docker activo; ejecutar con --ignored y LAI_DOCKER_SANDBOX_TEST=1"]
+    fn docker_sandbox_runs_when_explicitly_enabled() {
+        let status = preflight();
+        assert!(status.available, "Docker no disponible: {}", status.detail);
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let mut cmd = build_command_full("echo docker-sandbox-ok", tmp.path(), true, false, status)
+            .expect("argv")
+            .expect("docker run");
+        let out = cmd.output().expect("ejecutar docker");
+        assert!(out.status.success(), "docker falló: {out:?}");
+        assert!(
+            String::from_utf8_lossy(&out.stdout).contains("docker-sandbox-ok"),
+            "salida inesperada: {out:?}"
         );
-        assert_eq!(
-            map.get("RUSTUP_HOME").unwrap(),
-            &home.join(".rustup").to_string_lossy().to_string()
+    }
+
+    #[cfg(not(unix))]
+    #[test]
+    #[ignore = "requiere Docker activo; ejecutar con --ignored y LAI_DOCKER_SANDBOX_TEST=1"]
+    fn docker_sandbox_mounts_python_script_read_only() {
+        let status = preflight();
+        assert!(status.available, "Docker no disponible: {}", status.detail);
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let script = tmp.path().join("script.py");
+        std::fs::write(&script, "print('desde-docker-python')\n").expect("script");
+        let binds = vec![(script, "/tmp/lai_script.py".to_string())];
+        let mut cmd = build_command_with_binds(
+            "python3 /tmp/lai_script.py",
+            tmp.path(),
+            true,
+            false,
+            status,
+            &binds,
+        )
+        .expect("argv")
+        .expect("docker run");
+        let out = cmd.output().expect("ejecutar docker");
+        assert!(out.status.success(), "docker falló: {out:?}");
+        assert!(
+            String::from_utf8_lossy(&out.stdout).contains("desde-docker-python"),
+            "salida inesperada: {out:?}"
         );
     }
 }

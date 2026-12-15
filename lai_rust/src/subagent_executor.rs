@@ -30,10 +30,19 @@ pub struct SubAgentConfig {
 
 impl Default for SubAgentConfig {
     fn default() -> Self {
+        // En CPU un modelo de 7-8B puede tardar más de dos minutos en la primera
+        // respuesta (carga + prefill). Un timeout de 120 s convertía cualquier
+        // hoja en `failed_step=step-1` sin explicar el motivo. El valor se puede
+        // ajustar sin recompilar con LAI_SUBAGENT_TIMEOUT_SECS.
+        let timeout_secs = std::env::var("LAI_SUBAGENT_TIMEOUT_SECS")
+            .ok()
+            .and_then(|value| value.trim().parse::<u64>().ok())
+            .filter(|value| *value >= 10)
+            .unwrap_or(300);
         Self {
             max_tokens: 8192,
             max_tool_calls: 10,
-            timeout_secs: 120,
+            timeout_secs,
             verify_each_step: true,
         }
     }
@@ -149,18 +158,63 @@ impl SubAgentExecutor {
         let mut total_prompt_tokens: u32 = 0;
         let mut total_completion_tokens: u32 = 0;
         let mut tool_calls = Vec::new();
-        let final_output: String;
+        let mut final_output: String;
         let mut tool_call_count = 0;
         let mut llm_calls: u32 = 0;
         let mut session_budget = crate::session_budget::SessionBudget::from_env();
+        let mut nudges: u32 = 0;
+        // Un modelo pequeño en CPU puede tardar minutos si se le dejan 4096
+        // tokens de salida. Las hojas de análisis no necesitan ensayos largos:
+        // se limita su respuesta y su número de lecturas. Las de acción sí
+        // necesitan espacio para parchear código.
+        let response_max_tokens: u32 = match node.task_class {
+            crate::routing::TaskClass::Extraction
+            | crate::routing::TaskClass::Summarization
+            | crate::routing::TaskClass::Classification => 512,
+            crate::routing::TaskClass::Verification | crate::routing::TaskClass::CodeReview => 1024,
+            _ => 2048,
+        };
+        let max_tool_calls: u32 = match node.task_class {
+            crate::routing::TaskClass::Extraction
+            | crate::routing::TaskClass::Summarization
+            | crate::routing::TaskClass::Classification => 3,
+            _ => self.config.max_tool_calls,
+        };
+        // Historial real de la conversación: sin él, el modelo ejecutaba un tool
+        // y en la siguiente iteración volvía a ver solo el prompt inicial, sin
+        // el resultado. Eso impedía corregir y hacía que las hojas de acción
+        // respondieran en prosa o repitieran la misma llamada.
+        let mut messages = vec![Message {
+            role: "user".to_string(),
+            content: prompt.clone(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        }];
 
         // Bucle de tool calls (máx max_tool_calls)
         loop {
-            if tool_call_count >= self.config.max_tool_calls {
-                let msg = format!(
-                    "Límite de tool calls alcanzado ({})",
-                    self.config.max_tool_calls
-                );
+            if tool_call_count >= max_tool_calls {
+                // Una hoja de análisis no debe tumbar el árbol por agotar sus
+                // lecturas (p. ej. el modelo inventa rutas en un proyecto
+                // greenfield). Se cierra con un hallazgo explícito; las hojas
+                // que modifican código sí siguen fallando de forma dura.
+                if !leaf_requires_tool_call(node) {
+                    let output = format!(
+                        "Análisis limitado a {} llamadas de herramienta; sin más hallazgos",
+                        max_tool_calls
+                    );
+                    end_task_span(&task_id, true, start_time.elapsed(), &output);
+                    return Ok(SubAgentResult {
+                        success: true,
+                        output,
+                        tool_calls,
+                        checkpoints,
+                        cost: total_cost,
+                        duration_ms: start_time.elapsed().as_millis() as u64,
+                    });
+                }
+                let msg = format!("Límite de tool calls alcanzado ({})", max_tool_calls);
                 self.rollback_all(&checkpoints)?;
                 end_task_span(&task_id, false, start_time.elapsed(), &msg);
                 return Ok(SubAgentResult {
@@ -173,18 +227,9 @@ impl SubAgentExecutor {
                 });
             }
 
-            let prompt_message = Message {
-                role: "user".to_string(),
-                content: prompt.clone(),
-                tool_calls: None,
-                tool_call_id: None,
-                name: None,
-            };
-            let reserve_tokens = crate::session_budget::estimate_prompt_tokens(
-                std::slice::from_ref(&prompt_message),
-                &available_tools,
-            )
-            .saturating_add(self.config.max_tokens as u64);
+            let reserve_tokens =
+                crate::session_budget::estimate_prompt_tokens(&messages, &available_tools)
+                    .saturating_add(self.config.max_tokens as u64);
             match session_budget.check_call(reserve_tokens, 0) {
                 crate::session_budget::BudgetDecision::Allow => {}
                 crate::session_budget::BudgetDecision::Warning(reason) => {
@@ -208,10 +253,11 @@ impl SubAgentExecutor {
             // Llamada al LLM con timeout
             let outcome = match tokio::time::timeout(
                 Duration::from_secs(self.config.timeout_secs),
-                self.llm_client.chat_with_native_tools(
-                    vec![prompt_message],
+                self.llm_client.chat_with_native_tools_max_tokens(
+                    messages.clone(),
                     Some(available_tools.clone()),
                     None,
+                    response_max_tokens,
                 ),
             )
             .await
@@ -350,17 +396,85 @@ impl SubAgentExecutor {
                 });
             }
 
-            // Procesar tool calls de la respuesta
-            let tool_calls_in_response = outcome.message.tool_calls.clone().unwrap_or_default();
+            // Procesar tool calls de la respuesta (nativas o texto JSON).
+            let tool_calls_in_response = tool_calls_from_message(&outcome.message);
+            // El mensaje del asistente (aunque no traiga texto) forma parte del
+            // historial: los mensajes `tool` que vienen después deben responder
+            // a tool_call_id concretos.
+            messages.push(Message {
+                role: "assistant".to_string(),
+                content: outcome.message.content.clone(),
+                tool_calls: if tool_calls_in_response.is_empty() {
+                    None
+                } else {
+                    Some(tool_calls_in_response.clone())
+                },
+                tool_call_id: None,
+                name: None,
+            });
             if tool_calls_in_response.is_empty() {
-                // Sin tool calls: respuesta final
+                // Sin tool calls: respuesta final. Para una hoja de análisis eso
+                // es legítimo, pero para una hoja que debe MODIFICAR el proyecto
+                // (code_edit/general/verification) una respuesta en prosa no es
+                // trabajo hecho. Antes se marcaba success=true y el árbol se
+                // declaraba Completed sin haber tocado un solo archivo (falso
+                // positivo medido en el smoke test del 2026-12-15).
                 final_output = outcome.message.content.clone();
+                if final_output.trim().is_empty() {
+                    let msg = "El subagente devolvió una respuesta vacía".to_string();
+                    self.rollback_all(&checkpoints)?;
+                    end_task_span(&task_id, false, start_time.elapsed(), &msg);
+                    return Ok(SubAgentResult {
+                        success: false,
+                        output: msg,
+                        tool_calls,
+                        checkpoints,
+                        cost: total_cost,
+                        duration_ms: start_time.elapsed().as_millis() as u64,
+                    });
+                }
+                if tool_calls.is_empty() && leaf_requires_tool_call(node) {
+                    // Un modelo pequeño a veces contesta en prosa la primera
+                    // vez. Se le da una oportunidad acotada con el historial
+                    // presente, en vez de aceptar el falso positivo o abortar
+                    // inmediatamente.
+                    if nudges < 2 {
+                        nudges += 1;
+                        messages.push(Message {
+                            role: "user".to_string(),
+                            content: "No ejecutaste ninguna herramienta. Esta hoja debe \
+                                      crear/modificar/verificar el proyecto: llama ahora a \
+                                      write_file, edit, replace_lines, apply_patch, \
+                                      run_command o run_python. Responder en prosa no cuenta \
+                                      como trabajo hecho."
+                                .to_string(),
+                            tool_calls: None,
+                            tool_call_id: None,
+                            name: None,
+                        });
+                        continue;
+                    }
+                    let msg = format!(
+                        "El subagente no ejecutó ninguna herramienta para una hoja {:?}; \
+                         responder en prosa no modifica el proyecto",
+                        node.task_class
+                    );
+                    end_task_span(&task_id, false, start_time.elapsed(), &msg);
+                    return Ok(SubAgentResult {
+                        success: false,
+                        output: msg,
+                        tool_calls,
+                        checkpoints,
+                        cost: total_cost,
+                        duration_ms: start_time.elapsed().as_millis() as u64,
+                    });
+                }
                 break;
             }
 
             // Ejecutar cada tool call
             for tc in tool_calls_in_response {
-                if tool_call_count >= self.config.max_tool_calls {
+                if tool_call_count >= max_tool_calls {
                     break;
                 }
 
@@ -530,19 +644,45 @@ impl SubAgentExecutor {
                     },
                 );
 
-                // Si falló críticamente, rollback
+                // Devolver el resultado al modelo en el historial. Sin esto el
+                // siguiente turno era ciego y el agente repetía la llamada.
+                let tool_message_content = serde_json::to_string(&result_type)
+                    .unwrap_or_else(|_| "resultado no serializable".to_string());
+                messages.push(Message {
+                    role: "tool".to_string(),
+                    content: tool_message_content,
+                    tool_calls: None,
+                    tool_call_id: Some(tc.id.clone()),
+                    name: Some(tool_name.clone()),
+                });
+
+                // Cualquier fallo de herramienta se devuelve al modelo y se le
+                // da la oportunidad de corregir (leer otra ruta, usar list_dir,
+                // etc.). Un hoja de análisis no debe tumbar el árbol, y una de
+                // acción debe poder recuperarse de un read_file sobre un archivo
+                // que aún no existe. Si se agotan las llamadas, el check del
+                // inicio del bucle decide: análisis=cierre explícito, acción=fallo.
                 if !success {
-                    let msg = format!("Tool call falló: {} -> {:?}", tool_name, result_type);
-                    self.rollback_all(&checkpoints)?;
-                    end_task_span(&task_id, false, start_time.elapsed(), &msg);
-                    return Ok(SubAgentResult {
-                        success: false,
-                        output: msg,
-                        tool_calls,
-                        checkpoints,
-                        cost: total_cost,
-                        duration_ms: start_time.elapsed().as_millis() as u64,
+                    tool_call_count = tool_call_count.saturating_add(1);
+                    let guidance = if leaf_requires_tool_call(node) {
+                        "Corrige los argumentos o usa otra herramienta; no inventes rutas."
+                    } else {
+                        "No inventes rutas. Usa list_dir o grep para descubrir archivos; \
+                         si el proyecto está vacío, responde que no hay código relevante."
+                    };
+                    messages.push(Message {
+                        role: "user".to_string(),
+                        content: format!(
+                            "La herramienta {} falló: {}. {}",
+                            tool_name,
+                            serde_json::to_string(&result_type).unwrap_or_default(),
+                            guidance
+                        ),
+                        tool_calls: None,
+                        tool_call_id: None,
+                        name: None,
                     });
+                    continue;
                 }
 
                 // Verificación opcional por paso
@@ -552,7 +692,17 @@ impl SubAgentExecutor {
                         .verify(&task_id, None, node.verification.clone())
                         .await;
 
-                    let passed = verification_result.is_ok();
+                    // VerificationEngine::verify devuelve Ok(report) incluso
+                    // cuando el veredicto es Blocked/Failed; mirar solo is_ok()
+                    // convertía cualquier fallo de verificación en éxito.
+                    let passed = match &verification_result {
+                        Ok(report) => matches!(
+                            report.overall_verdict,
+                            crate::verification_engine::VerificationVerdict::Success
+                                | crate::verification_engine::VerificationVerdict::SuccessWithDeclaredGaps
+                        ),
+                        Err(_) => false,
+                    };
                     let details = verification_result
                         .as_ref()
                         .map(|v| format!("{:?}", v))
@@ -704,7 +854,7 @@ RIESGO: {}
 
 INSTRUCCIONES:
 1. Ejecuta la tarea usando SOLO las herramientas disponibles.
-2. Si no necesitas herramientas, responde directamente con el resultado.
+2. Las hojas de análisis pueden responder directamente; si la tarea requiere crear, modificar o verificar archivos, DEBES usar herramientas (responder en prosa no cuenta como trabajo hecho).
 3. Si usas herramientas, llama a UNA a la vez y espera el resultado.
 4. Sé conciso y preciso.
 5. No inventes herramientas ni salidas."#,
@@ -715,10 +865,9 @@ INSTRUCCIONES:
         )
     }
 
-    fn get_available_tools(&self, _node: &HierarchyNode) -> Vec<crate::llm::ToolSchema> {
+    fn get_available_tools(&self, node: &HierarchyNode) -> Vec<crate::llm::ToolSchema> {
         let mut schemas = Vec::new();
-        let tool_names = vec!["read_file", "grep", "list_dir", "file_exists"];
-        for name in tool_names {
+        for name in tool_names_for_task_class(node.task_class) {
             if let Some(schema) = self
                 .tool_registry
                 .get_tools_schema()
@@ -740,8 +889,55 @@ INSTRUCCIONES:
     }
 }
 
+/// Herramientas que puede usar una hoja según su clase.
+///
+/// Antes TODAS las hojas recibían solo read_file/grep/list_dir/file_exists,
+/// incluidas las de implementación. Un subagente de `CodeEdit` no podía escribir
+/// ni ejecutar nada: respondía en prosa y el árbol fallaba o, peor, se declaraba
+/// completado sin cambios. Las hojas de análisis siguen siendo de solo lectura.
+fn tool_names_for_task_class(task_class: crate::routing::TaskClass) -> Vec<&'static str> {
+    use crate::routing::TaskClass;
+    match task_class {
+        TaskClass::CodeEdit | TaskClass::General | TaskClass::ToolCalling => vec![
+            "read_file",
+            "write_file",
+            "edit",
+            "replace_lines",
+            "apply_patch",
+            "list_dir",
+            "grep",
+            "file_exists",
+            "run_command",
+            "run_python",
+        ],
+        TaskClass::Verification | TaskClass::CodeReview => vec![
+            "read_file",
+            "grep",
+            "list_dir",
+            "file_exists",
+            "run_command",
+            "run_python",
+        ],
+        TaskClass::Extraction | TaskClass::Summarization | TaskClass::Classification => {
+            vec!["read_file", "grep", "list_dir", "file_exists", "repo_map"]
+        }
+        TaskClass::Planning | TaskClass::Decomposition => vec!["read_file", "grep", "list_dir"],
+    }
+}
+
 /// Ejecuta un árbol jerárquico completo (nodos hoja en orden topológico).
 /// REQ-010: integración en hierarchy.rs
+/// Presupuesto total de llamadas de herramienta del árbol.
+///
+/// `max_iterations` se interpreta por hoja. Un árbol con N hojas recibe N veces
+/// ese presupuesto, nunca menos de una llamada por hoja. Así una hoja de
+/// análisis no consume el turno de la hoja que implementa.
+fn tree_tool_budget(max_iterations: u32, leaf_count: usize) -> u32 {
+    max_iterations
+        .max(1)
+        .saturating_mul(u32::try_from(leaf_count.max(1)).unwrap_or(u32::MAX))
+}
+
 pub async fn execute_tree(
     hierarchy: &mut crate::hierarchy::Hierarchy,
     registry: &crate::routing::ModelRegistry,
@@ -777,14 +973,20 @@ pub async fn execute_tree(
 
     // 3. Ejecutar cada hoja
     let mut completed = 0;
+    let mut completed_steps: Vec<String> = Vec::new();
     let mut failed_node = None;
     let mut total_tool_calls = 0;
     let mut budget_error: Option<String> = None;
+    // `max_iterations` es el presupuesto POR HOJA; el total del árbol es la
+    // suma de presupuestos de sus hojas. Antes se usaba como total global y dos
+    // hojas de análisis (3 lecturas cada una) agotaban las 6 iteraciones antes
+    // de llegar a la hoja que escribe código (medido en hier_smoke11).
+    let total_budget = tree_tool_budget(max_iterations, leaf_nodes.len());
 
     for node_id in &leaf_nodes {
-        if total_tool_calls >= max_iterations {
+        if total_tool_calls >= total_budget {
             budget_error = Some(format!(
-                "límite de iteraciones alcanzado: {total_tool_calls}/{max_iterations} llamadas,                  {} de {} nodos hoja completados",
+                "límite de iteraciones alcanzado: {total_tool_calls}/{total_budget} llamadas,                  {} de {} nodos hoja completados",
                 completed,
                 leaf_nodes.len()
             ));
@@ -817,11 +1019,18 @@ pub async fn execute_tree(
             }
 
             // Crear executor y ejecutar
-            let config = SubAgentConfig::default();
+            let mut config = SubAgentConfig::default();
+            config.max_tool_calls = config.max_tool_calls.min(max_iterations.max(1));
+            // La verificación por paso usa el scope por defecto (incluye tests)
+            // y se ejecutaría tras el primer write_file de una hoja que aún no
+            // ha escrito el resto de archivos. En el árbol se verifica al final
+            // con la puerta de tests de execute_structured_plan.
+            config.verify_each_step = false;
             let llm_client = crate::llm::LlmClient::new(
                 node.routing.as_ref().unwrap().selected.endpoint.clone(),
                 node.routing.as_ref().unwrap().selected.model.clone(),
-            );
+            )
+            .with_allow_remote(routing_policy.allow_remote);
             let tool_registry = ToolRegistry::new();
             let change_engine = crate::change_engine::ChangeEngine::new(
                 std::env::current_dir().unwrap(),
@@ -868,12 +1077,22 @@ pub async fn execute_tree(
             }
 
             if !result.success {
+                eprintln!(
+                    "❌ Hoja {node_id} falló: {} (modelo: {}). Se detiene el árbol; \
+                     el llamador puede reintentar con el ejecutor secuencial.",
+                    result.output,
+                    node.routing
+                        .as_ref()
+                        .map(|r| r.selected.model.as_str())
+                        .unwrap_or("desconocido")
+                );
                 failed_node = Some(node_id.clone());
                 node.decomposition = crate::hierarchy::DecompositionStatus::Leaf;
                 break;
             }
 
             completed += 1;
+            completed_steps.push(node_id.clone());
         }
     }
 
@@ -930,7 +1149,7 @@ pub async fn execute_tree(
         } else {
             crate::change_engine::ExecutionState::Failed
         },
-        completed_steps: Vec::new(),
+        completed_steps,
         failed_step: failed_node,
         error: budget_error,
         duration: std::time::Duration::from_secs(0),
@@ -957,16 +1176,68 @@ fn collect_leaf_nodes(root: &crate::hierarchy::HierarchyNode) -> Vec<String> {
     leaves
 }
 
+/// Una hoja de análisis puede terminar sin tool calls; una hoja que debe
+/// implementar, corregir o verificar el proyecto no. Sin esta distinción, un
+/// modelo pequeño respondía en prosa y el árbol se declaraba Completed con cero
+/// archivos modificados.
+fn leaf_requires_tool_call(node: &crate::hierarchy::HierarchyNode) -> bool {
+    !matches!(
+        node.task_class,
+        crate::routing::TaskClass::Extraction
+            | crate::routing::TaskClass::Summarization
+            | crate::routing::TaskClass::Classification
+    )
+}
+
+/// Normaliza tool calls nativas y las que el modelo escribe como texto.
+///
+/// Ollama/qwen2.5-coder suele devolver el JSON desnudo
+/// (`{"name":"write_file","arguments":{...}}`) en `content`, no en
+/// `tool_calls`. Usar solo el canal nativo hacía que el subagente viera "cero
+/// herramientas" y fallara aunque hubiera pedido la acción correcta.
+fn tool_calls_from_message(msg: &Message) -> Vec<crate::llm::ToolCall> {
+    let mut calls = msg.tool_calls.clone().unwrap_or_default();
+    if calls.is_empty() {
+        for (i, call) in crate::commands::extract_tool_calls(msg).iter().enumerate() {
+            let name = call
+                .get("tool")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            if name.is_empty() {
+                continue;
+            }
+            let arguments = call
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| serde_json::json!({}))
+                .to_string();
+            calls.push(crate::llm::ToolCall {
+                id: format!("call_{i}"),
+                call_type: "function".to_string(),
+                function: crate::llm::ToolFunction { name, arguments },
+            });
+        }
+    }
+    calls
+}
+
 fn collect_leaves_recursive(node: &crate::hierarchy::HierarchyNode, leaves: &mut Vec<String>) {
+    // Un nodo con hijos nunca es una hoja ejecutable, aunque su estado inicial
+    // sea `Leaf`: `Hierarchy::from_plan` marca fases y raíz como `Leaf` porque
+    // son contenedores. Antes se ejecutaba la raíz como subagente y el árbol
+    // fallaba siempre con `failed_step = root`.
+    if !node.children.is_empty() {
+        for child in &node.children {
+            collect_leaves_recursive(child, leaves);
+        }
+        return;
+    }
     if matches!(
         node.decomposition,
         crate::hierarchy::DecompositionStatus::Leaf
     ) {
         leaves.push(node.id.clone());
-    } else {
-        for child in &node.children {
-            collect_leaves_recursive(child, leaves);
-        }
     }
 }
 
@@ -1018,7 +1289,7 @@ mod tests {
         let config = SubAgentConfig::default();
         assert_eq!(config.max_tokens, 8192);
         assert_eq!(config.max_tool_calls, 10);
-        assert_eq!(config.timeout_secs, 120);
+        assert_eq!(config.timeout_secs, 300);
         assert!(config.verify_each_step);
     }
 
@@ -1121,5 +1392,124 @@ mod leaf_guard_tests {
             tool_outputs: Vec::new(),
         };
         assert!(collect_leaf_nodes(&node).is_empty());
+    }
+
+    #[test]
+    fn container_marked_leaf_with_children_recurses_to_real_leaves() {
+        use crate::hierarchy::{DecompositionStatus, HierarchyNode};
+        use crate::routing::{RiskLevel, TaskClass};
+        fn node(id: &str, children: Vec<HierarchyNode>) -> HierarchyNode {
+            HierarchyNode {
+                id: id.into(),
+                parent_id: None,
+                depth: 0,
+                name: id.into(),
+                description: String::new(),
+                task_class: TaskClass::CodeEdit,
+                estimated_tokens: 10,
+                risk_level: RiskLevel::Low,
+                verification: Default::default(),
+                routing: None,
+                decomposition: DecompositionStatus::Leaf,
+                children,
+                aggregated_summary: None,
+                key_findings: None,
+                aggregation_confidence: None,
+                tool_outputs: Vec::new(),
+            }
+        }
+        let root = node(
+            "root",
+            vec![node(
+                "phase-1",
+                vec![node("step-1", vec![]), node("step-2", vec![])],
+            )],
+        );
+        assert_eq!(
+            collect_leaf_nodes(&root),
+            vec!["step-1".to_string(), "step-2".to_string()]
+        );
+    }
+
+    #[test]
+    fn analysis_leaves_may_answer_in_prose_but_action_leaves_must_use_tools() {
+        use crate::hierarchy::{DecompositionStatus, HierarchyNode};
+        use crate::routing::{RiskLevel, TaskClass};
+        let make = |task_class| HierarchyNode {
+            id: "leaf".into(),
+            parent_id: None,
+            depth: 1,
+            name: "leaf".into(),
+            description: String::new(),
+            task_class,
+            estimated_tokens: 10,
+            risk_level: RiskLevel::Low,
+            verification: Default::default(),
+            routing: None,
+            decomposition: DecompositionStatus::Leaf,
+            children: vec![],
+            aggregated_summary: None,
+            key_findings: None,
+            aggregation_confidence: None,
+            tool_outputs: Vec::new(),
+        };
+        assert!(!leaf_requires_tool_call(&make(TaskClass::Extraction)));
+        assert!(!leaf_requires_tool_call(&make(TaskClass::Summarization)));
+        assert!(leaf_requires_tool_call(&make(TaskClass::CodeEdit)));
+        assert!(leaf_requires_tool_call(&make(TaskClass::Verification)));
+    }
+
+    #[test]
+    fn implementation_leaves_receive_write_and_exec_tools_analysis_leaves_do_not() {
+        use crate::routing::TaskClass;
+        let edit_tools = tool_names_for_task_class(TaskClass::CodeEdit);
+        for required in ["read_file", "write_file", "edit", "run_command"] {
+            assert!(edit_tools.contains(&required), "falta {required}");
+        }
+        let analysis_tools = tool_names_for_task_class(TaskClass::Extraction);
+        assert!(analysis_tools.contains(&"read_file"));
+        assert!(!analysis_tools.contains(&"write_file"));
+        assert!(!analysis_tools.contains(&"run_command"));
+    }
+
+    #[test]
+    fn tree_budget_scales_with_leaves_so_analysis_does_not_starve_code_edits() {
+        assert_eq!(tree_tool_budget(6, 1), 6);
+        assert_eq!(tree_tool_budget(6, 6), 36);
+        assert_eq!(tree_tool_budget(0, 3), 3);
+        assert_eq!(tree_tool_budget(6, 0), 6);
+    }
+
+    #[test]
+    fn bare_json_text_tool_calls_are_normalized_for_subagents() {
+        let msg = Message {
+            role: "assistant".to_string(),
+            content:
+                "{\"name\":\"write_file\",\"arguments\":{\"path\":\"a.py\",\"content\":\"x=1\\n\"}}"
+                    .to_string(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        };
+        let calls = tool_calls_from_message(&msg);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].function.name, "write_file");
+        assert_eq!(calls[0].id, "call_0");
+        assert!(calls[0].function.arguments.contains("a.py"));
+
+        let native = Message {
+            tool_calls: Some(vec![crate::llm::ToolCall {
+                id: "native-1".into(),
+                call_type: "function".into(),
+                function: crate::llm::ToolFunction {
+                    name: "read_file".into(),
+                    arguments: "{\"path\":\"a.py\"}".into(),
+                },
+            }]),
+            ..Default::default()
+        };
+        let calls = tool_calls_from_message(&native);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0].id, "native-1");
     }
 }

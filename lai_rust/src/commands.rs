@@ -1654,6 +1654,18 @@ async fn execute_plan_steps(
     })
 }
 
+/// Decide si `auto --structured-planning` ejecuta el árbol jerárquico.
+///
+/// Se habilita por defecto: el árbol ya se genera y contiene hojas ejecutables
+/// con subagentes, así que ignorarlo era trabajo muerto. `LAI_HIERARCHICAL_AUTO`
+/// permite volver al recorrido secuencial del DAG sin recompilar (0/false/off/no).
+fn hierarchical_auto_enabled_from(value: Option<&str>) -> bool {
+    !matches!(
+        value.unwrap_or("").trim().to_ascii_lowercase().as_str(),
+        "0" | "false" | "off" | "no"
+    )
+}
+
 /// Execute structured plan: generate SPEC.md + Plan DAG, then execute steps sequentially
 #[allow(clippy::too_many_arguments)]
 async fn execute_structured_plan(
@@ -1684,7 +1696,7 @@ async fn execute_structured_plan(
         task, planner_mode
     );
 
-    let (spec, mut plan, _hierarchy) = create_plan_from_task(
+    let (spec, mut plan, mut hierarchy) = create_plan_from_task(
         task,
         base_url,
         model,
@@ -1702,28 +1714,81 @@ async fn execute_structured_plan(
     println!("✅ SPEC.md generated: {}", spec.id);
     println!("✅ Plan generated: {} steps", plan.steps.len());
 
-    let result = execute_plan_steps(
-        &mut plan,
-        max_iterations,
-        session_id,
-        task_id,
-        Some(&spec.id),
-        emit,
-        verify,
-        // Re-planificación acotada (ReCAP, arXiv:2510.23822): si un paso falla,
-        // se regeneran solo los pasos restantes con el error observado, en vez
-        // de abortar el plan entero y caer al fallback gastando lo ya hecho.
-        Some(RepairContext {
-            llm_base_url: base_url,
-            llm_model: model,
+    // Fase 2: el árbol jerárquico ya se genera en create_plan_from_task. Aquí
+    // se ejecuta de verdad, en vez de ignorarlo y recorrer el DAG plano. El
+    // camino clásico sigue disponible con LAI_HIERARCHICAL_AUTO=0 y se usa como
+    // fallback si la descomposición semántica no puede ejecutarse.
+    let hierarchy_enabled =
+        hierarchical_auto_enabled_from(std::env::var("LAI_HIERARCHICAL_AUTO").ok().as_deref());
+    let result = if hierarchy_enabled {
+        println!("🌳 Ejecutando el árbol jerárquico (subagentes por hoja)...");
+        let registry = crate::routing::ModelRegistry::from_env_or_single(base_url, model)
+            .map_err(|e| format!("Routing para ejecución jerárquica falló: {e}"))?;
+        let routing_policy = crate::routing::RoutingPolicy {
             allow_remote,
+            ..Default::default()
+        };
+        match hierarchy
+            .execute_tree(
+                &registry,
+                &routing_policy,
+                max_iterations,
+                None, // plan_budget: auto usa max_iterations global
+                None, // repair_budget
+            )
+            .await
+        {
+            Ok(result) => result,
+            Err(e) => {
+                eprintln!(
+                    "⚠ Ejecución jerárquica no completada ({e}); se reintenta con el \
+                     ejecutor secuencial del plan."
+                );
+                execute_plan_steps(
+                    &mut plan,
+                    max_iterations,
+                    session_id,
+                    task_id,
+                    Some(&spec.id),
+                    emit,
+                    verify,
+                    Some(RepairContext {
+                        llm_base_url: base_url,
+                        llm_model: model,
+                        allow_remote,
+                        max_iterations,
+                    }),
+                    None,
+                    None,
+                )
+                .await?
+            }
+        }
+    } else {
+        println!("ℹ Ejecución jerárquica desactivada (LAI_HIERARCHICAL_AUTO=0).");
+        execute_plan_steps(
+            &mut plan,
             max_iterations,
-        }),
-        // auto mode no usa presupuestos separados; usa max_iterations global.
-        None,
-        None,
-    )
-    .await?;
+            session_id,
+            task_id,
+            Some(&spec.id),
+            emit,
+            verify,
+            // Re-planificación acotada (ReCAP, arXiv:2510.23822): si un paso falla,
+            // se regeneran solo los pasos restantes con el error observado, en vez
+            // de abortar el plan entero y caer al fallback gastando lo ya hecho.
+            Some(RepairContext {
+                llm_base_url: base_url,
+                llm_model: model,
+                allow_remote,
+                max_iterations,
+            }),
+            // auto mode no usa presupuestos separados; usa max_iterations global.
+            None,
+            None,
+        )
+        .await?
+    };
 
     // Un plan cuyos pasos se ejecutaron no es un éxito si nada comprobó el
     // resultado: los pasos de verificación los elige el propio modelo y pueden
@@ -2001,14 +2066,17 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
                 "🧩 Atomizer: tarea multi-paso ({workspace_files} archivos en el \
                  workspace) → se descompone."
             );
-            true
         } else {
+            // `--structured-planning` es una petición explícita del usuario. El
+            // Atomizer evita pagar el plan en el modo automático, pero no debe
+            // ignorar una bandera explícita: antes, `--structured-planning` en
+            // una tarea de un archivo se saltaba en silencio.
             println!(
-                "🧩 Atomizer: tarea atómica ({workspace_files} archivos en el \
-                 workspace) → se omite el plan y se usa el bucle directo."
+                "🧩 Atomizer: tarea atómica ({workspace_files} archivos), pero \
+                 --structured-planning es explícito → se descompone igualmente."
             );
-            false
         }
+        true
     } else {
         false
     };
@@ -5655,7 +5723,7 @@ fn build_tools_description(schemas: &[crate::tools::ToolSchema]) -> String {
 /// final y el bucle terminaba sin ejecutar la herramienta. Este helper hace que
 /// ambos modos (con prompt y sin prompt) compartan la misma detección.
 /// REQ-002: bucle de tool calling determinista.
-fn extract_tool_calls(msg: &Message) -> Vec<Value> {
+pub(crate) fn extract_tool_calls(msg: &Message) -> Vec<Value> {
     let mut calls = parse_native_tool_calls(&msg.tool_calls);
     if calls.is_empty() {
         calls = parse_simulated_tool_calls(&msg.content);
@@ -11559,5 +11627,18 @@ mod repair_and_verify_tests {
         assert!(bug.contains("Bug workflow"));
         let bash = build_native_agent_prompt(&crate::tools::ToolProfile::BashOnly, false);
         assert!(bash.contains("COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"));
+    }
+
+    #[test]
+    fn hierarchical_auto_is_enabled_by_default_and_can_be_disabled() {
+        assert!(hierarchical_auto_enabled_from(None));
+        assert!(hierarchical_auto_enabled_from(Some("1")));
+        assert!(hierarchical_auto_enabled_from(Some("true")));
+        for off in ["0", "false", "OFF", "no", " false "] {
+            assert!(
+                !hierarchical_auto_enabled_from(Some(off)),
+                "no desactivó {off}"
+            );
+        }
     }
 }
