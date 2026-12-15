@@ -720,6 +720,38 @@ pub async fn cmd_code(
 
     if success {
         let rendered = render_candidate(file_exists, &existing_content, &new_method);
+        // Oráculo adicional: si el proyecto donde se genera ya tiene tests,
+        // el código aceptado no puede dejarlos en rojo (misma regla que
+        // `auto` y SWE-bench: resuelto = tests requeridos en verde).
+        let project_dir = file_path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        match run_tests(project_dir) {
+            Ok(TestRun::Failed(output)) => {
+                let tail: Vec<&str> = output
+                    .lines()
+                    .rev()
+                    .take(15)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect();
+                eprintln!("⛔ El código generado rompe los tests del proyecto; no se escribe:");
+                for line in tail {
+                    eprintln!("   {line}");
+                }
+                if !file_exists {
+                    let _ = fs::remove_file(file_path);
+                } else {
+                    let _ = fs::write(file_path, &existing_content);
+                }
+                std::process::exit(1);
+            }
+            Ok(TestRun::Passed) => println!("✅ Tests del proyecto en verde."),
+            Ok(TestRun::NoFramework) => {}
+            Err(e) => println!("ℹ No se pudieron ejecutar los tests del proyecto: {e}"),
+        }
         write_candidate(&tools, &tool_ctx, filename, &rendered, max_iterations).await;
         if let Some(run) = &last_contract {
             println!("✅ Aceptado por contrato: {}", run.summary());
