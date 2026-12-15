@@ -1090,7 +1090,15 @@ async fn main() -> anyhow::Result<()> {
             error,
             max_attempts,
         }) => {
-            commands::cmd_repair(&file, error.as_deref(), max_attempts).await;
+            commands::cmd_repair(
+                &file,
+                error.as_deref(),
+                max_attempts,
+                &cli.model,
+                &cli.base_url,
+                cli.allow_remote,
+            )
+            .await;
         }
         Some(Commands::Checkpoint { command }) => {
             commands::cmd_checkpoint(command).await;

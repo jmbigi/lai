@@ -165,17 +165,13 @@ impl RaplMonitor {
                 .unwrap_or(0);
 
             match name.as_str() {
-                "package-0" | "package-1" | "package-2" | "package-3" => {
-                    if config.include_package {
-                        package_paths.push(energy_path);
-                        package_ranges.push(max_range);
-                    }
+                "package-0" | "package-1" | "package-2" | "package-3" if config.include_package => {
+                    package_paths.push(energy_path);
+                    package_ranges.push(max_range);
                 }
-                "dram" | "dram-0" | "dram-1" => {
-                    if config.include_dram {
-                        dram_paths.push(energy_path);
-                        dram_ranges.push(max_range);
-                    }
+                "dram" | "dram-0" | "dram-1" if config.include_dram => {
+                    dram_paths.push(energy_path);
+                    dram_ranges.push(max_range);
                 }
                 _ => {
                     // Otros dominios (core, uncore, psys) se ignoran para mantenerlo simple

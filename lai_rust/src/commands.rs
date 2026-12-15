@@ -2095,6 +2095,11 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         None => task,
     };
 
+    // Trazabilidad de la tarea completa (TaskStart/TaskEnd) y de cada tool call
+    // en la telemetría (eventos en memoria + JSONL opt-in con LAI_LOG_DIR).
+    let auto_started = std::time::Instant::now();
+    crate::telemetry::task_span(&task_id, "auto", task);
+
     println!("🤖 Auto mode: {}", task);
     println!("   Max iterations: {}", max_iterations);
     println!("   Session: {}", &session_id[..8]);
@@ -2172,12 +2177,21 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     // Detect if this is a bug-fix task (for conditional bug preamble)
     let is_bug_task = is_bug_task(task);
 
-    let system_prompt = match tool_profile {
-        crate::tools::ToolProfile::BashOnly => {
-            // Prompt corto a propósito: en 8k-32k tokens cada línea del prompt
-            // compite con el código. Un solo comando por turno, edición con
-            // heredoc y `git diff` para comprobar el resultado.
-            r#"You are a coding agent working inside a git repository (your current directory).
+    // Con tool calling nativo (por defecto) el API ya envía los esquemas de
+    // herramientas: repetirlos en el system prompt duplicaba ~20k tokens de
+    // catálogo + guía + ejemplos. Solo el modo texto (`--no-native-tools`)
+    // necesita el catálogo inyectado.
+    let native_tools_active = !no_native_tools
+        && LlmClient::new(base_url.to_string(), model.to_string()).supports_native_tools();
+    let system_prompt = if native_tools_active {
+        build_native_agent_prompt(&tool_profile, is_bug_task)
+    } else {
+        match tool_profile {
+            crate::tools::ToolProfile::BashOnly => {
+                // Prompt corto a propósito: en 8k-32k tokens cada línea del prompt
+                // compite con el código. Un solo comando por turno, edición con
+                // heredoc y `git diff` para comprobar el resultado.
+                r#"You are a coding agent working inside a git repository (your current directory).
 There is exactly ONE function tool available: `bash`. Call it for every action.
 Do not write tool-call JSON in your reply and do not invent function names: call
 the `bash` function directly with a single shell command per turn.
@@ -2197,12 +2211,12 @@ Rules:
 - Only change what is necessary to fix the issue. Do not modify tests.
 - If a command fails, read the error and try a different approach; do not repeat it.
 "#
-            .to_string()
-        }
-        crate::tools::ToolProfile::Lazy => {
-            // Lazy profile: core tools + load_tools for on-demand expansion
-            format!(
-                r#"You are an AI coding assistant with access to function tools through the
+                .to_string()
+            }
+            crate::tools::ToolProfile::Lazy => {
+                // Lazy profile: core tools + load_tools for on-demand expansion
+                format!(
+                    r#"You are an AI coding assistant with access to function tools through the
 native tool-calling interface. Call the provided functions directly; do not wrap
 tool calls in markdown code fences and do not invent function names.
 
@@ -2311,12 +2325,12 @@ EXAMPLE - Loading additional tools:
 ```
 
 If the user asks you to create a file, your FIRST tool call MUST be "write_file"."#
-            )
-        }
-        _ => {
-            // Full profile
-            format!(
-                r#"You are an AI coding assistant with access to function tools through the
+                )
+            }
+            _ => {
+                // Full profile
+                format!(
+                    r#"You are an AI coding assistant with access to function tools through the
 native tool-calling interface. Call the provided functions directly; do not wrap
 tool calls in markdown code fences and do not invent function names.
 
@@ -2410,7 +2424,8 @@ EXAMPLE - Reading a file:
 ```
 
 If the user asks you to create a file, your FIRST tool call MUST be "write_file"."#
-            )
+                )
+            }
         }
     };
 
@@ -2612,6 +2627,12 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     // iteraciones con el mismo apply_patch, quemando 1500 s sin avanzar.
     let mut repeated_calls: std::collections::HashMap<String, u32> =
         std::collections::HashMap::new();
+    // Una mutación idéntica que ya se aplicó y validó no puede mejorar nada:
+    // repetirla solo quema turnos. Se corta el bucle en vez de esperar a que el
+    // modelo decida terminar (medido: 3 iteraciones repitiendo el mismo
+    // write_file en una tarea ya resuelta).
+    let mut successful_mutations: std::collections::HashSet<String> =
+        std::collections::HashSet::new();
     const MAX_IDENTICAL_CALLS: u32 = 3;
 
     // Escalada por presupuesto de turnos: medido el 2026-11-27 con
@@ -3482,7 +3503,18 @@ Do not reply with analysis or questions — act."
                         .collect()
                 ))
             );
-            let seen = repeated_calls.entry(signature).or_insert(0);
+            let is_mutation = matches!(
+                name_str,
+                "write_file" | "apply_patch" | "edit" | "replace_lines"
+            );
+            if is_mutation && successful_mutations.contains(&signature) {
+                println!(
+                    "⛔ La misma edición ya se aplicó y verificó; se detiene el bucle \
+                     para no repetirla."
+                );
+                break 'agent;
+            }
+            let seen = repeated_calls.entry(signature.clone()).or_insert(0);
             *seen += 1;
             if *seen > MAX_IDENTICAL_CALLS {
                 let warning = format!(
@@ -3534,6 +3566,7 @@ Do not reply with analysis or questions — act."
             // gpt-oss suele enviar `apply_patch <<'PATCH' …` como comando de
             // shell. No es un ejecutable: interpretarlo aquí evita perder el
             // turno y aplica el cambio con la misma semántica que `edit`.
+            let tool_started = std::time::Instant::now();
             let mut applied_patch_via_shell = false;
             let shell_patch = if matches!(name_str, "bash" | "run_command") {
                 arguments
@@ -3682,6 +3715,7 @@ Do not reply with analysis or questions — act."
                                 // Decrement edits_made since we're asking for a fix
                                 edits_made = edits_made.saturating_sub(1);
                             } else {
+                                successful_mutations.insert(signature.clone());
                                 // Auto-commit only after a syntactically valid edit.
                                 if let Some(add_func) = tools.tools.get("git_add") {
                                     let add_args = serde_json::json!({
@@ -3737,6 +3771,45 @@ Do not reply with analysis or questions — act."
                     err_resp
                 }
             };
+
+            // Telemetría de la tool call: éxito real (Error = fallo), duración,
+            // argumentos y extracto del resultado (sin volcar ficheros enteros).
+            {
+                let (tool_success, tool_error, tool_preview) = match &tool_result {
+                    crate::tools::ToolResponseType::Error { content, .. } => (
+                        false,
+                        Some(content.clone()),
+                        Some(serde_json::json!({
+                            "error": content.chars().take(500).collect::<String>()
+                        })),
+                    ),
+                    crate::tools::ToolResponseType::Text { content, .. } => (
+                        true,
+                        None,
+                        Some(serde_json::json!({
+                            "content": content.chars().take(500).collect::<String>()
+                        })),
+                    ),
+                    crate::tools::ToolResponseType::Image { content, .. } => (
+                        true,
+                        None,
+                        Some(serde_json::json!({
+                            "image_chars": content.len()
+                        })),
+                    ),
+                };
+                crate::telemetry::record_tool_call(
+                    &task_id,
+                    name_str,
+                    None,
+                    true,
+                    serde_json::to_value(&arguments).unwrap_or(Value::Null),
+                    tool_preview,
+                    tool_started.elapsed(),
+                    tool_success,
+                    tool_error,
+                );
+            }
 
             // Level 3: Tool Results Cache - store result after execution (only on success)
             if !matches!(&tool_result, crate::tools::ToolResponseType::Error { .. }) {
@@ -4052,6 +4125,12 @@ Do not reply with analysis or questions — act."
             "⛔ Sesión detenida por presupuesto (P0.19): {}",
             session_budget.summary()
         );
+        crate::telemetry::end_task_span(
+            &task_id,
+            false,
+            auto_started.elapsed(),
+            "budget exhausted",
+        );
         std::process::exit(3);
     }
 
@@ -4204,6 +4283,12 @@ Do not reply with analysis or questions — act."
             for reason in reasons {
                 eprintln!("   - {reason}");
             }
+            crate::telemetry::end_task_span(
+                &task_id,
+                false,
+                auto_started.elapsed(),
+                "rejected by acceptance gate",
+            );
             std::process::exit(1);
         }
     }
@@ -4243,44 +4328,66 @@ Do not reply with analysis or questions — act."
 
                         println!("📝 Patch SHA256: {}", patch_sha256);
 
-                        // Run verify-clean
-                        let verify_clean_result =
-                            std::process::Command::new(std::env::current_exe().unwrap())
-                                .args([
-                                    "verify-clean",
-                                    "--repo",
-                                    cwd.to_str().unwrap(),
-                                    "--base-commit",
-                                    base_commit,
-                                    "--patch",
-                                    patch_path.to_str().unwrap(),
-                                    "--patch-sha256",
-                                    &patch_sha256,
-                                    "--command",
-                                    "cargo test",
-                                    "--timeout",
-                                    "300",
-                                    "--profile",
-                                    "unit",
-                                    "--policy-version",
-                                    "1",
-                                ])
-                                .current_dir(&cwd)
-                                .output();
+                        // Run verify-clean con el comando de tests real del
+                        // proyecto (Python/JS/Go/Rust) o LAI_VERIFY_COMMAND.
+                        let override_cmd = std::env::var("LAI_VERIFY_COMMAND").ok();
+                        match verify_command_from(&cwd, override_cmd.as_deref()) {
+                            Some(verify_command) => {
+                                println!("   verify-clean command: {verify_command}");
+                                let verify_clean_result =
+                                    std::process::Command::new(std::env::current_exe().unwrap())
+                                        .args([
+                                            "verify-clean",
+                                            "--repo",
+                                            cwd.to_str().unwrap(),
+                                            "--base-commit",
+                                            base_commit,
+                                            "--patch",
+                                            patch_path.to_str().unwrap(),
+                                            "--patch-sha256",
+                                            &patch_sha256,
+                                            "--command",
+                                            &verify_command,
+                                            "--timeout",
+                                            "300",
+                                            "--profile",
+                                            "unit",
+                                            "--policy-version",
+                                            "1",
+                                        ])
+                                        .current_dir(&cwd)
+                                        .output();
 
-                        match verify_clean_result {
-                            Ok(vc_output) => {
-                                if vc_output.status.success() {
-                                    println!("✅ verify-clean gate passed!");
-                                } else {
-                                    eprintln!("⛔ verify-clean gate FAILED:");
-                                    eprintln!("{}", String::from_utf8_lossy(&vc_output.stderr));
-                                    std::process::exit(1);
+                                match verify_clean_result {
+                                    Ok(vc_output) => {
+                                        if vc_output.status.success() {
+                                            println!("✅ verify-clean gate passed!");
+                                        } else {
+                                            eprintln!("⛔ verify-clean gate FAILED:");
+                                            eprintln!(
+                                                "{}",
+                                                String::from_utf8_lossy(&vc_output.stderr)
+                                            );
+                                            crate::telemetry::end_task_span(
+                                                &task_id,
+                                                false,
+                                                auto_started.elapsed(),
+                                                "verify-clean failed",
+                                            );
+                                            std::process::exit(1);
+                                        }
+                                    }
+                                    Err(e) => {
+                                        eprintln!("⚠ Could not run verify-clean: {e}");
+                                        eprintln!("  Install with: cargo install lai");
+                                    }
                                 }
                             }
-                            Err(e) => {
-                                eprintln!("⚠ Could not run verify-clean: {e}");
-                                eprintln!("  Install with: cargo install lai");
+                            None => {
+                                eprintln!(
+                                    "⚠ --verify: no se detectó framework de tests; define \
+                                     LAI_VERIFY_COMMAND o instala/crea la suite del proyecto."
+                                );
                             }
                         }
                     }
@@ -4333,6 +4440,8 @@ Do not reply with analysis or questions — act."
     // Display multi-level cache statistics (Roadmap P1 #9)
     println!("\n📊 Multi-Level Cache Statistics (Roadmap P1 #9):");
     println!("{}", tool_cache.get_stats().render());
+
+    crate::telemetry::end_task_span(&task_id, true, auto_started.elapsed(), "auto completed");
 }
 
 /// Escribe la transcripción de una sesión de `auto` en el directorio indicado.
@@ -4678,10 +4787,8 @@ fn exact_content_expectation(task: &str) -> Option<(String, String)> {
         stripped
     } else if let Some(stripped) = rest_trim.strip_prefix("the line ") {
         stripped
-    } else if let Some(stripped) = rest_trim.strip_prefix("the ") {
-        stripped
     } else {
-        return None;
+        rest_trim.strip_prefix("the ")?
     };
     let expected = expected_raw.trim().trim_end_matches(['.', ',', ';']);
     if expected.is_empty() {
@@ -4743,10 +4850,9 @@ fn signature_expectation(task: &str) -> Option<(String, String)> {
         pos + "función ".len()
     } else if let Some(pos) = lower.find("funcion ") {
         pos + "funcion ".len()
-    } else if let Some(pos) = lower.find("function ") {
-        pos + "function ".len()
     } else {
-        return None;
+        let pos = lower.find("function ")?;
+        pos + "function ".len()
     };
     let rest = task[marker..].trim_start();
     // Acepta «función NOMBRE(args)» y también «función NOMBRE que …»
@@ -4845,6 +4951,24 @@ fn python_bin() -> &'static str {
     } else {
         "python"
     }
+}
+
+/// Intérprete que además puede importar pytest, para ejecutar suites.
+///
+/// `python_bin()` solo comprueba que el intérprete arranca: un `python3`
+/// parcial (p. ej. el de QGIS en Windows) arranca pero no tiene pytest y
+/// haría parecer roto un proyecto Python correcto.
+fn python_with_pytest() -> &'static str {
+    ["python3", "python"]
+        .into_iter()
+        .find(|bin| {
+            std::process::Command::new(bin)
+                .args(["-c", "import pytest"])
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false)
+        })
+        .unwrap_or_else(python_bin)
 }
 
 /// Validate Python syntax after an edit
@@ -5269,23 +5393,90 @@ fn is_tool_call_parse_error(message: &str) -> bool {
             || lower.contains("invalid tool call"))
 }
 
-/// Run project tests to verify changes
-fn run_tests(cwd: &Path) -> Result<TestRun, String> {
-    // Detect test command
-    let test_cmd = if cwd.join("Cargo.toml").exists() {
-        vec!["cargo", "test", "--quiet"]
+/// Detecta el comando de tests del proyecto de forma determinista.
+///
+/// Única fuente de verdad para el bucle de tests (`run_tests`) y para el gate
+/// `verify-clean` de `auto --verify`: antes `--verify` ejecutaba siempre
+/// `cargo test`, lo que hacía fallar proyectos Python/JS/Go o daba un falso
+/// verde en un repo Rust sin tests (Regla 16).
+fn detect_test_command(cwd: &Path) -> Option<Vec<String>> {
+    if cwd.join("Cargo.toml").exists() {
+        Some(vec![
+            "cargo".to_string(),
+            "test".to_string(),
+            "--quiet".to_string(),
+        ])
     } else if cwd.join("pyproject.toml").exists()
         || cwd.join("pytest.ini").exists()
         || cwd.join("requirements.txt").exists()
         || has_python_tests(cwd)
     {
-        vec![python_bin(), "-m", "pytest", "-q"]
+        Some(vec![
+            python_with_pytest().to_string(),
+            "-m".to_string(),
+            "pytest".to_string(),
+            "-q".to_string(),
+        ])
     } else if cwd.join("package.json").exists() {
-        vec!["npm", "test", "--silent"]
+        Some(vec![
+            "npm".to_string(),
+            "test".to_string(),
+            "--silent".to_string(),
+        ])
     } else if cwd.join("go.mod").exists() {
-        vec!["go", "test", "./..."]
+        Some(vec![
+            "go".to_string(),
+            "test".to_string(),
+            "./...".to_string(),
+        ])
     } else {
-        return Ok(TestRun::NoFramework);
+        None
+    }
+}
+
+/// Comando de tests que se pasa a `verify-clean`.
+///
+/// Prioridad: override explícito `LAI_VERIFY_COMMAND` (verificado por el
+/// operador) y, si no existe, el comando detectado del proyecto. Devuelve
+/// `None` en vez de inventar `cargo test` cuando no hay framework.
+fn verify_command_from(cwd: &Path, override_command: Option<&str>) -> Option<String> {
+    if let Some(cmd) = override_command.map(str::trim).filter(|c| !c.is_empty()) {
+        return Some(cmd.to_string());
+    }
+    detect_test_command(cwd).map(|parts| shell_join_command(&parts))
+}
+
+/// Cita un argumento para el shell del sistema (cmd.exe en Windows, sh en
+/// Unix). Los comandos detectados tienen rutas y flags simples; se citan
+/// doblemente solo cuando contienen espacios o metacaracteres.
+fn quote_shell_arg(arg: &str) -> String {
+    let safe = !arg.is_empty()
+        && arg.chars().all(|c| {
+            c.is_ascii_alphanumeric()
+                || matches!(c, '-' | '_' | '.' | '/' | ':' | '\\' | '=' | '+' | '@')
+        });
+    if safe {
+        arg.to_string()
+    } else {
+        format!("\"{}\"", arg.replace('"', "\\\""))
+    }
+}
+
+/// Une argv en una línea de shell citando solo lo necesario.
+fn shell_join_command(parts: &[String]) -> String {
+    parts
+        .iter()
+        .map(|p| quote_shell_arg(p))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Run project tests to verify changes
+fn run_tests(cwd: &Path) -> Result<TestRun, String> {
+    // Detect test command
+    let test_cmd = match detect_test_command(cwd) {
+        Some(cmd) => cmd,
+        None => return Ok(TestRun::NoFramework),
     };
 
     // `Command::output()` no tiene timeout: la suite completa de un repo
@@ -5297,12 +5488,14 @@ fn run_tests(cwd: &Path) -> Result<TestRun, String> {
         .and_then(|v| v.parse::<u64>().ok())
         .unwrap_or(300)
         .clamp(1, 3_600);
-    let mut command = std::process::Command::new(test_cmd[0]);
+    let mut command = std::process::Command::new(&test_cmd[0]);
     command.args(&test_cmd[1..]).current_dir(cwd);
     // pytest no añade el cwd del proyecto a sys.path cuando se invoca como
     // `python -m pytest` desde fuera de él: un `from mod import ...` válido
     // fallaría. PYTHONPATH explícito lo hace determinista (absoluto).
-    if test_cmd.get(1).copied() == Some("-m") && test_cmd.get(2).copied() == Some("pytest") {
+    if test_cmd.get(1).map(String::as_str) == Some("-m")
+        && test_cmd.get(2).map(String::as_str) == Some("pytest")
+    {
         let abs = cwd.canonicalize().unwrap_or_else(|_| cwd.to_path_buf());
         command.env("PYTHONPATH", pythonpath_with(&abs));
     }
@@ -5383,6 +5576,62 @@ fn unescape_literal_escapes(content: &str) -> String {
         .replace("\\n", "\n")
         .replace("\\t", "\t")
         .replace("\\\"", "\"")
+}
+
+/// Prompt compacto para el modo nativo de tool calling.
+///
+/// Los esquemas completos de cada herramienta viajan en el campo `tools` del
+/// API; este prompt solo fija el rol y las reglas de edición/verificación
+/// (SWE-agent ACI, arXiv:2405.15793; Regla 14: minimizar tokens).
+fn build_native_agent_prompt(
+    tool_profile: &crate::tools::ToolProfile,
+    is_bug_task: bool,
+) -> String {
+    if matches!(tool_profile, crate::tools::ToolProfile::BashOnly) {
+        return r#"You are a coding agent working inside a git repository (your current directory).
+There is exactly ONE function tool available: `bash`. Call it for every action.
+Do not write tool-call JSON in your reply and do not invent function names: call
+the `bash` function directly with a single shell command per turn.
+
+How to work:
+- Explore: `ls`, `grep -rn "symbol" .`, `sed -n '1,80p' file`.
+- Edit small fragments with one `sed -i` command; for larger rewrites use
+  `python3 -c "..."` or `cat > file <<'EOF' ... EOF`.
+  Never paste example code from the issue: change the real file.
+- Verify: `python3 -m py_compile file.py`, `pytest -q path::test`, `cargo test`.
+- Finish: run `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT` as the only command of
+  a turn. That ends the run; do not combine it with other commands.
+
+Rules:
+- One command per turn; the result comes back to you.
+- Keep the command short and avoid nested quotes/newlines that break tool-call JSON.
+- Only change what is necessary to fix the issue. Do not modify tests.
+- If a command fails, read the error and try a different approach; do not repeat it.
+"#
+        .to_string();
+    }
+    let extra = if matches!(tool_profile, crate::tools::ToolProfile::Lazy) {
+        "\nIf a tool you need is not loaded, call `load_tools` first."
+    } else {
+        ""
+    };
+    let bug_workflow = if is_bug_task {
+        "\nBug workflow: read the failing code/test, reproduce the failure, make the smallest \
+         fix of the root cause, then re-run the test and report its real result."
+    } else {
+        ""
+    };
+    format!(
+        r#"You are lai, an autonomous coding agent working in the git repository at the current directory.
+The API provides the function tool schemas natively. Call them directly; never print raw tool-call JSON in your reply and never invent tool names.{extra}
+
+Core rules:
+- Act directly. For a simple create/edit task call write_file/edit immediately; use `todo` only for 3+ step tasks (at most 6 items).
+- Read before editing: call read_file to see the real content. For targeted edits prefer `edit` or `replace_lines`; use `write_file` for whole-file creation/rewrites. Never paste example code from the task into source files.
+- Verify your work with run_command/tests (e.g. pytest -q, cargo test). Only claim a test passed if you actually ran it.
+- If a tool fails, read the error and change approach; do not repeat the same failing call.{bug_workflow}
+- When the task is complete, reply with a brief summary of what changed and the real verification result."#
+    )
 }
 
 fn build_tools_description(schemas: &[crate::tools::ToolSchema]) -> String {
@@ -6698,32 +6947,348 @@ pub async fn cmd_diagnose(input: &str, root: Option<&str>) {
     }
 }
 
-/// REQ-038: Reparación automática multi-estrategia
-pub async fn cmd_repair(file: &str, error: Option<&str>, max_attempts: u32) {
-    // La reparación automática real (aplicar cambios + verificar + rollback)
-    // vive en `RepairEngine`, pero necesita un diagnóstico con id estable y un
-    // modelo local para proponer el parche. Sin `--error` no hay nada que
-    // diagnosticar, así que se dice explícitamente en vez de simular trabajo.
-    println!("🔧 Repair: {} (intentos: {})", file, max_attempts);
-    if !Path::new(file).exists() {
-        eprintln!("Repair: el archivo '{}' no existe", file);
-        return;
+/// Extrae el bloque de código más largo de una respuesta del modelo.
+///
+/// Solo acepta bloques cercados con ``` para no escribir prosa del modelo
+/// dentro de un archivo fuente. Si hay varios (p. ej. explicación + código)
+/// elige el más largo, que es el archivo completo corregido.
+fn extract_fenced_code(response: &str) -> Option<String> {
+    let mut blocks: Vec<String> = Vec::new();
+    let mut current: Option<String> = None;
+    for line in response.lines() {
+        if line.trim_start().starts_with("```") {
+            if let Some(block) = current.take() {
+                let trimmed = block.trim_end_matches(['\n', '\r']).to_string();
+                if !trimmed.trim().is_empty() {
+                    blocks.push(trimmed);
+                }
+            } else {
+                current = Some(String::new());
+            }
+        } else if let Some(block) = current.as_mut() {
+            block.push_str(line);
+            block.push('\n');
+        }
     }
-    match error {
-        Some(error) => {
-            println!("   Diagnóstico del error:");
-            cmd_diagnose(error, None).await;
-            println!(
-                "\n   Para aplicar un arreglo, usa `lai auto` con la tarea y el error: \
-                 el bucle aplica cambios, verifica y revierte si falla."
-            );
+    if let Some(block) = current {
+        let trimmed = block.trim_end_matches(['\n', '\r']).to_string();
+        if !trimmed.trim().is_empty() {
+            blocks.push(trimmed);
         }
+    }
+    blocks.into_iter().max_by_key(|b| b.len())
+}
+
+/// Construye el prompt de reparación con el archivo completo, el error real y
+/// la retroalimentación del intento anterior (Reflexion / Aider lint-test).
+fn build_repair_prompt(
+    file: &str,
+    original: &str,
+    error: &str,
+    attempt: u32,
+    max_attempts: u32,
+    feedback: Option<&str>,
+) -> String {
+    let feedback_section = feedback
+        .map(|f| format!("\nFEEDBACK FROM THE PREVIOUS ATTEMPT:\n{f}\n"))
+        .unwrap_or_default();
+    format!(
+        "You are a precise code repair assistant. Fix the file below with the SMALLEST \
+         correct change. Do not change unrelated code or public behavior.\n\n\
+         FILE: {file}\n\
+         ERROR / FAILING TEST:\n{error}\n{feedback_section}\n\
+         CURRENT FILE CONTENT:\n```\n{original}\n```\n\n\
+         Reply with the COMPLETE corrected file inside ONE fenced code block \
+         (```language ... ```). Do not include explanations outside the block. \
+         Attempt {attempt} of {max_attempts}."
+    )
+}
+
+/// REQ-038: Reparación automática con modelo local, verificación y rollback.
+///
+/// Aplica de verdad el cambio propuesto por el modelo local: valida sintaxis,
+/// ejecuta los tests del proyecto y restaura el original si falla. Repite con
+/// el error real como retroalimentación hasta `max_attempts`. Sin `--error`
+/// usa el fallo de sintaxis o de tests detectado en el workspace.
+pub async fn cmd_repair(
+    file: &str,
+    error: Option<&str>,
+    max_attempts: u32,
+    model: &str,
+    base_url: &str,
+    allow_remote: bool,
+) {
+    println!("🔧 Repair: {} (intentos: {})", file, max_attempts);
+    let path = Path::new(file);
+    if !path.exists() {
+        eprintln!("Repair: el archivo '{}' no existe", file);
+        std::process::exit(1);
+    }
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let abs_path = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        cwd.join(path)
+    };
+    let original = match std::fs::read_to_string(&abs_path) {
+        Ok(content) => content,
+        Err(e) => {
+            eprintln!("Repair: no se pudo leer '{}': {e}", abs_path.display());
+            std::process::exit(1);
+        }
+    };
+
+    let mut current_error = match error.map(str::trim).filter(|e| !e.is_empty()) {
+        Some(e) => e.to_string(),
         None => {
+            if let Err(e) = validate_syntax(&cwd, &abs_path) {
+                e
+            } else {
+                match run_tests(&cwd) {
+                    Ok(TestRun::Failed(e)) => e,
+                    _ => {
+                        println!(
+                            "   Sin --error y sin fallo de sintaxis/tests detectado: nada que reparar."
+                        );
+                        return;
+                    }
+                }
+            }
+        }
+    };
+    println!("   Modelo: {model} en {base_url}");
+    println!(
+        "   Error: {}",
+        current_error.lines().next().unwrap_or("(vacío)")
+    );
+
+    let task_id = uuid::Uuid::new_v4().to_string();
+    let started = std::time::Instant::now();
+    crate::telemetry::task_span(&task_id, "repair", &format!("repair {file}"));
+    let attempts = max_attempts.max(1);
+    let llm = LlmClient::new(base_url.to_string(), model.to_string())
+        .with_allow_remote(allow_remote)
+        .with_temperature(0.2);
+
+    let original_for_prompt = if original.chars().count() > 12_000 {
+        format!(
+            "{}\n... [truncated {} chars]",
+            original.chars().take(12_000).collect::<String>(),
+            original.chars().count() - 12_000
+        )
+    } else {
+        original.clone()
+    };
+    let mut feedback: Option<String> = None;
+    let mut success = false;
+    let mut verified_with_tests = false;
+    let mut last_reason = String::new();
+
+    for attempt in 1..=attempts {
+        let prompt = build_repair_prompt(
+            file,
+            &original_for_prompt,
+            &current_error,
+            attempt,
+            attempts,
+            feedback.as_deref(),
+        );
+        println!("\n   Intento {attempt}/{attempts}: generando reparación con {model}...");
+        let outcome = match llm.chat_with_max_tokens(&prompt, 4096).await {
+            Ok(o) => o,
+            Err(e) => {
+                last_reason = format!("error de LLM: {e}");
+                eprintln!("   ✗ {last_reason}");
+                crate::telemetry::record_error(
+                    Some(&task_id),
+                    "RepairLlm",
+                    &e.to_string(),
+                    HashMap::new(),
+                    true,
+                );
+                crate::telemetry::record_repair_cycle(&task_id, attempt, "generate", 1, 0, false);
+                feedback = Some(format!("The LLM request failed: {e}"));
+                continue;
+            }
+        };
+        if outcome.truncated() {
+            last_reason = "respuesta truncada por max_tokens".to_string();
+            eprintln!("   ✗ {last_reason}");
+            crate::telemetry::record_repair_cycle(&task_id, attempt, "generate", 1, 0, false);
+            feedback = Some(
+                "The previous answer was truncated. Return a shorter complete file.".to_string(),
+            );
+            continue;
+        }
+        let Some(mut code) = extract_fenced_code(&outcome.message.content) else {
+            last_reason = "la respuesta no contiene un bloque de código ```...```".to_string();
+            eprintln!("   ✗ {last_reason}");
+            crate::telemetry::record_repair_cycle(&task_id, attempt, "generate", 1, 0, false);
+            feedback = Some(
+                "No fenced code block was found. Reply with ONLY one ```language ... ``` block."
+                    .to_string(),
+            );
+            continue;
+        };
+        if original.ends_with('\n') && !code.ends_with('\n') {
+            code.push('\n');
+        }
+        if code == original {
+            last_reason = "el modelo devolvió el mismo contenido sin cambios".to_string();
+            eprintln!("   ✗ {last_reason}");
+            crate::telemetry::record_repair_cycle(&task_id, attempt, "verify", 1, 0, false);
+            feedback =
+                Some("The file was identical to the original. Actually fix the error.".to_string());
+            continue;
+        }
+        if let Err(e) = std::fs::write(&abs_path, &code) {
+            eprintln!("   ✗ No se pudo escribir '{}': {e}", abs_path.display());
+            crate::telemetry::record_error(
+                Some(&task_id),
+                "RepairWrite",
+                &e.to_string(),
+                HashMap::new(),
+                false,
+            );
+            break;
+        }
+
+        if let Err(syntax_err) = validate_syntax(&cwd, &abs_path) {
+            let _ = std::fs::write(&abs_path, &original);
+            eprintln!("   ✗ Sintaxis inválida; original restaurado.");
+            crate::telemetry::record_verification(
+                &task_id,
+                "syntax",
+                1,
+                false,
+                syntax_err.clone(),
+                vec![file.to_string()],
+            );
+            crate::telemetry::record_repair_cycle(&task_id, attempt, "syntax", 1, 0, false);
+            current_error = format!(
+                "Your candidate introduced a syntax error (the file was restored):\n{syntax_err}"
+            );
+            feedback = Some(
+                "Fix the syntax error and return the COMPLETE file in one fenced block."
+                    .to_string(),
+            );
+            last_reason = "sintaxis inválida".to_string();
+            continue;
+        }
+        crate::telemetry::record_verification(
+            &task_id,
+            "syntax",
+            1,
+            true,
+            "syntax ok".to_string(),
+            vec![file.to_string()],
+        );
+
+        match run_tests(&cwd) {
+            Ok(TestRun::Passed) => {
+                success = true;
+                verified_with_tests = true;
+                crate::telemetry::record_verification(
+                    &task_id,
+                    "tests",
+                    2,
+                    true,
+                    "project tests passed".to_string(),
+                    vec![file.to_string()],
+                );
+                crate::telemetry::record_repair_cycle(&task_id, attempt, "verify", 1, 1, true);
+                break;
+            }
+            Ok(TestRun::NoFramework) => {
+                success = true;
+                verified_with_tests = false;
+                crate::telemetry::record_verification(
+                    &task_id,
+                    "syntax-only",
+                    1,
+                    true,
+                    "no test framework detected".to_string(),
+                    vec![file.to_string()],
+                );
+                crate::telemetry::record_repair_cycle(&task_id, attempt, "verify", 1, 1, true);
+                break;
+            }
+            Ok(TestRun::Failed(test_output)) => {
+                let _ = std::fs::write(&abs_path, &original);
+                let excerpt: String = test_output.chars().take(4_000).collect();
+                eprintln!("   ✗ Tests fallaron; original restaurado.");
+                crate::telemetry::record_verification(
+                    &task_id,
+                    "tests",
+                    2,
+                    false,
+                    excerpt.clone(),
+                    vec![file.to_string()],
+                );
+                crate::telemetry::record_repair_cycle(&task_id, attempt, "tests", 1, 0, false);
+                current_error = format!("Project tests failed after your edit:\n{excerpt}");
+                feedback = Some(
+                    "The tests still fail (see the real output). Return the complete corrected \
+                     file in one fenced block."
+                        .to_string(),
+                );
+                last_reason = "tests fallaron".to_string();
+            }
+            Err(e) => {
+                let _ = std::fs::write(&abs_path, &original);
+                eprintln!("   ✗ No se pudieron ejecutar tests; original restaurado: {e}");
+                crate::telemetry::record_error(
+                    Some(&task_id),
+                    "RepairTests",
+                    &e.to_string(),
+                    HashMap::new(),
+                    true,
+                );
+                crate::telemetry::record_repair_cycle(&task_id, attempt, "tests", 1, 0, false);
+                last_reason = format!("error ejecutando tests: {e}");
+                feedback = Some(format!("Running the project tests failed: {e}"));
+            }
+        }
+    }
+
+    if success {
+        if verified_with_tests {
+            println!("\n✅ Reparación aplicada y verificada con los tests del proyecto.");
+        } else {
             println!(
-                "   Falta --error: sin el mensaje de error no hay diagnóstico que reparar.\n   \
-                 Ejemplo: lai repair src/main.rs --error \"E0308 mismatched types\""
+                "\n✅ Reparación aplicada con sintaxis válida (sin framework de tests detectado)."
             );
         }
+        println!("   Archivo: {file}");
+        crate::telemetry::end_task_span(
+            &task_id,
+            true,
+            started.elapsed(),
+            if verified_with_tests {
+                "repair verified by tests"
+            } else {
+                "repair syntax-verified (no tests)"
+            },
+        );
+    } else {
+        eprintln!(
+            "\n⛔ No se pudo reparar '{}' en {} intento(s): {}",
+            file,
+            attempts,
+            if last_reason.is_empty() {
+                "sin cambios válidos"
+            } else {
+                &last_reason
+            }
+        );
+        eprintln!("   El archivo original quedó intacto.");
+        crate::telemetry::end_task_span(
+            &task_id,
+            false,
+            started.elapsed(),
+            &format!("repair failed: {last_reason}"),
+        );
+        std::process::exit(1);
     }
 }
 
@@ -10864,4 +11429,135 @@ fn generate_all_model_list(
             cpu_tier: tier,
         },
     ]
+}
+
+#[cfg(test)]
+mod repair_and_verify_tests {
+    use super::*;
+
+    #[test]
+    fn detect_test_command_uses_project_language() {
+        let rust = tempfile::tempdir().unwrap();
+        std::fs::write(rust.path().join("Cargo.toml"), "[package]\nname=\"x\"\n").unwrap();
+        assert_eq!(
+            detect_test_command(rust.path()),
+            Some(vec!["cargo".into(), "test".into(), "--quiet".into()])
+        );
+
+        let py = tempfile::tempdir().unwrap();
+        std::fs::write(py.path().join("pyproject.toml"), "").unwrap();
+        let py_cmd = detect_test_command(py.path()).unwrap();
+        assert_eq!(&py_cmd[1..], &["-m", "pytest", "-q"]);
+
+        let go = tempfile::tempdir().unwrap();
+        std::fs::write(go.path().join("go.mod"), "module x\n").unwrap();
+        assert_eq!(
+            detect_test_command(go.path()),
+            Some(vec!["go".into(), "test".into(), "./...".into()])
+        );
+
+        let js = tempfile::tempdir().unwrap();
+        std::fs::write(js.path().join("package.json"), "{}").unwrap();
+        assert_eq!(
+            detect_test_command(js.path()),
+            Some(vec!["npm".into(), "test".into(), "--silent".into()])
+        );
+
+        let empty = tempfile::tempdir().unwrap();
+        assert_eq!(detect_test_command(empty.path()), None);
+    }
+
+    #[test]
+    fn verify_command_is_language_aware_and_overridable() {
+        let rust = tempfile::tempdir().unwrap();
+        std::fs::write(rust.path().join("Cargo.toml"), "").unwrap();
+        assert_eq!(
+            verify_command_from(rust.path(), None).as_deref(),
+            Some("cargo test --quiet")
+        );
+        assert_eq!(
+            verify_command_from(rust.path(), Some("  python -m pytest  ")).as_deref(),
+            Some("python -m pytest")
+        );
+        let empty = tempfile::tempdir().unwrap();
+        // Sin framework no se inventa `cargo test` (falso verde/rojo).
+        assert_eq!(verify_command_from(empty.path(), None), None);
+        assert_eq!(verify_command_from(empty.path(), Some("   ")), None);
+    }
+
+    #[test]
+    fn shell_join_quotes_paths_with_spaces_only_when_needed() {
+        let parts = vec![
+            "C:\\Program Files\\Python\\python.exe".to_string(),
+            "-m".to_string(),
+            "pytest".to_string(),
+        ];
+        assert_eq!(
+            shell_join_command(&parts),
+            "\"C:\\Program Files\\Python\\python.exe\" -m pytest"
+        );
+        assert_eq!(
+            shell_join_command(&["cargo".into(), "test".into()]),
+            "cargo test"
+        );
+    }
+
+    #[test]
+    fn extract_fenced_code_picks_largest_block_and_ignores_prose() {
+        let response = "Here is the fix:\n```python\ndef add(a, b):\n    return a + b\n```\nDone.";
+        assert_eq!(
+            extract_fenced_code(response).as_deref(),
+            Some("def add(a, b):\n    return a + b")
+        );
+        let two_blocks =
+            "```py\nx=1\n```\nThen full file:\n```python\ndef add(a, b):\n    return a + b\n```";
+        assert!(extract_fenced_code(two_blocks)
+            .unwrap()
+            .starts_with("def add"));
+        assert_eq!(extract_fenced_code("no code here"), None);
+        assert_eq!(extract_fenced_code("```\n```"), None);
+        assert_eq!(
+            extract_fenced_code("```python\nprint(1)\n").as_deref(),
+            Some("print(1)")
+        );
+    }
+
+    #[test]
+    fn repair_prompt_contains_error_content_and_feedback() {
+        let prompt = build_repair_prompt(
+            "m.py",
+            "def add(a, b):\n    return a - b\n",
+            "AssertionError: 2 != -1",
+            2,
+            3,
+            Some("previous syntax error"),
+        );
+        assert!(prompt.contains("FILE: m.py"));
+        assert!(prompt.contains("return a - b"));
+        assert!(prompt.contains("AssertionError: 2 != -1"));
+        assert!(prompt.contains("previous syntax error"));
+        assert!(prompt.contains("Attempt 2 of 3"));
+        assert!(prompt.contains("ONE fenced code block"));
+    }
+
+    #[test]
+    fn native_system_prompt_is_compact_and_does_not_duplicate_tool_schemas() {
+        let lazy = build_native_agent_prompt(&crate::tools::ToolProfile::Lazy, false);
+        let full = build_native_agent_prompt(&crate::tools::ToolProfile::Full, false);
+        for prompt in [&lazy, &full] {
+            assert!(!prompt.contains("Available tools:"));
+            assert!(!prompt.contains("TOOL USAGE GUIDE"));
+            assert!(!prompt.contains("EXAMPLE -"));
+            assert!(
+                prompt.len() < 2_500,
+                "prompt demasiado largo: {}",
+                prompt.len()
+            );
+            assert!(prompt.contains("never print raw tool-call JSON"));
+        }
+        let bug = build_native_agent_prompt(&crate::tools::ToolProfile::Lazy, true);
+        assert!(bug.contains("Bug workflow"));
+        let bash = build_native_agent_prompt(&crate::tools::ToolProfile::BashOnly, false);
+        assert!(bash.contains("COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT"));
+    }
 }

@@ -561,6 +561,7 @@ mod tests {
 
     /// Estado de sandbox simulado como disponible: el argv se construye igual
     /// que con bwrap real, así el test no depende de la máquina.
+    #[cfg(unix)]
     fn available_status() -> SandboxStatus {
         SandboxStatus {
             available: true,

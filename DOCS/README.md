@@ -154,6 +154,8 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md](CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md) | Reparación real, verificación por lenguaje, prompt compacto, telemetría JSONL y ACP con modelo local |
+| [CAMBIOS_2026-12-15_PYTEST_INTERPRETE.md](CAMBIOS_2026-12-15_PYTEST_INTERPRETE.md) | pytest elige un intérprete que pueda importar pytest; 719 tests sin fallos |
 | [CAMBIOS_2026-12-14_MEMORIA_AUTO.md](CAMBIOS_2026-12-14_MEMORIA_AUTO.md) | Memoria episódica en auto: inyección delimitada, registro del veredicto real |
 | [CAMBIOS_2026-12-14_ROUTER_ENERGETICO.md](CAMBIOS_2026-12-14_ROUTER_ENERGETICO.md) | Router energético: rollover RAPL por dominio, J/token medido y desempate ≤0,02 |
 | [CAMBIOS_2026-12-14_GENERACION_VERIFICADA.md](CAMBIOS_2026-12-14_GENERACION_VERIFICADA.md) | Generación verificada: proyecto no se anuncia sin sintaxis+tests |

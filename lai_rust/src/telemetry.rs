@@ -70,11 +70,40 @@ impl Telemetry {
         self.error_counter += 1;
     }
     pub fn record_event(&mut self, event: TelemetryEvent) {
+        // Persistencia JSONL opt-in: con `LAI_LOG_DIR` cada evento se anexa a
+        // `<log_dir>/telemetry.jsonl` en el momento (no se pierde si el proceso
+        // sale con exit(1) desde una puerta de aceptación). Sin log_dir no se
+        // toca el disco.
+        if let Some(dir) = &self.config.log_dir {
+            persist_event_jsonl(dir, &event);
+        }
         self.events.push(event);
         if self.events.len() > 10_000 {
             self.events.drain(0..self.events.len() - 10_000);
         }
     }
+}
+
+/// Anexa un evento como una línea JSON a `<dir>/telemetry.jsonl`.
+fn persist_event_jsonl(dir: &std::path::Path, event: &TelemetryEvent) -> bool {
+    if std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let Ok(mut line) = serde_json::to_string(event) else {
+        return false;
+    };
+    line.push('\n');
+    use std::io::Write as _;
+    let path = dir.join("telemetry.jsonl");
+    let mut file = match std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
+        Ok(f) => f,
+        Err(_) => return false,
+    };
+    file.write_all(line.as_bytes()).is_ok()
 }
 
 impl Default for TelemetryConfig {
@@ -116,7 +145,7 @@ pub struct TelemetryEvent {
     pub timestamp: String,
     pub session_id: String,
     pub task_id: Option<String>,
-    #[serde(rename = "type")]
+    #[serde(flatten)]
     pub kind: TelemetryEventKind,
     pub data: serde_json::Value,
 }
@@ -636,6 +665,54 @@ mod tests {
     #[test]
     fn free_energy_trace_without_dir_is_declared_noop() {
         assert!(!append_free_energy_trace(None, 0, 1.0, &[0.0], &[0.0], 0));
+    }
+
+    /// Con `log_dir`, cada evento de telemetría se anexa a telemetry.jsonl
+    /// (una línea JSON válida por evento, sin truncar las anteriores).
+    #[test]
+    fn telemetry_events_append_jsonl_when_log_dir_is_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut telemetry = Telemetry {
+            config: TelemetryConfig {
+                log_dir: Some(dir.path().to_path_buf()),
+                ..TelemetryConfig::default()
+            },
+            ..Telemetry::default()
+        };
+        let session_id = telemetry.session_id.clone();
+        let mk = |task_id: &str, kind: TelemetryEventKind| TelemetryEvent {
+            timestamp: now(),
+            session_id: session_id.clone(),
+            task_id: Some(task_id.to_string()),
+            kind,
+            data: serde_json::json!({}),
+        };
+        telemetry.record_event(mk(
+            "t1",
+            TelemetryEventKind::TaskStart {
+                task_type: "auto".into(),
+                description: "demo".into(),
+            },
+        ));
+        telemetry.record_event(mk(
+            "t1",
+            TelemetryEventKind::TaskEnd {
+                success: true,
+                duration_ms: 5,
+                summary: "ok".into(),
+            },
+        ));
+
+        let content = std::fs::read_to_string(dir.path().join("telemetry.jsonl")).unwrap();
+        let lines: Vec<&str> = content.lines().collect();
+        assert_eq!(lines.len(), 2, "deben existir 2 líneas: {content:?}");
+        let first: TelemetryEvent = serde_json::from_str(lines[0]).unwrap();
+        assert!(matches!(first.kind, TelemetryEventKind::TaskStart { .. }));
+        let second: TelemetryEvent = serde_json::from_str(lines[1]).unwrap();
+        assert!(matches!(
+            second.kind,
+            TelemetryEventKind::TaskEnd { success: true, .. }
+        ));
     }
 
     /// REQ-059: con log_dir se anexa una línea JSONL válida por paso y
