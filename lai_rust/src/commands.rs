@@ -11069,6 +11069,9 @@ mod project_verification_tests {
 
     /// Comando acotado declarado por el llamador: se ejecuta y su fallo se
     /// reporta como Failed (no se ignora por no haber framework detectado).
+    /// Se llama a `run_test_command` directamente para no mutar
+    /// `LAI_TEST_CMD` (variable de proceso global: contaminaría tests en
+    /// paralelo, defecto cazado al correr la suite completa).
     #[test]
     fn scoped_test_command_reports_failure() {
         let dir = tempfile::tempdir().unwrap();
@@ -11078,19 +11081,13 @@ mod project_verification_tests {
             "from mod import f\n\ndef test_f():\n    assert f() == 2\n",
         )
         .unwrap();
-        // Variable de entorno es estado global del proceso: se fija y se
-        // restaura en el mismo test para no contaminar en paralelo.
-        let prev = std::env::var("LAI_TEST_CMD").ok();
-        std::env::set_var("LAI_TEST_CMD", "python3 -m pytest -q test_mod.py");
-        let outcome = run_tests(dir.path());
-        match prev {
-            Some(v) => std::env::set_var("LAI_TEST_CMD", v),
-            None => std::env::remove_var("LAI_TEST_CMD"),
-        }
+        let outcome = run_test_command(dir.path(), "python3 -m pytest -q test_mod.py");
         assert!(
             matches!(outcome, Ok(TestRun::Failed(_))),
             "un test acotado en rojo debe reportarse Failed: {outcome:?}"
         );
+        let passing = run_test_command(dir.path(), "python3 -c 'import sys; sys.exit(0)'");
+        assert!(matches!(passing, Ok(TestRun::Passed)));
     }
 
     /// Ruta inexistente: se pide localizar antes de editar, no repetir.
