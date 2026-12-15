@@ -2531,18 +2531,14 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     } else {
         None
     };
-    let memory_block = memory_store
-        .as_ref()
-        .and_then(|store| {
-            store
-                .search(
-                    task,
-                    Some(crate::memory_store::MemoryType::Episodic),
-                    3,
-                    false,
-                )
-                .ok()
-        })
+    // Búsqueda por términos clave: `LIKE` sobre la tarea completa casi nunca
+    // coincide con recuerdos previos; con las entidades (rutas, símbolos,
+    // errores) sí. Si la tarea no aporta entidades, se usa la consulta tal cual.
+    let memory_results = match &memory_store {
+        Some(store) => search_episodic_merged(store, task, 3),
+        None => Vec::new(),
+    };
+    let memory_block = Some(memory_results)
         .filter(|results| !results.is_empty())
         .map(|results| {
             let mut block = String::from(
@@ -4896,6 +4892,44 @@ fn sandbox_unavailable_hint(message: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+/// Busca recuerdos episódicos consultando CADA entidad de la tarea y
+/// fusionando resultados únicos (máximo `limit`).
+///
+/// Un `LIKE` sobre la tarea completa (o sobre entidades unidas) casi nunca
+/// coincide con un recuerdo previo; por entidad sí.
+fn search_episodic_merged(
+    store: &crate::memory_store::MemoryStore,
+    task: &str,
+    limit: usize,
+) -> Vec<crate::memory_store::SearchResult> {
+    let entities = crate::context_budget::HybridRagBudget::extract_key_entities(task);
+    let queries: Vec<String> = if entities.is_empty() {
+        vec![task.to_string()]
+    } else {
+        entities
+    };
+    let mut merged: Vec<crate::memory_store::SearchResult> = Vec::new();
+    for query in &queries {
+        if let Ok(found) = store.search(
+            query,
+            Some(crate::memory_store::MemoryType::Episodic),
+            limit,
+            false,
+        ) {
+            for hit in found {
+                if !merged.iter().any(|m| m.entry.id == hit.entry.id) {
+                    merged.push(hit);
+                }
+            }
+        }
+        if merged.len() >= limit {
+            break;
+        }
+    }
+    merged.truncate(limit);
+    merged
 }
 
 /// Texto accionable cuando una herramienta falla por ruta inexistente.
@@ -10370,6 +10404,33 @@ mod project_verification_tests {
         assert!(hint.contains("find_files"));
         assert!(hint.contains("No repitas"));
         assert!(missing_path_hint("edit requiere 'path'").is_none());
+    }
+
+    /// La búsqueda de memoria usa términos clave de la tarea, no el texto
+    /// completo: un recuerdo que menciona el archivo debe recuperarse.
+    #[test]
+    fn memory_query_uses_key_entities() {
+        let task = "Fix the bug in src/parser.rs where parse_token panics";
+
+        let dir = tempfile::tempdir().unwrap();
+        let store = crate::memory_store::MemoryStore::new(dir.path()).unwrap();
+        store
+            .store(crate::memory_store::MemoryEntry::new(
+                crate::memory_store::MemoryType::Episodic,
+                "tarea: fix src/parser.rs | resultado: aceptada".to_string(),
+                "auto".to_string(),
+                None,
+                None,
+                vec![],
+                0.5,
+                None,
+            ))
+            .unwrap();
+        let found = search_episodic_merged(&store, task, 3);
+        assert!(
+            !found.is_empty(),
+            "el recuerdo del archivo debe recuperarse por entidad, no por la tarea entera"
+        );
     }
 }
 
