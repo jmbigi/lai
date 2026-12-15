@@ -648,9 +648,14 @@ pub async fn cmd_code(
                     break;
                 }
 
-                // Paso 2: comportamiento, solo si hay contrato.
+                // Paso 2: comportamiento, solo si hay contrato. Sin contrato
+                // no se afirma más de lo verificado: se dice que solo se
+                // validó la sintaxis (Regla 6), igual que el gate de `auto`.
                 if contract.is_empty() {
-                    println!("Validation passed (syntax only; no contract declared).");
+                    println!(
+                        "Validation passed (syntax only; no contract declared). \
+                         Nothing verified the behaviour: add a CONTRACT block to accept by behaviour."
+                    );
                     success = true;
                     break;
                 }
