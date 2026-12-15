@@ -4698,8 +4698,17 @@ fn signature_expectation(task: &str) -> Option<(String, String)> {
         return None;
     };
     let rest = task[marker..].trim_start();
-    let name_end = rest.find('(')?;
-    let name = rest[..name_end].trim();
+    // Acepta «función NOMBRE(args)» y también «función NOMBRE que …»
+    // (sin paréntesis): la tarea t23 del 2026-12-14 nombró la función sin
+    // paréntesis y el gate aceptó un archivo que solo contenía «6».
+    let name = match rest.find('(') {
+        Some(end) => rest[..end].trim(),
+        None => rest
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .trim_matches(|c: char| !c.is_alphanumeric() && c != '_'),
+    };
     if name.is_empty()
         || !name.chars().all(|c| c.is_alphanumeric() || c == '_')
         || name.chars().next().map(|c| c.is_numeric()).unwrap_or(false)
@@ -8092,6 +8101,28 @@ mod auto_harness_tests {
 
         assert!(signature_expectation("Create a file with a helper").is_none());
         assert!(signature_expectation("Fix the bug in parser.py").is_none());
+
+        // Falso positivo t23 (2026-12-14): la función se nombra SIN
+        // paréntesis y el artefacto solo contenía «6».
+        let no_parens = "Create a Python file triple.py with a function triple that returns x * 3";
+        let (file, name) = signature_expectation(no_parens).expect("debe derivar sin paréntesis");
+        assert_eq!(file, "triple.py");
+        assert_eq!(name, "triple");
+        fs::write(dir.path().join("triple.py"), "6\n").unwrap();
+        assert_eq!(
+            verify_signature_present(dir.path(), no_parens, &["triple.py".to_string()]),
+            Some(false),
+            "un archivo sin def triple( debe refutarse"
+        );
+        fs::write(
+            dir.path().join("triple.py"),
+            "def triple(x):\n    return x * 3\n",
+        )
+        .unwrap();
+        assert_eq!(
+            verify_signature_present(dir.path(), no_parens, &["triple.py".to_string()]),
+            Some(true)
+        );
     }
 
     #[test]
