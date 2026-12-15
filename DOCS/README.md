@@ -68,7 +68,8 @@ describe what was true on their date.
 
 | File | Description |
 |------|-------------|
-| [ESTADO_2026-12-09.md](ESTADO_2026-12-09.md) | **Current** project state, measurements, and pending items (2026-12-09) |
+| [ESTADO_2026-12-14.md](ESTADO_2026-12-14.md) | **Current** project state: roadmap themes 5/6/8/9/10/15/20 advanced with evidence (2026-12-14) |
+| [ESTADO_2026-12-09.md](ESTADO_2026-12-09.md) | Previous project state, measurements, and pending items (2026-12-09) |
 | [ESTADO_2026-12-06.md](ESTADO_2026-12-06.md) | Project state and verified capabilities (2026-12-06) |
 | [ESTADO_2026-12-05.md](ESTADO_2026-12-05.md) | Project state (2026-12-05) |
 | [ESTADO_2026-12-04.md](ESTADO_2026-12-04.md) | Project state: phases 0–5, specialist pipeline, real benchmarks |
