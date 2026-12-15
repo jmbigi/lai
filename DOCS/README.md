@@ -56,6 +56,7 @@ describe what was true on their date.
 | [PREREGISTRO_ROUTER_ENERGETICO_2026-12-14.md](PREREGISTRO_ROUTER_ENERGETICO_2026-12-14.md) | Pre-registration: energy tiebreak in adaptive routing + RAPL rollover (Reglas 11/16/17/18) |
 | [PREREGISTRO_GENERACION_VERIFICADA_2026-12-14.md](PREREGISTRO_GENERACION_VERIFICADA_2026-12-14.md) | Pre-registration: verified project generation (Reglas 6/15/16/17/18) |
 | [PREREGISTRO_MEMORIA_AUTO_2026-12-14.md](PREREGISTRO_MEMORIA_AUTO_2026-12-14.md) | Pre-registration: episodic memory injection in auto (REQ-040, Regla 18) |
+| [PREREGISTRO_SWE_MUESTRA_PREPARADA_2026-12-14.md](PREREGISTRO_SWE_MUESTRA_PREPARADA_2026-12-14.md) | Pre-registration: SWE run over already-prepared images (availability sample, Regla 18) |
 | [MEDICION_THINKING_CALIDAD_3_2026-12-09.md](MEDICION_THINKING_CALIDAD_3_2026-12-09.md) | Measured quality with/without thinking truncation at n=30 (Regla 12/18) |
 | [MEDICION_THINKING_CALIDAD_2026-12-09.md](MEDICION_THINKING_CALIDAD_2026-12-09.md) | Measured quality with/without thinking truncation (Regla 14/18) |
 | [PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md](PREREGISTRO_OLVIDO_LR_BAJO_2026-12-09.md) | Pre-registered prediction and falsification criterion for the low-LR training experiment (Regla 18) |

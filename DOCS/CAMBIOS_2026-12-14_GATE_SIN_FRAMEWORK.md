@@ -58,6 +58,13 @@ Alcance deliberadamente mínimo: no se exige tests donde no hay framework
   nuevos inventados.
 - Suite completa + reproducción real de los dos casos medidos (t2/t4).
 
+## Añadido después (misma fecha): mensaje de `cmd_code`
+
+`cmd_code` sin contrato imprimía «Validation passed» sin decir qué se
+validó. Ahora dice explícitamente que solo se validó la sintaxis y que
+no hay oráculo de comportamiento (Regla 6), igual que el gate de
+`auto`. Sin cambios de flujo ni de aceptación.
+
 ## Verificación ejecutada (2026-12-14)
 
 | Comando | Resultado |
