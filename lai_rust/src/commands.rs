@@ -3640,6 +3640,10 @@ Do not reply with analysis or questions — act."
                         // exactamente qué cambiar, sin debilitar el fail-closed.
                         if let Some(hint) = sandbox_unavailable_hint(&message) {
                             post_tool_feedback.push(hint);
+                        } else if let Some(hint) = missing_path_hint(&message) {
+                            // Rutas inventadas en bucle (medido: src/pprint.py
+                            // inexistente): pedir localizar antes de editar.
+                            post_tool_feedback.push(hint);
                         }
                         emit(crate::tools::AgentEvent::ToolCallError {
                             name: name_str.to_string(),
@@ -4892,6 +4896,27 @@ fn sandbox_unavailable_hint(message: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+/// Texto accionable cuando una herramienta falla por ruta inexistente.
+///
+/// El modelo pequeño tiende a repetir la misma ruta inventada (medido:
+/// `src/pprint.py` cuando el archivo real estaba en otro sitio). Se le pide
+/// localizar el archivo antes de editarlo, sin inventar la ruta por él.
+fn missing_path_hint(message: &str) -> Option<String> {
+    let lower = message.to_ascii_lowercase();
+    let nosuch = lower.contains("no such file or directory")
+        || lower.contains("no existe")
+        || lower.contains("os error 2");
+    if !nosuch {
+        return None;
+    }
+    Some(
+        "RECUPERACIÓN: la ruta no existe. Antes de editarla, localízala con \
+         find_files (patrón del nombre) o grep (símbolo) y usa la ruta real \
+         devuelta. No repitas la misma ruta inventada."
+            .to_string(),
+    )
 }
 
 /// Recorre un árbol de proyecto y valida la sintaxis de cada fuente conocida.
@@ -10335,6 +10360,16 @@ mod project_verification_tests {
         assert!(hint.contains("sin el campo"));
         assert!(hint.contains("no vuelvas a pedir sandbox"));
         assert!(sandbox_unavailable_hint("edit requiere 'path'").is_none());
+    }
+
+    /// Ruta inexistente: se pide localizar antes de editar, no repetir.
+    #[test]
+    fn missing_path_error_yields_localise_first_recovery() {
+        let msg = "read_file src/pprint.py: No such file or directory (os error 2)";
+        let hint = missing_path_hint(msg).expect("debe haber pista");
+        assert!(hint.contains("find_files"));
+        assert!(hint.contains("No repitas"));
+        assert!(missing_path_hint("edit requiere 'path'").is_none());
     }
 }
 
