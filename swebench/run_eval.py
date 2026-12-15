@@ -185,6 +185,28 @@ def test_hint(instance: dict) -> str:
     )
 
 
+def scoped_test_command(instance: dict) -> str | None:
+    """Comando pytest acotado a los FAIL_TO_PASS del issue, si son ejecutables.
+
+    Da señal real al agente sin correr la suite completa (que puede exceder
+    el timeout): solo los nodos del issue, con timeout acotado. Devuelve
+    None si no hay nodos utilizables.
+    """
+    failing = instance.get("FAIL_TO_PASS") or []
+    if isinstance(failing, str):
+        try:
+            failing = json.loads(failing)
+        except json.JSONDecodeError:
+            failing = []
+    nodes = [str(name).strip() for name in failing if str(name).strip()][:8]
+    # Solo nodos que pytest acepta sin ambigüedad (sin espacios).
+    nodes = [n for n in nodes if " " not in n]
+    if not nodes:
+        return None
+    quoted = " ".join(shlex.quote(n) for n in nodes)
+    return f"python -m pytest -q {quoted}"
+
+
 # ---------------------------------------------------------------------------
 # Preflight: Docker, Ollama, modelo y contexto
 # ---------------------------------------------------------------------------
@@ -571,6 +593,10 @@ def run_instance(
     # dataset. El bucle de tests de `auto` correría la suite completa del repo
     # (matplotlib/django: minutos) y puede agotar el timeout del agente.
     cmd += ["-e", "LAI_AUTO_TESTS=0"]
+    scoped = scoped_test_command(instance)
+    if scoped:
+        # Señal acotada: el agente puede comprobar SOLO los tests del issue.
+        cmd += ["-e", f"LAI_TEST_CMD={scoped}"]
     cmd += [
         "--mount",
         # as_posix(): Docker Desktop no acepta bien las barras invertidas en
