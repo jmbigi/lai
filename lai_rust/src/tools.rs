@@ -1030,6 +1030,23 @@ fn find_files_tool(args: &HashMap<String, Value>) -> Result<String> {
     if let Some(note) = &path_note {
         eprintln!("find_files: {note}");
     }
+    if matches.is_empty() {
+        // Sin coincidencias, el vacío no enseña nada al modelo: se sugiere el
+        // siguiente paso verificable (patrón más amplio con el nombre base).
+        let stem = Path::new(pattern)
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let suggestion = if stem.is_empty() || stem == "*" {
+            format!("Prueba list_dir en '{path}' para ver la estructura real.")
+        } else {
+            format!(
+                "No se encontró '{pattern}'. Prueba un patrón más amplio, p. ej. '*{stem}*' \
+                 (o list_dir en '{path}' para ver la estructura real)."
+            )
+        };
+        return Ok(format!("[]\n{suggestion}"));
+    }
     Ok(serde_json::to_string(&matches)?)
 }
 
@@ -3122,6 +3139,24 @@ mod tests {
 
         assert!(out.contains("a.rs"), "{out}");
         assert!(!out.contains("ignored.txt"), "{out}");
+    }
+
+    /// Sin coincidencias no se devuelve un vacío mudo: se sugiere el
+    /// siguiente paso verificable con un patrón más amplio.
+    #[test]
+    fn find_files_suggests_wider_pattern_when_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = find_files_tool(&args(json!({
+            "pattern": "pprint.py",
+            "path": dir.path().to_string_lossy()
+        })))
+        .unwrap();
+        assert!(out.starts_with("[]"), "{out}");
+        assert!(
+            out.contains("*pprint*"),
+            "debe sugerir patrón amplio: {out}"
+        );
+        assert!(out.contains("list_dir"), "{out}");
     }
 
     #[test]
