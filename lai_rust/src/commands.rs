@@ -5305,6 +5305,15 @@ fn is_tool_call_parse_error(message: &str) -> bool {
 
 /// Run project tests to verify changes
 fn run_tests(cwd: &Path) -> Result<TestRun, String> {
+    // Comando acotado declarado por el llamador (p. ej. el arnés SWE con solo
+    // los FAIL_TO_PASS del issue): tiene prioridad porque una suite completa
+    // puede exceder el timeout, pero la señal del test relevante sí importa.
+    if let Ok(scoped) = std::env::var("LAI_TEST_CMD") {
+        let scoped = scoped.trim();
+        if !scoped.is_empty() {
+            return run_test_command(cwd, scoped);
+        }
+    }
     // Detect test command
     let test_cmd = if cwd.join("Cargo.toml").exists() {
         vec!["cargo", "test", "--quiet"]
@@ -5344,6 +5353,35 @@ fn run_tests(cwd: &Path) -> Result<TestRun, String> {
         crate::tools::run_with_timeout(command, std::time::Duration::from_secs(timeout_secs))
             .map_err(|e| format!("Failed to run tests: {e}"))?;
 
+    Ok(if output.status.success() {
+        TestRun::Passed
+    } else {
+        let mut text = String::from_utf8_lossy(&output.stdout).to_string();
+        text.push_str(&String::from_utf8_lossy(&output.stderr));
+        TestRun::Failed(text)
+    })
+}
+
+/// Ejecuta un comando de tests acotado (shell del sistema) con timeout acotado.
+fn run_test_command(cwd: &Path, command_line: &str) -> Result<TestRun, String> {
+    let timeout_secs = std::env::var("LAI_AUTO_TEST_TIMEOUT")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(120)
+        .clamp(1, 3_600);
+    let mut command = if cfg!(windows) {
+        let mut c = std::process::Command::new("cmd");
+        c.args(["/C", command_line]);
+        c
+    } else {
+        let mut c = std::process::Command::new("sh");
+        c.args(["-c", command_line]);
+        c
+    };
+    command.current_dir(cwd);
+    let output =
+        crate::tools::run_with_timeout(command, std::time::Duration::from_secs(timeout_secs))
+            .map_err(|e| format!("Failed to run scoped tests: {e}"))?;
     Ok(if output.status.success() {
         TestRun::Passed
     } else {
@@ -10394,6 +10432,32 @@ mod project_verification_tests {
         assert!(hint.contains("sin el campo"));
         assert!(hint.contains("no vuelvas a pedir sandbox"));
         assert!(sandbox_unavailable_hint("edit requiere 'path'").is_none());
+    }
+
+    /// Comando acotado declarado por el llamador: se ejecuta y su fallo se
+    /// reporta como Failed (no se ignora por no haber framework detectado).
+    #[test]
+    fn scoped_test_command_reports_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("mod.py"), "def f():\n    return 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("test_mod.py"),
+            "from mod import f\n\ndef test_f():\n    assert f() == 2\n",
+        )
+        .unwrap();
+        // Variable de entorno es estado global del proceso: se fija y se
+        // restaura en el mismo test para no contaminar en paralelo.
+        let prev = std::env::var("LAI_TEST_CMD").ok();
+        std::env::set_var("LAI_TEST_CMD", "python3 -m pytest -q test_mod.py");
+        let outcome = run_tests(dir.path());
+        match prev {
+            Some(v) => std::env::set_var("LAI_TEST_CMD", v),
+            None => std::env::remove_var("LAI_TEST_CMD"),
+        }
+        assert!(
+            matches!(outcome, Ok(TestRun::Failed(_))),
+            "un test acotado en rojo debe reportarse Failed: {outcome:?}"
+        );
     }
 
     /// Ruta inexistente: se pide localizar antes de editar, no repetir.
