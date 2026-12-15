@@ -193,6 +193,9 @@ pub struct AutoEvidence {
     /// `Some(false)` bloquea: falso positivo t12 del 2026-12-14
     /// (`print('hola')` aceptado donde se pedía `def saluda()`).
     pub signature_ok: Option<bool>,
+    /// El artefacto está en el destino que la tarea nombró
+    /// (`Some(false)` = se editó otro archivo .py sin crear el pedido).
+    pub expected_target_ok: Option<bool>,
     pub scope_violations: usize,
     pub budget_blocked: bool,
     pub edits_made: u32,
@@ -239,6 +242,9 @@ pub fn decide_auto(evidence: &AutoEvidence) -> AutoDecision {
     if evidence.signature_ok == Some(false) {
         reasons
             .push("la firma de función derivada de la tarea no está en el resultado".to_string());
+    }
+    if evidence.expected_target_ok == Some(false) {
+        reasons.push("el artefacto no está en el archivo nombrado por la tarea".to_string());
     }
     if evidence.tests_applicable && !evidence.tests_passed {
         reasons.push("los tests no pasaron o no se ejecutaron".to_string());
@@ -298,6 +304,7 @@ mod tests {
             exact_content_ok: None,
             contract_ok: None,
             signature_ok: None,
+            expected_target_ok: None,
             scope_violations: 0,
             budget_blocked: false,
             edits_made: 1,
@@ -391,6 +398,21 @@ mod tests {
             AutoDecision::Accepted => {
                 panic!("debe rechazar firma ausente aunque la sintaxis sea válida")
             }
+        }
+
+        // Batería n=30 (2026-12-15): se pidió double.py y se escribió
+        // doble.py: el artefacto no está en el destino nombrado.
+        let wrong_target = AutoEvidence {
+            tests_passed: false,
+            tests_applicable: false,
+            expected_target_ok: Some(false),
+            ..ok
+        };
+        match decide_auto(&wrong_target) {
+            AutoDecision::Rejected(r) => {
+                assert!(r.iter().any(|s| s.contains("archivo nombrado")), "{r:?}")
+            }
+            AutoDecision::Accepted => panic!("debe rechazar artefacto en otro archivo"),
         }
 
         // Sin expectativa derivable (None): no se inventa rechazo.

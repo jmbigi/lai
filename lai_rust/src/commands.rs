@@ -4085,6 +4085,44 @@ Do not reply with analysis or questions — act."
     }
     let exact_content_ok = verify_exact_content(&cwd, task, &content_candidates);
     let signature_ok = verify_signature_present(&cwd, task, &content_candidates);
+    // Destino esperado (2026-12-15): si la tarea nombra un único .py a crear y
+    // la sesión editó otros archivos .py sin ese, el artefacto está en el
+    // sitio equivocado (medido en la batería n=30: se pidió double.py y se
+    // escribió doble.py, aceptándose). Solo para .py, donde el nombre es
+    // verificable de forma determinista; sin destino único no se inventa.
+    let expected_target_ok: Option<bool> = {
+        let named: Vec<String> = task
+            .split_whitespace()
+            .map(|tok| {
+                tok.trim_matches(|c: char| {
+                    !c.is_alphanumeric() && c != '.' && c != '_' && c != '-' && c != '/'
+                })
+                .to_string()
+            })
+            .filter(|tok| tok.ends_with(".py") && tok.len() > 3)
+            .collect();
+        if named.len() != 1 {
+            None
+        } else {
+            let expected = &named[0];
+            let py_edits: Vec<&String> = session_edited
+                .iter()
+                .filter(|p| p.ends_with(".py"))
+                .collect();
+            if py_edits.is_empty() {
+                None
+            } else {
+                let base = |p: &str| {
+                    Path::new(p)
+                        .file_name()
+                        .map(|n| n.to_string_lossy().to_string())
+                        .unwrap_or_else(|| p.to_string())
+                };
+                let target = base(expected);
+                Some(py_edits.iter().any(|p| base(p) == target) || cwd.join(expected).is_file())
+            }
+        }
+    };
     let contract_ok: Option<bool> = {
         let contract = crate::contract::Contract::from_description(task);
         if contract.is_empty() || session_edited.is_empty() {
@@ -4120,6 +4158,7 @@ Do not reply with analysis or questions — act."
         exact_content_ok,
         contract_ok,
         signature_ok,
+        expected_target_ok,
         scope_violations: 0,
         budget_blocked,
         edits_made,
