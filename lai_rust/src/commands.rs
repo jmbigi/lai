@@ -5062,6 +5062,13 @@ fn run_tests(cwd: &Path) -> Result<TestRun, String> {
         .clamp(1, 3_600);
     let mut command = std::process::Command::new(test_cmd[0]);
     command.args(&test_cmd[1..]).current_dir(cwd);
+    // pytest no añade el cwd del proyecto a sys.path cuando se invoca como
+    // `python -m pytest` desde fuera de él: un `from mod import ...` válido
+    // fallaría. PYTHONPATH explícito lo hace determinista (absoluto).
+    if test_cmd.get(1).copied() == Some("-m") && test_cmd.get(2).copied() == Some("pytest") {
+        let abs = cwd.canonicalize().unwrap_or_else(|_| cwd.to_path_buf());
+        command.env("PYTHONPATH", pythonpath_with(&abs));
+    }
     let output =
         crate::tools::run_with_timeout(command, std::time::Duration::from_secs(timeout_secs))
             .map_err(|e| format!("Failed to run tests: {e}"))?;
@@ -5073,6 +5080,21 @@ fn run_tests(cwd: &Path) -> Result<TestRun, String> {
         text.push_str(&String::from_utf8_lossy(&output.stderr));
         TestRun::Failed(text)
     })
+}
+
+/// Prefija `dir` a PYTHONPATH conservando el existente (separador del SO).
+///
+/// pytest invocado como `python -m pytest` no garantiza que el cwd del
+/// proyecto esté en `sys.path`; sin esto, imports válidos del proyecto
+/// fallarían y un proyecto correcto se reportaría como roto.
+fn pythonpath_with(dir: &Path) -> String {
+    let existing = std::env::var("PYTHONPATH").unwrap_or_default();
+    let sep = if cfg!(windows) { ";" } else { ":" };
+    if existing.is_empty() {
+        dir.to_string_lossy().to_string()
+    } else {
+        format!("{}{sep}{existing}", dir.to_string_lossy())
+    }
 }
 
 /// Heurística mínima para proyectos Python sin pyproject.toml/requirements.txt.
@@ -10045,6 +10067,28 @@ mod project_verification_tests {
         assert!(
             matches!(run_tests(dir.path()), Ok(TestRun::Failed(_))),
             "test en rojo debe reportarse como Failed, nunca como éxito"
+        );
+    }
+
+    /// PYTHONPATH del hijo incluye el directorio del proyecto: un import
+    /// local válido no puede fallar por no estar en sys.path.
+    #[test]
+    fn pythonpath_includes_project_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        let value = pythonpath_with(dir.path());
+        assert!(value.starts_with(&dir.path().to_string_lossy().to_string()));
+        // El subdirectorio anidado también importa: sub/mod.py + test en sub/.
+        let sub = dir.path().join("pkg");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(sub.join("helper.py"), "def valor():\n    return 3\n").unwrap();
+        std::fs::write(
+            sub.join("test_helper.py"),
+            "from helper import valor\n\ndef test_valor():\n    assert valor() == 3\n",
+        )
+        .unwrap();
+        assert!(
+            matches!(run_tests(&sub), Ok(TestRun::Passed)),
+            "un proyecto anidado correcto debe pasar sus tests"
         );
     }
 }

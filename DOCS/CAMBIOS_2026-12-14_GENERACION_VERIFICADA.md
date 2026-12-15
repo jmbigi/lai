@@ -26,9 +26,11 @@ cambian.
 ## Verificación ejecutada
 
 - `syntax_failures_detect_broken_python_and_accept_valid` +
-  `run_tests_on_generated_python_project_distinguishes_pass_fail`: ok
-  (sintaxis rota detectada; proyecto válido pasa; test en rojo =
-  `Failed`, nunca éxito).
+  `run_tests_on_generated_python_project_distinguishes_pass_fail` +
+  `pythonpath_includes_project_dir`: ok (sintaxis rota detectada;
+  proyecto válido pasa; test en rojo = `Failed`, nunca éxito; un
+  proyecto anidado con imports locales pasa porque `PYTHONPATH` del
+  hijo incluye su directorio canónico).
 - Vivo (Ollama local, `qwen3:1.7b`): la salida no parseable se reporta
   como fallo de parseo sin escribir proyecto —comportamiento previo
   conservado—; la rama de verificación queda cubierta por los tests
