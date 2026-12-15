@@ -178,7 +178,7 @@ impl ToolRAGService {
 
         let mut selected = Vec::new();
         let mut filtered = Vec::new();
-        let probabilities = HashMap::new();
+        let mut probabilities = HashMap::new();
         let mut eig_values = HashMap::new();
         let mut used_ai = false;
 
@@ -192,27 +192,30 @@ impl ToolRAGService {
             }
         }
 
-        // 2. Active Inference: calcular EIG para cada tool
-        if self.config.enable_active_inference {
-            if let Some(ref mut ai_agent) = self.ai_agent {
-                used_ai = true;
-                for tool in &crate::tool_rag::TOOL_LABELS {
-                    // Estimar EIG usando Active Inference
-                    let eig = Self::estimate_tool_eig_static(ai_agent, tool);
-                    eig_values.insert(tool.to_string(), eig);
+        // 2. Active Inference: EIG exacto de un POMDP binario específico de la
+        // herramienta (estado oculto: irrelevante/relevante para la consulta).
+        // `information_gain` calcula I(S;O|a) en nats; ya no se usan constantes
+        // estáticas por nombre de herramienta.
+        if self.config.enable_active_inference && self.ai_agent.is_some() {
+            used_ai = true;
+            let eig_threshold = self
+                .config
+                .ai_config
+                .as_ref()
+                .map(|c| c.eig_threshold)
+                .unwrap_or(self.config.eig_threshold);
+            for tool in &crate::tool_rag::TOOL_LABELS {
+                let (eig, relevance, _efe) = Self::tool_eig_and_efe(query, tool);
+                eig_values.insert(tool.to_string(), eig as f32);
+                probabilities.insert(tool.to_string(), relevance as f32);
 
-                    // Si EIG > threshold, añadir a selección
-                    if self
-                        .config
-                        .ai_config
-                        .as_ref()
-                        .map(|c| c.eig_threshold)
-                        .unwrap_or(0.3)
-                        < eig
-                        && !selected.contains(&tool.to_string())
-                    {
-                        selected.push(tool.to_string());
-                    }
+                // Se incluye por ganancia de información o por relevancia
+                // pragmática alta (si la consulta pide explícitamente editar,
+                // la acción ya es relevante aunque su EIG epistémico sea bajo).
+                if (eig as f32 > eig_threshold || relevance >= 0.5)
+                    && !selected.contains(&tool.to_string())
+                {
+                    selected.push(tool.to_string());
                 }
             }
         }
@@ -254,20 +257,25 @@ impl ToolRAGService {
         })
     }
 
-    /// Estima EIG para una herramienta (genérico para ambos tipos de agente)
-    fn estimate_tool_eig_static(_agent: &dyn std::any::Any, tool: &str) -> f32 {
-        // EIG aproximado basado en la política actual del agente
-        // Tool epistémicas (grep, find_files, repo_map) tienen EIG alto
-        match tool {
-            "grep" | "find_files" | "repo_map" | "list_dir" => 0.8,
-            "read_file" => 0.6,
-            "edit" | "replace_lines" | "write_file" => 0.3,
-            "apply_patch" => 0.4,
-            "run_command" | "bash" | "run_python" => 0.4,
-            "todo" | "load_tools" => 0.3,
-            "git_add" | "git_commit" => 0.2,
-            _ => 0.2,
-        }
+    /// EIG y EFE exactos para una herramienta sobre un POMDP binario.
+    ///
+    /// Estado oculto `s ∈ {irrelevante, relevante}`; observación `o ∈ {sin
+    /// evidencia, evidencia}`. La probabilidad previa de relevancia sale de los
+    /// tokens/sinónimos de la consulta que coinciden con la herramienta. La
+    /// matriz A (`p(o|s)`) depende de si la herramienta es epistémica (lectura/
+    /// búsqueda) o pragmática (edición/ejecución). B es identidad (observar no
+    /// cambia el estado en este horizonte de un paso).
+    ///
+    /// Devuelve `(eig, prior_relevancia, efe)`.
+    fn tool_eig_and_efe(query: &str, tool: &str) -> (f64, f64, f64) {
+        let relevance = tool_relevance_prior(query, tool);
+        let beliefs = vec![1.0 - relevance, relevance];
+        let a = tool_likelihood_matrix(tool);
+        let b = vec![vec![vec![1.0, 0.0], vec![0.0, 1.0]]];
+        let c = vec![0.0, 1.0];
+        let eig = crate::active_inference::information_gain(&a, &b, &beliefs, 0);
+        let efe = crate::active_inference::one_step_efe(&a, &b, &c, &beliefs, 0);
+        (eig, relevance, efe)
     }
 
     /// Genera un plan usando Active Inference
@@ -284,7 +292,7 @@ impl ToolRAGService {
             let tools = self.select_tools(query, available_tools)?;
 
             // Then use ai_agent if available
-            if let Some(ref mut ai_agent) = self.ai_agent {
+            if self.ai_agent.is_some() {
                 // Usar Active Inference para planificar
                 #[cfg(feature = "active-inference")]
                 let _ctx = {
@@ -300,19 +308,29 @@ impl ToolRAGService {
                 };
 
                 for (i, tool) in tools.selected_tools.iter().enumerate() {
-                    let eig = Self::estimate_tool_eig_static(ai_agent, tool);
-                    total_eig += eig;
+                    let (eig, relevance, efe) = Self::tool_eig_and_efe(query, tool);
+                    total_eig += eig as f32;
+                    total_efe += efe as f32;
 
                     steps.push(AIPlanStep {
                         tool: tool.clone(),
                         args: serde_json::json!({}),
-                        eig,
-                        rationale: format!("Paso {}: usar {} para {}", i + 1, tool, query),
+                        eig: eig as f32,
+                        rationale: format!(
+                            "Paso {}: usar {} para {} (EIG={:.3}, relevancia={:.2}, EFE={:.3})",
+                            i + 1,
+                            tool,
+                            query,
+                            eig,
+                            relevance,
+                            efe
+                        ),
                     });
                 }
 
-                total_vfe = 0.5;
-                total_efe = total_eig + 0.5;
+                // Sin observación todavía no hay VFE que reportar: se deja 0.0
+                // en vez de inventar 0.5 (Regla 6).
+                total_vfe = 0.0;
             }
         }
 
@@ -345,6 +363,179 @@ pub const TOOL_LABELS: [&str; 16] = [
     "git_commit",
 ];
 
+/// Tokens de consulta normalizados (minúsculas, sin tildes simples).
+fn query_tokens(query: &str) -> Vec<String> {
+    query
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .filter(|t| !t.is_empty())
+        .map(|t| {
+            t.replace('á', "a")
+                .replace('é', "e")
+                .replace('í', "i")
+                .replace('ó', "o")
+                .replace('ú', "u")
+        })
+        .collect()
+}
+
+/// Palabras clave (español/inglés) asociadas a cada herramienta.
+fn tool_keywords(tool: &str) -> &'static [&'static str] {
+    match tool {
+        "read_file" => &[
+            "read",
+            "leer",
+            "lee",
+            "inspect",
+            "ver",
+            "open",
+            "abrir",
+            "file",
+            "archivo",
+            "contenido",
+            "lines",
+        ],
+        "write_file" => &[
+            "write", "escribir", "create", "crear", "generar", "generate", "nuevo", "new", "file",
+            "archivo",
+        ],
+        "edit" => &[
+            "edit",
+            "editar",
+            "change",
+            "cambiar",
+            "modify",
+            "modificar",
+            "fix",
+            "arreglar",
+            "corregir",
+            "update",
+            "actualizar",
+        ],
+        "replace_lines" => &[
+            "replace",
+            "reemplazar",
+            "line",
+            "linea",
+            "range",
+            "rango",
+            "edit",
+            "cambiar",
+        ],
+        "grep" => &[
+            "grep",
+            "search",
+            "buscar",
+            "busca",
+            "encontrar",
+            "find",
+            "pattern",
+            "patron",
+            "contiene",
+            "texto",
+            "match",
+        ],
+        "find_files" => &[
+            "find",
+            "buscar",
+            "archivos",
+            "files",
+            "glob",
+            "nombre",
+            "name",
+            "localizar",
+        ],
+        "list_dir" => &[
+            "list",
+            "listar",
+            "directory",
+            "directorio",
+            "carpeta",
+            "folder",
+            "ls",
+            "estructura",
+        ],
+        "run_command" => &[
+            "run", "ejecutar", "command", "comando", "test", "tests", "pytest", "cargo", "npm",
+            "build", "shell",
+        ],
+        "bash" => &[
+            "bash", "shell", "terminal", "command", "comando", "ejecutar", "script",
+        ],
+        "run_python" => &["python", "script", "ejecutar", "run", "py"],
+        "apply_patch" => &["patch", "parche", "diff", "apply", "aplicar", "cambio"],
+        "repo_map" => &[
+            "map",
+            "mapa",
+            "estructura",
+            "structure",
+            "simbolos",
+            "symbols",
+            "repo",
+            "modulos",
+        ],
+        "todo" => &[
+            "todo",
+            "plan",
+            "tarea",
+            "task",
+            "pendiente",
+            "checklist",
+            "pasos",
+        ],
+        "load_tools" => &[
+            "tools",
+            "herramientas",
+            "load",
+            "cargar",
+            "descubrir",
+            "discover",
+        ],
+        "git_add" => &["git", "add", "stage", "agregar", "preparar"],
+        "git_commit" => &["commit", "git", "confirmar", "guardar"],
+        _ => &[],
+    }
+}
+
+/// Probabilidad previa (0..1) de que la herramienta sea relevante para la consulta.
+fn tool_relevance_prior(query: &str, tool: &str) -> f64 {
+    let tokens = query_tokens(query);
+    if tokens.is_empty() {
+        return 0.15;
+    }
+    let mut score = 0.10_f64;
+    if tool
+        .split('_')
+        .any(|part| !part.is_empty() && tokens.iter().any(|t| t == part))
+    {
+        score += 0.45;
+    }
+    let keywords = tool_keywords(tool);
+    let matched = keywords
+        .iter()
+        .filter(|kw| tokens.iter().any(|t| t == *kw))
+        .count();
+    if matched > 0 {
+        score += 0.35 * (matched as f64 / 2.0).min(1.0);
+    }
+    score.clamp(0.05, 0.95)
+}
+
+/// Matriz A (`p(o|s)`) de 2 observaciones × 2 estados (irrelevante, relevante).
+fn tool_likelihood_matrix(tool: &str) -> Vec<Vec<f64>> {
+    let epistemic = matches!(
+        tool,
+        "read_file" | "grep" | "find_files" | "list_dir" | "repo_map" | "load_tools"
+    );
+    let (sens, fp) = if epistemic {
+        (0.90, 0.15)
+    } else {
+        (0.75, 0.30)
+    };
+    // obs 0 = sin evidencia, obs 1 = evidencia
+    vec![vec![1.0 - fp, 1.0 - sens], vec![fp, sens]]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -372,5 +563,52 @@ mod tests {
             .generate_plan("lee archivo y busca TODO", &tools)
             .unwrap();
         assert!(!plan.steps.is_empty());
+        assert_eq!(plan.vfe, 0.0, "sin observación no se inventa VFE");
+        assert!(plan.efe.is_finite());
+    }
+
+    #[test]
+    fn exact_eig_depends_on_query_and_tool_class() {
+        let (grep_eig, grep_rel, _) =
+            ToolRAGService::tool_eig_and_efe("busca con grep el patron en los archivos", "grep");
+        let (commit_eig, commit_rel, _) = ToolRAGService::tool_eig_and_efe(
+            "busca con grep el patron en los archivos",
+            "git_commit",
+        );
+        assert!(grep_rel > commit_rel, "relevancia dependiente de consulta");
+        assert!(grep_eig > 0.0 && commit_eig > 0.0, "EIG exacto positivo");
+        assert_ne!(
+            grep_eig, commit_eig,
+            "EIG no puede ser constante por herramienta"
+        );
+
+        let (grep_eig_edit, _, _) =
+            ToolRAGService::tool_eig_and_efe("edita la funcion y ejecuta pytest", "grep");
+        assert_ne!(
+            grep_eig, grep_eig_edit,
+            "la misma herramienta cambia de EIG con la creencia de la consulta"
+        );
+    }
+
+    #[test]
+    fn select_tools_reports_exact_nonconstant_eig_values() {
+        let mut service = ToolRAGService::new(ToolRAGConfig {
+            enable_active_inference: true,
+            ..Default::default()
+        });
+        let tools = ToolRegistry::new().get_tools_schema_for(ToolProfile::Full);
+        let selection = service
+            .select_tools("edit the file and run pytest", &tools)
+            .unwrap();
+        assert!(selection.used_active_inference);
+        assert!(!selection.eig_values.is_empty());
+        let unique: HashSet<i32> = selection
+            .eig_values
+            .values()
+            .map(|v| (v * 10_000.0) as i32)
+            .collect();
+        assert!(unique.len() > 1, "EIG debe variar entre herramientas");
+        // La relevancia pragmática alta incluye edit aunque su EIG sea menor.
+        assert!(selection.selected_tools.contains(&"edit".to_string()));
     }
 }

@@ -38,7 +38,9 @@ def find_binary() -> Path | None:
         # `make check` builds the debug profile; prefer it over a potentially
         # stale release binary left behind by an older checkout.
         ROOT / "lai_rust" / "target" / "debug" / "lai",
+        ROOT / "lai_rust" / "target" / "debug" / "lai.exe",
         ROOT / "lai_rust" / "target" / "release" / "lai",
+        ROOT / "lai_rust" / "target" / "release" / "lai.exe",
     ]
     for candidate in candidates:
         if candidate and candidate.is_file() and os.access(candidate, os.X_OK):
@@ -54,7 +56,7 @@ def help_output(binary: Path | None) -> str:
     # Last resort: build/run through cargo. This is slower but keeps the
     # check usable on a fresh checkout.
     return subprocess.check_output(
-        ["cargo", "run", "--quiet", "--", "--help"],
+        ["cargo", "run", "--quiet", "--bin", "lai", "--", "--help"],
         text=True,
         cwd=ROOT / "lai_rust",
         timeout=600,

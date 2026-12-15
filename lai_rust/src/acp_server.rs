@@ -6,6 +6,7 @@
 //! Protocol spec: https://github.com/agent-client-protocol/acp
 //! Based on opencode's ACP implementation.
 
+use crate::llm::{LlmClient, Message};
 use anyhow::{anyhow, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -336,6 +337,7 @@ struct PromptResponse {
     #[serde(default)]
     usage: Option<Usage>,
     #[allow(dead_code)]
+    #[serde(rename = "_meta")]
     _meta: Value,
 }
 
@@ -852,20 +854,160 @@ impl AcpServer {
     }
 
     async fn handle_session_prompt(&self, params: Value) -> Result<Value> {
-        let _req: PromptRequest = serde_json::from_value(params)?;
+        let base_url = std::env::var("LAI_BASE_URL")
+            .unwrap_or_else(|_| "http://localhost:8080/v1".to_string());
+        let allow_remote = std::env::var("LAI_ALLOW_REMOTE")
+            .map(|v| {
+                matches!(
+                    v.trim().to_ascii_lowercase().as_str(),
+                    "1" | "true" | "yes" | "on"
+                )
+            })
+            .unwrap_or(false);
+        self.handle_session_prompt_with_base_url(params, &base_url, allow_remote)
+            .await
+    }
 
-        // This would integrate with lai's auto/chat system
-        // For now, return a placeholder response
-        let response = PromptResponse {
-            stop_reason: "end_turn".to_string(),
-            usage: Some(Usage {
-                input_tokens: 100,
-                output_tokens: 50,
-                total_tokens: 150,
-            }),
-            _meta: json!({}),
+    /// Ejecuta `session/prompt` contra un modelo local (OpenAI-compatible).
+    ///
+    /// El texto del asistente se devuelve en `_meta.assistantText` (el cliente
+    /// ACP puede además leer el historial actualizado de la sesión) y `usage`
+    /// refleja los tokens reales informados por el servidor, o `null` si no
+    /// los informa (nunca cifras inventadas).
+    async fn handle_session_prompt_with_base_url(
+        &self,
+        params: Value,
+        base_url: &str,
+        allow_remote: bool,
+    ) -> Result<Value> {
+        let req: PromptRequest = serde_json::from_value(params)?;
+        let mut prompt_text = String::new();
+        for part in &req.prompt.parts {
+            match part {
+                PromptPart::Text { text } => {
+                    if !prompt_text.is_empty() {
+                        prompt_text.push('\n');
+                    }
+                    prompt_text.push_str(text);
+                }
+                PromptPart::Resource { uri } => {
+                    prompt_text.push_str(&format!("\n[resource: {uri}]"));
+                }
+                PromptPart::Image { .. } => {
+                    // Modelo local de texto: la imagen no se envía. Se indica
+                    // solo su presencia para no simular que fue comprendida.
+                    prompt_text.push_str("\n[image omitted: text-only local model]");
+                }
+            }
+        }
+        let prompt_text = prompt_text.trim().to_string();
+        if prompt_text.is_empty() {
+            return Err(anyhow!("Prompt must contain non-empty text"));
+        }
+
+        let (session_cwd, session_model, history) = {
+            let sessions = self.sessions.read().await;
+            let session = sessions
+                .get(&req.session_id)
+                .ok_or_else(|| anyhow!("Session not found: {}", req.session_id))?;
+            (
+                session.cwd.clone(),
+                session.model.clone(),
+                session.messages.clone(),
+            )
+        };
+        let model = req
+            .config
+            .as_ref()
+            .and_then(|c| c.model.clone())
+            .unwrap_or(session_model);
+
+        let mut messages = vec![Message {
+            role: "system".to_string(),
+            content: format!(
+                "You are lai, a local coding assistant. Working directory: {}",
+                session_cwd.display()
+            ),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        }];
+        let start = history.len().saturating_sub(20);
+        for entry in &history[start..] {
+            let role = entry.get("role").and_then(|v| v.as_str());
+            let content = entry.get("content").and_then(|v| v.as_str());
+            if let (Some(role), Some(content)) = (role, content) {
+                if matches!(role, "user" | "assistant") {
+                    messages.push(Message {
+                        role: role.to_string(),
+                        content: content.to_string(),
+                        tool_calls: None,
+                        tool_call_id: None,
+                        name: None,
+                    });
+                }
+            }
+        }
+        messages.push(Message {
+            role: "user".to_string(),
+            content: prompt_text.clone(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        });
+
+        let llm = LlmClient::new(base_url.to_string(), model.clone())
+            .with_allow_remote(allow_remote)
+            .with_temperature(0.2);
+        let outcome = llm
+            .chat_with_native_tools_max_tokens(messages, None, None, 2048)
+            .await?;
+        let assistant_text = outcome.message.content.trim().to_string();
+        if assistant_text.is_empty() {
+            return Err(anyhow!("Model returned an empty response"));
+        }
+        let usage = prompt_response_usage(&outcome.usage);
+        let stop_reason = if outcome.finish_reason.as_deref() == Some("length") {
+            "max_tokens"
+        } else {
+            "end_turn"
         };
 
+        {
+            let mut sessions = self.sessions.write().await;
+            if let Some(session) = sessions.get_mut(&req.session_id) {
+                let now = chrono::Utc::now();
+                session.messages.push(json!({
+                    "role": "user",
+                    "content": prompt_text,
+                }));
+                session.messages.push(json!({
+                    "role": "assistant",
+                    "content": assistant_text,
+                }));
+                if session.title == "New Session" {
+                    let title: String = prompt_text
+                        .lines()
+                        .next()
+                        .unwrap_or("Session")
+                        .chars()
+                        .take(60)
+                        .collect();
+                    session.title = title;
+                }
+                session.updated_at = now;
+            }
+        }
+
+        let response = PromptResponse {
+            stop_reason: stop_reason.to_string(),
+            usage,
+            _meta: json!({
+                "assistantText": assistant_text,
+                "model": model,
+                "sessionId": req.session_id,
+            }),
+        };
         Ok(json!(response))
     }
 
@@ -994,6 +1136,28 @@ impl AcpServer {
     }
 }
 
+/// Extrae el usage real de la respuesta del servidor (OpenAI/llama.cpp/Ollama).
+/// Devuelve `None` si faltan prompt_tokens o completion_tokens.
+fn prompt_response_usage(usage: &Value) -> Option<Usage> {
+    let input = usage
+        .get("prompt_tokens")
+        .or_else(|| usage.get("input_tokens"))
+        .and_then(Value::as_u64)?;
+    let output = usage
+        .get("completion_tokens")
+        .or_else(|| usage.get("output_tokens"))
+        .and_then(Value::as_u64)?;
+    let total = usage
+        .get("total_tokens")
+        .and_then(Value::as_u64)
+        .unwrap_or(input + output);
+    Some(Usage {
+        input_tokens: input,
+        output_tokens: output,
+        total_tokens: total,
+    })
+}
+
 fn parse_worktree_list(output: &[u8]) -> Vec<Value> {
     let output = String::from_utf8_lossy(output);
     let mut worktrees = Vec::new();
@@ -1024,5 +1188,125 @@ mod tests {
         let output = b"worktree /path/to/wt\nbranch refs/heads/main\n\nworktree /path/to/wt2\nbranch refs/heads/feature\n";
         let result = parse_worktree_list(output);
         assert_eq!(result.len(), 2);
+    }
+
+    #[test]
+    fn usage_is_only_reported_when_server_provides_real_tokens() {
+        assert!(prompt_response_usage(&json!({})).is_none());
+        let usage = prompt_response_usage(&json!({
+            "prompt_tokens": 12,
+            "completion_tokens": 3,
+            "total_tokens": 15
+        }))
+        .unwrap();
+        assert_eq!(usage.input_tokens, 12);
+        assert_eq!(usage.output_tokens, 3);
+        assert_eq!(usage.total_tokens, 15);
+    }
+
+    #[tokio::test]
+    async fn session_prompt_calls_local_llm_and_returns_real_usage() {
+        use tokio::io::AsyncReadExt;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = vec![0u8; 16384];
+            let _ = socket.read(&mut buf).await;
+            let body = r#"{"choices":[{"message":{"role":"assistant","content":"Hola desde el modelo local"},"finish_reason":"stop"}],"usage":{"prompt_tokens":42,"completion_tokens":7,"total_tokens":49}}"#;
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            socket.write_all(response.as_bytes()).await.unwrap();
+            let _ = socket.shutdown().await;
+        });
+
+        let server = AcpServer::new(PathBuf::from("."));
+        let new_res = server
+            .handle_request(
+                &json!({
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "session/new",
+                    "params": {"cwd": ".", "config": {"model": "mock-model"}}
+                })
+                .to_string(),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        let session_id = new_res["result"]["sessionId"].as_str().unwrap().to_string();
+        let response = server
+            .handle_session_prompt_with_base_url(
+                json!({
+                    "sessionId": session_id,
+                    "prompt": {"parts": [{"type": "text", "text": "Hola"}]}
+                }),
+                &format!("http://{}/v1", addr),
+                false,
+            )
+            .await
+            .unwrap();
+        assert_eq!(response["stopReason"], "end_turn");
+        assert_eq!(
+            response["_meta"]["assistantText"],
+            "Hola desde el modelo local"
+        );
+        assert_eq!(response["usage"]["inputTokens"], 42);
+        assert_eq!(response["usage"]["outputTokens"], 7);
+        assert_eq!(response["usage"]["totalTokens"], 49);
+
+        // La sesión guarda el turno real (usuario + asistente).
+        let sessions = server.sessions.read().await;
+        let session = sessions.get(&session_id).unwrap();
+        assert_eq!(session.messages.len(), 2);
+        assert_eq!(session.title, "Hola");
+        assert_eq!(session.messages[1]["content"], "Hola desde el modelo local");
+    }
+
+    #[tokio::test]
+    async fn session_prompt_rejects_unknown_session_and_empty_text() {
+        let server = AcpServer::new(PathBuf::from("."));
+        let err = server
+            .handle_session_prompt_with_base_url(
+                json!({
+                    "sessionId": "missing",
+                    "prompt": {"parts": [{"type": "text", "text": "Hola"}]}
+                }),
+                "http://127.0.0.1:9/v1",
+                false,
+            )
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("Session not found"));
+
+        let new_res = server
+            .handle_request(
+                &json!({
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "session/new",
+                    "params": {"cwd": "."}
+                })
+                .to_string(),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        let session_id = new_res["result"]["sessionId"].as_str().unwrap().to_string();
+        let err = server
+            .handle_session_prompt_with_base_url(
+                json!({
+                    "sessionId": session_id,
+                    "prompt": {"parts": [{"type": "text", "text": "   "}]}
+                }),
+                "http://127.0.0.1:9/v1",
+                false,
+            )
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("non-empty text"));
     }
 }

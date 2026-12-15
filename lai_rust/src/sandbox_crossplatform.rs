@@ -309,6 +309,12 @@ pub mod windows {
     /// AppContainer sandbox backend for Windows
     pub struct AppContainerBackend;
 
+    impl Default for AppContainerBackend {
+        fn default() -> Self {
+            Self::new()
+        }
+    }
+
     impl AppContainerBackend {
         pub fn new() -> Self {
             Self

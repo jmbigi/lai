@@ -165,7 +165,7 @@ pub struct SearchResult {
     pub match_type: MatchType,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum MatchType {
     Exact,
     Semantic,
@@ -330,14 +330,35 @@ impl MemoryStore {
             sql.push_str(" AND invalidated_by IS NULL");
         }
 
-        // Keyword search using SQLite FTS-like approach
-        sql.push_str(" AND (content LIKE ? OR tags LIKE ?)");
-        let like_pattern = format!("%{}%", query);
-        params_vec.push(Box::new(like_pattern.clone()));
-        params_vec.push(Box::new(like_pattern));
+        // Búsqueda por tokens significativos, no por la tarea completa. Antes
+        // `content LIKE %query%` exigía que la tarea nueva contuviera literalmente
+        // la tarea antigua entera, por lo que tareas similares con otro fraseo no
+        // recuperaban nada. Ahora se recuperan candidatos con al menos un token
+        // compartido y se puntúan por solapamiento.
+        let tokens = query_tokens(query);
+        if tokens.is_empty() {
+            sql.push_str(" AND (content LIKE ? OR tags LIKE ?)");
+            let like_pattern = format!("%{}%", query);
+            params_vec.push(Box::new(like_pattern.clone()));
+            params_vec.push(Box::new(like_pattern));
+        } else {
+            sql.push_str(" AND (");
+            for (idx, token) in tokens.iter().enumerate() {
+                if idx > 0 {
+                    sql.push_str(" OR ");
+                }
+                sql.push_str("content LIKE ? OR tags LIKE ?");
+                let pattern = format!("%{}%", token);
+                params_vec.push(Box::new(pattern.clone()));
+                params_vec.push(Box::new(pattern));
+            }
+            sql.push(')');
+        }
 
         sql.push_str(" ORDER BY confidence DESC, last_accessed DESC LIMIT ?");
-        params_vec.push(Box::new(limit as i64));
+        params_vec.push(Box::new(
+            (limit.saturating_mul(20).max(limit) as i64).min(500),
+        ));
 
         let params_refs: Vec<&dyn rusqlite::ToSql> =
             params_vec.iter().map(|b| b.as_ref()).collect();
@@ -451,6 +472,142 @@ pub enum SearchScope {
     Memory,
 }
 
+/// Normaliza texto y devuelve tokens significativos para recuperar memoria.
+///
+/// Se eliminan acentos, se separa por caracteres no alfanuméricos/underscore y
+/// se descartan stopwords muy frecuentes y tokens de menos de 3 letras. Así
+/// dos tareas con el mismo tema pero distinto fraseo comparten tokens
+/// (`crear`/`crea`, `pytest`, `funcion`, `archivo`) en vez de exigir la cadena
+/// completa de la tarea antigua.
+fn query_tokens(text: &str) -> Vec<String> {
+    const STOPWORDS: &[&str] = &[
+        "the",
+        "and",
+        "for",
+        "with",
+        "that",
+        "this",
+        "from",
+        "into",
+        "your",
+        "you",
+        "are",
+        "was",
+        "were",
+        "will",
+        "have",
+        "has",
+        "had",
+        "not",
+        "but",
+        "can",
+        "que",
+        "con",
+        "por",
+        "para",
+        "los",
+        "las",
+        "una",
+        "uno",
+        "unos",
+        "unas",
+        "del",
+        "de",
+        "la",
+        "el",
+        "en",
+        "y",
+        "o",
+        "un",
+        "una",
+        "es",
+        "son",
+        "como",
+        "mas",
+        "pero",
+        "sus",
+        "le",
+        "lo",
+        "se",
+        "al",
+        "si",
+        "no",
+        "crea",
+        "crear",
+        "crear",
+        "haz",
+        "hacer",
+        "archivo",
+        "archivos",
+        "file",
+        "files",
+        "task",
+        "tarea",
+        "contenido",
+        "content",
+        "using",
+        "use",
+        "usa",
+        "usar",
+        "from",
+        "import",
+        "return",
+        "def",
+        "function",
+        "module",
+        "modulo",
+        "test",
+        "tests",
+        "pytest",
+        "codigo",
+        "code",
+        "este",
+        "esta",
+        "that",
+        "then",
+        "than",
+        "all",
+        "any",
+        "one",
+        "two",
+        "new",
+    ];
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let flush = |current: &mut String, out: &mut Vec<String>| {
+        let token = std::mem::take(current);
+        if token.len() >= 3 && !STOPWORDS.contains(&token.as_str()) && !out.contains(&token) {
+            out.push(token);
+        }
+    };
+    for ch in text.chars().flat_map(|c| c.to_lowercase()) {
+        let normalized = match ch {
+            'á' | 'à' | 'ä' | 'â' => 'a',
+            'é' | 'è' | 'ë' | 'ê' => 'e',
+            'í' | 'ì' | 'ï' | 'î' => 'i',
+            'ó' | 'ò' | 'ö' | 'ô' => 'o',
+            'ú' | 'ù' | 'ü' | 'û' => 'u',
+            'ñ' => 'n',
+            c if c.is_ascii_alphanumeric() => c,
+            _ => ' ',
+        };
+        if normalized == ' ' {
+            flush(&mut current, &mut out);
+        } else {
+            current.push(normalized);
+        }
+    }
+    flush(&mut current, &mut out);
+    out
+}
+
+fn token_matches(query_token: &str, candidate: &str) -> bool {
+    query_token == candidate
+        || (query_token.len() >= 4
+            && candidate.len() >= 4
+            && (candidate.starts_with(query_token) || query_token.starts_with(candidate)))
+}
+
 impl MemoryStore {
     fn compute_relevance_score(&self, entry: &MemoryEntry, query: &str) -> f32 {
         let mut score = entry.confidence;
@@ -462,12 +619,33 @@ impl MemoryStore {
             score += 0.3;
         }
 
-        // Tag match boost
-        for tag in &entry.tags {
-            if tag.to_lowercase().contains(&query_lower) {
-                score += 0.2;
-                break;
-            }
+        // Solapamiento de tokens (cobertura de la consulta). Es lo que permite
+        // recuperar tareas episódicas similares aunque no sean idénticas.
+        let q_tokens = query_tokens(query);
+        let c_tokens = query_tokens(&entry.content);
+        if !q_tokens.is_empty() && !c_tokens.is_empty() {
+            let matched = q_tokens
+                .iter()
+                .filter(|t| c_tokens.iter().any(|c| token_matches(t, c)))
+                .count();
+            let coverage = matched as f32 / q_tokens.len() as f32;
+            score += 0.35 * coverage;
+        }
+
+        // Tag match boost (token o frase)
+        let any_tag_match = entry.tags.iter().any(|tag| {
+            let tag_lower = tag.to_lowercase();
+            tag_lower.contains(&query_lower)
+                || (!q_tokens.is_empty() && q_tokens.iter().any(|t| tag_lower.contains(t.as_str())))
+        });
+        if any_tag_match {
+            score += 0.1;
+        }
+
+        // Resultado de la tarea: una memoria de una tarea aceptada ayuda más
+        // que una del mismo tema que fue rechazada.
+        if content_lower.contains("resultado: aceptada") {
+            score += 0.08;
         }
 
         // Recency boost (exponential decay over 30 days)
@@ -490,17 +668,29 @@ impl MemoryStore {
         let content_lower = entry.content.to_lowercase();
 
         if content_lower == query_lower {
-            MatchType::Exact
-        } else if content_lower.contains(&query_lower) {
-            MatchType::Keyword
-        } else {
-            for tag in &entry.tags {
-                if tag.to_lowercase().contains(&query_lower) {
-                    return MatchType::Tag;
-                }
-            }
-            MatchType::Hybrid
+            return MatchType::Exact;
         }
+        if content_lower.contains(&query_lower) {
+            return MatchType::Keyword;
+        }
+        let q_tokens = query_tokens(query);
+        let c_tokens = query_tokens(&entry.content);
+        if !q_tokens.is_empty()
+            && q_tokens
+                .iter()
+                .any(|t| c_tokens.iter().any(|c| token_matches(t, c)))
+        {
+            return MatchType::Keyword;
+        }
+        for tag in &entry.tags {
+            let tag_lower = tag.to_lowercase();
+            if tag_lower.contains(&query_lower)
+                || (!q_tokens.is_empty() && q_tokens.iter().any(|t| tag_lower.contains(t.as_str())))
+            {
+                return MatchType::Tag;
+            }
+        }
+        MatchType::Hybrid
     }
 
     pub fn get(&self, id: &str) -> Result<Option<MemoryEntry>, String> {
@@ -778,5 +968,94 @@ impl ToolDefinition {
             hasher.update(serde_json::to_vec(a).unwrap_or_default());
         }
         hex::encode(hasher.finalize())
+    }
+}
+
+#[cfg(test)]
+mod retrieval_tests {
+    use super::*;
+
+    fn episodic(content: &str, tags: Vec<&str>) -> MemoryEntry {
+        MemoryEntry::new(
+            MemoryType::Episodic,
+            content.to_string(),
+            "test".to_string(),
+            None,
+            None,
+            tags.into_iter().map(|s| s.to_string()).collect(),
+            0.5,
+            None,
+        )
+    }
+
+    #[test]
+    fn query_tokens_normalize_accents_and_drop_stopwords() {
+        let tokens = query_tokens("Crear una función que parsee el CSV y los archivos");
+        assert!(tokens.contains(&"funcion".to_string()));
+        assert!(tokens.contains(&"parsee".to_string()));
+        assert!(tokens.contains(&"csv".to_string()));
+        assert!(!tokens.contains(&"una".to_string()));
+        assert!(!tokens.contains(&"los".to_string()));
+        assert!(query_tokens("   ...   ").is_empty());
+    }
+
+    #[test]
+    fn search_recovers_paraphrased_episodic_memory() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = MemoryStore::new(dir.path()).unwrap();
+        store
+            .store(episodic(
+                "tarea: script python para parsear csv | resultado: aceptada | archivos: parser.py",
+                vec!["auto", "csv"],
+            ))
+            .unwrap();
+        store
+            .store(episodic(
+                "tarea: crear servidor http en node | resultado: aceptada | archivos: server.js",
+                vec!["auto"],
+            ))
+            .unwrap();
+
+        let results = store
+            .search(
+                "Create a Python function to parse a CSV file",
+                Some(MemoryType::Episodic),
+                5,
+                false,
+            )
+            .unwrap();
+        assert!(!results.is_empty(), "debe recuperar memoria similar");
+        assert!(results[0].entry.content.contains("csv"));
+        assert_eq!(results[0].match_type, MatchType::Keyword);
+        assert!(results[0].score > results[0].entry.confidence);
+    }
+
+    #[test]
+    fn accepted_memory_outranks_rejected_same_topic() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = MemoryStore::new(dir.path()).unwrap();
+        store
+            .store(episodic(
+                "tarea: implementar parser csv con pytest | resultado: rechazada | motivos: tests fallan",
+                vec!["auto"],
+            ))
+            .unwrap();
+        store
+            .store(episodic(
+                "tarea: implementar parser csv con pytest | resultado: aceptada | archivos: parser.py",
+                vec!["auto"],
+            ))
+            .unwrap();
+        let results = store
+            .search(
+                "implementar parser csv pytest",
+                Some(MemoryType::Episodic),
+                5,
+                false,
+            )
+            .unwrap();
+        assert_eq!(results.len(), 2);
+        assert!(results[0].entry.content.contains("aceptada"));
+        assert!(results[0].score > results[1].score);
     }
 }

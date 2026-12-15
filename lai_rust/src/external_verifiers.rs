@@ -11,7 +11,7 @@ use crate::contracts::ExternalVerdict;
 use crate::planner::VerificationLevel;
 use crate::verification_engine::VerificationVerdict;
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
 use thiserror::Error;
@@ -54,7 +54,7 @@ pub trait ExternalVerifier: Send + Sync {
 
     /// Verifica si el binario está disponible en el PATH.
     fn is_available(&self) -> bool {
-        Command::new(self.binary())
+        Command::new(resolve_binary(self.binary()))
             .arg("--version")
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -94,6 +94,111 @@ fn verifier_workdir(file: &Path) -> &Path {
     }
 }
 
+/// Raíz de herramientas locales instaladas por lai (`~/.lai/tools`).
+fn tools_root() -> PathBuf {
+    if let Ok(dir) = std::env::var("LAI_TOOLS_DIR") {
+        let dir = dir.trim();
+        if !dir.is_empty() {
+            return PathBuf::from(dir);
+        }
+    }
+    let home = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."));
+    home.join(".lai").join("tools")
+}
+
+fn find_executable_in(root: &Path, wanted: &str, depth: u8) -> Option<PathBuf> {
+    if depth == 0 || !root.is_dir() {
+        return None;
+    }
+    let wanted = wanted.to_ascii_lowercase();
+    for entry in std::fs::read_dir(root).ok()?.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if let Some(found) = find_executable_in(&path, &wanted, depth - 1) {
+                return Some(found);
+            }
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if name == wanted {
+            return Some(path);
+        }
+    }
+    None
+}
+
+fn search_path(name: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    let candidates: Vec<String> = if cfg!(windows) {
+        vec![
+            name.to_string(),
+            format!("{name}.exe"),
+            format!("{name}.cmd"),
+            format!("{name}.bat"),
+        ]
+    } else {
+        vec![name.to_string()]
+    };
+    for dir in std::env::split_paths(&path) {
+        for candidate in &candidates {
+            let path = dir.join(candidate);
+            if path.is_file() {
+                return Some(path);
+            }
+        }
+    }
+    None
+}
+
+/// Resuelve un binario de verificación.
+///
+/// Orden: override explícito `LAI_<NOMBRE>_BIN`, PATH del usuario, y finalmente
+/// las herramientas instaladas localmente en `~/.lai/tools` (Dafny, Z3, CVC5).
+/// No se inventa disponibilidad: si no aparece, se devuelve el nombre y el
+/// sistema operativo producirá `NotFound`, que el adaptador reporta.
+fn resolve_binary(name: &str) -> PathBuf {
+    let env_key = format!("LAI_{}_BIN", name.to_ascii_uppercase().replace('-', "_"));
+    if let Ok(value) = std::env::var(&env_key) {
+        let value = value.trim();
+        if !value.is_empty() {
+            return PathBuf::from(value);
+        }
+    }
+    let as_path = Path::new(name);
+    if as_path.components().count() > 1 && as_path.is_file() {
+        return as_path.to_path_buf();
+    }
+    if let Some(found) = search_path(name) {
+        return found;
+    }
+    let root = tools_root();
+    let executable = if cfg!(windows) {
+        format!("{name}.exe")
+    } else {
+        name.to_string()
+    };
+    for subdir in ["dafny", "z3", "cvc5", "bin"] {
+        if let Some(found) = find_executable_in(&root.join(subdir), &executable, 4) {
+            return found;
+        }
+    }
+    PathBuf::from(name)
+}
+
+fn tla_jar() -> Option<PathBuf> {
+    if let Ok(value) = std::env::var("LAI_TLC_JAR") {
+        let value = value.trim();
+        if !value.is_empty() && Path::new(value).is_file() {
+            return Some(PathBuf::from(value));
+        }
+    }
+    let jar = tools_root().join("tla2tools.jar");
+    jar.is_file().then_some(jar)
+}
+
 /// Verificador Dafny.
 pub struct DafnyVerifier;
 
@@ -118,7 +223,7 @@ impl ExternalVerifier for DafnyVerifier {
         }
 
         let start = Instant::now();
-        let output = Command::new(self.binary())
+        let output = Command::new(resolve_binary(self.binary()))
             .args(["verify", file.to_str().unwrap()])
             .current_dir(verifier_workdir(file))
             .stdout(Stdio::piped())
@@ -168,6 +273,17 @@ impl ExternalVerifier for TlaPlusVerifier {
         "tlc"
     }
 
+    fn is_available(&self) -> bool {
+        tla_jar().is_some()
+            && Command::new(resolve_binary("java"))
+                .arg("-version")
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+    }
+
     fn verify(
         &self,
         file: &Path,
@@ -181,17 +297,25 @@ impl ExternalVerifier for TlaPlusVerifier {
 
         // TLC requires a .tla file and typically a config file
         let config_file = file.with_extension("cfg");
-        let mut args = vec!["-tool", "tlc"];
+        let jar = tla_jar().ok_or_else(|| {
+            ExternalVerifierError::BinaryNotFound(
+                "tla2tools.jar no encontrado. Descárguelo en ~/.lai/tools/tla2tools.jar \
+                 o defina LAI_TLC_JAR. https://github.com/tlaplus/tlaplus/releases"
+                    .to_string(),
+            )
+        })?;
+        let java = resolve_binary("java");
+        let mut args = vec!["-jar".to_string(), jar.display().to_string()];
 
         if config_file.exists() {
-            args.push("-config");
-            args.push(config_file.to_str().unwrap());
+            args.push("-config".to_string());
+            args.push(config_file.to_str().unwrap().to_string());
         }
 
-        args.push(file.to_str().unwrap());
+        args.push(file.to_str().unwrap().to_string());
 
         let start = Instant::now();
-        let output = Command::new(self.binary())
+        let output = Command::new(java)
             .args(&args)
             .current_dir(verifier_workdir(file))
             .stdout(Stdio::piped())
@@ -202,7 +326,7 @@ impl ExternalVerifier for TlaPlusVerifier {
             Ok(out) => out,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 return Err(ExternalVerifierError::BinaryNotFound(
-                    "tlc no encontrado en PATH. Instale TLA+ Toolbox: https://lamport.azurewebsites.net/tla/tla.html".to_string(),
+                    "java no encontrado en PATH. Instale un JRE 11+ para ejecutar TLC.".to_string(),
                 ));
             }
             Err(e) => return Err(ExternalVerifierError::ExecutionFailed(e.to_string())),
@@ -415,6 +539,93 @@ impl ExternalVerifier for EranVerifier {
     }
 }
 
+/// Verificador SMT-LIB para Z3 y CVC5.
+///
+/// Un archivo SMT-LIB con `(check-sat)` produce `unsat` cuando **no existe**
+/// contraejemplo (propiedad demostrada), `sat` cuando existe uno (fallo) y
+/// `unknown` cuando el solver no decide. Esa inversión es la que se aplica aquí;
+/// no se interpreta `sat` como éxito.
+pub struct SmtVerifier {
+    name: &'static str,
+    binary: &'static str,
+}
+
+impl SmtVerifier {
+    pub fn z3() -> Self {
+        Self {
+            name: "z3",
+            binary: "z3",
+        }
+    }
+
+    pub fn cvc5() -> Self {
+        Self {
+            name: "cvc5",
+            binary: "cvc5",
+        }
+    }
+}
+
+impl ExternalVerifier for SmtVerifier {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
+    fn binary(&self) -> &'static str {
+        self.binary
+    }
+
+    fn verify(
+        &self,
+        file: &Path,
+        _timeout_secs: u64,
+    ) -> Result<ExternalVerificationResult, ExternalVerifierError> {
+        if !file.exists() {
+            return Err(ExternalVerifierError::FileNotFound(
+                file.display().to_string(),
+            ));
+        }
+        let start = Instant::now();
+        let mut command = Command::new(resolve_binary(self.binary));
+        if self.name == "z3" {
+            command.args(["-smt2", file.to_str().unwrap()]);
+        } else {
+            command.args(["--lang=smt2", file.to_str().unwrap()]);
+        }
+        let output = command
+            .current_dir(verifier_workdir(file))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output();
+        let output = match output {
+            Ok(out) => out,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Err(ExternalVerifierError::BinaryNotFound(format!(
+                    "{} no encontrado. Instálelo en ~/.lai/tools o defina LAI_{}_BIN.",
+                    self.binary,
+                    self.binary.to_ascii_uppercase()
+                )));
+            }
+            Err(e) => return Err(ExternalVerifierError::ExecutionFailed(e.to_string())),
+        };
+        let duration_ms = start.elapsed().as_millis() as u64;
+        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+        let combined = format!("{stdout}\n{stderr}");
+        let (verdict, counterexample) = parse_smt_output(&combined);
+        Ok(ExternalVerificationResult {
+            verifier: self.name.to_string(),
+            verdict,
+            details: combined,
+            duration_ms,
+            exit_code: output.status.code(),
+            stdout,
+            stderr,
+            counterexample,
+        })
+    }
+}
+
 /// Fábrica de verificadores.
 pub struct VerifierFactory;
 
@@ -423,6 +634,8 @@ impl VerifierFactory {
         match name.to_lowercase().as_str() {
             "dafny" => Some(Box::new(DafnyVerifier)),
             "tlc" | "tla" | "tla+" => Some(Box::new(TlaPlusVerifier)),
+            "z3" => Some(Box::new(SmtVerifier::z3())),
+            "cvc5" => Some(Box::new(SmtVerifier::cvc5())),
             "crown" | "alpha-beta-crown" => Some(Box::new(CrownVerifier)),
             "marabou" => Some(Box::new(MarabouVerifier)),
             "eran" => Some(Box::new(EranVerifier)),
@@ -431,7 +644,7 @@ impl VerifierFactory {
     }
 
     pub fn available_verifiers() -> Vec<&'static str> {
-        vec!["dafny", "tlc", "crown", "marabou", "eran"]
+        vec!["dafny", "tlc", "z3", "cvc5", "crown", "marabou", "eran"]
     }
 }
 
@@ -504,6 +717,30 @@ fn parse_dafny_output(output: &str) -> (ExternalVerdict, Option<String>) {
         (ExternalVerdict::Timeout, None)
     } else {
         (ExternalVerdict::Unknown, None)
+    }
+}
+
+fn parse_smt_output(output: &str) -> (ExternalVerdict, Option<String>) {
+    let tokens: Vec<&str> = output.lines().flat_map(|l| l.split_whitespace()).collect();
+    // El último resultado del solver es el veredicto de la consulta final.
+    let result = tokens.iter().rev().find(|t| {
+        matches!(
+            t.trim_matches(|c: char| !c.is_alphanumeric()),
+            "sat" | "unsat" | "unknown"
+        )
+    });
+    match result.map(|t| t.trim_matches(|c: char| !c.is_alphanumeric())) {
+        Some("unsat") => (ExternalVerdict::Safe, None),
+        Some("sat") => {
+            let counterexample = output
+                .lines()
+                .find(|l| l.trim().starts_with("(model") || l.to_lowercase().contains("sat"))
+                .map(|s| s.to_string());
+            (ExternalVerdict::Unsafe, counterexample)
+        }
+        Some("unknown") => (ExternalVerdict::Unknown, None),
+        _ if output.to_lowercase().contains("timeout") => (ExternalVerdict::Timeout, None),
+        _ => (ExternalVerdict::Unknown, None),
     }
 }
 
@@ -797,9 +1034,34 @@ mod tests {
     fn test_verifier_factory() {
         assert!(VerifierFactory::create("dafny").is_some());
         assert!(VerifierFactory::create("tlc").is_some());
+        assert!(VerifierFactory::create("z3").is_some());
+        assert!(VerifierFactory::create("cvc5").is_some());
         assert!(VerifierFactory::create("crown").is_some());
         assert!(VerifierFactory::create("marabou").is_some());
         assert!(VerifierFactory::create("eran").is_some());
         assert!(VerifierFactory::create("unknown").is_none());
+    }
+
+    #[test]
+    fn smt_output_maps_unsat_to_safe_and_sat_to_unsafe() {
+        let (safe, _) = parse_smt_output("unsat\n");
+        assert!(matches!(safe, ExternalVerdict::Safe));
+        let (unsafe_verdict, counterexample) = parse_smt_output("sat\n(model\n (x 3))\n");
+        assert!(matches!(unsafe_verdict, ExternalVerdict::Unsafe));
+        assert!(counterexample.is_some());
+        let (unknown, _) = parse_smt_output("unknown\n");
+        assert!(matches!(unknown, ExternalVerdict::Unknown));
+        // Solo cuenta la última consulta, no un `sat` intermedio.
+        let (last, _) = parse_smt_output("sat\nunsat\n");
+        assert!(matches!(last, ExternalVerdict::Safe));
+        let (garbage, _) = parse_smt_output("(error \"parse error\")");
+        assert!(matches!(garbage, ExternalVerdict::Unknown));
+    }
+
+    #[test]
+    fn binary_override_is_honored() {
+        std::env::set_var("LAI_Z3_BIN", "C:\\custom\\z3.exe");
+        assert_eq!(resolve_binary("z3"), PathBuf::from("C:\\custom\\z3.exe"));
+        std::env::remove_var("LAI_Z3_BIN");
     }
 }
