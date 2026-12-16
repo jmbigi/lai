@@ -41,6 +41,7 @@ describe what was true on their date.
 | [PLAN_MAESTRO_ESTADO.md](PLAN_MAESTRO_ESTADO.md) | Master plan execution status with evidence per item |
 | [PLAN_MEJORAS_2026-11-28.md](PLAN_MEJORAS_2026-11-28.md) | Improvement plan after the sandbox work |
 | [PLAN_MEJORAS_2026-12-11_EXTERNAS.md](PLAN_MEJORAS_2026-12-11_EXTERNAS.md) | Improvement plan from verified external evidence (2026-12-11) |
+| [PLAN_MEJORAS_2026-12-16_AGENTES_LOCALES.md](PLAN_MEJORAS_2026-12-16_AGENTES_LOCALES.md) | Priorized plan for local agents/small models (PA-Tool, QLoRA, memory, OTel, drafting) |
 | [PLAN_SUPERAR_OPENCODE_2026-12-04.md](PLAN_SUPERAR_OPENCODE_2026-12-04.md) | Plan for lai to surpass opencode |
 | [AGENDA_INVESTIGACION_2026-12-08.md](AGENDA_INVESTIGACION_2026-12-08.md) | Research agenda: six lines grounded in measured gaps, each with a falsifiable prediction |
 | [PREREGISTRO_THINKING_CALIDAD_2026-12-09.md](PREREGISTRO_THINKING_CALIDAD_2026-12-09.md) | Pre-registered hypothesis on thinking truncation vs output quality (Regla 18) |
@@ -156,6 +157,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-16_DOCTOR_STRICT.md](CAMBIOS_2026-12-16_DOCTOR_STRICT.md) | `doctor --strict` con sonda real de tool calling, modelo configurado y `plan --plan-only` |
 | [CAMBIOS_2026-12-16_CODIGO_EXIT_BENCHMARK.md](CAMBIOS_2026-12-16_CODIGO_EXIT_BENCHMARK.md) | `lai code` con exit code real, sin archivos inválidos con `--yolo`, y benchmark avanzado de modelos |
 | [CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md](CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md) | Regla 21: tablero de 20 categorías, verificador y marco de evaluación externa |
 | [CAMBIOS_2026-12-15_LINT_PRODUCCION.md](CAMBIOS_2026-12-15_LINT_PRODUCCION.md) | Lint de producción: `lora_train.py` corregido, fixtures/arneses excluidos y `make check` verde |

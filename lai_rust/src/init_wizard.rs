@@ -1844,7 +1844,22 @@ pub async fn cmd_init(
 }
 
 /// REQ-045: Asistente de configuración y diagnóstico de instalación
-pub async fn cmd_doctor(json: bool, need_mb: Option<u64>) -> Result<()> {
+pub async fn cmd_doctor(
+    json: bool,
+    need_mb: Option<u64>,
+    strict: bool,
+    model: &str,
+    base_url: &str,
+) -> Result<()> {
+    // `--json` mantiene un esquema estable de admisión. `--strict` necesita
+    // texto y código de salida; combinarlos en silencio ocultaría una de las
+    // dos señales, así que se rechaza explícitamente.
+    if json && strict {
+        anyhow::bail!(
+            "--strict no se combina con --json; usa --json para admisión o --strict para texto"
+        );
+    }
+
     // P0 #1: admisión de hardware. Se calcula siempre; con `--json` es lo
     // único que se imprime, para que un script pueda consumirlo.
     let cwd = std::env::current_dir()?;
@@ -1853,7 +1868,7 @@ pub async fn cmd_doctor(json: bool, need_mb: Option<u64>) -> Result<()> {
 
     if json {
         println!("{}", serde_json::to_string_pretty(&admission)?);
-        // Fail-closed: un script que consuma la admisión debe poder ramificar
+        // Fail-closed: un script que consume la admisión debe poder ramificar
         // por el código de salida, no parsear el veredicto.
         if matches!(admission.status, crate::admission::Admission::Reject) {
             std::process::exit(2);
@@ -2024,21 +2039,52 @@ pub async fn cmd_doctor(json: bool, need_mb: Option<u64>) -> Result<()> {
             );
         }
     }
-    // Test de inferencia de 1 token contra el runtime local, si hay modelo.
-    match crate::llm::LlmClient::new(
-        "http://127.0.0.1:11434/v1".to_string(),
-        "qwen2.5:1.5b".to_string(),
-    )
-    .chat("responde solo: ok")
-    .await
-    {
+    // Test de inferencia de 1 token contra el modelo configurado, no contra un
+    // modelo hardcodeado: un doctor que prueba otro modelo da falsos positivos.
+    let llm = crate::llm::LlmClient::new(base_url.to_string(), model.to_string());
+    match llm.chat("responde solo: ok").await {
         Ok(text) => println!(
-            "  ✓ Inferencia local (1 petición): {}",
+            "  ✓ Inferencia local ({model}): {}",
             text.trim().chars().take(40).collect::<String>()
         ),
         Err(e) => warnings.push(format!(
-            "no se pudo completar una petición de inferencia local: {e} (¿Ollama levantado?)"
+            "no se pudo completar una petición de inferencia local con '{model}': {e} \
+             (¿está levantado el endpoint {base_url}?)"
         )),
+    }
+
+    // `--strict`: el modelo configurado debe aceptar `tools`. No se infiere por
+    // el nombre del modelo; se prueba con una petición real y se falla cerrado.
+    if strict {
+        let tools = vec![serde_json::json!({
+            "type": "function",
+            "function": {
+                "name": "ping",
+                "description": "Devuelve pong",
+                "parameters": {
+                    "type": "object",
+                    "properties": {},
+                    "required": []
+                }
+            }
+        })];
+        let messages = vec![crate::llm::Message {
+            role: "user".to_string(),
+            content: "Responde solo: ok. No uses herramientas.".to_string(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        }];
+        match llm
+            .chat_with_tools(messages, Some(tools), Some("auto".to_string()))
+            .await
+        {
+            Ok(_) => println!("  ✓ Tool calling: '{model}' acepta tools"),
+            Err(e) => issues.push(format!(
+                "modelo '{model}' no soporta tool calling en {base_url}: {e}. \
+                 Usa --model qwen2.5-coder:7b o qwen3:8b, o corrige ~/.config/lai/config.yaml"
+            )),
+        }
     }
 
     // Summary
@@ -2059,6 +2105,12 @@ pub async fn cmd_doctor(json: bool, need_mb: Option<u64>) -> Result<()> {
             }
         }
         println!("\n💡 Ejecuta 'lai init' para corregir");
+    }
+
+    if strict && !issues.is_empty() {
+        // `--strict` es una puerta para scripts/CI: no basta con imprimir el
+        // problema, el proceso debe fallar.
+        std::process::exit(1);
     }
 
     Ok(())

@@ -240,7 +240,7 @@ principales.
 | `swe-estimate` | Estimación de capacidad SWE (Wilson 95 %, tamaño de muestra) desde un `report.json` |
 | `modelos-locales` | Regenera `DOCS/MODELOS_LOCALES.md` desde el registro (Regla 13) |
 | `specialist` | Especialistas LoRA/QLoRA: `train`, `quantize`, `validate`, `list`, `pipeline` |
-| `init` / `doctor` | Asistente de instalación y diagnóstico |
+| `init` / `doctor` | Asistente de instalación y diagnóstico; `doctor --strict` falla si el modelo configurado no soporta tool calling |
 | `tui` | Interfaz de terminal |
 | `mcp` / `acp` | Servidor MCP (stdio o `127.0.0.1`) y servidor ACP para editores |
 | `git` | Gestión de worktrees de git |

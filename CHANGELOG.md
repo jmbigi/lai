@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **`doctor --strict`**: prueba el modelo configurado con una petición real de
+  tool calling y falla con exit 1 si no lo soporta. `doctor` ya no prueba un
+  modelo hardcodeado. `plan execute --plan-only` queda como alias visible de
+  `--dry-run`. Ver `DOCS/CAMBIOS_2026-12-16_DOCTOR_STRICT.md`.
+- **Plan de mejoras para agentes locales**:
+  `DOCS/PLAN_MEJORAS_2026-12-16_AGENTES_LOCALES.md` prioriza PA-Tool, QLoRA,
+  memoria, OTel y drafting por recuperación con criterios de aceptación.
 - **Benchmark avanzado de modelos**: `scripts/benchmark_models.py` ejecuta una
   tarea `TokenBucket` con tests independientes de `pytest` y compara modelos
   locales (incluidos los entrenados servidos en puertos propios). Salida de
@@ -62,6 +69,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (REQ-058) y traza `free_energy_trace.jsonl` en `telemetry` (REQ-059).
 
 ### Fixed
+- **Doctor con modelo hardcodeado**: `lai doctor` probaba `qwen2.5:1.5b` en
+  lugar del modelo configurado. Ahora usa `--model`/`config.yaml` y
+  `--strict` falla si no hay tool calling.
 - **`lai code` con fallo silencioso**: si se agotan las iteraciones sin código
   aceptable, ahora termina con exit code 1; `--yolo` ya no escribe candidatos
   con sintaxis inválida. Regresión en `lai_rust/tests/code_failure_exit.rs`.

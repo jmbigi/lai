@@ -57,6 +57,7 @@ pub enum PlanCommands {
         decompose: bool,
         #[arg(
             long,
+            visible_alias = "plan-only",
             help = "Show profile, budget and tools, then exit without inference or writes"
         )]
         dry_run: bool,
