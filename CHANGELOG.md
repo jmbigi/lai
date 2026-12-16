@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Benchmark avanzado de modelos**: `scripts/benchmark_models.py` ejecuta una
+  tarea `TokenBucket` con tests independientes de `pytest` y compara modelos
+  locales (incluidos los entrenados servidos en puertos propios). Salida de
+  tabla y JSON; no descarga modelos ni arranca servidores.
 - **Regla 21 — tablero de programación autónoma** (REQ-054): 20 categorías con
   nota entera 0–100, evidencia local, causa de cada nota y siguiente mejora;
   las notas <80 se justifican y las <60 declaran bloqueo. Nuevo verificador
@@ -58,6 +62,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (REQ-058) y traza `free_energy_trace.jsonl` en `telemetry` (REQ-059).
 
 ### Fixed
+- **`lai code` con fallo silencioso**: si se agotan las iteraciones sin código
+  aceptable, ahora termina con exit code 1; `--yolo` ya no escribe candidatos
+  con sintaxis inválida. Regresión en `lai_rust/tests/code_failure_exit.rs`.
 - **Lint de producción**: `ruff check .` pasa de 320 a 0 errores;
   `lora_train.py` corregido sin cambiar la semilla ni el comportamiento de
   entrenamiento, y `experiments/`, `test-project/` y demos excluidos con

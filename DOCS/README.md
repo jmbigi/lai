@@ -156,6 +156,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-16_CODIGO_EXIT_BENCHMARK.md](CAMBIOS_2026-12-16_CODIGO_EXIT_BENCHMARK.md) | `lai code` con exit code real, sin archivos inválidos con `--yolo`, y benchmark avanzado de modelos |
 | [CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md](CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md) | Regla 21: tablero de 20 categorías, verificador y marco de evaluación externa |
 | [CAMBIOS_2026-12-15_LINT_PRODUCCION.md](CAMBIOS_2026-12-15_LINT_PRODUCCION.md) | Lint de producción: `lora_train.py` corregido, fixtures/arneses excluidos y `make check` verde |
 | [CAMBIOS_2026-12-15_INFERENCIA_ACTIVA_MEMORIA.md](CAMBIOS_2026-12-15_INFERENCIA_ACTIVA_MEMORIA.md) | EIG exacto en tool_rag y recuperación de memoria por tokens/resultado aceptado |

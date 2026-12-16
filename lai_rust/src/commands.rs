@@ -599,6 +599,10 @@ pub async fn cmd_code(
     let mut prompt = format!("/no_think {}", base_prompt);
     let mut new_method = String::new();
     let mut success = false;
+    // Distingue "sintaxis válida" de "contrato superado": sin contrato,
+    // `--yolo` puede guardar un candidato sintácticamente válido, pero nunca
+    // uno que ni siquiera compila.
+    let mut syntax_ok = false;
     // Última ejecución del contrato, para el resumen final.
     let mut last_contract: Option<crate::contract::ContractRun> = None;
 
@@ -647,6 +651,7 @@ pub async fn cmd_code(
                     }
                     break;
                 }
+                syntax_ok = true;
 
                 // Paso 2: comportamiento, solo si hay contrato. Sin contrato
                 // no se afirma más de lo verificado: se dice que solo se
@@ -712,7 +717,9 @@ pub async fn cmd_code(
                 eprintln!("Error generating code: {}", e);
                 if iteration == max_iterations - 1 {
                     eprintln!("Failed after {} iterations", max_iterations);
-                    return;
+                    // No salir aquí: el bloque final restaura el archivo
+                    // original (si existía) y fija el exit code 1.
+                    break;
                 }
             }
         }
@@ -756,10 +763,10 @@ pub async fn cmd_code(
         if let Some(run) = &last_contract {
             println!("✅ Aceptado por contrato: {}", run.summary());
         }
-    } else if yolo && contract.is_empty() {
-        // Comportamiento histórico: `--yolo` guarda aunque no pase. Solo se
-        // permite sin contrato, porque con contrato guardar algo incorrecto
-        // sería un falso positivo.
+    } else if yolo && contract.is_empty() && syntax_ok {
+        // Comportamiento histórico: `--yolo` guarda un candidato sintácticamente
+        // válido aunque no haya contrato. Nunca guarda código que no compila:
+        // eso sería un falso positivo y dejaría un archivo roto en el destino.
         let rendered = render_candidate(file_exists, &existing_content, &new_method);
         write_candidate(&tools, &tool_ctx, filename, &rendered, max_iterations).await;
     } else {
@@ -770,7 +777,7 @@ pub async fn cmd_code(
             let _ = fs::write(file_path, &existing_content);
         }
         eprintln!(
-            "❌ No se generó código que cumpla el contrato tras {} iteraciones.",
+            "❌ No se generó código aceptable tras {} iteraciones.",
             max_iterations
         );
         if let Some(run) = &last_contract {

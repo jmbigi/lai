@@ -1,9 +1,9 @@
-# Puntajes de programación autónoma avanzada — 2026-12-15
+# Puntajes de programación autónoma avanzada — 2026-12-16
 
 **Regla:** 21
 **Requisito:** REQ-054
-**Última actualización:** 2026-12-15
-**Próxima revisión obligatoria:** 2027-01-14
+**Última actualización:** 2026-12-16
+**Próxima revisión obligatoria:** 2027-01-15
 **Responsable:** Operador de lai
 **Alcance:** implementación local de lai (`lai_rust/`, `swebench/`, `scripts/`),
 sin contar como propios los resultados de benchmarks externos.
@@ -61,7 +61,7 @@ Reglas de honestidad:
 | 17 | Sandbox y aislamiento | 80 | `sandbox.rs` con Docker Windows, `landlock.rs`, `sandbox_crossplatform.rs`; tests live; `DOCS/CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md` | Opt-in; depende de Docker Desktop; no probado en macOS | Matriz Linux/Windows/macOS con fallo cerrado y red bloqueada |
 | 18 | Verificación formal externa | 80 | `external_verifiers.rs` Dafny/TLC/Z3/cvc5; smoke live en `DOCS/CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md`; 14 tests | Crown/Marabou/ERAN ausentes; no está integrado en el gate de `auto` | Integrar un verificador formal en la puerta de aceptación |
 | 19 | Observabilidad y telemetría | 78 | `telemetry.rs` JSONL, `TaskStart`/`ToolCall`/`TaskEnd`, `free_energy_trace`; tests; `DOCS/CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md` | Falta propagar `task_id` a `LlmCall`; sin exportación OpenTelemetry | Correlacionar task_id y exportar `gen_ai.*` con OpenTelemetry |
-| 20 | Interoperabilidad, salud interna y trazabilidad | 80 | MCP/ACP; 756 tests Rust; 160 tests Python; clippy/fmt; `ruff check .` limpio; `make check` verde (EXIT 0, 2026-12-15); 122 comprobaciones de metarreglas; índice de docs | ACP sin streaming; SBOM parcial; tests live ignorados; `experiments/` fuera del lint con justificación | Streaming ACP y auditoría de dependencias completa |
+| 20 | Interoperabilidad, salud interna y trazabilidad | 80 | MCP/ACP; 756 tests Rust + regresión de exit code; 160 tests Python; clippy/fmt; `ruff check .` limpio; `make check` verde (2026-12-16); `scripts/benchmark_models.py`; 122 comprobaciones de metarreglas; índice de docs | ACP sin streaming; SBOM parcial; tests live ignorados; `experiments/` fuera del lint con justificación | Streaming ACP y auditoría de dependencias completa |
 
 ---
 
@@ -120,6 +120,7 @@ las categorías por debajo de 80.
 |---|---|---|
 | 2026-12-15 | Creación del tablero de 20 categorías (Regla 21) | Este documento, `scripts/check_autonomy_scores.py`, `DOCS/CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md` |
 | 2026-12-15 | Salud interna 78→80: lint de producción reparado y `make check` verde | `ruff check .`, `make check` (EXIT 0), `DOCS/CAMBIOS_2026-12-15_LINT_PRODUCCION.md` |
+| 2026-12-16 | `lai code` con exit code real, sin archivos inválidos con `--yolo`, y benchmark avanzado reproducible; salud interna se mantiene en 80 | `cargo test --test code_failure_exit`, `scripts/benchmark_models.py`, `DOCS/CAMBIOS_2026-12-16_CODIGO_EXIT_BENCHMARK.md` |
 
 ---
 
