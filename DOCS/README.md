@@ -157,6 +157,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-16_STAGNATION_PROGRESS.md](CAMBIOS_2026-12-16_STAGNATION_PROGRESS.md) | Estancamiento con progreso verificado: menos tests fallidos no se trata como el mismo fallo |
 | [CAMBIOS_2026-12-16_DOCTOR_STRICT.md](CAMBIOS_2026-12-16_DOCTOR_STRICT.md) | `doctor --strict` con sonda real de tool calling, modelo configurado y `plan --plan-only` |
 | [CAMBIOS_2026-12-16_CODIGO_EXIT_BENCHMARK.md](CAMBIOS_2026-12-16_CODIGO_EXIT_BENCHMARK.md) | `lai code` con exit code real, sin archivos inválidos con `--yolo`, y benchmark avanzado de modelos |
 | [CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md](CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md) | Regla 21: tablero de 20 categorías, verificador y marco de evaluación externa |

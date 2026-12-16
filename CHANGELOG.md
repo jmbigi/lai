@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Estancamiento con progreso verificado**: `StagnationDetector` compara el
+  número de tests fallidos entre intentos; si baja, limpia el historial de
+  estancamiento en vez de detener la rama por un mensaje de error parecido. Basado en ProD
+  (arXiv:2610.19439). Ver `DOCS/CAMBIOS_2026-12-16_STAGNATION_PROGRESS.md`.
 - **`doctor --strict`**: prueba el modelo configurado con una petición real de
   tool calling y falla con exit 1 si no lo soporta. `doctor` ya no prueba un
   modelo hardcodeado. `plan execute --plan-only` queda como alias visible de

@@ -5464,7 +5464,10 @@ fn stagnation_stop(
     );
     // La hipótesis es el propio texto de la tarea en este turno; si el modelo
     // cambia de enfoque, `patch_hash` cambia y se permite un reintento.
-    match detector.observe(&fingerprint, patch_hash, task) {
+    // La señal de progreso es el número de tests fallidos: si baja, la rama
+    // está convergiendo y no debe detenerse por una huella de error parecida.
+    let failure_count = crate::verification_engine::count_test_failures(test_output);
+    match detector.observe_with_progress(&fingerprint, patch_hash, task, failure_count) {
         crate::stagnation::StagnationDecision::StopIdenticalPatch => Some(format!(
             "estancamiento: el mismo fallo ({}) con el mismo parche; no se repite",
             fingerprint.error_type

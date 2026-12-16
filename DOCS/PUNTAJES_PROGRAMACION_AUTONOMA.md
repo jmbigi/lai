@@ -50,7 +50,7 @@ Reglas de honestidad:
 | 6 | Edición y aplicación de parches | 78 | `write_file`, `edit`, `replace_lines`, `apply_patch`; guards y tests de escritura | Sin benchmark de parches multiarchivo; depende del modelo | Medir parches de 2–5 archivos con tests y rollback |
 | 7 | Verificación determinista | 82 | `detect_test_command`, `verify_clean`, `test_manifest`, `acceptance`; tests; `cargo test --quiet` 756 + integración OK | Algunos tests live quedan ignorados por entorno; cobertura variable | Añadir mutación y oráculo independiente en tareas de aceptación |
 | 8 | Auto-reparación y rollback | 85 | `cmd_repair` real con sintaxis, tests y rollback; registro live en `DOCS/CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md`; tests | Limitada a fallos locales y al modelo disponible | n≥30 reparaciones con tasa de éxito, regresiones y tiempo |
-| 9 | Detección de estancamiento y recuperación | 75 | `stagnation.rs`, recuperación ante rutas inexistentes y sandbox no disponible; tests | Heurísticas; no cubre todos los modos de fallo | Batería de fallos repetidos, ruido y cambios de enfoque |
+| 9 | Detección de estancamiento y recuperación | 75 | `stagnation.rs` con progreso verificado por tests fallidos; recuperación ante rutas inexistentes y sandbox no disponible; tests; `DOCS/CAMBIOS_2026-12-16_STAGNATION_PROGRESS.md` | La señal solo cubre resúmenes cargo/pytest; sin campaña e2e n≥30 | Batería de fallos repetidos, ruido y cambios de enfoque |
 | 10 | Gestión de contexto y tokens | 80 | `token_budget`, `token_audit`, prompt nativo compacto; 6 690 vs 10 173 tokens (−34 %) en una tarea; `DOCS/CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md` | Sin batería multi-tarea n≥30; una sola tarea no generaliza | Medir tokens y calidad en 30 tareas contra el prompt extenso |
 | 11 | Memoria episódica y aprendizaje | 60 | `memory_store` tokenizado, inyección delimitada en `auto`; 3 tests; `DOCS/CAMBIOS_2026-12-15_INFERENCIA_ACTIVA_MEMORIA.md` y `DOCS/CAMBIOS_2026-12-14_MEMORIA_AUTO.md` | Sin campaña controlada con/sin memoria; no se declara mejora | A/B n≥30 con y sin memoria, misma tarea y modelo |
 | 12 | Routing y selección de modelo | 65 | `routing.rs`, `adaptive_routing.rs`; batería v2 15/20 empate; routing opt-in; `DOCS/CAMBIOS_2026-12-14_DESPLIEGUE_V2.md` | Sin ganancia por defecto; n=20 y resultado no significativo | n≥30 por clase de tarea y comparación de coste/calidad |
@@ -122,6 +122,7 @@ las categorías por debajo de 80.
 | 2026-12-15 | Salud interna 78→80: lint de producción reparado y `make check` verde | `ruff check .`, `make check` (EXIT 0), `DOCS/CAMBIOS_2026-12-15_LINT_PRODUCCION.md` |
 | 2026-12-16 | `lai code` con exit code real, sin archivos inválidos con `--yolo`, y benchmark avanzado reproducible; salud interna se mantiene en 80 | `cargo test --test code_failure_exit`, `scripts/benchmark_models.py`, `DOCS/CAMBIOS_2026-12-16_CODIGO_EXIT_BENCHMARK.md` |
 | 2026-12-16 | `doctor --strict` valida el modelo configurado y tool calling; `plan execute --plan-only` elimina ambigüedad | `lai doctor --strict`, `lai plan execute --help`, `DOCS/CAMBIOS_2026-12-16_DOCTOR_STRICT.md` |
+| 2026-12-16 | Estancamiento con progreso verificado por tests fallidos; nota 75 sin subir hasta campaña n≥30 | `cargo test --lib stagnation::tests`, `DOCS/CAMBIOS_2026-12-16_STAGNATION_PROGRESS.md` |
 
 ---
 

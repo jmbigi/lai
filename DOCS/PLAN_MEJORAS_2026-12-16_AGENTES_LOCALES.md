@@ -80,7 +80,15 @@ Detalle before/after: `DOCS/CAMBIOS_2026-12-16_DOCTOR_STRICT.md`.
 - Dependencias de memoria/observabilidad que exijan cuentas cloud.
 - Declarar superioridad con n<30 o sin intervalo de confianza.
 
-## 6. Verificación de este plan
+## 6. Anexo 2026-12-16 — monitor de progreso de estancamiento
+
+Implementado el primer paso de bajo esfuerzo: `stagnation.rs` compara el número
+de tests fallidos entre intentos y limpia el historial si baja. No se sube la
+nota de Estancamiento (75) hasta ejecutar la campaña de fallos repetidos/ruido y
+medir falsos positivos. Referencia: ProD, arXiv:2610.19439. Detalle:
+`DOCS/CAMBIOS_2026-12-16_STAGNATION_PROGRESS.md`.
+
+## 7. Verificación de este plan
 
 - `make check` debe seguir verde.
 - `doctor --strict` debe fallar con un modelo sin tools y pasar con

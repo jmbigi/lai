@@ -116,6 +116,9 @@ pub struct StagnationDetector {
     max_identical: usize,
     /// Máximo de repeticiones con parches distintos antes de detener la rama.
     max_without_progress: usize,
+    /// Número de tests fallidos en la última verificación, si se conoce.
+    /// Sirve para distinguir «mismo fallo» de «progreso parcial».
+    last_failure_count: Option<usize>,
 }
 
 impl StagnationDetector {
@@ -124,6 +127,7 @@ impl StagnationDetector {
             history: HashMap::new(),
             max_identical: 2,
             max_without_progress: 3,
+            last_failure_count: None,
         }
     }
 
@@ -132,6 +136,7 @@ impl StagnationDetector {
             history: HashMap::new(),
             max_identical: max_identical.max(1),
             max_without_progress: max_without_progress.max(1),
+            last_failure_count: None,
         }
     }
 
@@ -164,6 +169,32 @@ impl StagnationDetector {
             return StagnationDecision::AllowJustifiedRetry { repeated };
         }
         StagnationDecision::Continue
+    }
+
+    /// Como `observe`, pero con una señal de progreso verificable.
+    ///
+    /// Si el número de tests fallidos baja respecto a la verificación anterior,
+    /// hubo progreso real aunque el mensaje de error sea parecido: se limpia el
+    /// historial para no detener una rama que está convergiendo.
+    pub fn observe_with_progress(
+        &mut self,
+        fingerprint: &FailureFingerprint,
+        patch_hash: &str,
+        hypothesis: &str,
+        failure_count: Option<usize>,
+    ) -> StagnationDecision {
+        if let Some(count) = failure_count {
+            if self
+                .last_failure_count
+                .is_some_and(|previous| count < previous)
+            {
+                self.history.clear();
+                self.last_failure_count = Some(count);
+                return StagnationDecision::Continue;
+            }
+            self.last_failure_count = Some(count);
+        }
+        self.observe(fingerprint, patch_hash, hypothesis)
     }
 
     /// Número de veces que se ha visto una huella.
@@ -382,6 +413,36 @@ mod tests {
         assert_eq!(
             d.observe(&f, "patch2", "h2"),
             StagnationDecision::AllowJustifiedRetry { repeated: 2 }
+        );
+    }
+
+    #[test]
+    fn verified_progress_resets_stagnation_history() {
+        let mut d = StagnationDetector::new();
+        let f = fp("test failed: test_parse");
+        assert_eq!(
+            d.observe_with_progress(&f, "p1", "h1", Some(2)),
+            StagnationDecision::Continue
+        );
+        assert_eq!(
+            d.observe_with_progress(&f, "p1", "h1", Some(2)),
+            StagnationDecision::StopIdenticalPatch
+        );
+        assert_eq!(
+            d.observe_with_progress(&f, "p2", "h2", Some(1)),
+            StagnationDecision::Continue
+        );
+        assert_eq!(d.occurrences(&f), 0);
+    }
+
+    #[test]
+    fn unknown_failure_count_does_not_reset_stagnation() {
+        let mut d = StagnationDetector::new();
+        let f = fp("test failed: test_parse");
+        d.observe_with_progress(&f, "p1", "h1", Some(2));
+        assert_eq!(
+            d.observe_with_progress(&f, "p1", "h1", None),
+            StagnationDecision::StopIdenticalPatch
         );
     }
 

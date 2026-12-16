@@ -214,6 +214,21 @@ fn parse_pytest_summary(text: &str) -> (usize, usize) {
     (passed, failed)
 }
 
+/// Número de tests fallidos en una salida de cargo/pytest.
+///
+/// `None` significa «no hay un resumen reconocible»; no se inventa un cero que
+/// haría creer al detector de estancamiento que hubo progreso.
+pub(crate) fn count_test_failures(text: &str) -> Option<usize> {
+    let (cargo_passed, cargo_failed) = parse_cargo_test_summary(text);
+    let (pytest_passed, pytest_failed) = parse_pytest_summary(text);
+    let total = cargo_passed + cargo_failed + pytest_passed + pytest_failed;
+    if total == 0 {
+        None
+    } else {
+        Some(cargo_failed + pytest_failed)
+    }
+}
+
 pub struct VerificationEngine {
     working_dir: PathBuf,
     config: VerificationConfig,
@@ -1287,5 +1302,19 @@ mod tests {
     fn pytest_progress_dots_are_not_counted() {
         // Líneas de progreso con puntos y nombres no deben contar.
         assert_eq!(parse_pytest_summary("....F....  [100%]"), (0, 0));
+    }
+
+    #[test]
+    fn count_test_failures_distinguishes_progress_from_unknown_output() {
+        assert_eq!(
+            count_test_failures("test result: FAILED. 2 passed; 1 failed;"),
+            Some(1)
+        );
+        assert_eq!(count_test_failures("3 passed, 0 failed in 0.12s"), Some(0));
+        assert_eq!(
+            count_test_failures("compilation failed without tests"),
+            None
+        );
+        assert_eq!(count_test_failures("no tests ran in 0.01s"), None);
     }
 }
