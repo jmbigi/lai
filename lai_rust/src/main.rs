@@ -192,6 +192,19 @@ enum Commands {
         #[arg(long, help = "Show symbols for file")]
         file: Option<String>,
     },
+    /// Deterministic BM25 localization of likely files/lines for an issue or task
+    Locate {
+        #[arg(long, help = "Natural-language query (issue/task text)")]
+        query: Option<String>,
+        #[arg(long = "query-file", help = "Read the query text from a file")]
+        query_file: Option<String>,
+        #[arg(long, default_value = ".", help = "Repository root to index")]
+        root: String,
+        #[arg(long, default_value_t = 10, help = "Maximum candidate files")]
+        limit: usize,
+        #[arg(long, help = "Emit JSON")]
+        json: bool,
+    },
     /// Run baseline measurement
     Baseline {
         #[command(subcommand)]
@@ -952,6 +965,15 @@ async fn main() -> anyhow::Result<()> {
         }
         Some(Commands::RepoMap { path, file }) => {
             commands::cmd_repomap(path.as_deref(), file.as_deref()).await;
+        }
+        Some(Commands::Locate {
+            query,
+            query_file,
+            root,
+            limit,
+            json,
+        }) => {
+            commands::cmd_locate(query.as_deref(), query_file.as_deref(), &root, limit, json).await;
         }
         Some(Commands::Baseline { command }) => {
             commands::cmd_baseline(command).await;

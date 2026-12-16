@@ -2645,6 +2645,14 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         println!("🧠 Memoria episódica: se inyectan recuerdos previos relevantes.");
     }
 
+    // Localización determinista BM25 (Agentless/AutoCodeRover): los modelos
+    // pequeños gastan turnos leyendo archivos equivocados. Solo rutas/líneas,
+    // sin código crudo; opt-out LAI_LOCALIZE=0. Acotado a 3.500 caracteres.
+    let localization_block = crate::localizer::localization_block(&cwd, task, 3_500);
+    if !localization_block.is_empty() {
+        println!("📍 Localizador BM25: se inyectan archivos candidatos para la tarea.");
+    }
+
     // No se clona el contexto (puede ser grande y el prefijo se envía cada
     // turno): solo se compone la cadena que va al system prompt.
     let mut system_content =
@@ -2652,6 +2660,10 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     system_content.push_str(&system_prompt);
     system_content.push_str("\n\n");
     system_content.push_str(&project_context);
+    if !localization_block.is_empty() {
+        system_content.push_str("\n\n");
+        system_content.push_str(&localization_block);
+    }
     if let Some(block) = &memory_block {
         system_content.push_str("\n\n");
         system_content.push_str(block);
@@ -6684,6 +6696,100 @@ pub async fn cmd_repomap(path: Option<&str>, file: Option<&str>) {
     );
     println!();
     println!("{}", map.to_text(8_000));
+}
+
+/// Deterministic BM25 localization for an issue/task (no model, no network).
+pub async fn cmd_locate(
+    query: Option<&str>,
+    query_file: Option<&str>,
+    root: &str,
+    limit: usize,
+    json: bool,
+) {
+    let query_text = if let Some(text) = query {
+        text.to_string()
+    } else if let Some(path) = query_file {
+        match fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(e) => {
+                eprintln!("Locate: no se pudo leer el archivo de consulta '{path}': {e}");
+                std::process::exit(2);
+            }
+        }
+    } else {
+        eprintln!("Locate: usa --query \"<texto>\" o --query-file <archivo>");
+        std::process::exit(2);
+    };
+    let root_path = PathBuf::from(root);
+    if !root_path.is_dir() {
+        eprintln!(
+            "Locate: la raíz '{}' no es un directorio",
+            root_path.display()
+        );
+        std::process::exit(2);
+    }
+    let result = crate::localizer::localize(&root_path, &query_text, limit.max(1));
+    if json {
+        let files: Vec<serde_json::Value> = result
+            .files
+            .iter()
+            .map(|hit| {
+                serde_json::json!({
+                    "path": hit.path,
+                    "score": (hit.score * 1000.0).round() / 1000.0,
+                    "matched_terms": hit.matched_terms,
+                    "lines": hit.lines.iter().map(|l| serde_json::json!({
+                        "line": l.line,
+                        "preview": l.preview,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        let payload = serde_json::json!({
+            "root": root_path.to_string_lossy(),
+            "query_terms": result.query_terms,
+            "indexed_files": result.indexed_files,
+            "complete": result.complete,
+            "files": files,
+        });
+        match serde_json::to_string_pretty(&payload) {
+            Ok(text) => println!("{text}"),
+            Err(e) => {
+                eprintln!("Locate: error serializando JSON: {e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+    if result.files.is_empty() {
+        println!(
+            "Locate: sin coincidencias ({} archivos indexados).",
+            result.indexed_files
+        );
+        return;
+    }
+    println!(
+        "📍 Locate (BM25): {} candidatos de {} archivos indexados{}",
+        result.files.len(),
+        result.indexed_files,
+        if result.complete {
+            ""
+        } else {
+            " (índice truncado por límite)"
+        }
+    );
+    for (i, hit) in result.files.iter().enumerate() {
+        println!(
+            "{}. {}  score={:.2}  terms={}",
+            i + 1,
+            hit.path,
+            hit.score,
+            hit.matched_terms
+        );
+        for line in &hit.lines {
+            println!("   L{}: {}", line.line, line.preview);
+        }
+    }
 }
 
 pub async fn cmd_baseline(command: crate::baseline::BaselineCommands) {

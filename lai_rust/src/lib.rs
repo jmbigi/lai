@@ -65,6 +65,7 @@ pub mod landlock_guard {
     }
 }
 pub mod llm;
+pub mod localizer;
 pub mod mcp_server;
 pub mod measurement;
 pub mod memory_store;

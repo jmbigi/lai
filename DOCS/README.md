@@ -68,14 +68,16 @@ describe what was true on their date.
 
 | File | Description |
 |------|-------------|
-| [ESTADO_2026-12-14.md](ESTADO_2026-12-14.md) | **Current** project state: roadmap themes 5/6/8/9/10/15/20 advanced with evidence (2026-12-14) |
+| [ESTADO_2026-12-15.md](ESTADO_2026-12-15.md) | **Current** project state: session advances, honest scorecard and limits (2026-12-15) |
+| [ESTADO_2026-12-14.md](ESTADO_2026-12-14.md) | Previous project state: roadmap themes 5/6/8/9/10/15/20 advanced with evidence (2026-12-14) |
 | [ESTADO_2026-12-09.md](ESTADO_2026-12-09.md) | Previous project state, measurements, and pending items (2026-12-09) |
 | [ESTADO_2026-12-06.md](ESTADO_2026-12-06.md) | Project state and verified capabilities (2026-12-06) |
 | [ESTADO_2026-12-05.md](ESTADO_2026-12-05.md) | Project state (2026-12-05) |
 | [ESTADO_2026-12-04.md](ESTADO_2026-12-04.md) | Project state: phases 0–5, specialist pipeline, real benchmarks |
 | [ESTADO_2026-12-02_LAI_VS_OPENCODE.md](ESTADO_2026-12-02_LAI_VS_OPENCODE.md) | Project state after the gpt-oss robustness work |
 | [ESTADO_2026-11-30.md](ESTADO_2026-11-30.md) | Project state and full pending list (2026-11-30) |
-| [PENDIENTES_2026-12-09.md](PENDIENTES_2026-12-09.md) | **Current** pending table: roadmap items, inherited work and known documentation debt |
+| [PENDIENTES_2026-12-15.md](PENDIENTES_2026-12-15.md) | **Current** pending table: what is done and what remains after 2026-12-15 |
+| [PENDIENTES_2026-12-09.md](PENDIENTES_2026-12-09.md) | Previous pending table: roadmap items, inherited work and known documentation debt |
 | [PENDIENTES_2026-12-06.md](PENDIENTES_2026-12-06.md) | Previous pending table (2026-12-06), kept as history |
 | [PENDIENTES_2026-11-30.md](PENDIENTES_2026-11-30.md) | Prioritised pending list (2026-11-30) |
 
@@ -154,6 +156,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-15_LOCALIZADOR_BM25.md](CAMBIOS_2026-12-15_LOCALIZADOR_BM25.md) | Localizador BM25 determinista (`lai locate`) e inyección compacta en `auto` |
 | [CAMBIOS_2026-12-15_INFERENCIA_ACTIVA_MEMORIA.md](CAMBIOS_2026-12-15_INFERENCIA_ACTIVA_MEMORIA.md) | EIG exacto en tool_rag y recuperación de memoria por tokens/resultado aceptado |
 | [CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md](CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md) | Sandbox Docker real en Windows, verificación formal Dafny/TLC/Z3/cvc5 y planificación jerárquica conectada a auto |
 | [CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md](CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md) | Reparación real, verificación por lenguaje, prompt compacto, telemetría JSONL y ACP con modelo local |

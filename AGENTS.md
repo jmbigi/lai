@@ -32,14 +32,14 @@ This file provides guidance for AI agents working on the lai codebase.
 <!-- GENERATED:STATS:START -->
 | Métrica | Valor |
 |---|---|
-| Subcomandos Rust | 41 |
+| Subcomandos Rust | 42 |
 | Herramientas del agente | 27 |
 <!-- GENERATED:STATS:END -->
 
 ```
 lai_rust/
 ├── Cargo.toml
-└── src/                 # 65 modules declared in lib.rs
+└── src/                 # 72 modules declared in lib.rs
     ├── main.rs          # clap CLI (37 subcommands; see the generated count above)
     ├── lib.rs           # crate root
     ├── benchmark/       # benchmark framework + mandatory contracts
@@ -62,6 +62,7 @@ lai_rust/
 | `policy` | policy engine used by tools (path allowlist, denials) |
 | `planner` | DAG planner + `SPEC.md` + `PLAN_TREE.json` |
 | `context` | project understanding (structure, docs, patterns, objectives) |
+| `localizer` | deterministic BM25 localization of likely files/lines for an issue (`lai locate`, injected into `auto`) |
 | `context_budget` | context budget: elides old tool output |
 | `token_budget` | token-based context budget (C − system − tools − response) |
 | `token_audit` | Regla 14: audits fixed cost per profile and picks the one that fits |
