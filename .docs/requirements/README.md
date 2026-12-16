@@ -38,6 +38,7 @@
 | REQ-051 | Router por reparabilidad observada y recalibración | Borrador | P1 |
 | REQ-052 | Piloto IFIM mínimo con métrica propia | Borrador | P2 |
 | REQ-053 | Protocolo QLoRA de 4 bits para equipos de 4–8 GB | Borrador | P1 |
+| REQ-054 | Tablero de 20 categorías para programación autónoma avanzada | Implementado | P1 |
 
 ## Plantilla
 

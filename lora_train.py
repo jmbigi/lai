@@ -16,14 +16,16 @@ Usage:
 
 import argparse
 import json
-import os
+import random
 import sys
-import torch
 from pathlib import Path
-from typing import List, Tuple
+
+import numpy as np
+import torch
 
 # Add current directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent))
+
 
 def parse_args():
     parser = argparse.ArgumentParser(description="LoRA/QLoRA training for LAI")
@@ -51,12 +53,12 @@ def parse_args():
     return parser.parse_args()
 
 
-def load_jsonl_data(path: Path) -> List[Tuple[str, str]]:
+def load_jsonl_data(path: Path) -> list[tuple[str, str]]:
     """Load JSONL data as (prompt, completion) pairs."""
     data = []
-    with open(path, "r") as f:
-        for line in f:
-            line = line.strip()
+    with path.open() as f:
+        for raw_line in f:
+            line = raw_line.strip()
             if not line:
                 continue
             try:
@@ -78,14 +80,14 @@ def load_jsonl_data(path: Path) -> List[Tuple[str, str]]:
     return data
 
 
-def load_training_data(path: Path) -> List[Tuple[str, str]]:
+def load_training_data(path: Path) -> list[tuple[str, str]]:
     """Load JSONL samples or FIM-preformatted plain text.
 
     El backend Rust pre-formatea el dataset con tokens <fim_*> cuando FIM está
     habilitado y pasa un .txt; en ese caso cada línea ya es el texto completo.
     """
     if path.suffix.lower() == ".txt":
-        with open(path, "r") as f:
+        with path.open() as f:
             return [(line.rstrip("\n"), "") for line in f if line.strip()]
     return load_jsonl_data(path)
 
@@ -94,10 +96,8 @@ def main():
     args = parse_args()
 
     # Set seeds for reproducibility
-    import random
-    import numpy as np
     random.seed(args.seed)
-    np.random.seed(args.seed)
+    np.random.seed(args.seed)  # noqa: NPY002  # semilla global para librerías que usan numpy
     torch.manual_seed(args.seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
@@ -107,9 +107,9 @@ def main():
 
     # Check dependencies
     try:
+        import bitsandbytes  # noqa: F401  # verifica que la dependencia QLoRA existe
+        from peft import LoraConfig, TaskType, get_peft_model, prepare_model_for_kbit_training
         from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainingArguments
-        from peft import LoraConfig, get_peft_model, TaskType, prepare_model_for_kbit_training
-        from bitsandbytes import config as bnb_config
     except ImportError as e:
         print(f"❌ Missing dependency: {e}")
         print("Install with: pip install transformers peft bitsandbytes accelerate safetensors")
@@ -250,7 +250,7 @@ def main():
     # Export to GGUF for llama.cpp
     print("🔄 Converting to GGUF for llama.cpp...")
     try:
-        from llama_cpp import Llama
+        import llama_cpp  # noqa: F401  # verifica la dependencia opcional
         # Note: llama_cpp doesn't directly support saving LoRA as GGUF
         # We need to use llama.cpp's convert script or similar
         # For now, save as HF format; conversion can be done separately

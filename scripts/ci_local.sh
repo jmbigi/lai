@@ -128,6 +128,11 @@ run_step "Metarules: check_metarules.py" \
     python3 "$ROOT_DIR/scripts/check_metarules.py" \
     || { if $CI_MODE; then exit 1; fi; }
 
+# 3d-bis. Tablero de autonomía (Regla 21) - OBLIGATORIO y rápido.
+run_step "Autonomy scores: check_autonomy_scores.py" \
+    python3 "$ROOT_DIR/scripts/check_autonomy_scores.py" \
+    || { if $CI_MODE; then exit 1; fi; }
+
 # 3e. Gateway Go (opcional: el gateway no es necesario para el agente)
 if has_cmd go && [ -d "$ROOT_DIR/gateway-go" ]; then
     run_optional "Gateway: go build" \

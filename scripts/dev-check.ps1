@@ -104,6 +104,25 @@ if (-not $metarulesOk -or $metarulesExit -ne 0) {
     Write-Host "OK: Metarules" -ForegroundColor Green
 }
 
+# Regla 21: tablero de 20 categorías con evidencia y justificación.
+Write-Host ""
+Write-Host "==> Autonomy scores: check_autonomy_scores.py" -ForegroundColor Cyan
+$previous = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+try {
+    python "$RepoRoot/scripts/check_autonomy_scores.py"
+    $scoresOk = $?
+    $scoresExit = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $previous
+}
+if (-not $scoresOk -or $scoresExit -ne 0) {
+    Write-Host "FAILED: Autonomy scores (exit $scoresExit)" -ForegroundColor Red
+    $failures.Add("Autonomy scores")
+} else {
+    Write-Host "OK: Autonomy scores" -ForegroundColor Green
+}
+
 if (-not $SkipPython) {
     $venvPython = Join-Path $RepoRoot ".venv\Scripts\python.exe"
     if (-not (Test-Path $venvPython)) {

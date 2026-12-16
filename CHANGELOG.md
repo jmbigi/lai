@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Regla 21 — tablero de programación autónoma** (REQ-054): 20 categorías con
+  nota entera 0–100, evidencia local, causa de cada nota y siguiente mejora;
+  las notas <80 se justifican y las <60 declaran bloqueo. Nuevo verificador
+  `scripts/check_autonomy_scores.py`, integrado en `make check` y pre-commit.
+  Investigación externa en
+  `DOCS/INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md`; tablero en
+  `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`.
 - **Memoria episódica en `auto`** (REQ-040, Tema 15): recuerdos previos
   relevantes se inyectan como bloque delimitado no confiable (opt-out
   `LAI_MEMORY_INJECT=0`) y cada sesión guarda su veredicto REAL. Medido:
@@ -51,6 +58,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (REQ-058) y traza `free_energy_trace.jsonl` en `telemetry` (REQ-059).
 
 ### Fixed
+- **Lint de producción**: `ruff check .` pasa de 320 a 0 errores;
+  `lora_train.py` corregido sin cambiar la semilla ni el comportamiento de
+  entrenamiento, y `experiments/`, `test-project/` y demos excluidos con
+  justificación. `make check` queda verde (EXIT 0). Ver
+  `DOCS/CAMBIOS_2026-12-15_LINT_PRODUCCION.md`.
 - **Cierre insuficiente en `auto`**: dejar de emitir tools sin evidencia
   verificable ya no declara éxito; empuja a actuar hasta agotar nudges.
   Re-corrida SWE: 0/5 nuevos evaluables (H1 falsada en conversión;

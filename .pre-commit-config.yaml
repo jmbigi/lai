@@ -83,6 +83,13 @@ repos:
         always_run: true
         pass_filenames: false
 
+      - id: check-autonomy-scores
+        name: check autonomy scores (Regla 21)
+        entry: python3 scripts/check_autonomy_scores.py
+        language: system
+        always_run: true
+        pass_filenames: false
+
       # README/AGENTS must not drift from lai --help or tools.rs.
       - id: check-docs-stats
         name: check docs stats
