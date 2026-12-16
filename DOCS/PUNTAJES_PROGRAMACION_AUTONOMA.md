@@ -50,7 +50,7 @@ Reglas de honestidad:
 | 6 | Edición y aplicación de parches | 78 | `write_file`, `edit`, `replace_lines`, `apply_patch`; guards y tests de escritura | Sin benchmark de parches multiarchivo; depende del modelo | Medir parches de 2–5 archivos con tests y rollback |
 | 7 | Verificación determinista | 82 | `detect_test_command`, `verify_clean`, `test_manifest`, `acceptance`; tests; `cargo test --quiet` 756 + integración OK | Algunos tests live quedan ignorados por entorno; cobertura variable | Añadir mutación y oráculo independiente en tareas de aceptación |
 | 8 | Auto-reparación y rollback | 85 | `cmd_repair` real con sintaxis, tests y rollback; registro live en `DOCS/CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md`; tests | Limitada a fallos locales y al modelo disponible | n≥30 reparaciones con tasa de éxito, regresiones y tiempo |
-| 9 | Detección de estancamiento y recuperación | 75 | `stagnation.rs` con progreso verificado por tests fallidos; recuperación ante rutas inexistentes y sandbox no disponible; tests; `DOCS/CAMBIOS_2026-12-16_STAGNATION_PROGRESS.md` | La señal solo cubre resúmenes cargo/pytest; sin campaña e2e n≥30 | Batería de fallos repetidos, ruido y cambios de enfoque |
+| 9 | Detección de estancamiento y recuperación | 78 | `stagnation.rs` con identidad de fallo sin parche ni archivos y progreso verificado por tests fallidos; `tool_batch_hash` sin `id`; batería e2e n=30 con modelo guionizado: 10/10 converge sin falso positivo, 10/10 parche idéntico detenido, 0/10 paradas prematuras; StopBranch 10/10 con 4 parches (`LAI_AUTO_TEST_MAX_RUNS=8`); `DOCS/CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md` | La batería usa modelo guionizado, no un LLM real; con el límite por defecto (4) solo caben dos intentos por sesión y StopBranch rara vez se alcanza; el guard de edición duplicada actúa antes que el detector | Campaña n≥30 con modelos locales reales y medición de falsos negativos |
 | 10 | Gestión de contexto y tokens | 80 | `token_budget`, `token_audit`, prompt nativo compacto; 6 690 vs 10 173 tokens (−34 %) en una tarea; `DOCS/CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md` | Sin batería multi-tarea n≥30; una sola tarea no generaliza | Medir tokens y calidad en 30 tareas contra el prompt extenso |
 | 11 | Memoria episódica y aprendizaje | 60 | `memory_store` tokenizado, inyección delimitada en `auto`; 3 tests; `DOCS/CAMBIOS_2026-12-15_INFERENCIA_ACTIVA_MEMORIA.md` y `DOCS/CAMBIOS_2026-12-14_MEMORIA_AUTO.md` | Sin campaña controlada con/sin memoria; no se declara mejora | A/B n≥30 con y sin memoria, misma tarea y modelo |
 | 12 | Routing y selección de modelo | 65 | `routing.rs`, `adaptive_routing.rs`; batería v2 15/20 empate; routing opt-in; `DOCS/CAMBIOS_2026-12-14_DESPLIEGUE_V2.md` | Sin ganancia por defecto; n=20 y resultado no significativo | n≥30 por clase de tarea y comparación de coste/calidad |
@@ -60,8 +60,8 @@ Reglas de honestidad:
 | 16 | Planificación jerárquica y subagentes | 70 | `hierarchy.rs`, `subagent_executor.rs`; 12 tests; smoke parcial en `DOCS/CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md` | Sin camino jerárquico exitoso de extremo a extremo por timeout de CPU | Repetir con modelo rápido o más tiempo y registrar la corrida |
 | 17 | Sandbox y aislamiento | 80 | `sandbox.rs` con Docker Windows, `landlock.rs`, `sandbox_crossplatform.rs`; tests live; `DOCS/CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md` | Opt-in; depende de Docker Desktop; no probado en macOS | Matriz Linux/Windows/macOS con fallo cerrado y red bloqueada |
 | 18 | Verificación formal externa | 80 | `external_verifiers.rs` Dafny/TLC/Z3/cvc5; smoke live en `DOCS/CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md`; 14 tests | Crown/Marabou/ERAN ausentes; no está integrado en el gate de `auto` | Integrar un verificador formal en la puerta de aceptación |
-| 19 | Observabilidad y telemetría | 78 | `telemetry.rs` JSONL, `TaskStart`/`ToolCall`/`TaskEnd`, `free_energy_trace`; tests; `DOCS/CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md` | Falta propagar `task_id` a `LlmCall`; sin exportación OpenTelemetry | Correlacionar task_id y exportar `gen_ai.*` con OpenTelemetry |
-| 20 | Interoperabilidad, salud interna y trazabilidad | 80 | MCP/ACP; 756 tests Rust + regresión de exit code; 160 tests Python; clippy/fmt; `ruff check .` limpio; `make check` verde (2026-12-16); `doctor --strict`; `scripts/benchmark_models.py`; 122 comprobaciones de metarreglas; índice de docs | ACP sin streaming; SBOM parcial; tests live ignorados; `experiments/` fuera del lint con justificación | Streaming ACP y auditoría de dependencias completa |
+| 19 | Observabilidad y telemetría | 80 | `telemetry.rs` JSONL, `TaskStart`/`ToolCall`/`LlmCall`/`TaskEnd` con `task_id` propagado desde `LlmClient`; duración real; atributos `gen_ai.*`; test e2e sobre `telemetry.jsonl` real; `free_energy_trace`; tests; `DOCS/CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md` | Sin exportación OTLP; el camino de streaming no emite `LlmCall`; sin correlación de trazas distribuidas | Exportar `gen_ai.*` con OpenTelemetry y cubrir el streaming |
+| 20 | Interoperabilidad, salud interna y trazabilidad | 80 | MCP/ACP; 778 tests Rust lib + integración; 160 tests Python; clippy/fmt; `ruff check .` limpio; `make check` verde (2026-12-16); `doctor --strict`; `scripts/benchmark_models.py`; 122 comprobaciones de metarreglas; índice de docs | ACP sin streaming; SBOM parcial; tests live ignorados; `experiments/` fuera del lint con justificación | Streaming ACP y auditoría de dependencias completa |
 
 ---
 
@@ -77,14 +77,13 @@ las categorías por debajo de 80.
 | Planificación y descomposición (70) | La descomposición semántica no tiene e2e medido; las tareas largas fallan | DAG plano vs jerárquico en n≥30 con presupuesto fijo |
 | Bucle autónomo (78) | Depende del modelo; no hay campaña de horizonte largo | 20 tareas de distinta duración con tasa de aceptación y paradas |
 | Edición y parches (78) | Sin benchmark multiarchivo; el modelo limita la calidad | Parches de 2–5 archivos con tests y rollback |
-| Estancamiento y recuperación (75) | Heurísticas que no cubren todos los fallos | Batería de fallos repetidos, ruido y cambios de enfoque |
+| Estancamiento y recuperación (78) | La evidencia e2e usa un modelo guionizado; con el límite por defecto de verificaciones (4) solo caben dos intentos y StopBranch rara vez se alcanza | Campaña n≥30 con modelos locales reales y falsos negativos medidos |
 | Memoria episódica (60) | No hay campaña controlada con/sin memoria | A/B n≥30, mismo modelo y tarea, con y sin memoria |
 | Routing (65) | Sin ganancia por defecto; n=20 no significativo | n≥30 por clase y comparación coste/calidad |
 | Especialización pequeña (45) | Sin mejora agéntica reproducida; dominio y agente no son lo mismo | A/B agéntico n≥30 con auditoría de olvido |
 | Calidad SWE (45) | Modelo local y muestra limitada; no se extrapola a otros modelos | Campaña n≥30 con modelo mayor y benchmark registrado |
 | Inferencia activa (78) | EIG exacto sin medición e2e de mejora | A/B n≥30 con EIG activo vs anulado, pre-registrado |
 | Planificación jerárquica (70) | Sin e2e exitoso por timeout de CPU | Repetición con modelo rápido o más tiempo, corrida registrada |
-| Observabilidad (78) | Falta correlación `task_id` y exportación OTel | Traza completa task→LLM→tool→verificación con `gen_ai.*` |
 
 **Bloqueos declarados (notas ≤60):**
 
@@ -111,6 +110,11 @@ las categorías por debajo de 80.
 | 2026-12-15 | `python3 scripts/check_docs_index.py` | OK, 196 documentos indexados |
 | 2026-12-15 | `python3 scripts/check_docs_stats.py` | OK, 41 subcomandos y 27 herramientas |
 | 2026-12-15 | `DOCS/REGISTRO_SWE.md` | qwen3-8b 8/62; qwen3:1.7b 1/30 |
+| 2026-12-16 | `cargo test --test stagnation_battery -- --ignored` | converge 10/10 verde, identical 10/10 detenido, different 0/10 paradas prematuras |
+| 2026-12-16 | `cargo test --test stagnation_battery stagnation_branch_after_four_distinct_patches -- --ignored` | StopBranch 10/10 con 4 parches distintos |
+| 2026-12-16 | `cargo test --test stagnation_battery trace_correlates_task_id_and_gen_ai_attributes` | passed; `task_id` y `gen_ai.*` en `telemetry.jsonl` |
+| 2026-12-16 | `cargo fmt --check` / `cargo clippy --all-targets -- -D warnings` | OK |
+| 2026-12-16 | `python3 scripts/check_metarules.py` | OK, 122 comprobaciones |
 
 ---
 
@@ -123,6 +127,7 @@ las categorías por debajo de 80.
 | 2026-12-16 | `lai code` con exit code real, sin archivos inválidos con `--yolo`, y benchmark avanzado reproducible; salud interna se mantiene en 80 | `cargo test --test code_failure_exit`, `scripts/benchmark_models.py`, `DOCS/CAMBIOS_2026-12-16_CODIGO_EXIT_BENCHMARK.md` |
 | 2026-12-16 | `doctor --strict` valida el modelo configurado y tool calling; `plan execute --plan-only` elimina ambigüedad | `lai doctor --strict`, `lai plan execute --help`, `DOCS/CAMBIOS_2026-12-16_DOCTOR_STRICT.md` |
 | 2026-12-16 | Estancamiento con progreso verificado por tests fallidos; nota 75 sin subir hasta campaña n≥30 | `cargo test --lib stagnation::tests`, `DOCS/CAMBIOS_2026-12-16_STAGNATION_PROGRESS.md` |
+| 2026-12-16 | Estancamiento 75→78: identidad de fallo sin parche/archivos, hash sin `id`, intento solo tras edición; batería e2e n=30 sin falsos positivos y StopBranch 10/10 con 4 parches. Observabilidad 78→80: `task_id` en `LlmCall`, duración real y `gen_ai.*` verificados sobre JSONL | `cargo test --test stagnation_battery -- --ignored`, `cargo test --test stagnation_battery stagnation_branch_after_four_distinct_patches -- --ignored`, `DOCS/CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md` |
 
 ---
 

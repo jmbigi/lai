@@ -152,13 +152,14 @@ pub async fn cmd_chat(
     base_url: &str,
     allow_remote: bool,
 ) -> anyhow::Result<()> {
-    let llm =
+    let mut llm =
         LlmClient::new(base_url.to_string(), model.to_string()).with_allow_remote(allow_remote);
     let prompt_str = prompt.join(" ");
 
     // Session/task tracking for tool context
     let session_id = uuid::Uuid::new_v4().to_string();
     let task_id = uuid::Uuid::new_v4().to_string();
+    llm = llm.with_task_id(task_id.clone());
     let mut iteration: u32 = 0;
 
     // Load project context
@@ -504,13 +505,14 @@ pub async fn cmd_code(
     base_url: &str,
     allow_remote: bool,
 ) {
-    let client =
+    let mut client =
         LlmClient::new(base_url.to_string(), model.to_string()).with_allow_remote(allow_remote);
     let tools = ToolRegistry::new();
     let max_iterations: i32 = 3;
 
     let session_id = uuid::Uuid::new_v4().to_string();
     let task_id = uuid::Uuid::new_v4().to_string();
+    client = client.with_task_id(task_id.clone());
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let tool_ctx = crate::tools::ToolContext::new()
         .with_session(session_id.clone())
@@ -2514,7 +2516,8 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     println!("   Temperature: {}", temperature);
     let mut llm = LlmClient::new(base_url.to_string(), model.to_string())
         .with_allow_remote(allow_remote)
-        .with_temperature(temperature);
+        .with_temperature(temperature)
+        .with_task_id(task_id.clone());
     if no_native_tools {
         llm = llm.with_supports_native_tools(false);
     }
@@ -2554,7 +2557,8 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                         );
                         llm = LlmClient::new(profile.endpoint.clone(), profile.model.clone())
                             .with_allow_remote(allow_remote)
-                            .with_temperature(temperature);
+                            .with_temperature(temperature)
+                            .with_task_id(task_id.clone());
                         if no_native_tools {
                             llm = llm.with_supports_native_tools(false);
                         }
@@ -3395,23 +3399,15 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                         });
                         break 'agent;
                     }
-                    Ok(TestRun::Failed(output)) => {
+                    Ok(TestRun::Failed(_output)) => {
                         last_tests_passed = Some(false);
                         println!("⚠ Tests failed after the agent stopped; asking for a fix.");
-                        if let Some(reason) = stagnation_stop(
-                            &mut stagnation,
-                            &output,
-                            &tool_batch_hash(&tool_calls),
-                            task,
-                            Some(modified_files_this_turn.clone()),
-                        ) {
-                            eprintln!("⛔ {reason}");
-                            emit(crate::tools::AgentEvent::TaskComplete {
-                                success: false,
-                                summary: reason,
-                            });
-                            break 'agent;
-                        }
+                        // No se registra como intento nuevo: la verificación
+                        // posterior al cierre re-ejecuta la misma suite que la
+                        // verificación tras la última edición. Observarla otra
+                        // vez contaba el mismo estado dos veces y detenía ramas
+                        // que acababan de aplicar un parche distinto. Los
+                        // intentos se cuentan tras cada edición (abajo).
                         messages.push(crate::llm::Message {
                             role: "user".into(),
                             content: format!(
@@ -5439,10 +5435,51 @@ fn tool_batch_hash(tool_calls: &[serde_json::Value]) -> String {
     use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
     for call in tool_calls {
-        hasher.update(call.to_string().as_bytes());
+        // Solo nombre y argumentos: el `id` lo inventa el modelo en cada
+        // llamada y no forma parte del parche. Hashearlo impedía detectar el
+        // mismo parche repetido (cada reintento traía un id distinto).
+        let name = call.get("tool").and_then(|v| v.as_str()).unwrap_or("");
+        let arguments = call
+            .get("arguments")
+            .cloned()
+            .unwrap_or(serde_json::Value::Null);
+        hasher.update(name.as_bytes());
+        hasher.update(b"\0");
+        hasher.update(arguments.to_string().as_bytes());
         hasher.update(b"\n");
     }
     format!("{:x}", hasher.finalize())
+}
+
+#[cfg(test)]
+mod stagnation_hash_tests {
+    use super::tool_batch_hash;
+    use serde_json::json;
+
+    #[test]
+    fn identical_patch_ignores_tool_call_id() {
+        let a = vec![json!({
+            "tool": "write_file",
+            "id": "call-1",
+            "arguments": {"path": "a.py", "content": "x"}
+        })];
+        let b = vec![json!({
+            "tool": "write_file",
+            "id": "call-2",
+            "arguments": {"path": "a.py", "content": "x"}
+        })];
+        assert_eq!(
+            tool_batch_hash(&a),
+            tool_batch_hash(&b),
+            "el id de la tool call no forma parte del parche"
+        );
+        let c = vec![json!({
+            "tool": "write_file",
+            "id": "call-3",
+            "arguments": {"path": "a.py", "content": "y"}
+        })];
+        assert_ne!(tool_batch_hash(&a), tool_batch_hash(&c));
+    }
 }
 
 /// Registra el fallo en el detector y devuelve un motivo si hay que detenerse.
@@ -7218,7 +7255,8 @@ pub async fn cmd_repair(
     let attempts = max_attempts.max(1);
     let llm = LlmClient::new(base_url.to_string(), model.to_string())
         .with_allow_remote(allow_remote)
-        .with_temperature(0.2);
+        .with_temperature(0.2)
+        .with_task_id(task_id.clone());
 
     let original_for_prompt = if original.chars().count() > 12_000 {
         format!(

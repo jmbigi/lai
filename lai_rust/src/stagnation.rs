@@ -79,16 +79,20 @@ impl FailureFingerprint {
     }
 
     /// Clave estable para comparar intentos.
+    ///
+    /// Identifica el **fallo**, no el intento: no incluye `patch_hash` ni
+    /// `modified_files`. Así el mismo fallo se acumula entre parches distintos
+    /// y `max_without_progress` puede detectar «cambios irrelevantes»; el
+    /// parche concreto se compara por separado en `StagnationDetector::observe`
+    /// (etiqueta `patch#hipótesis`), que dispara `StopIdenticalPatch`.
     pub fn key(&self) -> String {
         format!(
-            "{}|{}|{}|{}|{}|{}|{}",
+            "{}|{}|{}|{}|{}",
             self.error_type,
             self.normalized_message,
             self.relevant_symbols.join(","),
             self.failure_location.clone().unwrap_or_default(),
             self.failing_tests.join(","),
-            self.modified_files.join(","),
-            self.patch_hash.clone().unwrap_or_default()
         )
     }
 }
@@ -392,6 +396,46 @@ mod tests {
         let a = fp("error[E0308]: mismatched types");
         let b = fp("error[E0599]: no method named `foo`");
         assert_ne!(a.key(), b.key());
+    }
+
+    #[test]
+    fn patch_hash_is_not_part_of_the_failure_identity() {
+        let with = |patch: &str| {
+            FailureFingerprint::from_output_extended(
+                "test failed: assert 1 == 2",
+                &[],
+                &[],
+                None,
+                None,
+                Some(patch.to_string()),
+                Vec::new(),
+            )
+        };
+        assert_eq!(
+            with("patch-a").key(),
+            with("patch-b").key(),
+            "el mismo fallo con parches distintos debe acumularse para StopBranch"
+        );
+    }
+
+    #[test]
+    fn modified_files_are_not_part_of_the_failure_identity() {
+        let with = |files: &[&str]| {
+            FailureFingerprint::from_output_extended(
+                "test failed: assert 1 == 2",
+                &[],
+                &[],
+                None,
+                Some(files.iter().map(|f| f.to_string()).collect()),
+                None,
+                Vec::new(),
+            )
+        };
+        assert_eq!(
+            with(&["a.py"]).key(),
+            with(&["discard.py"]).key(),
+            "cambiar archivos irrelevantes no cambia la identidad del fallo"
+        );
     }
 
     #[test]

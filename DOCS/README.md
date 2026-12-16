@@ -59,6 +59,7 @@ describe what was true on their date.
 | [PREREGISTRO_ROUTER_ENERGETICO_2026-12-14.md](PREREGISTRO_ROUTER_ENERGETICO_2026-12-14.md) | Pre-registration: energy tiebreak in adaptive routing + RAPL rollover (Reglas 11/16/17/18) |
 | [PREREGISTRO_GENERACION_VERIFICADA_2026-12-14.md](PREREGISTRO_GENERACION_VERIFICADA_2026-12-14.md) | Pre-registration: verified project generation (Reglas 6/15/16/17/18) |
 | [PREREGISTRO_MEMORIA_AUTO_2026-12-14.md](PREREGISTRO_MEMORIA_AUTO_2026-12-14.md) | Pre-registration: episodic memory injection in auto (REQ-040, Regla 18) |
+| [PREREGISTRO_ESTANCAMIENTO_2026-12-16.md](PREREGISTRO_ESTANCAMIENTO_2026-12-16.md) | Pre-registration: stagnation battery n=30 with a scripted model (Regla 18) |
 | [PREREGISTRO_SWE_MUESTRA_PREPARADA_2026-12-14.md](PREREGISTRO_SWE_MUESTRA_PREPARADA_2026-12-14.md) | Pre-registration: SWE run over already-prepared images (availability sample, Regla 18) |
 | [MEDICION_THINKING_CALIDAD_3_2026-12-09.md](MEDICION_THINKING_CALIDAD_3_2026-12-09.md) | Measured quality with/without thinking truncation at n=30 (Regla 12/18) |
 | [MEDICION_THINKING_CALIDAD_2026-12-09.md](MEDICION_THINKING_CALIDAD_2026-12-09.md) | Measured quality with/without thinking truncation (Regla 14/18) |
@@ -157,6 +158,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md](CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md) | Estancamiento con identidad de fallo correcta, batería e2e n=30 y traza `task_id`/`gen_ai.*` |
 | [CAMBIOS_2026-12-16_STAGNATION_PROGRESS.md](CAMBIOS_2026-12-16_STAGNATION_PROGRESS.md) | Estancamiento con progreso verificado: menos tests fallidos no se trata como el mismo fallo |
 | [CAMBIOS_2026-12-16_DOCTOR_STRICT.md](CAMBIOS_2026-12-16_DOCTOR_STRICT.md) | `doctor --strict` con sonda real de tool calling, modelo configurado y `plan --plan-only` |
 | [CAMBIOS_2026-12-16_CODIGO_EXIT_BENCHMARK.md](CAMBIOS_2026-12-16_CODIGO_EXIT_BENCHMARK.md) | `lai code` con exit code real, sin archivos inválidos con `--yolo`, y benchmark avanzado de modelos |

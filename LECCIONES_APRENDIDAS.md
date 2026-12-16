@@ -367,3 +367,20 @@ documentos de raíz enlazados y enlaces relativos) y se integró en `make check`
 en pre-commit. Registrada como `L-2026-069`.
 
 ---
+
+## 2026-12-16 — Un estado observado dos veces no son dos intentos
+
+La verificación tras una edición y la verificación tras el cierre del modelo
+miraban el mismo estado. El detector lo contaba como dos intentos y detenía
+ramas que acababan de reducir los tests fallidos (reproducido: 3→2 fallos y
+parada como «parche idéntico»). El hash del parche incluía el `id` que inventa
+el modelo, y la clave del fallo incluía el parche y los archivos, así que ni el
+parche repetido ni el mismo fallo entre parches se acumulaban.
+
+Lección: se cuentan intentos (una edición + su verificación), no ejecuciones de
+la suite. La identidad del fallo es el error; el parche se compara aparte. Se
+verificó con una batería e2e n=30 y un modelo guionizado: 10/10 ramas
+convergentes sin falsos positivos, 10/10 parches idénticos detenidos.
+Registrada como `L-2026-097`.
+
+---

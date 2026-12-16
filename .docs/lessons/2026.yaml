@@ -1758,3 +1758,24 @@
     escritura propia y comparar contenido, no solo la ruta.
   estado: implementada
   fecha: 2026-12-11
+
+- id: L-2026-097
+  proyecto: lai
+  fase: estancamiento
+  categoria: verificacion
+  problema: >-
+    El detector de estancamiento contaba dos veces el mismo estado: la
+    verificación tras la edición y la verificación tras el cierre del modelo.
+    Una rama que reducía tests fallidos se detenía como "parche idéntico".
+    Además, el hash del parche incluía el id de la tool call y la clave del
+    fallo incluía el parche y los archivos, de modo que el mismo parche repetido
+    y el mismo fallo con parches distintos nunca se acumulaban.
+  recomendacion: >-
+    Contar intentos, no verificaciones: observar el detector solo tras una
+    edición. La identidad del fallo es el error (tipo, mensaje normalizado,
+    ubicación, tests); el parche se compara aparte. Nunca hashear campos que el
+    modelo inventa por llamada (id). Medir con un modelo guionizado n=30 antes
+    de declarar mejoras: la campaña detectó el falso positivo que los tests
+    unitarios no veían.
+  estado: implementada
+  fecha: 2026-12-16

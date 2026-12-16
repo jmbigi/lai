@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Estancamiento con identidad de fallo correcta y traza correlacionada**:
+  `tool_batch_hash` ignora el `id` de la tool call; `FailureFingerprint::key`
+  identifica el fallo (no el parche ni los archivos) para que `StopBranch`
+  acumule intentos; la re-verificación al cierre ya no cuenta como intento
+  nuevo; `LlmClient` propaga `task_id` a `LlmCall` con duración real y
+  atributos `gen_ai.*`. Batería e2e n=30 con modelo guionizado (10/10 converge
+  sin falso positivo, 10/10 parche idéntico detenido, 0/10 paradas prematuras).
+  Ver `DOCS/CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md` y
+  `DOCS/PREREGISTRO_ESTANCAMIENTO_2026-12-16.md`.
 - **Estancamiento con progreso verificado**: `StagnationDetector` compara el
   número de tests fallidos entre intentos; si baja, limpia el historial de
   estancamiento en vez de detener la rama por un mensaje de error parecido. Basado en ProD
