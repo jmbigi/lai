@@ -1855,7 +1855,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         allow_remote,
         profile,
         verify,
-        streaming: _,
+        streaming,
         session_id,
         event_tx,
         structured_planning,
@@ -3010,14 +3010,10 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             });
         }
 
-        // STREAMING MODE: Use chat_with_native_tools_stream for real-time events
-        // For now, fall back to non-streaming with event emission
-        // Proper SSE parsing will be implemented in a future iteration
         let stream_usage: Option<serde_json::Value>;
         let content_buffer: String;
         let tool_calls_received: Vec<crate::llm::ToolCall>;
 
-        // Use non-streaming with simulated streaming events
         emit(crate::tools::AgentEvent::IterationStart {
             iteration,
             total: max_iterations,
@@ -3116,13 +3112,31 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             }
         }
 
+        let used_streaming = streaming && llm.supports_native_tools();
         let result = if llm.supports_native_tools() {
-            llm.chat_with_native_tools(
-                messages.clone(),
-                Some(native_tool_schemas.clone()),
-                Some(crate::llm::ToolChoice::Auto),
-            )
-            .await
+            if streaming {
+                let emit_stream = emit;
+                llm.chat_with_native_tools_streaming(
+                    messages.clone(),
+                    Some(native_tool_schemas.clone()),
+                    Some(crate::llm::ToolChoice::Auto),
+                    |delta| {
+                        if !delta.is_empty() {
+                            emit_stream(crate::tools::AgentEvent::ContentDelta {
+                                content: delta.to_string(),
+                            });
+                        }
+                    },
+                )
+                .await
+            } else {
+                llm.chat_with_native_tools(
+                    messages.clone(),
+                    Some(native_tool_schemas.clone()),
+                    Some(crate::llm::ToolChoice::Auto),
+                )
+                .await
+            }
         } else {
             // Modelos sin tool calling nativo (p. ej. deepseek-coder-v2:16b):
             // el catálogo ya está en el system prompt; el método evita
@@ -3143,8 +3157,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                 content_buffer = outcome.message.content;
                 tool_calls_received = outcome.message.tool_calls.unwrap_or_default();
 
-                // Emit content as a single delta for TUI
-                if !content_buffer.is_empty() {
+                // Con streaming SSE los deltas ya se emitieron al recibirse;
+                // en modo no-streaming se emite el contenido ensamblado una vez.
+                if !used_streaming && !content_buffer.is_empty() {
                     emit(crate::tools::AgentEvent::ContentDelta {
                         content: content_buffer.clone(),
                     });

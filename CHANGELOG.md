@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Observabilidad (categoría 19, 80→84)**: exportador OTLP/HTTP JSON de
+  spans `gen_ai.*` (`otel.rs`, feature `otel`,
+  `OTEL_EXPORTER_OTLP_ENDPOINT`) y streaming SSE real en
+  `lai auto --streaming` con `LlmCall` (tokens/usage, deltas y tool calls
+  incrementales). Tests `otlp_export`, `streaming_telemetry` y
+  `streaming_auto_test`. Ver `DOCS/CAMBIOS_2026-12-17_OTLP_STREAMING.md`.
 - **Reglas 23 y 24 de gobernanza**: contención emocional y autonomía
   responsable; fidelidad al alcance, humildad estructural y verificación en la
   realidad de la IA. Añadidas a `DOCUMENTACION_REGLAS.md` (numeración 1–24),

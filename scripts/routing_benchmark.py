@@ -130,6 +130,47 @@ EXTRACTION: list[tuple[str, str]] = [
 ]
 
 
+EXTRACTION_H3: list[tuple[str, str]] = [
+    (f"Cliente {name}, pedido {code}, {extra}", code)
+    for name, code, extra in [
+        ("Alicia", "P-4751", "urgente"),
+        ("Bruno", "P-4862", "confirmado"),
+        ("Carmen", "P-4973", "enviado"),
+        ("Daniel", "P-5084", "pendiente"),
+        ("Esther", "P-5195", "prioritario"),
+        ("Felipe", "P-5206", "pagado"),
+        ("Gloria", "P-5317", "revisado"),
+        ("Héctor", "P-5428", "entregado"),
+        ("Inés", "P-5539", "cancelado"),
+        ("Javier", "P-5641", "abierto"),
+        ("Karen", "P-5752", "cerrado"),
+        ("Lorenzo", "P-5863", "facturado"),
+        ("Mónica", "P-5974", "en tránsito"),
+        ("Nicolás", "P-6085", "retenido"),
+        ("Olga", "P-6196", "aprobado"),
+        ("Pilar", "P-6207", "rechazado"),
+        ("Quique", "P-6318", "en preparación"),
+        ("Rosa", "P-6429", "enviado hoy"),
+        ("Samuel", "P-6531", "prioritario"),
+        ("Tania", "P-6642", "pendiente"),
+    ]
+] + [
+    (f"Pedido {code} registrado para {client}", code)
+    for code, client in [
+        ("P-6753", "Ana Belén"),
+        ("P-6864", "Carlos Gil"),
+        ("P-6975", "Diana Ruiz"),
+        ("P-7086", "Eugenio Paz"),
+        ("P-7197", "Fátima Luna"),
+        ("P-7208", "Gabriel Soto"),
+        ("P-7319", "Helena Vera"),
+        ("P-7421", "Ignacio Ríos"),
+        ("P-7532", "Julia Campos"),
+        ("P-7643", "Kevin Mora"),
+    ]
+]
+
+
 def wilson(successes: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
     if n <= 0:
         return (0.0, 0.0)
@@ -147,6 +188,8 @@ def normalize(text: str, cls: str) -> str:
             if label in cleaned:
                 return "facturacion" if label.startswith("factur") else label
         return cleaned.split()[0] if cleaned else ""
+    if cls.startswith("extraction"):
+        return cleaned.split()[0].upper() if cleaned else ""
     for label in ("bug", "error", "mal", "incorrecto", "ok", "correcto", "bien"):
         if cleaned.startswith(label):
             if label in ("bug", "error", "mal", "incorrecto"):
@@ -161,7 +204,7 @@ def build_prompt(cls: str, text: str) -> str:
             "Clasifica el mensaje en una sola palabra: facturacion, soporte o "
             f"ventas. Responde solo la etiqueta.\nMensaje: {text}\nEtiqueta:"
         )
-    if cls == "extraction":
+    if cls.startswith("extraction"):
         return (
             "Extrae el codigo de pedido y responde solo con el codigo.\n"
             "Ejemplos:\nTexto: Cliente Ana, pedido P-1042, urgente\nCodigo: P-1042\n"
@@ -214,7 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument(
         "--suite",
-        choices=["full", "classification", "code_review", "extraction"],
+        choices=["full", "classification", "code_review", "extraction", "extraction_h3"],
         default="full",
         help="Clase(s) a evaluar",
     )
@@ -225,8 +268,12 @@ def main(argv: list[str] | None = None) -> int:
         "classification": CLASSIFICATION,
         "code_review": CODE_REVIEW,
         "extraction": EXTRACTION,
+        "extraction_h3": EXTRACTION_H3,
     }
-    classes = list(task_groups) if args.suite == "full" else [args.suite]
+    if args.suite == "full":
+        classes = ["classification", "code_review", "extraction", "extraction_h3"]
+    else:
+        classes = [args.suite]
     tasks = [
         (cls, text, expected)
         for cls in classes

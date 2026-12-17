@@ -391,6 +391,16 @@ pub fn record_llm_call(
     success: bool,
     error: Option<String>,
 ) {
+    #[cfg(feature = "otel")]
+    crate::otel::record_llm_span(
+        task_id,
+        model,
+        prompt_tokens,
+        completion_tokens,
+        duration,
+        success,
+        error.as_deref(),
+    );
     with_telemetry(|t| {
         t.inc_llm_calls();
         let event = TelemetryEvent {

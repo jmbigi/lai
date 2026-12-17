@@ -3,8 +3,9 @@
 //! --allow-remote is set.
 
 use anyhow::Result;
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -1205,6 +1206,299 @@ impl LlmClient {
             max_tokens,
         )
         .await
+    }
+
+    /// Streaming SSE real con tool calling nativo (OpenAI-compatible).
+    ///
+    /// Parsea los eventos `data: {...}` de `/chat/completions` (`stream: true`),
+    /// ensambla el contenido y los `tool_calls` incrementales por `index`,
+    /// invoca `on_content_delta` con cada fragmento de texto y registra una
+    /// llamada `LlmCall` en la telemetría con la duración real y el `usage`
+    /// recibido (si el servidor lo envía en el último chunk).
+    pub async fn chat_with_native_tools_streaming<F>(
+        &self,
+        messages: Vec<Message>,
+        tools: Option<Vec<ToolSchema>>,
+        tool_choice: Option<ToolChoice>,
+        mut on_content_delta: F,
+    ) -> Result<ChatOutcome>
+    where
+        F: FnMut(&str),
+    {
+        let payload = NativeChatRequest {
+            model: self.model.clone(),
+            messages,
+            tools: if self.supports_native_tools {
+                tools
+            } else {
+                None
+            },
+            tool_choice: if self.supports_native_tools {
+                tool_choice
+            } else {
+                None
+            },
+            stream: Some(true),
+            temperature: Some(self.temperature),
+            max_tokens: Some(4096),
+            top_p: Some(0.95),
+            top_k: Some(20),
+            chat_template_kwargs: Some(HashMap::from([(
+                "enable_thinking".into(),
+                serde_json::Value::Bool(false),
+            )])),
+            cache_prompt: Some(self.cache_prompt()),
+            draft_model: self.draft_model.clone(),
+            lora_adapter: self.lora_adapter.clone(),
+            grammar: None,
+            json_schema: None,
+            kv_cache_type: self.kv_cache_type.clone(),
+            context_window: Some(8192),
+        };
+
+        let started = std::time::Instant::now();
+        let resp = match self.chat_request()?.json(&payload).send().await {
+            Ok(resp) => resp,
+            Err(error) => {
+                crate::telemetry::record_llm_call(
+                    &self.task_id,
+                    &self.model,
+                    None,
+                    None,
+                    None,
+                    None,
+                    started.elapsed(),
+                    false,
+                    Some(error.to_string()),
+                );
+                return Err(error.into());
+            }
+        };
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            let error = format!("HTTP {}: {}", status, text);
+            crate::telemetry::record_llm_call(
+                &self.task_id,
+                &self.model,
+                None,
+                None,
+                None,
+                None,
+                started.elapsed(),
+                false,
+                Some(error.clone()),
+            );
+            anyhow::bail!(error);
+        }
+
+        let mut stream = resp.bytes_stream();
+        let mut buffer = String::new();
+        let mut content = String::new();
+        let mut tool_calls: BTreeMap<usize, (String, String, String)> = BTreeMap::new();
+        let mut finish_reason: Option<String> = None;
+        let mut usage = serde_json::Value::Null;
+        let mut timings: Option<serde_json::Value> = None;
+        let mut stream_error: Option<String> = None;
+
+        let process_line = |line: &str,
+                            content: &mut String,
+                            tool_calls: &mut BTreeMap<usize, (String, String, String)>,
+                            finish_reason: &mut Option<String>,
+                            usage: &mut serde_json::Value,
+                            timings: &mut Option<serde_json::Value>,
+                            on_content_delta: &mut F| {
+            let line = line.trim_end_matches('\r');
+            let Some(data) = line.strip_prefix("data:") else {
+                return;
+            };
+            let data = data.trim();
+            if data.is_empty() || data == "[DONE]" {
+                return;
+            }
+            let Ok(chunk) = serde_json::from_str::<serde_json::Value>(data) else {
+                return;
+            };
+            if let Some(chunk_usage) = chunk.get("usage") {
+                if chunk_usage.is_object() {
+                    *usage = chunk_usage.clone();
+                }
+            }
+            if let Some(chunk_timings) = chunk.get("timings") {
+                if !chunk_timings.is_null() {
+                    *timings = Some(chunk_timings.clone());
+                }
+            }
+            let Some(choice) = chunk
+                .get("choices")
+                .and_then(|c| c.as_array())
+                .and_then(|choices| choices.first())
+            else {
+                return;
+            };
+            if let Some(reason) = choice.get("finish_reason").and_then(|v| v.as_str()) {
+                *finish_reason = Some(reason.to_string());
+            }
+            let delta = choice.get("delta").or_else(|| choice.get("message"));
+            let Some(delta) = delta else {
+                return;
+            };
+            if let Some(text) = delta.get("content").and_then(|v| v.as_str()) {
+                if !text.is_empty() {
+                    content.push_str(text);
+                    on_content_delta(text);
+                }
+            }
+            if let Some(calls) = delta.get("tool_calls").and_then(|v| v.as_array()) {
+                for (position, call) in calls.iter().enumerate() {
+                    let index = call
+                        .get("index")
+                        .and_then(|v| v.as_u64())
+                        .map(|v| v as usize)
+                        .unwrap_or(position);
+                    let entry = tool_calls.entry(index).or_default();
+                    if let Some(id) = call.get("id").and_then(|v| v.as_str()) {
+                        if !id.is_empty() {
+                            entry.0 = id.to_string();
+                        }
+                    }
+                    if let Some(function) = call.get("function") {
+                        if let Some(name) = function.get("name").and_then(|v| v.as_str()) {
+                            if !name.is_empty() {
+                                entry.1 = name.to_string();
+                            }
+                        }
+                        if let Some(arguments) = function.get("arguments") {
+                            match arguments {
+                                serde_json::Value::String(text) => entry.2.push_str(text),
+                                serde_json::Value::Null => {}
+                                other => {
+                                    if entry.2.is_empty() {
+                                        entry.2 = other.to_string();
+                                    } else {
+                                        entry.2.push_str(&other.to_string());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        };
+
+        while let Some(chunk) = stream.next().await {
+            match chunk {
+                Ok(bytes) => {
+                    buffer.push_str(&String::from_utf8_lossy(&bytes));
+                    while let Some(position) = buffer.find('\n') {
+                        let line: String = buffer.drain(..=position).collect();
+                        process_line(
+                            &line,
+                            &mut content,
+                            &mut tool_calls,
+                            &mut finish_reason,
+                            &mut usage,
+                            &mut timings,
+                            &mut on_content_delta,
+                        );
+                    }
+                }
+                Err(error) => {
+                    stream_error = Some(error.to_string());
+                    break;
+                }
+            }
+        }
+        if stream_error.is_none() && !buffer.trim().is_empty() {
+            let line = std::mem::take(&mut buffer);
+            process_line(
+                &line,
+                &mut content,
+                &mut tool_calls,
+                &mut finish_reason,
+                &mut usage,
+                &mut timings,
+                &mut on_content_delta,
+            );
+        }
+
+        if let Some(error) = stream_error {
+            crate::telemetry::record_llm_call(
+                &self.task_id,
+                &self.model,
+                None,
+                None,
+                None,
+                None,
+                started.elapsed(),
+                false,
+                Some(error.clone()),
+            );
+            anyhow::bail!("stream error: {}", error);
+        }
+
+        let cache_n = timings
+            .as_ref()
+            .and_then(|t| t.get("cache_n"))
+            .and_then(|v| v.as_u64());
+        let prompt_n = timings
+            .as_ref()
+            .and_then(|t| t.get("prompt_n"))
+            .and_then(|v| v.as_u64());
+        if let Some(timings) = &timings {
+            log_timings(timings);
+        }
+        let prompt_tokens = usage.get("prompt_tokens").and_then(|v| v.as_u64());
+        let completion_tokens = usage.get("completion_tokens").and_then(|v| v.as_u64());
+        crate::telemetry::record_llm_call(
+            &self.task_id,
+            &self.model,
+            prompt_tokens,
+            completion_tokens,
+            cache_n,
+            prompt_n,
+            started.elapsed(),
+            true,
+            None,
+        );
+
+        let assembled_calls: Vec<ToolCall> = tool_calls
+            .into_values()
+            .enumerate()
+            .map(|(i, (id, name, arguments))| ToolCall {
+                id: if id.is_empty() {
+                    format!("call_{i}")
+                } else {
+                    id
+                },
+                call_type: default_call_type(),
+                function: ToolFunction {
+                    name,
+                    arguments: if arguments.is_empty() {
+                        "{}".to_string()
+                    } else {
+                        arguments
+                    },
+                },
+            })
+            .collect();
+
+        Ok(ChatOutcome {
+            message: Message {
+                role: "assistant".to_string(),
+                content,
+                tool_calls: if assembled_calls.is_empty() {
+                    None
+                } else {
+                    Some(assembled_calls)
+                },
+                tool_call_id: None,
+                name: None,
+            },
+            finish_reason,
+            usage,
+            timings,
+        })
     }
 
     /// Streaming chat with native tool calling

@@ -184,6 +184,11 @@ enum Commands {
             help = "Enable Tool RAG + Active Inference for intelligent tool selection (REQ-051, REQ-054, REQ-055)"
         )]
         tool_rag: bool,
+        #[arg(
+            long,
+            help = "Use real SSE streaming for model responses (native tool calling) with LlmCall telemetry"
+        )]
+        streaming: bool,
     },
     /// Run RepoMap indexer
     RepoMap {
@@ -868,8 +873,26 @@ async fn main() -> anyhow::Result<()> {
         eprintln!("[debug] model={} base_url={}", cli.model, cli.base_url);
     }
 
-    // Initialize local telemetry (OTel feature disabled due to version conflicts)
+    // Initialize local telemetry.
     let _ = telemetry::Telemetry::init(telemetry::TelemetryConfig::default());
+    // OpenTelemetry is opt-in via env (feature "otel"): only initialize the
+    // subscriber/provider when OTel or an OTLP endpoint is requested.
+    #[cfg(feature = "otel")]
+    let _otel_guard = {
+        let enabled =
+            std::env::var("LAI_OTEL_ENABLED").is_ok() || otel::otlp_traces_endpoint().is_some();
+        if enabled {
+            match otel::init_telemetry() {
+                Ok(guard) => Some(guard),
+                Err(e) => {
+                    eprintln!("otel init: {e}");
+                    None
+                }
+            }
+        } else {
+            None
+        }
+    };
 
     match cli.command {
         Some(Commands::Chat { prompt, .. }) => {
@@ -921,6 +944,7 @@ async fn main() -> anyhow::Result<()> {
             grammar,
             json_schema,
             tool_rag,
+            streaming,
         }) => {
             // El perfil puede fijarse por entorno (necesario para ablaciones
             // reproducibles sin cambiar la línea de comandos). `--profile`
@@ -950,7 +974,7 @@ async fn main() -> anyhow::Result<()> {
                 allow_remote: cli.allow_remote,
                 profile: &profile,
                 verify,
-                streaming: false,
+                streaming,
                 session_id: None,
                 event_tx: None,
                 structured_planning,

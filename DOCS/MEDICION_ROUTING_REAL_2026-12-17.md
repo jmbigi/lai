@@ -47,24 +47,50 @@ Pre-registrada después de H1, con clase y muestra nuevas y los mismos umbrales
 0,05); la estrategia combinada sobre 90 tareas (30 por clase) usa 3b en las
 tres clases y su latencia no baja de 0,85× la de siempre-3b.
 
-## 3. Conclusión honesta
+## 3. H3 — Extraction disjunta, 1.5b vs 3b, n=30
+
+Pre-registro: `DOCS/PREREGISTRO_ROUTING_H3_2026-12-17.md`. Muestra nueva de 30
+códigos `P-####` (4751–7643) y textos nunca usados en H1/H2; mismos umbrales
+(`acc(1.5b) >= acc(3b) - 0.05` y `lat(1.5b) <= 0.5 * lat(3b)`).
+
+| Clase | Modelo | Aciertos | Exactitud | IC95 Wilson | Latencia media |
+|---|---|---:|---:|---|---:|
+| Extraction H3 | qwen2.5-coder:1.5b | 30/30 | 1,000 | [0,886–1,000] | 0,97 s |
+| Extraction H3 | qwen2.5-coder:3b | 30/30 | 1,000 | [0,886–1,000] | 1,75 s |
+
+**H3 refutada en el criterio de latencia:** hay paridad de calidad (30/30
+ambos), pero la latencia es `0,97/1,75 = 0,554×`, por encima del límite
+pre-registrado `≤0,5×`. La estrategia por clase elige 3b en la extracción y no
+se toca el umbral a posteriori; la categoría 12 permanece en 65.
+
+**Incidencia de arnés H3:** la primera ejecución daba 0/30 porque
+`build_prompt` solo reconocía `cls == "extraction"` y `extraction_h3` cayó en
+el prompt de CodeReview (devolviendo `OK`). Se corrigió la condición a
+`cls.startswith("extraction")` y se repitió con las mismas tareas, modelos y
+umbrales.
+
+## 4. Conclusión honesta
 
 - El router estático `routing.rs` elige el menor perfil capaz dentro del límite
   de 12B; con estos dos modelos, **el modelo pequeño no es un sustituto
-  aceptable** en ninguna de las tres clases medidas.
-- El resultado **no sube la categoría 12** (permanece en 65): ambas hipótesis
-  pre-registradas se refutaron. Sirve como evidencia real de coste/calidad
-  n=30 por clase y como límite documentado.
+  aceptable** en ninguna de las tres clases medidas; 1.5b iguala calidad en
+  extracción pero no alcanza el umbral pre-registrado de latencia.
+- El resultado **no sube la categoría 12** (permanece en 65): las hipótesis
+  pre-registradas H1, H2 y H3 se refutaron. Sirve como evidencia real de
+  coste/calidad n=30 por clase y como límite documentado.
 - Observación cualitativa: qwen2.5-coder:0.5b en `generate` tendió a respuestas
   truncadas («factura» en vez de «facturacion»); no se relajó el grader para
   convertirlo en acierto.
 
-## 4. Reproducción
+## 5. Reproducción
 
 ```bash
 python scripts/routing_benchmark.py            # H1: classification + code_review + extraction
 python scripts/routing_benchmark.py --suite extraction  # H2
+python scripts/routing_benchmark.py --suite extraction_h3 \
+  --models qwen2.5-coder:1.5b qwen2.5-coder:3b                # H3
 ```
 
-JSON de evidencia: `routing_results.json` (H1) y `routing_extraction.json` (H2)
-en el scratchpad de la sesión; cifras reproducidas en este documento.
+JSON de evidencia: `routing_results.json` (H1), `routing_extraction.json` (H2)
+y `routing_h3.json` (H3) en el scratchpad de la sesión; cifras reproducidas en
+este documento.

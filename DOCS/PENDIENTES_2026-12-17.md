@@ -22,6 +22,8 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | H9 | Routing real n=30 por clase (0.5b vs 3b): H1 y H2 refutadas; nota 12 sin cambio (65) | `DOCS/MEDICION_ROUTING_REAL_2026-12-17.md` |
 | H10 | Piloto A/B memoria `auto` (0.5b/1.5b): mecanismo activo, bloqueado por `replace_lines` sin `path`; nota 11 sin cambio (65) | `DOCS/MEDICION_MEMORIA_AUTO_PILOTO_2026-12-17.md` |
 | H11 | Corrida jerárquica real 3b: árbol 10 nodos/5 hojas activado, sin completar en 285,86 s; nota 16 sin cambio (75) | `DOCS/MEDICION_JERARQUICO_REAL_2026-12-17.md` |
+| H12 | OTLP/HTTP JSON de `gen_ai.*` (feature `otel`) y streaming SSE real en `auto --streaming` con `LlmCall`; observabilidad 80→84 | `tests/otlp_export.rs`, `tests/streaming_telemetry.rs`, `tests/streaming_auto_test.rs`, `DOCS/CAMBIOS_2026-12-17_OTLP_STREAMING.md` |
+| H13 | Routing H3 (1.5b vs 3b extracción disjunta n=30): paridad 30/30, latencia 0,554× > 0,5× umbral; refutada; nota 12 sin cambio (65) | `DOCS/PREREGISTRO_ROUTING_H3_2026-12-17.md`, `DOCS/MEDICION_ROUTING_REAL_2026-12-17.md` |
 
 ## 2. Pendientes activos
 
@@ -32,8 +34,8 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | P3 | Campaña controlada de memoria en `auto` | ⚠️ | Recuperación testeada; piloto real ON/OFF activa mecanismo pero 0.5b/1.5b fallan tool args (`path`); falta modelo con tool calling válido y n≥30 oficial |
 | P4 | Validación e2e de planificación jerárquica | ⚠️ | v3 real 3b activó SPEC/PLAN y árbol 10 nodos/5 hojas; detenida a 285,86 s sin completar (CPU ~40 s/iteración; placeholder); falta corrida real exitosa con GPU/modelo mayor o tarea reducida |
 | P5 | Verificadores formales restantes | ⚠️ | Dafny/TLC/Z3/cvc5 OK; α,β-CROWN, Marabou y ERAN ausentes |
-| P6 | Streaming real en `auto`/ACP y cobertura `LlmCall` en streaming | ❌ | El camino de streaming de `auto` cae a no-streaming; `chat_with_native_tools_stream` no emite telemetría |
-| P7 | Exportación OTLP de `gen_ai.*` | ❌ | `otel.rs` no tiene exporter; feature-gated |
+| P6 | Streaming real en `auto`/ACP y cobertura `LlmCall` en streaming | ⚠️ | `auto --streaming` usa SSE real con `LlmCall` y tests e2e; falta streaming SSE en ACP |
+| P7 | Exportación OTLP de `gen_ai.*` | ✅ | `otel.rs` con `SpanExporter` OTLP/HTTP JSON (`--features otel`), span `chat <modelo>` con `gen_ai.*`, `OTEL_EXPORTER_OTLP_ENDPOINT`; test contra colector mock |
 | P8 | Calidad SWE (cuello semántico) | ❌ | Medir técnicas con modelo local (Agentless/AutoCodeRover/RepoGraph) y registrar campaña |
 | P9 | Especialistas locales | ❌ | Adaptador actual sin ganancia heldout (0/36 vs 0/36) |
 | P10 | Commit y push de la rama `windows` | ✅/pendiente de ejecución | Se ejecuta al cerrar esta sesión |
