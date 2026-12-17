@@ -117,3 +117,10 @@ es opt-in en el scope y pasa sin artefactos.
 - Se construye con `Hierarchy::from_plan` (DAG validado, olas topológicas).
 - `load` revalida invariantes: ids únicos, `node_count` y `max_depth_reached`
   reales. Un artefacto editado a mano se rechaza.
+
+## Entrenamiento especializado
+
+- `LoRATrainer` escribe `training_manifest.json` junto al adaptador con SHA-256
+  del dataset y de la configuracion (seed, epochs, qlora, rank).
+- El manifiesto acredita procedencia; no sustituye la auditoria de olvido
+  (REQ-048) ni la validacion en held-out.

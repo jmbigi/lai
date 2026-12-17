@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Manifiesto reproducible de entrenamiento**: antes de entrenar se escribe
+  `training_manifest.json` junto al adaptador con SHA-256 del dataset y de la
+  configuración, seed, epochs, qlora y rank. Permite auditar qué datos y receta
+  produjeron un adaptador. Tests 14/14. Ver
+  `DOCS/CAMBIOS_2026-12-17_TRAINING_MANIFEST.md`.
 - **Validación del árbol jerárquico al cargar**: `Hierarchy::load` comprueba
   ids únicos, `node_count` y `max_depth_reached`; un `PLAN_TREE.json` corrupto
   se rechaza con mensaje concreto. Tests 14/14. Ver

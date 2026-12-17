@@ -25,9 +25,10 @@
 //! - `LAI_LORA_TRAIN_PY`: script Python/PEFT (por defecto `lora_train.py`).
 
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use sha2::{Digest, Sha256};
+use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 /// Configuración de entrenamiento LoRA/QLoRA.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -143,6 +144,53 @@ pub struct ValidationMetrics {
     pub memory_mb: u32,
 }
 
+/// Manifiesto reproducible de una corrida de entrenamiento (Regla 19).
+///
+/// Registra el SHA-256 del dataset y de la configuración completa, más los
+/// hiperparámetros que afectan al resultado. Permite auditar después qué datos
+/// y qué receta produjeron un adaptador, sin confiar en el nombre del archivo.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TrainingManifest {
+    pub data_sha256: String,
+    pub config_sha256: String,
+    pub seed: u64,
+    pub epochs: usize,
+    pub qlora: bool,
+    pub rank: usize,
+    pub created_at_unix: u64,
+}
+
+impl TrainingManifest {
+    fn hash_bytes(bytes: &[u8]) -> String {
+        format!("{:x}", Sha256::digest(bytes))
+    }
+
+    pub fn for_config(config: &TrainingConfig, data_path: &Path) -> Result<Self, String> {
+        let data = std::fs::read(data_path)
+            .map_err(|e| format!("No se pudo leer {}: {e}", data_path.display()))?;
+        let config_json = serde_json::to_string(config).map_err(|e| e.to_string())?;
+        let created_at_unix = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_secs())
+            .unwrap_or(0);
+        Ok(Self {
+            data_sha256: Self::hash_bytes(&data),
+            config_sha256: Self::hash_bytes(config_json.as_bytes()),
+            seed: config.lora_config.seed,
+            epochs: config.lora_config.epochs,
+            qlora: config.lora_config.qlora,
+            rank: config.lora_config.rank,
+            created_at_unix,
+        })
+    }
+
+    pub fn save(&self, path: &Path) -> Result<(), String> {
+        let json = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
+        std::fs::write(path, json)
+            .map_err(|e| format!("No se pudo escribir {}: {e}", path.display()))
+    }
+}
+
 /// Entrenador LoRA/QLoRA en CPU (delegado a Python/PEFT para LoRA real).
 /// REQ-015
 ///
@@ -214,6 +262,21 @@ impl LoRATrainer {
         } else {
             self.config.data_path.clone()
         };
+
+        // Manifiesto reproducible antes de entrenar: dataset + config con SHA-256.
+        let manifest = TrainingManifest::for_config(&self.config, &data_path)?;
+        let manifest_path = self.config.adapter_output.with_extension("manifest.json");
+        if let Some(parent) = manifest_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("No se pudo crear {}: {e}", parent.display()))?;
+            }
+        }
+        manifest.save(&manifest_path)?;
+        eprintln!(
+            "📋 Manifiesto de entrenamiento: {}",
+            manifest_path.display()
+        );
 
         let mut cmd = Command::new(&python);
         cmd.arg(&script)
@@ -577,6 +640,33 @@ mod tests {
         let config = TrainingConfig::default();
         assert_eq!(config.lora_config.epochs, 3);
         assert_eq!(config.lora_config.batch_size, 1);
+    }
+
+    #[test]
+    fn manifest_hashes_dataset_and_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("train.jsonl");
+        std::fs::write(&data, "{\"a\":1}\n").unwrap();
+        let config = TrainingConfig {
+            data_path: data.clone(),
+            adapter_output: dir.path().join("adapter.gguf"),
+            ..TrainingConfig::default()
+        };
+
+        let first = TrainingManifest::for_config(&config, &data).unwrap();
+        let second = TrainingManifest::for_config(&config, &data).unwrap();
+        assert_eq!(first.data_sha256, second.data_sha256);
+        assert_eq!(first.config_sha256, second.config_sha256);
+
+        std::fs::write(&data, "{\"a\":2}\n").unwrap();
+        let changed_data = TrainingManifest::for_config(&config, &data).unwrap();
+        assert_ne!(first.data_sha256, changed_data.data_sha256);
+
+        let mut changed_config = config.clone();
+        changed_config.lora_config.seed = 7;
+        let changed_seed = TrainingManifest::for_config(&changed_config, &data).unwrap();
+        assert_ne!(changed_data.config_sha256, changed_seed.config_sha256);
+        assert_eq!(changed_seed.seed, 7);
     }
 
     #[test]

@@ -164,6 +164,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-17_TRAINING_MANIFEST.md](CAMBIOS_2026-12-17_TRAINING_MANIFEST.md) | Manifiesto reproducible de entrenamiento (SHA-256 de dataset y config) |
 | [CAMBIOS_2026-12-17_HIERARCHY_VALIDATE.md](CAMBIOS_2026-12-17_HIERARCHY_VALIDATE.md) | Validación de invariantes del árbol jerárquico al cargar `PLAN_TREE.json` |
 | [CAMBIOS_2026-12-17_NIVEL_FORMAL.md](CAMBIOS_2026-12-17_NIVEL_FORMAL.md) | Nivel 10 formal en `VerificationEngine` (Dafny/Z3/TLC, fail-closed) |
 | [CAMBIOS_2026-12-17_DATASET_DEDUP.md](CAMBIOS_2026-12-17_DATASET_DEDUP.md) | Dedup real (exacto + SimHash) en el pipeline de datos; flags antes no-op |

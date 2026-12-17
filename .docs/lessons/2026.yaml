@@ -1938,3 +1938,19 @@
     ida y vuelta feliz.
   estado: implementada
   fecha: 2026-12-17
+
+- id: L-2026-107
+  proyecto: lai
+  fase: entrenamiento
+  categoria: trazabilidad
+  problema: >-
+    Una corrida de entrenamiento registraba perdida y adaptador pero no que
+    datos ni que configuracion los produjeron. Dos adapter.gguf con el mismo
+    nombre podian venir de datasets distintos sin forma de auditarlo.
+  recomendacion: >-
+    Escribir un manifiesto ANTES de entrenar con SHA-256 del dataset resuelto y
+    de la configuracion, mas seed/epochs/qlora/rank. El manifiesto acredita
+    procedencia, no calidad: la auditoria de olvido (REQ-048) sigue siendo
+    obligatoria y separada.
+  estado: implementada
+  fecha: 2026-12-17
