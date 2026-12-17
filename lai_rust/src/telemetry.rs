@@ -171,6 +171,8 @@ pub enum TelemetryEventKind {
         duration_ms: u64,
         success: bool,
         error: Option<String>,
+        #[serde(default)]
+        profile: Option<String>,
     },
     LlmCall {
         model: String,
@@ -359,6 +361,7 @@ pub fn record_tool_call(
     duration: Duration,
     success: bool,
     error: Option<String>,
+    profile: Option<String>,
 ) {
     with_telemetry(|t| {
         t.inc_tool_calls();
@@ -375,6 +378,7 @@ pub fn record_tool_call(
                 duration_ms: duration.as_millis() as u64,
                 success,
                 error,
+                profile,
             },
             data: serde_json::json!({}),
         };
@@ -700,6 +704,7 @@ mod tests {
             None,
             Duration::from_millis(1),
             true,
+            None,
             None,
         );
         record_verification("t1", "Syntax", 1, true, "ok".into(), vec![]);

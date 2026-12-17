@@ -508,6 +508,7 @@ impl SubAgentExecutor {
                                 Duration::from_millis(tool_start.elapsed().as_millis() as u64),
                                 false,
                                 Some(format!("Args inválidos: {}", e)),
+                                None,
                             );
                             self.rollback_all(&checkpoints)?;
                             end_task_span(
@@ -642,6 +643,7 @@ impl SubAgentExecutor {
                     } else {
                         Some(result_json_for_record.to_string())
                     },
+                    None,
                 );
 
                 // Devolver el resultado al modelo en el historial. Sin esto el

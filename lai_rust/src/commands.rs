@@ -3946,6 +3946,7 @@ Do not reply with analysis or questions — act."
                     tool_started.elapsed(),
                     tool_success,
                     tool_error,
+                    Some(format!("{tool_profile:?}").to_ascii_lowercase()),
                 );
             }
 

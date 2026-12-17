@@ -32,15 +32,20 @@
   (`hierarchy_e2e_battery`, `subagent_executor`); esta fase añade trazabilidad
   de contrato, no cambia el algoritmo de agregación ni sube la nota 16.
 
-### WP-B — Perfiles de herramientas
+### WP-B — Perfiles de herramientas y telemetría
 
 - No se cambia el default ni se afirma mejora sin A/B. `lazy` sigue siendo
-  carga diferida con `load_tools`; `token_audit` y los eventos de telemetría
-  `ToolCall`/`LlmCall` permiten medir contexto, herramientas inexistentes,
-  errores y latencia en una corrida futura.
-- Experimento pendiente: pre-registrar `full` vs `lazy` (y opcional
-  `atomic/bash`) con tareas acotadas, n≥30 o batería determinista + piloto
-  real; métrica primaria cierre/1k tokens y tasa de herramientas inexistentes.
+  carga diferida con `load_tools`; `token_audit` ya audita contexto por perfil.
+- Los eventos `ToolCall` de telemetría incluyen ahora `profile`
+  (`full`/`lazy`/`atomic`/`bash`/`minimal`) en el auto loop; los llamados desde
+  subagentes registran `None`. Esto permite agrupar cierre, errores,
+  herramientas inexistentes (`load_tools`/resultados `Unknown tool`) y latencia
+  por perfil sin cambiar el comportamiento del agente.
+- Experimento pendiente: pre-registrar y ejecutar A/B `full` vs `lazy` (y
+  opcional `atomic/bash`) con tareas acotadas, n≥30 o batería determinista +
+  piloto real; métrica primaria cierre/1k tokens y tasa de herramientas
+  inexistentes. No se activa `lazy` por defecto para modelos ≤4B sin esa
+  evidencia.
 
 ### WP-D — Routing por confianza / logprobs
 
@@ -64,6 +69,7 @@
 - `cargo fmt --manifest-path lai_rust/Cargo.toml`
 - `cargo test --lib memory_injection`: 2 passed.
 - `cargo test --lib hierarchy`: 14 passed.
+- `cargo test --lib telemetry`: 5 passed.
 - `cargo clippy --all-targets -- -D warnings`: OK.
 - `python scripts/check_metarules.py`: 126 comprobaciones OK.
 - `python scripts/check_docs_index.py`: documentos sin enlaces rotos.
