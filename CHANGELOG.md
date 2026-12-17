@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Reglas 23 y 24 de gobernanza**: contención emocional y autonomía
+  responsable; fidelidad al alcance, humildad estructural y verificación en la
+  realidad de la IA. Añadidas a `DOCUMENTACION_REGLAS.md` (numeración 1–24),
+  resumidas en `README.md`/`AGENTS.md`, reflejadas en `CHECKLIST_ENTREGA.md` y
+  exigidas por `scripts/check_metarules.py`. Ver
+  `DOCS/CAMBIOS_2026-12-17_REGLAS_23_24.md`.
 - **Ronda de mejoras de calificaciones bajas (Regla 21)**: metodología de
   investigación y pre-registros; lint determinista de requisitos n=32
   (cat. 2: 75→80); batería multiarchivo n=30 con rollback SHA-256 (cat. 6:

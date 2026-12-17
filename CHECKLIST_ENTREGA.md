@@ -25,6 +25,10 @@ better-project).
       configuraciones del sistema.
 - [ ] No usé `sudo` ni instalé paquetes globales.
 - [ ] Verifiqué el destino antes de escribir o borrar (P1.28).
+- [ ] No ejecuté operaciones irreversibles sobre código crítico o datos
+      productivos bajo urgencia, apuro o presión; si eran sensibles, conté con
+      evidencia, revisión/segunda llave, backup con restauración probada,
+      rollback, permisos mínimos y auditoría (Regla 23).
 
 ## 3. Contenido no confiable (P0.13)
 
@@ -57,6 +61,12 @@ better-project).
       repositorios reconocidos, benchmarks reproducibles) en el documento de
       cambio o commit/PR. La IA/LLM se usó solo como apoyo, nunca como única
       fuente. Si no había literatura aplicable, se declaró y se midió localmente.
+- [ ] Respeté el alcance contractual del usuario sin reducirlo, ampliarlo ni
+      reinterpretarlo silenciosamente; toda afirmación factual es trazable a
+      fuente verificable o prueba ejecutada, y se verificó en la realidad en un
+      entorno seguro antes de declarar funcionamiento; si no se pudo, me detuve,
+      declaré la limitación y escalé, registrando cualquier excepción con
+      responsable, fecha, motivo y alcance (Regla 24).
 
 ## 6. Autoría y revisión humana (P1.13–P1.15)
 

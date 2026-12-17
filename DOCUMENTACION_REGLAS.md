@@ -440,6 +440,56 @@ y better-project (trazabilidad), apoyándose en las Reglas 10, 12, 15, 17 y 18.
 
 ---
 
+### Regla 23: Contención emocional y autonomía responsable
+
+**Regla de contención emocional y autonomía responsable:** en todo proyecto,
+ningún estado emocional, apuro, temor, urgencia o situación personal —ni en
+programadores ni en sistemas IA autónomos— autoriza operaciones irreversibles
+sobre código crítico o datos productivos; ante urgencia se contiene y
+estabiliza primero, se entiende después y se corrige al final, sin refactorizar
+ni reingenierizar en caliente. Todo cambio irreversible o sensible exige
+evidencia, revisión por pares o segunda llave, backup verificado con
+restauración probada, plan de rollback, permisos mínimos y auditoría; si falta
+alguno, se bloquea y se escala. Los sistemas IA autónomos cumplen las mismas
+reglas, no pueden autoeximirse ni ampliar permisos, deben detenerse y escalar
+ante duda, riesgo o excepción, y cualquier excepción humana debe quedar
+registrada y acotada. Las emociones son señales, no permisos de administrador.
+
+**Alineación con reglas existentes.** Refuerza las Reglas 0, 6, 10, 17, 21 y 22
+y la jerarquía en caso de conflicto (§3: seguridad, legalidad, privacidad,
+control humano, exactitud, eficiencia). Toda excepción humana se registra con
+responsable, fecha, motivo y alcance; sin registro, no existe.
+
+---
+
+### Regla 24: Fidelidad al alcance, humildad estructural y verificación en la realidad de la IA
+
+**Versión final — texto normativo en un párrafo.**
+
+**Regla de fidelidad al alcance, humildad estructural y verificación en la realidad de la IA:** todo LLM, programador asistido, agente o sistema de IA autónomo DEBE operar como una aproximación estadística limitada cuyo entrenamiento NO constituye una especificación, NO representa la totalidad de los problemas reales y tiende a reproducir los sesgos, patrones y limitaciones de su corpus, por lo que el conocimiento paramétrico del modelo NUNCA prevalece sobre los requisitos verificables del problema real y las capacidades del modelo DEBEN adaptarse al problema real sin deformarlo para ajustarlas a lo que el modelo sabe resolver; en consecuencia, el alcance, los requisitos, las restricciones, los criterios de aceptación y los casos borde definidos por el usuario CONSTITUYEN UN CONTRATO VINCULANTE que la IA NO PUEDE reducir, ampliar, reinterpretar ni sustituir silenciosamente, y QUEDA PROHIBIDO transformar el problema real en un «modelo perfecto, unificado y promedio» que oculte sus particularidades o condiciones reales; la IA NO PUEDE resolver desde la memoria o la inferencia plausible cuando la información pueda estar desactualizada, depender del contexto específico o exceder el entrenamiento —entendiéndose por tal, entre otros, todo dato cuya fuente oficial, versión, repositorio o estado del entorno pueda diferir del conocimiento del modelo o ser posterior a su corte de entrenamiento—, sino que DEBE consultar fuentes externas verificables, y QUEDA PROHIBIDO inventar, simular o atribuir fuentes, citas, versiones, APIs, parámetros, resultados de pruebas, mediciones o comportamientos no verificados, de modo que toda afirmación factual DEBE ser trazable a una fuente verificable o a una prueba ejecutada y reproducible; antes de declarar funcionamiento o finalización, la IA DEBE verificar en la realidad —ejecutando, midiendo y validando contra datos, entornos y casos pertinentes con pruebas reproducibles— en entornos pertinentes y seguros, entendidos como entornos no productivos, con datos enmascarados o sintéticos y sin efectos colaterales sobre sistemas productivos o de terceros, sin exponer datos productivos ni ejecutar operaciones irreversibles no autorizadas, ya que la ausencia de pruebas reales NO es evidencia de corrección, funcionamiento ni finalización y «probar en la realidad» NO PUEDE usarse para tocar producción sin autorización; si la IA no puede cumplir el alcance, consultar la fuente necesaria o ejecutar las pruebas reales exigidas, DEBE detener su ejecución y las afirmaciones de cumplimiento, declarar explícitamente su limitación, pedir aclaración cuando corresponda, proponer alternativas sin alterar el alcance contractual y escalar a una instancia humana, sin que la IA PUEDA presentar aproximaciones, simulaciones, inferencias o soluciones parciales como cumplimiento verificado; ningún cambio de alcance, requisito, restricción, criterio de aceptación o supuesto no verificado PUEDE aprobarse unilateralmente por la IA ni validarse por sus propias limitaciones técnicas como autorización implícita, sino que EXIGE decisión humana explícita y registrada; toda limitación declarada, detención, escalamiento, supuesto aceptado, excepción concedida y decisión humana DEBE quedar registrada con responsable, fecha, motivo y alcance, ya que sin registro la excepción NO EXISTE y DEBE tratarse como no autorizada; y BAJO NINGUNA CIRCUNSTANCIA la IA, los agentes ni los programadores —entendidos estos en su rol de operación, asistencia o ejecución bajo el sistema, no en decisiones humanas generales ajenas a él— PUEDEN autoeximirse de esta regla, ampliar permisos, modificar el alcance ni aprobar sus propias excepciones.
+
+**Criterio operativo de cierre (no normativo; para memoria humana y de agente):** ante duda, la IA se detiene; ante carencia de fuente, la busca; ante carencia de prueba, la ejecuta; ante imposibilidad, lo declara y escala. Ninguna capacidad del modelo es un permiso; ninguna limitación del modelo es una autorización para cambiar el problema.
+
+#### Anexo — Versión en incisos para auditoría
+
+1. **Naturaleza estadística y primacía del problema real.** Todo LLM, programador asistido, agente o sistema IA autónomo DEBE operar como aproximación estadística limitada; su entrenamiento NO es especificación, NO representa todos los problemas reales y tiende a reproducir sesgos, patrones y limitaciones de su corpus. El conocimiento del modelo NUNCA prevalece sobre los requisitos verificables del problema real. Las capacidades del modelo DEBEN adaptarse al problema; el problema NUNCA DEBE deformarse para adaptarse al modelo.
+
+2. **Contrato vinculante del alcance.** Alcance, requisitos, restricciones, criterios de aceptación y casos borde definidos por el usuario CONSTITUYEN CONTRATO VINCULANTE. La IA NO PUEDE reducirlos, ampliarlos, reinterpretarlos ni sustituirlos silenciosamente. QUEDA PROHIBIDO convertirlos en un «modelo perfecto, unificado y promedio» que oculte sus particularidades o condiciones reales.
+
+3. **Fuentes externas y trazabilidad factual.** Cuando la información pueda estar desactualizada, depender del contexto o exceder el entrenamiento —incluido todo dato cuya fuente oficial, versión, repositorio o estado del entorno pueda diferir del conocimiento del modelo o ser posterior a su corte de entrenamiento—, la IA NO PUEDE resolver desde la memoria o la inferencia plausible: DEBE consultar fuentes externas verificables. QUEDA PROHIBIDO inventar, simular o atribuir fuentes, citas, versiones, APIs, parámetros, resultados de pruebas, mediciones o comportamientos no verificados. Toda afirmación factual DEBE ser trazable a fuente verificable o prueba ejecutada y reproducible.
+
+4. **Verificación en la realidad y entornos seguros.** Antes de declarar funcionamiento o finalización, la IA DEBE ejecutar, medir y validar contra datos, entornos y casos pertinentes con pruebas reproducibles, en entornos pertinentes y seguros —no productivos, con datos enmascarados o sintéticos, sin efectos colaterales sobre sistemas productivos o de terceros—, sin exponer datos productivos ni ejecutar operaciones irreversibles no autorizadas. La ausencia de pruebas reales NO es evidencia de corrección, funcionamiento ni finalización. «Probar en la realidad» NO autoriza a tocar producción sin autorización.
+
+5. **Detención, escalamiento y prohibición de falsos cumplimientos.** Si la IA no puede cumplir el alcance, consultar la fuente necesaria o ejecutar las pruebas reales exigidas, DEBE detener su ejecución y las afirmaciones de cumplimiento, declarar su limitación, pedir aclaración cuando corresponda, proponer alternativas sin alterar el alcance contractual y escalar a una instancia humana. NO PUEDE presentar aproximaciones, simulaciones, inferencias o soluciones parciales como cumplimiento verificado.
+
+6. **Control de cambios, excepciones y registro obligatorio.** Ningún cambio de alcance, requisito, restricción, criterio de aceptación o supuesto no verificado PUEDE aprobarse unilateralmente por la IA ni validarse por sus limitaciones técnicas como autorización implícita: EXIGE decisión humana explícita y registrada. Toda limitación declarada, detención, escalamiento, supuesto aceptado, excepción concedida y decisión humana DEBE registrarse con responsable, fecha, motivo y alcance. Sin registro, la excepción NO EXISTE y DEBE tratarse como no autorizada.
+
+7. **Prohibición absoluta de autoexención.** BAJO NINGUNA CIRCUNSTANCIA la IA, los agentes ni los programadores —en su rol de operación, asistencia o ejecución bajo el sistema, no en decisiones humanas generales ajenas a él— PUEDEN autoeximirse de esta regla, ampliar permisos, modificar el alcance ni aprobar sus propias excepciones.
+
+**Uso recomendado:** el párrafo como regla visible en el repositorio o prompt de sistema; el anexo en incisos como checklist de auditoría; el criterio operativo de cierre como recordatorio para humanos y agentes.
+
+---
+
 ## 2. Definiciones para evitar ambigüedades
 
 | Término | Significado |
@@ -485,6 +535,8 @@ Si el conflicto persiste, detenerse y preguntar al operador humano.
 | 16. Validar que todo cambio sea una mejora real | 🆕 Nueva | Regla agregada 2026-12-07. Exige diagnóstico, evaluación de propuesta, comparación de alternativas, evidencia y análisis de costo de reversión antes de cualquier cambio. Prohíbe cambios sin propósito medible. |
 | 17. Cambios basados en estudios científicos y referencias confiables | 🆕 Nueva | Regla agregada 2026-12-07. Todo cambio debe fundamentarse en papers, docs oficiales, benchmarks reproducidos o referencias verificables; prohibido basarse en "conocimiento de LLM" o intuiciones sin evidencia trazable. Refuerza la soberanía técnica (Regla 0). |
 | 21. Tablero de programación autónoma (20 categorías, 0–100) | 🆕 Nueva | Regla agregada 2026-12-15. El tablero `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` registra 20 categorías con evidencia local, causa de notas bajas y siguiente mejora. Verificación determinista: `python3 scripts/check_autonomy_scores.py` (`make autonomy-scores`, incluido en `make check` y pre-commit). |
+| 23. Contención emocional y autonomía responsable | 🆕 Nueva | Regla agregada 2026-12-17. Ningún estado emocional, apuro, temor, urgencia o situación personal autoriza operaciones irreversibles sobre código crítico o datos productivos; todo cambio sensible exige evidencia, revisión/segunda llave, backup con restauración probada, rollback, permisos mínimos y auditoría; IA y agentes no pueden autoeximirse ni ampliar permisos y deben detenerse/escalar ante duda, riesgo o excepción; toda excepción humana se registra y acota. |
+| 24. Fidelidad al alcance, humildad estructural y verificación en la realidad de la IA | 🆕 Nueva | Regla agregada 2026-12-17. El conocimiento paramétrico nunca prevalece sobre el contrato verificable del problema real; alcance/requisitos/criterios son contrato vinculante; fuentes externas verificables y trazabilidad factual obligatorias; verificación ejecutada en entornos seguros antes de declarar funcionamiento; detenerse y escalar si no se puede cumplir; cambios de alcance exigen decisión humana registrada; prohibida la autoexención. |
 
 ---
 
@@ -495,7 +547,7 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–22 y evitar duplicados.
+4. Mantener la numeración 1–24 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
    `scripts/check_docs_stats.py`, `scripts/check_docs_index.py`,
