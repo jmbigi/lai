@@ -13,8 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (cat. 2: 75→80); batería multiarchivo n=30 con rollback SHA-256 (cat. 6:
   78→80); localizador n=30 (cat. 1: 78→80); batería bucle autónomo n=20 y fix
   `max_writes_per_file` 3→10 (cat. 4: 78→79); fix SQL de memoria y benchmark
-  n=32 (cat. 11: 60→65); e2e jerárquico n=10 (cat. 16: 70→75); A/B EIG n=80
-  con H1 falsada (cat. 15 sin cambio). Ver
+  n=32 (cat. 11: 60→65); e2e jerárquico n=10 (cat. 16: 70→75); WP7b plano vs
+  jerárquico n=30 (cat. 3: 70→75); política EIG top-5 por utilidad confirmada
+  en holdout n=80 (cat. 15: 78→80). Ver
   `DOCS/CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md`.
 - **Integración main→windows y shell Windows correcto**: merge de `origin/main`
   (incluye `origin/master`) en `windows`; nuevo `tools::shell_command` con

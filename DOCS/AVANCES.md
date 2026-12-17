@@ -11,6 +11,8 @@ nueva fila con el resultado y se enlaza la corrección.
 
 | Fecha | Avance | Roadmap (antes → después) | Investigación aplicada | Evidencia |
 |---|---|---|---|---|
+| 2026-12-17 | A/B DAG plano vs jerárquico n=30 con presupuesto fijo | Tablero 3: 70→75; 30/30 ambos; jerárquico 240 vs 60 peticiones; 0 fallback | ReCAP arXiv:2510.23822; LLMCompiler arXiv:2312.04511; ROMA arXiv:2602.01848 | `tests/planning_ab_battery.rs`, `DOCS/MEDICION_PLANIFICACION_AB_2026-12-17.md` |
+| 2026-12-17 | H2 inferencia activa: top-5 por `relevancia + 0,25·EIG`, confirmado en holdout n=80 | Tablero 15: 78→80 (H1 falsada en dev; H2 75/80 vs 73/80; tamaño 8,43 vs 8,75) | Friston 2017; Da Costa 2020; TinyAgent | `tool_rag.rs`, `tests/active_inference_h2.rs`, `DOCS/MEDICION_EIG_H2_2026-12-17.md` |
 | 2026-12-17 | Metodología de investigación y pre-registros por hipótesis; Fase B bloqueada por falta de modelo local | Gobernanza de mediciones: sin protocolo → pre-registro/falsación/techo honesto | Reglas 12/17/18/21/22; ISO 29148; SWE-bench; Agentless; Multi-SWE-bench; Generative Agents; LongMemEval; ReCAP; LLMCompiler | `DOCS/METODOLOGIA_INVESTIGACION_AGENTES_2026-12-17.md`, 7 `PREREGISTRO_*_2026-12-17.md` |
 | 2026-12-17 | Lint determinista de requisitos integrado en SPEC/CLI | Tablero 2: 75→80; batería n=32 recall 1,00 / FP 0 / exactitud 1,00 | ISO/IEC/IEEE 29148:2018 (requisitos no ambiguos y verificables) | `planner.rs`, `tests/requirements_ambiguity_battery.rs`, `DOCS/MEDICION_REQUISITOS_AMBIGUEDAD_2026-12-17.md` |
 | 2026-12-17 | Batería multiarchivo n=30 con tests y rollback SHA-256 | Tablero 6: 78→80; 30/30 en 15,17 s | Multi-SWE-bench arXiv:2504.02605; SWE-bench Verified | `tests/multi_file_patch_battery.rs`, `DOCS/MEDICION_MULTIARCHIVO_ROLLBACK_2026-12-17.md` |

@@ -75,6 +75,8 @@ describe what was true on their date.
 | [PREREGISTRO_BUCLE_AUTONOMO_2026-12-17.md](PREREGISTRO_BUCLE_AUTONOMO_2026-12-17.md) | Pre-registration: autonomous loop battery 20 tasks with variable duration |
 | [PREREGISTRO_MEMORIA_RETRIEVAL_2026-12-17.md](PREREGISTRO_MEMORIA_RETRIEVAL_2026-12-17.md) | Pre-registration: memory retrieval n=32 and SQL candidate-bias fix |
 | [PREREGISTRO_JERARQUICO_E2E_2026-12-17.md](PREREGISTRO_JERARQUICO_E2E_2026-12-17.md) | Pre-registration: hierarchical planning e2e battery n=10 + failed-leaf case |
+| [PREREGISTRO_PLANIFICACION_AB_2026-12-17.md](PREREGISTRO_PLANIFICACION_AB_2026-12-17.md) | Pre-registration: flat DAG vs hierarchical execution n=30 with fixed budget |
+| [PREREGISTRO_EIG_H2_2026-12-17.md](PREREGISTRO_EIG_H2_2026-12-17.md) | Pre-registration: H2 EIG top-5 utility policy confirmed on fresh n=80 holdout |
 | [PREREGISTRO_SWE_MUESTRA_PREPARADA_2026-12-14.md](PREREGISTRO_SWE_MUESTRA_PREPARADA_2026-12-14.md) | Pre-registration: SWE run over already-prepared images (availability sample, Regla 18) |
 | [MEDICION_THINKING_CALIDAD_3_2026-12-09.md](MEDICION_THINKING_CALIDAD_3_2026-12-09.md) | Measured quality with/without thinking truncation at n=30 (Regla 12/18) |
 | [MEDICION_THINKING_CALIDAD_2026-12-09.md](MEDICION_THINKING_CALIDAD_2026-12-09.md) | Measured quality with/without thinking truncation (Regla 14/18) |
@@ -123,6 +125,8 @@ describe what was true on their date.
 | [MEDICION_BUCLE_AUTONOMO_2026-12-17.md](MEDICION_BUCLE_AUTONOMO_2026-12-17.md) | Autonomous loop battery n=20: 16/16 solved, 4/4 clean stops, max_writes fix |
 | [MEDICION_MEMORIA_RETRIEVAL_2026-12-17.md](MEDICION_MEMORIA_RETRIEVAL_2026-12-17.md) | Memory retrieval n=32: Recall@3 0/32→32/32, MRR 0→1,000 after SQL fix |
 | [MEDICION_JERARQUICO_E2E_2026-12-17.md](MEDICION_JERARQUICO_E2E_2026-12-17.md) | Hierarchical e2e n=10 without fallback + failed-leaf case |
+| [MEDICION_PLANIFICACION_AB_2026-12-17.md](MEDICION_PLANIFICACION_AB_2026-12-17.md) | Flat DAG vs hierarchical n=30: both 30/30, 60 vs 240 requests, 0 fallbacks |
+| [MEDICION_EIG_H2_2026-12-17.md](MEDICION_EIG_H2_2026-12-17.md) | EIG H2 holdout n=80: 75/80 vs baseline 73/80, smaller mean set, mechanism active 80/80 |
 | [MEDICION_OLVIDO_LR_BAJO_2026-12-09.md](MEDICION_OLVIDO_LR_BAJO_2026-12-09.md) | Pre-registered hypothesis falsified: lr 20x lower did not prevent forgetting (-11,5 pp, p=0,0002) |
 | [MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md](MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md) | Real end-to-end audit: a locally trained model lost 10 pp (McNemar p=0.0008) against a 1 pp null-control noise; verdict REJECTED |
 | [MEDICION_OLVIDO_PEFT_TOOLCALL_2026-12-14.md](MEDICION_OLVIDO_PEFT_TOOLCALL_2026-12-14.md) | REQ-048 audit of the PEFT tool-call adapter: +5,34 pp, verdict Deployable (n=5224) |

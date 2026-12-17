@@ -198,24 +198,33 @@ impl ToolRAGService {
         // estáticas por nombre de herramienta.
         if self.config.enable_active_inference && self.ai_agent.is_some() {
             used_ai = true;
-            let eig_threshold = self
-                .config
-                .ai_config
-                .as_ref()
-                .map(|c| c.eig_threshold)
-                .unwrap_or(self.config.eig_threshold);
-            for tool in &crate::tool_rag::TOOL_LABELS {
-                let (eig, relevance, _efe) = Self::tool_eig_and_efe(query, tool);
-                eig_values.insert(tool.to_string(), eig as f32);
-                probabilities.insert(tool.to_string(), relevance as f32);
-
-                // Se incluye por ganancia de información o por relevancia
-                // pragmática alta (si la consulta pide explícitamente editar,
-                // la acción ya es relevante aunque su EIG epistémico sea bajo).
-                if (eig as f32 > eig_threshold || relevance >= 0.5)
-                    && !selected.contains(&tool.to_string())
-                {
-                    selected.push(tool.to_string());
+            // H2 (pre-registrado): seleccionar top-k por utilidad
+            // U = relevancia + 0.25 * EIG exacto en lugar de un umbral fijo.
+            // El umbral descartaba casi todas las herramientas (0,47 de media
+            // en el A/B n=80 de desarrollo). Se fija λ=0.25 antes del holdout.
+            let mut ranked: Vec<(String, f64, f64)> = crate::tool_rag::TOOL_LABELS
+                .iter()
+                .map(|tool| {
+                    let (eig, relevance, _efe) = Self::tool_eig_and_efe(query, tool);
+                    (tool.to_string(), relevance, eig)
+                })
+                .collect();
+            for (tool, relevance, eig) in &ranked {
+                eig_values.insert(tool.clone(), *eig as f32);
+                probabilities.insert(tool.clone(), *relevance as f32);
+            }
+            ranked.sort_by(|a, b| {
+                let ua = a.1 + 0.25 * a.2;
+                let ub = b.1 + 0.25 * b.2;
+                ub.partial_cmp(&ua)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then_with(|| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal))
+                    .then_with(|| a.0.cmp(&b.0))
+            });
+            let ai_k = self.config.max_tools.min(5);
+            for (tool, _, _) in ranked.into_iter().take(ai_k) {
+                if !selected.contains(&tool) {
+                    selected.push(tool);
                 }
             }
         }

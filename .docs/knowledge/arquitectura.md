@@ -166,3 +166,10 @@ es opt-in en el scope y pasa sin artefactos.
   `hierarchy_e2e_battery`; pre-registros y mediciones en `DOCS/*_2026-12-17.md`.
 - Sin endpoint local de modelos (Ollama/llama.cpp), la Fase B con LLM real
   queda bloqueada y no se alteran notas dependientes de modelo.
+- `ToolRAGService::select_tools` (rama Active Inference) usa H2: top-5 por
+  `relevancia + 0,25·EIG` (λ fijo pre-registrado), confirmado en holdout n=80
+  (75/80 vs 73/80 baseline). El umbral anterior quedó falsado (H1).
+- A/B DAG plano vs jerárquico n=30: ambos 30/30; jerárquico 4× peticiones en
+  tareas de un archivo (`tests/planning_ab_battery.rs`).
+- Fase B real: Ollama local iniciado en 127.0.0.1:11434; smoke con
+  `qwen2.5-coder:1.5b` lento/fallido (89,2 s, test rojo), sin campaña n≥30.

@@ -203,3 +203,87 @@ fn eig_vs_static_keyword_ab_n80() {
         treatment_nonessential_total,
     );
 }
+
+#[test]
+#[ignore = "scan de desarrollo para H2 (Regla 18): cargo test --test active_inference_ab dev_policy_scan -- --ignored --nocapture"]
+fn dev_policy_scan() {
+    let tools = ToolRegistry::new().get_tools_schema_for(ToolProfile::Full);
+    let data = dataset();
+    let mut service = ToolRAGService::new(ToolRAGConfig {
+        enable_classifier: false,
+        enable_active_inference: true,
+        max_tools: 10,
+        ..Default::default()
+    });
+    let lambdas = [0.1, 0.25, 0.5, 1.0, 2.0];
+    let mut base_union_hits = 0usize;
+    let mut base_pure_hits = 0usize;
+    let mut combined_union_hits = vec![0usize; lambdas.len()];
+    let mut combined_pure_hits = vec![0usize; lambdas.len()];
+    let mut eig_only_hits = 0usize;
+    for (query, expected) in &data {
+        let selection = service.select_tools(query, &tools).expect("select");
+        let rel = &selection.probabilities;
+        let eig = &selection.eig_values;
+        let mut base_ranked: Vec<(String, f64)> =
+            rel.iter().map(|(k, v)| (k.clone(), *v as f64)).collect();
+        base_ranked.sort_by(|a, b| {
+            b.1.partial_cmp(&a.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.0.cmp(&b.0))
+        });
+        let base_top5: Vec<String> = base_ranked.iter().take(5).map(|(k, _)| k.clone()).collect();
+        let base_union_contains =
+            base_top5.iter().any(|t| t == expected) || ESSENTIALS.contains(expected);
+        if base_top5.iter().any(|t| t == expected) {
+            base_pure_hits += 1;
+        }
+        if base_union_contains {
+            base_union_hits += 1;
+        }
+        let mut eig_ranked: Vec<(String, f64)> =
+            eig.iter().map(|(k, v)| (k.clone(), *v as f64)).collect();
+        eig_ranked.sort_by(|a, b| {
+            b.1.partial_cmp(&a.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.0.cmp(&b.0))
+        });
+        if eig_ranked.iter().take(5).any(|(t, _)| t == expected) || ESSENTIALS.contains(expected) {
+            eig_only_hits += 1;
+        }
+        for (idx, lambda) in lambdas.iter().enumerate() {
+            let mut ranked: Vec<(String, f64)> = rel
+                .iter()
+                .map(|(k, r)| {
+                    let e = eig.get(k).copied().unwrap_or(0.0) as f64;
+                    (k.clone(), *r as f64 + lambda * e)
+                })
+                .collect();
+            ranked.sort_by(|a, b| {
+                b.1.partial_cmp(&a.1)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then(a.0.cmp(&b.0))
+            });
+            let top5: Vec<String> = ranked.iter().take(5).map(|(k, _)| k.clone()).collect();
+            if top5.iter().any(|t| t == expected) {
+                combined_pure_hits[idx] += 1;
+            }
+            if top5.iter().any(|t| t == expected) || ESSENTIALS.contains(expected) {
+                combined_union_hits[idx] += 1;
+            }
+        }
+    }
+    println!(
+        "dev n={} baseline pure={} union={}; eig_only union={}",
+        data.len(),
+        base_pure_hits,
+        base_union_hits,
+        eig_only_hits
+    );
+    for (idx, lambda) in lambdas.iter().enumerate() {
+        println!(
+            "lambda={lambda}: pure={} union={}",
+            combined_pure_hits[idx], combined_union_hits[idx]
+        );
+    }
+}

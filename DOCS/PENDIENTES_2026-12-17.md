@@ -57,3 +57,6 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | C8 | Fase B bloqueada (sin modelo local) | gate en `METODOLOGIA_INVESTIGACION_AGENTES_2026-12-17.md` |
 | C9 | P2 offline n≥30 completado (30 snapshots) | `scripts/fetch_localizer_corpus.py`; `MEDICION_LOCALIZADOR_N30_2026-12-17.md` |
 | C10 | P4 jerárquico: e2e guionizado OK; falta corrida real | `MEDICION_JERARQUICO_E2E_2026-12-17.md` (75, no 80) |
+| C11 | WP7b A/B plano vs jerárquico n=30 (cat. 3: 70→75) | `MEDICION_PLANIFICACION_AB_2026-12-17.md`: 30/30 ambos; 60 vs 240 peticiones |
+| C12 | H2 EIG top-5 utilidad holdout n=80 (cat. 15: 78→80) | `MEDICION_EIG_H2_2026-12-17.md`: 75/80 vs 73/80; tamaño 8,43 vs 8,75 |
+| C13 | Fase B real: Ollama local iniciado, smoke 1.5b lento/fallido | `METODOLOGIA §2`; sin campaña n≥30 real; notas de 9/11/12/13/14/16-real sin cambio |

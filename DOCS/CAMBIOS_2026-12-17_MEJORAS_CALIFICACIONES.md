@@ -46,9 +46,19 @@
   aceptado a bloqueante (`set_nonblocking(false)`) y tolera errores transitorios
   de `accept`; eliminaba un fallo intermitente del mock en Windows al correr
   toda la suite en paralelo.
+- **WP7b / cat. 3 (70→75):** A/B pre-registrado DAG plano vs jerárquico n=30
+  con presupuesto fijo: 30/30 en ambos; plano 60 peticiones, jerárquico 240;
+  0 fallbacks; 206,8 s (`DOCS/MEDICION_PLANIFICACION_AB_2026-12-17.md`).
+- **H2 / cat. 15 (78→80):** política EIG top-5 por
+  `U = relevancia + 0,25·EIG` en `tool_rag.rs`; holdout n=80: 75/80 (0,938)
+  vs baseline 73/80 (0,912), tamaño medio 8,43 vs 8,75, mecanismo activo
+  80/80 (`DOCS/MEDICION_EIG_H2_2026-12-17.md`). H1 queda documentada como
+  falsada en desarrollo.
+- **Fase B real:** Ollama local iniciado con modelos instalados; smoke con
+  `qwen2.5-coder:1.5b` tardó 89,2 s y falló una tarea simple; no se completó
+  campaña n≥30 ni se cambió nota de 9/11/12/13/14/16-real por modelos.
 - **Docs:** metodología, pre-registros, mediciones, lecciones, arquitectura,
-  tablero y AVANCES actualizados. Fase B con modelo real **bloqueada** (sin
-  Ollama/llama.cpp local); no se simularon resultados.
+  tablero y AVANCES actualizados.
 
 ## Verificación
 

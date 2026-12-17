@@ -477,4 +477,16 @@ A/B n=80 pre-registrado: baseline léxico 59/80 vs EIG actual 47/80
 (mecanismo activo 80/80). Se documenta la falsación y no se ajusta el umbral
 sobre la misma muestra. Registrada como `L-2026-116`.
 
+## 2026-12-17 — H2 EIG confirmada en holdout
+
+Nueva política top-5 por `relevancia + 0,25·EIG`, fijada en dev y confirmada
+en holdout n=80: 75/80 vs baseline 73/80, tamaño medio 8,43 vs 8,75, mecanismo
+activo 80/80. Registrada como `L-2026-117`.
+
+## 2026-12-17 — La jerarquía cuesta peticiones en tareas atómicas
+
+A/B n=30 plano vs jerárquico con presupuesto fijo: 30/30 en ambos, pero el
+jerárquico hizo 240 peticiones frente a 60 del plano. No se justifica la
+jerarquía en tareas de un archivo. Registrada como `L-2026-118`.
+
 ---

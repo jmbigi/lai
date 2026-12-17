@@ -56,9 +56,18 @@ Comprobado al inicio de la sesión (2026-12-17):
 - `GET http://127.0.0.1:8080/health` (llama.cpp): **sin respuesta**.
 
 **Consecuencia:** la Fase B (campañas con modelo local real para 9, 11 A/B
-`auto`, 12, 16 real) **no se ejecuta**. No se simulan resultados de modelo ni
-se suben notas que dependan de ellos. Se dejan pre-registros/harnesses
-reproducibles listos para cuando exista endpoint local.
+`auto`, 12, 16 real) **no se ejecutó** en la primera ronda. No se simulan
+resultados de modelo ni se suben notas que dependan de ellos. Se dejan
+pre-registros/harnesses reproducibles listos.
+
+**Actualización (misma sesión):** se localizó Ollama instalado con modelos
+locales (qwen2.5-coder 0.5b/1.5b/3b/7b, qwen3 4b/8b, etc.) y se inició el
+servidor en 127.0.0.1:11434. Smoke real de `lai auto` con
+`qwen2.5-coder:1.5b` sobre una tarea simple: **89,2 s, 4 iteraciones, test en
+rojo** (el modelo escribió `n * 2` en vez de 100). Con esa latencia/calidad no
+se completó ninguna campaña real n≥30 (9, 11 A/B, 12, 13, 14, 16 real); no se
+alteró ninguna nota por modelos reales. La vía queda documentada para un
+modelo más rápido/capaz o más tiempo de cómputo.
 
 ## 3. Plan de desbloqueo de categorías bloqueadas (sin cambiar notas)
 
@@ -105,7 +114,11 @@ commit/push de `windows`.
 | WP6 cat. 11 | Recall@3≥0,90; MRR≥0,70 tras fix | 0/32 → 32/32; MRR 0 → 1,000 | 60→65 (sin LLM real) |
 | WP7 cat. 16 | 10/10 sin fallback; hoja fallida sin falso éxito | 10/10; failed_step=step-1; archivo intacto; 30,9 s | 70→75 (techo guionizado) |
 
-Categorías 3, 9, 12, 13 y 14 no cambian: 9/12/16-real/13/14 requieren modelo
-local real (endpoint ausente) y 3 queda con el protocolo n≥30 DAG vs
-jerárquico pendiente. Las mediciones y cambios detallados están en
-`DOCS/MEDICION_*_2026-12-17.md` y `DOCS/CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md`.
+Categorías 9, 12, 13 y 14 no cambian: requieren modelo local real y las
+campañas n≥30 no se completaron (smoke 1.5b lento/fallido). Cierre de
+pendientes: **WP7b** cat. 3 70→75 (DAG plano vs jerárquico n=30, 30/30 ambos,
+0 fallback, 206,8 s) y **H2** cat. 15 78→80 (top-5 por
+`relevancia + 0,25·EIG`; holdout n=80: 75/80 vs baseline 73/80, tamaño 8,43
+vs 8,75, mecanismo activo 80/80). Las mediciones y cambios detallados están
+en `DOCS/MEDICION_*_2026-12-17.md` y
+`DOCS/CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md`.

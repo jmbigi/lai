@@ -2095,3 +2095,32 @@
     confirmacion separado antes de declarar mejora.
   estado: documentada
   fecha: 2026-12-17
+
+- id: L-2026-117
+  proyecto: lai
+  fase: evaluacion
+  categoria: inferencia-activa
+  problema: >-
+    La H2 de seleccion EIG top-5 por relevancia + 0.25*EIG se diseno en dev y
+    se confirmo en un holdout nuevo de 80 prompts.
+  recomendacion: >-
+    Mantener la disciplina dev/holdout: fijar lambda antes de mirar el holdout
+    y exigir que el tratamiento no infle el conjunto (75/80 vs 73/80; tamano
+    8,43 vs 8,75; mecanismo activo 80/80). Guardar ambos pre-registros y la
+    falsacion previa de H1.
+  estado: implementada
+  fecha: 2026-12-17
+
+- id: L-2026-118
+  proyecto: lai
+  fase: planificacion
+  categoria: evaluacion
+  problema: >-
+    Comparar DAG plano vs jerarquico con presupuesto fijo n=30: ambos 30/30,
+    pero el jerarquico consume 4x peticiones (240 vs 60) en tareas de un
+    archivo.
+  recomendacion: >-
+    No justificar la jerarquia por tareas atomicas: medir coste/peticiones y
+    reservarla para tareas multiarchivo o con nodos que excedan la capacidad.
+  estado: implementada
+  fecha: 2026-12-17
