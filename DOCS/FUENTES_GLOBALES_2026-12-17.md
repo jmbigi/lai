@@ -33,7 +33,8 @@ resultados propios de LAI (Reglas 6, 12 y 21).
 | Asia (Japón) | Fujii et al. (instituciones japonesas) | *Continual Pre-Training for Cross-Lingual LLM Adaptation: Enhancing Japanese Language Capabilities*, 2024 (preprint arXiv:2404.17790) | <https://arxiv.org/abs/2404.17790> | Swallow: pre-entrenamiento continuado y vocabulario extendido para japonés, hasta 100B tokens; evidencia de que la adaptación lingüística requiere datos y evaluación propios. Verificado: resumen y metadatos descargados. |
 | Asia (Sudeste Asiático) | Ng et al., AI Singapore y colaboradores | *SEA-LION: Southeast Asian Languages in One Network*, 2025 (IJCNLP-AACL 2025 Main Track; arXiv:2504.05747) | <https://arxiv.org/abs/2504.05747> | Modelos Llama/Gemma SEA-LION v3 para 11 lenguas del Sudeste Asiático; demuestra que la evaluación anglocéntrica deja lenguas de bajos recursos fuera. Verificado: resumen y metadatos descargados. |
 | Latinoamérica | Iniciativa LatamGPT | *LatamGPT — A language model made in Latin America, for Latin America* (sitio oficial del proyecto, 2026) | <https://www.latamgpt.org/en> | Iniciativa regional abierta para lenguas y contextos latinoamericanos; se cita como fuente primaria de proyecto, **no** como benchmark revisado por pares. Verificado: página oficial descargada. |
-| Europa / EE. UU. / internacional | RouteLLM, FrugalGPT, W3C/WHATWG, OpenTelemetry, ISO/IEC/IEEE | RouteLLM arXiv:2406.18665; FrugalGPT arXiv:2305.05176; OTLP spec; GenAI semconv; WHATWG SSE; ISO/IEC/IEEE 29148:2018 | <https://arxiv.org/abs/2406.18665>, <https://arxiv.org/abs/2305.05176>, <https://opentelemetry.io/docs/specs/otlp/>, <https://opentelemetry.io/docs/specs/semconv/gen-ai/>, <https://html.spec.whatwg.org/multipage/server-sent-events.html> | Complemento de estándares y routing/coste; se combinan con las fuentes no occidentales anteriores, no las sustituyen. |
+| Asia / global | Zan et al. (Multi-SWE-bench / Multi-SWE-RL) | *Multi-SWE-bench: A Multilingual Benchmark for Issue Resolving*, 2025 (preprint arXiv:2504.02605; 1.632 instancias Java, TypeScript, JavaScript, Go, Rust, C y C++; 68 anotadores; métodos Agentless, SWE-agent y OpenHands) | <https://arxiv.org/abs/2504.02605> | Contexto global para resolución de issues y categoría SWE (14); cubre ecosistemas no exclusivamente Python/Occidente. Las cifras externas no son resultados de lai. Verificado: resumen y metadatos descargados. |
+| Europa / EE. UU. / internacional | RouteLLM, FrugalGPT, W3C/WHATWG, Microsoft, OpenTelemetry, ISO/IEC/IEEE | RouteLLM arXiv:2406.18665; FrugalGPT arXiv:2305.05176; Microsoft `cmd` official syntax (`/S`, `/C`, comillas); OTLP spec; GenAI semconv; WHATWG SSE; ISO/IEC/IEEE 29148:2018 | <https://arxiv.org/abs/2406.18665>, <https://arxiv.org/abs/2305.05176>, <https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd>, <https://opentelemetry.io/docs/specs/otlp/>, <https://opentelemetry.io/docs/specs/semconv/gen-ai/>, <https://html.spec.whatwg.org/multipage/server-sent-events.html> | Complemento de estándares, routing/coste y sintaxis oficial Windows; se combinan con las fuentes no occidentales anteriores, no las sustituyen. |
 
 ## Aplicación a esta ronda (2026-12-17)
 
@@ -52,7 +53,7 @@ resultados propios de LAI (Reglas 6, 12 y 21).
 
 - No todas las fuentes son revisadas por pares: Sarvam-M y LatamGPT son
   comunicaciones oficiales de proyecto; Qwen2.5/3, Falcon-H1, InkubaLM,
-  Swallow, SEA-LION y Mantra son preprints/informes técnicos (SEA-LION indica
-  aceptación IJCNLP-AACL 2025).
+  Swallow, SEA-LION, Mantra y Multi-SWE-bench son preprints/informes técnicos
+  (SEA-LION indica aceptación IJCNLP-AACL 2025; Multi-SWE-bench es arXiv:2504.02605).
 - El catálogo no cubre aún todas las regiones del mundo ni todos los idiomas;
   se amplía cuando el tema lo exige (Regla 25).

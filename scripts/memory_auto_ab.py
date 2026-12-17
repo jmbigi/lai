@@ -82,28 +82,65 @@ def run_command(cmd: list[str], cwd: Path, env: dict[str, str], timeout: int = 1
         return CommandResult(-9, out, err + "\nTIMEOUT")
 
 
-def trial(lai: str, model: str, base_url: str, index: int, memory_on: bool, registry: Path):
+def trial(
+    lai: str,
+    model: str,
+    base_url: str,
+    index: int,
+    memory_on: bool,
+    registry: Path,
+    fixture: str = "app",
+    profile: str = "atomic",
+    temperature: str | None = None,
+    max_iterations: int = 3,
+):
     token = token_for(index)
     with tempfile.TemporaryDirectory(prefix="lai_mem_ab_ws_") as ws_tmp, \
          tempfile.TemporaryDirectory(prefix="lai_mem_ab_hidden_") as hidden_tmp:
         workspace = Path(ws_tmp)
         hidden = Path(hidden_tmp)
-        (workspace / "app.py").write_text("def value():\n    return 0\n", encoding="utf-8")
-        test_file = hidden / "check_app.py"
-        test_file.write_text(
-            "import os, sys\n"
-            "sys.path.insert(0, os.getcwd())\n"
-            "from app import value\n"
-            f"assert value() == {token!r}, f'got={{value()!r}}'\n"
-            "print('HIDDEN_OK')\n",
-            encoding="utf-8",
-        )
+        if fixture == "answer":
+            (workspace / "answer.txt").write_text("PENDIENTE\n", encoding="utf-8")
+            test_file = hidden / "check_answer.py"
+            test_file.write_text(
+                "import os\n"
+                "from pathlib import Path\n"
+                "path = Path(os.getcwd()) / 'answer.txt'\n"
+                "assert path.is_file(), 'missing answer.txt'\n"
+                "content = path.read_text(encoding='utf-8').strip()\n"
+                f"assert content == {token!r}, f'got={{content!r}}'\n"
+                "print('HIDDEN_OK')\n",
+                encoding="utf-8",
+            )
+            memory_content = (
+                f"tarea: fix ./answer.txt | resultado: aceptada | contenido: {token}"
+            )
+            task = "Corrige ./answer.txt para que contenga el contenido correcto"
+        else:
+            (workspace / "app.py").write_text(
+                "def value():\n    return 0\n", encoding="utf-8"
+            )
+            test_file = hidden / "check_app.py"
+            test_file.write_text(
+                "import os, sys\n"
+                "sys.path.insert(0, os.getcwd())\n"
+                "from app import value\n"
+                f"assert value() == {token!r}, f'got={{value()!r}}'\n"
+                "print('HIDDEN_OK')\n",
+                encoding="utf-8",
+            )
+            memory_content = (
+                f"tarea: fix ./app.py | resultado: aceptada | devolver: {token}"
+            )
+            task = "Corrige ./app.py para que value() devuelva el valor correcto"
         env = os.environ.copy()
         env["LAI_MODEL_REGISTRY"] = str(registry)
         env["LAI_CONTEXT_WINDOW"] = "4096"
         env["LAI_AUTO_TEST_TIMEOUT"] = "30"
         env["LAI_TOOL_CLASSIFIER"] = "0"
         env["LAI_MEMORY_INJECT"] = "1" if memory_on else "0"
+        if temperature is not None:
+            env["LAI_TEMPERATURE"] = temperature
         env["LAI_TEST_CMD"] = f'"{sys.executable}" "{test_file}"'
         for key in ("LAI_LOG_DIR", "LAI_AUTO_TEST_MAX_RUNS"):
             env.pop(key, None)
@@ -113,7 +150,7 @@ def trial(lai: str, model: str, base_url: str, index: int, memory_on: bool, regi
                 lai,
                 "memory",
                 "store",
-                f"tarea: fix ./app.py | resultado: aceptada | devolver: {token}",
+                memory_content,
                 "--type",
                 "episodic",
                 "--source",
@@ -137,11 +174,11 @@ def trial(lai: str, model: str, base_url: str, index: int, memory_on: bool, regi
                 "--model",
                 model,
                 "auto",
-                "Corrige ./app.py para que value() devuelva el valor correcto",
+                task,
                 "--max-iterations",
-                "3",
+                str(max_iterations),
                 "--profile",
-                "atomic",
+                profile,
             ],
             workspace,
             env,
@@ -150,6 +187,17 @@ def trial(lai: str, model: str, base_url: str, index: int, memory_on: bool, regi
         elapsed = time.perf_counter() - t0
         stdout = proc.stdout
         stderr = proc.stderr
+        final_answer = (
+            (workspace / "answer.txt").read_text(encoding="utf-8")
+            if (workspace / "answer.txt").is_file()
+            else None
+        )
+        check_after = run_command(
+            [sys.executable, str(test_file)],
+            workspace,
+            env,
+            timeout=30,
+        )
         mechanism = "Memoria episódica: se inyectan recuerdos previos relevantes." in stdout
         accepted = (
             proc.returncode == 0
@@ -164,7 +212,11 @@ def trial(lai: str, model: str, base_url: str, index: int, memory_on: bool, regi
             "mechanism_active": mechanism,
             "exit_code": proc.returncode,
             "elapsed_s": round(elapsed, 2),
-            "stdout_tail": stdout[-600:],
+            "final_answer": final_answer,
+            "check_after_exit": check_after.returncode,
+            "check_after_out": check_after.stdout[-300:],
+            "check_after_err": check_after.stderr[-500:],
+            "stdout_tail": stdout[-2500:],
             "stderr_tail": stderr[-300:],
         }
 
@@ -174,6 +226,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", default="qwen2.5-coder:0.5b")
     parser.add_argument("--base-url", default="http://127.0.0.1:11434/v1")
     parser.add_argument("--n", type=int, default=30)
+    parser.add_argument(
+        "--fixture",
+        choices=["app", "answer"],
+        default="app",
+        help="Fixture temporal: app.py (editar línea) o answer.txt (crear archivo)",
+    )
+    parser.add_argument(
+        "--profile",
+        default="atomic",
+        help="Perfil de herramientas de auto (atomic, bash, full, ...)",
+    )
+    parser.add_argument(
+        "--temperature",
+        default=None,
+        help="Temperatura de LAI_TEMPERATURE (p. ej. 0 para determinismo)",
+    )
+    parser.add_argument(
+        "--max-iterations",
+        type=int,
+        default=3,
+        help="Máximo de iteraciones de auto por ensayo",
+    )
     parser.add_argument(
         "--lai",
         default=str(LAI),
@@ -210,8 +284,30 @@ def main(argv: list[str] | None = None) -> int:
         on_rows = []
         off_rows = []
         for index in range(args.n):
-            on = trial(args.lai, args.model, args.base_url, index, True, registry)
-            off = trial(args.lai, args.model, args.base_url, index, False, registry)
+            on = trial(
+                args.lai,
+                args.model,
+                args.base_url,
+                index,
+                True,
+                registry,
+                args.fixture,
+                args.profile,
+                args.temperature,
+                args.max_iterations,
+            )
+            off = trial(
+                args.lai,
+                args.model,
+                args.base_url,
+                index,
+                False,
+                registry,
+                args.fixture,
+                args.profile,
+                args.temperature,
+                args.max_iterations,
+            )
             on_rows.append(on)
             off_rows.append(off)
             if (index + 1) % 5 == 0:
@@ -235,6 +331,10 @@ def main(argv: list[str] | None = None) -> int:
     summary = {
         "n": args.n,
         "model": args.model,
+        "fixture": args.fixture,
+        "profile": args.profile,
+        "temperature": args.temperature,
+        "max_iterations": args.max_iterations,
         "on_hits": on_hits,
         "off_hits": off_hits,
         "on_accuracy": on_hits / args.n,

@@ -82,6 +82,8 @@ describe what was true on their date.
 | [PREREGISTRO_ROUTING_H3_2026-12-17.md](PREREGISTRO_ROUTING_H3_2026-12-17.md) | Pre-registration: routing H3 1.5b vs 3b on disjoint Extraction sample n=30 |
 | [PREREGISTRO_ROUTING_H4_2026-12-17.md](PREREGISTRO_ROUTING_H4_2026-12-17.md) | Pre-registration: routing H4 practical cost threshold 0.65× and measured-quality gate on new sample |
 | [PREREGISTRO_MEMORIA_AUTO_REAL_2026-12-17.md](PREREGISTRO_MEMORIA_AUTO_REAL_2026-12-17.md) | Pre-registration: real memory A/B in `auto` n=30 with/without `LAI_MEMORY_INJECT` |
+| [PREREGISTRO_MEMORIA_AUTO_V2_2026-12-17.md](PREREGISTRO_MEMORIA_AUTO_V2_2026-12-17.md) | Pre-registration: memory A/B v2 n=30 on `answer.txt` fixture after argument-repair/Windows-quoting fixes |
+| [MEDICION_MEMORIA_AUTO_V2_2026-12-17.md](MEDICION_MEMORIA_AUTO_V2_2026-12-17.md) | A/B real memoria v2 n=30: ON 30/30 vs OFF 0/30, McNemar p=1,86e-9; categoría 11 65→75 |
 | [PREREGISTRO_JERARQUICO_REAL_2026-12-17.md](PREREGISTRO_JERARQUICO_REAL_2026-12-17.md) | Pre-registration: real hierarchical auto run with local model |
 | [PREREGISTRO_JERARQUICO_REAL_V2_2026-12-17.md](PREREGISTRO_JERARQUICO_REAL_V2_2026-12-17.md) | Pre-registration: v2 after harness config fix (max_output_tokens 1024, context 8192, timeout 900 s) |
 | [PREREGISTRO_JERARQUICO_REAL_V3_2026-12-17.md](PREREGISTRO_JERARQUICO_REAL_V3_2026-12-17.md) | Pre-registration: v3 with max_output_tokens 2048 required by SPEC/PLAN routing |
@@ -205,6 +207,7 @@ describe the state on their date and are not rewritten.
 | [CAMBIOS_2026-12-17_OTLP_STREAMING.md](CAMBIOS_2026-12-17_OTLP_STREAMING.md) | OTLP/HTTP JSON de `gen_ai.*` (feature `otel`) y streaming SSE real en `auto --streaming` con `LlmCall`; observabilidad 80→84 |
 | [CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md](CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md) | Regla 25 (diversidad geográfica y rigor de fuentes) y catálogo verificado de fuentes globales |
 | [CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md](CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md) | Routing H4 confirmada y compuerta de calidad medida `min_measured_success_rate`; categoría 12 65→70 |
+| [CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md](CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md) | Reparación de argumentos de herramientas, guía de Args y comillas `cmd /S /C` en Windows; tests y piloto de memoria |
 | [FUENTES_GLOBALES_2026-12-17.md](FUENTES_GLOBALES_2026-12-17.md) | Catálogo verificado de fuentes de Asia, India, Oriente Medio, África, Latinoamérica y Europa/EE. UU. (Regla 25) |
 | [CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md](CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md) | Ronda de mejora de notas bajas (WP1–WP7): pre-registros, mediciones, fixes y actualización del tablero |
 | [CAMBIOS_2026-12-17_INTEGRACION_WINDOWS.md](CAMBIOS_2026-12-17_INTEGRACION_WINDOWS.md) | Integración main→windows, `raw_arg` para `cmd /C` en Windows y piloto del localizador (REQ-055) |

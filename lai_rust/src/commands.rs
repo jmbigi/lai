@@ -3573,6 +3573,12 @@ Do not reply with analysis or questions — act."
                 .unwrap_or_default();
 
             arguments = normalize_tool_arguments(name_str, arguments);
+            if let Some(repaired) =
+                repair_missing_path_argument(name_str, &mut arguments, &cwd, task)
+            {
+                println!("  ↻ argumento 'path' ausente reparado: {repaired}");
+            }
+            arguments = normalize_tool_arguments(name_str, arguments);
 
             // Paths touched by this call. `apply_patch` carries them inside the
             // patch, not in a `path` argument; without this, syntax validation
@@ -5976,7 +5982,8 @@ The API provides the function tool schemas natively. Call them directly; never p
 
 Core rules:
 - Act directly. For a simple create/edit task call write_file/edit immediately; use `todo` only for 3+ step tasks (at most 6 items).
-- Read before editing: call read_file to see the real content. For targeted edits prefer `edit` or `replace_lines`; use `write_file` for whole-file creation/rewrites. Never paste example code from the task into source files.
+- Read before editing: call read_file to see the real content. For targeted edits prefer `edit` or `replace_lines`; use `write_file` for whole-file creation/rewrites. For a tiny file (few lines) or when you have not read line numbers, use `write_file` with the complete corrected content; never call `replace_lines` without reading the real line numbers first. Never paste example code from the task into source files.
+- Always include every required argument and use the exact names: `write_file` -> path, content; `edit` -> path, old_string, new_string; `replace_lines` -> path, start_line, end_line, new_content; `read_file` -> path. Never omit `path`.
 - Verify your work with run_command/tests (e.g. pytest -q, cargo test). Only claim a test passed if you actually ran it.
 - If a tool fails, read the error and change approach; do not repeat the same failing call.{bug_workflow}
 - When the task is complete, reply with a brief summary of what changed and the real verification result."#
@@ -6733,7 +6740,115 @@ fn normalize_timeout_arg(args: &mut HashMap<String, Value>) {
     }
 }
 
+/// Repara un `path` ausente en herramientas de archivo cuando el destino es
+/// inequívoco: mencionado en la tarea o único archivo regular del workspace.
+/// No sustituye una ruta presente ni adivina entre varios candidatos.
+fn repair_missing_path_argument(
+    tool: &str,
+    args: &mut HashMap<String, Value>,
+    cwd: &Path,
+    task: &str,
+) -> Option<String> {
+    if !matches!(tool, "read_file" | "write_file" | "edit" | "replace_lines") {
+        return None;
+    }
+    if args
+        .get("path")
+        .and_then(|v| v.as_str())
+        .is_some_and(|p| !p.trim().is_empty())
+    {
+        return None;
+    }
+    let candidate = infer_unique_path_candidate(cwd, task, tool == "write_file")?;
+    args.insert("path".to_string(), Value::String(candidate.clone()));
+    Some(candidate)
+}
+
+fn infer_unique_path_candidate(cwd: &Path, task: &str, allow_new_file: bool) -> Option<String> {
+    let mut mentioned: Vec<String> = Vec::new();
+    for token in task.split_whitespace() {
+        let trimmed = token.trim_matches(|c: char| {
+            matches!(
+                c,
+                ',' | ':' | ';' | '!' | '?' | '(' | ')' | '[' | ']' | '{' | '}' | '"' | '\'' | '`'
+            )
+        });
+        let trimmed = trimmed.trim_end_matches('.');
+        let normalized = trimmed.replace('\\', "/");
+        let normalized = normalized.trim_start_matches("./");
+        if normalized.is_empty()
+            || normalized.starts_with('/')
+            || normalized.split('/').any(|part| part == "..")
+            || normalized.ends_with('/')
+        {
+            continue;
+        }
+        let Some(ext) = Path::new(normalized).extension().and_then(|e| e.to_str()) else {
+            continue;
+        };
+        if !matches!(
+            ext,
+            "py" | "rs"
+                | "js"
+                | "ts"
+                | "go"
+                | "c"
+                | "cpp"
+                | "h"
+                | "json"
+                | "toml"
+                | "md"
+                | "txt"
+                | "yaml"
+                | "yml"
+        ) {
+            continue;
+        }
+        let path = cwd.join(normalized);
+        let exists = path.is_file();
+        if !exists && !allow_new_file {
+            continue;
+        }
+        if !exists && (normalized.contains('/') || path.parent().is_some_and(|p| !p.exists())) {
+            continue;
+        }
+        let candidate = normalized.to_string();
+        if !mentioned.contains(&candidate) {
+            mentioned.push(candidate);
+        }
+    }
+    if mentioned.len() == 1 {
+        return mentioned.into_iter().next();
+    }
+    if mentioned.len() > 1 {
+        return None;
+    }
+    let entries = std::fs::read_dir(cwd).ok()?;
+    let mut files: Vec<String> = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') {
+            continue;
+        }
+        let path = entry.path();
+        if path.is_file() {
+            files.push(name);
+        }
+    }
+    if files.len() == 1 {
+        files.into_iter().next()
+    } else {
+        None
+    }
+}
+
 fn normalize_tool_arguments(tool: &str, args: HashMap<String, Value>) -> HashMap<String, Value> {
+    let mut args = args;
+    if tool == "replace_lines" && !args.contains_key("new_content") {
+        if let Some(alias) = args.get("new_string").cloned() {
+            args.insert("new_content".to_string(), alias);
+        }
+    }
     match tool {
         // Normalise write_file: keep path/content as strings and repair payloads
         // where the model double-escaped newlines (whole file on one line).
@@ -8617,6 +8732,61 @@ mod normalization_tests {
         let out = normalize_tool_arguments("write_file", args);
         let content = out.get("content").unwrap().as_str().unwrap();
         assert!(content.contains('\n'));
+    }
+
+    #[test]
+    fn repair_missing_path_uses_unique_workspace_file() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("app.py"), "def value():\n    return 0\n").unwrap();
+        let mut args = HashMap::new();
+        args.insert(
+            "new_content".to_string(),
+            Value::String("return 100".to_string()),
+        );
+        let repaired =
+            repair_missing_path_argument("replace_lines", &mut args, dir.path(), "Corrige app.py");
+        assert_eq!(repaired.as_deref(), Some("app.py"));
+        assert_eq!(args.get("path").and_then(|v| v.as_str()), Some("app.py"));
+    }
+
+    #[test]
+    fn repair_missing_path_prefers_task_file_and_refuses_ambiguity() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("app.py"), "x = 1\n").unwrap();
+        std::fs::write(dir.path().join("other.py"), "y = 2\n").unwrap();
+        let mut args = HashMap::new();
+        let repaired = repair_missing_path_argument(
+            "write_file",
+            &mut args,
+            dir.path(),
+            "Corrige ./app.py para que devuelva 100",
+        );
+        assert_eq!(repaired.as_deref(), Some("app.py"));
+        let mut ambiguous = HashMap::new();
+        assert!(repair_missing_path_argument(
+            "write_file",
+            &mut ambiguous,
+            dir.path(),
+            "Corrige el archivo"
+        )
+        .is_none());
+    }
+
+    #[test]
+    fn normalize_replace_lines_accepts_new_string_alias() {
+        let mut args = HashMap::new();
+        args.insert("path".to_string(), Value::String("app.py".to_string()));
+        args.insert("start_line".to_string(), Value::from(2));
+        args.insert("end_line".to_string(), Value::from(2));
+        args.insert(
+            "new_string".to_string(),
+            Value::String("    return 100".to_string()),
+        );
+        let out = normalize_tool_arguments("replace_lines", args);
+        assert_eq!(
+            out.get("new_content").and_then(|v| v.as_str()),
+            Some("    return 100")
+        );
     }
 
     #[test]
@@ -11410,6 +11580,20 @@ mod project_verification_tests {
         );
         let passing = run_test_command(dir.path(), &format!("{py} -c \"import sys; sys.exit(0)\""));
         assert!(matches!(passing, Ok(TestRun::Passed)));
+    }
+
+    #[test]
+    fn scoped_test_command_handles_quoted_python_and_script_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("check_scoped.py");
+        std::fs::write(&script, "print('QUOTED_OK')\n").unwrap();
+        let py = python_with_pytest();
+        let command = format!("\"{}\" \"{}\"", py, script.display());
+        let outcome = run_test_command(dir.path(), &command);
+        assert!(
+            matches!(outcome, Ok(TestRun::Passed)),
+            "comando citado debe ejecutarse en Windows/Linux: {outcome:?}"
+        );
     }
 
     /// Ruta inexistente: se pide localizar antes de editar, no repetir.

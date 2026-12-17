@@ -666,8 +666,13 @@ pub(crate) fn shell_command(command_line: &str) -> Command {
     {
         use std::os::windows::process::CommandExt;
         let mut cmd = Command::new("cmd");
+        // `/S` + una comilla envolvente exterior: cmd.exe quita solo esa capa
+        // y conserva las comillas internas. Sin esto, `cmd /C "exe" "arg"`
+        // falla con «El nombre de archivo ... no son correctos» (medido en
+        // Windows 11 con rutas citadas de Python en LAI_TEST_CMD).
+        cmd.arg("/S");
         cmd.arg("/C");
-        cmd.raw_arg(command_line);
+        cmd.raw_arg(format!("\"{command_line}\""));
         cmd
     }
     #[cfg(not(windows))]
@@ -2916,7 +2921,7 @@ impl ToolRegistry {
             },
             ToolSchema {
                 name: "write_file".into(),
-                description: "Write a file (create or replace). For EXISTING files, whole-file rewrites are allowed and checked BEFORE writing with tree-sitter: syntax errors and deletion of existing functions/classes are rejected (the file is left untouched); changing a function body is allowed. Refuses to shrink a 40+ line file below 25% unless allow_shrink is true. Project manifests require allow_manifest_overwrite. Creates parent directories automatically.".into(),
+                description: "Write a file (create or replace). Args: path, content (both required; include path or the call fails). For EXISTING files, whole-file rewrites are allowed and checked BEFORE writing with tree-sitter: syntax errors and deletion of existing functions/classes are rejected (the file is left untouched); changing a function body is allowed. Refuses to shrink a 40+ line file below 25% unless allow_shrink is true. Project manifests require allow_manifest_overwrite. Creates parent directories automatically.".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"content":{"type":"string"},"allow_shrink":{"type":"boolean","description":"Authorise a rewrite that deletes most of the file or existing functions/classes"},"allow_manifest_overwrite":{"type":"boolean","description":"Authorise replacing an existing project manifest (Cargo.toml, package.json, ...)"}},"required":["path","content"]}),
             },
             ToolSchema {
@@ -2926,7 +2931,7 @@ impl ToolRegistry {
             },
             ToolSchema {
                 name: "replace_lines".into(),
-                description: "Replace a 1-based inclusive line range with new content. Deterministic: no need to reproduce existing text. Use end_line = start_line - 1 to insert without deleting. Read the file first with read_file (numbered: true) to get the real line numbers. Returns the resulting lines so you can verify.".into(),
+                description: "Replace a 1-based inclusive line range with new content. Args: path, start_line, end_line, new_content (all required; include path or the call fails; new_content is NOT new_string). Deterministic: no need to reproduce existing text. Use end_line = start_line - 1 to insert without deleting. Read the file first with read_file (numbered: true) to get the real line numbers. Returns the resulting lines so you can verify.".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"start_line":{"type":"integer","description":"First line to replace (1-based)"},"end_line":{"type":"integer","description":"Last line to replace, inclusive; start_line-1 inserts"},"new_content":{"type":"string","description":"Replacement text (empty string deletes the range)"},"allow_manifest_overwrite":{"type":"boolean","description":"Permit replacing most of a project manifest"}},"required":["path","start_line","end_line","new_content"]}),
             },
             ToolSchema {

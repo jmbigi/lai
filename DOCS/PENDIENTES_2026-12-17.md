@@ -26,6 +26,7 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | H13 | Routing H3 (1.5b vs 3b extracción disjunta n=30): paridad 30/30, latencia 0,554× > 0,5× umbral; refutada; nota 12 sin cambio (65) | `DOCS/PREREGISTRO_ROUTING_H3_2026-12-17.md`, `DOCS/MEDICION_ROUTING_REAL_2026-12-17.md` |
 | H14 | Routing H4 (muestra nueva n=30, umbral 0,65×): 29/30 vs 30/30 y 0,433× latencia confirmada; compuerta `min_measured_success_rate` implementada; nota 12 65→70 | `DOCS/PREREGISTRO_ROUTING_H4_2026-12-17.md`, `routing.rs`, `commands.rs`, `DOCS/CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md` |
 | H15 | Regla 25 (fuentes globales) y catálogo verificado; sin cambio de notas | `DOCUMENTACION_REGLAS.md`, `DOCS/FUENTES_GLOBALES_2026-12-17.md`, `DOCS/CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md` |
+| H16 | Reparación de argumentos de tools, guía de Args y comillas Windows `cmd /S /C`; A/B memoria v2 n=30 ON 30/30 vs OFF 0/30; categoría 11 65→75 | `DOCS/CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md`, `DOCS/MEDICION_MEMORIA_AUTO_V2_2026-12-17.md`, `scripts/memory_auto_ab.py` |
 
 ## 2. Pendientes activos
 
@@ -33,7 +34,7 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 |---|---|---|---|
 | P1 | Campaña SWE e2e con localizador BM25 | ❌ | Pre-registro y corrida `run_eval.py`/`evaluate.py` con y sin `LAI_LOCALIZE` sobre imágenes listas; registrar en `swebench/data/registry.jsonl` (Regla 13) con IC Wilson y `PRELIMINAR` si n<30 |
 | P2 | Evaluación offline con n≥30 | ⚠️ | Solo 5 imágenes ready locales; extraer repos de más instancias (más imágenes) y repetir `scripts/evaluate_localizer.py` |
-| P3 | Campaña controlada de memoria en `auto` | ⚠️ | Recuperación testeada; piloto real ON/OFF activa mecanismo pero 0.5b/1.5b fallan tool args (`path`); falta modelo con tool calling válido y n≥30 oficial |
+| P3 | Campaña controlada de memoria en `auto` | ✅ v2 n=30 | A/B v2 con `answer.txt`, 0.5b, temp 0, max_iter 2: ON 30/30 vs OFF 0/30, McNemar p=1,86e-9; categoría 11 65→75. Pendiente: multiarchivo/modelo mayor y memoria semántica compleja |
 | P4 | Validación e2e de planificación jerárquica | ⚠️ | v3 real 3b activó SPEC/PLAN y árbol 10 nodos/5 hojas; detenida a 285,86 s sin completar (CPU ~40 s/iteración; placeholder); falta corrida real exitosa con GPU/modelo mayor o tarea reducida |
 | P5 | Verificadores formales restantes | ⚠️ | Dafny/TLC/Z3/cvc5 OK; α,β-CROWN, Marabou y ERAN ausentes |
 | P6 | Streaming real en `auto`/ACP y cobertura `LlmCall` en streaming | ⚠️ | `auto --streaming` usa SSE real con `LlmCall` y tests e2e; falta streaming SSE en ACP |

@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Memoria episódica 65→75 y fiabilidad de tool-calling**: A/B real `auto`
+  v2 n=30 (`qwen2.5-coder:0.5b`, `answer.txt`, temp 0): memoria ON 30/30 vs
+  OFF 0/30, McNemar p=1,86e-9, mecanismo 30/30 vs 0/30. Reparación
+  determinista de `path` ausente, alias `new_string→new_content`, guía de
+  argumentos y corrección de comillas Windows `cmd /S /C` para
+  `LAI_TEST_CMD`; tests de regresión. Ver
+  `DOCS/MEDICION_MEMORIA_AUTO_V2_2026-12-17.md` y
+  `DOCS/CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md`.
 - **Routing con calidad medida (categoría 12, 65→70)**: H4 pre-registrada y
   confirmada (1.5b 29/30 vs 3b 30/30; latencia 0,433×≤0,65×) y compuerta
   `min_measured_success_rate` en `measured_small_substitute`
