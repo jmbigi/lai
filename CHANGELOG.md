@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Validación del árbol jerárquico al cargar**: `Hierarchy::load` comprueba
+  ids únicos, `node_count` y `max_depth_reached`; un `PLAN_TREE.json` corrupto
+  se rechaza con mensaje concreto. Tests 14/14. Ver
+  `DOCS/CAMBIOS_2026-12-17_HIERARCHY_VALIDATE.md`.
 - **Nivel 10 formal en el motor de verificación**: `VerificationLevel::Formal`
   descubre `.dfy`/`.smt2`/`.smt`/`.tla` y ejecuta Dafny/Z3/TLC; sin artefactos
   pasa, con ellos falla cerrado. Opt-in en el scope. Ver

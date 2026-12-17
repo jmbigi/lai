@@ -111,3 +111,9 @@ comprobación independiente y puede rechazar:
 
 La cascada corta en el primer fallo crítico (`cascade_fail_fast`). El nivel 10
 es opt-in en el scope y pasa sin artefactos.
+
+## Árbol jerárquico (PLAN_TREE.json)
+
+- Se construye con `Hierarchy::from_plan` (DAG validado, olas topológicas).
+- `load` revalida invariantes: ids únicos, `node_count` y `max_depth_reached`
+  reales. Un artefacto editado a mano se rechaza.

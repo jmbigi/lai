@@ -1922,3 +1922,19 @@
     no cambiar el coste por defecto; probar el descubrimiento y el caso vacio.
   estado: implementada
   fecha: 2026-12-17
+
+- id: L-2026-106
+  proyecto: lai
+  fase: planificacion
+  categoria: verificacion
+  problema: >-
+    Hierarchy::load deserializaba PLAN_TREE.json sin comprobar invariantes. Un
+    archivo corrupto o editado (node_count, profundidad o ids duplicados) se
+    aceptaba y podia guiar la ejecucion con un arbol inconsistente.
+  recomendacion: >-
+    Todo artefacto persistido que gobierne ejecucion debe revalidarse al cargar,
+    no solo al crearlo: ids unicos, conteo real y profundidad real, con error
+    concreto. Probar con JSON manipulado (conteo, ids, profundidad), no solo la
+    ida y vuelta feliz.
+  estado: implementada
+  fecha: 2026-12-17
