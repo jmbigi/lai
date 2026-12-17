@@ -67,3 +67,17 @@ mensaje «sin progreso; se detiene la rama», y ninguna se detiene antes.
 
 **Falsación:** cualquier corrida que no pare, o que pare antes del cuarto
 intento, refuta la acumulación cross-parche.
+
+## 7. Enmienda 2026-12-16 (segunda) — sin re-verificación redundante
+
+La re-verificación al cierre solo se ejecutaba cuando el modelo no había hecho
+nada desde la última suite; aun así consumía una de las cuatro verificaciones y
+duplicaba el coste. Ahora, si no hubo ediciones **ni** tool calls desde la
+última verificación, se reutiliza el fallo y no se relanza la suite.
+
+**Predicción (n=30, configuración por defecto):** `converge` 10/10 en verde;
+`identical` 10/10 detenido; `different` 10/10 con `StopBranch` en el cuarto
+intento («4 intentos con el mismo fallo») y 0 paradas previas.
+
+**Falsación:** cualquier corrida de `different` que no pare en el cuarto
+intento, o cualquier parada de `converge`, refuta la mejora.

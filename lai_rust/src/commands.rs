@@ -2739,6 +2739,11 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     // (una suite real puede tardar minutos; 0 = solo al terminar).
     let mut edits_at_last_test: u32 = 0;
     let mut test_runs: u32 = 0;
+    // Tool calls ejecutadas en la última verificación. Si no hubo ni ediciones
+    // ni tool calls desde entonces, repetir la suite solo gasta presupuesto:
+    // el estado es el mismo. Las tool calls cubren el perfil bash (sed -i), que
+    // no incrementa `edits_made`.
+    let mut tool_calls_at_last_test: u32 = 0;
     let max_test_runs: u32 = std::env::var("LAI_AUTO_TEST_MAX_RUNS")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -3336,7 +3341,30 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             // Before declaring success, run the project's tests if the agent
             // acted (edits or bash commands) and tests are not known to pass.
             if has_acted && auto_tests_enabled() && last_tests_passed != Some(true) {
+                // Mismo estado ya verificado: no hubo ediciones ni tool calls
+                // desde la última ejecución de la suite. Repetirla consumía el
+                // presupuesto de verificaciones (2 por intento) y hacía que
+                // StopBranch no se alcanzara con el límite por defecto.
+                if last_tests_passed == Some(false)
+                    && edits_made == edits_at_last_test
+                    && tool_calls_made == tool_calls_at_last_test
+                {
+                    println!("ℹ Tests ya verificados en rojo; no se repite la suite sin cambios.");
+                    messages.push(crate::llm::Message {
+                        role: "user".into(),
+                        content: format!(
+                            "TESTS FAILED after your edits. The changes did not solve the \
+                             task.\nRead the failing tests and the code, then fix the cause. \
+                             Run the tests again before finishing.\n\nTASK:\n{task}"
+                        ),
+                        tool_calls: None,
+                        tool_call_id: None,
+                        name: None,
+                    });
+                    continue;
+                }
                 edits_at_last_test = edits_made;
+                tool_calls_at_last_test = tool_calls_made;
                 test_runs += 1;
                 match run_tests(&cwd) {
                     Ok(TestRun::Passed) => {
@@ -4019,6 +4047,7 @@ Do not reply with analysis or questions — act."
             && test_runs < max_test_runs
         {
             edits_at_last_test = edits_made;
+            tool_calls_at_last_test = tool_calls_made;
             test_runs += 1;
             match run_tests(&cwd) {
                 Ok(TestRun::Passed) => {

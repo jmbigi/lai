@@ -118,6 +118,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `materialize_training_text()`; `lora_train.py` carga `.txt` pre-formateado.
 
 ### Changed
+- **Re-verificación sin cambios en `auto`**: si no hubo ediciones ni tool calls
+  desde la última suite, no se relanza (antes consumía 2 verificaciones por
+  intento). Con el límite por defecto (4) caben cuatro intentos y `StopBranch`
+  se dispara en el cuarto; medido con la batería n=30 (10/10, sin paradas
+  previas). Detalle en `DOCS/CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md`
+  (anexo).
 - Higiene: `swebench/target/` y `/lai_test_binary` ya no se versionan.
 
 ## [Unreleased] - 2026-12-11

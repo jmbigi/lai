@@ -270,7 +270,7 @@ fn classify(output: &Output) -> Outcome {
 }
 
 #[test]
-#[ignore = "campaña n=30 e2e (~13 min): cargo test --test stagnation_battery -- --ignored"]
+#[ignore = "campaña n=30 e2e (~5 min): cargo test --test stagnation_battery -- --ignored"]
 fn stagnation_battery_n30() {
     let mut converge_ok = 0;
     let mut identical_stopped = 0;
@@ -305,19 +305,27 @@ fn stagnation_battery_n30() {
         );
         identical_stopped += 1;
 
-        // different: parches distintos con el mismo fallo no deben detenerse
-        // por una huella idéntica (eso es un falso positivo).
+        // different: cuatro parches distintos con el mismo fallo deben
+        // acumularse y detenerse en el cuarto intento. Detenerse antes sería un
+        // falso positivo (huella idéntica entre parches distintos).
         let server = MockServer::spawn(script("different"));
         let temp = tempfile::tempdir().expect("tempdir");
         prepare_project(temp.path());
         let output = run_auto(&server.url(), temp.path(), None, None);
         let outcome = classify(&output);
-        if outcome.stagnation {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stopped_at_four =
+            outcome.stagnation && stderr.contains("4 intentos con el mismo fallo");
+        if outcome.stagnation && !stopped_at_four {
             different_premature += 1;
         }
         assert!(
             !outcome.exit_ok,
             "different rep={rep} debía terminar sin éxito (tests en rojo): {outcome:?}"
+        );
+        assert!(
+            stopped_at_four,
+            "different rep={rep} debía detenerse en el cuarto intento: {stderr}"
         );
     }
 
@@ -401,7 +409,7 @@ fn trace_correlates_task_id_and_gen_ai_attributes() {
 /// El escenario `different` de `stagnation_battery_n30` usa el límite por
 /// defecto (4), que solo permite dos intentos; por eso se mide aparte.
 #[test]
-#[ignore = "campaña n=10 e2e (~5 min): cargo test --test stagnation_battery -- --ignored"]
+#[ignore = "campaña n=10 e2e (~2 min): cargo test --test stagnation_battery -- --ignored"]
 fn stagnation_branch_after_four_distinct_patches() {
     let mut stopped = 0;
     for rep in 0..REPS {

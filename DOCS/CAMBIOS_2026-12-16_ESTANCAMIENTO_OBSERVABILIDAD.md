@@ -76,6 +76,7 @@ proyecto pytest mínimo, `--max-iterations 10`):
 | `identical` (mismo parche dos veces) | 10/10 detenido | **10/10** detenido (guard de edición duplicada) |
 | `different` (4 parches irrelevantes) | 0/10 paradas prematuras | **0/10** paradas prematuras |
 | `different` + `LAI_AUTO_TEST_MAX_RUNS=8` (enmienda) | 10/10 StopBranch en el cuarto intento | **10/10** StopBranch sin paradas previas |
+| `different` sin re-verificación redundante (enmienda 2, límite por defecto) | 10/10 StopBranch en el cuarto intento | **10/10** StopBranch, 0 paradas previas |
 
 n = 30 + 10 corridas. Criterios de falsación en el pre-registro y su enmienda;
 no se cumplió ninguno.
@@ -105,6 +106,7 @@ lleva `gen_ai.operation.name`, `gen_ai.request.model` y las claves de uso.
 | 2026-12-16 | `cargo test --lib stagnation_hash_tests` | 1 passed |
 | 2026-12-16 | `cargo test --test stagnation_battery -- --ignored` | 30/30 según predicción |
 | 2026-12-16 | `cargo test --test stagnation_battery stagnation_branch_after_four_distinct_patches -- --ignored` | StopBranch 10/10 con 4 parches distintos |
+| 2026-12-16 | `cargo test --test stagnation_battery -- --ignored` (sin re-verificación redundante) | 2 tests OK; `different` 10/10 StopBranch en el cuarto intento con el límite por defecto |
 | 2026-12-16 | `cargo test --test stagnation_battery trace_correlates_task_id_and_gen_ai_attributes` | passed |
 | 2026-12-16 | `cargo fmt --check` | OK |
 | 2026-12-16 | `cargo clippy --all-targets -- -D warnings` | OK |
@@ -134,3 +136,36 @@ inalcanzable); no hay migraciones ni datos.
 
 Assisted-by: DeepSeek V4.1 Flash 1214 Free (opencode)
 Revisado-por: pendiente de revisión humana
+---
+
+## 11. Anexo 2026-12-16 — re-verificación sin cambios
+
+**Problema:** la verificación al cierre del modelo se ejecutaba aunque no hubiera
+ediciones ni tool calls desde la última suite. Gastaba una de las cuatro
+verificaciones por sesión (`LAI_AUTO_TEST_MAX_RUNS`) y duplicaba el coste del
+mismo estado; con el límite por defecto solo cabían dos intentos, así que
+`StopBranch` (cuatro) era inalcanzable en una sesión real.
+
+**Antes:** cada intento consumía dos ejecuciones de la suite (tras la edición y
+tras el cierre); `StopBranch` requería subir el límite a 8.
+
+**Después:** si `edits_made` y `tool_calls_made` no cambiaron desde la última
+verificación, se reutiliza el fallo y no se relanza la suite. El contador de
+tool calls cubre el perfil `bash` (`sed -i`), que no incrementa `edits_made`.
+Con el límite por defecto de 4, cuatro intentos distintos caben y `StopBranch`
+se dispara en el cuarto.
+
+**Evidencia (pre-registro, enmienda 2, n=30):** `converge` 10/10 en verde,
+`identical` 10/10 detenido, `different` 10/10 con `StopBranch` en el cuarto
+intento y 0 paradas previas. La campaña específica de `StopBranch` (n=10)
+sigue en 10/10.
+
+**Límites:** un cambio externo al proceso (el usuario edita a mano) no se ve
+hasta la verificación final; el detector no lo confunde con progreso, pero
+tampoco lo detecta antes. No se sube `LAI_AUTO_TEST_MAX_RUNS`.
+
+**Archivos:** `lai_rust/src/commands.rs` (fast path), `lai_rust/tests/stagnation_battery.rs`
+(expectativa del cuarto intento), pre-registro (enmienda 2), este anexo.
+
+**Coste de reversión:** bajo; quitar el fast path restaura dos ejecuciones por
+intento y hace que `StopBranch` vuelva a requerir un límite mayor.

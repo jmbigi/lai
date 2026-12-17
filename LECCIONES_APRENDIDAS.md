@@ -384,3 +384,15 @@ convergentes sin falsos positivos, 10/10 parches idénticos detenidos.
 Registrada como `L-2026-097`.
 
 ---
+
+## 2026-12-16 — Un presupuesto no debe pagar dos veces el mismo estado
+
+La verificación al cierre re-ejecutaba la suite aunque el modelo no hubiera
+hecho nada desde la última verificación. Consumía 2 de las 4 verificaciones por
+intento y hacía que `StopBranch` (cuatro intentos) no pudiera dispararse con la
+configuración por defecto. Ahora se reutiliza el fallo si no cambiaron ni las
+ediciones ni las tool calls; el contador de tool calls cubre el perfil bash.
+Medido: `different` 10/10 `StopBranch` en el cuarto intento, sin paradas
+previas. Registrada como `L-2026-098`.
+
+---

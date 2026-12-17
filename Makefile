@@ -11,7 +11,7 @@ help:
 	@echo "  tests-privileged  Run lib tests that need Landlock/bubblewrap (--ignored)"
 	@echo "  tests-rapl    Run the real RAPL test (needs readable powercap)"
 	@echo "  tests-services  Run integration tests against llama.cpp/gateway"
-	@echo "  tests-estancamiento  E2E stagnation campaign with scripted model (n=40, ~18 min)"
+	@echo "  tests-estancamiento  E2E stagnation campaign with scripted model (n=40, ~7 min)"
 	@echo "  compare-agents  Real lai vs opencode comparison (same local model)"
 	@echo "  ablate        E0-E8 ablations with a frozen tree"
 	@echo "  docs-fix     Rewrite the generated stats blocks after an intentional CLI change"
@@ -67,7 +67,7 @@ tests-privileged:
 tests-services:
 	cd lai_rust && cargo test --test integration_services -- --ignored
 
-# Campaña e2e de estancamiento con modelo guionizado (n=40, ~18 min, sin GPU).
+# Campaña e2e de estancamiento con modelo guionizado (n=40, ~7 min, sin GPU).
 tests-estancamiento:
 	cd lai_rust && cargo test --test stagnation_battery -- --ignored
 

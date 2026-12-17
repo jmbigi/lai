@@ -1779,3 +1779,22 @@
     unitarios no veían.
   estado: implementada
   fecha: 2026-12-16
+
+- id: L-2026-098
+  proyecto: lai
+  fase: presupuesto
+  categoria: eficiencia
+  problema: >-
+    La verificación tras el cierre del modelo se ejecutaba aunque no hubiera
+    ediciones ni tool calls desde la última suite. Consumía la mitad del
+    presupuesto de verificaciones (2 de 4 por intento) y duplicaba el coste del
+    mismo estado; con el límite por defecto, StopBranch (cuatro intentos) era
+    inalcanzable en sesiones reales.
+  recomendacion: >-
+    Un presupuesto debe contar trabajo nuevo, no re-observaciones del mismo
+    estado. Antes de relanzar una suite, comprobar que cambiaron las ediciones
+    o las tool calls; contabilizar tool calls además de ediciones para cubrir
+    el perfil bash. Medir el efecto con la batería e2e (n=30) y no subir el
+    límite de coste como atajo.
+  estado: implementada
+  fecha: 2026-12-16
