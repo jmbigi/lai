@@ -150,3 +150,19 @@ es opt-in en el scope y pasa sin artefactos.
 - `scripts/compare_agents.py` y `scripts/ablate.py` resuelven bash con
   `resolve_bash()` (Git Bash en Windows, override `LAI_BASH`) y usan `lai.exe`
   en Windows.
+
+## Requisitos, memoria y gobernanza de cambios (2026-12-17)
+
+- `planner.rs::analyze_requirement_text` marca requisitos vagos/placeholder/
+  sin objetivo/sin criterio; `Spec::requirement_warnings` los muestra en
+  `SPEC.md` y en `create_plan_from_task`.
+- `MemoryStore::search` recupera todos los candidatos por token, puntúa en
+  Rust y trunca a `limit` al final (sin corte previo por confianza).
+- `PolicyConfig::max_writes_per_file` es 10 por defecto (antes 3 bloqueaba
+  tareas de 4–5 ediciones al mismo archivo).
+- Baterías deterministas de medición: `requirements_ambiguity_battery`,
+  `multi_file_patch_battery`, `active_inference_ab`,
+  `autonomy_loop_battery`, `memory_retrieval_battery`,
+  `hierarchy_e2e_battery`; pre-registros y mediciones en `DOCS/*_2026-12-17.md`.
+- Sin endpoint local de modelos (Ollama/llama.cpp), la Fase B con LLM real
+  queda bloqueada y no se alteran notas dependientes de modelo.

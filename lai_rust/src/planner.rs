@@ -262,6 +262,305 @@ pub struct Spec {
     pub plan_id: Option<String>,
 }
 
+/// Aviso determinista sobre la calidad de un requisito (Regla 17/ISO 29148).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RequirementWarning {
+    pub code: String,
+    pub message: String,
+}
+
+impl RequirementWarning {
+    fn new(code: &str, message: &str) -> Self {
+        Self {
+            code: code.to_string(),
+            message: message.to_string(),
+        }
+    }
+}
+
+fn normalize_requirement_text(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'ä' | 'â' => 'a',
+            'é' | 'è' | 'ë' | 'ê' => 'e',
+            'í' | 'ì' | 'ï' | 'î' => 'i',
+            'ó' | 'ò' | 'ö' | 'ô' => 'o',
+            'ú' | 'ù' | 'ü' | 'û' => 'u',
+            'ñ' => 'n',
+            other => other,
+        })
+        .collect()
+}
+
+fn contains_term(haystack: &str, term: &str) -> bool {
+    let mut start = 0;
+    while let Some(pos) = haystack[start..].find(term) {
+        let abs = start + pos;
+        let before = haystack[..abs].chars().next_back();
+        let after = haystack[abs + term.len()..].chars().next();
+        let before_ok = before.map(|c| !c.is_alphanumeric()).unwrap_or(true);
+        let after_ok = after.map(|c| !c.is_alphanumeric()).unwrap_or(true);
+        if before_ok && after_ok {
+            return true;
+        }
+        start = abs + term.len().max(1);
+    }
+    false
+}
+
+const VAGUE_TERMS: &[&str] = &[
+    "mejorar",
+    "mejora",
+    "mejor",
+    "optimizar",
+    "optimiza",
+    "adecuado",
+    "adecuada",
+    "apropiado",
+    "apropiada",
+    "rapido",
+    "rapida",
+    "rapidamente",
+    "bueno",
+    "buena",
+    "varios",
+    "varias",
+    "algunos",
+    "algunas",
+    "algo",
+    "etc",
+    "etcetera",
+    "quizas",
+    "mantenible",
+    "robusto",
+    "robusta",
+    "escalable",
+    "moderno",
+    "moderna",
+    "improve",
+    "improvement",
+    "better",
+    "optimize",
+    "appropriate",
+    "adequate",
+    "some",
+    "something",
+    "various",
+    "maybe",
+    "perhaps",
+    "nice",
+    "good",
+    "reasonable",
+    "properly",
+    "proper",
+    "clean",
+    "cleaner",
+    "elegant",
+    "as needed",
+    "if needed",
+    "and so on",
+];
+
+const CODE_TASK_VERBS: &[&str] = &[
+    "add",
+    "implement",
+    "create",
+    "fix",
+    "refactor",
+    "update",
+    "modify",
+    "edit",
+    "change",
+    "remove",
+    "rename",
+    "move",
+    "write",
+    "build",
+    "anadir",
+    "implementar",
+    "crear",
+    "corregir",
+    "arreglar",
+    "refactorizar",
+    "actualizar",
+    "modificar",
+    "editar",
+    "cambiar",
+    "eliminar",
+    "renombrar",
+    "mover",
+    "escribir",
+    "generar",
+];
+
+const VERIFIABLE_TERMS: &[&str] = &[
+    "test",
+    "tests",
+    "pytest",
+    "cargo test",
+    "assert",
+    "should",
+    "must",
+    "return",
+    "returns",
+    "raise",
+    "raises",
+    "exit",
+    "status",
+    "expected",
+    "example",
+    "debe",
+    "devuelve",
+    "devuelva",
+    "devuelven",
+    "retorna",
+    "retorne",
+    "lanza",
+    "lance",
+    "ejemplo",
+    "acceptance",
+    "criterio",
+    "output",
+    "resultado",
+    "http",
+    "json",
+    "comprueba",
+    "compruebe",
+];
+
+const REQ_SOURCE_EXTENSIONS: &[&str] = &[
+    "py", "rs", "js", "ts", "tsx", "jsx", "go", "java", "kt", "c", "h", "cpp", "rb", "php", "md",
+    "json", "yaml", "yml", "toml", "txt", "sh", "sql", "html", "css",
+];
+
+fn has_code_target(task: &str) -> bool {
+    if task.contains('`') {
+        return true;
+    }
+    if task.contains("()")
+        || task.contains("def ")
+        || task.contains("class ")
+        || task.contains("fn ")
+    {
+        return true;
+    }
+    for raw in task.split_whitespace() {
+        let token = raw.trim_matches(|c: char| {
+            matches!(
+                c,
+                ',' | '.' | ':' | ';' | ')' | '(' | '"' | '\'' | '[' | ']' | '{' | '}'
+            )
+        });
+        if token.is_empty() {
+            continue;
+        }
+        if token.contains('/') || token.contains('\\') {
+            return true;
+        }
+        if let Some((stem, ext)) = token.rsplit_once('.') {
+            if !stem.is_empty()
+                && REQ_SOURCE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str())
+            {
+                return true;
+            }
+        }
+        if token.contains('_')
+            && token.chars().any(|c| c.is_alphabetic())
+            && token.chars().all(|c| c.is_alphanumeric() || c == '_')
+        {
+            return true;
+        }
+        let mut chars = token.chars();
+        if let Some(first) = chars.next() {
+            if first.is_lowercase() && token.len() >= 4 && token.chars().any(|c| c.is_uppercase()) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn has_verifiable_detail(task: &str, normalized: &str) -> bool {
+    if task.chars().any(|c| c.is_ascii_digit()) {
+        return true;
+    }
+    if task.contains("==") || task.contains("->") || task.contains("=>") || task.contains('`') {
+        return true;
+    }
+    VERIFIABLE_TERMS
+        .iter()
+        .any(|term| contains_term(normalized, term))
+}
+
+/// Analiza un enunciado de requisito en busca de ambigüedad determinista.
+///
+/// No comprende semántica: marca señales léxicas observables (texto vacío,
+/// términos vagos, placeholders, falta de archivo/símbolo objetivo en una
+/// tarea de código y falta de criterio verificable). Referencia: ISO/IEC/IEEE
+/// 29148:2018 (requisitos no ambiguos y verificables).
+pub fn analyze_requirement_text(task: &str) -> Vec<RequirementWarning> {
+    let trimmed = task.trim();
+    let normalized = normalize_requirement_text(trimmed);
+    let words = trimmed.split_whitespace().count();
+    if trimmed.is_empty() || trimmed.chars().count() < 15 || words < 3 {
+        return vec![RequirementWarning::new(
+            "vacio-corto",
+            "El requisito está vacío o es demasiado corto para ser verificable.",
+        )];
+    }
+
+    let mut warnings = Vec::new();
+    let placeholders: Vec<&str> = ["tbd", "todo", "fixme", "???", "xxx"]
+        .into_iter()
+        .filter(|p| contains_term(&normalized, p))
+        .collect();
+    if !placeholders.is_empty() {
+        warnings.push(RequirementWarning::new(
+            "placeholder",
+            &format!(
+                "Contiene placeholder(s) sin resolver: {}.",
+                placeholders.join(", ")
+            ),
+        ));
+    }
+
+    let vague: Vec<&str> = VAGUE_TERMS
+        .iter()
+        .copied()
+        .filter(|term| contains_term(&normalized, term))
+        .collect();
+    if !vague.is_empty() {
+        warnings.push(RequirementWarning::new(
+            "vago",
+            &format!(
+                "Usa términos vagos sin criterio medible: {}.",
+                vague.join(", ")
+            ),
+        ));
+    }
+
+    let is_code_task = CODE_TASK_VERBS
+        .iter()
+        .any(|verb| contains_term(&normalized, verb));
+    if is_code_task {
+        if !has_code_target(trimmed) {
+            warnings.push(RequirementWarning::new(
+                "sin-objetivo",
+                "Tarea de código sin archivo ni símbolo objetivo identificable.",
+            ));
+        }
+        if !has_verifiable_detail(trimmed, &normalized) {
+            warnings.push(RequirementWarning::new(
+                "sin-criterio",
+                "No indica criterio de aceptación, ejemplo ni resultado esperado verificable.",
+            ));
+        }
+    }
+
+    warnings
+}
+
 impl Spec {
     pub fn new(task_description: &str) -> Self {
         Self {
@@ -300,6 +599,15 @@ impl Spec {
         } else {
             for (i, criterion) in self.acceptance_criteria.iter().enumerate() {
                 md.push_str(&format!("{}. {}\n", i + 1, criterion));
+            }
+            md.push('\n');
+        }
+
+        let requirement_warnings = self.requirement_warnings();
+        if !requirement_warnings.is_empty() {
+            md.push_str("## Requirements Warnings\n\n");
+            for warning in &requirement_warnings {
+                md.push_str(&format!("- **{}**: {}\n", warning.code, warning.message));
             }
             md.push('\n');
         }
@@ -352,6 +660,11 @@ impl Spec {
 
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         fs::write(path, self.to_markdown())
+    }
+
+    /// Avisos deterministas de ambigüedad del requisito (REQ-054, cat. 2).
+    pub fn requirement_warnings(&self) -> Vec<RequirementWarning> {
+        analyze_requirement_text(&self.task_description)
     }
 }
 
@@ -1112,6 +1425,14 @@ pub async fn create_plan_from_task(
         .generate_spec(task, &context, planner_mode)
         .await?;
     spec.id = task_id.clone();
+
+    let requirement_warnings = spec.requirement_warnings();
+    for warning in &requirement_warnings {
+        println!(
+            "  Aviso de requisito [{}]: {}",
+            warning.code, warning.message
+        );
+    }
 
     // Save SPEC
     let spec_path = working_dir.join("SPEC.md");

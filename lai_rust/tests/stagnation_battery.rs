@@ -126,7 +126,10 @@ impl MockServer {
                     Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                         thread::sleep(Duration::from_millis(5));
                     }
-                    Err(_) => break,
+                    Err(_) => {
+                        // Un error transitorio de accept no debe tumbar el mock.
+                        thread::sleep(Duration::from_millis(5));
+                    }
                 }
             }
         });
@@ -159,6 +162,9 @@ fn handle_connection(
     script: &[serde_json::Value],
     counter: &AtomicUsize,
 ) -> std::io::Result<()> {
+    // En Windows el socket aceptado puede heredar modo no bloqueante del
+    // listener; sin normalizar, el primer read puede fallar por WouldBlock.
+    stream.set_nonblocking(false)?;
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     let mut buffer = Vec::new();
     let mut chunk = [0_u8; 8192];

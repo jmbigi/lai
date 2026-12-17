@@ -2472,6 +2472,12 @@ impl ToolRegistry {
         registry
     }
 
+    /// Fija la raíz del workspace que valida `PolicyEngine` (tests/ejecutores
+    /// aislados sobre directorios temporales).
+    pub fn set_workspace_root(&self, root: std::path::PathBuf) {
+        self.policy_engine.lock().unwrap().set_workspace_root(root);
+    }
+
     /// Acota las escrituras de esta sesión a `paths` (relativos al workspace).
     /// `None` quita el scope. Lo usa el ejecutor de planes por nodo DAG.
     pub fn set_write_scope(&self, paths: Option<Vec<String>>) {

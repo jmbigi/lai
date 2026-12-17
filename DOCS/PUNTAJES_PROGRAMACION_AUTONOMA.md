@@ -42,26 +42,26 @@ Reglas de honestidad:
 
 | # | Categoría | Nota | Evidencia local verificable | Por qué no sube / límite | Siguiente mejora |
 |---:|---|---:|---|---|---|
-| 1 | Comprensión del repositorio y contexto | 78 | `lai_rust/src/repomap.rs`, `context.rs`, `localizer.rs`, `grep`/`read_file`; evaluador `scripts/evaluate_localizer.py`; piloto offline n=5 PRELIMINAR (hit@1 0,200→0,400; hit@5 0,600→0,800; MRR 0,367→0,507) con prior de ruta H2; `DOCS/MEDICION_LOCALIZADOR_OFFLINE_2026-12-17.md` | Sin benchmark de comprensión a escala (n=5 PRELIMINAR); depende del contexto y del modelo | Repetir el piloto de localización con n≥30 y medir comprensión con contexto acotado |
-| 2 | Comprensión de requisitos y especificación | 75 | `planner.rs` genera `SPEC.md`/`PLAN.json`; `contract.rs`; tests de planificación | Los requisitos ambiguos no se detectan de forma fiable | Batería de especificaciones ambiguas con criterio de aceptación explícito |
+| 1 | Comprensión del repositorio y contexto | 80 | `repomap.rs`, `context.rs`, `localizer.rs`, `grep`/`read_file`; evaluador `scripts/evaluate_localizer.py`; **n=30 snapshots reales** (4 repos SWE-bench): hit@5 22/30 = 0,733 [0,556–0,858], MRR 0,433, complete 30/30; cap de prompt 3.500 verificado; `DOCS/MEDICION_LOCALIZADOR_N30_2026-12-17.md` | Muestra de 4 repos pequeños; localización top-5 de archivo, sin embeddings | Ampliar a SWE-bench completo y medir línea/hunk |
+| 2 | Comprensión de requisitos y especificación | 80 | `planner.rs` genera `SPEC.md`/`PLAN.json`; `contract.rs`; **lint determinista** `analyze_requirement_text` integrado en SPEC/CLI; batería n=32: recall 1,000 (16/16), FP 0,000, exactitud 1,000; `DOCS/MEDICION_REQUISITOS_AMBIGUEDAD_2026-12-17.md` | Heurística léxica ES/EN; batería escrita por el autor; no comprensión semántica | Validar con especificaciones reales y medir falsos positivos en uso |
 | 3 | Planificación y descomposición | 70 | `planner.rs`, `hierarchy.rs`, `decomposition.rs`; tests; `DOCS/ESTADO_2026-12-14.md` | La descomposición semántica no está medida de extremo a extremo; tareas largas fallan | Comparar DAG plano vs jerárquico en n≥30 tareas con presupuesto fijo |
-| 4 | Bucle autónomo y control de parada | 78 | `commands.rs` (`cmd_auto`), `stagnation.rs`, `session_budget.rs`; 756 tests | Depende de la calidad del modelo; sin campaña de horizonte largo | Batería de 20 tareas de distinta duración con tasa de aceptación y paradas |
+| 4 | Bucle autónomo y control de parada | 79 | `commands.rs` (`cmd_auto`), `stagnation.rs`, `session_budget.rs`; **batería e2e n=20** (16 resolubles 1–5 ediciones: 16/16 verdes; 4 no resolubles: 4/4 parada limpia; 208,7 s); bug real `max_writes_per_file` 3→10 corregido con test; `DOCS/MEDICION_BUCLE_AUTONOMO_2026-12-17.md` | Modelo guionizado: mide el arnés, no la calidad de un LLM real; sin campaña real por falta de endpoint local | Campaña con modelo local real para cruzar a ≥80 |
 | 5 | Tool calling y uso de herramientas | 84 | `tools.rs` (27 herramientas), tool calling nativo y parsers de texto; selección n=105: 100/105 = 95,2 % [89,3–97,9]; argumentos válidos 104/105 = 99,0 % [94,8–99,8]; **ejecución end-to-end n=32: 29/32 = 90,6 % [75,8–96,8]** tras corregir `working_dir` (antes 6/32); nativa 0/105 (Ollama devuelve JSON en `content`); `doctor --strict` distingue nativo/texto/ninguno; `DOCS/CAMBIOS_2026-12-16_TOOLCALL_E2E.md` | Un solo modelo y perfil; fixture de solo lectura; los 3 fallos restantes son de selección (list_dir/find_files); el endpoint no emite tool calls nativas | Repetir con escritura/shell y con un modelo que emita `tool_calls` nativas |
-| 6 | Edición y aplicación de parches | 78 | `write_file`, `edit`, `replace_lines`, `apply_patch`; guards y tests de escritura | Sin benchmark de parches multiarchivo; depende del modelo | Medir parches de 2–5 archivos con tests y rollback |
+| 6 | Edición y aplicación de parches | 80 | `write_file`, `edit`, `replace_lines`, `apply_patch`; **batería multiarchivo n=30** (2–5 archivos; 5 patrones) con tests y rollback SHA-256 exacto: 30/30 en 15,17 s; `DOCS/MEDICION_MULTIARCHIVO_ROLLBACK_2026-12-17.md` | Evidencia determinista sin LLM real; fixtures Python pequeños; el modelo limita la calidad del parche | Medir parches generados por modelo en 2–5 archivos |
 | 7 | Verificación determinista | 84 | `detect_test_command`, `verify_clean`, `test_manifest`, `acceptance`; cascada de 10 niveles con **nivel 10 formal** (Dafny/Z3/TLC) en `VerificationEngine`; e2e 2/2 con `sat`/`unsat` en el gate de `auto`; tests; `cargo test --quiet` 783 + integración OK | Algunos tests live quedan ignorados por entorno; cobertura variable | Añadir mutación y oráculo independiente en tareas de aceptación |
 | 8 | Auto-reparación y rollback | 85 | `cmd_repair` real con sintaxis, tests y rollback; registro live en `DOCS/CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md`; tests | Limitada a fallos locales y al modelo disponible | n≥30 reparaciones con tasa de éxito, regresiones y tiempo |
 | 9 | Detección de estancamiento y recuperación | 78 | `stagnation.rs` con identidad de fallo sin parche ni archivos y progreso verificado por tests fallidos; `tool_batch_hash` sin `id`; batería e2e n=30 con modelo guionizado: 10/10 converge sin falso positivo, 10/10 parche idéntico detenido, 10/10 StopBranch en el cuarto intento con el límite por defecto y sin re-verificación redundante; `DOCS/CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md` | La batería usa modelo guionizado, no un LLM real; un cambio externo al proceso no se ve hasta la verificación final; el guard de edición duplicada actúa antes que el detector | Campaña n≥30 con modelos locales reales y medición de falsos negativos |
 | 10 | Gestión de contexto y tokens | 80 | `token_budget`, `token_audit`, prompt nativo compacto; 6 690 vs 10 173 tokens (−34 %) en una tarea; `DOCS/CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md` | Sin batería multi-tarea n≥30; una sola tarea no generaliza | Medir tokens y calidad en 30 tareas contra el prompt extenso |
-| 11 | Memoria episódica y aprendizaje | 60 | `memory_store` tokenizado, inyección delimitada en `auto`; 3 tests; `DOCS/CAMBIOS_2026-12-15_INFERENCIA_ACTIVA_MEMORIA.md` y `DOCS/CAMBIOS_2026-12-14_MEMORIA_AUTO.md` | Sin campaña controlada con/sin memoria; no se declara mejora | A/B n≥30 con y sin memoria, misma tarea y modelo |
+| 11 | Memoria episódica y aprendizaje | 65 | `memory_store` tokenizado, inyección delimitada en `auto`; **bug SQL corregido** (corte por confianza antes de puntuar); benchmark n=32: Recall@3 0/32 → 32/32, MRR 0 → 1,000; invalidadas excluidas; `DOCS/MEDICION_MEMORIA_RETRIEVAL_2026-12-17.md` | Sin A/B de `auto` con LLM real (sin endpoint local); evidencia sintética; nota <70 | A/B n≥30 con modelo real, misma tarea y memoria on/off |
 | 12 | Routing y selección de modelo | 65 | `routing.rs`, `adaptive_routing.rs`; batería v2 15/20 empate; routing opt-in; `DOCS/CAMBIOS_2026-12-14_DESPLIEGUE_V2.md` | Sin ganancia por defecto; n=20 y resultado no significativo | n≥30 por clase de tarea y comparación de coste/calidad |
 | 13 | Especialización con modelos pequeños | 45 | PEFT/LoRA; dominio gana pero agéntico empata; sin despliegue por defecto; `DOCS/CAMBIOS_2026-12-14_DESPLIEGUE_V2.md` y `experiments/forgetting/runs/` | Bloqueo: sin mejora agéntica reproducida; auditoría de olvido solo en dominio | A/B agéntico n≥30 con control de olvido y modelo base |
 | 14 | Calidad de resolución SWE | 45 | `DOCS/REGISTRO_SWE.md`: qwen3-8b 8/62 = 12,9 % [6,7–23,4]; qwen3:1.7b 1/30 = 3,3 % [0,6–16,7] | Bloqueo: modelo local y muestra limitada; no se extrapola a otros modelos | Campaña n≥30 con modelo mayor y SWE-bench Pro/versión registrada |
-| 15 | Inferencia activa / selección epistémica | 78 | `active_inference.rs`, `tool_rag.rs` con EIG exacto; gate T-maze en `make check`; tests | Sin medición de extremo a extremo frente a la heurística estática | A/B n≥30 con EIG activo vs anulado, pre-registrado |
-| 16 | Planificación jerárquica y subagentes | 70 | `hierarchy.rs`, `subagent_executor.rs`; 12 tests; smoke parcial en `DOCS/CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md` | Sin camino jerárquico exitoso de extremo a extremo por timeout de CPU | Repetir con modelo rápido o más tiempo y registrar la corrida |
+| 15 | Inferencia activa / selección epistémica | 78 | `active_inference.rs`, `tool_rag.rs` con EIG exacto; gate T-maze en `make check`; **A/B pre-registrado n=80**: EIG 47/80=0,588 vs baseline léxico 59/80=0,738; mecanismo activo 80/80; H1 falsada, sin cambio de umbral; `DOCS/MEDICION_EIG_AB_2026-12-17.md` | A/B mostró que la política EIG actual selecciona muy pocas herramientas no esenciales y pierde contra top-5 léxico; sin mejora e2e | Rediseñar selección EIG y probarla en split desarrollo/confirmación separado |
+| 16 | Planificación jerárquica y subagentes | 75 | `hierarchy.rs`, `subagent_executor.rs`; **e2e guionizado n=10**: 10/10 completados sin fallback, tests verdes; hoja fallida sin éxito falso ni corrupción; 30,9 s; `DOCS/MEDICION_JERARQUICO_E2E_2026-12-17.md` | Modelo guionizado; no mide descomposición semántica con LLM real; sin endpoint local para corrida real | Corrida real con modelo rápido y registrar n/tiempo |
 | 17 | Sandbox y aislamiento | 80 | `sandbox.rs` con Docker Windows, `landlock.rs`, `sandbox_crossplatform.rs`; tests live; `DOCS/CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md` | Opt-in; depende de Docker Desktop; no probado en macOS | Matriz Linux/Windows/macOS con fallo cerrado y red bloqueada |
 | 18 | Verificación formal externa | 82 | `external_verifiers.rs` Dafny/TLC/Z3/cvc5; `verify_formal_artifacts` en la puerta de aceptación de `auto` (fail-closed); e2e 2/2: acepta `(assert false)` y rechaza `(assert true)` con Z3 real; tests | Crown/Marabou/ERAN ausentes; TLC no instalado; solo artefactos tocados por la sesión; sin campaña con modelos reales | Integrar TLC/Z3 en tareas reales y medir falsos rechazos y coste |
 | 19 | Observabilidad y telemetría | 80 | `telemetry.rs` JSONL, `TaskStart`/`ToolCall`/`LlmCall`/`TaskEnd` con `task_id` propagado desde `LlmClient`; duración real; atributos `gen_ai.*`; test e2e sobre `telemetry.jsonl` real; `free_energy_trace`; tests; `DOCS/CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md` | Sin exportación OTLP; el camino de streaming no emite `LlmCall`; sin correlación de trazas distribuidas | Exportar `gen_ai.*` con OpenTelemetry y cubrir el streaming |
-| 20 | Interoperabilidad, salud interna y trazabilidad | 80 | MCP/ACP; `cargo test`: lib 762 passed + integración OK y pytest 168 passed (2026-12-17); clippy/fmt; `ruff check .` limpio; `make check` verde (2026-12-16); `doctor --strict`; `scripts/benchmark_models.py`; `scripts/evaluate_localizer.py`; 125 comprobaciones de metarreglas; índice de docs (228) | ACP sin streaming; SBOM parcial; tests live ignorados; `experiments/` fuera del lint con justificación | Streaming ACP y auditoría de dependencias completa |
+| 20 | Interoperabilidad, salud interna y trazabilidad | 80 | MCP/ACP; `cargo test`: lib 764 passed, 0 failed, 12 ignored + integración OK y pytest 168 passed (2026-12-17); clippy/fmt; `ruff check .` limpio; `make check` verde (2026-12-16); `doctor --strict`; `scripts/benchmark_models.py`; `scripts/evaluate_localizer.py`; `scripts/fetch_localizer_corpus.py`; 125 comprobaciones de metarreglas; índice de docs (292) | ACP sin streaming; SBOM parcial; tests live ignorados; `experiments/` fuera del lint con justificación | Streaming ACP y auditoría de dependencias completa |
 
 ---
 
@@ -72,27 +72,26 @@ las categorías por debajo de 80.
 
 | Categoría | Causa raíz | Condición para subir |
 |---|---|---|
-| Comprensión del repositorio (78) | No hay benchmark de comprensión a escala; el resultado depende del contexto disponible | n≥30 tareas de localización con contexto acotado y precisión medida |
-| Requisitos y especificación (75) | Los requisitos ambiguos no se detectan de forma fiable | Batería de ambigüedades con contrato de aceptación y falsación |
 | Planificación y descomposición (70) | La descomposición semántica no tiene e2e medido; las tareas largas fallan | DAG plano vs jerárquico en n≥30 con presupuesto fijo |
-| Bucle autónomo (78) | Depende del modelo; no hay campaña de horizonte largo | 20 tareas de distinta duración con tasa de aceptación y paradas |
-| Edición y parches (78) | Sin benchmark multiarchivo; el modelo limita la calidad | Parches de 2–5 archivos con tests y rollback |
+| Bucle autónomo (79) | La batería n=20 usa modelo guionizado; falta campaña con modelo real | Campaña con modelo local real, tasa de aceptación y paradas |
 | Estancamiento y recuperación (78) | La evidencia e2e usa un modelo guionizado; un cambio externo al proceso no se ve hasta la verificación final | Campaña n≥30 con modelos locales reales y falsos negativos medidos |
-| Memoria episódica (60) | No hay campaña controlada con/sin memoria | A/B n≥30, mismo modelo y tarea, con y sin memoria |
+| Memoria episódica (65) | Sin A/B de `auto` con modelo real; evidencia de retrieval sintética | A/B n≥30, mismo modelo y tarea, con y sin memoria |
 | Routing (65) | Sin ganancia por defecto; n=20 no significativo | n≥30 por clase y comparación coste/calidad |
 | Especialización pequeña (45) | Sin mejora agéntica reproducida; dominio y agente no son lo mismo | A/B agéntico n≥30 con auditoría de olvido |
 | Calidad SWE (45) | Modelo local y muestra limitada; no se extrapola a otros modelos | Campaña n≥30 con modelo mayor y benchmark registrado |
-| Inferencia activa (78) | EIG exacto sin medición e2e de mejora | A/B n≥30 con EIG activo vs anulado, pre-registrado |
-| Planificación jerárquica (70) | Sin e2e exitoso por timeout de CPU | Repetición con modelo rápido o más tiempo, corrida registrada |
+| Inferencia activa (78) | A/B n=80: EIG actual pierde contra top-5 léxico (0,588 vs 0,738); H1 falsada | Rediseñar selección EIG y confirmar en muestra independiente |
+| Planificación jerárquica (75) | E2E guionizado OK (n=10), falta corrida con modelo real | Repetición con modelo rápido o más tiempo, corrida registrada |
 
 **Bloqueos declarados (notas ≤60):**
 
-- **Memoria (60):** no hay campaña controlada; el bloqueo es de evidencia, no
-  de código.
 - **Especialización (45):** el adaptador no supera a la base en régimen
   agéntico; el bloqueo es de calidad del adaptador y datos.
 - **Calidad SWE (45):** el bloqueo principal es el modelo local disponible y el
   tamaño de muestra; no se sube por mejorar el arnés.
+
+**Fase B bloqueada (2026-12-17):** sin endpoint local Ollama (11434) ni
+llama.cpp (8080) en este entorno; las categorías que exigen modelo real
+(9, 11 A/B, 12, 16 real, 13, 14) no se simularon ni se alteró su nota.
 
 ---
 
@@ -121,9 +120,17 @@ las categorías por debajo de 80.
 | 2026-12-17 | `cargo test --lib verification_engine::tests` / `repair_router` | nivel 10 formal: 6/6 y 5/5 |
 | 2026-12-17 | `cargo fmt --check` / `cargo clippy --all-targets -- -D warnings` | OK tras integrar `origin/main` |
 | 2026-12-17 | `cargo test --quiet` | lib 762 passed, 0 failed, 12 ignored; integración OK |
+| 2026-12-17 | `cargo test --quiet` (ronda WP1–WP7) | lib 764 passed, 0 failed, 12 ignored; integración y nuevos targets OK; clippy `-D warnings` OK |
 | 2026-12-17 | `python -m pytest tests/ -q` | 168 passed, 9 skipped (incluye arneses Windows portables) |
 | 2026-12-17 | `python scripts/check_metarules.py` / `check_docs_index.py` / `check_docs_stats.py` | OK 125 comprobaciones; 228 docs; 42 subcomandos y 27 herramientas |
 | 2026-12-17 | `python scripts/evaluate_localizer.py` (n=5 repos SWE-bench) | baseline hit@1 0,200 / hit@5 0,600 / MRR 0,367 → H2 0,400 / 0,800 / 0,507 (PRELIMINAR) |
+| 2026-12-17 | `cargo test --test requirements_ambiguity_battery` | n=32: recall 1,000 (16/16), FP 0/16, exactitud 1,000 |
+| 2026-12-17 | `cargo test --test multi_file_patch_battery` | n=30: 30/30 aplican, pasan tests y rollback SHA-256 exacto (15,17 s) |
+| 2026-12-17 | `cargo test --test active_inference_ab` | n=80: baseline 59/80 vs EIG 47/80; mecanismo activo 80/80; H1 falsada |
+| 2026-12-17 | `python scripts/evaluate_localizer.py` (n=30 snapshots) | hit@5 22/30=0,733 [0,556–0,858]; MRR 0,433; complete 30/30 |
+| 2026-12-17 | `cargo test --test autonomy_loop_battery -- --ignored` | n=20: 16/16 verdes, 4/4 paradas limpias, 208,7 s |
+| 2026-12-17 | `cargo test --test memory_retrieval_battery` | n=32: Recall@3 0/32 → 32/32; MRR 0 → 1,000 |
+| 2026-12-17 | `cargo test --test hierarchy_e2e_battery -- --ignored` | n=10: 10/10 sin fallback; hoja fallida sin éxito falso; 30,9 s |
 
 ---
 
@@ -143,6 +150,7 @@ las categorías por debajo de 80.
 | 2026-12-16 | Tool calling 83→84: ejecución end-to-end n=32 (90,6 % [75,8–96,8]); se corrigió `working_dir` ignorado por las herramientas de lectura (antes 6/32) | `cargo test --test tool_e2e_execution -- --ignored --nocapture`, `DOCS/CAMBIOS_2026-12-16_TOOLCALL_E2E.md` |
 | 2026-12-17 | Verificación determinista 83→84: nivel 10 formal en `VerificationEngine` (Dafny/Z3/TLC, fail-closed) | `cargo test --lib verification_engine::tests`, `DOCS/CAMBIOS_2026-12-17_NIVEL_FORMAL.md` |
 | 2026-12-17 | Integración main→windows, fix `raw_arg` en Windows, evaluador offline y piloto del localizador H2; notas sin cambio (piloto n=5 PRELIMINAR) | `DOCS/CAMBIOS_2026-12-17_INTEGRACION_WINDOWS.md`, `DOCS/MEDICION_LOCALIZADOR_OFFLINE_2026-12-17.md` |
+| 2026-12-17 | Ronda de mejora de notas bajas (WP1–WP7): 1 78→80; 2 75→80; 4 78→79; 6 78→80; 11 60→65; 15 sin cambio (H1 falsada); 16 70→75; 3/9/12/13/14 sin cambio | `DOCS/CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md`, pre-registros y mediciones `2026-12-17` |
 
 ---
 

@@ -26,6 +26,7 @@ describe what was true on their date.
 | [PUNTAJES_PROGRAMACION_AUTONOMA.md](PUNTAJES_PROGRAMACION_AUTONOMA.md) | Rule 21: exactly 20 autonomy categories scored 0–100 with local evidence, low-score causes and next improvements |
 | [AVANCES.md](AVANCES.md) | Rule 22: dated advance ledger with roadmap before→after and research applied |
 | [INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md](INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md) | External studies and standards behind the 20-category scoreboard (Rules 17/21) |
+| [METODOLOGIA_INVESTIGACION_AGENTES_2026-12-17.md](METODOLOGIA_INVESTIGACION_AGENTES_2026-12-17.md) | Research methodology for score-board improvements: pre-registration, falsification, honest score ceilings and Fase B gate |
 | [REGLA14_TOKENS.md](REGLA14_TOKENS.md) | Rule 14: measure and minimise tokens; tool profile chosen from the real context window (`lai tokens`) |
 | [REGLA15_TESTS.md](REGLA15_TESTS.md) | Rule 15: tests must be able to fail; audit of vacuous tests and the deterministic checker |
 | [decisions/README.md](decisions/README.md) | Architecture decision records (ADR) index |
@@ -67,6 +68,13 @@ describe what was true on their date.
 | [PREREGISTRO_TOOLRAG_2026-12-16.md](PREREGISTRO_TOOLRAG_2026-12-16.md) | Pre-registration: keyword Tool RAG recall@k (n=105, Regla 18) |
 | [PREREGISTRO_TOOLCALL_MODELOS_2026-12-16.md](PREREGISTRO_TOOLCALL_MODELOS_2026-12-16.md) | Pre-registration: tool selection by model (qwen3:8b / qwen3:1.7b, n=105) |
 | [PREREGISTRO_LOCALIZADOR_OFFLINE_2026-12-17.md](PREREGISTRO_LOCALIZADOR_OFFLINE_2026-12-17.md) | Pre-registration: offline BM25 localizer pilot n=5, H1 activation and H2 test-path prior |
+| [PREREGISTRO_REQUISITOS_AMBIGUEDAD_2026-12-17.md](PREREGISTRO_REQUISITOS_AMBIGUEDAD_2026-12-17.md) | Pre-registration: deterministic requirements ambiguity lint, n=32 labeled specs |
+| [PREREGISTRO_MULTIARCHIVO_ROLLBACK_2026-12-17.md](PREREGISTRO_MULTIARCHIVO_ROLLBACK_2026-12-17.md) | Pre-registration: multi-file patch + SHA-256 rollback battery n=30 |
+| [PREREGISTRO_EIG_AB_2026-12-17.md](PREREGISTRO_EIG_AB_2026-12-17.md) | Pre-registration: active inference vs static keyword A/B n=80 |
+| [PREREGISTRO_LOCALIZADOR_N30_2026-12-17.md](PREREGISTRO_LOCALIZADOR_N30_2026-12-17.md) | Pre-registration: localizer offline evaluation on n≥30 SWE-bench snapshots |
+| [PREREGISTRO_BUCLE_AUTONOMO_2026-12-17.md](PREREGISTRO_BUCLE_AUTONOMO_2026-12-17.md) | Pre-registration: autonomous loop battery 20 tasks with variable duration |
+| [PREREGISTRO_MEMORIA_RETRIEVAL_2026-12-17.md](PREREGISTRO_MEMORIA_RETRIEVAL_2026-12-17.md) | Pre-registration: memory retrieval n=32 and SQL candidate-bias fix |
+| [PREREGISTRO_JERARQUICO_E2E_2026-12-17.md](PREREGISTRO_JERARQUICO_E2E_2026-12-17.md) | Pre-registration: hierarchical planning e2e battery n=10 + failed-leaf case |
 | [PREREGISTRO_SWE_MUESTRA_PREPARADA_2026-12-14.md](PREREGISTRO_SWE_MUESTRA_PREPARADA_2026-12-14.md) | Pre-registration: SWE run over already-prepared images (availability sample, Regla 18) |
 | [MEDICION_THINKING_CALIDAD_3_2026-12-09.md](MEDICION_THINKING_CALIDAD_3_2026-12-09.md) | Measured quality with/without thinking truncation at n=30 (Regla 12/18) |
 | [MEDICION_THINKING_CALIDAD_2026-12-09.md](MEDICION_THINKING_CALIDAD_2026-12-09.md) | Measured quality with/without thinking truncation (Regla 14/18) |
@@ -108,6 +116,13 @@ describe what was true on their date.
 | [MEDICION_KV_CACHE_2026-12-09.md](MEDICION_KV_CACHE_2026-12-09.md) | Measured `f16` vs `q8_0` KV cache: 104 MiB saved at 8K context, no detectable speed difference with n=3 |
 | [MEDICION_THINKING_2026-12-09.md](MEDICION_THINKING_2026-12-09.md) | Measured `thinking`/reasoning-effort truncation (Regla 14), opt-in, default unchanged |
 | [MEDICION_LOCALIZADOR_OFFLINE_2026-12-17.md](MEDICION_LOCALIZADOR_OFFLINE_2026-12-17.md) | Offline BM25 localizer pilot n=5 (PRELIMINAR): baseline vs test-path prior H2 (MRR 0,367→0,507) |
+| [MEDICION_REQUISITOS_AMBIGUEDAD_2026-12-17.md](MEDICION_REQUISITOS_AMBIGUEDAD_2026-12-17.md) | Requirements ambiguity lint n=32: recall 16/16, FP 0/16, accuracy 1,000 |
+| [MEDICION_MULTIARCHIVO_ROLLBACK_2026-12-17.md](MEDICION_MULTIARCHIVO_ROLLBACK_2026-12-17.md) | Multi-file patch + rollback battery n=30: 30/30 exact |
+| [MEDICION_EIG_AB_2026-12-17.md](MEDICION_EIG_AB_2026-12-17.md) | Active inference A/B n=80: H1 falsified (EIG 0,588 vs baseline 0,738), no score change |
+| [MEDICION_LOCALIZADOR_N30_2026-12-17.md](MEDICION_LOCALIZADOR_N30_2026-12-17.md) | Localizer offline n=30: hit@5 0,733 [0,556–0,858], MRR 0,433, complete 30/30 |
+| [MEDICION_BUCLE_AUTONOMO_2026-12-17.md](MEDICION_BUCLE_AUTONOMO_2026-12-17.md) | Autonomous loop battery n=20: 16/16 solved, 4/4 clean stops, max_writes fix |
+| [MEDICION_MEMORIA_RETRIEVAL_2026-12-17.md](MEDICION_MEMORIA_RETRIEVAL_2026-12-17.md) | Memory retrieval n=32: Recall@3 0/32→32/32, MRR 0→1,000 after SQL fix |
+| [MEDICION_JERARQUICO_E2E_2026-12-17.md](MEDICION_JERARQUICO_E2E_2026-12-17.md) | Hierarchical e2e n=10 without fallback + failed-leaf case |
 | [MEDICION_OLVIDO_LR_BAJO_2026-12-09.md](MEDICION_OLVIDO_LR_BAJO_2026-12-09.md) | Pre-registered hypothesis falsified: lr 20x lower did not prevent forgetting (-11,5 pp, p=0,0002) |
 | [MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md](MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md) | Real end-to-end audit: a locally trained model lost 10 pp (McNemar p=0.0008) against a 1 pp null-control noise; verdict REJECTED |
 | [MEDICION_OLVIDO_PEFT_TOOLCALL_2026-12-14.md](MEDICION_OLVIDO_PEFT_TOOLCALL_2026-12-14.md) | REQ-048 audit of the PEFT tool-call adapter: +5,34 pp, verdict Deployable (n=5224) |
@@ -170,6 +185,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md](CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md) | Ronda de mejora de notas bajas (WP1–WP7): pre-registros, mediciones, fixes y actualización del tablero |
 | [CAMBIOS_2026-12-17_INTEGRACION_WINDOWS.md](CAMBIOS_2026-12-17_INTEGRACION_WINDOWS.md) | Integración main→windows, `raw_arg` para `cmd /C` en Windows y piloto del localizador (REQ-055) |
 | [CAMBIOS_2026-12-17_MEMORY_SEARCH.md](CAMBIOS_2026-12-17_MEMORY_SEARCH.md) | Memoria: `search` respeta `limit` y registra uso para la relevancia |
 | [CAMBIOS_2026-12-17_TRAINING_MANIFEST.md](CAMBIOS_2026-12-17_TRAINING_MANIFEST.md) | Manifiesto reproducible de entrenamiento (SHA-256 de dataset y config) |

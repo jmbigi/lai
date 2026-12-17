@@ -450,4 +450,31 @@ Windows) y a un binario `lai` sin `.exe`; los tests usaban stubs `#!/bin/bash`.
 `lai.exe` en Windows y los stubs son `.cmd`/`sys.executable`. 6 fallos → 0.
 Registrada como `L-2026-112`.
 
+## 2026-12-17 — Requisitos vagos: avisar antes de planificar
+
+`analyze_requirement_text` detecta texto vacío, términos vagos ES/EN,
+placeholders, falta de archivo/símbolo objetivo y falta de criterio
+verificable; los avisos salen en consola y en `SPEC.md`. Batería n=32:
+recall 16/16, FP 0/16, exactitud 1,000. Registrada como `L-2026-113`.
+
+## 2026-12-17 — No truncar candidatos por confianza antes de puntuar
+
+`MemoryStore::search` cortaba a `limit*20` ordenado por confianza y dejaba
+fuera la memoria relevante de menor confianza (Recall@3 0/32). Ahora se
+puntúan todos los candidatos que coinciden por token y se trunca al final
+(Recall@3 32/32, MRR 1,000). Registrada como `L-2026-114`.
+
+## 2026-12-17 — Un límite anti-bucle no debe bloquear el progreso
+
+`max_writes_per_file=3` impedía la 4ª edición legítima al mismo archivo en la
+batería de 20 tareas. Se elevó a 10 con test de cinco ediciones; el detector
+de estancamiento y la edición duplicada siguen cubriendo el abuso.
+Registrada como `L-2026-115`.
+
+## 2026-12-17 — La hipótesis EIG se falsó; no se tunea la muestra
+
+A/B n=80 pre-registrado: baseline léxico 59/80 vs EIG actual 47/80
+(mecanismo activo 80/80). Se documenta la falsación y no se ajusta el umbral
+sobre la misma muestra. Registrada como `L-2026-116`.
+
 ---

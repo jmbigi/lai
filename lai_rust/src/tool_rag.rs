@@ -497,6 +497,27 @@ fn tool_keywords(tool: &str) -> &'static [&'static str] {
     }
 }
 
+/// Baseline estático del A/B de inferencia activa (WP3, Regla 18).
+///
+/// Devuelve las `k` herramientas con mayor `tool_relevance_prior` (empate por
+/// nombre). Usa la misma señal léxica que alimenta el prior del EIG, sin EIG.
+pub fn static_keyword_baseline(
+    query: &str,
+    available_tools: &[ToolSchema],
+    k: usize,
+) -> Vec<String> {
+    let mut scored: Vec<(String, f64)> = available_tools
+        .iter()
+        .map(|tool| (tool.name.clone(), tool_relevance_prior(query, &tool.name)))
+        .collect();
+    scored.sort_by(|a, b| {
+        b.1.partial_cmp(&a.1)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.0.cmp(&b.0))
+    });
+    scored.into_iter().take(k).map(|(name, _)| name).collect()
+}
+
 /// Probabilidad previa (0..1) de que la herramienta sea relevante para la consulta.
 fn tool_relevance_prior(query: &str, tool: &str) -> f64 {
     let tokens = query_tokens(query);

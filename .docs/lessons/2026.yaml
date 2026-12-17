@@ -2036,3 +2036,62 @@
     `.cmd` o lanzar scripts Python con `sys.executable`.
   estado: implementada
   fecha: 2026-12-17
+
+- id: L-2026-113
+  proyecto: lai
+  fase: requisitos
+  categoria: calidad
+  problema: >-
+    Los requisitos vagos llegaban al planificador sin aviso; un modelo pequeno
+    inventaba supuestos sobre "mejorar el codigo" o placeholders TBD.
+  recomendacion: >-
+    Analisis determinista previo (texto vacio, terminos vagos ES/EN,
+    placeholders, sin archivo/simbolo objetivo, sin criterio verificable) y
+    avisos en SPEC.md y consola. Medido n=32: recall 16/16, FP 0/16.
+  estado: implementada
+  fecha: 2026-12-17
+
+- id: L-2026-114
+  proyecto: lai
+  fase: memoria
+  categoria: recuperacion
+  problema: >-
+    MemoryStore::search ordenaba por confianza y cortaba a limit*20 antes de
+    puntuar por tokens; una memoria relevante con menor confianza quedaba fuera
+    del top de candidatos y nunca se recuperaba (Recall@3 0/32 medido).
+  recomendacion: >-
+    No truncar candidatos por un campo ajeno a la consulta antes de puntuar:
+    recuperar todos los que coinciden por token, puntuar en Rust y truncar solo
+    al final. Probar con distractores de mayor confianza que la memoria gold.
+  estado: implementada
+  fecha: 2026-12-17
+
+- id: L-2026-115
+  proyecto: lai
+  fase: agente
+  categoria: gobernanza
+  problema: >-
+    PolicyConfig::max_writes_per_file=3 bloqueaba la cuarta edicion legitima
+    al mismo archivo en tareas de horizonte largo; la bateria de 20 tareas lo
+    destapo cuando d=4 y d=5 no podian converger.
+  recomendacion: >-
+    Un limite anti-bucle debe ser holgado (10) y probarse con tareas que
+    progresan; la deteccion de estancamiento y la edicion duplicada ya cubren
+    el abuso. Test: cinco ediciones secuenciales permitidas por defecto.
+  estado: implementada
+  fecha: 2026-12-17
+
+- id: L-2026-116
+  proyecto: lai
+  fase: evaluacion
+  categoria: inferencia-activa
+  problema: >-
+    El A/B pre-registrado n=80 mostro que la politica EIG actual (umbral 0.3)
+    selecciona solo 0,47 herramientas no esenciales y acierta 47/80 frente a
+    59/80 del top-5 lexico.
+  recomendacion: >-
+    Reportar la falsacion sin tunear el umbral sobre la misma muestra. La
+    seleccion EIG necesita un diseno nuevo evaluado en split desarrollo y
+    confirmacion separado antes de declarar mejora.
+  estado: documentada
+  fecha: 2026-12-17

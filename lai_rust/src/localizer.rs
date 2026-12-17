@@ -612,6 +612,33 @@ mod tests {
     }
 
     #[test]
+    fn prompt_block_caps_at_auto_budget_3500() {
+        let files = (0..20)
+            .map(|i| FileHit {
+                path: format!("src/module_{i}.rs"),
+                score: 10.0 - i as f64,
+                matched_terms: 3,
+                lines: (0..4)
+                    .map(|l| LineHit {
+                        line: l + 1,
+                        preview: "x".repeat(120),
+                    })
+                    .collect(),
+            })
+            .collect();
+        let loc = Localization {
+            files,
+            indexed_files: 20,
+            query_terms: vec!["parser".to_string()],
+            complete: true,
+        };
+        let block = format_for_prompt(&loc, 3_500);
+        assert!(block.chars().count() <= 3_500, "{}", block.chars().count());
+        assert!(block.starts_with("<localizacion_previa>"));
+        assert!(block.ends_with("</localizacion_previa>"));
+    }
+
+    #[test]
     fn localization_block_honors_opt_out_env() {
         let dir = unique_temp_dir("env");
         fs::write(dir.join("x.py"), "def my_unique_symbol():\n    pass\n").unwrap();

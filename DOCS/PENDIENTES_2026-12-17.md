@@ -36,9 +36,24 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 
 ## 3. Orden recomendado
 
-1. Repetir `scripts/evaluate_localizer.py` con más repos/imágenes hasta n≥30 si
-   hay cómputo; registrar como PRELIMINAR mientras n<30.
-2. A/B de localizador en `auto` con `LAI_LOCALIZE=1` vs `0` (mismo modelo y
-   tareas) antes de declarar mejora de tasa.
-3. Atacar P6 (streaming/telemetría) como mejora de observabilidad.
-4. P3/P4 con presupuesto acotado; P8/P9 dependen de cómputo/datos reales.
+1. A/B de localizador en `auto` con `LAI_LOCALIZE=1` vs `0` (mismo modelo y
+   tareas) antes de declarar mejora de tasa; requiere endpoint local.
+2. Atacar P6 (streaming/telemetría) como mejora de observabilidad.
+3. Campañas con modelo local real (9, 11 A/B, 12, 16, 13, 14) cuando exista
+   endpoint Ollama/llama.cpp; los harnesses y pre-registros quedan listos.
+4. P8/P9 dependen de cómputo/datos reales.
+
+## 4. Ronda de mejora de calificaciones (2026-12-17)
+
+| # | Elemento | Evidencia |
+|---|---|---|
+| C1 | WP1 lint de requisitos (cat. 2: 75→80) | n=32: recall 16/16, FP 0/16; `MEDICION_REQUISITOS_AMBIGUEDAD_2026-12-17.md` |
+| C2 | WP2 multiarchivo + rollback (cat. 6: 78→80) | n=30: 30/30 en 15,17 s; `MEDICION_MULTIARCHIVO_ROLLBACK_2026-12-17.md` |
+| C3 | WP3 A/B EIG (cat. 15: sin cambio) | H1 falsada: 47/80 vs 59/80; `MEDICION_EIG_AB_2026-12-17.md` |
+| C4 | WP4 localizador n=30 (cat. 1: 78→80) | hit@5 0,733, MRR 0,433, complete 30/30; `MEDICION_LOCALIZADOR_N30_2026-12-17.md` |
+| C5 | WP5 bucle autónomo (cat. 4: 78→79) + fix `max_writes_per_file` 3→10 | n=20: 16/16 y 4/4, 208,7 s; `MEDICION_BUCLE_AUTONOMO_2026-12-17.md` |
+| C6 | WP6 memoria (cat. 11: 60→65) + fix SQL | Recall@3 0/32→32/32, MRR 1,000; `MEDICION_MEMORIA_RETRIEVAL_2026-12-17.md` |
+| C7 | WP7 jerárquico e2e (cat. 16: 70→75) | n=10 sin fallback; hoja fallida sin falso éxito; `MEDICION_JERARQUICO_E2E_2026-12-17.md` |
+| C8 | Fase B bloqueada (sin modelo local) | gate en `METODOLOGIA_INVESTIGACION_AGENTES_2026-12-17.md` |
+| C9 | P2 offline n≥30 completado (30 snapshots) | `scripts/fetch_localizer_corpus.py`; `MEDICION_LOCALIZADOR_N30_2026-12-17.md` |
+| C10 | P4 jerárquico: e2e guionizado OK; falta corrida real | `MEDICION_JERARQUICO_E2E_2026-12-17.md` (75, no 80) |
