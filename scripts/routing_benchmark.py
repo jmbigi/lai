@@ -171,6 +171,43 @@ EXTRACTION_H3: list[tuple[str, str]] = [
 ]
 
 
+EXTRACTION_H4: list[tuple[str, str]] = [
+    (f"Cliente {name}, pedido P-{8001 + index}, {extra}", f"P-{8001 + index}")
+    for index, (name, extra) in enumerate([
+        ("Alba", "urgente"),
+        ("Benito", "confirmado"),
+        ("Celia", "enviado"),
+        ("Diego", "pendiente"),
+        ("Elisa", "prioritario"),
+        ("Fermín", "pagado"),
+        ("Gema", "revisado"),
+        ("Hugo", "entregado"),
+        ("Irene", "cancelado"),
+        ("Joaquín", "abierto"),
+        ("Karla", "cerrado"),
+        ("Luis", "facturado"),
+        ("Marta", "en tránsito"),
+        ("Nerea", "retenido"),
+        ("Óscar", "aprobado"),
+        ("Patricia", "rechazado"),
+        ("Quintín", "en preparación"),
+        ("Raúl", "enviado hoy"),
+        ("Sara", "prioritario"),
+        ("Tomás", "pendiente"),
+        ("Úrsula", "confirmado"),
+        ("Víctor", "urgente"),
+        ("Wendy", "pagado"),
+        ("Xavier", "revisado"),
+        ("Yolanda", "entregado"),
+        ("Zacarías", "cancelado"),
+        ("Ainhoa", "abierto"),
+        ("Braulio", "cerrado"),
+        ("Candela", "facturado"),
+        ("Damián", "en tránsito"),
+    ])
+]
+
+
 def wilson(successes: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
     if n <= 0:
         return (0.0, 0.0)
@@ -256,8 +293,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument(
+        "--max-latency-ratio",
+        type=float,
+        default=0.5,
+        help="Umbral de latencia pequeño/mayor para elegir el modelo pequeño",
+    )
+    parser.add_argument(
         "--suite",
-        choices=["full", "classification", "code_review", "extraction", "extraction_h3"],
+        choices=[
+            "full",
+            "classification",
+            "code_review",
+            "extraction",
+            "extraction_h3",
+            "extraction_h4",
+        ],
         default="full",
         help="Clase(s) a evaluar",
     )
@@ -269,9 +319,10 @@ def main(argv: list[str] | None = None) -> int:
         "code_review": CODE_REVIEW,
         "extraction": EXTRACTION,
         "extraction_h3": EXTRACTION_H3,
+        "extraction_h4": EXTRACTION_H4,
     }
     if args.suite == "full":
-        classes = ["classification", "code_review", "extraction", "extraction_h3"]
+        classes = ["classification", "code_review", "extraction", "extraction_h3", "extraction_h4"]
     else:
         classes = [args.suite]
     tasks = [
@@ -338,7 +389,7 @@ def main(argv: list[str] | None = None) -> int:
         s = results[small][cls]
         l = results[large][cls]
         use_small = (s["accuracy"] >= l["accuracy"] - 0.05) and (
-            s["mean_latency_s"] <= 0.5 * l["mean_latency_s"]
+            s["mean_latency_s"] <= args.max_latency_ratio * l["mean_latency_s"]
         )
         selected[cls] = small if use_small else large
 

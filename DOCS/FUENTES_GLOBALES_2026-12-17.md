@@ -1,0 +1,58 @@
+# FUENTES_GLOBALES_2026-12-17
+
+**Reglas:** 6, 12, 17, 18, 21, 22, 25
+**Fecha de verificación:** 2026-12-17
+**Propósito:** catálogo de fuentes primarias y verificables de múltiples regiones
+del mundo para fundamentar decisiones de LAI sin sesgo exclusivamente
+occidental. Las cifras de terceros son **contexto metodológico**, nunca
+resultados propios de LAI (Reglas 6, 12 y 21).
+
+## Criterios de selección
+
+- Fuente primaria y trazable: paper con arXiv/DOI, documentación oficial,
+  estándar o repositorio de la organización que desarrolla la tecnología.
+- Se registra región, organización/autores, fecha, URL/DOI y tipo de fuente
+  (revisado por pares, preprint, informe técnico, comunicación oficial).
+- Las fuentes se consultaron y verificaron el 2026-12-17 (descarga/selección
+  guardada en el historial de la sesión); no se inventan citas ni datos.
+- Se busca cobertura de Asia (China, India, Japón, Sudeste Asiático), Oriente
+  Medio, África, Latinoamérica, Europa/EE. UU. y organismos internacionales
+  según el tema. Si una región relevante no tiene fuente aplicable, se declara
+  la limitación.
+
+## Catálogo verificado
+
+| Región | Organización / autores | Fuente (título, año, tipo) | Enlace | Uso en LAI |
+|---|---|---|---|---|
+| China | Qwen Team, Alibaba | *Qwen2.5 Technical Report*, 2024/2025 (preprint arXiv:2412.15115) | <https://arxiv.org/abs/2412.15115> | Familia open-weight de múltiples tamaños; Qwen2.5-Coder como base de modelos locales de código. Verificado: resumen y metadatos descargados. |
+| China | Qwen Team, Alibaba | *Qwen3 Technical Report*, 2025 (preprint arXiv:2505.09388) | <https://arxiv.org/abs/2505.09388> | Modelos 0.6B–235B densos/MoE, modos thinking/no-thinking, 119 idiomas; base para medir modelos locales y no asumir que “pequeño = suficiente”. Verificado: resumen y metadatos descargados. |
+| India | Sarvam AI | *Sarvam-M: Explorations in Post Training and Inferencing Optimizations for a Hybrid Indic LLM*, 2025-05-23 (blog técnico oficial) | <https://www.sarvam.ai/blogs/sarvam-m> | Adaptación de un modelo base de 24B a lenguas índicas con SFT/RLVR y optimización de inferencia; evidencia de que el rendimiento depende del contexto lingüístico y de la evaluación local. Cifras externas, no reproducidas por LAI. Verificado: página descargada. |
+| India | Kadiyala et al. (incl. autores de India/EE. UU.) | *Improving Multilingual Capabilities with Cultural and Local Knowledge in Large Language Models While Enhancing Native Performance* (Mantra-14B), 2025 (preprint arXiv:2504.09753) | <https://arxiv.org/abs/2504.09753> | 485K muestras inglés-hindi, ~3 % mejora media sin degradar inglés, 140 intentos; muestra que el ajuste cultural/local no requiere vocabulario nuevo. Verificado: resumen y metadatos descargados. |
+| Oriente Medio (EAU) | Technology Innovation Institute (TII) | *Falcon-H1: A Family of Hybrid-Head Language Models Redefining Efficiency and Performance*, 2025 (informe técnico arXiv:2507.22448) | <https://arxiv.org/abs/2507.22448> | Familia híbrida Transformer+SSM de 0.5B a 34B, 18 idiomas, contexto hasta 256K; motiva medir eficiencia real (latencia/calidad) por tamaño y no extrapolar por país o arquitectura. Verificado: resumen y metadatos descargados. |
+| África | Tonja et al., Lelapa AI y colaboradores | *InkubaLM: A small language model for low-resource African languages*, 2024 (preprint arXiv:2408.17024) | <https://arxiv.org/abs/2408.17024> | Modelo de 0.4B para lenguas africanas de bajos recursos, tareas de traducción/QA/AfriMMLU/AfriXnli; apoya la especialización de modelos pequeños y la evaluación en el idioma/contexto de uso. Verificado: resumen y metadatos descargados. |
+| Asia (Japón) | Fujii et al. (instituciones japonesas) | *Continual Pre-Training for Cross-Lingual LLM Adaptation: Enhancing Japanese Language Capabilities*, 2024 (preprint arXiv:2404.17790) | <https://arxiv.org/abs/2404.17790> | Swallow: pre-entrenamiento continuado y vocabulario extendido para japonés, hasta 100B tokens; evidencia de que la adaptación lingüística requiere datos y evaluación propios. Verificado: resumen y metadatos descargados. |
+| Asia (Sudeste Asiático) | Ng et al., AI Singapore y colaboradores | *SEA-LION: Southeast Asian Languages in One Network*, 2025 (IJCNLP-AACL 2025 Main Track; arXiv:2504.05747) | <https://arxiv.org/abs/2504.05747> | Modelos Llama/Gemma SEA-LION v3 para 11 lenguas del Sudeste Asiático; demuestra que la evaluación anglocéntrica deja lenguas de bajos recursos fuera. Verificado: resumen y metadatos descargados. |
+| Latinoamérica | Iniciativa LatamGPT | *LatamGPT — A language model made in Latin America, for Latin America* (sitio oficial del proyecto, 2026) | <https://www.latamgpt.org/en> | Iniciativa regional abierta para lenguas y contextos latinoamericanos; se cita como fuente primaria de proyecto, **no** como benchmark revisado por pares. Verificado: página oficial descargada. |
+| Europa / EE. UU. / internacional | RouteLLM, FrugalGPT, W3C/WHATWG, OpenTelemetry, ISO/IEC/IEEE | RouteLLM arXiv:2406.18665; FrugalGPT arXiv:2305.05176; OTLP spec; GenAI semconv; WHATWG SSE; ISO/IEC/IEEE 29148:2018 | <https://arxiv.org/abs/2406.18665>, <https://arxiv.org/abs/2305.05176>, <https://opentelemetry.io/docs/specs/otlp/>, <https://opentelemetry.io/docs/specs/semconv/gen-ai/>, <https://html.spec.whatwg.org/multipage/server-sent-events.html> | Complemento de estándares y routing/coste; se combinan con las fuentes no occidentales anteriores, no las sustituyen. |
+
+## Aplicación a esta ronda (2026-12-17)
+
+- **Routing y compuerta de calidad medida (categoría 12):** Qwen2.5/3 y
+  Falcon-H1 muestran familias con tamaños y modos de cómputo muy distintos;
+  Sarvam-M/Mantra/Swallow/InkubaLM/SEA-LION muestran que el rendimiento depende
+  del idioma, dominio y datos. Por tanto LAI no decide por región ni por tamaño
+  nominal: mide exactitud y latencia localmente (H1–H4) y exige una tasa de
+  éxito medida antes de sustituir un modelo (`min_measured_success_rate`).
+- **Evaluación local:** los benchmarks externos se citan como contexto; las
+  notas del tablero solo usan mediciones propias reproducibles.
+- **Próximas revisiones:** mantener este catálogo actualizado y añadir fuentes
+  de otras regiones/idiomas cuando una decisión lo requiera.
+
+## Limitaciones declaradas
+
+- No todas las fuentes son revisadas por pares: Sarvam-M y LatamGPT son
+  comunicaciones oficiales de proyecto; Qwen2.5/3, Falcon-H1, InkubaLM,
+  Swallow, SEA-LION y Mantra son preprints/informes técnicos (SEA-LION indica
+  aceptación IJCNLP-AACL 2025).
+- El catálogo no cubre aún todas las regiones del mundo ni todos los idiomas;
+  se amplía cuando el tema lo exige (Regla 25).

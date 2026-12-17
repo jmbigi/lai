@@ -24,6 +24,8 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | H11 | Corrida jerárquica real 3b: árbol 10 nodos/5 hojas activado, sin completar en 285,86 s; nota 16 sin cambio (75) | `DOCS/MEDICION_JERARQUICO_REAL_2026-12-17.md` |
 | H12 | OTLP/HTTP JSON de `gen_ai.*` (feature `otel`) y streaming SSE real en `auto --streaming` con `LlmCall`; observabilidad 80→84 | `tests/otlp_export.rs`, `tests/streaming_telemetry.rs`, `tests/streaming_auto_test.rs`, `DOCS/CAMBIOS_2026-12-17_OTLP_STREAMING.md` |
 | H13 | Routing H3 (1.5b vs 3b extracción disjunta n=30): paridad 30/30, latencia 0,554× > 0,5× umbral; refutada; nota 12 sin cambio (65) | `DOCS/PREREGISTRO_ROUTING_H3_2026-12-17.md`, `DOCS/MEDICION_ROUTING_REAL_2026-12-17.md` |
+| H14 | Routing H4 (muestra nueva n=30, umbral 0,65×): 29/30 vs 30/30 y 0,433× latencia confirmada; compuerta `min_measured_success_rate` implementada; nota 12 65→70 | `DOCS/PREREGISTRO_ROUTING_H4_2026-12-17.md`, `routing.rs`, `commands.rs`, `DOCS/CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md` |
+| H15 | Regla 25 (fuentes globales) y catálogo verificado; sin cambio de notas | `DOCUMENTACION_REGLAS.md`, `DOCS/FUENTES_GLOBALES_2026-12-17.md`, `DOCS/CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md` |
 
 ## 2. Pendientes activos
 

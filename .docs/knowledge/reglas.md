@@ -53,3 +53,15 @@ Si el conflicto persiste, se pregunta al operador.
   decisiones de alcance humanas y registradas; prohibida la autoexención.
 - Texto normativo completo en `DOCUMENTACION_REGLAS.md`; cambio en
   `DOCS/CAMBIOS_2026-12-17_REGLAS_23_24.md`.
+
+## Regla 25 (2026-12-17)
+
+- **Diversidad geográfica y rigor de fuentes en la investigación**: la
+  investigación externa (Regla 17) debe contrastar fuentes primarias
+  verificables de Asia (China, India, Japón, Corea, Sudeste Asiático), Oriente
+  Medio, África y Latinoamérica además de Europa/EE. UU. cuando el tema sea
+  global; declarar región, autores, fecha, tipo de fuente y URL/DOI; no
+  inventar citas ni presentar cifras externas como propias.
+- Catálogo: `DOCS/FUENTES_GLOBALES_2026-12-17.md`; verificación en
+  `scripts/check_metarules.py`; cambio:
+  `DOCS/CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md`.

@@ -1,6 +1,6 @@
 # Metodología de investigación para mejorar el tablero de autonomía — 2026-12-17
 
-**Reglas:** 12, 15, 16, 17, 18, 21, 22.
+**Reglas:** 12, 15, 16, 17, 18, 21, 22, 25.
 **Requisito:** REQ-054 (tablero de autonomía).
 **Propósito:** mejorar de forma real y verificable las categorías <80 de
 `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`, sin inflar notas ni simular
@@ -26,6 +26,12 @@ resultados de modelos que no se ejecutaron.
    - RouteLLM arXiv:2406.18665; FrugalGPT arXiv:2305.05176.
    - ReCAP arXiv:2510.23822; LLMCompiler arXiv:2312.04511.
    - ProD arXiv:2610.19439 (estancamiento con progreso verificado).
+   - **Cobertura global (Regla 25):** además de Europa/EE. UU., se consultan
+     fuentes primarias de China (Qwen2.5/3, Alibaba), India (Sarvam-M,
+     Mantra-14B), Oriente Medio (Falcon-H1, TII), África (InkubaLM, Lelapa),
+     Japón (Swallow), Sudeste Asiático (SEA-LION) y Latinoamérica (Latam-GPT).
+     Catálogo y tipo de fuente: `DOCS/FUENTES_GLOBALES_2026-12-17.md`. Las
+     cifras externas son contexto, no resultados de lai.
 3. **Baseline medido primero** con el código actual, en el mismo entorno y
    con el mismo n; luego cambio mínimo y misma medición.
 4. **Mecanismo activo y test falsable (Regla 15).** El test debe fallar si el
@@ -122,3 +128,17 @@ pendientes: **WP7b** cat. 3 70→75 (DAG plano vs jerárquico n=30, 30/30 ambos,
 vs 8,75, mecanismo activo 80/80). Las mediciones y cambios detallados están
 en `DOCS/MEDICION_*_2026-12-17.md` y
 `DOCS/CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md`.
+
+## 8. Diversidad global de fuentes (Regla 25)
+
+A partir del 2026-12-17 toda investigación debe cubrir regiones no
+occidentales cuando el tema sea global. El catálogo verificado es
+`DOCS/FUENTES_GLOBALES_2026-12-17.md`; incluye China (Qwen2.5/Qwen3), India
+(Sarvam-M, Mantra-14B), EAU/Oriente Medio (Falcon-H1), África (InkubaLM/lelapa),
+Japón (Swallow), Sudeste Asiático (SEA-LION) y Latinoamérica (Latam-GPT), además
+de estándares y estudios de Europa/EE. UU. Cada fila registra organización,
+fecha, tipo de fuente y URL; los preprints/comunicaciones oficiales se
+distinguen de peer-review. Las fuentes globales motivan hipótesis y
+pre-registros locales (H1–H4 de routing) y no se presentan sus cifras como
+resultados propios. Si una región relevante no está cubierta, se declara la
+limitación.

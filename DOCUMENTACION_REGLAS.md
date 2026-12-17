@@ -490,6 +490,48 @@ responsable, fecha, motivo y alcance; sin registro, no existe.
 
 ---
 
+### Regla 25: Diversidad geográfica y rigor de fuentes en la investigación
+
+**Obligación.** Toda investigación externa exigida por la Regla 17 debe buscar
+y contrastar fuentes primarias y verificables de **múltiples regiones del
+mundo**, no limitarse a Europa, Estados Unidos o al mundo anglosajón. Cuando
+el tema afecte modelos, idiomas, datos, evaluación, seguridad o despliegue
+global, la revisión debe incluir fuentes de Asia (China, India, Japón, Corea y
+Sudeste Asiático), Oriente Medio, África y Latinoamérica, además de Europa,
+EE. UU. y organismos internacionales cuando aporten estándares o evidencia
+complementaria. La cobertura regional e idiomática se declara en el documento
+de cambio o investigación; si falta una región relevante se explica la
+limitación y se busca una alternativa verificable.
+
+**Calidad de la fuente.** Se prefieren papers con DOI/arXiv, documentación
+oficial, estándares y repositorios de la organización responsable. Para cada
+fuente se registra como mínimo: región, organización/autores, título, fecha,
+tipo (revisado por pares, preprint, informe técnico o comunicación oficial) y
+URL/DOI. Debe distinguirse explícitamente un resultado revisado por pares de
+una comunicación corporativa o de un proyecto; las cifras de terceros son
+contexto metodológico y **nunca** resultados propios de lai (Reglas 6, 12 y
+21). Prohibido inventar, atribuir o completar citas, versiones o mediciones no
+verificadas (Regla 24).
+
+**Uso en decisiones.** Las fuentes globales se traducen en hipótesis,
+pre-registros y mediciones locales reproducibles (Reglas 12, 17 y 18); la
+evidencia externa motiva el experimento, no lo sustituye. Toda afirmación sobre
+capacidades, rendimiento o eficiencia debe apoyarse en la medición local del
+problema real cuando afecte a una decisión de lai.
+
+**Registro y verificación.** El catálogo vivo es
+`DOCS/FUENTES_GLOBALES_2026-12-17.md` (se actualiza al añadir fuentes o cambiar
+conclusiones) y la metodología de investigación lo enlaza. `scripts/check_metarules.py`
+exige la Regla 25 en reglas, README, AGENTS y checklist, y la presencia del
+registro global con cobertura regional.
+
+**Prohibido.** Limitar deliberadamente la revisión a un único bloque geográfico
+cuando el tema es global; ocultar que una fuente es un preprint o una
+comunicación oficial; presentar un benchmark extranjero como resultado local;
+o usar una fuente generada por IA como única evidencia.
+
+---
+
 ## 2. Definiciones para evitar ambigüedades
 
 | Término | Significado |
@@ -537,6 +579,7 @@ Si el conflicto persiste, detenerse y preguntar al operador humano.
 | 21. Tablero de programación autónoma (20 categorías, 0–100) | 🆕 Nueva | Regla agregada 2026-12-15. El tablero `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` registra 20 categorías con evidencia local, causa de notas bajas y siguiente mejora. Verificación determinista: `python3 scripts/check_autonomy_scores.py` (`make autonomy-scores`, incluido en `make check` y pre-commit). |
 | 23. Contención emocional y autonomía responsable | 🆕 Nueva | Regla agregada 2026-12-17. Ningún estado emocional, apuro, temor, urgencia o situación personal autoriza operaciones irreversibles sobre código crítico o datos productivos; todo cambio sensible exige evidencia, revisión/segunda llave, backup con restauración probada, rollback, permisos mínimos y auditoría; IA y agentes no pueden autoeximirse ni ampliar permisos y deben detenerse/escalar ante duda, riesgo o excepción; toda excepción humana se registra y acota. |
 | 24. Fidelidad al alcance, humildad estructural y verificación en la realidad de la IA | 🆕 Nueva | Regla agregada 2026-12-17. El conocimiento paramétrico nunca prevalece sobre el contrato verificable del problema real; alcance/requisitos/criterios son contrato vinculante; fuentes externas verificables y trazabilidad factual obligatorias; verificación ejecutada en entornos seguros antes de declarar funcionamiento; detenerse y escalar si no se puede cumplir; cambios de alcance exigen decisión humana registrada; prohibida la autoexención. |
+| 25. Diversidad geográfica y rigor de fuentes en la investigación | 🆕 Nueva | Regla agregada 2026-12-17. La investigación externa debe incluir fuentes primarias verificables de Asia, Oriente Medio, África y Latinoamérica además de Europa/EE. UU. cuando el tema sea global; declarar cobertura y tipo de fuente; no usar cifras externas como propias ni inventar citas; registrar en `DOCS/FUENTES_GLOBALES_2026-12-17.md` y traducir a mediciones locales. |
 
 ---
 
@@ -547,7 +590,7 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–24 y evitar duplicados.
+4. Mantener la numeración 1–25 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
    `scripts/check_docs_stats.py`, `scripts/check_docs_index.py`,
@@ -573,4 +616,6 @@ Cualquier cambio en estas reglas debe:
 - `ESTADO_ACTUAL.md` — estado verificado del proyecto.
 - `DOCS/README.md` — índice y vigencia de la documentación.
 - `DOCS/INFERENCIA_LOCAL_BAJA_GAMA.md` — guía de inferencia local en CPU para equipos de baja gama (Regla 11).
+- `DOCS/FUENTES_GLOBALES_2026-12-17.md` — catálogo verificado de fuentes globales (Regla 25).
+- `DOCS/METODOLOGIA_INVESTIGACION_AGENTES_2026-12-17.md` — protocolo de investigación y pre-registro.
 - `CHANGELOG.md` — historial de cambios.

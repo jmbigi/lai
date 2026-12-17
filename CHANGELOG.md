@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Routing con calidad medida (categoría 12, 65→70)**: H4 pre-registrada y
+  confirmada (1.5b 29/30 vs 3b 30/30; latencia 0,433×≤0,65×) y compuerta
+  `min_measured_success_rate` en `measured_small_substitute`
+  (`LAI_ROUTE_MIN_SUCCESS_RATE`, default 0.60) que rechaza perfiles medidos
+  con baja tasa o sin tasa conocida. Ver
+  `DOCS/CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md`.
+- **Regla 25 — Diversidad geográfica y rigor de fuentes**: la investigación
+  externa debe incluir fuentes primarias verificables de Asia, Oriente Medio,
+  África y Latinoamérica además de Europa/EE. UU.; catálogo verificado en
+  `DOCS/FUENTES_GLOBALES_2026-12-17.md`, exigido por
+  `scripts/check_metarules.py`. Ver
+  `DOCS/CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md`.
 - **Observabilidad (categoría 19, 80→84)**: exportador OTLP/HTTP JSON de
   spans `gen_ai.*` (`otel.rs`, feature `otel`,
   `OTEL_EXPORTER_OTLP_ENDPOINT`) y streaming SSE real en

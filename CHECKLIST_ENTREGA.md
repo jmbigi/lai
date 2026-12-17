@@ -61,6 +61,12 @@ better-project).
       repositorios reconocidos, benchmarks reproducibles) en el documento de
       cambio o commit/PR. La IA/LLM se usó solo como apoyo, nunca como única
       fuente. Si no había literatura aplicable, se declaró y se midió localmente.
+- [ ] **Cobertura geográfica global de fuentes** (Regla 25): la investigación
+      incluyó fuentes primarias de Asia, Oriente Medio, África y Latinoamérica
+      además de Europa/EE. UU. cuando el tema es global; registré región,
+      autores, fecha, tipo de fuente y URL/DOI en
+      `DOCS/FUENTES_GLOBALES_2026-12-17.md` o en el documento de cambio, y
+      declaré las limitaciones de cobertura.
 - [ ] Respeté el alcance contractual del usuario sin reducirlo, ampliarlo ni
       reinterpretarlo silenciosamente; toda afirmación factual es trazable a
       fuente verificable o prueba ejecutada, y se verificó en la realidad en un

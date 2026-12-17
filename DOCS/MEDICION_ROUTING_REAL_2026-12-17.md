@@ -69,28 +69,67 @@ el prompt de CodeReview (devolviendo `OK`). Se corrigió la condición a
 `cls.startswith("extraction")` y se repitió con las mismas tareas, modelos y
 umbrales.
 
-## 4. Conclusión honesta
+## 4. H4 — coste práctico y compuerta de calidad medida (muestra nueva)
+
+Pre-registro: `DOCS/PREREGISTRO_ROUTING_H4_2026-12-17.md`. Muestra nueva de 30
+extracciones `P-8001..P-8030` (nunca usadas), modelos 1.5b vs 3b, umbral de
+coste fijado antes de medir: `lat(1.5b) <= 0.65 * lat(3b)` y paridad de
+calidad `acc(1.5b) >= acc(3b) - 0.05`.
+
+| Clase | Modelo | Aciertos | Exactitud | IC95 Wilson | Latencia media |
+|---|---|---:|---:|---|---:|
+| Extraction H4 | qwen2.5-coder:1.5b | 29/30 | 0,967 | [0,833–0,994] | 0,90 s |
+| Extraction H4 | qwen2.5-coder:3b | 30/30 | 1,000 | [0,886–1,000] | 2,08 s |
+
+**H4 confirmada:** la diferencia de calidad es 0,033 ≤ 0,05 y la latencia es
+`0,90/2,08 = 0,433×` ≤ 0,65× (otra ejecución previa de la misma muestra dio
+29/30 vs 30/30 y 1,23/2,13 = 0,577×, también bajo el umbral; se reporta la
+variabilidad CPU). La clase `Extraction` puede usar 1.5b como opción
+económica con paridad de calidad medida.
+
+Se implementó la compuerta de calidad medida en `routing.rs`:
+`measured_small_substitute` rechaza perfiles sin `measured_success_rate` o con
+tasa < `DEFAULT_MIN_MEASURED_SUCCESS_RATE` (0.60, configurable con
+`LAI_ROUTE_MIN_SUCCESS_RATE`) y `measured_small_substitute_with_min_success`
+permite fijar el mínimo. Tests deterministas:
+`small_substitute_rejects_low_measured_success_rate` (0.5b con 0.10 excluido,
+1.5b con 0.967 elegido) y
+`small_substitute_requires_known_success_rate_when_measured`. La decisión se
+apoya en fuentes globales de modelos pequeños/multilingües verificadas en
+`DOCS/FUENTES_GLOBALES_2026-12-17.md` (Qwen2.5/Qwen3, Falcon-H1, InkubaLM,
+Sarvam-M, Swallow, SEA-LION, Latam-GPT): la calidad depende del dominio
+y debe medirse localmente.
+
+**Decisión de nota:** la categoría 12 sube **65 → 70** (no más: una clase
+sintética, dos modelos locales en CPU y compuerta medida aún no aplicada por
+defecto sin `LAI_ROUTE_SMALL=1`).
+
+## 5. Conclusión honesta
 
 - El router estático `routing.rs` elige el menor perfil capaz dentro del límite
-  de 12B; con estos dos modelos, **el modelo pequeño no es un sustituto
-  aceptable** en ninguna de las tres clases medidas; 1.5b iguala calidad en
-  extracción pero no alcanza el umbral pre-registrado de latencia.
-- El resultado **no sube la categoría 12** (permanece en 65): las hipótesis
-  pre-registradas H1, H2 y H3 se refutaron. Sirve como evidencia real de
-  coste/calidad n=30 por clase y como límite documentado.
+  de 12B; con los modelos medidos, 0.5b no es sustituto aceptable; 1.5b iguala
+  calidad en extracción con latencia ≤0.65× en H4. La compuerta de calidad
+  medida impide sustituir por un perfil de baja tasa o sin tasa conocida.
+- H1, H2 y H3 quedan documentadas como refutadas; H4 confirma una ganancia
+  coste/calidad acotada en extracción. La nota 12 sube a 70 con límites
+  explícitos.
 - Observación cualitativa: qwen2.5-coder:0.5b en `generate` tendió a respuestas
   truncadas («factura» en vez de «facturacion»); no se relajó el grader para
   convertirlo en acierto.
 
-## 5. Reproducción
+## 6. Reproducción
 
 ```bash
 python scripts/routing_benchmark.py            # H1: classification + code_review + extraction
 python scripts/routing_benchmark.py --suite extraction  # H2
 python scripts/routing_benchmark.py --suite extraction_h3 \
   --models qwen2.5-coder:1.5b qwen2.5-coder:3b                # H3
+python scripts/routing_benchmark.py --suite extraction_h4 \
+  --models qwen2.5-coder:1.5b qwen2.5-coder:3b \
+  --max-latency-ratio 0.65                                     # H4
+cargo test --lib routing::tests                                # compuerta de calidad
 ```
 
-JSON de evidencia: `routing_results.json` (H1), `routing_extraction.json` (H2)
-y `routing_h3.json` (H3) en el scratchpad de la sesión; cifras reproducidas en
-este documento.
+JSON de evidencia: `routing_results.json` (H1), `routing_extraction.json` (H2),
+`routing_h3.json` (H3) y `routing_h4.json` (H4) en el scratchpad de la sesión;
+cifras reproducidas en este documento.

@@ -185,6 +185,8 @@ lai_rust/
 
 20. **Regla 24**: Fidelidad al alcance, humildad estructural y verificación en la realidad de la IA. Todo LLM/agente es una aproximación estadística limitada: su conocimiento NUNCA prevalece sobre el contrato verificable del problema real; alcance, requisitos, restricciones, criterios de aceptación y casos borde del usuario son contrato vinculante que no puede reducirse, ampliarse ni reinterpretarse silenciosamente. Los datos desactualizados o dependientes del contexto se consultan en fuentes externas verificables; prohibido inventar fuentes, APIs, versiones, pruebas o mediciones. Antes de declarar funcionamiento o finalización se verifica en la realidad (ejecutando y midiendo en entornos no productivos y seguros); si no se puede cumplir el alcance o probar, la IA se detiene, declara su limitación y escala. Todo cambio de alcance o excepción exige decisión humana registrada; prohibida la autoexención. Ver `DOCUMENTACION_REGLAS.md`.
 
+21. **Regla 25**: Diversidad geográfica y rigor de fuentes en la investigación. La investigación externa (Regla 17) debe contrastar fuentes primarias verificables de Asia (China, India, Japón, Corea, Sudeste Asiático), Oriente Medio, África y Latinoamérica, además de Europa/EE. UU., cuando el tema sea global. Declarar región, autores, fecha, tipo de fuente y URL/DOI; distinguir preprint/comunicación oficial de peer-review; no presentar cifras externas como propias ni inventar citas; traducir la evidencia a mediciones locales. Catálogo: `DOCS/FUENTES_GLOBALES_2026-12-17.md`. Ver `DOCUMENTACION_REGLAS.md`.
+
 ## Planning and local routing
 
 - `lai plan generate "<task>"` writes `SPEC.md`, `PLAN.json` and

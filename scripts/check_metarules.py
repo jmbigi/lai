@@ -632,11 +632,12 @@ def check_adr(path: Path) -> None:
 
 def check_text_artifacts() -> None:
     checks_map = [
-        ("AGENTS.md", ("REGLAS_METAPROYECTOS", "P0", "P1", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA", "Regla 23", "Regla 24")),
-        ("DOCUMENTACION_REGLAS.md", ("REGLAS_METAPROYECTOS", "metarules", "Regla 21", "Regla 23", "Regla 24")),
+        ("AGENTS.md", ("REGLAS_METAPROYECTOS", "P0", "P1", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA", "Regla 23", "Regla 24", "Regla 25")),
+        ("DOCUMENTACION_REGLAS.md", ("REGLAS_METAPROYECTOS", "metarules", "Regla 21", "Regla 23", "Regla 24", "Regla 25")),
         ("CHECKLIST.md", ("CHECKLIST_ENTREGA.md",)),
-        ("CHECKLIST_ENTREGA.md", ("Regla 21", "Regla 23", "Regla 24", "check_autonomy_scores.py")),
-        ("README.md", ("REGLAS_METAPROYECTOS", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA", "Regla 23", "Regla 24")),
+        ("CHECKLIST_ENTREGA.md", ("Regla 21", "Regla 23", "Regla 24", "Regla 25", "check_autonomy_scores.py")),
+        ("README.md", ("REGLAS_METAPROYECTOS", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA", "Regla 23", "Regla 24", "Regla 25")),
+        ("DOCS/FUENTES_GLOBALES_2026-12-17.md", ("Asia", "India", "Japón", "Oriente Medio", "África", "Latinoamérica", "Europa", "EE. UU.")),
         ("DOCS/README.md", ("REGLAS_METAPROYECTOS", "CAMBIOS_2026-12-03_METARREGLAS", "ADR-0002", "PUNTAJES_PROGRAMACION_AUTONOMA", "AVANCES")),
         ("DOCS/AVANCES.md", ("Fecha", "Roadmap", "Investigación", "Evidencia")),
         ("CHANGELOG.md", ("metarreglas", "Regla 21")),

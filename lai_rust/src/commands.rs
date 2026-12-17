@@ -2547,13 +2547,25 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                     estimated_completion_tokens: 1024,
                     requires_reasoning: false,
                 };
-                match registry.measured_small_substitute(&request, model, current_params) {
+                let min_success_rate = std::env::var("LAI_ROUTE_MIN_SUCCESS_RATE")
+                    .ok()
+                    .and_then(|value| value.trim().parse::<f32>().ok())
+                    .filter(|value| value.is_finite() && (0.0..=1.0).contains(value))
+                    .unwrap_or(crate::routing::DEFAULT_MIN_MEASURED_SUCCESS_RATE);
+                match registry.measured_small_substitute_with_min_success(
+                    &request,
+                    model,
+                    current_params,
+                    min_success_rate,
+                ) {
                     Some(profile) => {
                         println!(
-                            "   Routing (LAI_ROUTE_SMALL=1): {} -> {} ({}B, medido)",
+                            "   Routing (LAI_ROUTE_SMALL=1): {} -> {} ({}B, medido, éxito {:.0}% ≥ {:.0}%)",
                             model,
                             profile.model,
-                            profile.parameter_count_b.unwrap_or(0.0)
+                            profile.parameter_count_b.unwrap_or(0.0),
+                            profile.measured_success_rate.unwrap_or(0.0) * 100.0,
+                            min_success_rate * 100.0
                         );
                         llm = LlmClient::new(profile.endpoint.clone(), profile.model.clone())
                             .with_allow_remote(allow_remote)
