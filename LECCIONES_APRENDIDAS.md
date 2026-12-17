@@ -396,3 +396,25 @@ Medido: `different` 10/10 `StopBranch` en el cuarto intento, sin paradas
 previas. Registrada como `L-2026-098`.
 
 ---
+
+## 2026-12-16 — Una herramienta de verificación que no está en la puerta no protege
+
+`external_verifiers.rs` ejecutaba Dafny/TLC/Z3/cVC5, pero `auto` nunca lo
+llamaba: bastaba con pasar los tests para aceptar un `.smt2` roto. La capacidad
+existía; la protección no. Ahora la puerta de aceptación ejecuta el verificador
+de los artefactos tocados y bloquea si falla o no está disponible (fail-closed).
+Probado con Z3 real: `(assert false)` se acepta y `(assert true)` se rechaza.
+Registrada como `L-2026-099`.
+
+---
+
+## 2026-12-16 — Aceptar `tools` no es emitir tool calls
+
+`doctor --strict` daba por bueno un modelo con solo ver que el endpoint
+aceptaba el campo `tools`, y la sonda pedía «no uses herramientas». Medido:
+`qwen2.5-coder:7b` devuelve la llamada como JSON en `content` (0/105
+`tool_calls` nativas); lai funciona por el parser de texto (95,2 % de selección
+efectiva, n=105 [89,3–97,9]). La sonda ahora exige una llamada real a `ping` y
+distingue nativo/texto/ninguno. Registrada como `L-2026-100`.
+
+---

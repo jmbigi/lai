@@ -12,6 +12,7 @@ help:
 	@echo "  tests-rapl    Run the real RAPL test (needs readable powercap)"
 	@echo "  tests-services  Run integration tests against llama.cpp/gateway"
 	@echo "  tests-estancamiento  E2E stagnation campaign with scripted model (n=40, ~7 min)"
+	@echo "  measure-toolcall  Measured tool-call accuracy n=105 (needs Ollama qwen2.5-coder:7b)"
 	@echo "  compare-agents  Real lai vs opencode comparison (same local model)"
 	@echo "  ablate        E0-E8 ablations with a frozen tree"
 	@echo "  docs-fix     Rewrite the generated stats blocks after an intentional CLI change"
@@ -70,6 +71,10 @@ tests-services:
 # Campaña e2e de estancamiento con modelo guionizado (n=40, ~7 min, sin GPU).
 tests-estancamiento:
 	cd lai_rust && cargo test --test stagnation_battery -- --ignored
+
+# Medición pre-registrada de tool calling con modelo local (n=105, requiere Ollama).
+measure-toolcall:
+	cd lai_rust && cargo test --test tool_call_accuracy -- --ignored --nocapture
 
 # Comparación real lai vs opencode con el mismo modelo local (Oleada 4.4)
 compare-agents:

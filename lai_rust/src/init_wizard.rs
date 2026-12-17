@@ -1844,6 +1844,35 @@ pub async fn cmd_init(
 }
 
 /// REQ-045: Asistente de configuración y diagnóstico de instalación
+/// Resultado de la sonda de tool calling de `doctor --strict`.
+#[derive(Debug, PartialEq, Eq)]
+enum ToolProbe {
+    /// El modelo emitió `tool_calls` nativas.
+    Native,
+    /// Emitió la llamada como texto JSON/XML que lai puede parsear.
+    Text,
+    /// No pidió ninguna herramienta.
+    None,
+}
+
+fn classify_tool_probe(message: &crate::llm::Message) -> ToolProbe {
+    let has_native = message
+        .tool_calls
+        .as_ref()
+        .is_some_and(|calls| calls.iter().any(|call| call.function.name == "ping"));
+    if has_native {
+        return ToolProbe::Native;
+    }
+    let has_text = crate::commands::parse_tool_calls_from_text(&message.content)
+        .iter()
+        .any(|call| call.get("tool").and_then(|value| value.as_str()) == Some("ping"));
+    if has_text {
+        ToolProbe::Text
+    } else {
+        ToolProbe::None
+    }
+}
+
 pub async fn cmd_doctor(
     json: bool,
     need_mb: Option<u64>,
@@ -2053,8 +2082,11 @@ pub async fn cmd_doctor(
         )),
     }
 
-    // `--strict`: el modelo configurado debe aceptar `tools`. No se infiere por
-    // el nombre del modelo; se prueba con una petición real y se falla cerrado.
+    // `--strict`: el modelo configurado debe emitir una tool call real. No basta
+    // con que el endpoint acepte el campo `tools`: Ollama puede devolver el
+    // JSON como texto y el modelo responder "ok" ignorando las herramientas
+    // (medido con qwen2.5-coder:7b, 0/105 tool_calls nativas). Se prueba una
+    // petición real y se exige una llamada a `ping`, nativa o parseable.
     if strict {
         let tools = vec![serde_json::json!({
             "type": "function",
@@ -2070,7 +2102,7 @@ pub async fn cmd_doctor(
         })];
         let messages = vec![crate::llm::Message {
             role: "user".to_string(),
-            content: "Responde solo: ok. No uses herramientas.".to_string(),
+            content: "Llama a la herramienta ping ahora. No respondas con texto.".to_string(),
             tool_calls: None,
             tool_call_id: None,
             name: None,
@@ -2079,7 +2111,20 @@ pub async fn cmd_doctor(
             .chat_with_tools(messages, Some(tools), Some("auto".to_string()))
             .await
         {
-            Ok(_) => println!("  ✓ Tool calling: '{model}' acepta tools"),
+            Ok(message) => match classify_tool_probe(&message) {
+                ToolProbe::Native => {
+                    println!("  ✓ Tool calling nativo: '{model}' emite tool_calls")
+                }
+                ToolProbe::Text => warnings.push(format!(
+                    "'{model}' no emite tool_calls nativas; lai usará el parser de texto. \
+                     Funciona (medido 95,2 % en n=105), pero un modelo con tools nativas es más fiable"
+                )),
+                ToolProbe::None => issues.push(format!(
+                    "modelo '{model}' no emitió ninguna llamada a 'ping' en {base_url}: \
+                     no usa las herramientas ni en nativo ni en texto. Usa un modelo con \
+                     tool calling o corrige ~/.config/lai/config.yaml"
+                )),
+            },
             Err(e) => issues.push(format!(
                 "modelo '{model}' no soporta tool calling en {base_url}: {e}. \
                  Usa --model qwen2.5-coder:7b o qwen3:8b, o corrige ~/.config/lai/config.yaml"
@@ -2252,5 +2297,42 @@ mod tests {
             );
             assert!(m.vram_required_gb > 0.0, "vram inválida en {}", m.name);
         }
+    }
+
+    #[test]
+    fn tool_probe_distinguishes_native_text_and_none() {
+        use crate::llm::{Message, ToolCall, ToolFunction};
+
+        let message = |content: &str, calls: Option<Vec<ToolCall>>| Message {
+            role: "assistant".into(),
+            content: content.into(),
+            tool_calls: calls,
+            tool_call_id: None,
+            name: None,
+        };
+
+        let native = message(
+            "",
+            Some(vec![ToolCall {
+                id: "1".into(),
+                call_type: "function".into(),
+                function: ToolFunction {
+                    name: "ping".into(),
+                    arguments: "{}".into(),
+                },
+            }]),
+        );
+        assert_eq!(classify_tool_probe(&native), ToolProbe::Native);
+
+        let text = message(r#"{"name": "ping", "arguments": {}}"#, None);
+        assert_eq!(classify_tool_probe(&text), ToolProbe::Text);
+
+        // Responder "ok" ignorando las herramientas no es tool calling.
+        let none = message("ok", None);
+        assert_eq!(classify_tool_probe(&none), ToolProbe::None);
+
+        // Una llamada a otra herramienta no satisface la sonda.
+        let other = message(r#"{"name": "bash", "arguments": {"command": "ls"}}"#, None);
+        assert_eq!(classify_tool_probe(&other), ToolProbe::None);
     }
 }

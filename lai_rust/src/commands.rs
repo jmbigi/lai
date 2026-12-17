@@ -4338,6 +4338,18 @@ Do not reply with analysis or questions — act."
         }
     };
 
+    // Cascada formal (plan 4.2): si la sesión tocó artefactos `.dfy`, `.smt2`
+    // o `.tla`, un verificador externo debe aceptarlos. Sin esta evidencia no
+    // se declara éxito; si el binario no está disponible, se bloquea
+    // (fail-closed) en vez de ignorarlo.
+    let formal_result = verify_formal_artifacts(&cwd, &session_edited).await;
+    let formal_ok = formal_result.as_ref().map(|result| result.is_ok());
+    match &formal_result {
+        Some(Ok(n)) => println!("✅ Verificación formal: {n} artefacto(s) verificado(s)."),
+        Some(Err(reason)) => eprintln!("⛔ Verificación formal: {reason}"),
+        None => {}
+    }
+
     let evidence = crate::acceptance::AutoEvidence {
         tests_passed: last_tests_passed == Some(true),
         tests_applicable,
@@ -4346,6 +4358,7 @@ Do not reply with analysis or questions — act."
         contract_ok,
         signature_ok,
         expected_target_ok,
+        formal_ok,
         scope_violations: 0,
         budget_blocked,
         edits_made,
@@ -5511,6 +5524,101 @@ mod stagnation_hash_tests {
     }
 }
 
+/// Verificador externo que corresponde a una extensión de artefacto formal.
+pub(crate) fn formal_verifier_for_extension(ext: &str) -> Option<&'static str> {
+    match ext.to_ascii_lowercase().as_str() {
+        "dfy" => Some("dafny"),
+        "smt2" | "smt" => Some("z3"),
+        "tla" => Some("tlc"),
+        _ => None,
+    }
+}
+
+/// Verifica formalmente los artefactos formales tocados en la sesión.
+///
+/// `None` = no se tocó ningún artefacto formal. `Some(Ok(n))` = los `n`
+/// artefactos verifican. `Some(Err)` = algún verificador falló o no está
+/// disponible; la aceptación debe bloquearse (fail-closed), nunca ignorarlo.
+pub(crate) async fn verify_formal_artifacts(
+    cwd: &Path,
+    files: &[String],
+) -> Option<Result<usize, String>> {
+    use crate::verification_engine::VerificationVerdict;
+    let mut targets: Vec<(PathBuf, &'static str)> = Vec::new();
+    for rel in files {
+        let path = PathBuf::from(rel);
+        let path = if path.is_absolute() {
+            path
+        } else {
+            cwd.join(&path)
+        };
+        if !path.is_file() {
+            continue;
+        }
+        let Some(ext) = path.extension().and_then(|ext| ext.to_str()) else {
+            continue;
+        };
+        if let Some(verifier) = formal_verifier_for_extension(ext) {
+            targets.push((path, verifier));
+        }
+    }
+    if targets.is_empty() {
+        return None;
+    }
+    let mut verified = 0usize;
+    for (path, verifier) in targets {
+        match crate::external_verifiers::run_external_verification(verifier, &path, 120, true).await
+        {
+            Ok(VerificationVerdict::Success | VerificationVerdict::SuccessWithDeclaredGaps) => {
+                println!("✅ Verificación formal ({verifier}): {}", path.display());
+                verified += 1;
+            }
+            Ok(other) => {
+                return Some(Err(format!(
+                    "{verifier} devolvió {other:?} para {}",
+                    path.display()
+                )));
+            }
+            Err(error) => {
+                return Some(Err(format!(
+                    "{verifier} no pudo verificar {}: {error}",
+                    path.display()
+                )));
+            }
+        }
+    }
+    Some(Ok(verified))
+}
+
+#[cfg(test)]
+mod formal_gate_tests {
+    use super::*;
+
+    #[test]
+    fn formal_extensions_map_to_their_verifier() {
+        assert_eq!(formal_verifier_for_extension("dfy"), Some("dafny"));
+        assert_eq!(formal_verifier_for_extension("SMT2"), Some("z3"));
+        assert_eq!(formal_verifier_for_extension("tla"), Some("tlc"));
+        assert_eq!(formal_verifier_for_extension("py"), None);
+    }
+
+    #[tokio::test]
+    #[ignore = "requiere z3 en PATH: cargo test --lib formal_gate_tests -- --ignored"]
+    async fn z3_gate_accepts_unsat_and_rejects_sat() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("ok.smt2"), "(assert false)\n(check-sat)\n").unwrap();
+        let ok = verify_formal_artifacts(dir.path(), &["ok.smt2".to_string()]).await;
+        assert!(matches!(ok, Some(Ok(1))), "{ok:?}");
+
+        std::fs::write(dir.path().join("bad.smt2"), "(assert true)\n(check-sat)\n").unwrap();
+        let bad = verify_formal_artifacts(dir.path(), &["bad.smt2".to_string()]).await;
+        assert!(matches!(bad, Some(Err(_))), "{bad:?}");
+
+        let none = verify_formal_artifacts(dir.path(), &["mod.py".to_string()]).await;
+        assert!(none.is_none());
+    }
+}
+
 /// Registra el fallo en el detector y devuelve un motivo si hay que detenerse.
 fn stagnation_stop(
     detector: &mut crate::stagnation::StagnationDetector,
@@ -5969,6 +6077,23 @@ fn parse_bare_json_tool_calls(response: &str) -> Vec<Value> {
     }
     if calls.is_empty() {
         calls = parse_multiline_json_tool_calls(response);
+    }
+    calls
+}
+
+/// Extrae tool calls del texto con los mismos parsers que usa `auto`.
+///
+/// Ordena los fallbacks igual que el bucle real: bloque simulado, XML y JSON
+/// desnudo. Se expone para mediciones y consumidores externos que quieran
+/// reproducir la selección efectiva de herramienta cuando el modelo no emite
+/// `tool_calls` nativas.
+pub fn parse_tool_calls_from_text(content: &str) -> Vec<serde_json::Value> {
+    let mut calls = parse_simulated_tool_calls(content);
+    if calls.is_empty() {
+        calls = parse_xml_tool_calls(content);
+    }
+    if calls.is_empty() {
+        calls = parse_bare_json_tool_calls(content);
     }
     calls
 }

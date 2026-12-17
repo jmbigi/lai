@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Medición de tool calling n=105**: `qwen2.5-coder:7b` selecciona la
+  herramienta correcta en 100/105 (95,2 % [89,3–97,9]) usando el fallback de
+  texto de lai; las `tool_calls` nativas son 0/105 porque Ollama devuelve el
+  JSON en `content`. Harness: `cargo test --test tool_call_accuracy -- --ignored`
+  / `make measure-toolcall`. Ver `DOCS/CAMBIOS_2026-12-16_TOOLCALL_MEDICION.md`.
+- **Cascada formal en `auto`**: si la sesión toca un artefacto `.dfy`, `.smt2`
+  o `.tla`, el verificador externo correspondiente (Dafny, Z3, TLC) debe
+  aceptarlo antes de declarar éxito; si el binario no está disponible se
+  bloquea (fail-closed). E2E 2/2 con Z3 real (`(assert false)` acepta,
+  `(assert true)` rechaza). Ver `DOCS/CAMBIOS_2026-12-16_CASCADA_FORMAL.md`.
 - **Estancamiento con identidad de fallo correcta y traza correlacionada**:
   `tool_batch_hash` ignora el `id` de la tool call; `FailureFingerprint::key`
   identifica el fallo (no el parche ni los archivos) para que `StopBranch`
@@ -82,6 +92,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (REQ-058) y traza `free_energy_trace.jsonl` en `telemetry` (REQ-059).
 
 ### Fixed
+- **`doctor --strict` daba por bueno un modelo que ignoraba las herramientas**:
+  solo comprobaba que el endpoint aceptara `tools` y pedía «no uses
+  herramientas». Ahora exige una llamada real a `ping` y distingue nativa,
+  fallback de texto y ninguna (falla con esta última).
 - **Doctor con modelo hardcodeado**: `lai doctor` probaba `qwen2.5:1.5b` en
   lugar del modelo configurado. Ahora usa `--model`/`config.yaml` y
   `--strict` falla si no hay tool calling.

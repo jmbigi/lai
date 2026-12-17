@@ -1798,3 +1798,38 @@
     límite de coste como atajo.
   estado: implementada
   fecha: 2026-12-16
+
+- id: L-2026-099
+  proyecto: lai
+  fase: verificacion
+  categoria: verificacion
+  problema: >-
+    external_verifiers.rs sabia ejecutar Dafny/TLC/Z3/cVC5 desde 2026-12-15,
+    pero solo se invocaba a mano con verify-external. auto podia editar un .dfy
+    o un .smt2 roto, ver los tests en verde y declarar exito sin ejecutar el
+    verificador: la capacidad existia, pero no estaba en la puerta.
+  recomendacion: >-
+    Toda herramienta de verificacion debe conectarse a la decision de
+    aceptacion y probarse con un caso que pase y otro que falle. Si el binario
+    no esta disponible, bloquear (fail-closed) en vez de omitir. Medir el e2e
+    con el verificador real y declarar que solo cubre las extensiones mapeadas.
+  estado: implementada
+  fecha: 2026-12-16
+
+- id: L-2026-100
+  proyecto: lai
+  fase: medicion
+  categoria: verificar
+  problema: >-
+    doctor --strict comprobaba solo que el endpoint aceptara el campo tools y la
+    sonda pedia "no uses herramientas". Con qwen2.5-coder:7b en Ollama pasaba,
+    aunque el modelo devolvia la llamada como JSON en content (0/105 tool_calls
+    nativas). La capacidad real de lai venia del parser de texto.
+  recomendacion: >-
+    Una sonda de capacidad debe exigir la conducta observable, no la aceptacion
+    del parametro: pedir una llamada concreta y comprobar que llega, nativa o
+    parseable. Distinguir nativo/texto/ninguno y no declarar "soporta tools" por
+    un HTTP 200. Medir la ruta efectiva (n=105: 95,2 %) y publicar la nativa
+    (0/105) por separado.
+  estado: implementada
+  fecha: 2026-12-16
