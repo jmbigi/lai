@@ -178,6 +178,7 @@ lai_rust/
 16. **Regla 20**: Inferencia Activa como núcleo de agencia autónoma (VFE/EFE/EIG). Un componente presentado como agente de inferencia activa debe tener modelo generativo explícito, término epistémico causal y un único funcional de energía libre; el gate T-maze de `make check` verifica que anular EIG cambia la conducta. Ver `DOCUMENTACION_REGLAS.md` y `DOCS/decisions/ADR-0015-active-inference-elara.md`.
 
 17. **Regla 21**: Tablero de puntajes de programación autónoma avanzada. `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` debe tener exactamente 20 categorías con nota entera 0–100, evidencia local, causa de la nota y siguiente mejora; las notas <80 exigen justificación y las <60 un bloqueo declarado. Se revisa cada 30 días y en cada cambio que afecte una categoría. Verificación: `python3 scripts/check_autonomy_scores.py` (`make autonomy-scores`, incluido en `make check` y pre-commit). Ver `DOCUMENTACION_REGLAS.md`.
+18. **Regla 22**: Todo cambio que se presente como mejora debe **demostrar un avance verificable**: metodología (antes/después, n y criterio), investigación (fuente o experimento que lo sustenta) y funcionalidad (código, test o medición reproducible con salida real). Una idea sin artefacto ni evidencia es propuesta, no avance. Ver `DOCUMENTACION_REGLAS.md` y `CHECKLIST_ENTREGA.md`.
 
 ## Planning and local routing
 

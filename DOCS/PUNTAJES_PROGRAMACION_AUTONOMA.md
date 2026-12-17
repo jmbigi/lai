@@ -46,7 +46,7 @@ Reglas de honestidad:
 | 2 | Comprensión de requisitos y especificación | 75 | `planner.rs` genera `SPEC.md`/`PLAN.json`; `contract.rs`; tests de planificación | Los requisitos ambiguos no se detectan de forma fiable | Batería de especificaciones ambiguas con criterio de aceptación explícito |
 | 3 | Planificación y descomposición | 70 | `planner.rs`, `hierarchy.rs`, `decomposition.rs`; tests; `DOCS/ESTADO_2026-12-14.md` | La descomposición semántica no está medida de extremo a extremo; tareas largas fallan | Comparar DAG plano vs jerárquico en n≥30 tareas con presupuesto fijo |
 | 4 | Bucle autónomo y control de parada | 78 | `commands.rs` (`cmd_auto`), `stagnation.rs`, `session_budget.rs`; 756 tests | Depende de la calidad del modelo; sin campaña de horizonte largo | Batería de 20 tareas de distinta duración con tasa de aceptación y paradas |
-| 5 | Tool calling y uso de herramientas | 83 | `tools.rs` (27 herramientas), tool calling nativo y parsers de texto; medición n=105 con `qwen2.5-coder:7b`: selección efectiva 100/105 = 95,2 % [89,3–97,9]; argumentos válidos 104/105 = 99,0 % [94,8–99,8]; nativa 0/105 (Ollama devuelve JSON en `content`); `doctor --strict` distingue nativo/texto/ninguno; `DOCS/CAMBIOS_2026-12-16_TOOLCALL_MEDICION.md` | Un solo modelo y perfil; selección/argumentos aislados, no ejecución e2e; el endpoint no emite tool calls nativas | Medir ejecución e2e (herramienta + argumentos + resultado) y repetir con un modelo con `tool_calls` nativas |
+| 5 | Tool calling y uso de herramientas | 84 | `tools.rs` (27 herramientas), tool calling nativo y parsers de texto; selección n=105: 100/105 = 95,2 % [89,3–97,9]; argumentos válidos 104/105 = 99,0 % [94,8–99,8]; **ejecución end-to-end n=32: 29/32 = 90,6 % [75,8–96,8]** tras corregir `working_dir` (antes 6/32); nativa 0/105 (Ollama devuelve JSON en `content`); `doctor --strict` distingue nativo/texto/ninguno; `DOCS/CAMBIOS_2026-12-16_TOOLCALL_E2E.md` | Un solo modelo y perfil; fixture de solo lectura; los 3 fallos restantes son de selección (list_dir/find_files); el endpoint no emite tool calls nativas | Repetir con escritura/shell y con un modelo que emita `tool_calls` nativas |
 | 6 | Edición y aplicación de parches | 78 | `write_file`, `edit`, `replace_lines`, `apply_patch`; guards y tests de escritura | Sin benchmark de parches multiarchivo; depende del modelo | Medir parches de 2–5 archivos con tests y rollback |
 | 7 | Verificación determinista | 83 | `detect_test_command`, `verify_clean`, `test_manifest`, `acceptance`; cascada formal en el gate de `auto` (Z3/Dafny); e2e 2/2 con `sat`/`unsat`; tests; `cargo test --quiet` 778 + integración OK | Algunos tests live quedan ignorados por entorno; cobertura variable | Añadir mutación y oráculo independiente en tareas de aceptación |
 | 8 | Auto-reparación y rollback | 85 | `cmd_repair` real con sintaxis, tests y rollback; registro live en `DOCS/CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md`; tests | Limitada a fallos locales y al modelo disponible | n≥30 reparaciones con tasa de éxito, regresiones y tiempo |
@@ -117,6 +117,7 @@ las categorías por debajo de 80.
 | 2026-12-16 | `python3 scripts/check_metarules.py` | OK, 122 comprobaciones |
 | 2026-12-16 | `cargo test --test formal_gate_e2e -- --ignored` | 2/2: `auto` acepta `unsat` y rechaza `sat` con Z3 real |
 | 2026-12-16 | `cargo test --test tool_call_accuracy -- --ignored --nocapture` | 100/105 efectivo (95,2 % [89,3–97,9]); 104/105 argumentos válidos (99,0 %); 0/105 nativo |
+| 2026-12-16 | `cargo test --test tool_e2e_execution -- --ignored --nocapture` | selección 29/32; ejecución end-to-end 29/32 (90,6 % [75,8–96,8]) tras corregir `working_dir` (antes 6/32) |
 
 ---
 
@@ -133,6 +134,7 @@ las categorías por debajo de 80.
 | 2026-12-16 | Sin re-verificación redundante: `StopBranch` se alcanza en el cuarto intento con el límite por defecto (4) y cada intento consume una sola ejecución de la suite | `cargo test --test stagnation_battery -- --ignored` (2 tests OK; `different` 10/10 StopBranch) |
 | 2026-12-16 | Verificación determinista 82→83 y formal 80→82: cascada formal en la puerta de `auto` (Z3/Dafny, fail-closed) con e2e 2/2 | `cargo test --test formal_gate_e2e -- --ignored`, `DOCS/CAMBIOS_2026-12-16_CASCADA_FORMAL.md` |
 | 2026-12-16 | Tool calling 80→83: medición n=105 con `qwen2.5-coder:7b` (efectivo 95,2 %, argumentos válidos 99,0 %, nativo 0/105) y sonda honesta de `doctor --strict` | `cargo test --test tool_call_accuracy -- --ignored --nocapture`, `lai doctor --strict`, `DOCS/CAMBIOS_2026-12-16_TOOLCALL_MEDICION.md` |
+| 2026-12-16 | Tool calling 83→84: ejecución end-to-end n=32 (90,6 % [75,8–96,8]); se corrigió `working_dir` ignorado por las herramientas de lectura (antes 6/32) | `cargo test --test tool_e2e_execution -- --ignored --nocapture`, `DOCS/CAMBIOS_2026-12-16_TOOLCALL_E2E.md` |
 
 ---
 

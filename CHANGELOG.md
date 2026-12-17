@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Ejecución end-to-end de herramientas (n=32)**: `read_file`, `list_dir`,
+  `grep` y `find_files` ejecutan la llamada del modelo sobre un fixture y
+  verifican el resultado. La medición destapó que ignoraban
+  `ToolContext::working_dir`; corregido, la ejecución pasa de 6/32 a **29/32
+  (90,6 % [75,8–96,8])**. Ver `DOCS/CAMBIOS_2026-12-16_TOOLCALL_E2E.md`.
 - **Medición de tool calling n=105**: `qwen2.5-coder:7b` selecciona la
   herramienta correcta en 100/105 (95,2 % [89,3–97,9]) usando el fallback de
   texto de lai, con argumentos válidos en 104/105 (99,0 % [94,8–99,8]); las

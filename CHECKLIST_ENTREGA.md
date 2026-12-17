@@ -112,6 +112,11 @@ better-project).
       mejora; la fecha tiene ≤30 días y toda nota <80 está justificada (y <60
       declara bloqueo). Verificación:
       `python3 scripts/check_autonomy_scores.py`.
+- [ ] **Demostrar avances** (Regla 22): el cambio incluye metodología
+      (antes/después o medición con n y criterio), investigación (fuente o
+      experimento que lo sustenta) y funcionalidad (código, test o medición
+      reproducible). Si es solo una idea, se presenta como propuesta. Añadí la
+      fila fechada en `DOCS/AVANCES.md` con el roadmap antes→después.
 
 ---
 

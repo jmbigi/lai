@@ -115,3 +115,11 @@ para tool calling nativo no tiene efecto mientras el endpoint no emita
 `tool_calls`; el fallback textual es el camino real. `doctor --strict` ahora
 distingue nativo/texto/ninguno en vez de aceptar el campo `tools`. Detalle:
 `DOCS/CAMBIOS_2026-12-16_TOOLCALL_MEDICION.md`.
+
+### 9.1 Anexo 2026-12-16 — ejecución end-to-end
+
+Medición n=32 sobre un fixture: selección 29/32 (90,6 %), ejecución end-to-end
+6/32 antes y **29/32 (90,6 % [75,8–96,8])** después de corregir `working_dir` en
+las herramientas de lectura. Los 3 fallos restantes son de selección
+(`list_dir`/`find_files`). Marco: BFCL ejecución y SEAL pass rate. Detalle:
+`DOCS/CAMBIOS_2026-12-16_TOOLCALL_E2E.md`.

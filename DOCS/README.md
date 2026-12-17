@@ -24,6 +24,7 @@ describe what was true on their date.
 |------|-------------|
 | [REGLAS_METAPROYECTOS.md](REGLAS_METAPROYECTOS.md) | Adapted P0/P1/P2 ruleset from thinker, better-ai and better-project (Rules 1–3) |
 | [PUNTAJES_PROGRAMACION_AUTONOMA.md](PUNTAJES_PROGRAMACION_AUTONOMA.md) | Rule 21: exactly 20 autonomy categories scored 0–100 with local evidence, low-score causes and next improvements |
+| [AVANCES.md](AVANCES.md) | Rule 22: dated advance ledger with roadmap before→after and research applied |
 | [INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md](INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md) | External studies and standards behind the 20-category scoreboard (Rules 17/21) |
 | [REGLA14_TOKENS.md](REGLA14_TOKENS.md) | Rule 14: measure and minimise tokens; tool profile chosen from the real context window (`lai tokens`) |
 | [REGLA15_TESTS.md](REGLA15_TESTS.md) | Rule 15: tests must be able to fail; audit of vacuous tests and the deterministic checker |
@@ -61,6 +62,7 @@ describe what was true on their date.
 | [PREREGISTRO_MEMORIA_AUTO_2026-12-14.md](PREREGISTRO_MEMORIA_AUTO_2026-12-14.md) | Pre-registration: episodic memory injection in auto (REQ-040, Regla 18) |
 | [PREREGISTRO_ESTANCAMIENTO_2026-12-16.md](PREREGISTRO_ESTANCAMIENTO_2026-12-16.md) | Pre-registration: stagnation battery n=30 with a scripted model (Regla 18) |
 | [PREREGISTRO_TOOLCALL_2026-12-16.md](PREREGISTRO_TOOLCALL_2026-12-16.md) | Pre-registration: tool-call selection accuracy n=105 with qwen2.5-coder:7b (Regla 18) |
+| [PREREGISTRO_TOOLCALL_E2E_2026-12-16.md](PREREGISTRO_TOOLCALL_E2E_2026-12-16.md) | Pre-registration: end-to-end tool execution n=32 over a fixture (Regla 18) |
 | [PREREGISTRO_SWE_MUESTRA_PREPARADA_2026-12-14.md](PREREGISTRO_SWE_MUESTRA_PREPARADA_2026-12-14.md) | Pre-registration: SWE run over already-prepared images (availability sample, Regla 18) |
 | [MEDICION_THINKING_CALIDAD_3_2026-12-09.md](MEDICION_THINKING_CALIDAD_3_2026-12-09.md) | Measured quality with/without thinking truncation at n=30 (Regla 12/18) |
 | [MEDICION_THINKING_CALIDAD_2026-12-09.md](MEDICION_THINKING_CALIDAD_2026-12-09.md) | Measured quality with/without thinking truncation (Regla 14/18) |
@@ -159,6 +161,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-16_TOOLCALL_E2E.md](CAMBIOS_2026-12-16_TOOLCALL_E2E.md) | Ejecución end-to-end n=32 (90,6 %) y corrección de `working_dir` en las herramientas de lectura |
 | [CAMBIOS_2026-12-16_TOOLCALL_MEDICION.md](CAMBIOS_2026-12-16_TOOLCALL_MEDICION.md) | Medición n=105 de tool calling (95,2 % efectivo; 0/105 nativo) y sonda honesta de `doctor --strict` |
 | [CAMBIOS_2026-12-16_CASCADA_FORMAL.md](CAMBIOS_2026-12-16_CASCADA_FORMAL.md) | Cascada formal en la puerta de `auto`: Z3/Dafny fail-closed con e2e `sat`/`unsat` |
 | [CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md](CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md) | Estancamiento con identidad de fallo correcta, batería e2e n=30 y traza `task_id`/`gen_ai.*` |

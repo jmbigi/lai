@@ -404,6 +404,42 @@ local.
 
 ---
 
+### Regla 22: Demostrar avances en el tiempo, contra el roadmap y la investigación
+
+**Obligación.** Todo cambio que se presente como mejora debe **demostrar un
+avance verificable en tres ejes**:
+
+1. **Tiempo** — qué estado había antes y en qué fecha, y qué cambió después. Un
+   avance sin antes/después fechado es una afirmación, no una mejora.
+2. **Roadmap** — qué fase, ítem o categoría del roadmap/tablero se movió, y de
+   qué estado a cuál (`DOCS/PLAN_MAESTRO_ESTADO.md`,
+   `DOCS/PLAN_MEJORAS_2026-12-16_AGENTES_LOCALES.md`,
+   `DOCS/ROADMAP_GAMA_BAJA_2026-12-09.md`, `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`).
+3. **Investigación** — qué fuente, paper o experimento sustenta el cambio
+   (Regla 17) y qué decisión habilitó. Sin literatura aplicable, se declara y se
+   mide en local (Regla 18).
+
+La evidencia funcional (código, test, comando o medición reproducible) acompaña
+a los tres ejes. Una idea sin artefacto ni evidencia es propuesta, no avance.
+
+**Registro canónico.** `DOCS/AVANCES.md` mantiene una fila fechada por avance
+con: fecha, qué cambió, roadmap antes→después, investigación aplicada y
+evidencia ejecutable. Es el historial que permite ver el progreso en el tiempo;
+se actualiza en cada entrega.
+
+**Prohibido.** Presentar una idea como avance sin artefacto; citar un paper sin
+traducirlo a una decisión; declarar una mejora sin medir el antes/después
+fechado; o mover una nota del tablero sin registrar el avance en el roadmap.
+
+**Verificación.** `scripts/check_metarules.py` exige `DOCS/AVANCES.md` y sus
+columnas de fecha, roadmap e investigación; la checklist de entrega recuerda
+actualizarlo.
+
+**Referencias.** Operacionaliza la disciplina de thinker (evidencia verificable)
+y better-project (trazabilidad), apoyándose en las Reglas 10, 12, 15, 17 y 18.
+
+---
+
 ## 2. Definiciones para evitar ambigüedades
 
 | Término | Significado |
@@ -459,7 +495,7 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–21 y evitar duplicados.
+4. Mantener la numeración 1–22 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
    `scripts/check_docs_stats.py`, `scripts/check_docs_index.py`,

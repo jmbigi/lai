@@ -54,6 +54,7 @@ REQUIRED_FILES = [
     "DOCS/decisions/ADR-0002-adopcion-metarreglas.md",
     "DOCS/CAMBIOS_2026-12-03_METARREGLAS.md",
     "DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md",
+    "DOCS/AVANCES.md",
     "DOCS/INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md",
     "DOCS/CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md",
     "scripts/check_autonomy_scores.py",
@@ -636,7 +637,8 @@ def check_text_artifacts() -> None:
         ("CHECKLIST.md", ("CHECKLIST_ENTREGA.md",)),
         ("CHECKLIST_ENTREGA.md", ("Regla 21", "check_autonomy_scores.py")),
         ("README.md", ("REGLAS_METAPROYECTOS", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA")),
-        ("DOCS/README.md", ("REGLAS_METAPROYECTOS", "CAMBIOS_2026-12-03_METARREGLAS", "ADR-0002", "PUNTAJES_PROGRAMACION_AUTONOMA")),
+        ("DOCS/README.md", ("REGLAS_METAPROYECTOS", "CAMBIOS_2026-12-03_METARREGLAS", "ADR-0002", "PUNTAJES_PROGRAMACION_AUTONOMA", "AVANCES")),
+        ("DOCS/AVANCES.md", ("Fecha", "Roadmap", "Investigación", "Evidencia")),
         ("CHANGELOG.md", ("metarreglas", "Regla 21")),
         (".gitignore", (".docs/.storage/",)),
     ]

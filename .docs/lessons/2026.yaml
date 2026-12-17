@@ -1833,3 +1833,20 @@
     (0/105) por separado.
   estado: implementada
   fecha: 2026-12-16
+
+- id: L-2026-101
+  proyecto: lai
+  fase: herramientas
+  categoria: verificacion
+  problema: >-
+    read_file, list_dir, grep y find_files resolvian rutas contra el cwd del
+    proceso e ignoraban ToolContext::working_dir. La seleccion del modelo era
+    correcta (29/32) pero la ejecucion fallaba (6/32) en cualquier consumidor
+    que fijara workspace. La medicion de seleccion sola no lo detectaba.
+  recomendacion: >-
+    Medir la ejecucion, no solo la llamada: BFCL/SEAL muestran que AST puede
+    aprobar llamadas que no funcionan. Todo contexto (working_dir, sandbox)
+    debe llegar a la herramienta y probarse con un workspace distinto del cwd.
+    Tras el arreglo: 29/32 (90,6 % [75,8-96,8]).
+  estado: implementada
+  fecha: 2026-12-16
