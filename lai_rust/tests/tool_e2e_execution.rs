@@ -274,7 +274,7 @@ async fn tool_execution_end_to_end_n32() {
                 messages,
                 Some(schemas.clone()),
                 Some(ToolChoice::Auto),
-                256,
+                2048,
             )
             .await
             .expect("llamada al modelo local");

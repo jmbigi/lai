@@ -340,6 +340,10 @@ cargo install --path .
   `LAI_NATIVE_TOOLS=0` inyecta el catálogo de herramientas en el system prompt
   y usa los parsers de texto (`<tool_call>`, JSON, XML). Es opt-in porque el
   fallback es menos fiable que las tools nativas.
+- Clasificador de herramientas (Tool RAG): `LAI_TOOL_CLASSIFIER=0` lo desactiva.
+  Si la inferencia DeBERTa tarda >3 s o falla, se usa la heurística por palabras
+  clave durante el resto del proceso (medido 2026-12-16: relanzar `python3`+torch
+  por consulta bloqueaba la medición de recall).
 - Entrenamiento LoRA local en CPU: `experiments/especializacion/train_lora.py`
   (PyTorch/PEFT, sin cloud) y evaluación con `eval_lora.py`; dependencias en
   `experiments/especializacion/requirements-train.txt`.

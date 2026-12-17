@@ -11,8 +11,8 @@ use std::collections::HashSet;
 use lai::llm::{FunctionSchema, LlmClient, Message, ToolChoice, ToolSchema};
 use lai::tools::{ToolProfile, ToolRegistry};
 
-const MODEL: &str = "qwen2.5-coder:7b";
-const BASE_URL: &str = "http://127.0.0.1:11434/v1";
+const DEFAULT_MODEL: &str = "qwen2.5-coder:7b";
+const DEFAULT_BASE_URL: &str = "http://127.0.0.1:11434/v1";
 
 fn dataset() -> Vec<(&'static str, &'static str)> {
     vec![
@@ -228,6 +228,72 @@ fn arguments_valid(schema: &serde_json::Value, args: &serde_json::Value) -> bool
     true
 }
 
+#[test]
+fn keyword_tool_rag_recall() {
+    use std::collections::BTreeSet;
+
+    let config = lai::tool_classifier::ToolClassifierConfig {
+        model_path: "/nonexistent/deberta-tool-classifier".to_string(),
+        tokenizer_path: "/nonexistent/deberta-tool-classifier".to_string(),
+        ..Default::default()
+    };
+    let mut classifier = lai::tool_classifier::ToolClassifier::new(config);
+    let data = dataset();
+    let mut hits = [0usize; 5];
+    let mut missing = BTreeSet::new();
+
+    for (prompt, expected) in &data {
+        let classification = classifier.classify(prompt).expect("clasificación");
+        let mut ranked: Vec<(String, f32)> = classification
+            .probabilities
+            .iter()
+            .filter(|(_, score)| **score > 0.0)
+            .map(|(name, score)| (name.clone(), *score))
+            .collect();
+        ranked.sort_by(|a, b| {
+            b.1.partial_cmp(&a.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.0.cmp(&b.0))
+        });
+        if !ranked.iter().any(|(name, _)| name.as_str() == *expected) {
+            missing.insert((*expected).to_string());
+        }
+        for k in 1..=5 {
+            if ranked
+                .iter()
+                .take(k)
+                .any(|(name, _)| name.as_str() == *expected)
+            {
+                hits[k - 1] += 1;
+            }
+        }
+    }
+
+    let n = data.len();
+    println!(
+        "tool-rag keywords recall@{n}: @1 {}/{} = {:.1}%, @3 {}/{} = {:.1}%, @5 {}/{} = {:.1}%",
+        hits[0],
+        n,
+        hits[0] as f64 / n as f64 * 100.0,
+        hits[2],
+        n,
+        hits[2] as f64 / n as f64 * 100.0,
+        hits[4],
+        n,
+        hits[4] as f64 / n as f64 * 100.0
+    );
+    if !missing.is_empty() {
+        println!("herramientas nunca recuperadas: {missing:?}");
+    }
+
+    assert!(
+        hits[4] as f64 / n as f64 >= 0.45,
+        "recall@5 {}/{} < 45% (falsación del pre-registro)",
+        hits[4],
+        n
+    );
+}
+
 #[tokio::test]
 #[ignore = "requiere Ollama con qwen2.5-coder:7b: cargo test --test tool_call_accuracy -- --ignored --nocapture"]
 async fn tool_call_accuracy_full_profile() {
@@ -262,7 +328,10 @@ async fn tool_call_accuracy_full_profile() {
         );
     }
 
-    let client = LlmClient::new(BASE_URL.to_string(), MODEL.to_string()).with_temperature(0.0);
+    let model = std::env::var("LAI_TOOLCALL_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.to_string());
+    let base_url =
+        std::env::var("LAI_TOOLCALL_BASE_URL").unwrap_or_else(|_| DEFAULT_BASE_URL.to_string());
+    let client = LlmClient::new(base_url, model.clone()).with_temperature(0.0);
     let mut native_hits = 0usize;
     let mut effective_hits = 0usize;
     let mut valid_args = 0usize;
@@ -293,7 +362,7 @@ async fn tool_call_accuracy_full_profile() {
                 messages,
                 Some(schemas.clone()),
                 Some(ToolChoice::Auto),
-                256,
+                2048,
             )
             .await
             .expect("llamada al modelo local");
@@ -355,14 +424,14 @@ async fn tool_call_accuracy_full_profile() {
     let effective_p = effective_hits as f64 / n as f64;
     let (low, high) = wilson(effective_hits, n);
     println!(
-        "tool-call nativo ({MODEL}, full, n={n}): {native_hits}/{n} = {:.1}% \
+        "tool-call nativo ({model}, full, n={n}): {native_hits}/{n} = {:.1}% \
          [IC95 {:.1}%, {:.1}%]",
         native_p * 100.0,
         wilson(native_hits, n).0 * 100.0,
         wilson(native_hits, n).1 * 100.0
     );
     println!(
-        "tool-call efectivo con fallback ({MODEL}, full, n={n}): {effective_hits}/{n} = {:.1}% \
+        "tool-call efectivo con fallback ({model}, full, n={n}): {effective_hits}/{n} = {:.1}% \
          [IC95 {:.1}%, {:.1}%]; sin tool call: {no_calls}",
         effective_p * 100.0,
         low * 100.0,
@@ -370,7 +439,7 @@ async fn tool_call_accuracy_full_profile() {
     );
     let (arg_low, arg_high) = wilson(valid_args, n);
     println!(
-        "argumentos válidos ({MODEL}, full, n={n}): {valid_args}/{n} = {:.1}% \
+        "argumentos válidos ({model}, full, n={n}): {valid_args}/{n} = {:.1}% \
          [IC95 {:.1}%, {:.1}%]; válidos en aciertos: {valid_on_hits}/{effective_hits}",
         valid_args as f64 / n as f64 * 100.0,
         arg_low * 100.0,

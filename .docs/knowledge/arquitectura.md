@@ -84,3 +84,30 @@ comprobación independiente y puede rechazar:
 - `AGENTS.md` — arquitectura y comandos.
 - `DOCS/REVISION_2026.md` — revisión técnica.
 - `DOCS/ADR-0001-rama-fase-0-1-harness.md` — decisión histórica.
+
+## Clasificador de herramientas (Tool RAG)
+
+- `tool_classifier` prioriza DeBERTa; si el modelo no existe, `LAI_TOOL_CLASSIFIER=0`
+  o la inferencia tarda >3 s/falla, degrada a la heurística por palabras clave
+  durante el resto del proceso. Sin esa degradación, cada consulta relanzaba
+  `python3`+torch y recargaba 565 MB (2026-12-16).
+- `tool_rag` es opt-in; la selección del LLM sigue siendo el camino por defecto.
+
+## Capa de datos de entrenamiento
+
+- `dataset_pipeline` aplica filtros de calidad y deduplicado exacto + SimHash
+  (shingles de 3 palabras, umbral `fuzzy_threshold`). Los flags deben probarse
+  por su efecto, no por su presencia.
+- `specialist_data` genera muestras verificadas por contrato; el manifiesto
+  (`experiments/especializacion/data/manifest.json`) registra aceptados,
+  duplicados y descartes.
+- Ningún adaptador se despliega sin auditoría de olvido (REQ-048).
+
+## Capas de verificación (10 niveles)
+
+1. Sintaxis · 2. Lint · 3. Tipos · 4. Tests unitarios · 5. Integración ·
+6. Regresión · 7. Seguridad · 8. Rendimiento · 9. Validación semántica ·
+10. **Formal** (Dafny/Z3/TLC sobre `.dfy`/`.smt2`/`.tla`, fail-closed).
+
+La cascada corta en el primer fallo crítico (`cascade_fail_fast`). El nivel 10
+es opt-in en el scope y pasa sin artefactos.

@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Nivel 10 formal en el motor de verificación**: `VerificationLevel::Formal`
+  descubre `.dfy`/`.smt2`/`.smt`/`.tla` y ejecuta Dafny/Z3/TLC; sin artefactos
+  pasa, con ellos falla cerrado. Opt-in en el scope. Ver
+  `DOCS/CAMBIOS_2026-12-17_NIVEL_FORMAL.md`.
+- **Deduplicado real en el pipeline de datos**: `deduplicate_exact` y
+  `deduplicate_fuzzy` (SimHash de 64 bits, umbral por `fuzzy_threshold`) ya se
+  aplican; antes eran flags muertos. Tests: exacto + aproximado y flags
+  desactivados. Ver `DOCS/CAMBIOS_2026-12-17_DATASET_DEDUP.md`.
+- **Tool RAG sin coste por consulta**: el clasificador DeBERTa ya no relanza
+  `python3`+torch en cada llamada; con timeout de 15 s y degradación a palabras
+  clave tras >3 s o fallo. Medido: 1595 s → 12,7 s (automático) / 0,00 s
+  (`LAI_TOOL_CLASSIFIER=0`). Recall@5 de la heurística: 52,4 % (n=105). Ver
+  `DOCS/CAMBIOS_2026-12-16_TOOLRAG.md`.
 - **Ejecución end-to-end de herramientas (n=32)**: `read_file`, `list_dir`,
   `grep` y `find_files` ejecutan la llamada del modelo sobre un fixture y
   verifican el resultado. La medición destapó que ignoraban

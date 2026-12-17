@@ -1869,3 +1869,56 @@
     texto a posteriori sobre el mismo conjunto.
   estado: revertida
   fecha: 2026-12-16
+
+- id: L-2026-103
+  proyecto: lai
+  fase: herramientas
+  categoria: eficiencia
+  problema: >-
+    tool_classifier intentaba DeBERTa en cada consulta lanzando python3 + torch y
+    recargando 565 MB. La medicion de recall con 105 consultas tardo 1595 s;
+    ademas el test comparaba &String con &&str y el primer recall era invalido.
+    El recall real de la heuristica es 52.4% @5, por debajo de la prediccion (60%).
+  recomendacion: >-
+    Un clasificador invocado por proceso necesita timeout y degradacion; si la
+    inferencia tarda >3 s o falla, usar la heuristica el resto del proceso. Medir
+    el recall de la ruta que realmente se ejecuta (forzando el fallback con
+    LAI_TOOL_CLASSIFIER=0) y comparar tipos explicitos (as_str()) en los tests.
+    No ampliar vocabulario a posteriori sobre el mismo conjunto: siguiente paso
+    preregistrado es recuperacion lexica sobre descripciones.
+  estado: implementada
+  fecha: 2026-12-16
+
+- id: L-2026-104
+  proyecto: lai
+  fase: datos
+  categoria: verificacion
+  problema: >-
+    QualityFilters declaraba deduplicate_exact y deduplicate_fuzzy (con
+    fuzzy_threshold) pero apply_quality_filters no los aplicaba. Los duplicados
+    entraban al entrenamiento y sesgaban el adaptador; el flag daba una falsa
+    sensacion de proteccion.
+  recomendacion: >-
+    Un flag de configuracion debe tener un test que verifique su EFECTO (con
+    duplicados exactos y casi duplicados, y con el flag desactivado), no solo su
+    existencia. El dedup aproximado con SimHash necesita un umbral declarado y
+    un limite: es probabilistico y no sustituye a la validacion contra el set de
+    evaluacion.
+  estado: implementada
+  fecha: 2026-12-17
+
+- id: L-2026-105
+  proyecto: lai
+  fase: verificacion
+  categoria: arquitectura
+  problema: >-
+    La verificacion formal solo existia en la puerta de auto; VerificationEngine
+    tenia 9 niveles y no podia ejecutar Dafny/Z3/TLC. Un plan o un verify con
+    artefactos formales no los comprobaba, aunque la capacidad estuviera escrita.
+  recomendacion: >-
+    Una capacidad que solo vive en un gate no es una capa: integrarla como nivel
+    del motor (10) con descubrimiento acotado, fail-closed si el verificador
+    falta y paso limpio si no hay artefactos. Mantenerla opt-in en el scope para
+    no cambiar el coste por defecto; probar el descubrimiento y el caso vacio.
+  estado: implementada
+  fecha: 2026-12-17
