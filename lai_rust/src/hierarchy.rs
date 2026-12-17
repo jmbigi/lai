@@ -168,6 +168,20 @@ pub struct HierarchyNode {
     pub key_findings: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aggregation_confidence: Option<f32>,
+    // Contratos de harness decomposition (WP-E). Opcionales y hacia atrás:
+    // el plan determinista actual no asigna owner/profile por etapa todavía.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_profile: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artifact_contract: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub success_criterion: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback_policy: Option<String>,
     // Salidas de herramientas para agregación semántica (no serializadas en JSON del plan).
     #[serde(skip)]
     pub tool_outputs: Vec<ToolOutputRecord>,
@@ -316,6 +330,12 @@ impl Hierarchy {
                 aggregated_summary: None,
                 key_findings: None,
                 aggregation_confidence: None,
+                stage: None,
+                owner_model: None,
+                owner_profile: None,
+                artifact_contract: None,
+                success_criterion: None,
+                fallback_policy: None,
                 tool_outputs: Vec::new(),
             });
         }
@@ -360,6 +380,12 @@ impl Hierarchy {
             aggregated_summary: None,
             key_findings: None,
             aggregation_confidence: None,
+            stage: None,
+            owner_model: None,
+            owner_profile: None,
+            artifact_contract: None,
+            success_criterion: None,
+            fallback_policy: None,
             tool_outputs: Vec::new(),
         };
 
@@ -744,6 +770,12 @@ fn build_step_node(
         aggregated_summary: None,
         key_findings: None,
         aggregation_confidence: None,
+        stage: None,
+        owner_model: None,
+        owner_profile: None,
+        artifact_contract: None,
+        success_criterion: None,
+        fallback_policy: None,
         tool_outputs: Vec::new(),
     }
 }

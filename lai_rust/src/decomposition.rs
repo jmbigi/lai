@@ -437,6 +437,12 @@ impl Decomposer {
                                 aggregated_summary: None,
                                 key_findings: None,
                                 aggregation_confidence: None,
+                                stage: None,
+                                owner_model: None,
+                                owner_profile: None,
+                                artifact_contract: None,
+                                success_criterion: None,
+                                fallback_policy: None,
                                 tool_outputs: Vec::new(),
                             };
                             hierarchy_children.push(hn);

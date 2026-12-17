@@ -209,6 +209,7 @@ describe the state on their date and are not rewritten.
 | [CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md](CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md) | Regla 25 (diversidad geográfica y rigor de fuentes) y catálogo verificado de fuentes globales |
 | [CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md](CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md) | Routing H4 confirmada y compuerta de calidad medida `min_measured_success_rate`; categoría 12 65→70 |
 | [CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md](CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md) | Reparación de argumentos de herramientas, guía de Args y comillas `cmd /S /C` en Windows; tests y piloto de memoria |
+| [CAMBIOS_2026-12-17_HARNESS_FASE2.md](CAMBIOS_2026-12-17_HARNESS_FASE2.md) | Procedencia de memoria, contratos jerárquicos opcionales, estado de perfiles lazy y bloqueos de routing/especialización/SWE |
 | [FUENTES_GLOBALES_2026-12-17.md](FUENTES_GLOBALES_2026-12-17.md) | Catálogo verificado de fuentes de Asia, India, Oriente Medio, África, Latinoamérica y Europa/EE. UU. (Regla 25) |
 | [CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md](CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md) | Ronda de mejora de notas bajas (WP1–WP7): pre-registros, mediciones, fixes y actualización del tablero |
 | [CAMBIOS_2026-12-17_INTEGRACION_WINDOWS.md](CAMBIOS_2026-12-17_INTEGRACION_WINDOWS.md) | Integración main→windows, `raw_arg` para `cmd /C` en Windows y piloto del localizador (REQ-055) |

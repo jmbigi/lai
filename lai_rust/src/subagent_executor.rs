@@ -1389,6 +1389,12 @@ mod leaf_guard_tests {
             aggregated_summary: None,
             key_findings: None,
             aggregation_confidence: None,
+            stage: None,
+            owner_model: None,
+            owner_profile: None,
+            artifact_contract: None,
+            success_criterion: None,
+            fallback_policy: None,
             tool_outputs: Vec::new(),
         };
         assert!(collect_leaf_nodes(&node).is_empty());
@@ -1415,6 +1421,12 @@ mod leaf_guard_tests {
                 aggregated_summary: None,
                 key_findings: None,
                 aggregation_confidence: None,
+                stage: None,
+                owner_model: None,
+                owner_profile: None,
+                artifact_contract: None,
+                success_criterion: None,
+                fallback_policy: None,
                 tool_outputs: Vec::new(),
             }
         }
@@ -1451,6 +1463,12 @@ mod leaf_guard_tests {
             aggregated_summary: None,
             key_findings: None,
             aggregation_confidence: None,
+            stage: None,
+            owner_model: None,
+            owner_profile: None,
+            artifact_contract: None,
+            success_criterion: None,
+            fallback_policy: None,
             tool_outputs: Vec::new(),
         };
         assert!(!leaf_requires_tool_call(&make(TaskClass::Extraction)));
