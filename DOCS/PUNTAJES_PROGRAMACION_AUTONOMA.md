@@ -52,12 +52,12 @@ Reglas de honestidad:
 | 8 | Auto-reparación y rollback | 85 | `cmd_repair` real con sintaxis, tests y rollback; registro live en `DOCS/CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md`; tests | Limitada a fallos locales y al modelo disponible | n≥30 reparaciones con tasa de éxito, regresiones y tiempo |
 | 9 | Detección de estancamiento y recuperación | 78 | `stagnation.rs` con identidad de fallo sin parche ni archivos y progreso verificado por tests fallidos; `tool_batch_hash` sin `id`; batería e2e n=30 con modelo guionizado: 10/10 converge sin falso positivo, 10/10 parche idéntico detenido, 10/10 StopBranch en el cuarto intento con el límite por defecto y sin re-verificación redundante; `DOCS/CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md` | La batería usa modelo guionizado, no un LLM real; un cambio externo al proceso no se ve hasta la verificación final; el guard de edición duplicada actúa antes que el detector | Campaña n≥30 con modelos locales reales y medición de falsos negativos |
 | 10 | Gestión de contexto y tokens | 80 | `token_budget`, `token_audit`, prompt nativo compacto; 6 690 vs 10 173 tokens (−34 %) en una tarea; `DOCS/CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md` | Sin batería multi-tarea n≥30; una sola tarea no generaliza | Medir tokens y calidad en 30 tareas contra el prompt extenso |
-| 11 | Memoria episódica y aprendizaje | 65 | `memory_store` tokenizado, inyección delimitada en `auto`; **bug SQL corregido** (corte por confianza antes de puntuar); benchmark n=32: Recall@3 0/32 → 32/32, MRR 0 → 1,000; invalidadas excluidas; `DOCS/MEDICION_MEMORIA_RETRIEVAL_2026-12-17.md` | Sin A/B de `auto` con LLM real (sin endpoint local); evidencia sintética; nota <70 | A/B n≥30 con modelo real, misma tarea y memoria on/off |
-| 12 | Routing y selección de modelo | 65 | `routing.rs`, `adaptive_routing.rs`; batería v2 15/20 empate; routing opt-in; `DOCS/CAMBIOS_2026-12-14_DESPLIEGUE_V2.md` | Sin ganancia por defecto; n=20 y resultado no significativo | n≥30 por clase de tarea y comparación de coste/calidad |
+| 11 | Memoria episódica y aprendizaje | 65 | `memory_store` tokenizado, inyección delimitada en `auto`; **bug SQL corregido** (corte por confianza antes de puntuar); benchmark n=32: Recall@3 0/32 → 32/32, MRR 0 → 1,000; invalidadas excluidas; `DOCS/MEDICION_MEMORIA_RETRIEVAL_2026-12-17.md`; **piloto A/B real en `auto`** (1 ensayo ON/OFF por modelo con 0.5b y 1.5b): mecanismo ON 2/2 y OFF 0/2, aceptación 0/1 en ambos brazos porque ambos modelos omiten `path` en `replace_lines`; sin corrida oficial n≥30; `DOCS/MEDICION_MEMORIA_AUTO_PILOTO_2026-12-17.md` | Bloqueo: tool-calling de 0.5b/1.5b inutilizable para editar (omiten `path`) y 3b es demasiado lento en CPU para 60 ejecuciones pareadas; evidencia A/B oficial ausente y retrieval sintético | Modelo local con tool calling válido (p. ej. qwen3:8b/GPU) y repetir A/B n≥30 pre-registrado |
+| 12 | Routing y selección de modelo | 65 | `routing.rs`, `adaptive_routing.rs`; batería v2 15/20 empate; routing opt-in; `DOCS/CAMBIOS_2026-12-14_DESPLIEGUE_V2.md`; **benchmark real n=30 por clase** 0.5b vs 3b en CPU: Classification 3/30 vs 21/30; CodeReview 15/30 vs 26/30; Extraction 19/30 vs 30/30; estrategia siempre-3b = routing por clase (47/60 en H1); **H1 y H2 refutadas**; `DOCS/MEDICION_ROUTING_REAL_2026-12-17.md` | Con los dos modelos medidos el pequeño no iguala calidad en ninguna clase; sin ganancia coste/calidad por defecto; n=20 previo y muestras sintéticas | Medir modelos intermedios/mayores y clases donde exista paridad real antes de activar routing por defecto |
 | 13 | Especialización con modelos pequeños | 45 | PEFT/LoRA; dominio gana pero agéntico empata; sin despliegue por defecto; `DOCS/CAMBIOS_2026-12-14_DESPLIEGUE_V2.md` y `experiments/forgetting/runs/` | Bloqueo: sin mejora agéntica reproducida; auditoría de olvido solo en dominio | A/B agéntico n≥30 con control de olvido y modelo base |
 | 14 | Calidad de resolución SWE | 45 | `DOCS/REGISTRO_SWE.md`: qwen3-8b 8/62 = 12,9 % [6,7–23,4]; qwen3:1.7b 1/30 = 3,3 % [0,6–16,7] | Bloqueo: modelo local y muestra limitada; no se extrapola a otros modelos | Campaña n≥30 con modelo mayor y SWE-bench Pro/versión registrada |
 | 15 | Inferencia activa / selección epistémica | 80 | `active_inference.rs`, `tool_rag.rs` con EIG exacto; gate T-maze en `make check`; **H1 falsada** en dev n=80 (47/80 vs 59/80); **H2 pre-registrada y confirmada en holdout n=80**: top-5 por `relevancia + 0,25·EIG` 75/80=0,938 vs baseline 73/80=0,912, tamaño medio 8,43 vs 8,75, mecanismo activo 80/80; `DOCS/MEDICION_EIG_H2_2026-12-17.md` | Prompts sintéticos; selección sobre 16 herramientas, no tool calling del LLM | Validar con consultas reales y más herramientas |
-| 16 | Planificación jerárquica y subagentes | 75 | `hierarchy.rs`, `subagent_executor.rs`; **e2e guionizado n=10**: 10/10 completados sin fallback, tests verdes; hoja fallida sin éxito falso ni corrupción; 30,9 s; `DOCS/MEDICION_JERARQUICO_E2E_2026-12-17.md` | Modelo guionizado; no mide descomposición semántica con LLM real; sin endpoint local para corrida real | Corrida real con modelo rápido y registrar n/tiempo |
+| 16 | Planificación jerárquica y subagentes | 75 | `hierarchy.rs`, `subagent_executor.rs`; **e2e guionizado n=10**: 10/10 completados sin fallback, tests verdes; hoja fallida sin éxito falso ni corrupción; 30,9 s; `DOCS/MEDICION_JERARQUICO_E2E_2026-12-17.md`; **corrida real 3b**: SPEC/PLAN y árbol 10 nodos/5 hojas activados (`Routing SPEC/PLAN`, `Ejecutando el árbol jerárquico`), detenida a 285,86 s sin completar (app.py sin cambio, archivo placeholder `path/to/your/file.rs`, tests rojos, sin `PLAN_STATUS:`); `DOCS/MEDICION_JERARQUICO_REAL_2026-12-17.md` | Bloqueo CPU: 3b tarda ~40 s/iteración y 5 hojas exceden el presupuesto de 900 s; el modelo 3b alucinó una ruta de ejemplo; sin GPU no hay corrida real completa | Modelo mayor/GPU o tarea reducida de 1 hoja con presupuesto ampliado y registrar corrida exitosa |
 | 17 | Sandbox y aislamiento | 80 | `sandbox.rs` con Docker Windows, `landlock.rs`, `sandbox_crossplatform.rs`; tests live; `DOCS/CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md` | Opt-in; depende de Docker Desktop; no probado en macOS | Matriz Linux/Windows/macOS con fallo cerrado y red bloqueada |
 | 18 | Verificación formal externa | 82 | `external_verifiers.rs` Dafny/TLC/Z3/cvc5; `verify_formal_artifacts` en la puerta de aceptación de `auto` (fail-closed); e2e 2/2: acepta `(assert false)` y rechaza `(assert true)` con Z3 real; tests | Crown/Marabou/ERAN ausentes; TLC no instalado; solo artefactos tocados por la sesión; sin campaña con modelos reales | Integrar TLC/Z3 en tareas reales y medir falsos rechazos y coste |
 | 19 | Observabilidad y telemetría | 80 | `telemetry.rs` JSONL, `TaskStart`/`ToolCall`/`LlmCall`/`TaskEnd` con `task_id` propagado desde `LlmClient`; duración real; atributos `gen_ai.*`; test e2e sobre `telemetry.jsonl` real; `free_energy_trace`; tests; `DOCS/CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md` | Sin exportación OTLP; el camino de streaming no emite `LlmCall`; sin correlación de trazas distribuidas | Exportar `gen_ai.*` con OpenTelemetry y cubrir el streaming |
@@ -75,11 +75,11 @@ las categorías por debajo de 80.
 | Planificación y descomposición (75) | A/B guionizado OK; falta descomposición semántica con LLM real en tareas multiarchivo | Corrida con modelo real y registrar n/tiempo/calidad |
 | Bucle autónomo (79) | La batería n=20 usa modelo guionizado; falta campaña con modelo real | Campaña con modelo local real, tasa de aceptación y paradas |
 | Estancamiento y recuperación (78) | La evidencia e2e usa un modelo guionizado; un cambio externo al proceso no se ve hasta la verificación final | Campaña n≥30 con modelos locales reales y falsos negativos medidos |
-| Memoria episódica (65) | Sin A/B de `auto` con modelo real; evidencia de retrieval sintética | A/B n≥30, mismo modelo y tarea, con y sin memoria |
-| Routing (65) | Sin ganancia por defecto; n=20 no significativo | n≥30 por clase y comparación coste/calidad |
+| Memoria episódica (65) | Piloto A/B real bloqueado: 0.5b/1.5b omiten `path` en `replace_lines`; 3b demasiado lento en CPU | A/B oficial n≥30 con modelo real que emita argumentos válidos (registrar bloqueo) |
+| Routing (65) | Medición real n=30/clase hecha, pero H1/H2 refutadas: 0.5b no iguala calidad al 3b en ninguna clase | Modelos intermedios/mayores y clases con paridad real de calidad |
 | Especialización pequeña (45) | Sin mejora agéntica reproducida; dominio y agente no son lo mismo | A/B agéntico n≥30 con auditoría de olvido |
 | Calidad SWE (45) | Modelo local y muestra limitada; no se extrapola a otros modelos | Campaña n≥30 con modelo mayor y benchmark registrado |
-| Planificación jerárquica (75) | E2E guionizado OK (n=10), falta corrida con modelo real | Repetición con modelo rápido o más tiempo, corrida registrada |
+| Planificación jerárquica (75) | E2E guionizado OK (n=10); corrida real 3b activó árbol 10 nodos/5 hojas pero no completó en 285,86 s (CPU ~40 s/iteración; archivo placeholder) | Corrida real exitosa con modelo/GPU adecuada o tarea reducida y registrar n/tiempo |
 
 **Bloqueos declarados (notas ≤60):**
 
@@ -90,9 +90,16 @@ las categorías por debajo de 80.
 
 **Fase B (2026-12-17):** inicialmente sin Ollama/llama.cpp; después se
 inició Ollama local con modelos instalados. Smoke real con
-`qwen2.5-coder:1.5b`: 89,2 s, 4 iteraciones y test en rojo en una tarea simple;
-no se completó ninguna campaña real n≥30. Las categorías que exigen modelo
-real (9, 11 A/B, 12, 16 real, 13, 14) no cambiaron su nota por modelos.
+`qwen2.5-coder:1.5b`: 89,2 s, 4 iteraciones y test en rojo en una tarea simple.
+Con Ollama caliente se ejecutó el benchmark real de routing n=30 por clase
+(0.5b vs 3b): H1 (Classification/CodeReview) y H2 (Extraction) **refutadas**;
+el pequeño queda muy por debajo (3/30 y 15/30 vs 21/30 y 26/30; 19/30 vs 30/30)
+y no hay ahorro con paridad. El piloto A/B de memoria en `auto` activa el
+mecanismo (ON 2/2, OFF 0/2) pero 0/1 aceptación porque 0.5b/1.5b omiten `path`
+en `replace_lines`; no se ejecutó el n=30 oficial. Las categorías que exigen
+modelo real (9, 11 A/B, 12, 16 real, 13, 14) no cambiaron su nota por modelos
+(ver `DOCS/MEDICION_ROUTING_REAL_2026-12-17.md` y
+`DOCS/MEDICION_MEMORIA_AUTO_PILOTO_2026-12-17.md`).
 
 ---
 
@@ -134,6 +141,10 @@ real (9, 11 A/B, 12, 16 real, 13, 14) no cambiaron su nota por modelos.
 | 2026-12-17 | `cargo test --test hierarchy_e2e_battery -- --ignored` | n=10: 10/10 sin fallback; hoja fallida sin éxito falso; 30,9 s |
 | 2026-12-17 | `cargo test --test planning_ab_battery -- --ignored` | n=30: plano 30/30 (60 req), jerárquico 30/30 (240 req); 0 fallbacks; 206,8 s |
 | 2026-12-17 | `cargo test --test active_inference_h2` | holdout n=80: 75/80 (0,938) vs baseline 73/80 (0,912); tamaño 8,43 vs 8,75; mecanismo 80/80 |
+| 2026-12-17 | `python scripts/routing_benchmark.py` (H1) | n=30/clase: Classification 0.5b 3/30 vs 3b 21/30; CodeReview 15/30 vs 26/30; rutado = siempre-3b 47/60; H1 refutada |
+| 2026-12-17 | `python scripts/routing_benchmark.py --suite extraction` (H2) | n=30: 0.5b 19/30 (0,633) vs 3b 30/30 (1,000); H2 refutada |
+| 2026-12-17 | `python scripts/memory_auto_ab.py --n 1` (piloto 0.5b y 1.5b) | mecanismo ON 2/2 y OFF 0/2; aceptación 0/1 en ambos brazos; bloqueo por `replace_lines` sin `path`; sin n=30 oficial |
+| 2026-12-17 | `python scripts/hierarchy_real_run.py --model qwen2.5-coder:3b --timeout 900` | v1/v2 fallo de arnés; v3 activa SPEC/PLAN y árbol 10 nodos/5 hojas; detenida a 285,86 s sin completar (tests rojos, sin PLAN_STATUS); nota 16 sin cambio |
 
 ---
 
@@ -154,6 +165,9 @@ real (9, 11 A/B, 12, 16 real, 13, 14) no cambiaron su nota por modelos.
 | 2026-12-17 | Verificación determinista 83→84: nivel 10 formal en `VerificationEngine` (Dafny/Z3/TLC, fail-closed) | `cargo test --lib verification_engine::tests`, `DOCS/CAMBIOS_2026-12-17_NIVEL_FORMAL.md` |
 | 2026-12-17 | Integración main→windows, fix `raw_arg` en Windows, evaluador offline y piloto del localizador H2; notas sin cambio (piloto n=5 PRELIMINAR) | `DOCS/CAMBIOS_2026-12-17_INTEGRACION_WINDOWS.md`, `DOCS/MEDICION_LOCALIZADOR_OFFLINE_2026-12-17.md` |
 | 2026-12-17 | Ronda de mejora de notas bajas (WP1–WP7): 1 78→80; 2 75→80; 4 78→79; 6 78→80; 11 60→65; 15 sin cambio (H1 falsada); 16 70→75; 3/9/12/13/14 sin cambio | `DOCS/CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md`, pre-registros y mediciones `2026-12-17` |
+| 2026-12-17 | Reglas 23 y 24 añadidas a la gobernanza (numeración 1–24, checklist y verificador); sin cambio de notas | `DOCUMENTACION_REGLAS.md`, `DOCS/CAMBIOS_2026-12-17_REGLAS_23_24.md`, `scripts/check_metarules.py` |
+| 2026-12-17 | Routing real n=30/clase (H1/H2 refutadas) y piloto A/B memoria bloqueado por tool-calling; notas 12 y 11 sin cambio | `DOCS/MEDICION_ROUTING_REAL_2026-12-17.md`, `DOCS/MEDICION_MEMORIA_AUTO_PILOTO_2026-12-17.md` |
+| 2026-12-17 | Corrida jerárquica real 3b: mecanismo activado (10 nodos/5 hojas), sin completar en 285,86 s; nota 16 sin cambio (75) | `DOCS/MEDICION_JERARQUICO_REAL_2026-12-17.md`, `scripts/hierarchy_real_run.py` |
 | 2026-12-17 | Cierre de pendientes: WP7b 3 70→75 (plano vs jerárquico n=30) y H2 15 78→80 (política EIG top-5 utilidad confirmada en holdout n=80) | `DOCS/MEDICION_PLANIFICACION_AB_2026-12-17.md`, `DOCS/MEDICION_EIG_H2_2026-12-17.md` |
 
 ---

@@ -18,6 +18,10 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 | H5 | Cap determinista `max_files` en localizador | test `file_cap_is_deterministic_by_sorted_name` |
 | H6 | REQ-055, estado, pendientes, medición, lecciones, arquitectura, changelog | este archivo y docs enlazados |
 | H7 | Arneses Python portables en Windows (`resolve_bash`, `lai.exe`, stubs `.cmd`) | 6 tests que fallaban ahora pasan; pytest 168 passed |
+| H8 | Reglas 23 y 24 de gobernanza añadidas ahora (numeración 1–24; checklist, verificador y resumen) | `DOCUMENTACION_REGLAS.md`, `DOCS/CAMBIOS_2026-12-17_REGLAS_23_24.md`, `check_metarules.py` 125 OK |
+| H9 | Routing real n=30 por clase (0.5b vs 3b): H1 y H2 refutadas; nota 12 sin cambio (65) | `DOCS/MEDICION_ROUTING_REAL_2026-12-17.md` |
+| H10 | Piloto A/B memoria `auto` (0.5b/1.5b): mecanismo activo, bloqueado por `replace_lines` sin `path`; nota 11 sin cambio (65) | `DOCS/MEDICION_MEMORIA_AUTO_PILOTO_2026-12-17.md` |
+| H11 | Corrida jerárquica real 3b: árbol 10 nodos/5 hojas activado, sin completar en 285,86 s; nota 16 sin cambio (75) | `DOCS/MEDICION_JERARQUICO_REAL_2026-12-17.md` |
 
 ## 2. Pendientes activos
 
@@ -25,8 +29,8 @@ Leyenda: ❌ pendiente · ⚠️ parcial · 🔶 decisión del operador · ✅ h
 |---|---|---|---|
 | P1 | Campaña SWE e2e con localizador BM25 | ❌ | Pre-registro y corrida `run_eval.py`/`evaluate.py` con y sin `LAI_LOCALIZE` sobre imágenes listas; registrar en `swebench/data/registry.jsonl` (Regla 13) con IC Wilson y `PRELIMINAR` si n<30 |
 | P2 | Evaluación offline con n≥30 | ⚠️ | Solo 5 imágenes ready locales; extraer repos de más instancias (más imágenes) y repetir `scripts/evaluate_localizer.py` |
-| P3 | Campaña controlada de memoria en `auto` | ⚠️ | Recuperación testeada; falta A/B con/sin memoria y medir éxito/tokens |
-| P4 | Validación e2e de planificación jerárquica | ⚠️ | Unitarias pasan; smoke CPU agotó timeout y cayó a fallback |
+| P3 | Campaña controlada de memoria en `auto` | ⚠️ | Recuperación testeada; piloto real ON/OFF activa mecanismo pero 0.5b/1.5b fallan tool args (`path`); falta modelo con tool calling válido y n≥30 oficial |
+| P4 | Validación e2e de planificación jerárquica | ⚠️ | v3 real 3b activó SPEC/PLAN y árbol 10 nodos/5 hojas; detenida a 285,86 s sin completar (CPU ~40 s/iteración; placeholder); falta corrida real exitosa con GPU/modelo mayor o tarea reducida |
 | P5 | Verificadores formales restantes | ⚠️ | Dafny/TLC/Z3/cvc5 OK; α,β-CROWN, Marabou y ERAN ausentes |
 | P6 | Streaming real en `auto`/ACP y cobertura `LlmCall` en streaming | ❌ | El camino de streaming de `auto` cae a no-streaming; `chat_with_native_tools_stream` no emite telemetría |
 | P7 | Exportación OTLP de `gen_ai.*` | ❌ | `otel.rs` no tiene exporter; feature-gated |

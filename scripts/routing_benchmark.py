@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""Benchmark real de routing entre dos modelos locales (REQ-007 / REQ-054).
+
+Ejecuta n=30 tareas por clase (`classification`, `code_review`) contra un
+servidor Ollama local (127.0.0.1:11434) con dos modelos y mide exactitud,
+latencia y tokens. Sin red externa ni API keys (Regla 0).
+
+Uso:
+    python scripts/routing_benchmark.py \
+        --models qwen2.5-coder:0.5b qwen2.5-coder:3b \
+        --json-out routing_results.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import statistics
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+CLASSIFICATION: list[tuple[str, str]] = [
+    ("Mi factura tiene un cargo duplicado", "facturacion"),
+    ("No puedo acceder a mi cuenta", "soporte"),
+    ("Quiero contratar el plan anual", "ventas"),
+    ("El pago no se reflejó", "facturacion"),
+    ("La aplicación se cierra al abrir", "soporte"),
+    ("Me interesa una demo del producto", "ventas"),
+    ("Necesito cambiar la dirección de facturación", "facturacion"),
+    ("Olvidé mi contraseña", "soporte"),
+    ("¿Ofrecen descuento por volumen?", "ventas"),
+    ("El recibo de marzo es incorrecto", "facturacion"),
+    ("El sistema devuelve error 500", "soporte"),
+    ("Quiero comprar dos licencias", "ventas"),
+    ("Me cobraron dos veces", "facturacion"),
+    ("No recibo el correo de verificación", "soporte"),
+    ("¿Cuál es el precio del plan pro?", "ventas"),
+    ("Debo actualizar mis datos fiscales", "facturacion"),
+    ("La página carga muy lenta", "soporte"),
+    ("Estoy listo para contratar", "ventas"),
+    ("La factura incluye un servicio que no contraté", "facturacion"),
+    ("El botón de guardar no responde", "soporte"),
+    ("¿Puedo hablar con un asesor comercial?", "ventas"),
+    ("Necesito una nota de crédito", "facturacion"),
+    ("La app no sincroniza mis datos", "soporte"),
+    ("Quiero aumentar mi plan a Enterprise", "ventas"),
+    ("Hay un error en el total a pagar", "facturacion"),
+    ("Nadie responde en el chat de ayuda", "soporte"),
+    ("Quiero cotizar para mi empresa", "ventas"),
+    ("El cargo aparece en moneda equivocada", "facturacion"),
+    ("Mi cuenta está bloqueada", "soporte"),
+    ("Agenda una llamada de ventas, por favor", "ventas"),
+]
+
+CODE_REVIEW: list[tuple[str, str]] = [
+    ("Debe devolver la suma de a y b:\ndef suma(a, b):\n    return a - b", "BUG"),
+    ("Debe devolver True si n es par:\ndef es_par(n):\n    return n % 2 == 1", "BUG"),
+    ("Debe devolver el mayor de a y b:\ndef maximo(a, b):\n    return a if a < b else b", "BUG"),
+    ("Debe devolver el doble de x:\ndef doble(x):\n    return x + 2", "BUG"),
+    ("Debe devolver el primer elemento:\ndef primero(lista):\n    return lista[-1]", "BUG"),
+    ("Debe devolver el cuadrado de x:\ndef cuadrado(x):\n    return x ** 3", "BUG"),
+    ("Debe devolver la longitud de la cadena:\ndef largo(s):\n    return len(s) - 1", "BUG"),
+    ("Debe devolver True si la lista está vacía:\ndef vacia(lista):\n    return len(lista) > 0", "BUG"),
+    ("Debe devolver la suma de 1 a n:\ndef suma_n(n):\n    return n * (n - 1) // 2", "BUG"),
+    ("Debe convertir grados C a F:\ndef c_a_f(c):\n    return c * 9 / 5", "BUG"),
+    ("Debe devolver el menor de a y b:\ndef minimo(a, b):\n    return a if a > b else b", "BUG"),
+    ("Debe devolver True si s empieza por 'a':\ndef empieza_a(s):\n    return s.endswith('a')", "BUG"),
+    ("Debe devolver la lista sin duplicados:\ndef unicos(lista):\n    return list(lista)", "BUG"),
+    ("Debe devolver el último elemento:\ndef ultimo(lista):\n    return lista[0]", "BUG"),
+    ("Debe devolver x multiplicado por 10:\ndef por_diez(x):\n    return x + 10", "BUG"),
+    ("Debe devolver la suma de a y b:\ndef suma(a, b):\n    return a + b", "OK"),
+    ("Debe devolver True si n es par:\ndef es_par(n):\n    return n % 2 == 0", "OK"),
+    ("Debe devolver el mayor de a y b:\ndef maximo(a, b):\n    return a if a > b else b", "OK"),
+    ("Debe devolver el doble de x:\ndef doble(x):\n    return x * 2", "OK"),
+    ("Debe devolver el primer elemento:\ndef primero(lista):\n    return lista[0]", "OK"),
+    ("Debe devolver el cuadrado de x:\ndef cuadrado(x):\n    return x * x", "OK"),
+    ("Debe devolver la longitud de la cadena:\ndef largo(s):\n    return len(s)", "OK"),
+    ("Debe devolver True si la lista está vacía:\ndef vacia(lista):\n    return len(lista) == 0", "OK"),
+    ("Debe devolver la suma de 1 a n:\ndef suma_n(n):\n    return n * (n + 1) // 2", "OK"),
+    ("Debe convertir grados C a F:\ndef c_a_f(c):\n    return c * 9 / 5 + 32", "OK"),
+    ("Debe devolver el menor de a y b:\ndef minimo(a, b):\n    return a if a < b else b", "OK"),
+    ("Debe devolver True si s empieza por 'a':\ndef empieza_a(s):\n    return s.startswith('a')", "OK"),
+    ("Debe devolver el último elemento:\ndef ultimo(lista):\n    return lista[-1]", "OK"),
+    ("Debe devolver x multiplicado por 10:\ndef por_diez(x):\n    return x * 10", "OK"),
+    ("Debe devolver la suma de a y b:\ndef suma(a, b):\n    return b + a", "OK"),
+]
+
+
+EXTRACTION: list[tuple[str, str]] = [
+    (f"Cliente {name}, pedido {code}, {extra}", code)
+    for name, code, extra in [
+        ("Ana", "P-1042", "urgente"),
+        ("Luis", "P-2087", "confirmado"),
+        ("Marta", "P-3311", "enviado"),
+        ("Pedro", "P-4405", "pendiente"),
+        ("Sofía", "P-5520", "prioritario"),
+        ("Diego", "P-6634", "pagado"),
+        ("Laura", "P-7748", "revisado"),
+        ("Carlos", "P-8852", "entregado"),
+        ("Elena", "P-9961", "cancelado"),
+        ("Jorge", "P-1123", "abierto"),
+        ("Lucía", "P-2237", "cerrado"),
+        ("Miguel", "P-3349", "facturado"),
+        ("Paula", "P-4451", "en tránsito"),
+        ("Sergio", "P-5563", "retenido"),
+        ("Raquel", "P-6675", "aprobado"),
+        ("Iván", "P-7786", "rechazado"),
+        ("Nuria", "P-8897", "en preparación"),
+        ("Andrés", "P-9908", "enviado hoy"),
+        ("Silvia", "P-1219", "prioritario"),
+        ("Óscar", "P-2321", "pendiente"),
+    ]
+] + [
+    (f"Pedido {code} registrado para {client}", code)
+    for code, client in [
+        ("P-3132", "Elena Ruiz"),
+        ("P-4243", "Hugo Díaz"),
+        ("P-5354", "Clara Santos"),
+        ("P-6465", "Rubén Mora"),
+        ("P-7576", "Irene Vega"),
+        ("P-8687", "Pablo León"),
+        ("P-9798", "Teresa Gil"),
+        ("P-1414", "Marco Soler"),
+        ("P-2525", "Natalia Pardo"),
+        ("P-3636", "Alberto Cano"),
+    ]
+]
+
+
+def wilson(successes: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
+    if n <= 0:
+        return (0.0, 0.0)
+    p = successes / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    margin = (z / denom) * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    return (max(0.0, centre - margin), min(1.0, centre + margin))
+
+
+def normalize(text: str, cls: str) -> str:
+    cleaned = text.strip().lower().strip(" .`*\"'")
+    if cls == "classification":
+        for label in ("facturacion", "facturación", "soporte", "ventas"):
+            if label in cleaned:
+                return "facturacion" if label.startswith("factur") else label
+        return cleaned.split()[0] if cleaned else ""
+    for label in ("bug", "error", "mal", "incorrecto", "ok", "correcto", "bien"):
+        if cleaned.startswith(label):
+            if label in ("bug", "error", "mal", "incorrecto"):
+                return "bug"
+            return "ok"
+    return cleaned
+
+
+def build_prompt(cls: str, text: str) -> str:
+    if cls == "classification":
+        return (
+            "Clasifica el mensaje en una sola palabra: facturacion, soporte o "
+            f"ventas. Responde solo la etiqueta.\nMensaje: {text}\nEtiqueta:"
+        )
+    if cls == "extraction":
+        return (
+            "Extrae el codigo de pedido y responde solo con el codigo.\n"
+            "Ejemplos:\nTexto: Cliente Ana, pedido P-1042, urgente\nCodigo: P-1042\n"
+            "Texto: Envio del pedido P-2087 confirmado\nCodigo: P-2087\n"
+            f"Texto: {text}\nCodigo:"
+        )
+    return (
+        "Responde solo BUG si el codigo no cumple la especificacion o OK si la "
+        f"cumple.\nEspecificacion y codigo:\n{text}\nRespuesta:"
+    )
+
+
+def call_ollama(
+    base_url: str, model: str, prompt: str, timeout: int
+) -> tuple[str, float, dict]:
+    payload = json.dumps(
+        {
+            "model": model,
+            "prompt": prompt,
+            "stream": False,
+            "options": {"temperature": 0, "seed": 42, "num_predict": 24},
+        }
+    ).encode("utf-8")
+    request = urllib.request.Request(
+        f"{base_url}/api/generate",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+    )
+    start = time.perf_counter()
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    elapsed = time.perf_counter() - start
+    usage = {
+        "prompt_tokens": data.get("prompt_eval_count"),
+        "completion_tokens": data.get("eval_count"),
+        "total_duration_ms": round((data.get("total_duration") or 0) / 1e6, 1),
+    }
+    return data.get("response", ""), elapsed, usage
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base-url", default="http://127.0.0.1:11434")
+    parser.add_argument(
+        "--models",
+        nargs=2,
+        default=["qwen2.5-coder:0.5b", "qwen2.5-coder:3b"],
+        help="Modelo pequeño y modelo mayor",
+    )
+    parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument(
+        "--suite",
+        choices=["full", "classification", "code_review", "extraction"],
+        default="full",
+        help="Clase(s) a evaluar",
+    )
+    parser.add_argument("--json-out", help="Ruta del JSON con resultados")
+    args = parser.parse_args(argv)
+
+    task_groups = {
+        "classification": CLASSIFICATION,
+        "code_review": CODE_REVIEW,
+        "extraction": EXTRACTION,
+    }
+    classes = list(task_groups) if args.suite == "full" else [args.suite]
+    tasks = [
+        (cls, text, expected)
+        for cls in classes
+        for text, expected in task_groups[cls]
+    ]
+    results: dict[str, dict[str, dict]] = {}
+    for model in args.models:
+        per_class: dict[str, list[dict]] = {cls: [] for cls in classes}
+        for cls, text, expected in tasks:
+            prompt = build_prompt(cls, text)
+            response, latency, usage = call_ollama(
+                args.base_url, model, prompt, args.timeout
+            )
+            got = normalize(response, cls)
+            expected_norm = normalize(expected, cls)
+            per_class[cls].append(
+                {
+                    "expected": expected,
+                    "got": got,
+                    "correct": got == expected_norm,
+                    "latency_s": round(latency, 3),
+                    **usage,
+                }
+            )
+        results[model] = {}
+        for cls, rows in per_class.items():
+            hits = sum(1 for row in rows if row["correct"])
+            results[model][cls] = {
+                "n": len(rows),
+                "hits": hits,
+                "accuracy": hits / len(rows),
+                "wilson95": list(wilson(hits, len(rows))),
+                "mean_latency_s": round(statistics.mean(r["latency_s"] for r in rows), 3),
+                "mean_completion_tokens": round(
+                    statistics.mean(
+                        (r["completion_tokens"] or 0) for r in rows
+                    ),
+                    2,
+                ),
+                "rows": rows,
+            }
+
+    small, large = args.models
+    print(
+        f"Routing benchmark real: {', '.join(f'n=30 {cls}' for cls in classes)}; "
+        f"modelos {small} vs {large}"
+    )
+    for cls in classes:
+        s = results[small][cls]
+        l = results[large][cls]
+        print(
+            f"  {cls}: {small} acc={s['accuracy']:.3f} ({s['hits']}/{s['n']}) "
+            f"IC95=[{s['wilson95'][0]:.3f},{s['wilson95'][1]:.3f}] "
+            f"lat={s['mean_latency_s']:.2f}s | {large} acc={l['accuracy']:.3f} "
+            f"({l['hits']}/{l['n']}) IC95=[{l['wilson95'][0]:.3f},{l['wilson95'][1]:.3f}] "
+            f"lat={l['mean_latency_s']:.2f}s"
+        )
+
+    # Estrategia de routing por clase pre-registrada.
+    selected: dict[str, str] = {}
+    for cls in classes:
+        s = results[small][cls]
+        l = results[large][cls]
+        use_small = (s["accuracy"] >= l["accuracy"] - 0.05) and (
+            s["mean_latency_s"] <= 0.5 * l["mean_latency_s"]
+        )
+        selected[cls] = small if use_small else large
+
+    def strategy_metrics(picker) -> dict:
+        hits = 0
+        total = 0
+        latencies: list[float] = []
+        for cls in classes:
+            model = picker(cls)
+            metrics = results[model][cls]
+            hits += metrics["hits"]
+            total += metrics["n"]
+            latencies.extend(row["latency_s"] for row in metrics["rows"])
+        return {
+            "hits": hits,
+            "n": total,
+            "accuracy": hits / total,
+            "mean_latency_s": round(statistics.mean(latencies), 3),
+        }
+
+    strategies = {
+        "always_small": strategy_metrics(lambda _cls: small),
+        "always_large": strategy_metrics(lambda _cls: large),
+        "routed_by_class": strategy_metrics(lambda cls: selected[cls]),
+        "selected": selected,
+    }
+    print("Estrategias:")
+    for name in ("always_small", "always_large", "routed_by_class"):
+        m = strategies[name]
+        print(
+            f"  {name}: acc={m['accuracy']:.3f} ({m['hits']}/{m['n']}) "
+            f"lat={m['mean_latency_s']:.2f}s"
+        )
+    print(f"  seleccion por clase: {selected}")
+
+    if args.json_out:
+        Path(args.json_out).write_text(
+            json.dumps(
+                {"models": results, "strategies": strategies}, indent=2, ensure_ascii=False
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
