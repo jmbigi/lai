@@ -2068,6 +2068,22 @@ pub async fn cmd_doctor(
             );
         }
     }
+    // Verificadores formales que la puerta de `auto` usará si la sesión toca
+    // artefactos `.dfy`/`.smt2`/`.tla`. Se declara su ausencia; no se asume.
+    let mut missing_formal = Vec::new();
+    for tool in ["dafny", "z3", "tlc"] {
+        match which::which(tool) {
+            Ok(path) => println!("  ✓ verificador formal {tool}: {}", path.display()),
+            Err(_) => missing_formal.push(tool),
+        }
+    }
+    if !missing_formal.is_empty() {
+        println!(
+            "  · verificadores formales ausentes: {} (la puerta de auto bloqueará \
+             solo si se toca un artefacto de ese tipo)",
+            missing_formal.join(", ")
+        );
+    }
     // Test de inferencia de 1 token contra el modelo configurado, no contra un
     // modelo hardcodeado: un doctor que prueba otro modelo da falsos positivos.
     let llm = crate::llm::LlmClient::new(base_url.to_string(), model.to_string());

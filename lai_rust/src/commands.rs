@@ -3323,15 +3323,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         // Parse tool calls (native first, then fallbacks)
         let mut tool_calls = parse_native_tool_calls(&msg.tool_calls);
         if tool_calls.is_empty() {
-            tool_calls = parse_simulated_tool_calls(&msg.content);
-        }
-        if tool_calls.is_empty() {
-            tool_calls = parse_xml_tool_calls(&msg.content);
-        }
-        if tool_calls.is_empty() {
-            // Tercer fallback: JSON desnudo, el formato más común en modelos
-            // pequeños servidos por Ollama (sin vallas ni tool_calls nativos).
-            tool_calls = parse_bare_json_tool_calls(&msg.content);
+            // Mismos parsers que la medición (`parse_tool_calls_from_text`):
+            // producción y arnés no pueden divergir en el orden de fallback.
+            tool_calls = parse_tool_calls_from_text(&msg.content);
         }
 
         if tool_calls.is_empty() {

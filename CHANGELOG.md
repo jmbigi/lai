@@ -10,9 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Medición de tool calling n=105**: `qwen2.5-coder:7b` selecciona la
   herramienta correcta en 100/105 (95,2 % [89,3–97,9]) usando el fallback de
-  texto de lai; las `tool_calls` nativas son 0/105 porque Ollama devuelve el
-  JSON en `content`. Harness: `cargo test --test tool_call_accuracy -- --ignored`
-  / `make measure-toolcall`. Ver `DOCS/CAMBIOS_2026-12-16_TOOLCALL_MEDICION.md`.
+  texto de lai, con argumentos válidos en 104/105 (99,0 % [94,8–99,8]); las
+  `tool_calls` nativas son 0/105 porque Ollama devuelve el JSON en `content`.
+  Harness: `cargo test --test tool_call_accuracy -- --ignored` /
+  `make measure-toolcall`. Ver `DOCS/CAMBIOS_2026-12-16_TOOLCALL_MEDICION.md`.
 - **Cascada formal en `auto`**: si la sesión toca un artefacto `.dfy`, `.smt2`
   o `.tla`, el verificador externo correspondiente (Dafny, Z3, TLC) debe
   aceptarlo antes de declarar éxito; si el binario no está disponible se

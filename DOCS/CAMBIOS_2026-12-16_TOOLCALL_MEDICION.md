@@ -31,6 +31,8 @@ como texto JSON, no como `tool_calls` nativas.
 | Tool calls **nativas** | 0/105 = **0,0 %** | [0,0 %; 3,5 %] |
 | Selección **efectiva** (nativo + texto) | 100/105 = **95,2 %** | [89,3 %; 97,9 %] |
 | Sin ninguna llamada parseable | 0/105 | — |
+| **Argumentos válidos** contra el esquema elegido (enmienda 3) | 104/105 = **99,0 %** | [94,8 %; 99,8 %] |
+| Argumentos válidos en llamadas correctas | 99/100 | — |
 
 Fallos (5): `edit`→`replace_lines` en «Sustituye el valor 10 por 20 en
 config.py»; `run_command`→`git_status` en «Corre git status»; y 3 casos de
@@ -54,6 +56,9 @@ herramientas».
   95,2 %), pero se recomienda un modelo con tools nativas.
 - `None`: no llama a `ping` → error y `--strict` sale con 1.
 
+Además, `doctor` informa de la disponibilidad de `dafny`, `z3` y `tlc` para la
+puerta formal (ausencia declarada, no asumida).
+
 Verificado en vivo con `qwen2.5-coder:7b`: sale 0 con la advertencia de fallback
 (antes decía «acepta tools» sin distinguir).
 
@@ -68,7 +73,8 @@ Verificado en vivo con `qwen2.5-coder:7b`: sale 0 con la advertencia de fallback
 ## 4. Archivos
 
 - `lai_rust/src/commands.rs`: `parse_tool_calls_from_text` público (mismo orden
-  de parsers que `auto`).
+  de parsers que `auto`); `auto` ahora usa ese helper para que producción y
+  medición no diverjan.
 - `lai_rust/src/init_wizard.rs`: sonda de `doctor` + `ToolProbe` + test.
 - `lai_rust/tests/tool_call_accuracy.rs`: medición n=105 (ignorada, requiere
   Ollama).
@@ -79,7 +85,7 @@ Verificado en vivo con `qwen2.5-coder:7b`: sale 0 con la advertencia de fallback
 
 | Fecha | Comando | Resultado |
 |---|---|---|
-| 2026-12-16 | `cargo test --test tool_call_accuracy -- --ignored --nocapture` | 100/105 efectivo; 0/105 nativo |
+| 2026-12-16 | `cargo test --test tool_call_accuracy -- --ignored --nocapture` | 100/105 efectivo; 99,0 % argumentos válidos |
 | 2026-12-16 | `cargo test --lib init_wizard::tests::tool_probe` | passed |
 | 2026-12-16 | `lai doctor --strict --model qwen2.5-coder:7b` | exit 0 + advertencia de fallback |
 | 2026-12-16 | `cargo fmt --check` / `cargo clippy --all-targets -- -D warnings` | OK |

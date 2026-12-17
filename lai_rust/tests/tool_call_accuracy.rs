@@ -178,6 +178,56 @@ fn wilson(hits: usize, n: usize) -> (f64, f64) {
     (center - margin, center + margin)
 }
 
+fn json_type_matches(expected: &serde_json::Value, value: &serde_json::Value) -> bool {
+    let matches_one = |kind: &str| match kind {
+        "string" => value.is_string(),
+        "integer" => value.as_i64().is_some() || value.as_u64().is_some(),
+        "number" => value.is_number(),
+        "boolean" => value.is_boolean(),
+        "array" => value.is_array(),
+        "object" => value.is_object(),
+        "null" => value.is_null(),
+        _ => true,
+    };
+    match expected {
+        serde_json::Value::String(kind) => matches_one(kind),
+        serde_json::Value::Array(kinds) => kinds
+            .iter()
+            .filter_map(|kind| kind.as_str())
+            .any(matches_one),
+        _ => true,
+    }
+}
+
+/// Valida `arguments` contra el esquema JSON de la herramienta elegida:
+/// `required` presentes y tipos de `properties` correctos; extras permitidos.
+fn arguments_valid(schema: &serde_json::Value, args: &serde_json::Value) -> bool {
+    let Some(object) = args.as_object() else {
+        return false;
+    };
+    if let Some(required) = schema.get("required").and_then(|value| value.as_array()) {
+        for key in required {
+            if let Some(key) = key.as_str() {
+                if !object.contains_key(key) {
+                    return false;
+                }
+            }
+        }
+    }
+    if let Some(properties) = schema.get("properties").and_then(|value| value.as_object()) {
+        for (key, value) in object {
+            if let Some(property) = properties.get(key) {
+                if let Some(expected) = property.get("type") {
+                    if !json_type_matches(expected, value) {
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+    true
+}
+
 #[tokio::test]
 #[ignore = "requiere Ollama con qwen2.5-coder:7b: cargo test --test tool_call_accuracy -- --ignored --nocapture"]
 async fn tool_call_accuracy_full_profile() {
@@ -198,6 +248,10 @@ async fn tool_call_accuracy_full_profile() {
         .iter()
         .map(|schema| schema.function.name.as_str())
         .collect();
+    let schema_by_name: std::collections::HashMap<&str, &serde_json::Value> = schemas
+        .iter()
+        .map(|schema| (schema.function.name.as_str(), &schema.function.parameters))
+        .collect();
 
     let data = dataset();
     assert_eq!(data.len(), 105, "21 herramientas del perfil full × 5 = 105");
@@ -211,6 +265,8 @@ async fn tool_call_accuracy_full_profile() {
     let client = LlmClient::new(BASE_URL.to_string(), MODEL.to_string()).with_temperature(0.0);
     let mut native_hits = 0usize;
     let mut effective_hits = 0usize;
+    let mut valid_args = 0usize;
+    let mut valid_on_hits = 0usize;
     let mut no_calls = 0usize;
 
     for (prompt, expected) in &data {
@@ -242,24 +298,50 @@ async fn tool_call_accuracy_full_profile() {
             .await
             .expect("llamada al modelo local");
 
-        let native_name = outcome
+        let native_call = outcome
             .message
             .tool_calls
             .as_ref()
-            .and_then(|calls| calls.first())
-            .map(|call| call.function.name.clone());
-        let effective_name = native_name.clone().or_else(|| {
-            lai::commands::parse_tool_calls_from_text(&outcome.message.content)
-                .first()
-                .and_then(|call| call.get("tool").and_then(|value| value.as_str()))
-                .map(str::to_string)
-        });
+            .and_then(|calls| calls.first());
+        let (effective_name, effective_args) = match native_call {
+            Some(call) => {
+                let args = serde_json::from_str::<serde_json::Value>(&call.function.arguments)
+                    .unwrap_or(serde_json::Value::Null);
+                (Some(call.function.name.clone()), Some(args))
+            }
+            None => {
+                match lai::commands::parse_tool_calls_from_text(&outcome.message.content).first() {
+                    Some(call) => (
+                        call.get("tool")
+                            .and_then(|value| value.as_str())
+                            .map(str::to_string),
+                        call.get("arguments").cloned(),
+                    ),
+                    None => (None, None),
+                }
+            }
+        };
+        let native_name = native_call.map(|call| call.function.name.clone());
 
         if native_name.as_deref() == Some(expected) {
             native_hits += 1;
         }
+        let args_ok = match (&effective_name, &effective_args) {
+            (Some(name), Some(args)) => schema_by_name
+                .get(name.as_str())
+                .is_some_and(|schema| arguments_valid(schema, args)),
+            _ => false,
+        };
+        if args_ok {
+            valid_args += 1;
+        }
         match effective_name.as_deref() {
-            Some(name) if name == *expected => effective_hits += 1,
+            Some(name) if name == *expected => {
+                effective_hits += 1;
+                if args_ok {
+                    valid_on_hits += 1;
+                }
+            }
             Some(name) => println!("MISS expected={expected} got={name} prompt={prompt:?}"),
             None => {
                 no_calls += 1;
@@ -286,10 +368,23 @@ async fn tool_call_accuracy_full_profile() {
         low * 100.0,
         high * 100.0
     );
+    let (arg_low, arg_high) = wilson(valid_args, n);
+    println!(
+        "argumentos válidos ({MODEL}, full, n={n}): {valid_args}/{n} = {:.1}% \
+         [IC95 {:.1}%, {:.1}%]; válidos en aciertos: {valid_on_hits}/{effective_hits}",
+        valid_args as f64 / n as f64 * 100.0,
+        arg_low * 100.0,
+        arg_high * 100.0
+    );
 
     assert!(
         effective_p >= 0.50,
         "hipótesis refutada: acierto efectivo {:.1}% < 50%",
         effective_p * 100.0
+    );
+    assert!(
+        valid_args as f64 / n as f64 >= 0.60,
+        "hipótesis refutada: argumentos válidos {:.1}% < 60%",
+        valid_args as f64 / n as f64 * 100.0
     );
 }

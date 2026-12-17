@@ -58,7 +58,20 @@ bloque JSON/XML/`tool_call` del texto.
 **Falsación:** < 50 % (52/105) o más de 5 peticiones sin ninguna llamada
 parseable. Se reportan ambas métricas (nativa y efectiva) por separado.
 
-## 6. Límites
+## 6. Enmienda 3 — validez de argumentos
+
+La selección correcta no garantiza que los argumentos sean usables. Para cada
+llamada efectiva (nativa o de texto) se valida el objeto `arguments` contra el
+esquema JSON de la herramienta **elegida**: campos `required` presentes y tipos
+de `properties` correctos (los campos extra se permiten).
+
+**Predicción:** ≥ 80 % de las 105 peticiones (≥ 84/105) producen argumentos
+válidos según el esquema.
+
+**Falsación:** < 60 % (63/105). Se reportan por separado los argumentos válidos
+en llamadas correctas y en incorrectas.
+
+## 7. Límites
 
 - Mide selección de herramienta, no corrección de argumentos ni ejecución.
 - Un solo modelo y un solo perfil; no se extrapola a otros modelos.
