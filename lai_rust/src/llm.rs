@@ -86,6 +86,65 @@ where
     Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
 }
 
+/// Clasifica el backend de serving por la URL local del endpoint. Es una
+/// etiqueta de diagnóstico, no una prueba criptográfica del servidor.
+pub(crate) fn infer_serving_backend(base_url: &str) -> &'static str {
+    let url = base_url.to_ascii_lowercase();
+    if url.contains("11434") {
+        "ollama"
+    } else if url.contains("llama") || url.contains(":8080") || url.contains(":8081") {
+        "llama.cpp"
+    } else if url.contains("127.0.0.1") || url.contains("localhost") || url.contains("0.0.0.0") {
+        "local"
+    } else {
+        "unknown"
+    }
+}
+
+/// Formato observado de la llamada a herramientas en la respuesta del modelo.
+/// `text_candidate` es heurístico: el parser de texto decide después.
+pub(crate) fn classify_tool_call_format(message: &Message) -> &'static str {
+    if message
+        .tool_calls
+        .as_ref()
+        .is_some_and(|calls| !calls.is_empty())
+    {
+        "native"
+    } else if content_looks_like_tool_call(&message.content) {
+        "text_candidate"
+    } else {
+        "none"
+    }
+}
+
+fn content_looks_like_tool_call(content: &str) -> bool {
+    let c = content;
+    c.contains("<tool_call")
+        || c.contains("tool_calls")
+        || (c.contains("\"arguments\"") && (c.contains("\"name\"") || c.contains("\"tool\"")))
+}
+
+/// Clase de error de serving sin copiar cuerpo sensible del servidor.
+pub(crate) fn classify_http_error(status: u16, body: &str) -> &'static str {
+    let b = body.to_ascii_lowercase();
+    if status == 400
+        && (b.contains("tool")
+            || b.contains("template")
+            || b.contains("chat_template")
+            || b.contains("function"))
+    {
+        "template_or_tools_unsupported"
+    } else if status == 404 {
+        "endpoint_or_model_not_found"
+    } else if status == 429 {
+        "rate_limited"
+    } else if status >= 500 {
+        "server_error"
+    } else {
+        "http_other"
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Message {
     pub role: String,
@@ -872,6 +931,20 @@ impl LlmClient {
         let prompt_tokens = usage.get("prompt_tokens").and_then(|v| v.as_u64());
         let completion_tokens = usage.get("completion_tokens").and_then(|v| v.as_u64());
 
+        let serving_diagnostics = serde_json::json!({
+            "serving_backend": infer_serving_backend(&self.base_url),
+            "native_tools_supported": self.supports_native_tools,
+            "tool_call_format": classify_tool_call_format(&choice.message),
+            "finish_reason": &choice.finish_reason,
+            "http_status": 200,
+            "retry_exhausted": false,
+            "parse_error_class": serde_json::Value::Null,
+        });
+        crate::telemetry::record_serving_diagnostic(
+            &self.task_id,
+            &self.model,
+            serving_diagnostics,
+        );
         crate::telemetry::record_llm_call(
             &self.task_id,
             &self.model,
@@ -1123,6 +1196,20 @@ impl LlmClient {
         let completion_tokens = usage.get("completion_tokens").and_then(|v| v.as_u64());
 
         // Record telemetry
+        let serving_diagnostics = serde_json::json!({
+            "serving_backend": infer_serving_backend(&self.base_url),
+            "native_tools_supported": self.supports_native_tools,
+            "tool_call_format": classify_tool_call_format(&choice.message),
+            "finish_reason": &choice.finish_reason,
+            "http_status": 200,
+            "retry_exhausted": false,
+            "parse_error_class": serde_json::Value::Null,
+        });
+        crate::telemetry::record_serving_diagnostic(
+            &self.task_id,
+            &self.model,
+            serving_diagnostics,
+        );
         crate::telemetry::record_llm_call(
             &self.task_id,
             &self.model,
@@ -1260,6 +1347,19 @@ impl LlmClient {
         let resp = match self.chat_request()?.json(&payload).send().await {
             Ok(resp) => resp,
             Err(error) => {
+                crate::telemetry::record_serving_diagnostic(
+                    &self.task_id,
+                    &self.model,
+                    serde_json::json!({
+                        "serving_backend": infer_serving_backend(&self.base_url),
+                        "native_tools_supported": self.supports_native_tools,
+                        "tool_call_format": "none",
+                        "finish_reason": serde_json::Value::Null,
+                        "http_status": serde_json::Value::Null,
+                        "retry_exhausted": false,
+                        "parse_error_class": "transport",
+                    }),
+                );
                 crate::telemetry::record_llm_call(
                     &self.task_id,
                     &self.model,
@@ -1278,6 +1378,20 @@ impl LlmClient {
             let status = resp.status();
             let text = resp.text().await.unwrap_or_default();
             let error = format!("HTTP {}: {}", status, text);
+            let error_class = classify_http_error(status.as_u16(), &text);
+            crate::telemetry::record_serving_diagnostic(
+                &self.task_id,
+                &self.model,
+                serde_json::json!({
+                    "serving_backend": infer_serving_backend(&self.base_url),
+                    "native_tools_supported": self.supports_native_tools,
+                    "tool_call_format": "none",
+                    "finish_reason": serde_json::Value::Null,
+                    "http_status": status.as_u16(),
+                    "retry_exhausted": false,
+                    "parse_error_class": error_class,
+                }),
+            );
             crate::telemetry::record_llm_call(
                 &self.task_id,
                 &self.model,
@@ -1450,6 +1564,27 @@ impl LlmClient {
         }
         let prompt_tokens = usage.get("prompt_tokens").and_then(|v| v.as_u64());
         let completion_tokens = usage.get("completion_tokens").and_then(|v| v.as_u64());
+        let tool_call_format = if !tool_calls.is_empty() {
+            "native"
+        } else if content_looks_like_tool_call(&content) {
+            "text_candidate"
+        } else {
+            "none"
+        };
+        let serving_diagnostics = serde_json::json!({
+            "serving_backend": infer_serving_backend(&self.base_url),
+            "native_tools_supported": self.supports_native_tools,
+            "tool_call_format": tool_call_format,
+            "finish_reason": &finish_reason,
+            "http_status": 200,
+            "retry_exhausted": false,
+            "parse_error_class": serde_json::Value::Null,
+        });
+        crate::telemetry::record_serving_diagnostic(
+            &self.task_id,
+            &self.model,
+            serving_diagnostics,
+        );
         crate::telemetry::record_llm_call(
             &self.task_id,
             &self.model,
@@ -1607,6 +1742,59 @@ mod tests {
         }
         // LAI_AUTO_THINK=1 no cambia nada.
         assert_eq!(parse_reasoning_effort(None, Some("1")), None);
+    }
+
+    #[test]
+    fn serving_backend_and_tool_format_are_classified() {
+        assert_eq!(infer_serving_backend("http://127.0.0.1:11434/v1"), "ollama");
+        assert_eq!(
+            infer_serving_backend("http://localhost:8080/v1"),
+            "llama.cpp"
+        );
+        assert_eq!(
+            infer_serving_backend("https://api.example.com/v1"),
+            "unknown"
+        );
+
+        let native = Message {
+            role: "assistant".to_string(),
+            content: String::new(),
+            tool_calls: Some(vec![ToolCall {
+                id: "call_1".to_string(),
+                call_type: "function".to_string(),
+                function: ToolFunction {
+                    name: "read_file".to_string(),
+                    arguments: "{}".to_string(),
+                },
+            }]),
+            tool_call_id: None,
+            name: None,
+        };
+        assert_eq!(classify_tool_call_format(&native), "native");
+
+        let text = Message {
+            role: "assistant".to_string(),
+            content: "```json\n{\"name\":\"read_file\",\"arguments\":{\"path\":\"a\"}}\n```"
+                .to_string(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        };
+        assert_eq!(classify_tool_call_format(&text), "text_candidate");
+
+        let plain = Message {
+            role: "assistant".to_string(),
+            content: "Hola".to_string(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        };
+        assert_eq!(classify_tool_call_format(&plain), "none");
+        assert_eq!(
+            classify_http_error(400, "chat template tools unsupported"),
+            "template_or_tools_unsupported"
+        );
+        assert_eq!(classify_http_error(500, "boom"), "server_error");
     }
 
     #[test]

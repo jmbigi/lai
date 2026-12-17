@@ -182,6 +182,10 @@ pub enum TelemetryEventKind {
         success: bool,
         error: Option<String>,
     },
+    /// Diagnóstico de la pila de serving/tool calling (L4): separa fallos de
+    /// plantilla/parser/reintentos de la capacidad del modelo. No incluye
+    /// prompts, respuestas completas ni datos sensibles.
+    ServingDiagnostic { diagnostics: serde_json::Value },
     Error {
         error_type: String,
         message: String,
@@ -441,6 +445,27 @@ pub fn gen_ai_attributes(
         "gen_ai.usage.input_tokens": prompt_tokens,
         "gen_ai.usage.output_tokens": completion_tokens,
     })
+}
+
+/// Registra un diagnóstico estructurado de serving/tool calling. `diagnostics`
+/// debe contener solo metadatos no sensibles (backend, formato, estado,
+/// reintentos, clase de error), nunca contenido de prompts o respuestas.
+pub fn record_serving_diagnostic(task_id: &str, model: &str, diagnostics: serde_json::Value) {
+    with_telemetry(|t| {
+        let event = TelemetryEvent {
+            timestamp: now(),
+            session_id: t.session_id.clone(),
+            task_id: Some(task_id.to_string()),
+            kind: TelemetryEventKind::ServingDiagnostic {
+                diagnostics: diagnostics.clone(),
+            },
+            data: serde_json::json!({
+                "model": model,
+                "diagnostics": diagnostics,
+            }),
+        };
+        t.record_event(event);
+    });
 }
 
 pub fn record_error(

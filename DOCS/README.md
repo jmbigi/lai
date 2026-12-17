@@ -84,6 +84,7 @@ describe what was true on their date.
 | [PREREGISTRO_MEMORIA_AUTO_REAL_2026-12-17.md](PREREGISTRO_MEMORIA_AUTO_REAL_2026-12-17.md) | Pre-registration: real memory A/B in `auto` n=30 with/without `LAI_MEMORY_INJECT` |
 | [PREREGISTRO_MEMORIA_AUTO_V2_2026-12-17.md](PREREGISTRO_MEMORIA_AUTO_V2_2026-12-17.md) | Pre-registration: memory A/B v2 n=30 on `answer.txt` fixture after argument-repair/Windows-quoting fixes |
 | [MEDICION_MEMORIA_AUTO_V2_2026-12-17.md](MEDICION_MEMORIA_AUTO_V2_2026-12-17.md) | A/B real memoria v2 n=30: ON 30/30 vs OFF 0/30, McNemar p=1,86e-9; categoría 11 65→75 |
+| [MEDICION_SERVING_DIAGNOSTICS_2026-12-17.md](MEDICION_SERVING_DIAGNOSTICS_2026-12-17.md) | Diagnóstico estructurado de serving/tool calling L4: backend, formato native/text/none, errores HTTP/transporte y límites |
 | [PREREGISTRO_JERARQUICO_REAL_2026-12-17.md](PREREGISTRO_JERARQUICO_REAL_2026-12-17.md) | Pre-registration: real hierarchical auto run with local model |
 | [PREREGISTRO_JERARQUICO_REAL_V2_2026-12-17.md](PREREGISTRO_JERARQUICO_REAL_V2_2026-12-17.md) | Pre-registration: v2 after harness config fix (max_output_tokens 1024, context 8192, timeout 900 s) |
 | [PREREGISTRO_JERARQUICO_REAL_V3_2026-12-17.md](PREREGISTRO_JERARQUICO_REAL_V3_2026-12-17.md) | Pre-registration: v3 with max_output_tokens 2048 required by SPEC/PLAN routing |
