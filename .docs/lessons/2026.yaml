@@ -1850,3 +1850,22 @@
     Tras el arreglo: 29/32 (90,6 % [75,8-96,8]).
   estado: implementada
   fecha: 2026-12-16
+
+- id: L-2026-102
+  proyecto: lai
+  fase: herramientas
+  categoria: metodologia
+  problema: >-
+    Descripciones contrastivas de read_file/list_dir/find_files subieron la
+    ejecucion e2e de 29/32 a 31/32, pero la seleccion n=105 bajo de 100 a 98 y,
+    tras revertir la pista de grep, quedo en 99: por debajo del umbral
+    pre-registrado (>=100). Sin la regla de falsacion se habria presentado como
+    mejora neta.
+  recomendacion: >-
+    Pre-registrar umbrales para TODAS las metricas afectadas (seleccion y
+    ejecucion) y revertir si cualquiera falla. Las descripciones contrastivas
+    pueden mejorar una metrica y degradar otra; una diferencia de 1-2 tareas
+    exige n mayor o repeticiones para separar efecto de ruido. No ajustar el
+    texto a posteriori sobre el mismo conjunto.
+  estado: revertida
+  fecha: 2026-12-16

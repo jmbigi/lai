@@ -55,8 +55,20 @@ comprobación independiente y puede rechazar:
    pruebas protegidas.
 3. `verification_engine` / `verify_clean` — sintaxis, tests y ejecución en un
    worktree limpio.
-4. `acceptance` — evidencia, hashes y manifiesto coinciden.
+4. `acceptance` — evidencia, hashes y manifiesto coinciden. Si la sesión tocó
+   artefactos formales (`.dfy`, `.smt2`, `.tla`), se ejecuta Dafny/Z3/TLC y se
+   rechaza en fail-closed si fallan o faltan.
 5. `forgetting_audit` — un adaptador entrenado no degrada el control.
+
+## Contrato de herramientas
+
+- Toda herramienta recibe un `ToolContext`. Las rutas relativas se resuelven
+  contra `ToolContext::working_dir`, **no** contra el cwd del proceso; así el
+  ejecutor de planes y los tests pueden fijar un workspace distinto.
+  Regresión: `read_tools_resolve_paths_against_context_working_dir`.
+- Las herramientas de solo lectura (`read_file`, `list_dir`, `grep`,
+  `find_files`) se ejecutan en la medición e2e (`tool_e2e_execution.rs`) para
+  comprobar herramienta + argumentos + resultado, no solo la llamada.
 
 ## Límites
 
