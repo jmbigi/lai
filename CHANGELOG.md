@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Memoria: límite real y registro de uso en `search`**: el resultado se
+  trunca a `limit` (antes podía devolver hasta 20×) y cada entrada devuelta
+  actualiza `access_count`/`last_accessed`, activando la relevancia por uso.
+  Tests 4/4. Ver `DOCS/CAMBIOS_2026-12-17_MEMORY_SEARCH.md`.
 - **Manifiesto reproducible de entrenamiento**: antes de entrenar se escribe
   `training_manifest.json` junto al adaptador con SHA-256 del dataset y de la
   configuración, seed, epochs, qlora y rank. Permite auditar qué datos y receta

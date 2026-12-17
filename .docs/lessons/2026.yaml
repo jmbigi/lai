@@ -1954,3 +1954,21 @@
     obligatoria y separada.
   estado: implementada
   fecha: 2026-12-17
+
+- id: L-2026-108
+  proyecto: lai
+  fase: memoria
+  categoria: personalizacion
+  problema: >-
+    MemoryStore::search recuperaba limit*20 candidatos y no truncaba a limit; un
+    search(limit=5) podia devolver hasta 100 entradas. Ademas no actualizaba
+    access_count ni last_accessed, asi que la relevancia por uso veia siempre
+    count=0 y la personalizacion no progresaba.
+  recomendacion: >-
+    Un parametro limit debe aplicarse al resultado final, no solo a la consulta.
+    La recuperacion que alimenta un ranking por recencia/frecuencia debe
+    registrar el uso de lo devuelto; si el almacen es de solo lectura, fallar en
+    voz alta en vez de ignorarlo. Probar el limite y el avance de access_count,
+    no solo que la busqueda devuelva algo.
+  estado: implementada
+  fecha: 2026-12-17

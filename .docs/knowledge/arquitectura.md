@@ -124,3 +124,9 @@ es opt-in en el scope y pasa sin artefactos.
   del dataset y de la configuracion (seed, epochs, qlora, rank).
 - El manifiesto acredita procedencia; no sustituye la auditoria de olvido
   (REQ-048) ni la validacion en held-out.
+
+## Memoria episódica y personalización
+
+- `MemoryStore::search` trunca a `limit` y registra `access_count`/`last_accessed`
+  de lo devuelto; la relevancia usa confianza, coincidencia y recencia.
+- `search_semantic` delega hoy en la búsqueda léxica; no hay embeddings.
