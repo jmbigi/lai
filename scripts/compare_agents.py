@@ -31,10 +31,46 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass, asdict
+from functools import lru_cache
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
-LAI_BIN = HERE / "lai_rust" / "target" / "debug" / "lai"
+_BIN_NAME = "lai.exe" if sys.platform == "win32" else "lai"
+LAI_BIN = HERE / "lai_rust" / "target" / "debug" / _BIN_NAME
+
+
+@lru_cache(maxsize=1)
+def resolve_bash() -> str:
+    """intérprete bash que ejecuta de verdad (Git Bash en Windows).
+
+    En Windows `shutil.which("bash")` puede apuntar al stub de WSL sin
+    distribución; se sondea `bash -c "exit 0"` y se prefiere Git Bash.
+    """
+    override = os.environ.get("LAI_BASH")
+    if override:
+        return override
+    candidates: list[str] = []
+    if sys.platform == "win32":
+        for candidate in (
+            shutil.which("bash"),
+            r"C:\Program Files\Git\bin\bash.exe",
+            r"C:\Program Files\Git\usr\bin\bash.exe",
+            r"C:\Program Files (x86)\Git\bin\bash.exe",
+        ):
+            if candidate and candidate not in candidates:
+                candidates.append(candidate)
+    else:
+        candidates.append(shutil.which("bash") or "bash")
+    for candidate in candidates:
+        try:
+            probe = subprocess.run(
+                [candidate, "-c", "exit 0"], capture_output=True, timeout=10, check=False
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if probe.returncode == 0:
+            return candidate
+    return "bash"
 
 
 @dataclass
@@ -206,7 +242,7 @@ def verify(task: Path, workdir: Path, timeout: int = 120) -> tuple[bool, str]:
     # así que una ruta relativa como `scripts/tasks_compare/t1/verify.sh` no
     # existiría y TODA verificación fallaría en falso.
     proc = subprocess.run(
-        ["bash", str((task / "verify.sh").resolve())],
+        [resolve_bash(), str((task / "verify.sh").resolve())],
         cwd=workdir,
         capture_output=True,
         text=True,

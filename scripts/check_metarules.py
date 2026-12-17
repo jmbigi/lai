@@ -49,9 +49,15 @@ REQUIRED_FILES = [
     ".docs/knowledge/arquitectura.md",
     ".docs/knowledge/reglas.md",
     ".docs/lessons/2026.yaml",
+    ".docs/requirements/REQ-054-tablero-autonomia.md",
     "DOCS/decisions/README.md",
     "DOCS/decisions/ADR-0002-adopcion-metarreglas.md",
     "DOCS/CAMBIOS_2026-12-03_METARREGLAS.md",
+    "DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md",
+    "DOCS/AVANCES.md",
+    "DOCS/INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md",
+    "DOCS/CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md",
+    "scripts/check_autonomy_scores.py",
 ]
 
 ALLOWED_ACTIONS = {
@@ -291,7 +297,10 @@ def production_targets(only_changed: bool = False) -> list[Path]:
     # lai_automode.py) está en modo mantenimiento y tiene deuda preexistente.
     # Solo escaneamos código nuevo/primario: Rust + scripts de verificación nuevos.
     targets = list((ROOT / "lai_rust" / "src").rglob("*.rs"))
-    targets += [ROOT / "scripts" / "check_metarules.py"]
+    targets += [
+        ROOT / "scripts" / "check_metarules.py",
+        ROOT / "scripts" / "check_autonomy_scores.py",
+    ]
     targets = [path for path in targets if path.is_file()]
     if only_changed:
         changed = changed_files()
@@ -623,12 +632,14 @@ def check_adr(path: Path) -> None:
 
 def check_text_artifacts() -> None:
     checks_map = [
-        ("AGENTS.md", ("REGLAS_METAPROYECTOS", "P0", "P1", "CHECKLIST_ENTREGA")),
-        ("DOCUMENTACION_REGLAS.md", ("REGLAS_METAPROYECTOS", "metarules")),
+        ("AGENTS.md", ("REGLAS_METAPROYECTOS", "P0", "P1", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA")),
+        ("DOCUMENTACION_REGLAS.md", ("REGLAS_METAPROYECTOS", "metarules", "Regla 21")),
         ("CHECKLIST.md", ("CHECKLIST_ENTREGA.md",)),
-        ("README.md", ("REGLAS_METAPROYECTOS", "CHECKLIST_ENTREGA")),
-        ("DOCS/README.md", ("REGLAS_METAPROYECTOS", "CAMBIOS_2026-12-03_METARREGLAS", "ADR-0002")),
-        ("CHANGELOG.md", ("metarreglas",)),
+        ("CHECKLIST_ENTREGA.md", ("Regla 21", "check_autonomy_scores.py")),
+        ("README.md", ("REGLAS_METAPROYECTOS", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA")),
+        ("DOCS/README.md", ("REGLAS_METAPROYECTOS", "CAMBIOS_2026-12-03_METARREGLAS", "ADR-0002", "PUNTAJES_PROGRAMACION_AUTONOMA", "AVANCES")),
+        ("DOCS/AVANCES.md", ("Fecha", "Roadmap", "Investigación", "Evidencia")),
+        ("CHANGELOG.md", ("metarreglas", "Regla 21")),
         (".gitignore", (".docs/.storage/",)),
     ]
     for rel, needles in checks_map:
@@ -658,19 +669,31 @@ def check_text_artifacts() -> None:
         ok("Makefile define metarules y lo incluye en check")
     else:
         fail("Makefile no define metarules o no lo incluye en check")
+    if re.search(r"(?m)^autonomy-scores\s*:", makefile) and re.search(r"(?m)^check\s*:.*\bautonomy-scores\b", makefile):
+        ok("Makefile define autonomy-scores y lo incluye en check")
+    else:
+        fail("Makefile no define autonomy-scores o no lo incluye en check")
 
     precommit = read_text(ROOT / ".pre-commit-config.yaml")
     if "check-metarules" in precommit:
         ok(".pre-commit-config.yaml incluye check-metarules")
     else:
         fail(".pre-commit-config.yaml no incluye check-metarules")
+    if "check-autonomy-scores" in precommit:
+        ok(".pre-commit-config.yaml incluye check-autonomy-scores")
+    else:
+        fail(".pre-commit-config.yaml no incluye check-autonomy-scores")
 
-    change = read_text(ROOT / "DOCS/CAMBIOS_2026-12-03_METARREGLAS.md")
-    for needle in ("Antes", "Después", "Assisted-by"):
-        if needle.lower() in change.lower():
-            ok(f"Documento de cambio contiene {needle}")
-        else:
-            fail(f"Documento de cambio no contiene {needle}")
+    for change_rel in (
+        "DOCS/CAMBIOS_2026-12-03_METARREGLAS.md",
+        "DOCS/CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md",
+    ):
+        change = read_text(ROOT / change_rel)
+        for needle in ("Antes", "Después", "Assisted-by"):
+            if needle.lower() in change.lower():
+                ok(f"{change_rel} contiene {needle}")
+            else:
+                fail(f"{change_rel} no contiene {needle}")
 
 
 def main() -> int:

@@ -40,7 +40,7 @@ This file provides guidance for AI agents working on the lai codebase.
 lai_rust/
 ├── Cargo.toml
 └── src/                 # 72 modules declared in lib.rs
-    ├── main.rs          # clap CLI (37 subcommands; see the generated count above)
+    ├── main.rs          # clap CLI (see the generated subcommand count above)
     ├── lib.rs           # crate root
     ├── benchmark/       # benchmark framework + mandatory contracts
     ├── orchestration/   # alternative orchestration engines (e.g. LangGraph adapter)
@@ -62,7 +62,7 @@ lai_rust/
 | `policy` | policy engine used by tools (path allowlist, denials) |
 | `planner` | DAG planner + `SPEC.md` + `PLAN_TREE.json` |
 | `context` | project understanding (structure, docs, patterns, objectives) |
-| `localizer` | deterministic BM25 localization of likely files/lines for an issue (`lai locate`, injected into `auto`) |
+| `localizer` | deterministic BM25 localization of likely files/lines for an issue (`lai locate`, injected into `auto`); test-path prior (`REQ-055`), offline evaluator `scripts/evaluate_localizer.py` |
 | `context_budget` | context budget: elides old tool output |
 | `token_budget` | token-based context budget (C − system − tools − response) |
 | `token_audit` | Regla 14: audits fixed cost per profile and picks the one that fits |
@@ -176,6 +176,11 @@ lai_rust/
 
 15. **Regla 19**: Modelos locales ultra-ligeros especializados y bases de conocimiento verificables. Prioridad a entrenar/usar modelos ≤ 3B parámetros ajustados a tareas del proyecto (revisión, reparación, planificación) y bases de conocimiento versionadas con trazabilidad. Todo modelo/base debe documentar: datos, fecha, alcance, limitaciones, validación. Salidas que afecten código/decisiones se contrastan con fuentes primarias. Pipeline reproducible local (curación → LoRA/QLoRA en CPU → GGUF → eval). Ver `DOCUMENTACION_REGLAS.md` y `DOCS/CAMBIOS_2026-12-11_REGLA19.md`.
 
+16. **Regla 20**: Inferencia Activa como núcleo de agencia autónoma (VFE/EFE/EIG). Un componente presentado como agente de inferencia activa debe tener modelo generativo explícito, término epistémico causal y un único funcional de energía libre; el gate T-maze de `make check` verifica que anular EIG cambia la conducta. Ver `DOCUMENTACION_REGLAS.md` y `DOCS/decisions/ADR-0015-active-inference-elara.md`.
+
+17. **Regla 21**: Tablero de puntajes de programación autónoma avanzada. `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` debe tener exactamente 20 categorías con nota entera 0–100, evidencia local, causa de la nota y siguiente mejora; las notas <80 exigen justificación y las <60 un bloqueo declarado. Se revisa cada 30 días y en cada cambio que afecte una categoría. Verificación: `python3 scripts/check_autonomy_scores.py` (`make autonomy-scores`, incluido en `make check` y pre-commit). Ver `DOCUMENTACION_REGLAS.md`.
+18. **Regla 22**: Todo cambio que se presente como mejora debe **demostrar un avance verificable**: metodología (antes/después, n y criterio), investigación (fuente o experimento que lo sustenta) y funcionalidad (código, test o medición reproducible con salida real). Una idea sin artefacto ni evidencia es propuesta, no avance. Ver `DOCUMENTACION_REGLAS.md` y `CHECKLIST_ENTREGA.md`.
+
 ## Planning and local routing
 
 - `lai plan generate "<task>"` writes `SPEC.md`, `PLAN.json` and
@@ -213,6 +218,8 @@ Rules 1–3 are operationalized in `DOCS/REGLAS_METAPROYECTOS.md`:
 - **Verification:** `python scripts/check_metarules.py` (also `make metarules`,
   included in `make check` and pre-commit). It checks the ruleset, checklist,
   permissions, REQ references, lessons, ADR, secrets and placeholders.
+  `python3 scripts/check_autonomy_scores.py` verifies the 20-category scoreboard
+  (Regla 21).
 
 The source ruleset is adapted from better-ai (CC BY-SA 4.0); see the attribution
 and conflict hierarchy in `DOCS/REGLAS_METAPROYECTOS.md`.
@@ -334,6 +341,10 @@ cargo install --path .
   `LAI_NATIVE_TOOLS=0` inyecta el catálogo de herramientas en el system prompt
   y usa los parsers de texto (`<tool_call>`, JSON, XML). Es opt-in porque el
   fallback es menos fiable que las tools nativas.
+- Clasificador de herramientas (Tool RAG): `LAI_TOOL_CLASSIFIER=0` lo desactiva.
+  Si la inferencia DeBERTa tarda >3 s o falla, se usa la heurística por palabras
+  clave durante el resto del proceso (medido 2026-12-16: relanzar `python3`+torch
+  por consulta bloqueaba la medición de recall).
 - Entrenamiento LoRA local en CPU: `experiments/especializacion/train_lora.py`
   (PyTorch/PEFT, sin cloud) y evaluación con `eval_lora.py`; dependencias en
   `experiments/especializacion/requirements-train.txt`.
@@ -348,7 +359,11 @@ cargo install --path .
 - `.docs/lessons/2026.yaml` — Structured lessons (better-project schema)
 - `DOCS/decisions/ADR-0002-adopcion-metarreglas.md` — Adoption decision
 - `DOCS/CAMBIOS_2026-12-03_METARREGLAS.md` — Before/after record (Rule 10)
+- `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` — 20-category autonomy scoreboard (Regla 21)
+- `DOCS/INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md` — Evaluation studies behind the scoreboard
+- `DOCS/CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md` — Before/after record for Regla 21
 - `scripts/check_metarules.py` — Deterministic metarules verifier
+- `scripts/check_autonomy_scores.py` — Deterministic scoreboard verifier (Regla 21)
 - `DOCS/ARQUITECTURA_SLM_JERARQUICA.md` — SLM evidence, routing and hierarchy design
 - `DOCS/PLAN_2026-12-03_SLM_JERARQUICO.md` — phased plan for routing/hierarchy
 - `DOCS/CAMBIOS_2026-12-03_SLM_JERARQUICO.md` — before/after record (Rule 10)

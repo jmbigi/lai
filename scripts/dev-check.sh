@@ -74,6 +74,7 @@ fi
 
 # Metarules (gobernanza) - rápido, siempre
 run_step "Metarules: check_metarules.py" python3 "$REPO_ROOT/scripts/check_metarules.py"
+run_step "Autonomy scores: check_autonomy_scores.py" python3 "$REPO_ROOT/scripts/check_autonomy_scores.py"
 
 if [[ "$SKIP_PYTHON" -eq 0 ]]; then
     if [[ -x "$REPO_ROOT/.venv/bin/python" ]]; then

@@ -358,6 +358,87 @@ Todo componente que se presente como "agente de inferencia activa" debe:
 
 ---
 
+### Regla 21: Tablero de puntajes de programación autónoma avanzada (20 categorías, 0–100, evidencia real)
+
+**Obligación.** lai debe mantener un tablero canónico en
+`DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` con **exactamente 20 categorías** de
+programación autónoma avanzada, cada una con una nota entera de **0 a 100**, la
+evidencia local que la sostiene, el motivo por el que no sube y la siguiente
+mejora verificable. El tablero es una estimación honesta del estado real, no
+una lista de deseos.
+
+**Escala y anclajes.** La nota se interpreta así: `0–20` no implementado;
+`21–40` solo diseño/documentación; `41–60` implementado con tests unitarios
+pero sin extremo a extremo fiable; `61–79` implementado y probado con límites
+conocidos; `80–89` evidencia local de extremo a extremo en tareas reales;
+`90–100` medición repetida, baja varianza, regresión automatizada y validación
+externa. Una capacidad solo documentada no puede superar 40; una implementada
+sin extremo a extremo fiable no puede superar 70.
+
+**Evidencia.** Cada fila debe citar archivos, tests, comandos, mediciones o
+documentos de cambio verificables. Las cifras externas (SWE-bench, METR,
+AgentBench, etc.) se citan como contexto metodológico y **nunca** se presentan
+como resultados de lai. Si no hay evidencia local, la nota baja o se declara
+como no verificada; no se inventa.
+
+**Notas bajas.** Toda nota menor que 80 debe explicar la causa raíz y la
+condición concreta para subir. Toda nota menor que 60 debe declarar además un
+bloqueo (modelo, hardware, datos o dependencia) y un experimento falsable. La
+justificación debe estar en la fila y resumirse en la sección de notas bajas.
+
+**Actualización y verificación.** El tablero se revisa al menos cada **30
+días** y en cada cambio que afecte una categoría; la fecha `Última
+actualización` debe reflejar la última revisión real. `scripts/check_autonomy_scores.py`
+verifica 20 filas, notas enteras 0–100, evidencia, justificación de notas bajas,
+bloqueos y vigencia. Se ejecuta con `make autonomy-scores`, está incluido en
+`make check` y en pre-commit.
+
+**Prohibido.** Inflar notas sin evidencia, copiar puntuaciones externas como
+propias, mantener filas obsoletas sin fecha, eliminar categorías para mejorar la
+media, o usar una nota alta para justificar un despliegue que no tiene medición
+local.
+
+**Referencias.** Marco metodológico y estudios:
+`DOCS/INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md`. Cambio:
+`DOCS/CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md`.
+
+---
+
+### Regla 22: Demostrar avances en el tiempo, contra el roadmap y la investigación
+
+**Obligación.** Todo cambio que se presente como mejora debe **demostrar un
+avance verificable en tres ejes**:
+
+1. **Tiempo** — qué estado había antes y en qué fecha, y qué cambió después. Un
+   avance sin antes/después fechado es una afirmación, no una mejora.
+2. **Roadmap** — qué fase, ítem o categoría del roadmap/tablero se movió, y de
+   qué estado a cuál (`DOCS/PLAN_MAESTRO_ESTADO.md`,
+   `DOCS/PLAN_MEJORAS_2026-12-16_AGENTES_LOCALES.md`,
+   `DOCS/ROADMAP_GAMA_BAJA_2026-12-09.md`, `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`).
+3. **Investigación** — qué fuente, paper o experimento sustenta el cambio
+   (Regla 17) y qué decisión habilitó. Sin literatura aplicable, se declara y se
+   mide en local (Regla 18).
+
+La evidencia funcional (código, test, comando o medición reproducible) acompaña
+a los tres ejes. Una idea sin artefacto ni evidencia es propuesta, no avance.
+
+**Registro canónico.** `DOCS/AVANCES.md` mantiene una fila fechada por avance
+con: fecha, qué cambió, roadmap antes→después, investigación aplicada y
+evidencia ejecutable. Es el historial que permite ver el progreso en el tiempo;
+se actualiza en cada entrega.
+
+**Prohibido.** Presentar una idea como avance sin artefacto; citar un paper sin
+traducirlo a una decisión; declarar una mejora sin medir el antes/después
+fechado; o mover una nota del tablero sin registrar el avance en el roadmap.
+
+**Verificación.** `scripts/check_metarules.py` exige `DOCS/AVANCES.md` y sus
+columnas de fecha, roadmap e investigación; la checklist de entrega recuerda
+actualizarlo.
+
+**Referencias.** Operacionaliza la disciplina de thinker (evidencia verificable)
+y better-project (trazabilidad), apoyándose en las Reglas 10, 12, 15, 17 y 18.
+
+---
 
 ## 2. Definiciones para evitar ambigüedades
 
@@ -403,6 +484,7 @@ Si el conflicto persiste, detenerse y preguntar al operador humano.
 | 13. Registro histórico SWE | 🆕 Nueva | Regla agregada 2026-11-29. Toda corrida SWE se inscribe en `swebench/data/registry.jsonl`; `DOCS/REGISTRO_SWE.md` se genera desde ahí. Fila inmutable por `run_id`, contexto completo obligatorio, `null` para lo desconocido, progreso con deltas solo si las corridas son comparables. Herramienta: `swebench/registry.py`; `make swe-register` / `make swe-registry`. |
 | 16. Validar que todo cambio sea una mejora real | 🆕 Nueva | Regla agregada 2026-12-07. Exige diagnóstico, evaluación de propuesta, comparación de alternativas, evidencia y análisis de costo de reversión antes de cualquier cambio. Prohíbe cambios sin propósito medible. |
 | 17. Cambios basados en estudios científicos y referencias confiables | 🆕 Nueva | Regla agregada 2026-12-07. Todo cambio debe fundamentarse en papers, docs oficiales, benchmarks reproducidos o referencias verificables; prohibido basarse en "conocimiento de LLM" o intuiciones sin evidencia trazable. Refuerza la soberanía técnica (Regla 0). |
+| 21. Tablero de programación autónoma (20 categorías, 0–100) | 🆕 Nueva | Regla agregada 2026-12-15. El tablero `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` registra 20 categorías con evidencia local, causa de notas bajas y siguiente mejora. Verificación determinista: `python3 scripts/check_autonomy_scores.py` (`make autonomy-scores`, incluido en `make check` y pre-commit). |
 
 ---
 
@@ -413,10 +495,11 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–18 y evitar duplicados.
+4. Mantener la numeración 1–22 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
-   `scripts/check_docs.py` y `scripts/check_metarules.py`).
+   `scripts/check_docs_stats.py`, `scripts/check_docs_index.py`,
+   `scripts/check_metarules.py` y `scripts/check_autonomy_scores.py`).
 
 ---
 
@@ -432,6 +515,9 @@ Cualquier cambio en estas reglas debe:
 - `.docs/lessons/2026.yaml` — lecciones sistemáticas.
 - `DOCS/decisions/` — ADRs nuevos.
 - `scripts/check_metarules.py` — verificador determinista de metarreglas.
+- `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` — tablero de 20 categorías (Regla 21).
+- `DOCS/INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md` — marco externo del tablero.
+- `scripts/check_autonomy_scores.py` — verificador del tablero (Regla 21).
 - `ESTADO_ACTUAL.md` — estado verificado del proyecto.
 - `DOCS/README.md` — índice y vigencia de la documentación.
 - `DOCS/INFERENCIA_LOCAL_BAJA_GAMA.md` — guía de inferencia local en CPU para equipos de baja gama (Regla 11).

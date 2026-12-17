@@ -367,3 +367,87 @@ documentos de raíz enlazados y enlaces relativos) y se integró en `make check`
 en pre-commit. Registrada como `L-2026-069`.
 
 ---
+
+## 2026-12-16 — Un estado observado dos veces no son dos intentos
+
+La verificación tras una edición y la verificación tras el cierre del modelo
+miraban el mismo estado. El detector lo contaba como dos intentos y detenía
+ramas que acababan de reducir los tests fallidos (reproducido: 3→2 fallos y
+parada como «parche idéntico»). El hash del parche incluía el `id` que inventa
+el modelo, y la clave del fallo incluía el parche y los archivos, así que ni el
+parche repetido ni el mismo fallo entre parches se acumulaban.
+
+Lección: se cuentan intentos (una edición + su verificación), no ejecuciones de
+la suite. La identidad del fallo es el error; el parche se compara aparte. Se
+verificó con una batería e2e n=30 y un modelo guionizado: 10/10 ramas
+convergentes sin falsos positivos, 10/10 parches idénticos detenidos.
+Registrada como `L-2026-097`.
+
+---
+
+## 2026-12-16 — Un presupuesto no debe pagar dos veces el mismo estado
+
+La verificación al cierre re-ejecutaba la suite aunque el modelo no hubiera
+hecho nada desde la última verificación. Consumía 2 de las 4 verificaciones por
+intento y hacía que `StopBranch` (cuatro intentos) no pudiera dispararse con la
+configuración por defecto. Ahora se reutiliza el fallo si no cambiaron ni las
+ediciones ni las tool calls; el contador de tool calls cubre el perfil bash.
+Medido: `different` 10/10 `StopBranch` en el cuarto intento, sin paradas
+previas. Registrada como `L-2026-098`.
+
+---
+
+## 2026-12-16 — Una herramienta de verificación que no está en la puerta no protege
+
+`external_verifiers.rs` ejecutaba Dafny/TLC/Z3/cVC5, pero `auto` nunca lo
+llamaba: bastaba con pasar los tests para aceptar un `.smt2` roto. La capacidad
+existía; la protección no. Ahora la puerta de aceptación ejecuta el verificador
+de los artefactos tocados y bloquea si falla o no está disponible (fail-closed).
+Probado con Z3 real: `(assert false)` se acepta y `(assert true)` se rechaza.
+Registrada como `L-2026-099`.
+
+---
+
+## 2026-12-16 — Aceptar `tools` no es emitir tool calls
+
+`doctor --strict` daba por bueno un modelo con solo ver que el endpoint
+aceptaba el campo `tools`, y la sonda pedía «no uses herramientas». Medido:
+`qwen2.5-coder:7b` devuelve la llamada como JSON en `content` (0/105
+`tool_calls` nativas); lai funciona por el parser de texto (95,2 % de selección
+efectiva, n=105 [89,3–97,9]). La sonda ahora exige una llamada real a `ping` y
+distingue nativo/texto/ninguno. Registrada como `L-2026-100`.
+
+---
+
+## 2026-12-17 — `cmd /C` no sigue las reglas de escape de Rust
+
+En Windows, `Command::args(["/C", linea])` entrega a `cmd.exe` las comillas
+internas escapadas como `\"`; `python -c "..."` y cualquier `LAI_TEST_CMD` con
+comillas fallaba. `tools::shell_command` usa `CommandExt::raw_arg` (append
+literal sin quoting) y lo comparte con `tools`, `commands`, `contract` y
+`verify_clean`. Registrada como `L-2026-109`.
+
+## 2026-12-17 — El prior de ruta mejora el localizador, con n=5 PRELIMINAR
+
+El piloto offline sobre 5 repos SWE-bench midió baseline hit@1 0,200 / hit@5
+0,600 / MRR 0,367. La hipótesis H1 (términos en backticks) solo activaba en
+2/5 y no se evaluó (Regla 18). El prior 0.5 para tests, sin excluirlos, mejoró
+a hit@1 0,400 / hit@5 0,800 / MRR 0,507; se mantiene como piloto PRELIMINAR.
+Registrada como `L-2026-110`.
+
+## 2026-12-17 — Ordenar antes de aplicar un tope = determinismo
+
+`collect_source_files` cortaba según `read_dir` al superar `max_files`, así que
+el subconjunto indexado podía variar entre equipos. Ahora ordena por nombre
+antes del tope; test con más archivos que `max_files`. Registrada como
+`L-2026-111`.
+
+## 2026-12-17 — Arneses Python portables en Windows
+
+`compare_agents.py` y `ablate.py` llamaban a `bash` (stub WSL sin distro en
+Windows) y a un binario `lai` sin `.exe`; los tests usaban stubs `#!/bin/bash`.
+`resolve_bash()` sondea `bash -c "exit 0"` y prefiere Git Bash; `LAI_BIN` usa
+`lai.exe` en Windows y los stubs son `.cmd`/`sys.executable`. 6 fallos → 0.
+Registrada como `L-2026-112`.
+
+---

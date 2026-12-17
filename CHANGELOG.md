@@ -8,6 +8,91 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Integración main→windows y shell Windows correcto**: merge de `origin/main`
+  (incluye `origin/master`) en `windows`; nuevo `tools::shell_command` con
+  `CommandExt::raw_arg` para `cmd /C`, aplicado a `run_command`/`bash`,
+  `LAI_TEST_CMD`, `contract` y `verify_clean`. Antes `python -c "..."` fallaba
+  en Windows por escape de comillas (`\"`). Ver
+  `DOCS/CAMBIOS_2026-12-17_INTEGRACION_WINDOWS.md`.
+- **Evaluador offline del localizador BM25 (REQ-055)**: `scripts/evaluate_localizer.py`
+  mide hit@1/3/5, MRR e IC95 Wilson sobre repos SWE-bench locales; 8 tests.
+  Piloto n=5 PRELIMINAR con prior de ruta para tests (0.5, sin excluir):
+  hit@1 0,200→0,400, hit@5 0,600→0,800, MRR 0,367→0,507. Cap `max_files`
+  determinista por orden de nombre. Ver
+  `DOCS/MEDICION_LOCALIZADOR_OFFLINE_2026-12-17.md`.
+- **Memoria: límite real y registro de uso en `search`**: el resultado se
+  trunca a `limit` (antes podía devolver hasta 20×) y cada entrada devuelta
+  actualiza `access_count`/`last_accessed`, activando la relevancia por uso.
+  Tests 4/4. Ver `DOCS/CAMBIOS_2026-12-17_MEMORY_SEARCH.md`.
+- **Manifiesto reproducible de entrenamiento**: antes de entrenar se escribe
+  `training_manifest.json` junto al adaptador con SHA-256 del dataset y de la
+  configuración, seed, epochs, qlora y rank. Permite auditar qué datos y receta
+  produjeron un adaptador. Tests 14/14. Ver
+  `DOCS/CAMBIOS_2026-12-17_TRAINING_MANIFEST.md`.
+- **Validación del árbol jerárquico al cargar**: `Hierarchy::load` comprueba
+  ids únicos, `node_count` y `max_depth_reached`; un `PLAN_TREE.json` corrupto
+  se rechaza con mensaje concreto. Tests 14/14. Ver
+  `DOCS/CAMBIOS_2026-12-17_HIERARCHY_VALIDATE.md`.
+- **Nivel 10 formal en el motor de verificación**: `VerificationLevel::Formal`
+  descubre `.dfy`/`.smt2`/`.smt`/`.tla` y ejecuta Dafny/Z3/TLC; sin artefactos
+  pasa, con ellos falla cerrado. Opt-in en el scope. Ver
+  `DOCS/CAMBIOS_2026-12-17_NIVEL_FORMAL.md`.
+- **Deduplicado real en el pipeline de datos**: `deduplicate_exact` y
+  `deduplicate_fuzzy` (SimHash de 64 bits, umbral por `fuzzy_threshold`) ya se
+  aplican; antes eran flags muertos. Tests: exacto + aproximado y flags
+  desactivados. Ver `DOCS/CAMBIOS_2026-12-17_DATASET_DEDUP.md`.
+- **Tool RAG sin coste por consulta**: el clasificador DeBERTa ya no relanza
+  `python3`+torch en cada llamada; con timeout de 15 s y degradación a palabras
+  clave tras >3 s o fallo. Medido: 1595 s → 12,7 s (automático) / 0,00 s
+  (`LAI_TOOL_CLASSIFIER=0`). Recall@5 de la heurística: 52,4 % (n=105). Ver
+  `DOCS/CAMBIOS_2026-12-16_TOOLRAG.md`.
+- **Ejecución end-to-end de herramientas (n=32)**: `read_file`, `list_dir`,
+  `grep` y `find_files` ejecutan la llamada del modelo sobre un fixture y
+  verifican el resultado. La medición destapó que ignoraban
+  `ToolContext::working_dir`; corregido, la ejecución pasa de 6/32 a **29/32
+  (90,6 % [75,8–96,8])**. Ver `DOCS/CAMBIOS_2026-12-16_TOOLCALL_E2E.md`.
+- **Medición de tool calling n=105**: `qwen2.5-coder:7b` selecciona la
+  herramienta correcta en 100/105 (95,2 % [89,3–97,9]) usando el fallback de
+  texto de lai, con argumentos válidos en 104/105 (99,0 % [94,8–99,8]); las
+  `tool_calls` nativas son 0/105 porque Ollama devuelve el JSON en `content`.
+  Harness: `cargo test --test tool_call_accuracy -- --ignored` /
+  `make measure-toolcall`. Ver `DOCS/CAMBIOS_2026-12-16_TOOLCALL_MEDICION.md`.
+- **Cascada formal en `auto`**: si la sesión toca un artefacto `.dfy`, `.smt2`
+  o `.tla`, el verificador externo correspondiente (Dafny, Z3, TLC) debe
+  aceptarlo antes de declarar éxito; si el binario no está disponible se
+  bloquea (fail-closed). E2E 2/2 con Z3 real (`(assert false)` acepta,
+  `(assert true)` rechaza). Ver `DOCS/CAMBIOS_2026-12-16_CASCADA_FORMAL.md`.
+- **Estancamiento con identidad de fallo correcta y traza correlacionada**:
+  `tool_batch_hash` ignora el `id` de la tool call; `FailureFingerprint::key`
+  identifica el fallo (no el parche ni los archivos) para que `StopBranch`
+  acumule intentos; la re-verificación al cierre ya no cuenta como intento
+  nuevo; `LlmClient` propaga `task_id` a `LlmCall` con duración real y
+  atributos `gen_ai.*`. Batería e2e n=30 con modelo guionizado (10/10 converge
+  sin falso positivo, 10/10 parche idéntico detenido, 0/10 paradas prematuras).
+  Ver `DOCS/CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md` y
+  `DOCS/PREREGISTRO_ESTANCAMIENTO_2026-12-16.md`.
+- **Estancamiento con progreso verificado**: `StagnationDetector` compara el
+  número de tests fallidos entre intentos; si baja, limpia el historial de
+  estancamiento en vez de detener la rama por un mensaje de error parecido. Basado en ProD
+  (arXiv:2610.19439). Ver `DOCS/CAMBIOS_2026-12-16_STAGNATION_PROGRESS.md`.
+- **`doctor --strict`**: prueba el modelo configurado con una petición real de
+  tool calling y falla con exit 1 si no lo soporta. `doctor` ya no prueba un
+  modelo hardcodeado. `plan execute --plan-only` queda como alias visible de
+  `--dry-run`. Ver `DOCS/CAMBIOS_2026-12-16_DOCTOR_STRICT.md`.
+- **Plan de mejoras para agentes locales**:
+  `DOCS/PLAN_MEJORAS_2026-12-16_AGENTES_LOCALES.md` prioriza PA-Tool, QLoRA,
+  memoria, OTel y drafting por recuperación con criterios de aceptación.
+- **Benchmark avanzado de modelos**: `scripts/benchmark_models.py` ejecuta una
+  tarea `TokenBucket` con tests independientes de `pytest` y compara modelos
+  locales (incluidos los entrenados servidos en puertos propios). Salida de
+  tabla y JSON; no descarga modelos ni arranca servidores.
+- **Regla 21 — tablero de programación autónoma** (REQ-054): 20 categorías con
+  nota entera 0–100, evidencia local, causa de cada nota y siguiente mejora;
+  las notas <80 se justifican y las <60 declaran bloqueo. Nuevo verificador
+  `scripts/check_autonomy_scores.py`, integrado en `make check` y pre-commit.
+  Investigación externa en
+  `DOCS/INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md`; tablero en
+  `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`.
 - **Memoria episódica en `auto`** (REQ-040, Tema 15): recuerdos previos
   relevantes se inyectan como bloque delimitado no confiable (opt-out
   `LAI_MEMORY_INJECT=0`) y cada sesión guarda su veredicto REAL. Medido:
@@ -51,6 +136,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (REQ-058) y traza `free_energy_trace.jsonl` en `telemetry` (REQ-059).
 
 ### Fixed
+- **`doctor --strict` daba por bueno un modelo que ignoraba las herramientas**:
+  solo comprobaba que el endpoint aceptara `tools` y pedía «no uses
+  herramientas». Ahora exige una llamada real a `ping` y distingue nativa,
+  fallback de texto y ninguna (falla con esta última).
+- **Doctor con modelo hardcodeado**: `lai doctor` probaba `qwen2.5:1.5b` en
+  lugar del modelo configurado. Ahora usa `--model`/`config.yaml` y
+  `--strict` falla si no hay tool calling.
+- **`lai code` con fallo silencioso**: si se agotan las iteraciones sin código
+  aceptable, ahora termina con exit code 1; `--yolo` ya no escribe candidatos
+  con sintaxis inválida. Regresión en `lai_rust/tests/code_failure_exit.rs`.
+- **Lint de producción**: `ruff check .` pasa de 320 a 0 errores;
+  `lora_train.py` corregido sin cambiar la semilla ni el comportamiento de
+  entrenamiento, y `experiments/`, `test-project/` y demos excluidos con
+  justificación. `make check` queda verde (EXIT 0). Ver
+  `DOCS/CAMBIOS_2026-12-15_LINT_PRODUCCION.md`.
 - **Cierre insuficiente en `auto`**: dejar de emitir tools sin evidencia
   verificable ya no declara éxito; empuja a actuar hasta agotar nudges.
   Re-corrida SWE: 0/5 nuevos evaluables (H1 falsada en conversión;
@@ -76,6 +176,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `materialize_training_text()`; `lora_train.py` carga `.txt` pre-formateado.
 
 ### Changed
+- **Re-verificación sin cambios en `auto`**: si no hubo ediciones ni tool calls
+  desde la última suite, no se relanza (antes consumía 2 verificaciones por
+  intento). Con el límite por defecto (4) caben cuatro intentos y `StopBranch`
+  se dispara en el cuarto; medido con la batería n=30 (10/10, sin paradas
+  previas). Detalle en `DOCS/CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md`
+  (anexo).
 - Higiene: `swebench/target/` y `/lai_test_binary` ya no se versionan.
 
 ## [Unreleased] - 2026-12-11

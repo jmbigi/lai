@@ -389,8 +389,36 @@ impl Hierarchy {
     pub fn load(path: &Path) -> Result<Self, String> {
         let content = fs::read_to_string(path)
             .map_err(|e| format!("No se pudo leer {}: {}", path.display(), e))?;
-        serde_json::from_str(&content)
-            .map_err(|e| format!("PLAN_TREE.json invalido en {}: {}", path.display(), e))
+        let hierarchy: Self = serde_json::from_str(&content)
+            .map_err(|e| format!("PLAN_TREE.json invalido en {}: {}", path.display(), e))?;
+        hierarchy.validate()?;
+        Ok(hierarchy)
+    }
+
+    /// Verifica invariantes del árbol cargado: ids únicos, conteo y profundidad
+    /// declarados coherentes. `load` lo aplica para no aceptar un
+    /// `PLAN_TREE.json` corrupto o editado a mano.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.plan_id.trim().is_empty() {
+            return Err("PLAN_TREE.json sin plan_id".to_string());
+        }
+        let mut ids = std::collections::HashSet::new();
+        validate_node_ids(&self.root, &mut ids)?;
+        let nodes = count_nodes(&self.root);
+        if nodes != self.node_count {
+            return Err(format!(
+                "PLAN_TREE.json declara {} nodos y el árbol tiene {}",
+                self.node_count, nodes
+            ));
+        }
+        let depth = max_depth(&self.root);
+        if depth != self.max_depth_reached {
+            return Err(format!(
+                "PLAN_TREE.json declara profundidad {} y el árbol alcanza {}",
+                self.max_depth_reached, depth
+            ));
+        }
+        Ok(())
     }
 
     pub fn render_tree(&self) -> String {
@@ -868,6 +896,19 @@ fn count_nodes(node: &HierarchyNode) -> u32 {
         .fold(0u32, u32::saturating_add)
 }
 
+fn validate_node_ids(
+    node: &HierarchyNode,
+    ids: &mut std::collections::HashSet<String>,
+) -> Result<(), String> {
+    if !ids.insert(node.id.clone()) {
+        return Err(format!("PLAN_TREE.json con id duplicado: {}", node.id));
+    }
+    for child in &node.children {
+        validate_node_ids(child, ids)?;
+    }
+    Ok(())
+}
+
 fn find_node<'a>(node: &'a HierarchyNode, id: &str) -> Option<&'a HierarchyNode> {
     if node.id == id {
         return Some(node);
@@ -1157,6 +1198,51 @@ mod tests {
         hierarchy.save(&path).unwrap();
         let loaded = Hierarchy::load(&path).unwrap();
         assert_eq!(hierarchy, loaded);
+    }
+
+    fn tampered_tree(plan: &Plan, edit: impl FnOnce(&mut serde_json::Value)) -> String {
+        let hierarchy = Hierarchy::from_plan(
+            plan,
+            &registry(),
+            &RoutingPolicy::default(),
+            HierarchyPolicy::default(),
+        )
+        .unwrap();
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("PLAN_TREE.json");
+        hierarchy.save(&path).unwrap();
+        let mut value: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        edit(&mut value);
+        std::fs::write(&path, serde_json::to_string_pretty(&value).unwrap()).unwrap();
+        Hierarchy::load(&path).unwrap_err()
+    }
+
+    #[test]
+    fn load_rejects_inconsistent_node_count() {
+        let plan = plan(vec![step("a", Some("read_file"), 1000, vec![])]);
+        let error = tampered_tree(&plan, |value| {
+            value["node_count"] = serde_json::json!(999);
+        });
+        assert!(error.contains("nodos"), "{error}");
+    }
+
+    #[test]
+    fn load_rejects_duplicate_ids() {
+        let plan = plan(vec![step("a", Some("read_file"), 1000, vec![])]);
+        let error = tampered_tree(&plan, |value| {
+            value["root"]["children"][0]["id"] = serde_json::json!("root");
+        });
+        assert!(error.contains("duplicado"), "{error}");
+    }
+
+    #[test]
+    fn load_rejects_depth_mismatch() {
+        let plan = plan(vec![step("a", Some("read_file"), 1000, vec![])]);
+        let error = tampered_tree(&plan, |value| {
+            value["max_depth_reached"] = serde_json::json!(99);
+        });
+        assert!(error.contains("profundidad"), "{error}");
     }
 
     #[test]

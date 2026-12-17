@@ -670,7 +670,80 @@ impl DatasetPipeline {
         format!("{:x}", hasher.finish())
     }
 
-    /// Aplicar filtros de calidad
+    /// SimHash de 64 bits sobre shingles de 3 palabras (Charikar, 2002).
+    ///
+    /// Dos textos casi iguales producen firmas con pocos bits distintos; se usa
+    /// para el deduplicado aproximado que el pipeline anunciaba pero no aplicaba.
+    fn simhash64(text: &str) -> u64 {
+        use std::collections::hash_map::DefaultHasher;
+        use std::hash::{Hash, Hasher};
+
+        let tokens: Vec<String> = text
+            .split_whitespace()
+            .map(|word| word.to_lowercase())
+            .collect();
+        if tokens.is_empty() {
+            return 0;
+        }
+        let mut vector = [0_i32; 64];
+        let shingle = 3.min(tokens.len());
+        for window in tokens.windows(shingle) {
+            let mut hasher = DefaultHasher::new();
+            window.hash(&mut hasher);
+            let hash = hasher.finish();
+            for (bit, weight) in vector.iter_mut().enumerate() {
+                if (hash >> bit) & 1 == 1 {
+                    *weight += 1;
+                } else {
+                    *weight -= 1;
+                }
+            }
+        }
+        let mut signature = 0_u64;
+        for (bit, weight) in vector.iter().enumerate() {
+            if *weight > 0 {
+                signature |= 1 << bit;
+            }
+        }
+        signature
+    }
+
+    /// Aplica deduplicado exacto y aproximado según `QualityFilters`.
+    fn deduplicate_samples(
+        samples: Vec<DataSample>,
+        filters: &QualityFilters,
+    ) -> (Vec<DataSample>, usize) {
+        let max_distance = ((1.0 - filters.fuzzy_threshold).clamp(0.0, 1.0) * 64.0).round() as u32;
+        let mut exact_seen: HashSet<String> = HashSet::new();
+        let mut fuzzy_seen: Vec<u64> = Vec::new();
+        let mut kept = Vec::with_capacity(samples.len());
+        let mut removed = 0usize;
+
+        for sample in samples {
+            if filters.deduplicate_exact {
+                let key = sample.content.trim().to_string();
+                if !exact_seen.insert(key) {
+                    removed += 1;
+                    continue;
+                }
+            }
+            if filters.deduplicate_fuzzy {
+                let hash = Self::simhash64(&sample.content);
+                if fuzzy_seen
+                    .iter()
+                    .any(|previous| (previous ^ hash).count_ones() <= max_distance)
+                {
+                    removed += 1;
+                    continue;
+                }
+                fuzzy_seen.push(hash);
+            }
+            kept.push(sample);
+        }
+        (kept, removed)
+    }
+
+    /// Aplicar filtros de calidad y deduplicado
     async fn apply_quality_filters(
         &self,
         samples: Vec<DataSample>,
@@ -688,7 +761,12 @@ impl DatasetPipeline {
         }
 
         println!("   Rechazadas {} muestras por calidad", rejected);
-        Ok(filtered)
+        let (deduped, duplicates) =
+            Self::deduplicate_samples(filtered, &self.config.quality_filters);
+        if duplicates > 0 {
+            println!("   Eliminados {duplicates} duplicados (exactos/aproximados)");
+        }
+        Ok(deduped)
     }
 
     fn passes_quality_filters(&self, sample: &DataSample, filters: &QualityFilters) -> bool {
@@ -1055,6 +1133,65 @@ mod tests {
         let pipeline = DatasetPipeline::new(config).unwrap();
         assert!(pipeline.config.input_dir.exists());
         assert!(pipeline.config.output_dir.exists());
+    }
+
+    #[test]
+    fn simhash_separates_near_and_far_texts() {
+        let base = "the quick brown fox jumps over the lazy dog and runs across the green field \
+                    while the sun shines in the blue sky above the tall mountains";
+        let near = format!("{base} today");
+        let far = "def merge_intervals(intervals): result = []; sort input; iterate start end; \
+                   append merged ranges; return result list";
+        let near_distance =
+            (DatasetPipeline::simhash64(base) ^ DatasetPipeline::simhash64(&near)).count_ones();
+        let far_distance =
+            (DatasetPipeline::simhash64(base) ^ DatasetPipeline::simhash64(far)).count_ones();
+        assert!(near_distance <= 10, "near distance {near_distance}");
+        assert!(far_distance > 10, "far distance {far_distance}");
+    }
+
+    #[test]
+    fn dedup_removes_exact_and_near_duplicates() {
+        let base = "the quick brown fox jumps over the lazy dog and runs across the green field \
+                    while the sun shines in the blue sky above the tall mountains";
+        let near = format!("{base} today");
+        let far = "def merge_intervals(intervals): result = []; sort input; iterate start end; \
+                   append merged ranges; return result list";
+        let make = |id: &str, content: &str| DataSample {
+            id: id.into(),
+            content: content.into(),
+            domain: "test".into(),
+            task_class: crate::routing::TaskClass::General,
+            language: None,
+            metadata: SampleMetadata::default(),
+        };
+
+        let filters = QualityFilters {
+            min_tokens: 1,
+            ..QualityFilters::default()
+        };
+        let (kept, removed) = DatasetPipeline::deduplicate_samples(
+            vec![
+                make("a", base),
+                make("b", base),
+                make("c", &near),
+                make("d", far),
+            ],
+            &filters,
+        );
+        assert_eq!(removed, 2, "exacto + aproximado");
+        assert_eq!(kept.len(), 2);
+
+        let disabled = QualityFilters {
+            deduplicate_exact: false,
+            deduplicate_fuzzy: false,
+            ..QualityFilters::default()
+        };
+        let (_, removed) = DatasetPipeline::deduplicate_samples(
+            vec![make("a", base), make("b", base), make("c", &near)],
+            &disabled,
+        );
+        assert_eq!(removed, 0, "desactivar dedup no elimina nada");
     }
 
     #[test]

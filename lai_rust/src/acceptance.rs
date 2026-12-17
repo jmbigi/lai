@@ -196,6 +196,10 @@ pub struct AutoEvidence {
     /// El artefacto está en el destino que la tarea nombró
     /// (`Some(false)` = se editó otro archivo .py sin crear el pedido).
     pub expected_target_ok: Option<bool>,
+    /// Artefactos formales (`.dfy`, `.smt2`, `.tla`) tocados y su verificación
+    /// externa: `Some(true)` todos pasan, `Some(false)` alguno falló o el
+    /// verificador no está disponible (fail-closed), `None` no hay artefactos.
+    pub formal_ok: Option<bool>,
     pub scope_violations: usize,
     pub budget_blocked: bool,
     pub edits_made: u32,
@@ -245,6 +249,12 @@ pub fn decide_auto(evidence: &AutoEvidence) -> AutoDecision {
     }
     if evidence.expected_target_ok == Some(false) {
         reasons.push("el artefacto no está en el archivo nombrado por la tarea".to_string());
+    }
+    if evidence.formal_ok == Some(false) {
+        reasons.push(
+            "la verificación formal de los artefactos tocados falló o no está disponible"
+                .to_string(),
+        );
     }
     if evidence.tests_applicable && !evidence.tests_passed {
         reasons.push("los tests no pasaron o no se ejecutaron".to_string());
@@ -305,6 +315,7 @@ mod tests {
             contract_ok: None,
             signature_ok: None,
             expected_target_ok: None,
+            formal_ok: None,
             scope_violations: 0,
             budget_blocked: false,
             edits_made: 1,
@@ -399,6 +410,20 @@ mod tests {
                 panic!("debe rechazar firma ausente aunque la sintaxis sea válida")
             }
         }
+
+        // Un artefacto formal tocado que no verifica bloquea la aceptación.
+        let failed_formal = AutoEvidence {
+            formal_ok: Some(false),
+            ..ok
+        };
+        match decide_auto(&failed_formal) {
+            AutoDecision::Rejected(r) => {
+                assert!(r.iter().any(|s| s.contains("formal")), "{r:?}")
+            }
+            AutoDecision::Accepted => panic!("debe rechazar verificación formal fallida"),
+        }
+        // Sin artefactos formales no se exige nada.
+        assert!(decide_auto(&ok).is_accepted());
 
         // Batería n=30 (2026-12-15): se pidió double.py y se escribió
         // doble.py: el artefacto no está en el destino nombrado.

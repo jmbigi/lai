@@ -7,6 +7,7 @@
 //! design of Agentless (arXiv:2407.01489) and AutoCodeRover (arXiv:2404.05427).
 //!
 //! No model, no network: the index is built in memory from source files.
+//! REQ-055: deterministic file cap, test-path prior and offline evaluator.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -14,6 +15,8 @@ use std::path::{Path, PathBuf};
 
 const K1: f64 = 1.2;
 const B: f64 = 0.75;
+/// Prior de ruta para archivos de test: se penalizan sin excluirlos.
+const TEST_PATH_PRIOR: f64 = 0.5;
 const MAX_FILES: usize = 4_000;
 const MAX_FILE_BYTES: u64 = 256_000;
 const MAX_LINE_CHARS: usize = 160;
@@ -179,11 +182,14 @@ fn collect_source_files(
         *complete = false;
         return;
     }
-    let entries = match fs::read_dir(root) {
-        Ok(entries) => entries,
+    let mut entries: Vec<fs::DirEntry> = match fs::read_dir(root) {
+        Ok(entries) => entries.flatten().collect(),
         Err(_) => return,
     };
-    for entry in entries.flatten() {
+    // Orden determinista: sin esto, al alcanzar `max_files` el subconjunto
+    // indexado dependía del orden del sistema de archivos.
+    entries.sort_by_key(|entry| entry.file_name());
+    for entry in entries {
         if out.len() >= config.max_files {
             *complete = false;
             return;
@@ -210,6 +216,28 @@ fn rel_path(root: &Path, path: &Path) -> String {
         .unwrap_or(path)
         .to_string_lossy()
         .replace('\\', "/")
+}
+
+/// Prior de ruta: penaliza archivos de test sin excluirlos.
+///
+/// SWE-bench separa el parche de solución del `test_patch`; los tests repiten
+/// vocabulario de la API y suelen dominar BM25. Un factor 0.5 desempata hacia
+/// fuente manteniendo los tests recuperables si su evidencia es fuerte.
+fn path_prior(path: &str) -> f64 {
+    let lower = path.to_ascii_lowercase();
+    let segments: Vec<&str> = lower.split('/').collect();
+    let in_test_dir = segments
+        .iter()
+        .any(|segment| matches!(*segment, "tests" | "test" | "testing"));
+    let file_name = segments.last().copied().unwrap_or("");
+    let test_file = file_name.starts_with("test_")
+        || file_name.ends_with("_test.py")
+        || file_name == "conftest.py";
+    if in_test_dir || test_file {
+        TEST_PATH_PRIOR
+    } else {
+        1.0
+    }
 }
 
 fn add_weighted(tf: &mut HashMap<String, f64>, terms: &[String], weight: f64) -> f64 {
@@ -359,6 +387,7 @@ pub fn localize_with_config(
             let idf = ((n - df_t + 0.5) / (df_t + 0.5) + 1.0).ln();
             score += idf * (tf * (K1 + 1.0)) / (tf + K1 * (1.0 - B + B * doc.len / avgdl));
         }
+        let score = score * path_prior(&doc.path);
         if score > 0.0 {
             let matched_in_dir: Vec<String> = query_terms
                 .iter()
@@ -530,6 +559,55 @@ mod tests {
         assert!(block.chars().count() <= 250);
         assert!(block.contains("mod.py"));
         assert_eq!(format_for_prompt(&loc, 10), "");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn test_path_prior_downweights_tests_without_excluding_them() {
+        assert_eq!(path_prior("tests/test_parser.py"), TEST_PATH_PRIOR);
+        assert_eq!(path_prior("pkg/parser_test.py"), TEST_PATH_PRIOR);
+        assert_eq!(path_prior("pkg/conftest.py"), TEST_PATH_PRIOR);
+        assert_eq!(path_prior("pkg/parser.py"), 1.0);
+
+        let dir = unique_temp_dir("prior");
+        fs::create_dir_all(dir.join("pkg")).unwrap();
+        fs::create_dir_all(dir.join("tests")).unwrap();
+        // El test repite el término muchas más veces: sin prior ganaría.
+        fs::write(
+            dir.join("pkg/parser.py"),
+            "def parse_token(text):\n    return text\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("tests/test_parser.py"),
+            "parse_token parse_token parse_token parse_token parse_token\n",
+        )
+        .unwrap();
+        let loc = localize(&dir, "parse_token fails", 5);
+        assert_eq!(loc.files[0].path, "pkg/parser.py");
+        assert!(
+            loc.files.iter().any(|h| h.path == "tests/test_parser.py"),
+            "el test debe seguir siendo recuperable, no excluirse: {:?}",
+            loc.files.iter().map(|h| &h.path).collect::<Vec<_>>()
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn file_cap_is_deterministic_by_sorted_name() {
+        let dir = unique_temp_dir("limit");
+        for name in ["a.py", "b.py", "c.py"] {
+            fs::write(dir.join(name), "def shared_symbol():\n    pass\n").unwrap();
+        }
+        let config = LocalizerConfig {
+            max_files: 2,
+            max_file_bytes: MAX_FILE_BYTES,
+        };
+        let loc = localize_with_config(&dir, "shared_symbol", 5, &config);
+        assert!(!loc.complete);
+        assert_eq!(loc.indexed_files, 2);
+        let paths: Vec<&str> = loc.files.iter().map(|h| h.path.as_str()).collect();
+        assert_eq!(paths, vec!["a.py", "b.py"]);
         fs::remove_dir_all(dir).unwrap();
     }
 

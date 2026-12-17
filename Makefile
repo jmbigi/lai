@@ -1,15 +1,18 @@
-.PHONY: help check metarules docs-check docs-fix lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check active-inference-check gateway-check sandbox-check swe-estimate swe-register swe-registry vuln-check
+.PHONY: help check metarules autonomy-scores docs-check docs-fix lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check active-inference-check gateway-check sandbox-check swe-estimate swe-register swe-registry vuln-check
 
 # Default target
 help:
 	@echo "Available targets:"
 	@echo "  check        Run all quality checks (compile + ruff + pytest + metarules + vuln-check)"
 	@echo "  metarules    Verify thinker/better-ai/better-project artifacts and guardrails"
+	@echo "  autonomy-scores Verify the 20-category autonomy scoreboard (Regla 21)"
 	@echo "  docs-check   Verify README/AGENTS stats against lai --help and tools.rs"
 	@echo "  tests-check  Verify no vacuous tests or silent skips (Regla 15)"
 	@echo "  tests-privileged  Run lib tests that need Landlock/bubblewrap (--ignored)"
 	@echo "  tests-rapl    Run the real RAPL test (needs readable powercap)"
 	@echo "  tests-services  Run integration tests against llama.cpp/gateway"
+	@echo "  tests-estancamiento  E2E stagnation campaign with scripted model (n=40, ~7 min)"
+	@echo "  measure-toolcall  Measured tool-call accuracy n=105 (needs Ollama qwen2.5-coder:7b)"
 	@echo "  compare-agents  Real lai vs opencode comparison (same local model)"
 	@echo "  ablate        E0-E8 ablations with a frozen tree"
 	@echo "  docs-fix     Rewrite the generated stats blocks after an intentional CLI change"
@@ -30,7 +33,7 @@ help:
 	@echo "  clean        Remove build artifacts and caches"
 
 # Quality checks
-check: compile lint test rust-check active-inference-check docs-check tests-check metarules vuln-check
+check: compile lint test rust-check active-inference-check docs-check tests-check metarules autonomy-scores vuln-check
 
 # Vulnerability check (RustSec advisories for high-profile crates)
 vuln-check:
@@ -39,6 +42,10 @@ vuln-check:
 # Metarules: ruleset, guardrails, traceability, lessons and secrets.
 metarules:
 	python3 scripts/check_metarules.py
+
+# Regla 21: tablero de 20 categorías, notas 0-100 y justificación de notas bajas.
+autonomy-scores:
+	python3 scripts/check_autonomy_scores.py
 
 # Documented CLI stats must match the binary and tools.rs (no hand-typed counts).
 docs-check:
@@ -60,6 +67,14 @@ tests-privileged:
 # Fallan si los servicios no están levantados: es intencionado.
 tests-services:
 	cd lai_rust && cargo test --test integration_services -- --ignored
+
+# Campaña e2e de estancamiento con modelo guionizado (n=40, ~7 min, sin GPU).
+tests-estancamiento:
+	cd lai_rust && cargo test --test stagnation_battery -- --ignored
+
+# Medición pre-registrada de tool calling con modelo local (n=105, requiere Ollama).
+measure-toolcall:
+	cd lai_rust && cargo test --test tool_call_accuracy -- --ignored --nocapture
 
 # Comparación real lai vs opencode con el mismo modelo local (Oleada 4.4)
 compare-agents:

@@ -1758,3 +1758,281 @@
     escritura propia y comparar contenido, no solo la ruta.
   estado: implementada
   fecha: 2026-12-11
+
+- id: L-2026-097
+  proyecto: lai
+  fase: estancamiento
+  categoria: verificacion
+  problema: >-
+    El detector de estancamiento contaba dos veces el mismo estado: la
+    verificación tras la edición y la verificación tras el cierre del modelo.
+    Una rama que reducía tests fallidos se detenía como "parche idéntico".
+    Además, el hash del parche incluía el id de la tool call y la clave del
+    fallo incluía el parche y los archivos, de modo que el mismo parche repetido
+    y el mismo fallo con parches distintos nunca se acumulaban.
+  recomendacion: >-
+    Contar intentos, no verificaciones: observar el detector solo tras una
+    edición. La identidad del fallo es el error (tipo, mensaje normalizado,
+    ubicación, tests); el parche se compara aparte. Nunca hashear campos que el
+    modelo inventa por llamada (id). Medir con un modelo guionizado n=30 antes
+    de declarar mejoras: la campaña detectó el falso positivo que los tests
+    unitarios no veían.
+  estado: implementada
+  fecha: 2026-12-16
+
+- id: L-2026-098
+  proyecto: lai
+  fase: presupuesto
+  categoria: eficiencia
+  problema: >-
+    La verificación tras el cierre del modelo se ejecutaba aunque no hubiera
+    ediciones ni tool calls desde la última suite. Consumía la mitad del
+    presupuesto de verificaciones (2 de 4 por intento) y duplicaba el coste del
+    mismo estado; con el límite por defecto, StopBranch (cuatro intentos) era
+    inalcanzable en sesiones reales.
+  recomendacion: >-
+    Un presupuesto debe contar trabajo nuevo, no re-observaciones del mismo
+    estado. Antes de relanzar una suite, comprobar que cambiaron las ediciones
+    o las tool calls; contabilizar tool calls además de ediciones para cubrir
+    el perfil bash. Medir el efecto con la batería e2e (n=30) y no subir el
+    límite de coste como atajo.
+  estado: implementada
+  fecha: 2026-12-16
+
+- id: L-2026-099
+  proyecto: lai
+  fase: verificacion
+  categoria: verificacion
+  problema: >-
+    external_verifiers.rs sabia ejecutar Dafny/TLC/Z3/cVC5 desde 2026-12-15,
+    pero solo se invocaba a mano con verify-external. auto podia editar un .dfy
+    o un .smt2 roto, ver los tests en verde y declarar exito sin ejecutar el
+    verificador: la capacidad existia, pero no estaba en la puerta.
+  recomendacion: >-
+    Toda herramienta de verificacion debe conectarse a la decision de
+    aceptacion y probarse con un caso que pase y otro que falle. Si el binario
+    no esta disponible, bloquear (fail-closed) en vez de omitir. Medir el e2e
+    con el verificador real y declarar que solo cubre las extensiones mapeadas.
+  estado: implementada
+  fecha: 2026-12-16
+
+- id: L-2026-100
+  proyecto: lai
+  fase: medicion
+  categoria: verificar
+  problema: >-
+    doctor --strict comprobaba solo que el endpoint aceptara el campo tools y la
+    sonda pedia "no uses herramientas". Con qwen2.5-coder:7b en Ollama pasaba,
+    aunque el modelo devolvia la llamada como JSON en content (0/105 tool_calls
+    nativas). La capacidad real de lai venia del parser de texto.
+  recomendacion: >-
+    Una sonda de capacidad debe exigir la conducta observable, no la aceptacion
+    del parametro: pedir una llamada concreta y comprobar que llega, nativa o
+    parseable. Distinguir nativo/texto/ninguno y no declarar "soporta tools" por
+    un HTTP 200. Medir la ruta efectiva (n=105: 95,2 %) y publicar la nativa
+    (0/105) por separado.
+  estado: implementada
+  fecha: 2026-12-16
+
+- id: L-2026-101
+  proyecto: lai
+  fase: herramientas
+  categoria: verificacion
+  problema: >-
+    read_file, list_dir, grep y find_files resolvian rutas contra el cwd del
+    proceso e ignoraban ToolContext::working_dir. La seleccion del modelo era
+    correcta (29/32) pero la ejecucion fallaba (6/32) en cualquier consumidor
+    que fijara workspace. La medicion de seleccion sola no lo detectaba.
+  recomendacion: >-
+    Medir la ejecucion, no solo la llamada: BFCL/SEAL muestran que AST puede
+    aprobar llamadas que no funcionan. Todo contexto (working_dir, sandbox)
+    debe llegar a la herramienta y probarse con un workspace distinto del cwd.
+    Tras el arreglo: 29/32 (90,6 % [75,8-96,8]).
+  estado: implementada
+  fecha: 2026-12-16
+
+- id: L-2026-102
+  proyecto: lai
+  fase: herramientas
+  categoria: metodologia
+  problema: >-
+    Descripciones contrastivas de read_file/list_dir/find_files subieron la
+    ejecucion e2e de 29/32 a 31/32, pero la seleccion n=105 bajo de 100 a 98 y,
+    tras revertir la pista de grep, quedo en 99: por debajo del umbral
+    pre-registrado (>=100). Sin la regla de falsacion se habria presentado como
+    mejora neta.
+  recomendacion: >-
+    Pre-registrar umbrales para TODAS las metricas afectadas (seleccion y
+    ejecucion) y revertir si cualquiera falla. Las descripciones contrastivas
+    pueden mejorar una metrica y degradar otra; una diferencia de 1-2 tareas
+    exige n mayor o repeticiones para separar efecto de ruido. No ajustar el
+    texto a posteriori sobre el mismo conjunto.
+  estado: revertida
+  fecha: 2026-12-16
+
+- id: L-2026-103
+  proyecto: lai
+  fase: herramientas
+  categoria: eficiencia
+  problema: >-
+    tool_classifier intentaba DeBERTa en cada consulta lanzando python3 + torch y
+    recargando 565 MB. La medicion de recall con 105 consultas tardo 1595 s;
+    ademas el test comparaba &String con &&str y el primer recall era invalido.
+    El recall real de la heuristica es 52.4% @5, por debajo de la prediccion (60%).
+  recomendacion: >-
+    Un clasificador invocado por proceso necesita timeout y degradacion; si la
+    inferencia tarda >3 s o falla, usar la heuristica el resto del proceso. Medir
+    el recall de la ruta que realmente se ejecuta (forzando el fallback con
+    LAI_TOOL_CLASSIFIER=0) y comparar tipos explicitos (as_str()) en los tests.
+    No ampliar vocabulario a posteriori sobre el mismo conjunto: siguiente paso
+    preregistrado es recuperacion lexica sobre descripciones.
+  estado: implementada
+  fecha: 2026-12-16
+
+- id: L-2026-104
+  proyecto: lai
+  fase: datos
+  categoria: verificacion
+  problema: >-
+    QualityFilters declaraba deduplicate_exact y deduplicate_fuzzy (con
+    fuzzy_threshold) pero apply_quality_filters no los aplicaba. Los duplicados
+    entraban al entrenamiento y sesgaban el adaptador; el flag daba una falsa
+    sensacion de proteccion.
+  recomendacion: >-
+    Un flag de configuracion debe tener un test que verifique su EFECTO (con
+    duplicados exactos y casi duplicados, y con el flag desactivado), no solo su
+    existencia. El dedup aproximado con SimHash necesita un umbral declarado y
+    un limite: es probabilistico y no sustituye a la validacion contra el set de
+    evaluacion.
+  estado: implementada
+  fecha: 2026-12-17
+
+- id: L-2026-105
+  proyecto: lai
+  fase: verificacion
+  categoria: arquitectura
+  problema: >-
+    La verificacion formal solo existia en la puerta de auto; VerificationEngine
+    tenia 9 niveles y no podia ejecutar Dafny/Z3/TLC. Un plan o un verify con
+    artefactos formales no los comprobaba, aunque la capacidad estuviera escrita.
+  recomendacion: >-
+    Una capacidad que solo vive en un gate no es una capa: integrarla como nivel
+    del motor (10) con descubrimiento acotado, fail-closed si el verificador
+    falta y paso limpio si no hay artefactos. Mantenerla opt-in en el scope para
+    no cambiar el coste por defecto; probar el descubrimiento y el caso vacio.
+  estado: implementada
+  fecha: 2026-12-17
+
+- id: L-2026-106
+  proyecto: lai
+  fase: planificacion
+  categoria: verificacion
+  problema: >-
+    Hierarchy::load deserializaba PLAN_TREE.json sin comprobar invariantes. Un
+    archivo corrupto o editado (node_count, profundidad o ids duplicados) se
+    aceptaba y podia guiar la ejecucion con un arbol inconsistente.
+  recomendacion: >-
+    Todo artefacto persistido que gobierne ejecucion debe revalidarse al cargar,
+    no solo al crearlo: ids unicos, conteo real y profundidad real, con error
+    concreto. Probar con JSON manipulado (conteo, ids, profundidad), no solo la
+    ida y vuelta feliz.
+  estado: implementada
+  fecha: 2026-12-17
+
+- id: L-2026-107
+  proyecto: lai
+  fase: entrenamiento
+  categoria: trazabilidad
+  problema: >-
+    Una corrida de entrenamiento registraba perdida y adaptador pero no que
+    datos ni que configuracion los produjeron. Dos adapter.gguf con el mismo
+    nombre podian venir de datasets distintos sin forma de auditarlo.
+  recomendacion: >-
+    Escribir un manifiesto ANTES de entrenar con SHA-256 del dataset resuelto y
+    de la configuracion, mas seed/epochs/qlora/rank. El manifiesto acredita
+    procedencia, no calidad: la auditoria de olvido (REQ-048) sigue siendo
+    obligatoria y separada.
+  estado: implementada
+  fecha: 2026-12-17
+
+- id: L-2026-108
+  proyecto: lai
+  fase: memoria
+  categoria: personalizacion
+  problema: >-
+    MemoryStore::search recuperaba limit*20 candidatos y no truncaba a limit; un
+    search(limit=5) podia devolver hasta 100 entradas. Ademas no actualizaba
+    access_count ni last_accessed, asi que la relevancia por uso veia siempre
+    count=0 y la personalizacion no progresaba.
+  recomendacion: >-
+    Un parametro limit debe aplicarse al resultado final, no solo a la consulta.
+    La recuperacion que alimenta un ranking por recencia/frecuencia debe
+    registrar el uso de lo devuelto; si el almacen es de solo lectura, fallar en
+    voz alta en vez de ignorarlo. Probar el limite y el avance de access_count,
+    no solo que la busqueda devuelva algo.
+  estado: implementada
+  fecha: 2026-12-17
+
+- id: L-2026-109
+  proyecto: lai
+  fase: integracion
+  categoria: portabilidad
+  problema: >-
+    En Windows, `cmd /C` construido con `Command::args(["/C", linea])` recibe
+    las comillas internas escapadas como `\"` por Rust; `python -c "..."` y
+    cualquier `LAI_TEST_CMD` con comillas fallaba con codigo 1 aunque la
+    sintaxis shell fuera correcta.
+  recomendacion: >-
+    Pasar la linea completa con `CommandExt::raw_arg` (append literal sin
+    escapado) y compartir un helper `shell_command` entre todos los modulos
+    que invocan el shell (tools, commands, contract, verify_clean). Probar con
+    un comando que contenga comillas dobles, no solo con `exit 0`.
+  estado: implementada
+  fecha: 2026-12-17
+
+- id: L-2026-110
+  proyecto: lai
+  fase: localizacion
+  categoria: evaluacion
+  problema: >-
+    El localizador BM25 no tenia medicion offline y los archivos de test
+    dominaban el top-3 en 4/5 instancias SWE-bench, mientras el gold de
+    SWE-bench es el parche de solucion separado del test_patch.
+  recomendacion: >-
+    Pre-registrar la hipotesis y su activacion; si el mecanismo no puede actuar
+    en la mayoria de la muestra, no evaluarlo (Regla 18). Un prior de ruta 0.5
+    para tests, sin excluirlos, mejoro MRR 0,367->0,507 y hit@5 0,6->0,8 en un
+    piloto n=5 PRELIMINAR; no se declara mejora general con n<30.
+  estado: implementada
+  fecha: 2026-12-17
+
+- id: L-2026-111
+  proyecto: lai
+  fase: localizacion
+  categoria: determinismo
+  problema: >-
+    Al superar `max_files`, `collect_source_files` cortaba segun el orden de
+    enumeracion del sistema de archivos, asi que el subconjunto indexado (y el
+    ranking) podia cambiar entre equipos para la misma consulta.
+  recomendacion: >-
+    Ordenar las entradas de cada directorio por nombre antes de aplicar el
+    tope; probar con mas archivos que `max_files` y verificar el subconjunto
+    exacto y `complete=false`.
+  estado: implementada
+  fecha: 2026-12-17
+
+- id: L-2026-112
+  proyecto: lai
+  fase: tooling
+  categoria: portabilidad
+  problema: >-
+    En Windows, los arneses Python llamaban a `bash` (stub de WSL sin distro)
+    y a `target/.../lai` sin `.exe`; los tests usaban stubs `#!/bin/bash`
+    que CreateProcess no puede ejecutar. Seis tests fallaban aunque el codigo
+    del producto fuera correcto.
+  recomendacion: >-
+    Resolver bash sondeando `bash -c "exit 0"` y prefiriendo Git Bash en
+    Windows (override LAI_BASH), elegir `lai.exe`, y en tests crear stubs
+    `.cmd` o lanzar scripts Python con `sys.executable`.
+  estado: implementada
+  fecha: 2026-12-17

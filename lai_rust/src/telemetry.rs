@@ -407,10 +407,30 @@ pub fn record_llm_call(
                 success,
                 error,
             },
-            data: serde_json::json!({}),
+            data: gen_ai_attributes(model, prompt_tokens, completion_tokens),
         };
         t.record_event(event);
     });
+}
+
+/// Atributos `gen_ai.*` de OpenTelemetry para una llamada al modelo.
+///
+/// Se guardan en `data` sin cambiar el esquema del evento: así un exportador
+/// OTLP puede mapearlos a los nombres estándar sin romper a los consumidores
+/// actuales de `TelemetryEventKind::LlmCall`.
+/// Referencia: OpenTelemetry GenAI semantic conventions.
+pub fn gen_ai_attributes(
+    model: &str,
+    prompt_tokens: Option<u64>,
+    completion_tokens: Option<u64>,
+) -> serde_json::Value {
+    serde_json::json!({
+        "gen_ai.operation.name": "chat",
+        "gen_ai.request.model": model,
+        "gen_ai.response.model": model,
+        "gen_ai.usage.input_tokens": prompt_tokens,
+        "gen_ai.usage.output_tokens": completion_tokens,
+    })
 }
 
 pub fn record_error(
@@ -665,6 +685,19 @@ mod tests {
     #[test]
     fn free_energy_trace_without_dir_is_declared_noop() {
         assert!(!append_free_energy_trace(None, 0, 1.0, &[0.0], &[0.0], 0));
+    }
+
+    #[test]
+    fn gen_ai_attributes_follow_the_semconv_names() {
+        let data = gen_ai_attributes("qwen2.5-coder:7b", Some(120), Some(34));
+        assert_eq!(data["gen_ai.operation.name"], "chat");
+        assert_eq!(data["gen_ai.request.model"], "qwen2.5-coder:7b");
+        assert_eq!(data["gen_ai.usage.input_tokens"], 120);
+        assert_eq!(data["gen_ai.usage.output_tokens"], 34);
+        // Un token count desconocido queda en null, no se inventa 0.
+        let unknown = gen_ai_attributes("m", None, None);
+        assert!(unknown["gen_ai.usage.input_tokens"].is_null());
+        assert!(unknown["gen_ai.usage.output_tokens"].is_null());
     }
 
     /// Con `log_dir`, cada evento de telemetría se anexa a telemetry.jsonl

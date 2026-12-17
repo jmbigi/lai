@@ -156,6 +156,11 @@ fn classify_level(level: VerificationLevel) -> (&'static str, &'static str, Repa
             "Medium",
             RepairStrategy::RegenerateFromSpec,
         ),
+        VerificationLevel::Formal => (
+            "FormalProofError",
+            "Critical",
+            RepairStrategy::RegenerateFromSpec,
+        ),
     }
 }
 
@@ -247,6 +252,7 @@ fn categorize_error(level: VerificationLevel, detail: &str) -> ErrorCategory {
         VerificationLevel::TypeCheck => ErrorCategory::TypeError,
         VerificationLevel::SecurityScan => ErrorCategory::SecurityVulnerability,
         VerificationLevel::Performance => ErrorCategory::PerformanceIssue,
+        VerificationLevel::Formal => ErrorCategory::LogicError,
         // Para tests y validación semántica, analizar el mensaje de error
         VerificationLevel::UnitTests
         | VerificationLevel::IntegrationTests

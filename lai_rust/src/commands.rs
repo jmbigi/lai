@@ -152,13 +152,14 @@ pub async fn cmd_chat(
     base_url: &str,
     allow_remote: bool,
 ) -> anyhow::Result<()> {
-    let llm =
+    let mut llm =
         LlmClient::new(base_url.to_string(), model.to_string()).with_allow_remote(allow_remote);
     let prompt_str = prompt.join(" ");
 
     // Session/task tracking for tool context
     let session_id = uuid::Uuid::new_v4().to_string();
     let task_id = uuid::Uuid::new_v4().to_string();
+    llm = llm.with_task_id(task_id.clone());
     let mut iteration: u32 = 0;
 
     // Load project context
@@ -504,13 +505,14 @@ pub async fn cmd_code(
     base_url: &str,
     allow_remote: bool,
 ) {
-    let client =
+    let mut client =
         LlmClient::new(base_url.to_string(), model.to_string()).with_allow_remote(allow_remote);
     let tools = ToolRegistry::new();
     let max_iterations: i32 = 3;
 
     let session_id = uuid::Uuid::new_v4().to_string();
     let task_id = uuid::Uuid::new_v4().to_string();
+    client = client.with_task_id(task_id.clone());
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let tool_ctx = crate::tools::ToolContext::new()
         .with_session(session_id.clone())
@@ -599,6 +601,10 @@ pub async fn cmd_code(
     let mut prompt = format!("/no_think {}", base_prompt);
     let mut new_method = String::new();
     let mut success = false;
+    // Distingue "sintaxis válida" de "contrato superado": sin contrato,
+    // `--yolo` puede guardar un candidato sintácticamente válido, pero nunca
+    // uno que ni siquiera compila.
+    let mut syntax_ok = false;
     // Última ejecución del contrato, para el resumen final.
     let mut last_contract: Option<crate::contract::ContractRun> = None;
 
@@ -647,6 +653,7 @@ pub async fn cmd_code(
                     }
                     break;
                 }
+                syntax_ok = true;
 
                 // Paso 2: comportamiento, solo si hay contrato. Sin contrato
                 // no se afirma más de lo verificado: se dice que solo se
@@ -712,7 +719,9 @@ pub async fn cmd_code(
                 eprintln!("Error generating code: {}", e);
                 if iteration == max_iterations - 1 {
                     eprintln!("Failed after {} iterations", max_iterations);
-                    return;
+                    // No salir aquí: el bloque final restaura el archivo
+                    // original (si existía) y fija el exit code 1.
+                    break;
                 }
             }
         }
@@ -756,10 +765,10 @@ pub async fn cmd_code(
         if let Some(run) = &last_contract {
             println!("✅ Aceptado por contrato: {}", run.summary());
         }
-    } else if yolo && contract.is_empty() {
-        // Comportamiento histórico: `--yolo` guarda aunque no pase. Solo se
-        // permite sin contrato, porque con contrato guardar algo incorrecto
-        // sería un falso positivo.
+    } else if yolo && contract.is_empty() && syntax_ok {
+        // Comportamiento histórico: `--yolo` guarda un candidato sintácticamente
+        // válido aunque no haya contrato. Nunca guarda código que no compila:
+        // eso sería un falso positivo y dejaría un archivo roto en el destino.
         let rendered = render_candidate(file_exists, &existing_content, &new_method);
         write_candidate(&tools, &tool_ctx, filename, &rendered, max_iterations).await;
     } else {
@@ -770,7 +779,7 @@ pub async fn cmd_code(
             let _ = fs::write(file_path, &existing_content);
         }
         eprintln!(
-            "❌ No se generó código que cumpla el contrato tras {} iteraciones.",
+            "❌ No se generó código aceptable tras {} iteraciones.",
             max_iterations
         );
         if let Some(run) = &last_contract {
@@ -2507,7 +2516,8 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     println!("   Temperature: {}", temperature);
     let mut llm = LlmClient::new(base_url.to_string(), model.to_string())
         .with_allow_remote(allow_remote)
-        .with_temperature(temperature);
+        .with_temperature(temperature)
+        .with_task_id(task_id.clone());
     if no_native_tools {
         llm = llm.with_supports_native_tools(false);
     }
@@ -2547,7 +2557,8 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                         );
                         llm = LlmClient::new(profile.endpoint.clone(), profile.model.clone())
                             .with_allow_remote(allow_remote)
-                            .with_temperature(temperature);
+                            .with_temperature(temperature)
+                            .with_task_id(task_id.clone());
                         if no_native_tools {
                             llm = llm.with_supports_native_tools(false);
                         }
@@ -2614,18 +2625,14 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     } else {
         None
     };
-    let memory_block = memory_store
-        .as_ref()
-        .and_then(|store| {
-            store
-                .search(
-                    task,
-                    Some(crate::memory_store::MemoryType::Episodic),
-                    3,
-                    false,
-                )
-                .ok()
-        })
+    // Búsqueda por términos clave: `LIKE` sobre la tarea completa casi nunca
+    // coincide con recuerdos previos; con las entidades (rutas, símbolos,
+    // errores) sí. Si la tarea no aporta entidades, se usa la consulta tal cual.
+    let memory_results = match &memory_store {
+        Some(store) => search_episodic_merged(store, task, 3),
+        None => Vec::new(),
+    };
+    let memory_block = Some(memory_results)
         .filter(|results| !results.is_empty())
         .map(|results| {
             let mut block = String::from(
@@ -2744,6 +2751,11 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
     // (una suite real puede tardar minutos; 0 = solo al terminar).
     let mut edits_at_last_test: u32 = 0;
     let mut test_runs: u32 = 0;
+    // Tool calls ejecutadas en la última verificación. Si no hubo ni ediciones
+    // ni tool calls desde entonces, repetir la suite solo gasta presupuesto:
+    // el estado es el mismo. Las tool calls cubren el perfil bash (sed -i), que
+    // no incrementa `edits_made`.
+    let mut tool_calls_at_last_test: u32 = 0;
     let max_test_runs: u32 = std::env::var("LAI_AUTO_TEST_MAX_RUNS")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -3323,15 +3335,9 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
         // Parse tool calls (native first, then fallbacks)
         let mut tool_calls = parse_native_tool_calls(&msg.tool_calls);
         if tool_calls.is_empty() {
-            tool_calls = parse_simulated_tool_calls(&msg.content);
-        }
-        if tool_calls.is_empty() {
-            tool_calls = parse_xml_tool_calls(&msg.content);
-        }
-        if tool_calls.is_empty() {
-            // Tercer fallback: JSON desnudo, el formato más común en modelos
-            // pequeños servidos por Ollama (sin vallas ni tool_calls nativos).
-            tool_calls = parse_bare_json_tool_calls(&msg.content);
+            // Mismos parsers que la medición (`parse_tool_calls_from_text`):
+            // producción y arnés no pueden divergir en el orden de fallback.
+            tool_calls = parse_tool_calls_from_text(&msg.content);
         }
 
         if tool_calls.is_empty() {
@@ -3341,7 +3347,30 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
             // Before declaring success, run the project's tests if the agent
             // acted (edits or bash commands) and tests are not known to pass.
             if has_acted && auto_tests_enabled() && last_tests_passed != Some(true) {
+                // Mismo estado ya verificado: no hubo ediciones ni tool calls
+                // desde la última ejecución de la suite. Repetirla consumía el
+                // presupuesto de verificaciones (2 por intento) y hacía que
+                // StopBranch no se alcanzara con el límite por defecto.
+                if last_tests_passed == Some(false)
+                    && edits_made == edits_at_last_test
+                    && tool_calls_made == tool_calls_at_last_test
+                {
+                    println!("ℹ Tests ya verificados en rojo; no se repite la suite sin cambios.");
+                    messages.push(crate::llm::Message {
+                        role: "user".into(),
+                        content: format!(
+                            "TESTS FAILED after your edits. The changes did not solve the \
+                             task.\nRead the failing tests and the code, then fix the cause. \
+                             Run the tests again before finishing.\n\nTASK:\n{task}"
+                        ),
+                        tool_calls: None,
+                        tool_call_id: None,
+                        name: None,
+                    });
+                    continue;
+                }
                 edits_at_last_test = edits_made;
+                tool_calls_at_last_test = tool_calls_made;
                 test_runs += 1;
                 match run_tests(&cwd) {
                     Ok(TestRun::Passed) => {
@@ -3404,23 +3433,15 @@ If the user asks you to create a file, your FIRST tool call MUST be "write_file"
                         });
                         break 'agent;
                     }
-                    Ok(TestRun::Failed(output)) => {
+                    Ok(TestRun::Failed(_output)) => {
                         last_tests_passed = Some(false);
                         println!("⚠ Tests failed after the agent stopped; asking for a fix.");
-                        if let Some(reason) = stagnation_stop(
-                            &mut stagnation,
-                            &output,
-                            &tool_batch_hash(&tool_calls),
-                            task,
-                            Some(modified_files_this_turn.clone()),
-                        ) {
-                            eprintln!("⛔ {reason}");
-                            emit(crate::tools::AgentEvent::TaskComplete {
-                                success: false,
-                                summary: reason,
-                            });
-                            break 'agent;
-                        }
+                        // No se registra como intento nuevo: la verificación
+                        // posterior al cierre re-ejecuta la misma suite que la
+                        // verificación tras la última edición. Observarla otra
+                        // vez contaba el mismo estado dos veces y detenía ramas
+                        // que acababan de aplicar un parche distinto. Los
+                        // intentos se cuentan tras cada edición (abajo).
                         messages.push(crate::llm::Message {
                             role: "user".into(),
                             content: format!(
@@ -4032,6 +4053,7 @@ Do not reply with analysis or questions — act."
             && test_runs < max_test_runs
         {
             edits_at_last_test = edits_made;
+            tool_calls_at_last_test = tool_calls_made;
             test_runs += 1;
             match run_tests(&cwd) {
                 Ok(TestRun::Passed) => {
@@ -4322,6 +4344,18 @@ Do not reply with analysis or questions — act."
         }
     };
 
+    // Cascada formal (plan 4.2): si la sesión tocó artefactos `.dfy`, `.smt2`
+    // o `.tla`, un verificador externo debe aceptarlos. Sin esta evidencia no
+    // se declara éxito; si el binario no está disponible, se bloquea
+    // (fail-closed) en vez de ignorarlo.
+    let formal_result = verify_formal_artifacts(&cwd, &session_edited).await;
+    let formal_ok = formal_result.as_ref().map(|result| result.is_ok());
+    match &formal_result {
+        Some(Ok(n)) => println!("✅ Verificación formal: {n} artefacto(s) verificado(s)."),
+        Some(Err(reason)) => eprintln!("⛔ Verificación formal: {reason}"),
+        None => {}
+    }
+
     let evidence = crate::acceptance::AutoEvidence {
         tests_passed: last_tests_passed == Some(true),
         tests_applicable,
@@ -4330,6 +4364,7 @@ Do not reply with analysis or questions — act."
         contract_ok,
         signature_ok,
         expected_target_ok,
+        formal_ok,
         scope_violations: 0,
         budget_blocked,
         edits_made,
@@ -5102,6 +5137,44 @@ fn sandbox_unavailable_hint(message: &str) -> Option<String> {
     }
 }
 
+/// Busca recuerdos episódicos consultando CADA entidad de la tarea y
+/// fusionando resultados únicos (máximo `limit`).
+///
+/// Un `LIKE` sobre la tarea completa (o sobre entidades unidas) casi nunca
+/// coincide con un recuerdo previo; por entidad sí.
+fn search_episodic_merged(
+    store: &crate::memory_store::MemoryStore,
+    task: &str,
+    limit: usize,
+) -> Vec<crate::memory_store::SearchResult> {
+    let entities = crate::context_budget::HybridRagBudget::extract_key_entities(task);
+    let queries: Vec<String> = if entities.is_empty() {
+        vec![task.to_string()]
+    } else {
+        entities
+    };
+    let mut merged: Vec<crate::memory_store::SearchResult> = Vec::new();
+    for query in &queries {
+        if let Ok(found) = store.search(
+            query,
+            Some(crate::memory_store::MemoryType::Episodic),
+            limit,
+            false,
+        ) {
+            for hit in found {
+                if !merged.iter().any(|m| m.entry.id == hit.entry.id) {
+                    merged.push(hit);
+                }
+            }
+        }
+        if merged.len() >= limit {
+            break;
+        }
+    }
+    merged.truncate(limit);
+    merged
+}
+
 /// Texto accionable cuando una herramienta falla por ruta inexistente.
 ///
 /// El modelo pequeño tiende a repetir la misma ruta inventada (medido:
@@ -5410,10 +5483,146 @@ fn tool_batch_hash(tool_calls: &[serde_json::Value]) -> String {
     use sha2::{Digest, Sha256};
     let mut hasher = Sha256::new();
     for call in tool_calls {
-        hasher.update(call.to_string().as_bytes());
+        // Solo nombre y argumentos: el `id` lo inventa el modelo en cada
+        // llamada y no forma parte del parche. Hashearlo impedía detectar el
+        // mismo parche repetido (cada reintento traía un id distinto).
+        let name = call.get("tool").and_then(|v| v.as_str()).unwrap_or("");
+        let arguments = call
+            .get("arguments")
+            .cloned()
+            .unwrap_or(serde_json::Value::Null);
+        hasher.update(name.as_bytes());
+        hasher.update(b"\0");
+        hasher.update(arguments.to_string().as_bytes());
         hasher.update(b"\n");
     }
     format!("{:x}", hasher.finalize())
+}
+
+#[cfg(test)]
+mod stagnation_hash_tests {
+    use super::tool_batch_hash;
+    use serde_json::json;
+
+    #[test]
+    fn identical_patch_ignores_tool_call_id() {
+        let a = vec![json!({
+            "tool": "write_file",
+            "id": "call-1",
+            "arguments": {"path": "a.py", "content": "x"}
+        })];
+        let b = vec![json!({
+            "tool": "write_file",
+            "id": "call-2",
+            "arguments": {"path": "a.py", "content": "x"}
+        })];
+        assert_eq!(
+            tool_batch_hash(&a),
+            tool_batch_hash(&b),
+            "el id de la tool call no forma parte del parche"
+        );
+        let c = vec![json!({
+            "tool": "write_file",
+            "id": "call-3",
+            "arguments": {"path": "a.py", "content": "y"}
+        })];
+        assert_ne!(tool_batch_hash(&a), tool_batch_hash(&c));
+    }
+}
+
+/// Verificador externo que corresponde a una extensión de artefacto formal.
+pub(crate) fn formal_verifier_for_extension(ext: &str) -> Option<&'static str> {
+    match ext.to_ascii_lowercase().as_str() {
+        "dfy" => Some("dafny"),
+        "smt2" | "smt" => Some("z3"),
+        "tla" => Some("tlc"),
+        _ => None,
+    }
+}
+
+/// Verifica formalmente los artefactos formales tocados en la sesión.
+///
+/// `None` = no se tocó ningún artefacto formal. `Some(Ok(n))` = los `n`
+/// artefactos verifican. `Some(Err)` = algún verificador falló o no está
+/// disponible; la aceptación debe bloquearse (fail-closed), nunca ignorarlo.
+pub(crate) async fn verify_formal_artifacts(
+    cwd: &Path,
+    files: &[String],
+) -> Option<Result<usize, String>> {
+    use crate::verification_engine::VerificationVerdict;
+    let mut targets: Vec<(PathBuf, &'static str)> = Vec::new();
+    for rel in files {
+        let path = PathBuf::from(rel);
+        let path = if path.is_absolute() {
+            path
+        } else {
+            cwd.join(&path)
+        };
+        if !path.is_file() {
+            continue;
+        }
+        let Some(ext) = path.extension().and_then(|ext| ext.to_str()) else {
+            continue;
+        };
+        if let Some(verifier) = formal_verifier_for_extension(ext) {
+            targets.push((path, verifier));
+        }
+    }
+    if targets.is_empty() {
+        return None;
+    }
+    let mut verified = 0usize;
+    for (path, verifier) in targets {
+        match crate::external_verifiers::run_external_verification(verifier, &path, 120, true).await
+        {
+            Ok(VerificationVerdict::Success | VerificationVerdict::SuccessWithDeclaredGaps) => {
+                println!("✅ Verificación formal ({verifier}): {}", path.display());
+                verified += 1;
+            }
+            Ok(other) => {
+                return Some(Err(format!(
+                    "{verifier} devolvió {other:?} para {}",
+                    path.display()
+                )));
+            }
+            Err(error) => {
+                return Some(Err(format!(
+                    "{verifier} no pudo verificar {}: {error}",
+                    path.display()
+                )));
+            }
+        }
+    }
+    Some(Ok(verified))
+}
+
+#[cfg(test)]
+mod formal_gate_tests {
+    use super::*;
+
+    #[test]
+    fn formal_extensions_map_to_their_verifier() {
+        assert_eq!(formal_verifier_for_extension("dfy"), Some("dafny"));
+        assert_eq!(formal_verifier_for_extension("SMT2"), Some("z3"));
+        assert_eq!(formal_verifier_for_extension("tla"), Some("tlc"));
+        assert_eq!(formal_verifier_for_extension("py"), None);
+    }
+
+    #[tokio::test]
+    #[ignore = "requiere z3 en PATH: cargo test --lib formal_gate_tests -- --ignored"]
+    async fn z3_gate_accepts_unsat_and_rejects_sat() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("ok.smt2"), "(assert false)\n(check-sat)\n").unwrap();
+        let ok = verify_formal_artifacts(dir.path(), &["ok.smt2".to_string()]).await;
+        assert!(matches!(ok, Some(Ok(1))), "{ok:?}");
+
+        std::fs::write(dir.path().join("bad.smt2"), "(assert true)\n(check-sat)\n").unwrap();
+        let bad = verify_formal_artifacts(dir.path(), &["bad.smt2".to_string()]).await;
+        assert!(matches!(bad, Some(Err(_))), "{bad:?}");
+
+        let none = verify_formal_artifacts(dir.path(), &["mod.py".to_string()]).await;
+        assert!(none.is_none());
+    }
 }
 
 /// Registra el fallo en el detector y devuelve un motivo si hay que detenerse.
@@ -5435,7 +5644,10 @@ fn stagnation_stop(
     );
     // La hipótesis es el propio texto de la tarea en este turno; si el modelo
     // cambia de enfoque, `patch_hash` cambia y se permite un reintento.
-    match detector.observe(&fingerprint, patch_hash, task) {
+    // La señal de progreso es el número de tests fallidos: si baja, la rama
+    // está convergiendo y no debe detenerse por una huella de error parecida.
+    let failure_count = crate::verification_engine::count_test_failures(test_output);
+    match detector.observe_with_progress(&fingerprint, patch_hash, task, failure_count) {
         crate::stagnation::StagnationDecision::StopIdenticalPatch => Some(format!(
             "estancamiento: el mismo fallo ({}) con el mismo parche; no se repite",
             fingerprint.error_type
@@ -5553,6 +5765,15 @@ fn shell_join_command(parts: &[String]) -> String {
 
 /// Run project tests to verify changes
 fn run_tests(cwd: &Path) -> Result<TestRun, String> {
+    // Comando acotado declarado por el llamador (p. ej. el arnés SWE con solo
+    // los FAIL_TO_PASS del issue): tiene prioridad porque una suite completa
+    // puede exceder el timeout, pero la señal del test relevante sí importa.
+    if let Ok(scoped) = std::env::var("LAI_TEST_CMD") {
+        let scoped = scoped.trim();
+        if !scoped.is_empty() {
+            return run_test_command(cwd, scoped);
+        }
+    }
     // Detect test command
     let test_cmd = match detect_test_command(cwd) {
         Some(cmd) => cmd,
@@ -5583,6 +5804,27 @@ fn run_tests(cwd: &Path) -> Result<TestRun, String> {
         crate::tools::run_with_timeout(command, std::time::Duration::from_secs(timeout_secs))
             .map_err(|e| format!("Failed to run tests: {e}"))?;
 
+    Ok(if output.status.success() {
+        TestRun::Passed
+    } else {
+        let mut text = String::from_utf8_lossy(&output.stdout).to_string();
+        text.push_str(&String::from_utf8_lossy(&output.stderr));
+        TestRun::Failed(text)
+    })
+}
+
+/// Ejecuta un comando de tests acotado (shell del sistema) con timeout acotado.
+fn run_test_command(cwd: &Path, command_line: &str) -> Result<TestRun, String> {
+    let timeout_secs = std::env::var("LAI_AUTO_TEST_TIMEOUT")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(120)
+        .clamp(1, 3_600);
+    let mut command = crate::tools::shell_command(command_line);
+    command.current_dir(cwd);
+    let output =
+        crate::tools::run_with_timeout(command, std::time::Duration::from_secs(timeout_secs))
+            .map_err(|e| format!("Failed to run scoped tests: {e}"))?;
     Ok(if output.status.success() {
         TestRun::Passed
     } else {
@@ -5833,6 +6075,23 @@ fn parse_bare_json_tool_calls(response: &str) -> Vec<Value> {
     }
     if calls.is_empty() {
         calls = parse_multiline_json_tool_calls(response);
+    }
+    calls
+}
+
+/// Extrae tool calls del texto con los mismos parsers que usa `auto`.
+///
+/// Ordena los fallbacks igual que el bucle real: bloque simulado, XML y JSON
+/// desnudo. Se expone para mediciones y consumidores externos que quieran
+/// reproducir la selección efectiva de herramienta cuando el modelo no emite
+/// `tool_calls` nativas.
+pub fn parse_tool_calls_from_text(content: &str) -> Vec<serde_json::Value> {
+    let mut calls = parse_simulated_tool_calls(content);
+    if calls.is_empty() {
+        calls = parse_xml_tool_calls(content);
+    }
+    if calls.is_empty() {
+        calls = parse_bare_json_tool_calls(content);
     }
     calls
 }
@@ -7242,7 +7501,8 @@ pub async fn cmd_repair(
     let attempts = max_attempts.max(1);
     let llm = LlmClient::new(base_url.to_string(), model.to_string())
         .with_allow_remote(allow_remote)
-        .with_temperature(0.2);
+        .with_temperature(0.2)
+        .with_task_id(task_id.clone());
 
     let original_for_prompt = if original.chars().count() > 12_000 {
         format!(
@@ -11101,6 +11361,30 @@ mod project_verification_tests {
         assert!(sandbox_unavailable_hint("edit requiere 'path'").is_none());
     }
 
+    /// Comando acotado declarado por el llamador: se ejecuta y su fallo se
+    /// reporta como Failed (no se ignora por no haber framework detectado).
+    /// Se llama a `run_test_command` directamente para no mutar
+    /// `LAI_TEST_CMD` (variable de proceso global: contaminaría tests en
+    /// paralelo, defecto cazado al correr la suite completa).
+    #[test]
+    fn scoped_test_command_reports_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("mod.py"), "def f():\n    return 1\n").unwrap();
+        std::fs::write(
+            dir.path().join("test_mod.py"),
+            "from mod import f\n\ndef test_f():\n    assert f() == 2\n",
+        )
+        .unwrap();
+        let py = python_with_pytest();
+        let outcome = run_test_command(dir.path(), &format!("{py} -m pytest -q test_mod.py"));
+        assert!(
+            matches!(outcome, Ok(TestRun::Failed(_))),
+            "un test acotado en rojo debe reportarse Failed: {outcome:?}"
+        );
+        let passing = run_test_command(dir.path(), &format!("{py} -c \"import sys; sys.exit(0)\""));
+        assert!(matches!(passing, Ok(TestRun::Passed)));
+    }
+
     /// Ruta inexistente: se pide localizar antes de editar, no repetir.
     #[test]
     fn missing_path_error_yields_localise_first_recovery() {
@@ -11109,6 +11393,33 @@ mod project_verification_tests {
         assert!(hint.contains("find_files"));
         assert!(hint.contains("No repitas"));
         assert!(missing_path_hint("edit requiere 'path'").is_none());
+    }
+
+    /// La búsqueda de memoria usa términos clave de la tarea, no el texto
+    /// completo: un recuerdo que menciona el archivo debe recuperarse.
+    #[test]
+    fn memory_query_uses_key_entities() {
+        let task = "Fix the bug in src/parser.rs where parse_token panics";
+
+        let dir = tempfile::tempdir().unwrap();
+        let store = crate::memory_store::MemoryStore::new(dir.path()).unwrap();
+        store
+            .store(crate::memory_store::MemoryEntry::new(
+                crate::memory_store::MemoryType::Episodic,
+                "tarea: fix src/parser.rs | resultado: aceptada".to_string(),
+                "auto".to_string(),
+                None,
+                None,
+                vec![],
+                0.5,
+                None,
+            ))
+            .unwrap();
+        let found = search_episodic_merged(&store, task, 3);
+        assert!(
+            !found.is_empty(),
+            "el recuerdo del archivo debe recuperarse por entidad, no por la tarea entera"
+        );
     }
 }
 

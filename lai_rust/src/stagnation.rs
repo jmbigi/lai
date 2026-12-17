@@ -79,16 +79,20 @@ impl FailureFingerprint {
     }
 
     /// Clave estable para comparar intentos.
+    ///
+    /// Identifica el **fallo**, no el intento: no incluye `patch_hash` ni
+    /// `modified_files`. Así el mismo fallo se acumula entre parches distintos
+    /// y `max_without_progress` puede detectar «cambios irrelevantes»; el
+    /// parche concreto se compara por separado en `StagnationDetector::observe`
+    /// (etiqueta `patch#hipótesis`), que dispara `StopIdenticalPatch`.
     pub fn key(&self) -> String {
         format!(
-            "{}|{}|{}|{}|{}|{}|{}",
+            "{}|{}|{}|{}|{}",
             self.error_type,
             self.normalized_message,
             self.relevant_symbols.join(","),
             self.failure_location.clone().unwrap_or_default(),
             self.failing_tests.join(","),
-            self.modified_files.join(","),
-            self.patch_hash.clone().unwrap_or_default()
         )
     }
 }
@@ -116,6 +120,9 @@ pub struct StagnationDetector {
     max_identical: usize,
     /// Máximo de repeticiones con parches distintos antes de detener la rama.
     max_without_progress: usize,
+    /// Número de tests fallidos en la última verificación, si se conoce.
+    /// Sirve para distinguir «mismo fallo» de «progreso parcial».
+    last_failure_count: Option<usize>,
 }
 
 impl StagnationDetector {
@@ -124,6 +131,7 @@ impl StagnationDetector {
             history: HashMap::new(),
             max_identical: 2,
             max_without_progress: 3,
+            last_failure_count: None,
         }
     }
 
@@ -132,6 +140,7 @@ impl StagnationDetector {
             history: HashMap::new(),
             max_identical: max_identical.max(1),
             max_without_progress: max_without_progress.max(1),
+            last_failure_count: None,
         }
     }
 
@@ -164,6 +173,32 @@ impl StagnationDetector {
             return StagnationDecision::AllowJustifiedRetry { repeated };
         }
         StagnationDecision::Continue
+    }
+
+    /// Como `observe`, pero con una señal de progreso verificable.
+    ///
+    /// Si el número de tests fallidos baja respecto a la verificación anterior,
+    /// hubo progreso real aunque el mensaje de error sea parecido: se limpia el
+    /// historial para no detener una rama que está convergiendo.
+    pub fn observe_with_progress(
+        &mut self,
+        fingerprint: &FailureFingerprint,
+        patch_hash: &str,
+        hypothesis: &str,
+        failure_count: Option<usize>,
+    ) -> StagnationDecision {
+        if let Some(count) = failure_count {
+            if self
+                .last_failure_count
+                .is_some_and(|previous| count < previous)
+            {
+                self.history.clear();
+                self.last_failure_count = Some(count);
+                return StagnationDecision::Continue;
+            }
+            self.last_failure_count = Some(count);
+        }
+        self.observe(fingerprint, patch_hash, hypothesis)
     }
 
     /// Número de veces que se ha visto una huella.
@@ -364,6 +399,46 @@ mod tests {
     }
 
     #[test]
+    fn patch_hash_is_not_part_of_the_failure_identity() {
+        let with = |patch: &str| {
+            FailureFingerprint::from_output_extended(
+                "test failed: assert 1 == 2",
+                &[],
+                &[],
+                None,
+                None,
+                Some(patch.to_string()),
+                Vec::new(),
+            )
+        };
+        assert_eq!(
+            with("patch-a").key(),
+            with("patch-b").key(),
+            "el mismo fallo con parches distintos debe acumularse para StopBranch"
+        );
+    }
+
+    #[test]
+    fn modified_files_are_not_part_of_the_failure_identity() {
+        let with = |files: &[&str]| {
+            FailureFingerprint::from_output_extended(
+                "test failed: assert 1 == 2",
+                &[],
+                &[],
+                None,
+                Some(files.iter().map(|f| f.to_string()).collect()),
+                None,
+                Vec::new(),
+            )
+        };
+        assert_eq!(
+            with(&["a.py"]).key(),
+            with(&["discard.py"]).key(),
+            "cambiar archivos irrelevantes no cambia la identidad del fallo"
+        );
+    }
+
+    #[test]
     fn same_patch_and_error_stops_immediately() {
         let mut d = StagnationDetector::new();
         let f = fp("error[E0308]: mismatched types");
@@ -382,6 +457,36 @@ mod tests {
         assert_eq!(
             d.observe(&f, "patch2", "h2"),
             StagnationDecision::AllowJustifiedRetry { repeated: 2 }
+        );
+    }
+
+    #[test]
+    fn verified_progress_resets_stagnation_history() {
+        let mut d = StagnationDetector::new();
+        let f = fp("test failed: test_parse");
+        assert_eq!(
+            d.observe_with_progress(&f, "p1", "h1", Some(2)),
+            StagnationDecision::Continue
+        );
+        assert_eq!(
+            d.observe_with_progress(&f, "p1", "h1", Some(2)),
+            StagnationDecision::StopIdenticalPatch
+        );
+        assert_eq!(
+            d.observe_with_progress(&f, "p2", "h2", Some(1)),
+            StagnationDecision::Continue
+        );
+        assert_eq!(d.occurrences(&f), 0);
+    }
+
+    #[test]
+    fn unknown_failure_count_does_not_reset_stagnation() {
+        let mut d = StagnationDetector::new();
+        let f = fp("test failed: test_parse");
+        d.observe_with_progress(&f, "p1", "h1", Some(2));
+        assert_eq!(
+            d.observe_with_progress(&f, "p1", "h1", None),
+            StagnationDecision::StopIdenticalPatch
         );
     }
 

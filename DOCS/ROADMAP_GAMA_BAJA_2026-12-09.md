@@ -437,3 +437,34 @@ Detalle completo, con URL/DOI y qué se comprobó, en
 | 23 | Chouhan (2026), *Toward Turing's Child Machine: Active Inference with LLMs*, Zenodo (mayo 2026) | ⚠️ Preprint Zenodo; no peer-reviewed |
 | 24 | Soothsayer Analytics & VERSES AI (2025–2026), *Third-Party Validation of AXIOM on Gameworld 10k* | ⚠️ Informe técnico terceros; no paper académico |
 | 25 | Heins, Millidge, Demekas, Klein, Friston, Couzin, Tschantz (2022), *pymdp: A Python library for active inference*, JOSS 7(73) | ✅ Verificada (DOI 10.21105/joss.04098) |
+
+---
+
+## 13. Revisión 2026-12-16 — estado medido (sin cambiar las fases de entrenamiento)
+
+Esta revisión **no** altera las fases 4/5/6 ni las decisiones de QLoRA,
+destilación o IFIM. Actualiza el estado de las piezas de orquestación y
+verificación que condicionan su evaluación.
+
+| Pieza | Estado 2026-12-16 | Evidencia (medida local) |
+|---|---|---|
+| Tool calling en modelos pequeños | Fallback textual imprescindible | `qwen2.5-coder:7b` + Ollama 0.32.14: 0/105 `tool_calls` nativas; selección efectiva 100/105 = 95,2 % [89,3–97,9]; argumentos válidos 104/105 = 99,0 % [94,8–99,8] |
+| Sonda de capacidad (`doctor --strict`) | Distingue nativo / texto / ninguno | Antes aceptaba el campo `tools` sin comprobar la conducta; corregido |
+| Verificación formal | Integrada en la puerta de `auto` | Z3 real, e2e 2/2: `(assert false)` acepta, `(assert true)` rechaza; fail-closed si falta el binario |
+| Estancamiento | Identidad de fallo y parada por parches irrelevantes | Batería e2e n=30: 10/10 converge, 10/10 parche idéntico, 10/10 `StopBranch` en el cuarto intento |
+| Trazabilidad | `task_id` + `gen_ai.*` en `LlmCall` | Test e2e sobre `telemetry.jsonl` real |
+
+**Implicaciones para 4–8 GB:**
+
+1. **PA-Tool (esquemas/alias para tool calling nativo) queda pospuesto** mientras
+   el endpoint no emita `tool_calls` nativas; optimizar esquemas no cambiaría el
+   camino real. Primero, mejorar el parser y medir argumentos/ejecución.
+2. El coste de la puerta formal es **cero** en tareas sin artefactos formales
+   (`.dfy`, `.smt2`, `.tla`), por lo que puede dejarse activa por defecto.
+3. Las mediciones de tool calling son de **selección y argumentos aislados**, no
+   de ejecución end-to-end; no se extrapolan a la tasa de resolución SWE.
+
+Referencias: `DOCS/CAMBIOS_2026-12-16_TOOLCALL_MEDICION.md`,
+`DOCS/CAMBIOS_2026-12-16_CASCADA_FORMAL.md`,
+`DOCS/CAMBIOS_2026-12-16_ESTANCAMIENTO_OBSERVABILIDAD.md` y
+`DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` (Regla 21).

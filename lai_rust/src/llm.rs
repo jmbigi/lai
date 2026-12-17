@@ -488,6 +488,13 @@ pub struct LlmClient {
     /// (parse_simulated_tool_calls, parse_bare_json_tool_calls,
     /// parse_xml_tool_calls) para extraer tool calls del texto generado.
     supports_native_tools: bool,
+    /// Tarea/sesión que originó las llamadas. Se propaga a la telemetría
+    /// (`LlmCall.task_id`) para correlacionar task → LLM → tool en una misma
+    /// traza. Sin ella se registra `unknown_task`, como antes.
+    ///
+    /// Referencia: OpenTelemetry GenAI semconv, un trace por ejecución de
+    /// agente con spans hijos para cada llamada al modelo.
+    task_id: String,
 }
 
 impl LlmClient {
@@ -534,7 +541,20 @@ impl LlmClient {
                 .unwrap_or(true),
             allow_remote_redirects,
             client,
+            task_id: "unknown_task".to_string(),
         }
+    }
+
+    /// Asocia las llamadas del cliente a una tarea concreta para que la
+    /// telemetría pueda correlacionar `TaskStart`/`LlmCall`/`ToolCall`/`TaskEnd`.
+    pub fn with_task_id(mut self, task_id: impl Into<String>) -> Self {
+        self.task_id = task_id.into();
+        self
+    }
+
+    /// Identificador de tarea usado en la telemetría.
+    pub fn task_id(&self) -> &str {
+        &self.task_id
     }
 
     /// Indica si el modelo soporta tool calling nativo (envía `tools` en la
@@ -818,6 +838,7 @@ impl LlmClient {
             context_window: Some(8192),
         };
 
+        let started = std::time::Instant::now();
         let resp = self.chat_request()?.json(&payload).send().await?;
 
         if !resp.status().is_success() {
@@ -851,13 +872,13 @@ impl LlmClient {
         let completion_tokens = usage.get("completion_tokens").and_then(|v| v.as_u64());
 
         crate::telemetry::record_llm_call(
-            "unknown_task",
+            &self.task_id,
             &self.model,
             prompt_tokens,
             completion_tokens,
             cache_n,
             prompt_n,
-            std::time::Duration::from_millis(0),
+            started.elapsed(),
             true,
             None,
         );
@@ -1067,6 +1088,7 @@ impl LlmClient {
             context_window: Some(8192),
         };
 
+        let started = std::time::Instant::now();
         let resp = self.chat_request()?.json(&payload).send().await?;
 
         if !resp.status().is_success() {
@@ -1101,13 +1123,13 @@ impl LlmClient {
 
         // Record telemetry
         crate::telemetry::record_llm_call(
-            "unknown_task",
+            &self.task_id,
             &self.model,
             prompt_tokens,
             completion_tokens,
             cache_n,
             prompt_n,
-            std::time::Duration::from_millis(0), // duration not tracked here
+            started.elapsed(),
             true,
             None,
         );
@@ -1302,6 +1324,17 @@ mod tests {
         assert!(client.supports_native_tools());
         let client = client.with_supports_native_tools(false);
         assert!(!client.supports_native_tools());
+    }
+
+    #[test]
+    fn task_id_defaults_to_unknown_and_builder_propagates_it() {
+        let client = LlmClient::new(
+            "http://127.0.0.1:11434/v1".to_string(),
+            "modelo".to_string(),
+        );
+        assert_eq!(client.task_id(), "unknown_task");
+        let tagged = client.with_task_id("tarea-123");
+        assert_eq!(tagged.task_id(), "tarea-123");
     }
 
     #[test]

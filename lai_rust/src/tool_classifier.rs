@@ -9,7 +9,16 @@
 //! - Salesforce XLAM: 60k function calling samples
 
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+/// Tras una inferencia lenta o fallida, se usa la heurística por palabras clave
+/// durante el resto del proceso. Sin esto cada consulta relanzaba `python3` +
+/// torch y recargaba el modelo (medido 2026-12-16: la medición de recall quedó
+/// bloqueada minutos con 105 consultas).
+static DEBERTA_DISABLED: AtomicBool = AtomicBool::new(false);
 
 /// Tool labels (orden fijo = índice en vector de salida)
 pub const TOOL_LABELS: [&str; 16] = [
@@ -165,8 +174,24 @@ impl ToolClassifier {
         self.ensure_initialized()?;
 
         // Try DeBERTa first
-        let deberta_result =
-            deberta_classify(query, self.config.threshold, &self.config.model_path);
+        let classifier_disabled = std::env::var("LAI_TOOL_CLASSIFIER")
+            .map(|value| {
+                matches!(
+                    value.trim().to_ascii_lowercase().as_str(),
+                    "0" | "false" | "no" | "off"
+                )
+            })
+            .unwrap_or(false);
+        let deberta_result = if classifier_disabled
+            || DEBERTA_DISABLED.load(Ordering::Relaxed)
+            || !Path::new(&self.config.model_path).exists()
+        {
+            Err(anyhow::anyhow!(
+                "clasificador DeBERTa desactivado o modelo ausente"
+            ))
+        } else {
+            deberta_classify(query, self.config.threshold, &self.config.model_path)
+        };
 
         if let Ok(mut deberta_class) = deberta_result {
             // Always include essential tools
@@ -296,14 +321,33 @@ fn deberta_classify(
     threshold: f32,
     model_path: &str,
 ) -> anyhow::Result<ToolClassification> {
-    let output = Command::new("python3")
-        .args([
-            "/home/kubuntu/lai/experiments/especializacion/infer_tool_classifier.py",
-            query,
-            &threshold.to_string(),
-            model_path,
-        ])
-        .output()?;
+    let mut command = Command::new("python3");
+    command.args([
+        "/home/kubuntu/lai/experiments/especializacion/infer_tool_classifier.py",
+        query,
+        &threshold.to_string(),
+        model_path,
+    ]);
+    let started = Instant::now();
+    let output = match crate::tools::run_with_timeout(command, Duration::from_secs(15)) {
+        Ok(output) => output,
+        Err(error) => {
+            DEBERTA_DISABLED.store(true, Ordering::Relaxed);
+            eprintln!(
+                "⚠ Clasificador DeBERTa no disponible ({error}); se usa la heurística \
+                 por palabras clave para el resto del proceso"
+            );
+            return Err(error);
+        }
+    };
+    if started.elapsed() > Duration::from_secs(3) {
+        DEBERTA_DISABLED.store(true, Ordering::Relaxed);
+        eprintln!(
+            "⚠ Clasificador DeBERTa lento ({:.1}s por consulta); se usa la heurística \
+             por palabras clave para el resto del proceso",
+            started.elapsed().as_secs_f64()
+        );
+    }
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -408,7 +452,12 @@ mod tests {
 
     #[test]
     fn test_keyword_classification() {
-        let mut classifier = ToolClassifier::new(ToolClassifierConfig::default());
+        let config = ToolClassifierConfig {
+            model_path: "/nonexistent/deberta-tool-classifier".to_string(),
+            tokenizer_path: "/nonexistent/deberta-tool-classifier".to_string(),
+            ..ToolClassifierConfig::default()
+        };
+        let mut classifier = ToolClassifier::new(config);
         let result = classifier.classify("lee el archivo src/main.rs").unwrap();
         assert!(result.tools.contains(&"read_file".to_string()));
 
@@ -421,5 +470,33 @@ mod tests {
             .classify("crea un nuevo archivo config.yaml")
             .unwrap();
         assert!(result.tools.contains(&"write_file".to_string()));
+    }
+
+    /// Regresión 2026-12-16: con el modelo ausente no se debe lanzar
+    /// `python3`+torch por consulta; la heurística responde en el acto.
+    #[test]
+    fn missing_model_uses_keywords_without_spawning_python() {
+        let config = ToolClassifierConfig {
+            model_path: "/nonexistent/deberta-tool-classifier".to_string(),
+            tokenizer_path: "/nonexistent/deberta-tool-classifier".to_string(),
+            ..ToolClassifierConfig::default()
+        };
+        let mut classifier = ToolClassifier::new(config);
+        let started = std::time::Instant::now();
+        for _ in 0..20 {
+            let result = classifier.classify("lee el archivo src/main.rs").unwrap();
+            assert!(
+                result
+                    .probabilities
+                    .get("read_file")
+                    .copied()
+                    .unwrap_or(0.0)
+                    > 0.0
+            );
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(2),
+            "20 consultas con el modelo ausente no deben lanzar Python"
+        );
     }
 }

@@ -387,6 +387,23 @@ impl MemoryStore {
                 .unwrap_or(std::cmp::Ordering::Equal)
         });
 
+        // `limit` es un límite real: la SQL usa limit*20 para puntuar y el
+        // resultado no se truncaba, así que un search(limit=5) podía devolver
+        // hasta 100 entradas y contaminar el contexto.
+        results.truncate(limit.max(1));
+
+        // Personalización: registrar el uso de lo que se devuelve. Sin esto
+        // `access_count` y `last_accessed` nunca avanzaban y la relevancia por
+        // uso quedaba congelada (el ranking siempre veía count=0).
+        let now = chrono::Utc::now().to_rfc3339();
+        for result in &results {
+            conn.execute(
+                "UPDATE memories SET access_count = access_count + 1, last_accessed = ? WHERE id = ?",
+                [&now, &result.entry.id],
+            )
+            .map_err(|e| format!("No se pudo registrar el acceso a la memoria: {e}"))?;
+        }
+
         Ok(results)
     }
 
@@ -986,6 +1003,34 @@ mod retrieval_tests {
             0.5,
             None,
         )
+    }
+
+    #[test]
+    fn search_respects_limit_and_updates_access_stats() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = MemoryStore::new(dir.path()).unwrap();
+        for index in 0..5 {
+            store
+                .store(episodic(
+                    &format!("csv parser numero {index}"),
+                    vec!["csv", "parser"],
+                ))
+                .unwrap();
+        }
+
+        let first = store.search("csv", None, 2, false).unwrap();
+        assert_eq!(first.len(), 2, "limit debe truncar el resultado");
+        assert!(
+            first.iter().all(|result| result.entry.access_count == 0),
+            "la lectura previa al update no debe traer accesos"
+        );
+
+        let second = store.search("csv", None, 2, false).unwrap();
+        assert_eq!(second.len(), 2);
+        assert!(
+            second.iter().all(|result| result.entry.access_count >= 1),
+            "search debe registrar el acceso de lo devuelto"
+        );
     }
 
     #[test]

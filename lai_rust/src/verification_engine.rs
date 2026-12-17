@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
+use walkdir::WalkDir;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum VerificationVerdict {
@@ -214,6 +215,21 @@ fn parse_pytest_summary(text: &str) -> (usize, usize) {
     (passed, failed)
 }
 
+/// Número de tests fallidos en una salida de cargo/pytest.
+///
+/// `None` significa «no hay un resumen reconocible»; no se inventa un cero que
+/// haría creer al detector de estancamiento que hubo progreso.
+pub(crate) fn count_test_failures(text: &str) -> Option<usize> {
+    let (cargo_passed, cargo_failed) = parse_cargo_test_summary(text);
+    let (pytest_passed, pytest_failed) = parse_pytest_summary(text);
+    let total = cargo_passed + cargo_failed + pytest_passed + pytest_failed;
+    if total == 0 {
+        None
+    } else {
+        Some(cargo_failed + pytest_failed)
+    }
+}
+
 pub struct VerificationEngine {
     working_dir: PathBuf,
     config: VerificationConfig,
@@ -255,6 +271,43 @@ fn tool_missing(error: &std::io::Error) -> bool {
     error.kind() == std::io::ErrorKind::NotFound
 }
 
+/// Artefactos formales del workspace: (ruta, verificador).
+///
+/// Se saltan directorios de build/VCS. Solo `.dfy` (Dafny), `.smt2`/`.smt`
+/// (Z3) y `.tla` (TLC); el resto se ignora.
+fn collect_formal_artifacts(root: &Path) -> Vec<(PathBuf, &'static str)> {
+    let mut out = Vec::new();
+    let walker = WalkDir::new(root)
+        .max_depth(6)
+        .into_iter()
+        .filter_entry(|entry| {
+            !entry.file_type().is_dir()
+                || !matches!(
+                    entry.file_name().to_str(),
+                    Some(".git" | "target" | "node_modules" | ".venv" | "venv")
+                )
+        });
+    for entry in walker.filter_map(Result::ok) {
+        if !entry.file_type().is_file() {
+            continue;
+        }
+        let path = entry.path();
+        let ext = path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let verifier = match ext.as_str() {
+            "dfy" => "dafny",
+            "smt2" | "smt" => "z3",
+            "tla" => "tlc",
+            _ => continue,
+        };
+        out.push((path.to_path_buf(), verifier));
+    }
+    out
+}
+
 impl VerificationEngine {
     pub fn new(working_dir: &Path) -> Self {
         Self {
@@ -278,7 +331,7 @@ impl VerificationEngine {
         let mut results = Vec::new();
 
         // Determine which levels to execute
-        let levels_to_check: Vec<VerificationLevel> = (1..=9)
+        let levels_to_check: Vec<VerificationLevel> = (1..=10)
             .filter_map(VerificationLevel::from_u32)
             .filter(|l| {
                 verification_scope.in_scope.contains(l)
@@ -347,6 +400,7 @@ impl VerificationEngine {
             VerificationLevel::SecurityScan => self.verify_security().await,
             VerificationLevel::Performance => self.verify_performance().await,
             VerificationLevel::SemanticValidation => self.verify_semantic_validation().await,
+            VerificationLevel::Formal => self.verify_formal().await,
         };
 
         let duration = level_start.elapsed();
@@ -1065,6 +1119,57 @@ impl VerificationEngine {
         )
     }
 
+    /// Verificación formal de artefactos del workspace (nivel 10).
+    ///
+    /// Sin artefactos formales pasa (no se inventa trabajo). Con artefactos es
+    /// fail-closed: si el verificador falta o falla, el nivel falla.
+    async fn verify_formal(&self) -> (bool, f64, String, Vec<String>) {
+        let artifacts = collect_formal_artifacts(&self.working_dir);
+        if artifacts.is_empty() {
+            return (
+                true,
+                100.0,
+                "No formal artifacts (.dfy/.smt2/.tla)".to_string(),
+                vec![],
+            );
+        }
+        let mut verified = 0usize;
+        let mut failures = Vec::new();
+        let mut paths = Vec::new();
+        for (path, verifier) in &artifacts {
+            paths.push(path.display().to_string());
+            match crate::external_verifiers::run_external_verification(verifier, path, 120, true)
+                .await
+            {
+                Ok(VerificationVerdict::Success)
+                | Ok(VerificationVerdict::SuccessWithDeclaredGaps) => verified += 1,
+                Ok(other) => failures.push(format!(
+                    "{verifier} devolvió {other:?} para {}",
+                    path.display()
+                )),
+                Err(error) => failures.push(format!(
+                    "{verifier} no pudo verificar {}: {error}",
+                    path.display()
+                )),
+            }
+        }
+        if failures.is_empty() {
+            (
+                true,
+                100.0,
+                format!("{verified}/{} formal artifact(s) verified", artifacts.len()),
+                paths,
+            )
+        } else {
+            (
+                false,
+                0.0,
+                format!("Formal verification failed: {}", failures.join("; ")),
+                paths,
+            )
+        }
+    }
+
     async fn verify_semantic_validation(&self) -> (bool, f64, String, Vec<String>) {
         // Semantic validation: runs the specific test that was failing before the fix
         // This verifies that the fix actually resolves the bug, not just that tests pass
@@ -1287,5 +1392,37 @@ mod tests {
     fn pytest_progress_dots_are_not_counted() {
         // Líneas de progreso con puntos y nombres no deben contar.
         assert_eq!(parse_pytest_summary("....F....  [100%]"), (0, 0));
+    }
+
+    #[test]
+    fn collects_formal_artifacts_and_skips_build_dirs() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("proof.smt2"), "(assert false)").unwrap();
+        std::fs::write(dir.path().join("model.tla"), "---- MODULE M ----").unwrap();
+        std::fs::write(dir.path().join("main.py"), "print(1)").unwrap();
+        std::fs::create_dir_all(dir.path().join("target")).unwrap();
+        std::fs::write(dir.path().join("target/ignored.smt2"), "").unwrap();
+
+        let found = collect_formal_artifacts(dir.path());
+        let names: Vec<String> = found
+            .iter()
+            .map(|(path, _)| path.file_name().unwrap().to_string_lossy().to_string())
+            .collect();
+        assert!(names.contains(&"proof.smt2".to_string()));
+        assert!(names.contains(&"model.tla".to_string()));
+        assert!(!names.iter().any(|name| name == "ignored.smt2"));
+        assert!(!names.contains(&"main.py".to_string()));
+    }
+
+    #[tokio::test]
+    async fn formal_level_without_artifacts_passes() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("main.py"), "print(1)").unwrap();
+        let engine = VerificationEngine::new(dir.path());
+        let (passed, score, details, artifacts) = engine.verify_formal().await;
+        assert!(passed);
+        assert_eq!(score, 100.0);
+        assert!(details.contains("No formal"), "{details}");
+        assert!(artifacts.is_empty());
     }
 }

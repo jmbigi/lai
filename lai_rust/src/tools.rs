@@ -656,6 +656,28 @@ pub(crate) fn run_with_timeout_confined(
     run_with_timeout(command, timeout)
 }
 
+/// Construye el comando de shell nativo para una línea de comando.
+///
+/// En Windows usa `raw_arg` para que `cmd.exe` reciba la línea sin que Rust
+/// escape las comillas internas como `\"`, lo que rompía `python -c "..."` y
+/// cualquier comando acotado con comillas (p. ej. `LAI_TEST_CMD`).
+pub(crate) fn shell_command(command_line: &str) -> Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut cmd = Command::new("cmd");
+        cmd.arg("/C");
+        cmd.raw_arg(command_line);
+        cmd
+    }
+    #[cfg(not(windows))]
+    {
+        let mut cmd = Command::new("sh");
+        cmd.arg("-c").arg(command_line);
+        cmd
+    }
+}
+
 /// Ejecuta un proceso con un límite de tiempo real.
 ///
 /// `Command::output()` no tiene timeout: si un test o un servidor se cuelga,
@@ -775,14 +797,37 @@ fn resolve_input_path(path: &str) -> (String, Option<String>) {
     (path.to_string(), None)
 }
 
+/// Resuelve una ruta relativa contra el workspace del contexto.
+///
+/// Sin esto, las herramientas de lectura ignoraban `ToolContext::working_dir`
+/// y usaban el cwd del proceso: el ejecutor de planes y cualquier consumidor
+/// que fije workspace leían el directorio equivocado (medido en la batería e2e
+/// 2026-12-16: la ejecución caía a 6/32 por rutas inexistentes).
+fn resolve_tool_path(path: &str, working_dir: Option<&str>) -> String {
+    if Path::new(path).is_absolute() {
+        return path.to_string();
+    }
+    match working_dir.filter(|dir| !dir.is_empty()) {
+        Some(dir) => Path::new(dir).join(path).to_string_lossy().to_string(),
+        None => path.to_string(),
+    }
+}
+
+#[cfg(test)]
 fn read_file_tool(args: &HashMap<String, Value>) -> Result<String> {
+    read_file_tool_in(args, None)
+}
+
+fn read_file_tool_in(args: &HashMap<String, Value>, working_dir: Option<&str>) -> Result<String> {
     const DEFAULT_LINES: usize = 400;
     const MAX_LINES: usize = 2_000;
 
-    let path = arg_str(args, "path", "");
-    if path.is_empty() {
+    let raw_path = arg_str(args, "path", "");
+    if raw_path.is_empty() {
         return Err(anyhow::anyhow!("read_file requires a non-empty 'path'"));
     }
+    let path = resolve_tool_path(raw_path, working_dir);
+    let path = path.as_str();
     if !arg_bool(args, "allow_sensitive_read", false) {
         if let Some(reason) = sensitive_read_violation(path) {
             return Err(anyhow::anyhow!(
@@ -877,14 +922,20 @@ fn read_file_tool(args: &HashMap<String, Value>) -> Result<String> {
 }
 
 /// Search files with a literal or regex matcher, skipping build/VCS noise.
+#[cfg(test)]
 fn grep_tool(args: &HashMap<String, Value>) -> Result<String> {
+    grep_tool_in(args, None)
+}
+
+fn grep_tool_in(args: &HashMap<String, Value>, working_dir: Option<&str>) -> Result<String> {
     const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
 
     let pattern = arg_str(args, "pattern", "");
     if pattern.is_empty() {
         return Err(anyhow::anyhow!("grep requires a non-empty 'pattern'"));
     }
-    let (path, path_note) = resolve_input_path(arg_str(args, "path", "."));
+    let input = resolve_tool_path(arg_str(args, "path", "."), working_dir);
+    let (path, path_note) = resolve_input_path(&input);
     let path = path.as_str();
     if let Some(reason) = sensitive_read_violation(path) {
         return Err(anyhow::anyhow!(
@@ -993,9 +1044,15 @@ fn grep_tool(args: &HashMap<String, Value>) -> Result<String> {
 }
 
 /// Find files by glob without panicking on an invalid pattern.
+#[cfg(test)]
 fn find_files_tool(args: &HashMap<String, Value>) -> Result<String> {
+    find_files_tool_in(args, None)
+}
+
+fn find_files_tool_in(args: &HashMap<String, Value>, working_dir: Option<&str>) -> Result<String> {
     let pattern = arg_str(args, "pattern", "*");
-    let (path, path_note) = resolve_input_path(arg_str(args, "path", "."));
+    let input = resolve_tool_path(arg_str(args, "path", "."), working_dir);
+    let (path, path_note) = resolve_input_path(&input);
     let path = path.as_str();
     if !Path::new(path).exists() {
         return Err(anyhow::anyhow!(
@@ -1029,6 +1086,23 @@ fn find_files_tool(args: &HashMap<String, Value>) -> Result<String> {
     }
     if let Some(note) = &path_note {
         eprintln!("find_files: {note}");
+    }
+    if matches.is_empty() {
+        // Sin coincidencias, el vacío no enseña nada al modelo: se sugiere el
+        // siguiente paso verificable (patrón más amplio con el nombre base).
+        let stem = Path::new(pattern)
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let suggestion = if stem.is_empty() || stem == "*" {
+            format!("Prueba list_dir en '{path}' para ver la estructura real.")
+        } else {
+            format!(
+                "No se encontró '{pattern}'. Prueba un patrón más amplio, p. ej. '*{stem}*' \
+                 (o list_dir en '{path}' para ver la estructura real)."
+            )
+        };
+        return Ok(format!("[]\n{suggestion}"));
     }
     Ok(serde_json::to_string(&matches)?)
 }
@@ -1753,8 +1827,14 @@ fn edit_file_tool(args: &HashMap<String, Value>) -> Result<String> {
     ))
 }
 
+#[cfg(test)]
 fn list_dir_tool(args: &HashMap<String, Value>) -> Result<String> {
-    let (path, _note) = resolve_input_path(arg_str(args, "path", "."));
+    list_dir_tool_in(args, None)
+}
+
+fn list_dir_tool_in(args: &HashMap<String, Value>, working_dir: Option<&str>) -> Result<String> {
+    let input = resolve_tool_path(arg_str(args, "path", "."), working_dir);
+    let (path, _note) = resolve_input_path(&input);
     let path = path.as_str();
     let mut entries: Vec<String> = fs::read_dir(path)
         .map_err(|e| anyhow::anyhow!("list_dir {path}: {e}"))?
@@ -2330,18 +2410,7 @@ fn run_shell_tool_with(args: &HashMap<String, Value>, require_sandbox: bool) -> 
         run_with_timeout(cmd, Duration::from_secs(timeout_secs as u64))?
     } else {
         // Use appropriate shell for the OS
-        #[cfg(target_os = "windows")]
-        let mut cmd = {
-            let mut cmd = Command::new("cmd");
-            cmd.arg("/C").arg(command);
-            cmd
-        };
-        #[cfg(not(target_os = "windows"))]
-        let mut cmd = {
-            let mut cmd = Command::new("sh");
-            cmd.arg("-c").arg(command);
-            cmd
-        };
+        let mut cmd = shell_command(command);
         if let Some(cwd) = cwd {
             cmd.current_dir(cwd);
         }
@@ -2429,8 +2498,8 @@ impl ToolRegistry {
         self.tools.insert(name.to_string(), wrapped);
     }
     fn register_core_tools(&mut self) {
-        self.register_tool("read_file", |args, _ctx| async move {
-            read_file_tool(&args).map(|s| ToolResponseType::Text {
+        self.register_tool("read_file", |args, ctx| async move {
+            read_file_tool_in(&args, ctx.working_dir.as_deref()).map(|s| ToolResponseType::Text {
                 content: s,
                 metadata: None,
             })
@@ -2453,8 +2522,8 @@ impl ToolRegistry {
                 metadata: None,
             })
         });
-        self.register_tool("list_dir", |args, _ctx| async move {
-            list_dir_tool(&args).map(|s| ToolResponseType::Text {
+        self.register_tool("list_dir", |args, ctx| async move {
+            list_dir_tool_in(&args, ctx.working_dir.as_deref()).map(|s| ToolResponseType::Text {
                 content: s,
                 metadata: None,
             })
@@ -2478,14 +2547,14 @@ impl ToolRegistry {
                 }
             })
         });
-        self.register_tool("grep", |args, _ctx| async move {
-            grep_tool(&args).map(|s| ToolResponseType::Text {
+        self.register_tool("grep", |args, ctx| async move {
+            grep_tool_in(&args, ctx.working_dir.as_deref()).map(|s| ToolResponseType::Text {
                 content: s,
                 metadata: None,
             })
         });
-        self.register_tool("find_files", |args, _ctx| async move {
-            find_files_tool(&args).map(|s| ToolResponseType::Text {
+        self.register_tool("find_files", |args, ctx| async move {
+            find_files_tool_in(&args, ctx.working_dir.as_deref()).map(|s| ToolResponseType::Text {
                 content: s,
                 metadata: None,
             })
@@ -2991,6 +3060,69 @@ mod tests {
         value.to_string()
     }
 
+    #[tokio::test]
+    async fn read_tools_resolve_paths_against_context_working_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("hello.txt"), "hola working dir\n").unwrap();
+        std::fs::create_dir_all(dir.path().join("sub")).unwrap();
+        std::fs::write(dir.path().join("sub/x.py"), "def x():\n    return 1\n").unwrap();
+
+        let registry = ToolRegistry::new();
+        let ctx = ToolContext::new().with_working_dir(dir.path().to_string_lossy().to_string());
+
+        let read = registry
+            .call_tool("read_file", args(json!({"path": "hello.txt"})), ctx.clone())
+            .await
+            .unwrap();
+        match read {
+            ToolResponseType::Text { content, .. } => {
+                assert!(content.contains("hola working dir"), "{content}")
+            }
+            other => panic!("read_file devolvió {other:?}"),
+        }
+
+        let list = registry
+            .call_tool("list_dir", args(json!({"path": "sub"})), ctx.clone())
+            .await
+            .unwrap();
+        match list {
+            ToolResponseType::Text { content, .. } => {
+                assert!(content.contains("x.py"), "{content}")
+            }
+            other => panic!("list_dir devolvió {other:?}"),
+        }
+
+        let grep = registry
+            .call_tool(
+                "grep",
+                args(json!({"pattern": "return 1", "path": "sub"})),
+                ctx.clone(),
+            )
+            .await
+            .unwrap();
+        match grep {
+            ToolResponseType::Text { content, .. } => {
+                assert!(content.contains("x.py"), "{content}")
+            }
+            other => panic!("grep devolvió {other:?}"),
+        }
+
+        let find = registry
+            .call_tool(
+                "find_files",
+                args(json!({"pattern": "*.py", "path": "."})),
+                ctx,
+            )
+            .await
+            .unwrap();
+        match find {
+            ToolResponseType::Text { content, .. } => {
+                assert!(content.contains("x.py"), "{content}")
+            }
+            other => panic!("find_files devolvió {other:?}"),
+        }
+    }
+
     #[test]
     fn read_file_honours_line_range() {
         let dir = tempfile::tempdir().unwrap();
@@ -3122,6 +3254,24 @@ mod tests {
 
         assert!(out.contains("a.rs"), "{out}");
         assert!(!out.contains("ignored.txt"), "{out}");
+    }
+
+    /// Sin coincidencias no se devuelve un vacío mudo: se sugiere el
+    /// siguiente paso verificable con un patrón más amplio.
+    #[test]
+    fn find_files_suggests_wider_pattern_when_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let out = find_files_tool(&args(json!({
+            "pattern": "pprint.py",
+            "path": dir.path().to_string_lossy()
+        })))
+        .unwrap();
+        assert!(out.starts_with("[]"), "{out}");
+        assert!(
+            out.contains("*pprint*"),
+            "debe sugerir patrón amplio: {out}"
+        );
+        assert!(out.contains("list_dir"), "{out}");
     }
 
     #[test]

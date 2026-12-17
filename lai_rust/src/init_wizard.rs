@@ -1844,7 +1844,51 @@ pub async fn cmd_init(
 }
 
 /// REQ-045: Asistente de configuración y diagnóstico de instalación
-pub async fn cmd_doctor(json: bool, need_mb: Option<u64>) -> Result<()> {
+/// Resultado de la sonda de tool calling de `doctor --strict`.
+#[derive(Debug, PartialEq, Eq)]
+enum ToolProbe {
+    /// El modelo emitió `tool_calls` nativas.
+    Native,
+    /// Emitió la llamada como texto JSON/XML que lai puede parsear.
+    Text,
+    /// No pidió ninguna herramienta.
+    None,
+}
+
+fn classify_tool_probe(message: &crate::llm::Message) -> ToolProbe {
+    let has_native = message
+        .tool_calls
+        .as_ref()
+        .is_some_and(|calls| calls.iter().any(|call| call.function.name == "ping"));
+    if has_native {
+        return ToolProbe::Native;
+    }
+    let has_text = crate::commands::parse_tool_calls_from_text(&message.content)
+        .iter()
+        .any(|call| call.get("tool").and_then(|value| value.as_str()) == Some("ping"));
+    if has_text {
+        ToolProbe::Text
+    } else {
+        ToolProbe::None
+    }
+}
+
+pub async fn cmd_doctor(
+    json: bool,
+    need_mb: Option<u64>,
+    strict: bool,
+    model: &str,
+    base_url: &str,
+) -> Result<()> {
+    // `--json` mantiene un esquema estable de admisión. `--strict` necesita
+    // texto y código de salida; combinarlos en silencio ocultaría una de las
+    // dos señales, así que se rechaza explícitamente.
+    if json && strict {
+        anyhow::bail!(
+            "--strict no se combina con --json; usa --json para admisión o --strict para texto"
+        );
+    }
+
     // P0 #1: admisión de hardware. Se calcula siempre; con `--json` es lo
     // único que se imprime, para que un script pueda consumirlo.
     let cwd = std::env::current_dir()?;
@@ -1853,7 +1897,7 @@ pub async fn cmd_doctor(json: bool, need_mb: Option<u64>) -> Result<()> {
 
     if json {
         println!("{}", serde_json::to_string_pretty(&admission)?);
-        // Fail-closed: un script que consuma la admisión debe poder ramificar
+        // Fail-closed: un script que consume la admisión debe poder ramificar
         // por el código de salida, no parsear el veredicto.
         if matches!(admission.status, crate::admission::Admission::Reject) {
             std::process::exit(2);
@@ -2024,21 +2068,84 @@ pub async fn cmd_doctor(json: bool, need_mb: Option<u64>) -> Result<()> {
             );
         }
     }
-    // Test de inferencia de 1 token contra el runtime local, si hay modelo.
-    match crate::llm::LlmClient::new(
-        "http://127.0.0.1:11434/v1".to_string(),
-        "qwen2.5:1.5b".to_string(),
-    )
-    .chat("responde solo: ok")
-    .await
-    {
+    // Verificadores formales que la puerta de `auto` usará si la sesión toca
+    // artefactos `.dfy`/`.smt2`/`.tla`. Se declara su ausencia; no se asume.
+    let mut missing_formal = Vec::new();
+    for tool in ["dafny", "z3", "tlc"] {
+        match which::which(tool) {
+            Ok(path) => println!("  ✓ verificador formal {tool}: {}", path.display()),
+            Err(_) => missing_formal.push(tool),
+        }
+    }
+    if !missing_formal.is_empty() {
+        println!(
+            "  · verificadores formales ausentes: {} (la puerta de auto bloqueará \
+             solo si se toca un artefacto de ese tipo)",
+            missing_formal.join(", ")
+        );
+    }
+    // Test de inferencia de 1 token contra el modelo configurado, no contra un
+    // modelo hardcodeado: un doctor que prueba otro modelo da falsos positivos.
+    let llm = crate::llm::LlmClient::new(base_url.to_string(), model.to_string());
+    match llm.chat("responde solo: ok").await {
         Ok(text) => println!(
-            "  ✓ Inferencia local (1 petición): {}",
+            "  ✓ Inferencia local ({model}): {}",
             text.trim().chars().take(40).collect::<String>()
         ),
         Err(e) => warnings.push(format!(
-            "no se pudo completar una petición de inferencia local: {e} (¿Ollama levantado?)"
+            "no se pudo completar una petición de inferencia local con '{model}': {e} \
+             (¿está levantado el endpoint {base_url}?)"
         )),
+    }
+
+    // `--strict`: el modelo configurado debe emitir una tool call real. No basta
+    // con que el endpoint acepte el campo `tools`: Ollama puede devolver el
+    // JSON como texto y el modelo responder "ok" ignorando las herramientas
+    // (medido con qwen2.5-coder:7b, 0/105 tool_calls nativas). Se prueba una
+    // petición real y se exige una llamada a `ping`, nativa o parseable.
+    if strict {
+        let tools = vec![serde_json::json!({
+            "type": "function",
+            "function": {
+                "name": "ping",
+                "description": "Devuelve pong",
+                "parameters": {
+                    "type": "object",
+                    "properties": {},
+                    "required": []
+                }
+            }
+        })];
+        let messages = vec![crate::llm::Message {
+            role: "user".to_string(),
+            content: "Llama a la herramienta ping ahora. No respondas con texto.".to_string(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        }];
+        match llm
+            .chat_with_tools(messages, Some(tools), Some("auto".to_string()))
+            .await
+        {
+            Ok(message) => match classify_tool_probe(&message) {
+                ToolProbe::Native => {
+                    println!("  ✓ Tool calling nativo: '{model}' emite tool_calls")
+                }
+                ToolProbe::Text => warnings.push(format!(
+                    "'{model}' no emite tool_calls nativas; lai usará el parser de texto. \
+                     Funciona (medido 95,2 % en n=105), pero un modelo con tools nativas es más fiable"
+                )),
+                ToolProbe::None => issues.push(format!(
+                    "modelo '{model}' no emitió ninguna llamada a 'ping' en {base_url}: \
+                     no usa las herramientas ni en nativo ni en texto. Usa un modelo con \
+                     tool calling o corrige ~/.config/lai/config.yaml"
+                )),
+            },
+            Err(e) => issues.push(format!(
+                "modelo '{model}' no soporta tool calling en {base_url}: {e}. \
+                 Usa --model qwen2.5-coder:7b o qwen3:8b, o corrige ~/.config/lai/config.yaml"
+            )),
+        }
     }
 
     // Summary
@@ -2059,6 +2166,12 @@ pub async fn cmd_doctor(json: bool, need_mb: Option<u64>) -> Result<()> {
             }
         }
         println!("\n💡 Ejecuta 'lai init' para corregir");
+    }
+
+    if strict && !issues.is_empty() {
+        // `--strict` es una puerta para scripts/CI: no basta con imprimir el
+        // problema, el proceso debe fallar.
+        std::process::exit(1);
     }
 
     Ok(())
@@ -2200,5 +2313,42 @@ mod tests {
             );
             assert!(m.vram_required_gb > 0.0, "vram inválida en {}", m.name);
         }
+    }
+
+    #[test]
+    fn tool_probe_distinguishes_native_text_and_none() {
+        use crate::llm::{Message, ToolCall, ToolFunction};
+
+        let message = |content: &str, calls: Option<Vec<ToolCall>>| Message {
+            role: "assistant".into(),
+            content: content.into(),
+            tool_calls: calls,
+            tool_call_id: None,
+            name: None,
+        };
+
+        let native = message(
+            "",
+            Some(vec![ToolCall {
+                id: "1".into(),
+                call_type: "function".into(),
+                function: ToolFunction {
+                    name: "ping".into(),
+                    arguments: "{}".into(),
+                },
+            }]),
+        );
+        assert_eq!(classify_tool_probe(&native), ToolProbe::Native);
+
+        let text = message(r#"{"name": "ping", "arguments": {}}"#, None);
+        assert_eq!(classify_tool_probe(&text), ToolProbe::Text);
+
+        // Responder "ok" ignorando las herramientas no es tool calling.
+        let none = message("ok", None);
+        assert_eq!(classify_tool_probe(&none), ToolProbe::None);
+
+        // Una llamada a otra herramienta no satisface la sonda.
+        let other = message(r#"{"name": "bash", "arguments": {"command": "ls"}}"#, None);
+        assert_eq!(classify_tool_probe(&other), ToolProbe::None);
     }
 }

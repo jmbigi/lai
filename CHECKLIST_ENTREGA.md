@@ -95,7 +95,7 @@ better-project).
 - [ ] Las operaciones son idempotentes y tienen timeouts/reintentos acotados.
 - [ ] Los despliegues usan staging/canary/aprobación humana cuando aplica.
 
-## 11. Cadena de suministro, consumo, embeddings y modelos locales ultra-ligeros (P0.18–P0.20, Regla 19)
+## 11. Cadena de suministro, consumo, embeddings y modelos locales ultra-ligeros (P0.18–P0.20, Reglas 19/21)
 
 - [ ] Revisé SBOM y vulnerabilidades de las dependencias nuevas.
 - [ ] Los límites de consumo (tokens, coste, tiempo) están declarados.
@@ -106,6 +106,17 @@ better-project).
       limitaciones y criterios de validación. Pipeline reproducible local
       (curación → LoRA/QLoRA en CPU → GGUF → eval). Salidas que afecten código
       o decisiones críticas se contrastaron con fuentes primarias.
+- [ ] **Tablero de programación autónoma** (Regla 21): si el cambio afecta una
+      capacidad, actualicé la fila correspondiente en
+      `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` con evidencia, causa y siguiente
+      mejora; la fecha tiene ≤30 días y toda nota <80 está justificada (y <60
+      declara bloqueo). Verificación:
+      `python3 scripts/check_autonomy_scores.py`.
+- [ ] **Demostrar avances** (Regla 22): el cambio incluye metodología
+      (antes/después o medición con n y criterio), investigación (fuente o
+      experimento que lo sustenta) y funcionalidad (código, test o medición
+      reproducible). Si es solo una idea, se presenta como propuesta. Añadí la
+      fila fechada en `DOCS/AVANCES.md` con el roadmap antes→después.
 
 ---
 
@@ -114,6 +125,7 @@ better-project).
 ```bash
 # Verificación específica de metarreglas
 python3 scripts/check_metarules.py
+python3 scripts/check_autonomy_scores.py
 
 # Python (legado)
 python3 -m py_compile lai.py

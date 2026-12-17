@@ -22,6 +22,7 @@ A comprehensive CLI tool for reviewing, repairing, and improving any code projec
 4. **Tool calling**: AutoMode uses llama.cpp native function calling (not keyword heuristics).
 5. **Loopback only**: `serve` binds to `127.0.0.1:8082` by default; gateway binds to `127.0.0.1:8081`.
 6. **Regla 18**: Before concluding a technique "does not help", prove it had a fair chance: valid regime, equal resources, verified mechanism (no silent fallback), pre-registered prediction and honest falsification. Protects evaluation from confirmation bias and from the agent's own pre-training bias. See `DOCUMENTACION_REGLAS.md`.
+7. **Regla 21**: Maintain exactly 20 autonomy scoreboard categories scored 0–100 with real local evidence, a reason for every low score and a next verifiable improvement. Scores below 80 require a root cause; below 60 require a declared blocker. Verified by `scripts/check_autonomy_scores.py` (`make autonomy-scores`). See `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`.
 
 ## Governance and metarules
 
@@ -39,6 +40,9 @@ operational adaptation lives in:
   `DOCS/decisions/` — traceability, versioned knowledge, lessons and ADRs.
 - `scripts/check_metarules.py` — verifier run by `make metarules`, included in
   `make check` and pre-commit.
+- `scripts/check_autonomy_scores.py` — verifier for the 20-category autonomy
+  scoreboard (Regla 21), run by `make autonomy-scores`, included in `make check`
+  and pre-commit.
 
 ## Architecture
 
@@ -236,7 +240,7 @@ principales.
 | `swe-estimate` | Estimación de capacidad SWE (Wilson 95 %, tamaño de muestra) desde un `report.json` |
 | `modelos-locales` | Regenera `DOCS/MODELOS_LOCALES.md` desde el registro (Regla 13) |
 | `specialist` | Especialistas LoRA/QLoRA: `train`, `quantize`, `validate`, `list`, `pipeline` |
-| `init` / `doctor` | Asistente de instalación y diagnóstico |
+| `init` / `doctor` | Asistente de instalación y diagnóstico; `doctor --strict` falla si el modelo configurado no soporta tool calling |
 | `tui` | Interfaz de terminal |
 | `mcp` / `acp` | Servidor MCP (stdio o `127.0.0.1`) y servidor ACP para editores |
 | `git` | Gestión de worktrees de git |
@@ -507,6 +511,8 @@ lai manages three local services:
 | [`TOP10_IMPROVEMENTS.md`](TOP10_IMPROVEMENTS.md) | Top 10 prioritised improvements with plan and rationale |
 | [`DOCS/README.md`](DOCS/README.md) | Index of every document in `DOCS/` |
 | [`DOCS/REGLAS_METAPROYECTOS.md`](DOCS/REGLAS_METAPROYECTOS.md) | Adapted thinker/better-ai/better-project ruleset |
+| [`DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`](DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md) | 20-category autonomy scoreboard with evidence and low-score justifications (Regla 21) |
+| [`DOCS/INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md`](DOCS/INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md) | External evaluation studies behind the scoreboard (Reglas 17/21) |
 | [`DOCS/ROADMAP_GAMA_BAJA_2026-12-09.md`](DOCS/ROADMAP_GAMA_BAJA_2026-12-09.md) | Low-end hardware roadmap (frugal inference + 4–8 GB training) |
 | [`DOCS/REVISION_2026.md`](DOCS/REVISION_2026.md) | Technical review and research |
 | [`.docs/requirements/`](.docs/requirements/README.md) | `REQ-XXX` requirements and traceability |

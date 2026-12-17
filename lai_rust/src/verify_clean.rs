@@ -24,18 +24,7 @@ use std::time::{Duration, Instant};
 
 /// Shell nativo para los comandos autorizados del verificador.
 fn verification_shell(command: &str) -> Command {
-    #[cfg(windows)]
-    {
-        let mut cmd = Command::new("cmd");
-        cmd.arg("/C").arg(command);
-        cmd
-    }
-    #[cfg(not(windows))]
-    {
-        let mut cmd = Command::new("sh");
-        cmd.arg("-c").arg(command);
-        cmd
-    }
+    crate::tools::shell_command(command)
 }
 
 /// Estado acotado del veredicto. No es un booleano: `Inconclusive` es un

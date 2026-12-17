@@ -406,6 +406,11 @@ enum Commands {
         json: bool,
         #[arg(
             long,
+            help = "Fail if the configured model cannot use tool calling (chat/auto)"
+        )]
+        strict: bool,
+        #[arg(
+            long,
             help = "Memory the run needs in MB (weights + KV cache + runtime). \
                     Enables the admission decision against real free RAM."
         )]
@@ -1149,8 +1154,12 @@ async fn main() -> anyhow::Result<()> {
         }) => {
             cmd_init(model, auto, no_ollama, reset).await?;
         }
-        Some(Commands::Doctor { json, need_mb }) => {
-            cmd_doctor(json, need_mb).await?;
+        Some(Commands::Doctor {
+            json,
+            strict,
+            need_mb,
+        }) => {
+            cmd_doctor(json, need_mb, strict, &cli.model, &cli.base_url).await?;
         }
         // REQ-046: Interfaz de usuario terminal (TUI)
         Some(Commands::Tui) => {
