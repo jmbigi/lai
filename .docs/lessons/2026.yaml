@@ -2401,3 +2401,20 @@
     la escalera medida (1.7b/7b) antes de seguir invirtiendo en arnes.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-135
+  proyecto: lai
+  fase: medicion
+  categoria: evaluacion
+  problema: >-
+    En SWE real con contexto 16k, qwen3:1.7b (<=3B) produjo 4/8 parches
+    evaluables frente a 1/8 de qwen2.5-coder:7b, pero 0/8 resueltas en ambos:
+    generar un diff no es corregir el defecto. El modelo menor incluso supera
+    al mayor en produccion de parche con este arnes.
+  recomendacion: >-
+    Medir por separado "parche evaluable" y "resuelto"; no presentar la mejora
+    de produccion de diff como capacidad de resolucion. La siguiente palanca es
+    reparacion determinista/localizacion a nivel de hunk, no cambiar de modelo
+    a ciegas: el diff ya se genera.
+  estado: implementada
+  fecha: 2026-12-18

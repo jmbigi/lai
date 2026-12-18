@@ -622,3 +622,10 @@ de 0/8 parches y 5/8 placeholders a **1/8 parches y 0/8 placeholders**, pero
 siguió 0/8 resueltas: el parche tenía `IndentationError` y bucles duplicados.
 Arreglar el contexto era necesario y no suficiente. Registrada como
 `L-2026-134`.
+
+## 2026-12-18 — Generar el diff no es corregir el defecto
+
+Con contexto real 16k, `qwen3:1.7b` (≤3B) produjo **4/8 parches evaluables**
+frente a 1/8 del 7b, pero **0/8 resueltas** en ambos. El modelo menor incluso
+genera más diffs. Hay que medir «parche evaluable» y «resuelto» por separado y
+no confundirlos. Registrada como `L-2026-135`.
