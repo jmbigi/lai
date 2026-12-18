@@ -613,3 +613,12 @@ corrigió el cliente, pero `/api/ps` mostró que Ollama cargaba
 `context_length=4096`: el endpoint `/v1/chat/completions` ignora `num_ctx`. El
 SWE siguió 0/8 con placeholders en 5/8. Hay que fijar la ventana en el servidor
 (`OLLAMA_CONTEXT_LENGTH`) o usar la API nativa. Registrada como `L-2026-133`.
+
+## 2026-12-18 — El contexto real desbloquea el parche, no la corrección
+
+Ollama servía 4096 tokens aunque el cliente pidiera 16384. Al fijarlo en el
+servidor (`OLLAMA_CONTEXT_LENGTH=16384`, verificado en `/api/ps`), el 7b pasó
+de 0/8 parches y 5/8 placeholders a **1/8 parches y 0/8 placeholders**, pero
+siguió 0/8 resueltas: el parche tenía `IndentationError` y bucles duplicados.
+Arreglar el contexto era necesario y no suficiente. Registrada como
+`L-2026-134`.

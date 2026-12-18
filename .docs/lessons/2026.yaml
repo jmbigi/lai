@@ -2382,3 +2382,22 @@
     atribuir a la condensación de lai lo que trunca el servidor.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-134
+  proyecto: lai
+  fase: medicion
+  categoria: contexto
+  problema: >-
+    En SWE con qwen2.5-coder:7b el contexto efectivo de Ollama era 4096 aunque
+    el cliente declarara 16384: el endpoint /v1/chat/completions ignora num_ctx.
+    Al fijarlo en el servidor (OLLAMA_CONTEXT_LENGTH=16384, verificado en
+    /api/ps) el resultado cambió de 0/8 parches y 5/8 placeholders a 1/8
+    parches y 0/8 placeholders, pero 0/8 resueltas: el parche sale invalido
+    (IndentationError, bucles duplicados).
+  recomendacion: >-
+    Verificar siempre la ventana efectiva del servidor antes de medir agentes
+    con repos grandes. Arreglar el contexto es necesario y no suficiente: la
+    etapa siguiente (correccion del parche) exige capacidad; elegir modelo con
+    la escalera medida (1.7b/7b) antes de seguir invirtiendo en arnes.
+  estado: implementada
+  fecha: 2026-12-18
