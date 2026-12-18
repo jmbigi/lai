@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Control de `think` (Ollama)**: `LAI_OLLAMA_THINK=0` envía `think: false`
+  en la petición nativa, evitando que el razonamiento consuma `max_tokens` antes
+  de la tool call. Sin la variable no se envía. Ver
+  `DOCS/CAMBIOS_2026-12-17_THINK_CONTROL.md`.
 - **Memoria: límite real y registro de uso en `search`**: el resultado se
   trunca a `limit` (antes podía devolver hasta 20×) y cada entrada devuelta
   actualiza `access_count`/`last_accessed`, activando la relevancia por uso.

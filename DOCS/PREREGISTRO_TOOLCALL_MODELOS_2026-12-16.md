@@ -51,3 +51,16 @@ llamada. El arnés pasa a `max_tokens=2048` (el margen de `auto` es 4096).
 **Predicción (revisada):** `qwen3:8b` nativas > 0 y selección efectiva ≥ 90/105;
 `qwen3:1.7b` selección < 80/105. **Falsación:** si con 2048 `qwen3:8b` sigue en
 0 nativas y < 80/105, la limitación es del endpoint/arnés, no del modelo.
+
+## 7. Enmienda 3 — `think=false` y 1024 tokens
+
+La corrida con 2048 tokens agotó **3600 s** sin terminar (el thinking consume el
+presupuesto). Verificado con `curl`: Ollama acepta `"think": false` y con 1024
+tokens `qwen3:8b` emite `tool_calls` nativas en ~3,6 s.
+
+El cliente nativo envía `think` cuando `LAI_OLLAMA_THINK=0/1`; el arnés pasa a
+1024 tokens y la corrida de `qwen3` se ejecuta con `LAI_OLLAMA_THINK=0`.
+`qwen2.5-coder:7b` no se ve afectado (no razona).
+
+**Predicción:** nativas > 0 y selección ≥ 90/105 para `qwen3:8b`.
+**Falsación:** 0 nativas o < 80/105.

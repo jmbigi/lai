@@ -362,7 +362,7 @@ async fn tool_call_accuracy_full_profile() {
                 messages,
                 Some(schemas.clone()),
                 Some(ToolChoice::Auto),
-                2048,
+                1024,
             )
             .await
             .expect("llamada al modelo local");

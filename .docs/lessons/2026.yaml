@@ -1972,3 +1972,19 @@
     no solo que la busqueda devuelva algo.
   estado: implementada
   fecha: 2026-12-17
+
+- id: L-2026-109
+  proyecto: lai
+  fase: medicion
+  categoria: eficiencia
+  problema: >-
+    qwen3:8b consume el presupuesto de salida en thinking antes de emitir la
+    tool call: con 256 tokens daba 68/105 NO-CALL y con 2048 la medicion agoto
+    3600 s. El cliente nativo no permitia desactivar el razonamiento.
+  recomendacion: >-
+    Exponer el control de thinking (LAI_OLLAMA_THINK=0 -> think:false) y
+    verificar con una peticion simple antes de lanzar una campana. Declarar que
+    el campo es especifico del servidor (Ollama) y que sin el no cambia el
+    comportamiento. Ajustar max_tokens al regimen real, no al maximo.
+  estado: implementada
+  fecha: 2026-12-17

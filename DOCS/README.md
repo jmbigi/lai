@@ -164,6 +164,7 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2026-12-17_THINK_CONTROL.md](CAMBIOS_2026-12-17_THINK_CONTROL.md) | Control de `think` en el cliente nativo (`LAI_OLLAMA_THINK`) |
 | [CAMBIOS_2026-12-17_MEMORY_SEARCH.md](CAMBIOS_2026-12-17_MEMORY_SEARCH.md) | Memoria: `search` respeta `limit` y registra uso para la relevancia |
 | [CAMBIOS_2026-12-17_TRAINING_MANIFEST.md](CAMBIOS_2026-12-17_TRAINING_MANIFEST.md) | Manifiesto reproducible de entrenamiento (SHA-256 de dataset y config) |
 | [CAMBIOS_2026-12-17_HIERARCHY_VALIDATE.md](CAMBIOS_2026-12-17_HIERARCHY_VALIDATE.md) | Validación de invariantes del árbol jerárquico al cargar `PLAN_TREE.json` |

@@ -336,6 +336,9 @@ cargo install --path .
 - `auto` reads the real context window from `/props` when
   `LAI_CONTEXT_WINDOW` is unset.
 - `LAI_MODEL_TESTS=1` runs the slow real-model integration test (~8 min).
+- Razonamiento (Ollama): `LAI_OLLAMA_THINK=0` envía `think: false` en la
+  petición nativa; sin la variable no se envía el campo. Evita que el thinking
+  consuma `max_tokens` antes de la tool call (medido con qwen3:8b).
 - Modelos sin tool calling nativo: `lai --no-native-tools …` o
   `LAI_NATIVE_TOOLS=0` inyecta el catálogo de herramientas en el system prompt
   y usa los parsers de texto (`<tool_call>`, JSON, XML). Es opt-in porque el

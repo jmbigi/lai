@@ -414,6 +414,25 @@ pub struct NativeChatRequest {
     /// LAI establece 8192 por defecto; configurable con `LAI_CONTEXT_WINDOW`.
     #[serde(skip_serializing_if = "Option::is_none", rename = "num_ctx")]
     pub context_window: Option<i32>,
+    /// Activa/desactiva el razonamiento en modelos que lo soportan (Ollama).
+    /// `None` no envía el campo (comportamiento anterior). `LAI_OLLAMA_THINK=0`
+    /// lo desactiva, evitando que el thinking consuma el presupuesto de tokens.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub think: Option<bool>,
+}
+
+/// `LAI_OLLAMA_THINK`: `1/true/on` envía `think: true`; `0/false/off` lo
+/// desactiva; ausente no envía el campo (comportamiento anterior).
+fn resolve_think() -> Option<bool> {
+    parse_think(std::env::var("LAI_OLLAMA_THINK").ok().as_deref())
+}
+
+fn parse_think(value: Option<&str>) -> Option<bool> {
+    match value?.trim().to_ascii_lowercase().as_str() {
+        "1" | "true" | "yes" | "on" => Some(true),
+        "0" | "false" | "no" | "off" => Some(false),
+        _ => None,
+    }
 }
 
 /// Resuelve el `reasoning_effort` a enviar según el entorno.
@@ -430,7 +449,7 @@ fn resolve_reasoning_effort() -> Option<String> {
     )
 }
 
-fn parse_reasoning_effort(effort: Option<&str>, auto_think: Option<&str>) -> Option<String> {
+pub fn parse_reasoning_effort(effort: Option<&str>, auto_think: Option<&str>) -> Option<String> {
     if let Some(v) = effort {
         let v = v.trim().to_ascii_lowercase();
         if !v.is_empty() {
@@ -488,6 +507,8 @@ pub struct LlmClient {
     /// (parse_simulated_tool_calls, parse_bare_json_tool_calls,
     /// parse_xml_tool_calls) para extraer tool calls del texto generado.
     supports_native_tools: bool,
+    /// `think` para el endpoint nativo (Ollama). `None` no se envía.
+    think: Option<bool>,
     /// Tarea/sesión que originó las llamadas. Se propaga a la telemetría
     /// (`LlmCall.task_id`) para correlacionar task → LLM → tool en una misma
     /// traza. Sin ella se registra `unknown_task`, como antes.
@@ -542,6 +563,7 @@ impl LlmClient {
             allow_remote_redirects,
             client,
             task_id: "unknown_task".to_string(),
+            think: resolve_think(),
         }
     }
 
@@ -836,6 +858,7 @@ impl LlmClient {
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: Some(8192),
+            think: self.think,
         };
 
         let started = std::time::Instant::now();
@@ -1086,6 +1109,7 @@ impl LlmClient {
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: Some(8192),
+            think: self.think,
         };
 
         let started = std::time::Instant::now();
@@ -1235,6 +1259,7 @@ impl LlmClient {
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: Some(8192),
+            think: self.think,
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -1324,6 +1349,17 @@ mod tests {
         assert!(client.supports_native_tools());
         let client = client.with_supports_native_tools(false);
         assert!(!client.supports_native_tools());
+    }
+
+    #[test]
+    fn think_is_opt_in_and_parsed() {
+        assert_eq!(parse_think(None), None);
+        assert_eq!(parse_think(Some("0")), Some(false));
+        assert_eq!(parse_think(Some("false")), Some(false));
+        assert_eq!(parse_think(Some("OFF")), Some(false));
+        assert_eq!(parse_think(Some("1")), Some(true));
+        assert_eq!(parse_think(Some("true")), Some(true));
+        assert_eq!(parse_think(Some("quizas")), None);
     }
 
     #[test]
@@ -1523,6 +1559,7 @@ mod tests {
             json_schema: None,
             kv_cache_type: None,
             context_window: None,
+            think: None,
         };
         let json = serde_json::to_value(&payload).unwrap();
         assert_eq!(json["cache_prompt"], true);
@@ -1546,6 +1583,7 @@ mod tests {
             json_schema: None,
             kv_cache_type: None,
             context_window: None,
+            think: None,
         };
         let json = serde_json::to_value(&without).unwrap();
         assert!(
