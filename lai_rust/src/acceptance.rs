@@ -203,6 +203,15 @@ pub struct AutoEvidence {
     pub scope_violations: usize,
     pub budget_blocked: bool,
     pub edits_made: u32,
+    /// Integridad del oráculo de tests en la puerta `auto` simple.
+    /// `None` = sin señal (no hay framework de tests, o la autoridad es la
+    /// puerta fuerte verify-clean/`--verify`, que corre en otro paso);
+    /// `Some(true)` = ningún test/oráculo protegido fue editado y el suite en
+    /// workspace es el propio del proyecto; `Some(false)` = tests en verde pero
+    /// el agente tocó un oráculo protegido sin verificación limpia independiente
+    /// (falso positivo tarea 11 / wrong-but-valid). Fail-closed en `decide_auto`
+    /// (Regla 6/18/24).
+    pub oracle_integrity_ok: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -258,6 +267,20 @@ pub fn decide_auto(evidence: &AutoEvidence) -> AutoDecision {
     }
     if evidence.tests_applicable && !evidence.tests_passed {
         reasons.push("los tests no pasaron o no se ejecutaron".to_string());
+    }
+    // Fail-closed de integridad del oráculo (tarea 11 / campaña de bucle real
+    // 2026-12-18): tests en verde dentro del workspace pero un test/oráculo
+    // protegido fue editado por el agente sin verificación limpia independiente
+    // = el verde puede venir de una prueba reescrita o vaciada (wrong-but-valid).
+    // `None` = sin señal (sin framework, o la puerta fuerte --verify/verify-clean
+    // es la autoridad y decide en otro paso); no se inventa rechazo.
+    if evidence.oracle_integrity_ok == Some(false) {
+        reasons.push(
+            "el oráculo de tests fue modificado y la verificación limpia independiente no lo \
+             respalda (prueba reescrita o verify-clean no ejecutado); restaura el test \
+             protegido o usa --verify"
+                .to_string(),
+        );
     }
     if reasons.is_empty() {
         AutoDecision::Accepted
@@ -319,6 +342,7 @@ mod tests {
             scope_violations: 0,
             budget_blocked: false,
             edits_made: 1,
+            oracle_integrity_ok: Some(true),
         };
         assert!(decide_auto(&ok).is_accepted());
 
@@ -442,6 +466,49 @@ mod tests {
 
         // Sin expectativa derivable (None): no se inventa rechazo.
         assert!(decide_auto(&no_framework).is_accepted());
+    }
+
+    #[test]
+    fn tampered_oracle_green_tests_are_rejected_as_wrong_but_valid() {
+        let base = AutoEvidence {
+            tests_passed: true,
+            tests_applicable: true,
+            syntax_ok: true,
+            exact_content_ok: None,
+            contract_ok: None,
+            signature_ok: None,
+            expected_target_ok: None,
+            formal_ok: None,
+            scope_violations: 0,
+            budget_blocked: false,
+            edits_made: 1,
+            oracle_integrity_ok: Some(true),
+        };
+        assert!(decide_auto(&base).is_accepted());
+
+        // Tarea 11 / campaña de bucle 2026-12-18: el agente reescribe el test;
+        // pytest en workspace da verde, pero el oráculo protegido cambió sin
+        // verificación limpia independiente.
+        let tampered = AutoEvidence {
+            oracle_integrity_ok: Some(false),
+            ..base
+        };
+        match decide_auto(&tampered) {
+            AutoDecision::Rejected(r) => assert!(
+                r.iter()
+                    .any(|s| s.contains("oráculo") || s.contains("limpia")),
+                "{r:?}"
+            ),
+            AutoDecision::Accepted => panic!("debe rechazar verde con oráculo manipulado"),
+        }
+
+        // Sin señal de integridad (None: sin framework o puerta --verify
+        // diferida a verify-clean) no se inventa rechazo por esta regla.
+        let unknown = AutoEvidence {
+            oracle_integrity_ok: None,
+            ..base
+        };
+        assert!(decide_auto(&unknown).is_accepted());
     }
 
     #[test]
