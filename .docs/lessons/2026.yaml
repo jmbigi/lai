@@ -2296,3 +2296,20 @@
     la corrección semántica (escribir el contenido correcto).
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-129
+  proyecto: lai
+  fase: medicion
+  categoria: especializacion
+  problema: >-
+    Tres palancas de arnés (presupuesto 4->8, extracto real del test, guarda de
+    herramienta-como-ruta) no cerraron tareas con qwen2.5-0.5b. Faltaba aislar
+    si el techo era el arnés o el modelo.
+  recomendacion: >-
+    Medir siempre una escalada local de referencia con el mismo arnés antes de
+    concluir que el arnés es el cuello: qwen2.5-coder:7b resolvió 31/32 frente a
+    3/32 del 0,5B (14/16 vs 1/16 en el canario). Especializar sobre una base que
+    ya cierra tareas, no sobre una que no llega; y mantener la escalada como
+    opción medida (routing con compuerta), no como tabú.
+  estado: implementada
+  fecha: 2026-12-18

@@ -92,6 +92,7 @@ describe what was true on their date.
 | [PREREGISTRO_AGENTIC_REPARACION_PAREADO_2026-12-18.md](PREREGISTRO_AGENTIC_REPARACION_PAREADO_2026-12-18.md) | Pre-registro del A/B pareado intra-corrida (mismo servidor/tarea, con y sin extracto, orden alternado) |
 | [PREREGISTRO_AGENTIC_TOOLNAME_GUARD_2026-12-18.md](PREREGISTRO_AGENTIC_TOOLNAME_GUARD_2026-12-18.md) | Pre-registro de la guarda «nombre de herramienta como ruta» tras medir 20/58 fallos con ese patrón |
 | [MEDICION_AGENTIC_TOOLNAME_GUARD_2026-12-18.md](MEDICION_AGENTIC_TOOLNAME_GUARD_2026-12-18.md) | Pareado n=32: 3/32 vs 2/32, p=1,0; la guarda no mejora el cierre; queda apagada por defecto |
+| [MEDICION_ESCALADA_7B_2026-12-18.md](MEDICION_ESCALADA_7B_2026-12-18.md) | Escalada local medida: mismo arnés, 0,5B 3/32 vs 7b 31/32 y canario 1/16 vs 14/16; el techo es el modelo, no el arnés |
 | [MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md](MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md) | Pareado n=32: 3/32 vs 3/32 con 0 discordancias; el efecto anterior era ruido; extracto apagado por defecto |
 | [MEDICION_AGENTIC_REPARACION_2026-12-18.md](MEDICION_AGENTIC_REPARACION_2026-12-18.md) | Reparación guiada: v2 2/32 → 4/32 y coste por éxito 373 → 182 s; base 3/32 → 2/32; señal direccional sin potencia (p=0,625) |
 | [MEDICION_AGENTIC_BUDGET_2026-12-18.md](MEDICION_AGENTIC_BUDGET_2026-12-18.md) | Presupuesto 4 vs 8 iteraciones: base 4/32 vs v2 2/32; duplicar turnos no convierte mutaciones válidas en tareas; H-T1/H-T3 falsadas |
@@ -227,6 +228,7 @@ describe the state on their date and are not rewritten.
 | [CAMBIOS_2026-12-18_ARNES_CAUSAL_CANARIO.md](CAMBIOS_2026-12-18_ARNES_CAUSAL_CANARIO.md) | Indicadores leading (mutaciones válidas), gate de preflight con aborto barato, coste p50/p95 y canario de familias nuevas; nota 13 sigue en 45 |
 | [CAMBIOS_2026-12-18_PRESUPUESTO_ITERACIONES.md](CAMBIOS_2026-12-18_PRESUPUESTO_ITERACIONES.md) | Presupuesto 4 vs 8 iteraciones: hipótesis de test-time compute falsada; más turnos no cierran tareas y suben errores |
 | [CAMBIOS_2026-12-18_REPARACION_GUIADA.md](CAMBIOS_2026-12-18_REPARACION_GUIADA.md) | Reparación guiada con la salida real del test: mejora en el set congelado, **no replica** en el canario; se conserva sin atribuir mejora |
+| [CAMBIOS_2026-12-18_ESCALADA_7B.md](CAMBIOS_2026-12-18_ESCALADA_7B.md) | Escalada local 0,5B→7b con el mismo arnés: 3/32→31/32 y 1/16→14/16; el techo es el modelo; gate corregido para un brazo |
 | [CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md](CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md) | Reparación de argumentos de herramientas, guía de Args y comillas `cmd /S /C` en Windows; tests y piloto de memoria |
 | [CAMBIOS_2026-12-17_HARNESS_FASE2.md](CAMBIOS_2026-12-17_HARNESS_FASE2.md) | Procedencia de memoria, contratos jerárquicos opcionales, estado de perfiles lazy y bloqueos de routing/especialización/SWE |
 | [MEDICION_DESBLOQUEO_LORA_SWE_2026-12-17.md](MEDICION_DESBLOQUEO_LORA_SWE_2026-12-17.md) | Conversión LoRA PEFT→GGUF verificada con llama-server y estado real del harness SWE/oracle5; sin subir notas 13/14 |

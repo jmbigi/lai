@@ -573,3 +573,12 @@ El 34,5 % de los fallos usaba el nombre de una herramienta como ruta de archivo
 pareado dio 3/32 vs 2/32 (p=1,0): **explicar el error no cierra tareas**. La
 guarda queda opt-in. La causa sigue estando en la corrección semántica.
 Registrada como `L-2026-128`.
+
+## 2026-12-18 — El techo era el modelo, no el arnés
+
+Tres palancas de arnés no cerraron tareas con 0,5B. La medición de referencia
+con el mismo arnés y `qwen2.5-coder:7b` dio **31/32** en `tasks_v1` (vs 3/32) y
+**14/16** en el canario (vs 1/16), con 100 %/90,5 % de mutaciones válidas y
+4,1/7,5 s por éxito. Conclusión: especializar sobre una base que ya cierra
+tareas, y mantener la escalada local como opción medida con compuerta.
+Registrada como `L-2026-129`.

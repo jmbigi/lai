@@ -354,8 +354,21 @@ def preflight_verdict(summary: dict, min_pairs: int) -> tuple[bool, str]:
     la base sí (mecanismo muerto). No juzga calidad: evita quemar tiempo.
     """
     base, adapted = summary["base"], summary["adapted"]
+    # Ablación de un solo brazo: no hay comparación, solo se exige que el brazo
+    # presente logre actuar. Antes el gate abortaba una corrida válida de 7b.
     if base["n"] == 0 or adapted["n"] == 0:
-        return False, "gate: falta un brazo (¿--only-arm?)"
+        present = base if base["n"] else adapted
+        if present["n"] == 0:
+            return False, "gate: ningún brazo tiene ensayos"
+        if present["mutation_ok"] == 0:
+            return False, (
+                f"gate: el brazo único no logró ninguna mutación válida en "
+                f"{summary['n_pairs']} pares (arnés/endpoint roto)"
+            )
+        return True, (
+            f"gate OK (brazo único): mutaciones válidas "
+            f"{present['mutation_ok']}/{present['mutations']}"
+        )
     if summary["n_pairs"] < min_pairs:
         return False, f"gate: solo {summary['n_pairs']} de {min_pairs} pares"
     if base["mutation_ok"] == 0 and adapted["mutation_ok"] == 0:

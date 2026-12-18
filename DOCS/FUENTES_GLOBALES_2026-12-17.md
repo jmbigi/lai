@@ -57,3 +57,35 @@ resultados propios de LAI (Reglas 6, 12 y 21).
   (SEA-LION indica aceptación IJCNLP-AACL 2025; Multi-SWE-bench es arXiv:2504.02605).
 - El catálogo no cubre aún todas las regiones del mundo ni todos los idiomas;
   se amplía cuando el tema lo exige (Regla 25).
+
+## Anexo 2026-12-18 — Verificación de referencias citadas en la revisión del plan
+
+Se consultó la **API pública de arXiv** (solo lectura, HTTPS) para comprobar las
+referencias externas que la revisión del plan citaba por título. Resultado
+honesto: **4 verificadas, 3 no localizadas**. Las no localizadas no se usan como
+evidencia en ningún documento de medición.
+
+| Referencia | Estado | arXiv | Fecha | Autores (primeros) |
+|---|---|---|---|---|
+| Mingbird: A Local-First Agent Harness Enabling Small Open Models to Complete Real Tasks | verificada | 2610.02001 | 2026-10-01 | Hao Wang, Ting Huang |
+| Three Roles, One Model: Role Orchestration at Inference Time to Close the Performance Gap Between Small and Large Agents | verificada | 2604.11465 | 2026-04-13 | S. Aaron McClendon, Jorge Gallego-Feliciano, Stavros Zervoudakis |
+| Resolution Diagnostics for Paired LLM Evaluation | verificada | 2605.30315 | 2026-05-28 | Anany Kotawala |
+| The SWE-Bench Illusion: When State-of-the-Art LLMs Remember Instead of Reason | verificada | 2506.12286 | 2025-06-14 | Shanchao Liang, Spandan Garg, Roshanak Zilouchian Moghaddam |
+| «Who Should Own the Loop?» | **no localizada** por título en arXiv | — | — | — |
+| «validbutwrong» | **no localizada** por título en arXiv | — | — | — |
+| «StructureBench» | **no localizada** por título en arXiv | — | — | — |
+
+Consecuencias para lai (Reglas 17, 24, 25):
+
+- La tesis «el arnés es la palanca en modelos pequeños» queda **respaldada por
+  dos fuentes verificadas** (Mingbird 2610.02001; Three Roles 2604.11465), pero
+  **no se copian sus cifras** como resultados propios; las decisiones se toman
+  con las mediciones locales de este repositorio, que además son **negativas**
+  en tres palancas de arnés (presupuesto, extracto del test, guarda de ruta).
+- La advertencia sobre comparaciones pareadas sin potencia se apoya en
+  Resolution Diagnostics (2605.30315), coherente con el MDE no alcanzable
+  medido aquí.
+- La advertencia sobre contaminación de SWE-bench se cita como contexto
+  (2506.12286); lai no la usa para justificar ninguna nota.
+- Las tres referencias no localizadas **no se citan** en decisiones ni
+  mediciones: citarlas sería inventar procedencia (Regla 24).

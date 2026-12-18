@@ -55,13 +55,23 @@ def test_gate_aborts_when_fewer_pairs_than_requested():
     assert "pares" in message
 
 
-def test_gate_aborts_without_both_arms():
+def test_gate_passes_for_single_arm_ablation_when_it_acts():
+    """Ablación de un brazo (p. ej. solo 7b): basta con que ese brazo mute."""
     ab = _load()
     summary = _summary(2, 3)
-    summary["adapted"]["n"] = 0
+    summary["adapted"] = {"n": 0, "mutation_ok": 0, "mutations": 0, "success": 0}
+    ok, message = ab.preflight_verdict(summary, 4)
+    assert ok is True
+    assert "brazo único" in message
+
+
+def test_gate_aborts_for_single_arm_without_mutations():
+    ab = _load()
+    summary = _summary(0, 0)
+    summary["adapted"] = {"n": 0, "mutation_ok": 0, "mutations": 0, "success": 0}
     ok, message = ab.preflight_verdict(summary, 4)
     assert ok is False
-    assert "falta un brazo" in message
+    assert "brazo único" in message
 
 
 def test_classify_tool_activity_counts_failed_mutation():
