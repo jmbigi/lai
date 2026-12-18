@@ -1,0 +1,727 @@
+{
+  "schema": "lai.swe_refiner.v1",
+  "preregistration": "DOCS/PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md",
+  "predictions_in": "swebench/data/predictions/qwen3-8b.jsonl",
+  "predictions_in_sha256": "d7f7000e97e03db85b36e3def58ea30464337b10d2f0152feafef8ffba509f8e",
+  "predictions_out": "swebench/data/predictions/qwen3-8b-refined-n32.jsonl",
+  "limit": 32,
+  "instances": [
+    "astropy__astropy-14096",
+    "astropy__astropy-14995",
+    "django__django-10554",
+    "django__django-11087",
+    "django__django-11292",
+    "django__django-11433",
+    "django__django-11451",
+    "django__django-11740",
+    "django__django-11848",
+    "django__django-12155",
+    "django__django-12663",
+    "django__django-13023",
+    "django__django-13109",
+    "django__django-13121",
+    "django__django-13410",
+    "django__django-13417",
+    "django__django-13512",
+    "django__django-13551",
+    "django__django-13821",
+    "django__django-14007",
+    "django__django-14534",
+    "django__django-14792",
+    "django__django-14999",
+    "django__django-15268",
+    "django__django-15277",
+    "django__django-15467",
+    "django__django-15499",
+    "django__django-15569",
+    "django__django-15629",
+    "django__django-15930",
+    "django__django-16032",
+    "django__django-16082"
+  ],
+  "missing_from_predictions": [],
+  "accepted": 26,
+  "rejected": [
+    "django__django-11740",
+    "django__django-14007"
+  ],
+  "changed": [
+    "django__django-11433",
+    "django__django-11740",
+    "django__django-14007"
+  ],
+  "per_instance": {
+    "astropy__astropy-14096": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 7,
+        "lines_removed": 0,
+        "total_changes": 7
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 7,
+        "lines_removed": 0,
+        "total_changes": 7
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "ab3c628f661477b193bcb0dd85494a4ab7e4c4f86b28a67a83c93507c5c6b1ed",
+      "changed": false
+    },
+    "astropy__astropy-14995": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 2,
+        "lines_added": 11,
+        "lines_removed": 5,
+        "total_changes": 16
+      },
+      "after": {
+        "files": 1,
+        "hunks": 2,
+        "lines_added": 11,
+        "lines_removed": 5,
+        "total_changes": 16
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "89aeb00002951e9416b43af182860202564f4319b1640d7f3fbc08a4558f3a6e",
+      "changed": false
+    },
+    "django__django-10554": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 5,
+        "lines_removed": 3,
+        "total_changes": 8
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 5,
+        "lines_removed": 3,
+        "total_changes": 8
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "b561a48caef6414df2309eec2b312858bdd595b1567e8a394834b5297ad53d73",
+      "changed": false
+    },
+    "django__django-11087": {
+      "decision": "empty_input",
+      "refined": "",
+      "before": {
+        "total_changes": 0
+      },
+      "after": {
+        "total_changes": 0
+      },
+      "actions": []
+    },
+    "django__django-11292": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "eab0ed8730258d972b0100a254e3b183d57183d734a571d28f81df47039a0242",
+      "changed": false
+    },
+    "django__django-11433": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 2,
+        "hunks": 2,
+        "lines_added": 113,
+        "lines_removed": 5,
+        "total_changes": 118
+      },
+      "after": {
+        "files": 2,
+        "hunks": 2,
+        "lines_added": 113,
+        "lines_removed": 5,
+        "total_changes": 118
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "69858134145b2e701f3393c306f70d0bdf4c71b9862bcdc64a220900a2ef5a8a",
+      "changed": true
+    },
+    "django__django-11451": {
+      "decision": "empty_input",
+      "refined": "",
+      "before": {
+        "total_changes": 0
+      },
+      "after": {
+        "total_changes": 0
+      },
+      "actions": []
+    },
+    "django__django-11740": {
+      "decision": "rejected",
+      "reason": "el parche modifica una prueba: tests/migrations/migrations_test_apps/alter_fk/book_app/migrations/0001_initial.py",
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "after": {
+        "files": 0,
+        "hunks": 0,
+        "lines_added": 0,
+        "lines_removed": 0,
+        "total_changes": 0
+      },
+      "reduction_percent": 100.0,
+      "actions": [
+        {
+          "RejectedTouchesTests": {
+            "path": "tests/migrations/migrations_test_apps/alter_fk/book_app/migrations/0001_initial.py"
+          }
+        }
+      ],
+      "input_sha256": "e3b4a863894ed7cfe6b51e3cfc7892afc243d9b29bc5229126d030d685305d50",
+      "changed": true
+    },
+    "django__django-11848": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 5,
+        "lines_removed": 0,
+        "total_changes": 5
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 5,
+        "lines_removed": 0,
+        "total_changes": 5
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "58e0bfe4e8682c8afc5040d593883a023355d67ee457e8e10f99133db3afe7e3",
+      "changed": false
+    },
+    "django__django-12155": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "3de79c34deeea51cc3099ae5fad6bc619589acfc3de99a6a72ff895171f1df55",
+      "changed": false
+    },
+    "django__django-12663": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 2,
+        "lines_removed": 0,
+        "total_changes": 2
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 2,
+        "lines_removed": 0,
+        "total_changes": 2
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "3b62baf228cff9934a445ffe7b4cf8e144656cbd86cae9c3462996e32cdb5013",
+      "changed": false
+    },
+    "django__django-13023": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 2,
+        "lines_added": 10,
+        "lines_removed": 2,
+        "total_changes": 12
+      },
+      "after": {
+        "files": 1,
+        "hunks": 2,
+        "lines_added": 10,
+        "lines_removed": 2,
+        "total_changes": 12
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "1b952acfd634efe34a919a9003b52ddebd63604f1597f2614b5cfd60ef2e48f6",
+      "changed": false
+    },
+    "django__django-13109": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "4ea352e2d465c87b8db96edd4dc87161187dbf896a74df22c461cdc14ce72656",
+      "changed": false
+    },
+    "django__django-13121": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 28,
+        "total_changes": 29
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 28,
+        "total_changes": 29
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "ca0ae825cc3c001a53caec1ad41bfb64cf241701a6d206ecbac24cf5d55eea8f",
+      "changed": false
+    },
+    "django__django-13410": {
+      "decision": "empty_input",
+      "refined": "",
+      "before": {
+        "total_changes": 0
+      },
+      "after": {
+        "total_changes": 0
+      },
+      "actions": []
+    },
+    "django__django-13417": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 10,
+        "lines_removed": 0,
+        "total_changes": 10
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 10,
+        "lines_removed": 0,
+        "total_changes": 10
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "d55f0b25f14632c6ca8665f1119f7e28c3aa56cda8c34cbf8d94a9894754c866",
+      "changed": false
+    },
+    "django__django-13512": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "9d2a49066f0117200d6172777255a95528cd21c312ee082150f895d9502e8dee",
+      "changed": false
+    },
+    "django__django-13551": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "74067a0b48f483068280dbf9a556d6d5bcccc062a2d374390a2c6d5bb59f1a96",
+      "changed": false
+    },
+    "django__django-13821": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 2,
+        "lines_removed": 2,
+        "total_changes": 4
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 2,
+        "lines_removed": 2,
+        "total_changes": 4
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "7ee99dd6fd99afe6849b9e33eebdcd94d232ad3d0c1157d8a7fa496f3fbddb41",
+      "changed": false
+    },
+    "django__django-14007": {
+      "decision": "rejected",
+      "reason": "el parche modifica una prueba: tests/custom_pk/fields.py",
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 4,
+        "lines_removed": 4,
+        "total_changes": 8
+      },
+      "after": {
+        "files": 0,
+        "hunks": 0,
+        "lines_added": 0,
+        "lines_removed": 0,
+        "total_changes": 0
+      },
+      "reduction_percent": 100.0,
+      "actions": [
+        {
+          "RejectedTouchesTests": {
+            "path": "tests/custom_pk/fields.py"
+          }
+        }
+      ],
+      "input_sha256": "e7a5ff9665324769c83bac3d0c60805435e127c495bf8353defb988d73aacbb8",
+      "changed": true
+    },
+    "django__django-14534": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "2b4ad9000d9eb33d92be1fd30afaf3b235188071b9597fb1730984e13fa15394",
+      "changed": false
+    },
+    "django__django-14792": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 2,
+        "lines_added": 0,
+        "lines_removed": 309,
+        "total_changes": 309
+      },
+      "after": {
+        "files": 1,
+        "hunks": 2,
+        "lines_added": 0,
+        "lines_removed": 309,
+        "total_changes": 309
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "09c31e11ef13fd880850cb2cfa3e98da88c97b1ab54809405f1b42b429648979",
+      "changed": false
+    },
+    "django__django-14999": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 11,
+        "lines_removed": 10,
+        "total_changes": 21
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 11,
+        "lines_removed": 10,
+        "total_changes": 21
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "5336e56851758236168da98b130e2cad7035b5a02153028db70c3327d8a8070d",
+      "changed": false
+    },
+    "django__django-15268": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 2,
+        "lines_added": 3,
+        "lines_removed": 2,
+        "total_changes": 5
+      },
+      "after": {
+        "files": 1,
+        "hunks": 2,
+        "lines_added": 3,
+        "lines_removed": 2,
+        "total_changes": 5
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "9c4ba90eff2ca9aa84b2be22c59ebe15df33ba59d802f5d38839df16e1473543",
+      "changed": false
+    },
+    "django__django-15277": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 60,
+        "lines_removed": 14,
+        "total_changes": 74
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 60,
+        "lines_removed": 14,
+        "total_changes": 74
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "da9f7f75694ab14eee323300d21997bff7381fe51e3f5cd15358e17f9fca0ed4",
+      "changed": false
+    },
+    "django__django-15467": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 1,
+        "total_changes": 2
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "f74195d1f9bd0c59781de15f2c4a46f551b0c62797124663c3f1eec3ebe8ed03",
+      "changed": false
+    },
+    "django__django-15499": {
+      "decision": "empty_input",
+      "refined": "",
+      "before": {
+        "total_changes": 0
+      },
+      "after": {
+        "total_changes": 0
+      },
+      "actions": []
+    },
+    "django__django-15569": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 0,
+        "total_changes": 1
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 1,
+        "lines_removed": 0,
+        "total_changes": 1
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "cb46482874d5a90b27bc823248fbf34eab6b7b3409703c60a77c33948dd54933",
+      "changed": false
+    },
+    "django__django-15629": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 2,
+        "lines_added": 51,
+        "lines_removed": 405,
+        "total_changes": 456
+      },
+      "after": {
+        "files": 1,
+        "hunks": 2,
+        "lines_added": 51,
+        "lines_removed": 405,
+        "total_changes": 456
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "5c4ffa540e94aab8a62dacf5a9f055db0cb784ffa68c3be1f8828da3e0f6037c",
+      "changed": false
+    },
+    "django__django-15930": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 2,
+        "lines_removed": 0,
+        "total_changes": 2
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 2,
+        "lines_removed": 0,
+        "total_changes": 2
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "9fd5d695e8d0323d341df2cf9bae37f148b38d82f1cc2890078a1e3f2e543c8b",
+      "changed": false
+    },
+    "django__django-16032": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 2,
+        "lines_added": 1,
+        "lines_removed": 297,
+        "total_changes": 298
+      },
+      "after": {
+        "files": 1,
+        "hunks": 2,
+        "lines_added": 1,
+        "lines_removed": 297,
+        "total_changes": 298
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "bdad5627476c3c12e46aff5da3cb2088e63e148ad0fa157e9bbb02e5f0e49e8c",
+      "changed": false
+    },
+    "django__django-16082": {
+      "decision": "acceptable",
+      "reason": null,
+      "before": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 2,
+        "lines_removed": 0,
+        "total_changes": 2
+      },
+      "after": {
+        "files": 1,
+        "hunks": 1,
+        "lines_added": 2,
+        "lines_removed": 0,
+        "total_changes": 2
+      },
+      "reduction_percent": 0.0,
+      "actions": [],
+      "input_sha256": "f602ab06e6c7e3a00453cf8b2f68a97c443f8bab146efc3f1a573f148811f307",
+      "changed": false
+    }
+  }
+}

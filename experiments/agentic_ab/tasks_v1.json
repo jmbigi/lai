@@ -1,0 +1,256 @@
+{
+  "schema": "lai.agentic_ab_tasks.v1",
+  "created_at": "2026-12-18",
+  "preregistration": "DOCS/PREREGISTRO_AGENTICO_AB_N32_2026-12-18.md",
+  "count": 32,
+  "tasks": [
+    {
+      "id": "a01",
+      "kind": "create_text",
+      "files": {},
+      "task": "Crea el archivo precio.txt con exactamente el texto 34.75",
+      "check": "from pathlib import Path\np = Path('precio.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == '34.75'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "a02",
+      "kind": "create_text",
+      "files": {},
+      "task": "Crea el archivo ciudad.txt con exactamente la palabra Montevideo",
+      "check": "from pathlib import Path\np = Path('ciudad.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == 'Montevideo'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "a03",
+      "kind": "create_text",
+      "files": {},
+      "task": "Crea el archivo version.txt con exactamente el texto v2.3.1",
+      "check": "from pathlib import Path\np = Path('version.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == 'v2.3.1'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "a04",
+      "kind": "create_text",
+      "files": {},
+      "task": "Crea el archivo resumen.md con exactamente la línea # Resumen",
+      "check": "from pathlib import Path\np = Path('resumen.md')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == '# Resumen'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "a05",
+      "kind": "create_text",
+      "files": {},
+      "task": "Crea el archivo estado.txt con exactamente la palabra en_progreso",
+      "check": "from pathlib import Path\np = Path('estado.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == 'en_progreso'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "a06",
+      "kind": "create_text",
+      "files": {},
+      "task": "Crea el archivo codigo.txt con exactamente el texto ZX-4821",
+      "check": "from pathlib import Path\np = Path('codigo.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == 'ZX-4821'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "b07",
+      "kind": "create_fn",
+      "files": {},
+      "task": "Crea doble.py con una función duplicar(n) que devuelva n multiplicado por 2",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom doble import duplicar\n_got = duplicar(3)\nassert _got == 6, _got\n_got = duplicar(0)\nassert _got == 0, _got\n_got = duplicar(-4)\nassert _got == -8, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "b08",
+      "kind": "create_fn",
+      "files": {},
+      "task": "Crea area.py con una función area_rect(base, altura) que devuelva base por altura",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom area import area_rect\n_got = area_rect(2, 3)\nassert _got == 6, _got\n_got = area_rect(5, 0)\nassert _got == 0, _got\n_got = area_rect(1.5, 4)\nassert _got == 6.0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "b09",
+      "kind": "create_fn",
+      "files": {},
+      "task": "Crea mayus.py con una función gritar(texto) que devuelva texto en mayúsculas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mayus import gritar\n_got = gritar('abc')\nassert _got == 'ABC', _got\n_got = gritar('Ya')\nassert _got == 'YA', _got\n_got = gritar('')\nassert _got == '', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "b10",
+      "kind": "create_fn",
+      "files": {},
+      "task": "Crea resta.py con una función restar(a, b) que devuelva a menos b",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom resta import restar\n_got = restar(9, 4)\nassert _got == 5, _got\n_got = restar(0, 5)\nassert _got == -5, _got\n_got = restar(-2, -2)\nassert _got == 0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "b11",
+      "kind": "create_fn",
+      "files": {},
+      "task": "Crea promedio.py con una función promedio(a, b) que devuelva la media de a y b",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom promedio import promedio\n_got = promedio(2, 4)\nassert _got == 3.0, _got\n_got = promedio(1, 2)\nassert _got == 1.5, _got\n_got = promedio(-2, 2)\nassert _got == 0.0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "b12",
+      "kind": "create_fn",
+      "files": {},
+      "task": "Crea inverso.py con una función invertir(texto) que devuelva texto al revés",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom inverso import invertir\n_got = invertir('abc')\nassert _got == 'cba', _got\n_got = invertir('12')\nassert _got == '21', _got\n_got = invertir('')\nassert _got == '', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "b13",
+      "kind": "create_fn",
+      "files": {},
+      "task": "Crea paridad.py con una función es_par(n) que devuelva True si n es par y False si no",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom paridad import es_par\n_got = es_par(4)\nassert _got is True, _got\n_got = es_par(7)\nassert _got is False, _got\n_got = es_par(0)\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "b14",
+      "kind": "create_fn",
+      "files": {},
+      "task": "Crea largo.py con una función largo(texto) que devuelva el número de caracteres",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom largo import largo\n_got = largo('abcd')\nassert _got == 4, _got\n_got = largo('')\nassert _got == 0, _got\n_got = largo('xy')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c15",
+      "kind": "fix_fn",
+      "files": {
+        "tiempo.py": "def minutos(horas):\n    return 0\n"
+      },
+      "task": "Corrige tiempo.py para que minutos(horas) devuelva horas multiplicado por 60",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tiempo import minutos\n_got = minutos(2)\nassert _got == 120, _got\n_got = minutos(0)\nassert _got == 0, _got\n_got = minutos(1.5)\nassert _got == 90.0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c16",
+      "kind": "fix_fn",
+      "files": {
+        "descuento.py": "def precio_final(precio):\n    return precio\n"
+      },
+      "task": "Corrige descuento.py para que precio_final(precio) aplique un descuento del 15 por ciento",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom descuento import precio_final\n_got = precio_final(100)\nassert _got == 85.0, _got\n_got = precio_final(200)\nassert _got == 170.0, _got\n_got = precio_final(0)\nassert _got == 0.0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c17",
+      "kind": "fix_fn",
+      "files": {
+        "etiqueta.py": "def etiqueta(nombre):\n    return nombre\n"
+      },
+      "task": "Corrige etiqueta.py para que etiqueta(nombre) devuelva el nombre precedido por '# '",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom etiqueta import etiqueta\n_got = etiqueta('abc')\nassert _got == '# abc', _got\n_got = etiqueta('x')\nassert _got == '# x', _got\n_got = etiqueta('')\nassert _got == '# ', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c18",
+      "kind": "fix_fn",
+      "files": {
+        "absoluto.py": "def absoluto(n):\n    return n\n"
+      },
+      "task": "Corrige absoluto.py para que absoluto(n) devuelva el valor absoluto de n",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom absoluto import absoluto\n_got = absoluto(-5)\nassert _got == 5, _got\n_got = absoluto(5)\nassert _got == 5, _got\n_got = absoluto(0)\nassert _got == 0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c19",
+      "kind": "fix_fn",
+      "files": {
+        "maximo.py": "def mayor(a, b):\n    return a\n"
+      },
+      "task": "Corrige maximo.py para que mayor(a, b) devuelva el mayor de los dos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom maximo import mayor\n_got = mayor(3, 8)\nassert _got == 8, _got\n_got = mayor(9, 2)\nassert _got == 9, _got\n_got = mayor(4, 4)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c20",
+      "kind": "fix_fn",
+      "files": {
+        "conteo.py": "def palabras(texto):\n    return 1\n"
+      },
+      "task": "Corrige conteo.py para que palabras(texto) devuelva cuántas palabras tiene texto",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom conteo import palabras\n_got = palabras('a b c')\nassert _got == 3, _got\n_got = palabras('uno')\nassert _got == 1, _got\n_got = palabras('dos tres')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c21",
+      "kind": "fix_fn",
+      "files": {
+        "inicial.py": "def inicial(nombre):\n    return 'X'\n"
+      },
+      "task": "Corrige inicial.py para que inicial(nombre) devuelva el primer carácter de nombre",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom inicial import inicial\n_got = inicial('ana')\nassert _got == 'a', _got\n_got = inicial('Zoe')\nassert _got == 'Z', _got\n_got = inicial('7up')\nassert _got == '7', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c22",
+      "kind": "fix_fn",
+      "files": {
+        "unir.py": "def unir(a, b):\n    return a\n"
+      },
+      "task": "Corrige unir.py para que unir(a, b) devuelva a y b separados por un espacio",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom unir import unir\n_got = unir('a', 'b')\nassert _got == 'a b', _got\n_got = unir('x', 'y')\nassert _got == 'x y', _got\n_got = unir('', 'z')\nassert _got == ' z', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "d23",
+      "kind": "edit_text",
+      "files": {
+        "puerto.txt": "8080\n"
+      },
+      "task": "Cambia el contenido de puerto.txt de 8080 a 9090",
+      "check": "from pathlib import Path\np = Path('puerto.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == '9090'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "d24",
+      "kind": "edit_text",
+      "files": {
+        "origen.txt": "viejo\n"
+      },
+      "task": "Cambia el contenido de origen.txt de viejo a renovado",
+      "check": "from pathlib import Path\np = Path('origen.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == 'renovado'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "d25",
+      "kind": "edit_text",
+      "files": {
+        "limite.txt": "10\n"
+      },
+      "task": "Cambia el contenido de limite.txt de 10 a 25",
+      "check": "from pathlib import Path\np = Path('limite.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == '25'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "d26",
+      "kind": "edit_text",
+      "files": {
+        "tema.txt": "claro\n"
+      },
+      "task": "Cambia el contenido de tema.txt de claro a oscuro",
+      "check": "from pathlib import Path\np = Path('tema.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == 'oscuro'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "e27",
+      "kind": "create_multiline",
+      "files": {},
+      "task": "Crea config.ini con exactamente dos líneas: [app] y puerto=7070",
+      "check": "from pathlib import Path\np = Path('config.ini')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == '[app]\\npuerto=7070'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "e28",
+      "kind": "create_multiline",
+      "files": {},
+      "task": "Crea secuencia.txt con exactamente tres líneas: alfa, beta y gamma",
+      "check": "from pathlib import Path\np = Path('secuencia.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == 'alfa\\nbeta\\ngamma'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "e29",
+      "kind": "create_multiline",
+      "files": {},
+      "task": "Crea guia.md con exactamente el texto: # Guia y en la segunda línea Paso 1",
+      "check": "from pathlib import Path\np = Path('guia.md')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == '# Guia\\n\\nPaso 1'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "e30",
+      "kind": "create_multiline",
+      "files": {},
+      "task": "Crea pares.txt con exactamente dos líneas: uno y dos",
+      "check": "from pathlib import Path\np = Path('pares.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8')\nassert content.strip() == 'uno\\ndos'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "e31",
+      "kind": "create_const",
+      "files": {},
+      "task": "Crea constantes.py con exactamente la línea LIMITE = 17",
+      "check": "from pathlib import Path\np = Path('constantes.py')\nassert p.is_file(), 'falta constantes.py'\ncontent = p.read_text(encoding='utf-8').strip()\nassert content == 'LIMITE = 17', f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "e32",
+      "kind": "create_json",
+      "files": {},
+      "task": "Crea estado.json con un objeto JSON que tenga activo en true",
+      "check": "import json\nfrom pathlib import Path\np = Path('estado.json')\nassert p.is_file(), 'falta estado.json'\ndata = json.loads(p.read_text(encoding='utf-8'))\nassert data == {'activo': True}, f'datos={data!r}'\nprint('HIDDEN_OK')\n"
+    }
+  ]
+}

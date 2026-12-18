@@ -3,7 +3,7 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **13**. Modelos: **6** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen3-8b`, `qwen3:1.7b`).
+Corridas registradas: **19**. Modelos: **7** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`).
 
 ## Tabla histórica
 
@@ -22,6 +22,12 @@ Corridas registradas: **13**. Modelos: **6** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:
 | 2026-12-07 | `qwen2.5-0.5b` | ctx 16384, ngl 0, bash, Q4_K_M | 3 | 0 | 0.0 % | [0.0 % – 56.1 %] | ⚠ preliminar |
 | 2026-12-07 | `qwen3:1.7b` | ctx 16384, ngl 0, bash, Q4_K_M | 30 | 1 | 3.3 % | [0.6 % – 16.7 %] | ✔ reportable |
 | 2026-12-12 | `qwen3-8b` | ctx 32768, ngl 99, full, Q4_K_M | 10 | 1 | 10.0 % | [1.8 % – 40.4 %] | ⚠ preliminar |
+| 2026-12-14 | `qwen2.5-coder:7b` | full | 8 | 0 | 0.0 % | [0.0 % – 32.4 %] | ⚠ preliminar |
+| 2026-12-14 | `qwen3:1.7b` | ctx 16384, full | 35 | 1 | 2.9 % | [0.5 % – 14.5 %] | ✔ reportable |
+| 2026-12-14 | `qwen3:1.7b` | ctx 16384, full | 35 | 1 | 2.9 % | [0.5 % – 14.5 %] | ✔ reportable |
+| 2026-12-18 | `qwen3-8b` | ctx 16384, ngl 99, full | 32 | 5 | 15.6 % | [6.9 % – 31.8 %] | ✔ reportable |
+| 2026-12-18 | `qwen3-8b` | ctx 16384, ngl 99, full | 32 | 5 | 15.6 % | [6.9 % – 31.8 %] | ✔ reportable |
+| 2026-12-18 | `qwen3-8b` | ctx 16384, ngl 99, full | 32 | 5 | 15.6 % | [6.9 % – 31.8 %] | ✔ reportable |
 
 ## Progreso — `Qwen2.5-0.5B-Instruct`
 
@@ -64,10 +70,20 @@ Progreso de `qwen2.5-0.5b` (1 corrida(s) registrada(s))
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```
 
+## Progreso — `qwen2.5-coder:7b`
+
+```
+Progreso de `qwen2.5-coder:7b` (1 corrida(s) registrada(s))
+
+  2026-12-14  piloto-20261214-postfix          0/8 = 0.0 % [0.0 % – 32.4 %]  full
+
+Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
+```
+
 ## Progreso — `qwen3-8b`
 
 ```
-Progreso de `qwen3-8b` (7 corrida(s) registrada(s))
+Progreso de `qwen3-8b` (10 corrida(s) registrada(s))
 
   2026-11-27  qwen3-8b-final                   2/10 = 20.0 % [5.7 % – 51.0 %]  ctx 18432, ngl 50, full, Q4_K_M
   2026-11-28  qwen3-8b-20261128-local          1/10 = 10.0 % [1.8 % – 40.4 %]  (-10.0 pp)  ctx 16384, ngl 99, full, Q4_K_M
@@ -76,6 +92,9 @@ Progreso de `qwen3-8b` (7 corrida(s) registrada(s))
   2026-11-29  qwen3-8b-n62-clean               7/62 = 11.3 % [5.6 % – 21.5 %]  (-1.6 pp)  ctx 16384, ngl 99, full, Q4_K_M
   2026-11-30  qwen3-8b-n62-editproto           7/62 = 11.3 % [5.6 % – 21.5 %]  (+0.0 pp)  ctx 32768, ngl 99, full, Q4_K_M
   2026-12-12  qwen3-8b-toolrag-20261212        1/10 = 10.0 % [1.8 % – 40.4 %]  (-1.3 pp)  ctx 32768, ngl 99, full, Q4_K_M
+  2026-12-18  refiner-n32-baseline-20261218    5/32 = 15.6 % [6.9 % – 31.8 %]  (+5.6 pp)  ctx 16384, ngl 99, full
+  2026-12-18  refiner-n32-tratamiento-20261218 5/32 = 15.6 % [6.9 % – 31.8 %]  (+0.0 pp)  ctx 16384, ngl 99, full
+  2026-12-18  refiner-n32-tratamiento2-20261218 5/32 = 15.6 % [6.9 % – 31.8 %]  (+0.0 pp)  ctx 16384, ngl 99, full
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```
@@ -83,9 +102,11 @@ Los deltas solo son interpretables si las corridas comparten muestra y harness (
 ## Progreso — `qwen3:1.7b`
 
 ```
-Progreso de `qwen3:1.7b` (1 corrida(s) registrada(s))
+Progreso de `qwen3:1.7b` (3 corrida(s) registrada(s))
 
   2026-12-07  20261207-2200-qwen3-1.7b-tier0   1/30 = 3.3 % [0.6 % – 16.7 %]  ctx 16384, ngl 0, bash, Q4_K_M
+  2026-12-14  piloto-20261214-qwen31_7b        1/35 = 2.9 % [0.5 % – 14.5 %]  (-0.5 pp)  ctx 16384, full
+  2026-12-14  piloto-20261214-conversion       1/35 = 2.9 % [0.5 % – 14.5 %]  (+0.0 pp)  ctx 16384, full
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```
@@ -94,16 +115,16 @@ Los deltas solo son interpretables si las corridas comparten muestra y harness (
 
 | Motivo | Casos |
 |---|---:|
-| `tool_edit_not_found` | 8 |
-| `tool_repeat_identical` | 7 |
-| `finished_without_edit` | 7 |
-| `tool_already_applied` | 6 |
-| `tool_path_missing` | 4 |
-| `truncated_output` | 3 |
-| `tool_patch_rejected` | 2 |
-| `loop_stopped` | 2 |
+| `finished_without_edit` | 13 |
+| `tool_edit_not_found` | 11 |
+| `tool_repeat_identical` | 10 |
+| `tool_path_missing` | 10 |
+| `tool_already_applied` | 9 |
+| `truncated_output` | 6 |
+| `tool_patch_rejected` | 5 |
+| `loop_stopped` | 5 |
+| `no_tool_calls` | 4 |
 | `explored_without_edit` | 1 |
-| `no_tool_calls` | 1 |
 
 Clasificado automáticamente de la salida del agente (`run_eval.classify_empty_reason`). Un parche vacío por fallo de herramienta es arreglable; uno por `finished_without_edit` es capacidad del modelo.
 

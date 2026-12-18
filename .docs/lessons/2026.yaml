@@ -2140,3 +2140,56 @@
     comportamiento. Ajustar max_tokens al regimen real, no al maximo.
   estado: implementada
   fecha: 2026-12-17
+
+- id: L-2026-120
+  proyecto: lai
+  fase: medicion
+  categoria: evaluacion
+  problema: >-
+    A/B agéntico pre-registrado n=32 (base vs LoRA v2, qwen2.5-0.5b): 3/32 vs
+    3/32, McNemar p=1,0. Con solo 4 pares discordantes el test exacto no puede
+    rechazar a alfa=0,05 (p mínimo 0,125): el diseño no tiene potencia para el
+    margen de no inferioridad de -10 pp. Se estaba a punto de publicar "empate"
+    cuando el resultado correcto es "inconcluso".
+  recomendacion: >-
+    Calcular el MDE y el número de discordancias esperadas ANTES de la corrida
+    y publicar el MDE junto al resultado. Si no hay potencia, no declarar
+    empate: declarar inconcluso y rediseñar (más n, margen mayor o tarea con
+    más señal). Un efecto suelo compartido (3/32) tampoco distingue brazos.
+  estado: implementada
+  fecha: 2026-12-18
+
+- id: L-2026-121
+  proyecto: lai
+  fase: medicion
+  categoria: harness
+  problema: >-
+    Con qwen2.5-0.5b el agente usaba el directorio de trabajo absoluto del
+    contexto como `path` de read_file/edit (Is a directory) y, para crear un
+    archivo inexistente, repetía edit(old==new). Con --profile full y ventana
+    8192 el esquema de herramientas desbordaba el contexto (64/64 ensayos con
+    "Context size has been exceeded").
+  recomendacion: >-
+    Tratar el directorio como directorio en el contexto y en las pistas de
+    recuperación (listar entradas reales, pedir ruta de archivo), ofrecer
+    write_file cuando la tarea pide crear, y elegir el perfil por ventana real:
+    27 esquemas + respuesta no caben en 8192. Medir la tasa de llamadas válidas
+    como indicador leading antes de gastar un n caro.
+  estado: implementada
+  fecha: 2026-12-18
+
+- id: L-2026-122
+  proyecto: lai
+  fase: medicion
+  categoria: evaluacion
+  problema: >-
+    El refinador determinista de parches reescribía el parche aunque no
+    ejecutara ninguna acción: `render()` reubicaba el marcador
+    "\ No newline at end of file" y django__django-11433 pasó de `evaluated` a
+    `apply_failed` (4376 -> 4377 bytes) sin cambiar el contenido lógico.
+  recomendacion: >-
+    Si el refinador no ejecuta acciones, conservar el parche original byte a
+    byte. Cualquier normalización de fin de archivo debe probarse con `git
+    apply` sobre parches reales, no solo con comparación de texto.
+  estado: implementada
+  fecha: 2026-12-18

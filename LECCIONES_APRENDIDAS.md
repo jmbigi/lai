@@ -498,3 +498,28 @@ daba 68/105 NO-CALL y con 2048 agotó 3600 s. `LAI_OLLAMA_THINK=0` envía
 integrar `windows`, que ya usaba ese identificador).
 
 ---
+
+## 2026-12-18 — Sin potencia no hay empate
+
+A/B agéntico n=32 pre-registrado (base vs LoRA v2 sobre qwen2.5-0.5b): 3/32 vs
+3/32 con solo 4 pares discordantes. El test exacto bilateral no puede rechazar
+a α=0,05 con 4 discordancias (p mínimo 0,125), así que el resultado correcto es
+**inconcluso**, no «empate». Lección: calcular el MDE y las discordancias
+esperadas antes de la corrida y publicarlo con el resultado. Registrada como
+`L-2026-120`.
+
+## 2026-12-18 — El directorio no es un archivo (y el perfil debe caber)
+
+Con 0,5B el agente usaba el directorio de trabajo absoluto como `path`
+(`Is a directory`) y repetía `edit(old == new)` para crear archivos
+inexistentes; con `--profile full` y ventana 8192 el esquema de 27 herramientas
+desbordaba el contexto en 64/64 ensayos. Se corrigió el contexto (directorio
+marcado como directorio), se añadió una pista que lista entradas reales y ofrece
+`write_file`, y se fijó `atomic`. Registrada como `L-2026-121`.
+
+## 2026-12-18 — Normalizar el fin de archivo puede romper un parche
+
+El refinador reescribió `django__django-11433` sin ejecutar acciones:
+`render()` reubicó `\ No newline at end of file` y `git apply` falló
+(`apply_failed`). Ahora, si no hay acciones, se conserva el original byte a
+byte. Registrada como `L-2026-122`.
