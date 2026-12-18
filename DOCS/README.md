@@ -93,6 +93,7 @@ describe what was true on their date.
 | [PREREGISTRO_AGENTIC_TOOLNAME_GUARD_2026-12-18.md](PREREGISTRO_AGENTIC_TOOLNAME_GUARD_2026-12-18.md) | Pre-registro de la guarda «nombre de herramienta como ruta» tras medir 20/58 fallos con ese patrón |
 | [MEDICION_AGENTIC_TOOLNAME_GUARD_2026-12-18.md](MEDICION_AGENTIC_TOOLNAME_GUARD_2026-12-18.md) | Pareado n=32: 3/32 vs 2/32, p=1,0; la guarda no mejora el cierre; queda apagada por defecto |
 | [MEDICION_ESCALADA_7B_2026-12-18.md](MEDICION_ESCALADA_7B_2026-12-18.md) | Escalada local medida: mismo arnés, 0,5B 3/32 vs 7b 31/32 y canario 1/16 vs 14/16; el techo es el modelo, no el arnés |
+| [MEDICION_BASE_1_7B_2026-12-18.md](MEDICION_BASE_1_7B_2026-12-18.md) | Base ≤3B viable: qwen3:1.7b resuelve 28/32 y 12/16 (vs 3/32 y 1/16 del 0,5B); escalera 0,5B→1.7b→7b medida |
 | [MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md](MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md) | Pareado n=32: 3/32 vs 3/32 con 0 discordancias; el efecto anterior era ruido; extracto apagado por defecto |
 | [MEDICION_AGENTIC_REPARACION_2026-12-18.md](MEDICION_AGENTIC_REPARACION_2026-12-18.md) | Reparación guiada: v2 2/32 → 4/32 y coste por éxito 373 → 182 s; base 3/32 → 2/32; señal direccional sin potencia (p=0,625) |
 | [MEDICION_AGENTIC_BUDGET_2026-12-18.md](MEDICION_AGENTIC_BUDGET_2026-12-18.md) | Presupuesto 4 vs 8 iteraciones: base 4/32 vs v2 2/32; duplicar turnos no convierte mutaciones válidas en tareas; H-T1/H-T3 falsadas |

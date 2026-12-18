@@ -582,3 +582,10 @@ con el mismo arnés y `qwen2.5-coder:7b` dio **31/32** en `tasks_v1` (vs 3/32) y
 4,1/7,5 s por éxito. Conclusión: especializar sobre una base que ya cierra
 tareas, y mantener la escalada local como opción medida con compuerta.
 Registrada como `L-2026-129`.
+
+## 2026-12-18 — Hay base ≤3B viable: qwen3:1.7b
+
+Con el mismo arnés, `qwen3:1.7b` resolvió **28/32** en `tasks_v1` y **12/16** en
+el canario (0,5B: 3/32 y 1/16; 7b: 31/32 y 14/16). El tamaño mínimo debe
+elegirse midiendo: la especialización debe partir de una base que ya cierra
+tareas. Registrada como `L-2026-130`.

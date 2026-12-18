@@ -2313,3 +2313,19 @@
     opción medida (routing con compuerta), no como tabú.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-130
+  proyecto: lai
+  fase: medicion
+  categoria: especializacion
+  problema: >-
+    Tras medir que 7b cierra 31/32 y 0,5B solo 3/32, faltaba un modelo ≤3B que
+    sirviera de base para especializar (Regla 19). Se asumía que "pequeño" era
+    intercambiable.
+  recomendacion: >-
+    Elegir el tamaño mínimo con medición: qwen3:1.7b resolvió 28/32 y 12/16
+    (0,5B: 3/32 y 1/16; 7b: 31/32 y 14/16) con el mismo arnés. La especialización
+    debe partir de esa base, no de un 0,5B que no cierra tareas. "Pequeño" no es
+    una propiedad binaria.
+  estado: implementada
+  fecha: 2026-12-18
