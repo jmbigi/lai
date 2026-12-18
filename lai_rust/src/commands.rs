@@ -4414,6 +4414,41 @@ Do not reply with analysis or questions — act."
         None => {}
     }
 
+    // Integridad del oráculo de tests en el modo `auto` simple (sin la puerta
+    // fuerte --verify). Si el agente editó un test/oráculo protegido y el suite
+    // del workspace está en verde, ese verde puede provenir de una prueba
+    // reescrita o vaciada (falso positivo tarea 11 / campaña de bucle real
+    // 2026-12-18). Fail-closed solo en el modo simple: la ruta verify-clean
+    // trabaja en un worktree limpio con manifiesto congelado y política
+    // allow_new_tests, y se ejecuta más abajo; ahí diferimos para no rechazar en
+    // falso la reparación guiada ni tests legítimos (Regla 6/18/24).
+    let protected_test_edits: Vec<String> =
+        if tests_applicable && !(verify && base_commit.is_some()) {
+            session_edited
+                .iter()
+                .filter_map(|p| {
+                    let path: &std::path::Path = p.as_ref();
+                    let rel = path.strip_prefix(&cwd).unwrap_or(path);
+                    let s = rel.to_string_lossy().replace('\\', "/");
+                    crate::test_manifest::is_protected(&s).then_some(s)
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+    let oracle_integrity_ok: Option<bool> = if !tests_applicable {
+        None
+    } else if verify && base_commit.is_some() {
+        // La puerta verify-clean/formal decide con el oráculo congelado.
+        None
+    } else if protected_test_edits.is_empty() {
+        Some(true)
+    } else if last_tests_passed == Some(true) {
+        Some(false)
+    } else {
+        None
+    };
+
     let evidence = crate::acceptance::AutoEvidence {
         tests_passed: last_tests_passed == Some(true),
         tests_applicable,
@@ -4426,6 +4461,7 @@ Do not reply with analysis or questions — act."
         scope_violations: 0,
         budget_blocked,
         edits_made,
+        oracle_integrity_ok,
     };
     // Se conserva el veredicto para que lo posterior (memoria episódica) no
     // afirme un resultado distinto del que el gate dictó (Regla 6).
