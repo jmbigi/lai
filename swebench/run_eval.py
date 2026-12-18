@@ -956,9 +956,14 @@ def main() -> int:
             )
             break
 
-    # Resumen acotado a este archivo de predicciones/modelo.
+    # Resumen acotado a ESTA corrida: solo las instancias ejecutadas ahora.
+    # Antes recorría todo `meta`, así que una corrida de 8 podía imprimir
+    # "patched 15 / no_patch 20" de corridas anteriores (medido 2026-12-18 con
+    # qwen3:1.7b), lo que confunde el reporte y la lectura del resultado.
+    run_ids = {inst["instance_id"] for inst in pending}
     counts: dict[str, int] = {}
-    for row in meta.values():
+    for iid in run_ids:
+        row = meta.get(iid, {})
         if row.get("model") == args.model:
             status = row.get("status", "unknown")
             counts[status] = counts.get(status, 0) + 1

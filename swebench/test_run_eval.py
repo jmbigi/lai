@@ -443,3 +443,11 @@ def test_validate_env_item_accepts_and_rejects():
         run_eval.validate_env_item("LAI_FLAG")
     with pytest.raises(ValueError):
         run_eval.validate_env_item("--privileged=1")
+
+
+def test_summary_counts_only_this_run():
+    """El resumen no debe sumar estados de corridas anteriores del mismo modelo."""
+    source = (Path(__file__).resolve().parent / "run_eval.py").read_text(encoding="utf-8")
+    # El bucle de conteo debe acotarse a `pending`, no a todo `meta`.
+    assert 'run_ids = {inst["instance_id"] for inst in pending}' in source
+    assert "for iid in run_ids:" in source
