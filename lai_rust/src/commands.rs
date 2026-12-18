@@ -4154,12 +4154,21 @@ Do not reply with analysis or questions — act."
                         });
                         break 'agent;
                     }
+                    let excerpt = test_failure_excerpt(&output, 1_500);
                     messages.push(crate::llm::Message {
                         role: "user".into(),
-                        content: format!(
-                            "TESTS FAILED after your edits. Read the failure, fix the cause, \
-                             and run the tests again before finishing.\n\nTASK:\n{task}"
-                        ),
+                        content: if excerpt.is_empty() {
+                            format!(
+                                "TESTS FAILED after your edits. Read the failure, fix the cause, \
+                                 and run the tests again before finishing.\n\nTASK:\n{task}"
+                            )
+                        } else {
+                            format!(
+                                "TESTS FAILED after your edits. This is the real test output \
+                                 (tail):\n```\n{excerpt}\n```\nFix the cause it shows and run \
+                                 the tests again before finishing.\n\nTASK:\n{task}"
+                            )
+                        },
                         tool_calls: None,
                         tool_call_id: None,
                         name: None,
@@ -5239,6 +5248,58 @@ fn search_episodic_merged(
     }
     merged.truncate(limit);
     merged
+}
+
+/// Extracto acotado del fallo real de tests para la reparación guiada.
+///
+/// Medido 2026-12-18 (A/B n=32): el mensaje de reparación decía «lee el fallo»
+/// pero **no incluía la salida**, así que un 0,5B no tenía señal concreta y
+/// repetía la misma edición. Se envía la cola (los errores de pytest están al
+/// final), sin secuencias ANSI y con límite de bytes/caracteres para no inflar
+/// el prompt (Regla 14). No inventa contenido: si la salida está vacía,
+/// devuelve cadena vacía.
+fn test_failure_excerpt(output: &str, limit_chars: usize) -> String {
+    if output.trim().is_empty() {
+        return String::new();
+    }
+    // Quitar colores ANSI (`\x1b[...m`) que ensucian el prompt.
+    let mut clean = String::with_capacity(output.len());
+    let mut chars = output.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\u{1b}' {
+            if chars.peek() == Some(&'[') {
+                chars.next();
+                for next in chars.by_ref() {
+                    if next.is_ascii_alphabetic() {
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+        clean.push(ch);
+    }
+    let trimmed = clean.trim();
+    let total = trimmed.chars().count();
+    let body: String = if total > limit_chars {
+        trimmed
+            .chars()
+            .skip(total - limit_chars)
+            .collect::<String>()
+    } else {
+        trimmed.to_string()
+    };
+    // Máximo 40 líneas: la traza de pytest útil cabe y no desplaza la tarea.
+    let mut lines: Vec<&str> = body.lines().collect();
+    if lines.len() > 40 {
+        lines = lines.split_off(lines.len() - 40);
+    }
+    let mut out = String::new();
+    if total > limit_chars {
+        out.push_str("…\n");
+    }
+    out.push_str(&lines.join("\n"));
+    out
 }
 
 /// Texto accionable cuando una herramienta falla por ruta inexistente.
@@ -11874,6 +11935,41 @@ mod project_verification_tests {
         assert!(
             matches!(outcome, Ok(TestRun::Passed)),
             "comando citado debe ejecutarse en Windows/Linux: {outcome:?}"
+        );
+    }
+
+    /// Regresión 2026-12-18 (A/B n=32): el mensaje de reparación no incluía
+    /// la salida real del test, así que el 0,5B repetía la misma edición.
+    /// El extracto debe llevar la cola útil, quitar ANSI y no inflar el prompt.
+    #[test]
+    fn test_failure_excerpt_sends_real_tail_without_ansi() {
+        let output = format!(
+            "{}FAILED test_app.py::test_value - AssertionError: 5 != 100\n",
+            "\u{1b}[31mcolectando\u{1b}[0m\n".repeat(30)
+        );
+        let excerpt = test_failure_excerpt(&output, 600);
+        assert!(excerpt.contains("AssertionError: 5 != 100"), "{excerpt}");
+        assert!(
+            !excerpt.contains('\u{1b}'),
+            "sin secuencias ANSI: {excerpt:?}"
+        );
+        assert!(excerpt.chars().count() <= 601);
+        assert!(test_failure_excerpt("   \n", 600).is_empty());
+        assert!(test_failure_excerpt("", 600).is_empty());
+    }
+
+    /// El extracto recorta por la COLA (los errores de pytest están al final)
+    /// y no por la cabeza, que suele ser solo el banner de recolección.
+    #[test]
+    fn test_failure_excerpt_keeps_the_tail_not_the_banner() {
+        let banner = "banner line\n".repeat(50);
+        let output = format!("{banner}FINAL: expected 100 got 5\n");
+        let excerpt = test_failure_excerpt(&output, 120);
+        assert!(excerpt.contains("FINAL: expected 100 got 5"), "{excerpt}");
+        // La cola conserva pocas líneas de banner, no las 50 completas.
+        assert!(
+            excerpt.matches("banner line").count() < 10,
+            "el extracto no debe arrastrar el banner completo: {excerpt}"
         );
     }
 

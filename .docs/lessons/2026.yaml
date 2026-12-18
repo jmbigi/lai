@@ -2244,3 +2244,20 @@
     del test, no test-time compute.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-126
+  proyecto: lai
+  fase: medicion
+  categoria: evaluacion
+  problema: >-
+    Incluir la salida real del test en el mensaje de reparación mejoró el set
+    congelado (v2 2/32 -> 4/32 y 373 -> 182 s por éxito) pero NO replicó en el
+    canario de familias nuevas (0/16 vs 0/16, mutaciones válidas 66,7 % -> 50 %).
+    Casi se documentó como mejora una señal de una sola corrida.
+  recomendacion: >-
+    Todo cambio de arnés se prueba en el set congelado y en el canario antes de
+    atribuirle efecto. Sin replicación, se conserva el cambio si no degrada pero
+    se registra como "sin efecto demostrado" y no mueve la nota. El canario
+    cuesta ~40 min y evita conclusiones por ruido entre corridas.
+  estado: implementada
+  fecha: 2026-12-18

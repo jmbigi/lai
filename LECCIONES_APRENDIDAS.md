@@ -548,3 +548,12 @@ errores de herramienta (85→100 y 79→96) y peor coste por éxito en el adapta
 (373→557 s). El presupuesto de test-time compute no es la palanca para este
 modelo en estas tareas; el cuello es la corrección guiada por el fallo del
 test. Registrada como `L-2026-125`.
+
+## 2026-12-18 — Una corrida no es una mejora: el canario la desmintió
+
+Dar al modelo la salida real del test en el mensaje de reparación subió el
+adaptado de 2/32 a 4/32 y bajó su coste por éxito de 373 a 182 s en el set
+congelado. En el canario de familias nuevas el efecto desapareció (0/16 vs
+0/16) y las mutaciones válidas del adaptado bajaron del 66,7 % al 50 %. Se
+conserva el cambio (no degrada, aporta información real) pero se registra como
+**sin efecto demostrado**. Registrada como `L-2026-126`.
