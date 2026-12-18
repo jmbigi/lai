@@ -2364,3 +2364,21 @@
     de contenido, antes de culpar al modelo o al parser.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-133
+  proyecto: lai
+  fase: medicion
+  categoria: contexto
+  problema: >-
+    LlmClient enviaba num_ctx=8192 fijo aunque LAI_CONTEXT_WINDOW=16384. Se
+    corrigió para derivarlo del entorno, pero al medir /api/ps durante la
+    corrida Ollama cargó context_length=4096: el endpoint compatible
+    /v1/chat/completions ignora num_ctx del cuerpo. El truncado del servidor
+    persistió y el SWE siguió 0/8 con placeholders en 5/8 logs.
+  recomendacion: >-
+    Verificar la ventana efectiva en el servidor (/api/ps), no solo la que
+    declara el cliente. Para Ollama, fijarla al arrancar
+    (OLLAMA_CONTEXT_LENGTH) o usar la API nativa con options.num_ctx. No
+    atribuir a la condensación de lai lo que trunca el servidor.
+  estado: implementada
+  fecha: 2026-12-18

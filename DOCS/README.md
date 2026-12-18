@@ -98,6 +98,8 @@ describe what was true on their date.
 | [MEDICION_SWE_REINTENTO_8_2026-12-18.md](MEDICION_SWE_REINTENTO_8_2026-12-18.md) | Reintento 8 instancias: 0/8 otra vez, pero el modelo pasa de inventar la ruta a editar el archivo real; el fallo se movió al contenido del edit |
 | [PREREGISTRO_SWE_READBEFORE_8_2026-12-18.md](PREREGISTRO_SWE_READBEFORE_8_2026-12-18.md) | Pre-registro de read-before-edit en SWE (una variable: LAI_ENFORCE_READ_BEFORE_EDIT=1) |
 | [MEDICION_SWE_READBEFORE_8_2026-12-18.md](MEDICION_SWE_READBEFORE_8_2026-12-18.md) | Read-before-edit n=8: 0/8; la guarda funciona (rechaza el edit y el modelo lee), pero tras condensar contexto usa placeholders |
+| [PREREGISTRO_SWE_NUMCTX_8_2026-12-18.md](PREREGISTRO_SWE_NUMCTX_8_2026-12-18.md) | Pre-registro del arreglo `num_ctx` (presupuesto vs ventana real) y su efecto en SWE |
+| [MEDICION_SWE_NUMCTX_8_2026-12-18.md](MEDICION_SWE_NUMCTX_8_2026-12-18.md) | `num_ctx` derivado de `LAI_CONTEXT_WINDOW` (8/8 logs declaran 16384) pero Ollama carga 4096 vía `/v1/chat/completions`; 0/8 y placeholders persisten |
 | [MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md](MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md) | Pareado n=32: 3/32 vs 3/32 con 0 discordancias; el efecto anterior era ruido; extracto apagado por defecto |
 | [MEDICION_AGENTIC_REPARACION_2026-12-18.md](MEDICION_AGENTIC_REPARACION_2026-12-18.md) | Reparación guiada: v2 2/32 → 4/32 y coste por éxito 373 → 182 s; base 3/32 → 2/32; señal direccional sin potencia (p=0,625) |
 | [MEDICION_AGENTIC_BUDGET_2026-12-18.md](MEDICION_AGENTIC_BUDGET_2026-12-18.md) | Presupuesto 4 vs 8 iteraciones: base 4/32 vs v2 2/32; duplicar turnos no convierte mutaciones válidas en tareas; H-T1/H-T3 falsadas |
@@ -120,7 +122,8 @@ describe what was true on their date.
 
 | File | Description |
 |------|-------------|
-| [ESTADO_2026-12-17.md](ESTADO_2026-12-17.md) | **Current** project state: main→windows integration, Windows shell fix, localizer pilot (2026-12-17) |
+| [ESTADO_2026-12-18.md](ESTADO_2026-12-18.md) | **Current** project state: escalera de modelos (0,5B/1.7b/7b), tres palancas de arnés falsadas, SWE 0/8 con causa aislada (`num_ctx` ignorado por Ollama) y pendientes priorizados |
+| [ESTADO_2026-12-17.md](ESTADO_2026-12-17.md) | project state: main→windows integration, Windows shell fix, localizer pilot (2026-12-17) |
 | [ESTADO_2026-12-15.md](ESTADO_2026-12-15.md) | Previous project state: session advances, honest scorecard and limits (2026-12-15) |
 | [ESTADO_2026-12-14.md](ESTADO_2026-12-14.md) | Previous project state: roadmap themes 5/6/8/9/10/15/20 advanced with evidence (2026-12-14) |
 | [ESTADO_2026-12-09.md](ESTADO_2026-12-09.md) | Previous project state, measurements, and pending items (2026-12-09) |

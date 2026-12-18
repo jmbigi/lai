@@ -605,3 +605,11 @@ leyó el archivo; aun así siguió 0/8. Tras condensar (34,5k → 27,7k caracter
 el modelo emitió placeholders (`<path>`, `old_code_here`, `start_line: "N"`):
 perdió el contenido leído. La siguiente palanca es anclar la última lectura del
 archivo objetivo al condensar. Registrada como `L-2026-132`.
+
+## 2026-12-18 — Declarar una ventana no es tenerla
+
+`LlmClient` enviaba `num_ctx=8192` fijo con `LAI_CONTEXT_WINDOW=16384`. Se
+corrigió el cliente, pero `/api/ps` mostró que Ollama cargaba
+`context_length=4096`: el endpoint `/v1/chat/completions` ignora `num_ctx`. El
+SWE siguió 0/8 con placeholders en 5/8. Hay que fijar la ventana en el servidor
+(`OLLAMA_CONTEXT_LENGTH`) o usar la API nativa. Registrada como `L-2026-133`.

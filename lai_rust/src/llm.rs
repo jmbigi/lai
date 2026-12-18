@@ -527,6 +527,27 @@ pub fn parse_reasoning_effort(effort: Option<&str>, auto_think: Option<&str>) ->
     None
 }
 
+/// `num_ctx` que se envía al servidor (Ollama/llama.cpp).
+///
+/// **Bug medido 2026-12-18**: se enviaba `Some(8192)` fijo aunque
+/// `LAI_CONTEXT_WINDOW=16384`. `lai` presupuestaba 16k pero el servidor
+/// truncaba a 8k, borrando la salida de `read_file` recién leída; el modelo
+/// emitía placeholders (`<path>`, `old_code_here`). El presupuesto y la
+/// ventana real deben coincidir (Regla 14).
+///
+/// `None` si no hay valor válido: no se inventa una ventana.
+fn ollama_num_ctx() -> Option<i32> {
+    parse_num_ctx(std::env::var("LAI_CONTEXT_WINDOW").ok().as_deref())
+}
+
+/// Función pura para poder probar el parseo sin variables de entorno globales.
+fn parse_num_ctx(raw: Option<&str>) -> Option<i32> {
+    raw?.trim()
+        .parse::<i32>()
+        .ok()
+        .filter(|value| *value >= 512)
+}
+
 #[derive(Debug, Clone)]
 pub struct LlmClient {
     base_url: String,
@@ -809,7 +830,7 @@ impl LlmClient {
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
             reasoning_effort: self.reasoning_effort.clone(),
-            context_window: Some(8192),
+            context_window: ollama_num_ctx(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -867,7 +888,7 @@ impl LlmClient {
             json_schema: Some(schema.clone()),
             kv_cache_type: self.kv_cache_type.clone(),
             reasoning_effort: self.reasoning_effort.clone(),
-            context_window: Some(8192),
+            context_window: ollama_num_ctx(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -917,7 +938,7 @@ impl LlmClient {
             grammar: Some(grammar.to_string()),
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
-            context_window: Some(8192),
+            context_window: ollama_num_ctx(),
             think: self.think,
         };
 
@@ -1061,7 +1082,7 @@ impl LlmClient {
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
             reasoning_effort: self.reasoning_effort.clone(),
-            context_window: Some(8192),
+            context_window: ollama_num_ctx(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -1110,7 +1131,7 @@ impl LlmClient {
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
             reasoning_effort: self.reasoning_effort.clone(),
-            context_window: Some(8192),
+            context_window: ollama_num_ctx(),
         };
 
         let resp = self.chat_request()?.json(&payload).send().await?;
@@ -1182,7 +1203,7 @@ impl LlmClient {
             grammar: None,
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
-            context_window: Some(8192),
+            context_window: ollama_num_ctx(),
             think: self.think,
         };
 
@@ -1364,7 +1385,7 @@ impl LlmClient {
             grammar: None,
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
-            context_window: Some(8192),
+            context_window: ollama_num_ctx(),
             think: self.think,
         };
 
@@ -1688,7 +1709,7 @@ impl LlmClient {
             grammar: None,
             json_schema: None,
             kv_cache_type: self.kv_cache_type.clone(),
-            context_window: Some(8192),
+            context_window: ollama_num_ctx(),
             think: self.think,
         };
 
@@ -1744,6 +1765,20 @@ fn parse_tokenize_response(body: &serde_json::Value) -> Result<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Regresión 2026-12-18: el presupuesto de `lai` (LAI_CONTEXT_WINDOW) y el
+    /// `num_ctx` enviado al servidor deben coincidir. Antes se enviaba 8192 fijo
+    /// con ventana 16384 y el servidor truncaba la lectura recién hecha.
+    #[test]
+    fn num_ctx_follows_context_window_env() {
+        assert_eq!(parse_num_ctx(Some("16384")), Some(16384));
+        assert_eq!(parse_num_ctx(Some(" 8192 ")), Some(8192));
+        // Valores inválidos o demasiado pequeños: no se inventa ventana.
+        assert_eq!(parse_num_ctx(None), None);
+        assert_eq!(parse_num_ctx(Some("")), None);
+        assert_eq!(parse_num_ctx(Some("abc")), None);
+        assert_eq!(parse_num_ctx(Some("128")), None);
+    }
 
     #[test]
     fn reasoning_effort_is_opt_in_and_maps_auto_think() {
