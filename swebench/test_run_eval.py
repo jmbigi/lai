@@ -429,3 +429,18 @@ class TestClassifyEmptyReason(unittest.TestCase):
             "✗ Error: edit: el texto no aparece en 'a.py'"
         )
         assert run_eval.classify_empty_reason(out) == "tool_repeat_identical"
+
+
+def test_validate_env_item_accepts_and_rejects():
+    import pytest
+
+    import run_eval
+
+    assert (
+        run_eval.validate_env_item("LAI_ENFORCE_READ_BEFORE_EDIT=1")
+        == "LAI_ENFORCE_READ_BEFORE_EDIT=1"
+    )
+    with pytest.raises(ValueError):
+        run_eval.validate_env_item("LAI_FLAG")
+    with pytest.raises(ValueError):
+        run_eval.validate_env_item("--privileged=1")

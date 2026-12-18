@@ -531,6 +531,14 @@ def classify_empty_reason(stdout: str) -> str:
     return "unclassified"
 
 
+def validate_env_item(item: str) -> str:
+    """Valida `KEY=VALUE` para `docker -e`; evita inyectar opciones sueltas."""
+    key, sep, _ = item.partition("=")
+    if not sep or not key or not key.replace("_", "").isalnum():
+        raise ValueError(f"--env espera KEY=VALUE con clave alfanumérica: {item!r}")
+    return item
+
+
 def run_instance(
     instance: dict,
     model: str,
@@ -542,6 +550,7 @@ def run_instance(
     profile: str = "full",
     context_window: int | None = None,
     tool_rag: bool = False,
+    extra_env: list[str] | None = None,
 ) -> dict:
     iid = instance["instance_id"]
     image = image_name(instance)
@@ -593,6 +602,9 @@ def run_instance(
     # dataset. El bucle de tests de `auto` correría la suite completa del repo
     # (matplotlib/django: minutos) y puede agotar el timeout del agente.
     cmd += ["-e", "LAI_AUTO_TESTS=0"]
+    # Variables extra declaradas por el llamador (p. ej. read-before-edit).
+    for item in extra_env or []:
+        cmd += ["-e", validate_env_item(item)]
     scoped = scoped_test_command(instance)
     if scoped:
         # Señal acotada: el agente puede comprobar SOLO los tests del issue.
@@ -761,6 +773,13 @@ def main() -> int:
     parser.add_argument(
         "--keep-going", action="store_true", help="Continuar tras un error de infraestructura"
     )
+    parser.add_argument(
+        "--env",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Variable de entorno extra para el agente dentro del contenedor (repetible)",
+    )
     parser.add_argument("--force", action="store_true", help="Repetir aunque ya haya predicción")
     parser.add_argument(
         "--backfill-reasons",
@@ -862,6 +881,7 @@ def main() -> int:
             args.profile,
             args.context_window or None,
             args.tool_rag,
+            args.env,
         )
         ran += 1
 
