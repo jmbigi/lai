@@ -87,6 +87,8 @@ describe what was true on their date.
 | [PREREGISTRO_AGENTICO_AB_N32_2026-12-18.md](PREREGISTRO_AGENTICO_AB_N32_2026-12-18.md) | Pre-registro del A/B agéntico n=32 base vs LoRA v2, con batería congelada y dos enmiendas declaradas antes de la corrida |
 | [MEDICION_AGENTICO_AB_N32_2026-12-18.md](MEDICION_AGENTICO_AB_N32_2026-12-18.md) | A/B agéntico n=32: 3/32 vs 3/32, McNemar p=1,0; **inconcluso por falta de potencia**; categoría 13 sigue en 45 |
 | [PREREGISTRO_AGENTIC_CANARY_2026-12-18.md](PREREGISTRO_AGENTIC_CANARY_2026-12-18.md) | Pre-registro del canario de generalización n=16 con familias que no aparecen en el set congelado |
+| [PREREGISTRO_AGENTIC_BUDGET_2026-12-18.md](PREREGISTRO_AGENTIC_BUDGET_2026-12-18.md) | Pre-registro del presupuesto de iteraciones (4 vs 8) para medir si el cuello es turnos o corrección |
+| [MEDICION_AGENTIC_BUDGET_2026-12-18.md](MEDICION_AGENTIC_BUDGET_2026-12-18.md) | Presupuesto 4 vs 8 iteraciones: base 4/32 vs v2 2/32; duplicar turnos no convierte mutaciones válidas en tareas; H-T1/H-T3 falsadas |
 | [MEDICION_AGENTIC_CANARY_2026-12-18.md](MEDICION_AGENTIC_CANARY_2026-12-18.md) | Canario n=16 PRELIMINAR: base 0/16 vs v2 1/16; el adaptador cuadruplica las mutaciones válidas (66,7 % vs 17,2 %) sin cerrar tareas; nota 13 sigue en 45 |
 | [PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md](PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md) | Pre-registro del refinador determinista sobre 32 instancias SWE congeladas, hipótesis y regla de decisión |
 | [MEDICION_SWE_REFINADOR_N32_2026-12-18.md](MEDICION_SWE_REFINADOR_N32_2026-12-18.md) | Refinador n=32: baseline 5/32 vs refinado 5/32; rechaza 2/32 que tocan tests; corrige un `apply_failed` por marcador de fin de archivo |
@@ -217,6 +219,7 @@ describe the state on their date and are not rewritten.
 | [CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md](CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md) | Routing H4 confirmada y compuerta de calidad medida `min_measured_success_rate`; categoría 12 65→70 |
 | [CAMBIOS_2026-12-18_AB_AGENTICO_Y_REFINADOR_SWE.md](CAMBIOS_2026-12-18_AB_AGENTICO_Y_REFINADOR_SWE.md) | A/B agéntico n=32 y refinador SWE n=32: dos mediciones nuevas reproducibles y notas 13/14 sin cambio (inconcluso y empate de higiene) |
 | [CAMBIOS_2026-12-18_ARNES_CAUSAL_CANARIO.md](CAMBIOS_2026-12-18_ARNES_CAUSAL_CANARIO.md) | Indicadores leading (mutaciones válidas), gate de preflight con aborto barato, coste p50/p95 y canario de familias nuevas; nota 13 sigue en 45 |
+| [CAMBIOS_2026-12-18_PRESUPUESTO_ITERACIONES.md](CAMBIOS_2026-12-18_PRESUPUESTO_ITERACIONES.md) | Presupuesto 4 vs 8 iteraciones: hipótesis de test-time compute falsada; más turnos no cierran tareas y suben errores |
 | [CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md](CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md) | Reparación de argumentos de herramientas, guía de Args y comillas `cmd /S /C` en Windows; tests y piloto de memoria |
 | [CAMBIOS_2026-12-17_HARNESS_FASE2.md](CAMBIOS_2026-12-17_HARNESS_FASE2.md) | Procedencia de memoria, contratos jerárquicos opcionales, estado de perfiles lazy y bloqueos de routing/especialización/SWE |
 | [MEDICION_DESBLOQUEO_LORA_SWE_2026-12-17.md](MEDICION_DESBLOQUEO_LORA_SWE_2026-12-17.md) | Conversión LoRA PEFT→GGUF verificada con llama-server y estado real del harness SWE/oracle5; sin subir notas 13/14 |

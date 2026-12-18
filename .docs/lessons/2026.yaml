@@ -2227,3 +2227,20 @@
      paso es reparación/verificación guiada, no más LoRA.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-125
+  proyecto: lai
+  fase: medicion
+  categoria: eficiencia
+  problema: >-
+    Se asumió que el cuello del 0,5B era el número de turnos (4 iteraciones).
+    Medido con 8 iteraciones: base 4/32 vs v2 2/32, errores 85->100 y 79->96,
+    segundos por éxito de v2 373->557. Duplicar el presupuesto no convierte
+    mutaciones válidas en tareas resueltas.
+  recomendacion: >-
+    No comprar más turnos como sustituto de corrección. Medir el presupuesto
+    bruto antes de invertir en asignación adaptativa de cómputo; si no mueve la
+    tasa y sube los errores, la palanca es reparación guiada por el fallo real
+    del test, no test-time compute.
+  estado: implementada
+  fecha: 2026-12-18

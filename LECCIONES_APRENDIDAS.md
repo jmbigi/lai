@@ -540,3 +540,11 @@ logra **47–67 % de mutaciones válidas frente a 17–21 %** de la base y baja 
 p95 de latencia 5×. Medir solo «resuelto» ocultaba la mejora; medir solo «tool
 call válido» la habría inflado. Hay que reportar siempre el par. Registrada
 como `L-2026-124`.
+
+## 2026-12-18 — Más turnos no arreglan lo que la corrección no alcanza
+
+Duplicar `--max-iterations` (4→8) dejó base 4/32 y adaptado 2/32, con más
+errores de herramienta (85→100 y 79→96) y peor coste por éxito en el adaptado
+(373→557 s). El presupuesto de test-time compute no es la palanca para este
+modelo en estas tareas; el cuello es la corrección guiada por el fallo del
+test. Registrada como `L-2026-125`.

@@ -164,6 +164,7 @@ modelo real (9, 11 A/B, 12, 16 real, 13, 14) no cambiaron su nota por modelos
 | 2026-12-18 | `python3 scripts/agentic_ab.py --preflight 4` (repetición instrumentada n=32) | base 3/32 vs v2 2/32, McNemar p=1,0; mutaciones válidas 21,1 % vs 47,1 %; p95 144,5 s vs 28,8 s; gate OK 4/16 vs 5/6 |
 | 2026-12-18 | `python3 scripts/build_agentic_canary.py` + `validate_agentic_ab_tasks.py --canary` + `agentic_ab.py --tasks canary_v1.json --preflight 3` | 16 tareas nuevas; 16/16 referencia y 16/16 fallan sin solución; ejecución: base 0/16 vs v2 1/16, McNemar p=1,0; mutaciones válidas 17,2 % vs 66,7 %; gate OK 3/6 vs 6/6 |
 | 2026-12-18 | `python3 -m pytest tests/test_agentic_ab_gate.py -q` | 6 passed: el gate aborta sin mutaciones, con brazo muerto y con menos pares |
+| 2026-12-18 | `python3 scripts/agentic_ab.py --max-iterations 8 --preflight 4` (presupuesto) | base 4/32 vs v2 2/32, McNemar p=0,6875; duplicar turnos no cierra más tareas y sube errores (85→100 / 79→96); MDE 100 pp |
 | 2026-12-18 | `python3 scripts/real_auto_campaign.py --model qwen2.5-coder:7b --n 16` (Ollama GPU) | campaña real de bucle: éxito verdadero 8/16 = 0,500 [0,280–0,720], loop_accepted=9, timeouts=1, 1706 s; 1 aceptación inválida por test reescrito a prueba vacía (tautología `-999` no ejecutada) excluida por el guard `edited`; raise 79→80 pre-registrado (≥13/16, 0 FP) NO cumplido; #4 permanece 79; `DOCS/MEDICION_BUCLE_REAL_N16_2026-12-18.md` |
 | 2026-12-18 | `cargo fmt --check`, `cargo clippy --all-targets -D warnings`, `cargo test` | fmt y clippy exit 0; lib 795 passed, 0 failed, 15 ignored; parser CLI posicional de tools y harness jerárquico honesto (`incomplete`/fallback no cuentan como éxito del árbol); `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md` |
 
@@ -197,6 +198,8 @@ modelo real (9, 11 A/B, 12, 16 real, 13, 14) no cambiaron su nota por modelos
 | 2026-12-17 | Cierre de pendientes: WP7b 3 70→75 (plano vs jerárquico n=30) y H2 15 78→80 (política EIG top-5 utilidad confirmada en holdout n=80) | `DOCS/MEDICION_PLANIFICACION_AB_2026-12-17.md`, `DOCS/MEDICION_EIG_H2_2026-12-17.md` |
 | 2026-12-18 | A/B agéntico n=32 (3/32 vs 3/32, inconcluso por potencia) y refinador SWE n=32 (5/32 vs 5/32, higiene); notas 13 y 14 sin cambio | `scripts/agentic_ab.py`, `scripts/swe_refine_predictions.py`, `DOCS/MEDICION_AGENTICO_AB_N32_2026-12-18.md`, `DOCS/MEDICION_SWE_REFINADOR_N32_2026-12-18.md` |
 | 2026-12-18 | Arnés con indicadores leading, gate de preflight y canario de generalización; nota 13 sigue 45 con causa afinada (brecha mutación válida → tarea resuelta) | `scripts/agentic_ab.py` (`--preflight`), `scripts/paired_power.py`, `scripts/build_agentic_canary.py`, `tests/test_agentic_ab_gate.py`, `DOCS/MEDICION_AGENTIC_CANARY_2026-12-18.md` |
+
+| 2026-12-18 | Presupuesto de test-time compute medido y falsado (4 vs 8 iteraciones); nota 13 sigue 45 y el siguiente paso pasa a reparación guiada por verificador | `experiments/agentic_ab/runs/ab-n32-it8.json`, `DOCS/MEDICION_AGENTIC_BUDGET_2026-12-18.md` |
 
 
 ---
