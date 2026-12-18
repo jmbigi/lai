@@ -161,6 +161,81 @@ pub fn manifest_path(root: &Path) -> PathBuf {
     root.join(".lai").join("test-manifest.json")
 }
 
+// --- Integridad del oráculo de tests (decisión pura, Fase 3) ---
+//
+// `TestManifest` produce evidencia de qué archivos protegidos cambiaron; estas
+// funciones consolidan la DECISIÓN que consume el verificador y el
+// `PolicyEngine`, sin I/O, para que sea auditable y testeable. Incidente de la
+// tarea 11 / campaña real de bucle 2026-12-18: un test reescrito a una prueba
+// vacía/anidada daba verde en el workspace aunque el oráculo congelado debía
+// anular la aceptación (wrong-but-valid).
+
+/// El agente alteró el test original (`test_changed`) o añadió archivos de
+/// oráculo (`test_*.py`, `conftest.py`) que sustituyen al protegido.
+pub fn oracle_tampered(test_changed: bool, extra_oracle_files: &[String]) -> bool {
+    test_changed || !extra_oracle_files.is_empty()
+}
+
+/// El oráculo independiente es válido solo si el test congelado pasa Y no hubo
+/// manipulación. Un verde del workspace sobre tests reescritos no cuenta.
+pub fn oracle_integrity_ok(host_green: bool, tampered: bool) -> bool {
+    host_green && !tampered
+}
+
+/// Éxito verdadero de una tarea de agente: gate aceptado, oráculo íntegro en
+/// verde, edición real y sin timeout. La aceptación del gate por sí sola no
+/// basta (p. ej. test manipulado que se auto-afirma).
+pub fn trial_success(accepted: bool, integrity_ok: bool, edited: bool, timed_out: bool) -> bool {
+    accepted && integrity_ok && edited && !timed_out
+}
+
+/// Aceptación del gate sin respaldo del oráculo independiente: falso positivo
+/// de aceptación, incluido el test manipulado/vacío que da verde en el workspace.
+pub fn accepted_but_invalid(accepted: bool, integrity_ok: bool) -> bool {
+    accepted && !integrity_ok
+}
+
+#[cfg(test)]
+mod oracle_integrity_tests {
+    use super::*;
+
+    #[test]
+    fn tamper_detects_changed_bytes_and_extra_oracle_files() {
+        assert!(!oracle_tampered(false, &[]));
+        assert!(oracle_tampered(true, &[]));
+        assert!(oracle_tampered(false, &["conftest.py".to_string()]));
+        assert!(oracle_tampered(false, &["test_extra.py".to_string()]));
+    }
+
+    #[test]
+    fn green_on_tampered_oracle_has_no_integrity() {
+        // Tarea 11: pytest del workspace pasa pero el test fue reescrito a una
+        // prueba vacía/anidada -> tamper => integridad nula y no es éxito.
+        let tampered = oracle_tampered(true, &[]);
+        assert!(tampered);
+        assert!(!oracle_integrity_ok(true, tampered));
+        assert!(oracle_integrity_ok(true, false));
+        assert!(!oracle_integrity_ok(false, false));
+    }
+
+    #[test]
+    fn accepted_gate_on_tampered_oracle_is_invalid_not_success() {
+        let integrity = oracle_integrity_ok(true, true); // verde pero manipulado
+        assert!(!integrity);
+        assert!(accepted_but_invalid(true, integrity));
+        assert!(!trial_success(true, integrity, true, false));
+    }
+
+    #[test]
+    fn genuine_accepted_green_edited_run_is_success() {
+        let integrity = oracle_integrity_ok(true, false);
+        assert!(!accepted_but_invalid(true, integrity));
+        assert!(trial_success(true, integrity, true, false));
+        assert!(!trial_success(true, integrity, true, true)); // timeout
+        assert!(!trial_success(true, integrity, false, false)); // sin edición
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

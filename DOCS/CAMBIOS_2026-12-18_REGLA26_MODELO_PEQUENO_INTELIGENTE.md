@@ -109,4 +109,27 @@ metodológico, nunca resultados propios de LAI (Reglas 6, 12, 21, 24).
   `check_autonomy_scores.py`: OK; `check_docs_index.py`: OK (4);
   `check_docs_stats.py`: OK (42 subcomandos, 27 herramientas).
 
+---
+
+## Addendum 2026-12-18 (noche) — Núcleo puro de integridad de oráculo en Rust
+
+Contraparte de producción de la lógica endurecida en el driver Python de campaña
+(`scripts/real_auto_campaign.py`, commit `6ffaa60`): se añaden a
+`lai_rust/src/test_manifest.rs`, junto al manifiesto de tests protegidos, las
+funciones puras `oracle_tampered`, `oracle_integrity_ok`, `trial_success` y
+`accepted_but_invalid`, con el módulo `oracle_integrity_tests` (4 tests) que
+cubre la regresión de la tarea 11 / campaña de bucle 2026-12-18: un test
+reescrito o vacío que da verde en el workspace anula la integridad, la
+aceptación del gate se cuenta como inválida (`wrong_but_valid`) y no hay éxito
+verdadero; un run legítimo aceptado/verde/editado/sin timeout sí es éxito, y
+timeout o falta de edición lo invalidan.
+
+Decisión aditiva sin I/O: no cambia la ruta caliente de `auto`; la conexión a la
+copia limpia/`verify_clean` y al gate de aceptación queda como siguiente
+incremento medido (Regla 16/22). Verificación real: `cargo fmt` apply y
+`cargo test --lib oracle_integrity` → 4 passed; el objetivo de tests del lib
+compila sin errores (815 filtrados). Sin servidores LoRA ni Docker; sin tocar
+los artefactos del workstream paralelo (`agentic_ab.py`,
+`validate_agentic_ab_tasks.py`, `PREREGISTRO_AGENTIC_CANARY_2026-12-18.md`).
+
 Assisted-by: Command Code (commandcode.ai)
