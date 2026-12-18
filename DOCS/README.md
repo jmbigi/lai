@@ -84,6 +84,10 @@ describe what was true on their date.
 | [PREREGISTRO_MEMORIA_AUTO_REAL_2026-12-17.md](PREREGISTRO_MEMORIA_AUTO_REAL_2026-12-17.md) | Pre-registration: real memory A/B in `auto` n=30 with/without `LAI_MEMORY_INJECT` |
 | [PREREGISTRO_MEMORIA_AUTO_V2_2026-12-17.md](PREREGISTRO_MEMORIA_AUTO_V2_2026-12-17.md) | Pre-registration: memory A/B v2 n=30 on `answer.txt` fixture after argument-repair/Windows-quoting fixes |
 | [MEDICION_MEMORIA_AUTO_V2_2026-12-17.md](MEDICION_MEMORIA_AUTO_V2_2026-12-17.md) | A/B real memoria v2 n=30: ON 30/30 vs OFF 0/30, McNemar p=1,86e-9; categoría 11 65→75 |
+| [PREREGISTRO_AGENTICO_AB_N32_2026-12-18.md](PREREGISTRO_AGENTICO_AB_N32_2026-12-18.md) | Pre-registro del A/B agéntico n=32 base vs LoRA v2, con batería congelada y dos enmiendas declaradas antes de la corrida |
+| [MEDICION_AGENTICO_AB_N32_2026-12-18.md](MEDICION_AGENTICO_AB_N32_2026-12-18.md) | A/B agéntico n=32: 3/32 vs 3/32, McNemar p=1,0; **inconcluso por falta de potencia**; categoría 13 sigue en 45 |
+| [PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md](PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md) | Pre-registro del refinador determinista sobre 32 instancias SWE congeladas, hipótesis y regla de decisión |
+| [MEDICION_SWE_REFINADOR_N32_2026-12-18.md](MEDICION_SWE_REFINADOR_N32_2026-12-18.md) | Refinador n=32: baseline 5/32 vs refinado 5/32; rechaza 2/32 que tocan tests; corrige un `apply_failed` por marcador de fin de archivo |
 | [MEDICION_SERVING_DIAGNOSTICS_2026-12-17.md](MEDICION_SERVING_DIAGNOSTICS_2026-12-17.md) | Diagnóstico estructurado de serving/tool calling L4: backend, formato native/text/none, errores HTTP/transporte y límites |
 | [PREREGISTRO_JERARQUICO_REAL_2026-12-17.md](PREREGISTRO_JERARQUICO_REAL_2026-12-17.md) | Pre-registration: real hierarchical auto run with local model |
 | [PREREGISTRO_JERARQUICO_REAL_V2_2026-12-17.md](PREREGISTRO_JERARQUICO_REAL_V2_2026-12-17.md) | Pre-registration: v2 after harness config fix (max_output_tokens 1024, context 8192, timeout 900 s) |
@@ -209,6 +213,7 @@ describe the state on their date and are not rewritten.
 | [CAMBIOS_2026-12-17_OTLP_STREAMING.md](CAMBIOS_2026-12-17_OTLP_STREAMING.md) | OTLP/HTTP JSON de `gen_ai.*` (feature `otel`) y streaming SSE real en `auto --streaming` con `LlmCall`; observabilidad 80→84 |
 | [CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md](CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md) | Regla 25 (diversidad geográfica y rigor de fuentes) y catálogo verificado de fuentes globales |
 | [CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md](CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md) | Routing H4 confirmada y compuerta de calidad medida `min_measured_success_rate`; categoría 12 65→70 |
+| [CAMBIOS_2026-12-18_AB_AGENTICO_Y_REFINADOR_SWE.md](CAMBIOS_2026-12-18_AB_AGENTICO_Y_REFINADOR_SWE.md) | A/B agéntico n=32 y refinador SWE n=32: dos mediciones nuevas reproducibles y notas 13/14 sin cambio (inconcluso y empate de higiene) |
 | [CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md](CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md) | Reparación de argumentos de herramientas, guía de Args y comillas `cmd /S /C` en Windows; tests y piloto de memoria |
 | [CAMBIOS_2026-12-17_HARNESS_FASE2.md](CAMBIOS_2026-12-17_HARNESS_FASE2.md) | Procedencia de memoria, contratos jerárquicos opcionales, estado de perfiles lazy y bloqueos de routing/especialización/SWE |
 | [MEDICION_DESBLOQUEO_LORA_SWE_2026-12-17.md](MEDICION_DESBLOQUEO_LORA_SWE_2026-12-17.md) | Conversión LoRA PEFT→GGUF verificada con llama-server y estado real del harness SWE/oracle5; sin subir notas 13/14 |
@@ -220,6 +225,11 @@ describe the state on their date and are not rewritten.
 | [CAMBIOS_2026-12-17_HIERARCHY_VALIDATE.md](CAMBIOS_2026-12-17_HIERARCHY_VALIDATE.md) | Validación de invariantes del árbol jerárquico al cargar `PLAN_TREE.json` |
 | [CAMBIOS_2026-12-17_NIVEL_FORMAL.md](CAMBIOS_2026-12-17_NIVEL_FORMAL.md) | Nivel 10 formal en `VerificationEngine` (Dafny/Z3/TLC, fail-closed) |
 | [CAMBIOS_2026-12-17_DATASET_DEDUP.md](CAMBIOS_2026-12-17_DATASET_DEDUP.md) | Dedup real (exacto + SimHash) en el pipeline de datos; flags antes no-op |
+| [CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md](CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md) | Regla 26 (hipótesis de modelo pequeño inteligente, no depender de LLMs grandes) en reglas y roadmap; parser CLI de herramientas y harness jerárquico honesto; evidencia real 7b/14b |
+| [PREREGISTRO_AGENTICO_AB_N32_2026-12-18.md](PREREGISTRO_AGENTICO_AB_N32_2026-12-18.md) | Pre-registro A/B agéntico n=32 base vs especialista LoRA v2 (categoría 13, REQ-060); autor agente, revisión humana pendiente; batería congelada `experiments/agentic_ab/tasks_v1.json` |
+| [PREREGISTRO_BUCLE_REAL_N16_2026-12-18.md](PREREGISTRO_BUCLE_REAL_N16_2026-12-18.md) | Pre-registro campaña real de bucle autónomo n=16 con qwen2.5-coder:7b local (categoría 4, 79→¿80?); criterios de aceptación y subida congelados antes de medir |
+| [MEDICION_BUCLE_REAL_N16_2026-12-18.md](MEDICION_BUCLE_REAL_N16_2026-12-18.md) | Campaña real bucle n=16 (7b GPU): 8/16=0,500 [0,280–0,720], raise 79→80 NO cumplido; 1 aceptación inválida por test reescrito a prueba vacía; #4 permanece 79 |
+| [PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md](PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md) | Pre-registro refinamiento determinista de parches SWE n=32 (categoría 14, REQ-061/049); autor agente, revisión humana pendiente; `experiments/swe_refiner/`, `scripts/swe_refine_predictions.py` |
 | [CAMBIOS_2026-12-16_TOOLRAG.md](CAMBIOS_2026-12-16_TOOLRAG.md) | Tool RAG: 1595 s → 12,7 s con degradación a palabras clave; recall@5 52,4 % medido |
 | [CAMBIOS_2026-12-16_DESCRIPCIONES_HERRAMIENTAS.md](CAMBIOS_2026-12-16_DESCRIPCIONES_HERRAMIENTAS.md) | Experimento de descripciones contrastivas: falsado por umbral pre-registrado y revertido |
 | [CAMBIOS_2026-12-16_TOOLCALL_E2E.md](CAMBIOS_2026-12-16_TOOLCALL_E2E.md) | Ejecución end-to-end n=32 (90,6 %) y corrección de `working_dir` en las herramientas de lectura |

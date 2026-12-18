@@ -530,6 +530,71 @@ cuando el tema es global; ocultar que una fuente es un preprint o una
 comunicación oficial; presentar un benchmark extranjero como resultado local;
 o usar una fuente generada por IA como única evidencia.
 
+### Regla 26: Hipótesis de modelo pequeño inteligente — no depender de LLMs grandes
+
+**Hipótesis rectora del proyecto (decisión del operador, 2026-12-18).** LAI no
+debe depender de LLMs grandes ni escalar parámetros como vía de mejora por
+defecto. La estrategia prioritaria es servir modelos locales pequeños
+(≤3B, en la línea de la Regla 19) y hacerlos más capaces mediante el arnés, las
+herramientas, la memoria, el enrutamiento medido, la verificación y la
+especialización; no sustituirlos por un modelo mayor ante cada dificultad.
+
+**Palancas de "inteligencia" local con evidencia primaria verificada (2026-12-18):**
+
+- **Herramientas y parsers tolerantes (tool use):** Toolformer
+  (arXiv:2302.04761) muestra que un modelo puede aprender a usar APIs con pocas
+  demostraciones; en LAI los parsers de texto, XML, JSON y CLI recuperan
+  llamadas aunque el modelo no emita `tool_calls` nativas (medido con
+  qwen2.5-coder:7b: 0/105 nativas y llamadas CLI descartadas como
+  «No tool call emitted» antes del fix de 2026-12-18).
+- **Memoria y recuperación (RAG):** la memoria episódica y el conocimiento
+  explícito equivalen a memoria no paramétrica con procedencia y actualización
+  (Lewis et al., arXiv:2005.11401); en LAI la A/B real `auto` con
+  qwen2.5-coder:0.5b fue ON 30/30 vs OFF 0/30 (McNemar p=1,86e-9).
+- **Enrutamiento y cascadas con compuerta medida:** FrugalGPT
+  (arXiv:2305.05176) y RouteLLM (arXiv:2406.18665) fundamentan cascadas y
+  routers que usan el modelo pequeño y solo escalan con evidencia; en LAI la
+  compuerta `min_measured_success_rate` y H4 (1.5b≈3b en extracción, 0,433×
+  latencia) impiden sustituir por un perfil medido como malo o sin tasa.
+- **Andamiaje simple, reflexión y verificación:** Agentless
+  (arXiv:2407.01489) muestra que un pipeline localizado de localización,
+  reparación y validación puede igualar o superar agentes autónomos complejos;
+  Reflexion (arXiv:2303.11366) y el cómputo adaptativo de verificación en
+  tiempo de inferencia (Snell et al., arXiv:2408.03314) apoyan reparar,
+  reflexionar y verificar con tests en vez de escalar el modelo.
+- **Especialización y eficiencia:** la destilación con racionales
+  (Distilling Step-by-Step, arXiv:2305.02301), los modelos pequeños eficientes
+  (MiniCPM 1.2B/2.4B a la par de 7B–13B, arXiv:2404.06395) y las familias
+  abiertas globales —Qwen2.5 arXiv:2412.15115 y Qwen3 arXiv:2505.09388 (que
+  advierte de no asumir «pequeño = suficiente»), Falcon-H1 EAU
+  arXiv:2507.22448, InkubaLM 0.4B África arXiv:2408.17024, Sarvam-M y
+  Mantra-14B India arXiv:2504.09753, Swallow Japón arXiv:2404.17790,
+  SEA-LION Sudeste Asiático arXiv:2504.05747, LatamGPT Latinoamérica—
+  respaldan modelos ≤3B especializados con datos y conocimiento locales
+  (Reglas 19 y 25).
+
+**Límites y escape honestos (no es dogma anti-escala).** La evidencia local
+también muestra que lo pequeño no siempre basta: H1/H2/H3 de routing quedaron
+refutadas para clasificación/revisión y para 0.5b, y la corrida jerárquica real
+con 3b/7b/14b no completó el árbol por el mecanismo (sobre-descomposición,
+presupuesto de tool calls del subagente, protocolo de edición), no por falta de
+parámetros; el modelo mayor no lo resolvió limpio. Por tanto: (i) el modelo
+grande **local** sigue siendo una escalada explícita, medida y registrada, nunca
+una dependencia silenciosa ni el camino por defecto; (ii) la nube y las API keys
+siguen prohibidas por la Regla 0 sin excepción documentada del operador;
+(iii) toda afirmación de mejora se apoya en medición local antes/después con
+denominador, IC y n (Reglas 12, 18, 22), y los resultados negativos se
+publican; las cifras externas son contexto, no resultados de LAI
+(Reglas 6, 17, 24, 25).
+
+**Registro de la investigación.** El 2026-12-18 la herramienta de
+búsqueda/fetch alojada estaba en límite de cuota (429 hasta el 2026-12-19); no
+se usó como evidencia nueva. Se consultó la API pública de arXiv (solo lectura)
+y se siguieron los resúmenes primarios de las 9 referencias listadas, que
+coinciden con el catálogo verificado `DOCS/FUENTES_GLOBALES_2026-12-17.md`.
+El antes/después y la evidencia local están en
+`DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md`.
+
 ---
 
 ## 2. Definiciones para evitar ambigüedades
@@ -580,6 +645,7 @@ Si el conflicto persiste, detenerse y preguntar al operador humano.
 | 23. Contención emocional y autonomía responsable | 🆕 Nueva | Regla agregada 2026-12-17. Ningún estado emocional, apuro, temor, urgencia o situación personal autoriza operaciones irreversibles sobre código crítico o datos productivos; todo cambio sensible exige evidencia, revisión/segunda llave, backup con restauración probada, rollback, permisos mínimos y auditoría; IA y agentes no pueden autoeximirse ni ampliar permisos y deben detenerse/escalar ante duda, riesgo o excepción; toda excepción humana se registra y acota. |
 | 24. Fidelidad al alcance, humildad estructural y verificación en la realidad de la IA | 🆕 Nueva | Regla agregada 2026-12-17. El conocimiento paramétrico nunca prevalece sobre el contrato verificable del problema real; alcance/requisitos/criterios son contrato vinculante; fuentes externas verificables y trazabilidad factual obligatorias; verificación ejecutada en entornos seguros antes de declarar funcionamiento; detenerse y escalar si no se puede cumplir; cambios de alcance exigen decisión humana registrada; prohibida la autoexención. |
 | 25. Diversidad geográfica y rigor de fuentes en la investigación | 🆕 Nueva | Regla agregada 2026-12-17. La investigación externa debe incluir fuentes primarias verificables de Asia, Oriente Medio, África y Latinoamérica además de Europa/EE. UU. cuando el tema sea global; declarar cobertura y tipo de fuente; no usar cifras externas como propias ni inventar citas; registrar en `DOCS/FUENTES_GLOBALES_2026-12-17.md` y traducir a mediciones locales. |
+| 26. Modelo pequeño inteligente, no dependencia de LLMs grandes | 🆕 Nueva | Regla agregada 2026-12-18 (decisión del operador). Prioriza modelos locales ≤3B (Regla 19) hechos más capaces con herramientas/parsers tolerantes, memoria/RAG, routing/cascadas con compuerta medida, reflexión/verificación y especialización LoRA/QLoRA; la escalada a un modelo mayor local es explícita, medida y registrada (nunca dependencia silenciosa); nube y API keys siguen prohibidas por Regla 0. Evidencia primaria arXiv:2305.05176, 2406.18665, 2407.01489, 2302.04761, 2305.02301, 2005.11401, 2303.11366, 2408.03314, 2404.06395 + catálogo Regla 25; local: A/B memoria 0.5b 30/30 vs 0/30, H4 routing, e2e 7b y corrida jerárquica 14b negativa (el cuello es el mecanismo, no el tamaño). Ver `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md`. |
 
 ---
 
@@ -590,7 +656,7 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–25 y evitar duplicados.
+4. Mantener la numeración 1–26 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
    `scripts/check_docs_stats.py`, `scripts/check_docs_index.py`,

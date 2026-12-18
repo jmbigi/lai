@@ -9,6 +9,25 @@
 > objetivos comprometidos. El trabajo realmente pendiente está en
 > `swebench/README.md` (corrida piloto) y en `DOCS/CAMBIOS_2026-11-26_PENDIENTES.md`.
 
+---
+
+## 🧭 Estrategia vigente 2026-12-18: modelos pequeños más inteligentes (Regla 26)
+
+**Hipótesis rectora:** no depender de LLMs grandes ni escalar parámetros por defecto. La vía es servir modelos locales pequeños (≤3B, Regla 19) y ganar capacidad con andamiaje, herramientas, memoria, enrutamiento medido, verificación y especialización; el modelo mayor **local** es una escalada explícita y medida, nunca una dependencia silenciosa, y la nube sigue prohibida (Regla 0).
+
+**Palancas con evidencia local y primaria externa (arXiv API, 2026-12-18; catálogo Regla 25):**
+
+- [x] **Herramientas y parsers tolerantes** — tool calling nativo + fallback de texto/CLI; Toolformer (arXiv:2302.04761). Recupera llamadas aunque el modelo no emita `tool_calls` (medido: parser CLI `replace_lines`/`run_command`, tests 2026-12-18).
+- [x] **Memoria y recuperación (RAG)** — Lewis et al. (arXiv:2005.11401); A/B real `auto` qwen2.5-coder:0.5b: ON 30/30 vs OFF 0/30, McNemar p=1,86e-9.
+- [x] **Enrutamiento/cascada con compuerta medida** — FrugalGPT (2305.05176), RouteLLM (2406.18665); H4 1.5b≈3b extracción y gate `min_measured_success_rate`. H1/H2/H3 refutadas: sin paridad no hay sustitución.
+- [ ] **Andamiaje simple, reflexión y verificación** — Agentless (2407.01489), Reflexion (2303.11366), cómputo de verificación en tiempo de inferencia (2408.03314). Pendiente: reducir hojas del plan para tareas simples y hacer el subagente de edición robusto sin modelo mayor (corrida 14b: árbol incompleto; el cuello es el mecanismo, no el tamaño).
+- [ ] **Especialización local LoRA/QLoRA + destilación** — Distilling Step-by-Step (2305.02301), MiniCPM (2404.06395), InkubaLM (2408.17024), Qwen2.5/Qwen3 (2412.15115/2505.09388), Falcon-H1 (2507.22448). Bloqueo honesto (categoría 13 = 45): el adaptador no supera al base en régimen agéntico; hace falta A/B n≥30 con auditoría de olvido.
+- [ ] **Conocimiento local verificable y multilingüe** — bases versionadas + fuentes globales (Regla 25): Sarvam-M, Mantra-14B, Swallow, SEA-LION, LatamGPT, Multi-SWE-bench (2504.02605).
+
+**Métrica de éxito de la hipótesis:** subir las categorías del tablero con evidencia e2e local y denominador (Reglas 12/21/22), sin inflar notas; cuando un modelo pequeño no baste, se registran la escalada y el motivo, no se oculta. Detalle, antes/después y referencias: `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md`.
+
+---
+
 ## Estado Actual: ✅ COMPLETADO (Core)
 
 ### Implementado (Commit 0a649b6)

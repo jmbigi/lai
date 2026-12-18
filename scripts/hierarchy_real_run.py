@@ -134,17 +134,40 @@ def main(argv: list[str] | None = None) -> int:
             test_proc.returncode == 0
             and "TESTS_OK" in (test_proc.stdout or "")
         )
+        # Medida honesta (2026-12-18): el árbol jerárquico solo cuenta como
+        # mecanismo limpio si NO hubo que reparar con el ejecutor secuencial o
+        # el bucle clásico. Antes el único marcador era "se reintenta con el
+        # ejecutor secuencial"; el camino de plan estructurado usa otros
+        # mensajes ("Plan estructurado no completado", "Se repara con el bucle
+        # clásico") y una hoja fallida imprime "el llamador puede reintentar...".
+        combined = (stdout + "\n" + stderr).lower()
+        fallback_markers = (
+            "se reintenta con el ejecutor secuencial",
+            "el llamador puede reintentar con el ejecutor secuencial",
+            "se repara con el bucle clásico",
+            "plan estructurado no completado",
+        )
+        fell_back = any(marker in combined for marker in fallback_markers)
         mechanism = (
             "Ejecutando el árbol jerárquico" in stdout
             and "PLAN_STATUS:" in stdout
-            and "se reintenta con el ejecutor secuencial" not in (stdout + stderr)
+            and not fell_back
         )
         plan_lines = [line for line in stdout.splitlines() if "PLAN_STATUS:" in line]
-        plan_ok = any(
-            "PLAN_STATUS:" in line
-            and any(word in line.lower() for word in ("completed", "complet", "success", "ok"))
-            for line in plan_lines
-        )
+
+        def _status_value(line: str) -> str:
+            return line.split("PLAN_STATUS:", 1)[1].strip().lower()
+
+        def _is_success_status(status: str) -> bool:
+            # "incomplete" contiene el substring "complet": no debe contar como
+            # éxito (falso positivo medido el 2026-12-18). Estados terminales de
+            # fallo tampoco. `completed_verified` y `completed_no_tests` sí son
+            # estados completados; la aceptación final exige además tests_ok.
+            if status.startswith("incomplete") or "failed" in status or "error" in status:
+                return False
+            return status.startswith("completed") or status in ("success", "ok")
+
+        plan_ok = any(_is_success_status(_status_value(line)) for line in plan_lines)
         success = exit_code == 0 and tests_ok and mechanism and plan_ok and not timed_out
         summary = {
             "model": args.model,

@@ -16,6 +16,7 @@
 | **Regla 18** | Equidad de hipótesis: régimen donde aplica, recursos equitativos, mecanismo verificado, pre-registro, falsación honesta |
 | **Regla 19** | Modelos ultra-ligeros ≤3B especializados; bases de conocimiento versionadas con trazabilidad |
 | **Regla 20** | No confundir predicción next-token (amortizada) con inferencia activa (FEP/VFE/EFE/EIG) |
+| **Regla 26** | Hipótesis de modelo pequeño inteligente: no depender de LLMs grandes; ≤3B hechos más capaces con herramientas/parsers, memoria/RAG, routing/cascada con compuerta, reflexión/verificación y especialización LoRA; escalada local mayor explícita y medida; nube prohibida (Regla 0) |
 
 ---
 

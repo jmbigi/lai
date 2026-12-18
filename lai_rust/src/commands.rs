@@ -30,7 +30,19 @@ fn analyze_project_context(cwd: &Path) -> String {
         "=== PROJECT CONTEXT: {} ===",
         cwd.file_name().unwrap_or_default().to_string_lossy()
     ));
-    parts.push(format!("Path: {}", cwd.display()));
+    // Medido 2026-12-18 con qwen2.5-0.5b: con `Path: /tmp/...` en el contexto,
+    // el modelo pequeño usaba ese directorio absoluto como `path` de
+    // read_file/edit/write_file (y fallaba con «Is a directory»), en vez del
+    // archivo que pedía la tarea. Se declara explícitamente que es el
+    // directorio de trabajo y que las rutas de archivo son relativas.
+    parts.push(format!(
+        "Working directory (a DIRECTORY, not a file): {}",
+        cwd.display()
+    ));
+    parts.push(
+        "Use relative file paths for tools (e.g. \"nota.txt\"), never this directory as a file."
+            .to_string(),
+    );
     parts.push(String::new());
 
     // Read README files
@@ -3811,6 +3823,11 @@ Do not reply with analysis or questions — act."
                         // exactamente qué cambiar, sin debilitar el fail-closed.
                         if let Some(hint) = sandbox_unavailable_hint(&message) {
                             post_tool_feedback.push(hint);
+                        } else if let Some(hint) = directory_as_file_hint(&message, &cwd) {
+                            // El modelo usa el directorio del proyecto como
+                            // `path` (medido 2026-12-18 con 0.5b): se lista el
+                            // contenido real y se pide una ruta de archivo.
+                            post_tool_feedback.push(hint);
                         } else if let Some(hint) = missing_path_hint(&message) {
                             // Rutas inventadas en bucle (medido: src/pprint.py
                             // inexistente): pedir localizar antes de editar.
@@ -4837,7 +4854,18 @@ fn build_minimal_context(cwd: &Path) -> String {
         "=== PROJECT: {} ===",
         cwd.file_name().unwrap_or_default().to_string_lossy()
     ));
-    parts.push(format!("Path: {}", cwd.display()));
+    // Medido 2026-12-18 (qwen2.5-0.5b): `Path: <absoluto>` se interpretaba
+    // como el archivo a leer/editar («Is a directory»). Se marca que es un
+    // directorio y que las rutas de herramientas son relativas a él.
+    parts.push(format!(
+        "Working directory (a DIRECTORY, not a file): {}",
+        cwd.display()
+    ));
+    parts.push(
+        "Pass relative file paths to tools (e.g. \"nota.txt\"); never use the project \
+         directory itself as the `path` of a file tool."
+            .to_string(),
+    );
     parts.push(String::new());
 
     // Only README summary (first 1000 chars)
@@ -5226,12 +5254,69 @@ fn missing_path_hint(message: &str) -> Option<String> {
     if !nosuch {
         return None;
     }
+    // Medido 2026-12-18 con qwen2.5-0.5b en tareas «crea el archivo X»: tras
+    // fallar `read_file X` (no existe) el modelo insistía con
+    // `edit(old_string == new_string)`, gastando las iteraciones sin crear el
+    // archivo. La pista anterior solo hablaba de localizar, así que un archivo
+    // que hay que CREAR quedaba sin salida. Ahora se distingue creación de
+    // localización; el mensaje no inventa rutas ni contenido.
     Some(
-        "RECUPERACIÓN: la ruta no existe. Antes de editarla, localízala con \
+        "RECUPERACIÓN: la ruta no existe.\n\
+         - Si la tarea pide CREAR ese archivo, usa write_file con la ruta \
+         relativa (p. ej. \"nota.txt\", nunca el directorio del repositorio) y \
+         el contenido completo. No uses edit sobre un archivo que no existe.\n\
+         - Si el archivo debería existir con otro nombre, localízalo con \
          find_files (patrón del nombre) o grep (símbolo) y usa la ruta real \
          devuelta. No repitas la misma ruta inventada."
             .to_string(),
     )
+}
+
+/// Texto accionable cuando una herramienta recibe un DIRECTORIO como archivo.
+///
+/// Medido 2026-12-18 con qwen2.5-0.5b: el modelo copiaba el directorio de
+/// trabajo absoluto del contexto (`/tmp/...`) como `path` de read_file/edit y
+/// fallaba con «Is a directory (os error 21)» en todas las iteraciones, sin
+/// llegar nunca a crear el archivo que pedía la tarea. La pista lista el
+/// contenido real del directorio (no inventa nombres) y separa los dos casos:
+/// crear un archivo nuevo o leer/editar uno existente.
+fn directory_as_file_hint(message: &str, cwd: &Path) -> Option<String> {
+    let lower = message.to_ascii_lowercase();
+    if !(lower.contains("is a directory") || lower.contains("os error 21")) {
+        return None;
+    }
+    let mut entries: Vec<String> = std::fs::read_dir(cwd)
+        .map(|iter| {
+            iter.filter_map(|e| e.ok())
+                .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
+                .map(|e| {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if e.path().is_dir() {
+                        format!("{name}/")
+                    } else {
+                        name
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    entries.sort();
+    entries.truncate(10);
+    let listing = if entries.is_empty() {
+        "el directorio está vacío".to_string()
+    } else {
+        format!("contiene: {}", entries.join(", "))
+    };
+    Some(format!(
+        "RECUPERACIÓN: esa ruta es el DIRECTORIO del proyecto, no un archivo \
+         ({listing}).\n\
+         - Para crear un archivo nuevo, llama write_file con una ruta relativa \
+         terminada en nombre de archivo (p. ej. \"nota.txt\") y el contenido \
+         completo.\n\
+         - Para leer o editar un archivo existente, usa su nombre relativo de \
+         la lista anterior.\n\
+         Nunca pases el directorio del proyecto como `path`."
+    ))
 }
 
 /// Recorre un árbol de proyecto y valida la sintaxis de cada fuente conocida.
@@ -6027,6 +6112,9 @@ pub(crate) fn extract_tool_calls(msg: &Message) -> Vec<Value> {
     if calls.is_empty() {
         calls = parse_bare_json_tool_calls(&msg.content);
     }
+    if calls.is_empty() {
+        calls = parse_cli_tool_calls(&msg.content);
+    }
     calls
 }
 
@@ -6118,12 +6206,120 @@ fn parse_bare_json_tool_calls(response: &str) -> Vec<Value> {
     calls
 }
 
+/// Divide `s` en su primer token separado por espacios y el resto con el
+/// whitespace inicial recortado.
+fn split_cli_token(s: &str) -> Option<(&str, &str)> {
+    let s = s.trim_start();
+    let (token, rest) = s.split_once(|c: char| c.is_whitespace())?;
+    Some((token, rest.trim_start()))
+}
+
+/// Parsea una llamada `replace_lines <ruta> <inicio> <fin> <contenido>` en
+/// estilo CLI posicional. El contenido suele ser una cadena JSON entre
+/// comillas con `\n` escapados (la emite qwen2.5-coder:7b en el plan
+/// estructurado cuando no usa JSON/nativo). Aridad y tipos validados; `None`
+/// si la línea no encaja, para no inventar llamadas.
+fn parse_replace_lines_cli(rest: &str) -> Option<Value> {
+    let (path, rest) = split_cli_token(rest)?;
+    let (start_s, rest) = split_cli_token(rest)?;
+    let (end_s, content_raw) = split_cli_token(rest)?;
+    if path.is_empty() || content_raw.is_empty() {
+        return None;
+    }
+    let start_line: u32 = start_s.parse().ok()?;
+    let end_line: u32 = end_s.parse().ok()?;
+    if start_line == 0 || end_line < start_line {
+        return None;
+    }
+
+    let new_content = if content_raw.starts_with('"') {
+        match serde_json::from_str::<String>(content_raw) {
+            Ok(decoded) => decoded,
+            Err(_) => {
+                let mut fallback = content_raw.trim().to_string();
+                if fallback.starts_with('"') {
+                    fallback.remove(0);
+                }
+                if fallback.ends_with('"') {
+                    fallback.pop();
+                }
+                fallback.replace("\\n", "\n").replace("\\\"", "\"")
+            }
+        }
+    } else {
+        content_raw.to_string()
+    };
+    if new_content.is_empty() {
+        return None;
+    }
+
+    Some(serde_json::json!({
+        "tool": "replace_lines",
+        "arguments": {
+            "path": path,
+            "start_line": start_line,
+            "end_line": end_line,
+            "new_content": new_content,
+        }
+    }))
+}
+
+/// Fallback de último recurso para llamadas en estilo CLI/posicional dentro de
+/// texto o vallas de código, p. ej.:
+///
+/// ```text
+/// replace_lines src/app.py 1 1 "def value(n):\n    return 100"
+/// run_command pytest -q tests/test_app.py
+/// ```
+///
+/// Solo reconoce un conjunto cerrado de herramientas y valida la aridad de
+/// `replace_lines`; el resto de líneas se ignora. No amplía privilegios: la
+/// llamada pasa por el mismo dispatch, política y sandbox que una nativa. Se
+/// activa únicamente cuando no se obtuvo ninguna llamada nativa, JSON, XML ni
+/// JSON desnudo (medido con qwen2.5-coder:7b, 2026-12-18: el plan estructurado
+/// emitía este formato dentro de una valla ```python y el agente respondía
+/// «No tool call emitted» aunque el modelo sí había pedido la edición).
+fn parse_cli_tool_calls(response: &str) -> Vec<Value> {
+    let mut calls = Vec::new();
+    for raw_line in response.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with("```") {
+            continue;
+        }
+        let Some((tool, rest)) = line.split_once(|c: char| c.is_whitespace()) else {
+            continue;
+        };
+        // No confundir con una llamada a función real `replace_lines(...)`.
+        if rest.trim_start().starts_with('(') {
+            continue;
+        }
+        let call = match tool {
+            "run_command" | "bash" => {
+                let command = rest.trim();
+                if command.is_empty() {
+                    continue;
+                }
+                Some(serde_json::json!({
+                    "tool": "run_command",
+                    "arguments": { "command": command }
+                }))
+            }
+            "replace_lines" => parse_replace_lines_cli(rest),
+            _ => None,
+        };
+        if let Some(value) = call {
+            calls.push(value);
+        }
+    }
+    calls
+}
+
 /// Extrae tool calls del texto con los mismos parsers que usa `auto`.
 ///
-/// Ordena los fallbacks igual que el bucle real: bloque simulado, XML y JSON
-/// desnudo. Se expone para mediciones y consumidores externos que quieran
-/// reproducir la selección efectiva de herramienta cuando el modelo no emite
-/// `tool_calls` nativas.
+/// Ordena los fallbacks igual que el bucle real: bloque simulado, XML, JSON
+/// desnudo y, por último, estilo CLI posicional. Se expone para mediciones y
+/// consumidores externos que quieran reproducir la selección efectiva de
+/// herramienta cuando el modelo no emite `tool_calls` nativas.
 pub fn parse_tool_calls_from_text(content: &str) -> Vec<serde_json::Value> {
     let mut calls = parse_simulated_tool_calls(content);
     if calls.is_empty() {
@@ -6131,6 +6327,9 @@ pub fn parse_tool_calls_from_text(content: &str) -> Vec<serde_json::Value> {
     }
     if calls.is_empty() {
         calls = parse_bare_json_tool_calls(content);
+    }
+    if calls.is_empty() {
+        calls = parse_cli_tool_calls(content);
     }
     calls
 }
@@ -9009,6 +9208,83 @@ mod bare_json_tests {
         );
     }
 
+    /// Regresión 2026-12-18 (corrida jerárquica real con qwen2.5-coder:7b):
+    /// el plan estructurado emitía las llamadas como líneas CLI dentro de una
+    /// valla ```python (`replace_lines <ruta> 1 1 "<contenido>"` y
+    /// `run_command <cmd>`); ningún parser las reconocía y el agente decía
+    /// «No tool call emitted» aunque el modelo sí había pedido la edición.
+    #[test]
+    fn parses_positional_cli_replace_lines_and_run_command() {
+        let text = r#"```python
+replace_lines /tmp/proj/app.py 1 1 "def value(n):\n    if n == 1:\n        return 100\n    else:\n        return None"
+
+run_command pytest -q /tmp/proj/test_app.py::test_value
+```"#;
+        let calls = parse_tool_calls_from_text(text);
+        assert_eq!(
+            calls.len(),
+            2,
+            "debe rescatar ambas llamadas CLI: {calls:?}"
+        );
+
+        assert_eq!(calls[0]["tool"], "replace_lines");
+        let args0 = &calls[0]["arguments"];
+        assert_eq!(args0["path"], "/tmp/proj/app.py");
+        assert_eq!(args0["start_line"], 1);
+        assert_eq!(args0["end_line"], 1);
+        let content = args0["new_content"].as_str().expect("new_content string");
+        assert!(content.contains("def value(n):"));
+        assert!(content.contains("return 100"));
+        assert!(
+            content.contains('\n'),
+            "los \\n escapados deben decodificarse a saltos reales: {content:?}"
+        );
+
+        assert_eq!(calls[1]["tool"], "run_command");
+        assert_eq!(
+            calls[1]["arguments"]["command"],
+            "pytest -q /tmp/proj/test_app.py::test_value"
+        );
+    }
+
+    /// El estilo CLI no debe dispararse con prosa, con una llamada a función
+    /// real entre paréntesis ni con aridad insuficiente: no se inventan tools.
+    #[test]
+    fn cli_style_ignores_prose_function_calls_and_bad_arity() {
+        let prose = "Puedes usar replace_lines para editar y run_command para verificar.";
+        assert!(parse_cli_tool_calls(prose).is_empty());
+
+        let code = r#"replace_lines(app.py, 1, 1, "return 100")"#;
+        assert!(parse_cli_tool_calls(code).is_empty());
+
+        let bad_arity = "replace_lines app.py 1";
+        assert!(parse_cli_tool_calls(bad_arity).is_empty());
+    }
+
+    /// El fallback CLI también se aplica en el camino real del bucle y el
+    /// subagente (`extract_tool_calls`), no solo en el wrapper de texto.
+    #[test]
+    fn extract_detects_cli_style_from_message() {
+        let msg = Message {
+            role: "assistant".into(),
+            content: r#"```python
+run_command pytest -q
+```"#
+                .into(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        };
+        let calls = extract_tool_calls(&msg);
+        assert_eq!(
+            calls.len(),
+            1,
+            "extract debe aplicar el fallback CLI: {calls:?}"
+        );
+        assert_eq!(calls[0]["tool"], "run_command");
+        assert_eq!(calls[0]["arguments"]["command"], "pytest -q");
+    }
+
     /// Regresión del modo interactivo de `chat`: un modelo que emite la tool
     /// call como JSON desnudo en `content` (qwen2.5-coder vía Ollama) antes se
     /// imprimía tal cual y el bucle terminaba sin ejecutar la herramienta.
@@ -11609,6 +11885,39 @@ mod project_verification_tests {
         assert!(hint.contains("find_files"));
         assert!(hint.contains("No repitas"));
         assert!(missing_path_hint("edit requiere 'path'").is_none());
+    }
+
+    /// Regresión 2026-12-18 (A/B agéntico n=32 con qwen2.5-0.5b): en tareas
+    /// «crea el archivo X» el modelo fallaba `read_file X` y gastaba las
+    /// iteraciones repitiendo `edit(old == new)`. La pista debe ofrecer
+    /// `write_file` para crear, sin inventar ruta ni contenido.
+    #[test]
+    fn missing_path_hint_offers_write_file_for_creation() {
+        let hint = missing_path_hint("read_file nota.txt: No such file or directory")
+            .expect("debe haber pista");
+        assert!(hint.contains("CREAR"));
+        assert!(hint.contains("write_file"));
+        assert!(hint.contains("find_files"));
+    }
+
+    /// Regresión 2026-12-18: el modelo pequeño usaba el directorio del proyecto
+    /// como `path` de read_file/edit (`Is a directory`). La pista lista el
+    /// contenido real del directorio y pide una ruta de archivo.
+    #[test]
+    fn directory_as_file_hint_lists_real_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("nota.txt"), "listo").unwrap();
+        std::fs::create_dir(dir.path().join("src")).unwrap();
+
+        let hint =
+            directory_as_file_hint("read_file /tmp/x: Is a directory (os error 21)", dir.path())
+                .expect("debe haber pista");
+        assert!(hint.contains("DIRECTORIO"));
+        assert!(hint.contains("nota.txt"));
+        assert!(hint.contains("src/"));
+        assert!(hint.contains("write_file"));
+
+        assert!(directory_as_file_hint("otra cosa", dir.path()).is_none());
     }
 
     /// La búsqueda de memoria usa términos clave de la tarea, no el texto

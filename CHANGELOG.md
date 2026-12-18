@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Regla 26 — Hipótesis de modelo pequeño inteligente (2026-12-18)**: el proyecto no depende de LLMs grandes; vía prioritaria = modelos locales ≤3B (Regla 19) más capaces por herramientas/parsers, memoria/RAG, routing/cascadas con compuerta, reflexión/verificación y especialización LoRA; escalada local mayor explícita y medida, nube prohibida (Regla 0). Investigación primaria por API arXiv (9 referencias) + catálogo Regla 25; registro `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md`. Metarreglas y numeración 1–26.
+- **Fiabilidad de tool-calling en ruta jerárquica (2026-12-18)**: parser CLI/posicional (`replace_lines`, `run_command`) para modelos sin tool calling nativo y harness de corrida real con criterio honesto (`incomplete` y fallback al bucle clásico no cuentan como éxito del árbol); tests de regresión.
 - **Control de `think` (Ollama)**: `LAI_OLLAMA_THINK=0` envía `think: false`
   en la petición nativa, evitando que el razonamiento consuma `max_tokens` antes
   de la tool call. Sin la variable no se envía. Ver

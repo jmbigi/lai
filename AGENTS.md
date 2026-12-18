@@ -187,6 +187,8 @@ lai_rust/
 
 21. **Regla 25**: Diversidad geográfica y rigor de fuentes en la investigación. La investigación externa (Regla 17) debe contrastar fuentes primarias verificables de Asia (China, India, Japón, Corea, Sudeste Asiático), Oriente Medio, África y Latinoamérica, además de Europa/EE. UU., cuando el tema sea global. Declarar región, autores, fecha, tipo de fuente y URL/DOI; distinguir preprint/comunicación oficial de peer-review; no presentar cifras externas como propias ni inventar citas; traducir la evidencia a mediciones locales. Catálogo: `DOCS/FUENTES_GLOBALES_2026-12-17.md`. Ver `DOCUMENTACION_REGLAS.md`.
 
+22. **Regla 26**: Small-model-smart hypothesis — do not depend on large LLMs; default to local models ≤3B (Regla 19) made more capable through tools/lenient parsers, memory/RAG, measured routing/cascades with a quality gate, reflection/repair/verification and LoRA/QLoRA specialization, rather than swapping in a bigger model on every failure. A larger *local* model remains an explicit, measured and logged escalation (never a silent dependency); cloud/API keys stay forbidden by Regla 0. External papers are context, not lai results; every improvement needs local before/after evidence and negative results are disclosed. See `DOCUMENTACION_REGLAS.md` (Regla 26) and `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md`.
+
 ## Planning and local routing
 
 - `lai plan generate "<task>"` writes `SPEC.md`, `PLAN.json` and
