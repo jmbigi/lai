@@ -418,3 +418,83 @@ efectiva, n=105 [89,3–97,9]). La sonda ahora exige una llamada real a `ping` y
 distingue nativo/texto/ninguno. Registrada como `L-2026-100`.
 
 ---
+
+## 2026-12-17 — `cmd /C` no sigue las reglas de escape de Rust
+
+En Windows, `Command::args(["/C", linea])` entrega a `cmd.exe` las comillas
+internas escapadas como `\"`; `python -c "..."` y cualquier `LAI_TEST_CMD` con
+comillas fallaba. `tools::shell_command` usa `CommandExt::raw_arg` (append
+literal sin quoting) y lo comparte con `tools`, `commands`, `contract` y
+`verify_clean`. Registrada como `L-2026-109`.
+
+## 2026-12-17 — El prior de ruta mejora el localizador, con n=5 PRELIMINAR
+
+El piloto offline sobre 5 repos SWE-bench midió baseline hit@1 0,200 / hit@5
+0,600 / MRR 0,367. La hipótesis H1 (términos en backticks) solo activaba en
+2/5 y no se evaluó (Regla 18). El prior 0.5 para tests, sin excluirlos, mejoró
+a hit@1 0,400 / hit@5 0,800 / MRR 0,507; se mantiene como piloto PRELIMINAR.
+Registrada como `L-2026-110`.
+
+## 2026-12-17 — Ordenar antes de aplicar un tope = determinismo
+
+`collect_source_files` cortaba según `read_dir` al superar `max_files`, así que
+el subconjunto indexado podía variar entre equipos. Ahora ordena por nombre
+antes del tope; test con más archivos que `max_files`. Registrada como
+`L-2026-111`.
+
+## 2026-12-17 — Arneses Python portables en Windows
+
+`compare_agents.py` y `ablate.py` llamaban a `bash` (stub WSL sin distro en
+Windows) y a un binario `lai` sin `.exe`; los tests usaban stubs `#!/bin/bash`.
+`resolve_bash()` sondea `bash -c "exit 0"` y prefiere Git Bash; `LAI_BIN` usa
+`lai.exe` en Windows y los stubs son `.cmd`/`sys.executable`. 6 fallos → 0.
+Registrada como `L-2026-112`.
+
+## 2026-12-17 — Requisitos vagos: avisar antes de planificar
+
+`analyze_requirement_text` detecta texto vacío, términos vagos ES/EN,
+placeholders, falta de archivo/símbolo objetivo y falta de criterio
+verificable; los avisos salen en consola y en `SPEC.md`. Batería n=32:
+recall 16/16, FP 0/16, exactitud 1,000. Registrada como `L-2026-113`.
+
+## 2026-12-17 — No truncar candidatos por confianza antes de puntuar
+
+`MemoryStore::search` cortaba a `limit*20` ordenado por confianza y dejaba
+fuera la memoria relevante de menor confianza (Recall@3 0/32). Ahora se
+puntúan todos los candidatos que coinciden por token y se trunca al final
+(Recall@3 32/32, MRR 1,000). Registrada como `L-2026-114`.
+
+## 2026-12-17 — Un límite anti-bucle no debe bloquear el progreso
+
+`max_writes_per_file=3` impedía la 4ª edición legítima al mismo archivo en la
+batería de 20 tareas. Se elevó a 10 con test de cinco ediciones; el detector
+de estancamiento y la edición duplicada siguen cubriendo el abuso.
+Registrada como `L-2026-115`.
+
+## 2026-12-17 — La hipótesis EIG se falsó; no se tunea la muestra
+
+A/B n=80 pre-registrado: baseline léxico 59/80 vs EIG actual 47/80
+(mecanismo activo 80/80). Se documenta la falsación y no se ajusta el umbral
+sobre la misma muestra. Registrada como `L-2026-116`.
+
+## 2026-12-17 — H2 EIG confirmada en holdout
+
+Nueva política top-5 por `relevancia + 0,25·EIG`, fijada en dev y confirmada
+en holdout n=80: 75/80 vs baseline 73/80, tamaño medio 8,43 vs 8,75, mecanismo
+activo 80/80. Registrada como `L-2026-117`.
+
+## 2026-12-17 — La jerarquía cuesta peticiones en tareas atómicas
+
+A/B n=30 plano vs jerárquico con presupuesto fijo: 30/30 en ambos, pero el
+jerárquico hizo 240 peticiones frente a 60 del plano. No se justifica la
+jerarquía en tareas de un archivo. Registrada como `L-2026-118`.
+
+## 2026-12-17 — El thinking agota el presupuesto antes de la tool call
+
+`qwen3:8b` consumía el presupuesto de salida en razonamiento: con 256 tokens
+daba 68/105 NO-CALL y con 2048 agotó 3600 s. `LAI_OLLAMA_THINK=0` envía
+`think: false` en el cliente nativo y permitió emitir tool calls nativas en
+~3,6 s. Registrada como `L-2026-119` (renumerada desde `L-2026-109` al
+integrar `windows`, que ya usaba ese identificador).
+
+---

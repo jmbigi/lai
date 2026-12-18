@@ -130,3 +130,46 @@ es opt-in en el scope y pasa sin artefactos.
 - `MemoryStore::search` trunca a `limit` y registra `access_count`/`last_accessed`
   de lo devuelto; la relevancia usa confianza, coincidencia y recencia.
 - `search_semantic` delega hoy en la búsqueda léxica; no hay embeddings.
+
+## Localizador BM25 (REQ-055)
+
+- `localizer.rs` indexa archivos fuente en memoria (sin red ni modelo); el tope
+  `max_files` aplica tras ordenar entradas por nombre (determinista).
+- `path_prior` multiplica por 0.5 las rutas de test (`tests/`, `test/`,
+  `testing/`, `test_*`, `*_test.py`, `conftest.py`) sin excluirlas. Piloto
+  offline n=5 PRELIMINAR: MRR 0,367→0,507; hit@5 0,6→0,8
+  (`DOCS/MEDICION_LOCALIZADOR_OFFLINE_2026-12-17.md`).
+- `scripts/evaluate_localizer.py` mide hit@1/3/5, MRR e IC95 Wilson contra el
+  parche gold de instancias SWE-bench con repos locales.
+
+## Shell nativo y portabilidad Windows
+
+- `tools::shell_command` centraliza `sh -c` (Unix) y `cmd /C` con
+  `CommandExt::raw_arg` (Windows): evita el escape `\"` de Rust que rompía
+  `python -c "..."`, `LAI_TEST_CMD`, `contract` y `verify_clean`.
+- `scripts/compare_agents.py` y `scripts/ablate.py` resuelven bash con
+  `resolve_bash()` (Git Bash en Windows, override `LAI_BASH`) y usan `lai.exe`
+  en Windows.
+
+## Requisitos, memoria y gobernanza de cambios (2026-12-17)
+
+- `planner.rs::analyze_requirement_text` marca requisitos vagos/placeholder/
+  sin objetivo/sin criterio; `Spec::requirement_warnings` los muestra en
+  `SPEC.md` y en `create_plan_from_task`.
+- `MemoryStore::search` recupera todos los candidatos por token, puntúa en
+  Rust y trunca a `limit` al final (sin corte previo por confianza).
+- `PolicyConfig::max_writes_per_file` es 10 por defecto (antes 3 bloqueaba
+  tareas de 4–5 ediciones al mismo archivo).
+- Baterías deterministas de medición: `requirements_ambiguity_battery`,
+  `multi_file_patch_battery`, `active_inference_ab`,
+  `autonomy_loop_battery`, `memory_retrieval_battery`,
+  `hierarchy_e2e_battery`; pre-registros y mediciones en `DOCS/*_2026-12-17.md`.
+- Sin endpoint local de modelos (Ollama/llama.cpp), la Fase B con LLM real
+  queda bloqueada y no se alteran notas dependientes de modelo.
+- `ToolRAGService::select_tools` (rama Active Inference) usa H2: top-5 por
+  `relevancia + 0,25·EIG` (λ fijo pre-registrado), confirmado en holdout n=80
+  (75/80 vs 73/80 baseline). El umbral anterior quedó falsado (H1).
+- A/B DAG plano vs jerárquico n=30: ambos 30/30; jerárquico 4× peticiones en
+  tareas de un archivo (`tests/planning_ab_battery.rs`).
+- Fase B real: Ollama local iniciado en 127.0.0.1:11434; smoke con
+  `qwen2.5-coder:1.5b` lento/fallido (89,2 s, test rojo), sin campaña n≥30.

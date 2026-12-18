@@ -32,15 +32,15 @@ This file provides guidance for AI agents working on the lai codebase.
 <!-- GENERATED:STATS:START -->
 | Métrica | Valor |
 |---|---|
-| Subcomandos Rust | 41 |
+| Subcomandos Rust | 42 |
 | Herramientas del agente | 27 |
 <!-- GENERATED:STATS:END -->
 
 ```
 lai_rust/
 ├── Cargo.toml
-└── src/                 # 65 modules declared in lib.rs
-    ├── main.rs          # clap CLI (37 subcommands; see the generated count above)
+└── src/                 # 72 modules declared in lib.rs
+    ├── main.rs          # clap CLI (see the generated subcommand count above)
     ├── lib.rs           # crate root
     ├── benchmark/       # benchmark framework + mandatory contracts
     ├── orchestration/   # alternative orchestration engines (e.g. LangGraph adapter)
@@ -62,6 +62,7 @@ lai_rust/
 | `policy` | policy engine used by tools (path allowlist, denials) |
 | `planner` | DAG planner + `SPEC.md` + `PLAN_TREE.json` |
 | `context` | project understanding (structure, docs, patterns, objectives) |
+| `localizer` | deterministic BM25 localization of likely files/lines for an issue (`lai locate`, injected into `auto`); test-path prior (`REQ-055`), offline evaluator `scripts/evaluate_localizer.py` |
 | `context_budget` | context budget: elides old tool output |
 | `token_budget` | token-based context budget (C − system − tools − response) |
 | `token_audit` | Regla 14: audits fixed cost per profile and picks the one that fits |
@@ -179,6 +180,12 @@ lai_rust/
 
 17. **Regla 21**: Tablero de puntajes de programación autónoma avanzada. `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` debe tener exactamente 20 categorías con nota entera 0–100, evidencia local, causa de la nota y siguiente mejora; las notas <80 exigen justificación y las <60 un bloqueo declarado. Se revisa cada 30 días y en cada cambio que afecte una categoría. Verificación: `python3 scripts/check_autonomy_scores.py` (`make autonomy-scores`, incluido en `make check` y pre-commit). Ver `DOCUMENTACION_REGLAS.md`.
 18. **Regla 22**: Todo cambio que se presente como mejora debe **demostrar un avance verificable**: metodología (antes/después, n y criterio), investigación (fuente o experimento que lo sustenta) y funcionalidad (código, test o medición reproducible con salida real). Una idea sin artefacto ni evidencia es propuesta, no avance. Ver `DOCUMENTACION_REGLAS.md` y `CHECKLIST_ENTREGA.md`.
+
+19. **Regla 23**: Contención emocional y autonomía responsable. Ningún estado emocional, apuro, temor, urgencia o situación personal —ni en programadores ni en sistemas IA autónomos— autoriza operaciones irreversibles sobre código crítico o datos productivos; ante urgencia se contiene y estabiliza primero, se entiende después y se corrige al final, sin refactorizar en caliente. Todo cambio irreversible o sensible exige evidencia, revisión por pares o segunda llave, backup verificado con restauración probada, plan de rollback, permisos mínimos y auditoría; si falta alguno, se bloquea y se escala. La IA no puede autoeximirse ni ampliar permisos; toda excepción humana se registra y acota. Las emociones son señales, no permisos de administrador. Ver `DOCUMENTACION_REGLAS.md`.
+
+20. **Regla 24**: Fidelidad al alcance, humildad estructural y verificación en la realidad de la IA. Todo LLM/agente es una aproximación estadística limitada: su conocimiento NUNCA prevalece sobre el contrato verificable del problema real; alcance, requisitos, restricciones, criterios de aceptación y casos borde del usuario son contrato vinculante que no puede reducirse, ampliarse ni reinterpretarse silenciosamente. Los datos desactualizados o dependientes del contexto se consultan en fuentes externas verificables; prohibido inventar fuentes, APIs, versiones, pruebas o mediciones. Antes de declarar funcionamiento o finalización se verifica en la realidad (ejecutando y midiendo en entornos no productivos y seguros); si no se puede cumplir el alcance o probar, la IA se detiene, declara su limitación y escala. Todo cambio de alcance o excepción exige decisión humana registrada; prohibida la autoexención. Ver `DOCUMENTACION_REGLAS.md`.
+
+21. **Regla 25**: Diversidad geográfica y rigor de fuentes en la investigación. La investigación externa (Regla 17) debe contrastar fuentes primarias verificables de Asia (China, India, Japón, Corea, Sudeste Asiático), Oriente Medio, África y Latinoamérica, además de Europa/EE. UU., cuando el tema sea global. Declarar región, autores, fecha, tipo de fuente y URL/DOI; distinguir preprint/comunicación oficial de peer-review; no presentar cifras externas como propias ni inventar citas; traducir la evidencia a mediciones locales. Catálogo: `DOCS/FUENTES_GLOBALES_2026-12-17.md`. Ver `DOCUMENTACION_REGLAS.md`.
 
 ## Planning and local routing
 

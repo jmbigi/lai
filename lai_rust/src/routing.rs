@@ -401,6 +401,10 @@ fn default_max_parameters_b() -> f64 {
     12.0
 }
 
+/// Calidad mínima medida para aceptar un sustituto pequeño en
+/// `measured_small_substitute` (H4, 2026-12-17). Configurable por el llamador.
+pub const DEFAULT_MIN_MEASURED_SUCCESS_RATE: f32 = 0.60;
+
 impl Default for RoutingPolicy {
     fn default() -> Self {
         Self {
@@ -514,7 +518,11 @@ impl ModelRegistry {
     /// Devuelve `Some(profile)` solo si se cumplen TODAS las condiciones:
     /// tarea acotada (no abierta, sin razonamiento, riesgo ≤ medio),
     /// perfil local, `measured == true`, capaz para la clase, con
-    /// parámetros declarados y estrictamente menor que el modelo actual.
+    /// parámetros declarados y estrictamente menor que el modelo actual,
+    /// y con `measured_success_rate` conocido y ≥ el mínimo exigido
+    /// (`DEFAULT_MIN_MEASURED_SUCCESS_RATE` = 0.60). Un perfil medido sin
+    /// tasa de éxito registrada no sustituye: evita elegir un modelo pequeño
+    /// con calidad desconocida o baja por ser más barato (H1–H4 de routing).
     /// En cualquier otro caso devuelve `None` y el llamador conserva su
     /// modelo: nunca cambia de modelo en silencio ni por un perfil sin
     /// medir. La batería pre-registrada falsó el despliegue por defecto
@@ -525,6 +533,29 @@ impl ModelRegistry {
         current_model: &str,
         current_params_b: Option<f64>,
     ) -> Option<ModelProfile> {
+        self.measured_small_substitute_with_min_success(
+            request,
+            current_model,
+            current_params_b,
+            DEFAULT_MIN_MEASURED_SUCCESS_RATE,
+        )
+    }
+
+    /// Igual que `measured_small_substitute` con un mínimo explícito de tasa
+    /// de éxito medida en `[0.0, 1.0]` (p. ej. configurable por
+    /// `LAI_ROUTE_MIN_SUCCESS_RATE`).
+    pub fn measured_small_substitute_with_min_success(
+        &self,
+        request: &RouteRequest,
+        current_model: &str,
+        current_params_b: Option<f64>,
+        min_measured_success_rate: f32,
+    ) -> Option<ModelProfile> {
+        if !min_measured_success_rate.is_finite()
+            || !(0.0..=1.0).contains(&min_measured_success_rate)
+        {
+            return None;
+        }
         if request.needs_large_model() || request.risk >= RiskLevel::High {
             return None;
         }
@@ -535,6 +566,12 @@ impl ModelRegistry {
                 continue;
             }
             if profile.model == current_model {
+                continue;
+            }
+            let Some(success_rate) = profile.measured_success_rate else {
+                continue;
+            };
+            if success_rate < min_measured_success_rate {
                 continue;
             }
             let Some(size) = profile.parameter_count_b else {
@@ -967,7 +1004,7 @@ mod tests {
     fn measured_profile(id: &str, size: f64, measured: bool) -> ModelProfile {
         let mut profile = local_profile(id, size, vec![TaskClass::CodeEdit]);
         if measured {
-            profile = profile.with_measured("medicion de test");
+            profile = profile.with_measured_metrics(100, 1000, 500, None, 0.75, 20);
         }
         profile
     }
@@ -1002,6 +1039,54 @@ mod tests {
             .measured_small_substitute(&small_request(), "current-8b", Some(8.0))
             .expect("debe elegir el menor medido");
         assert_eq!(chosen.id, "small-1.7b");
+    }
+
+    #[test]
+    fn small_substitute_rejects_low_measured_success_rate() {
+        let low = local_profile("low-0.5b", 0.5, vec![TaskClass::CodeEdit])
+            .with_measured_metrics(300, 1000, 500, None, 0.10, 30);
+        let mid = local_profile("mid-1.5b", 1.5, vec![TaskClass::CodeEdit])
+            .with_measured_metrics(900, 1000, 500, None, 0.967, 30);
+        let registry =
+            ModelRegistry::new(vec![low, mid, measured_profile("current-8b", 8.0, true)]).unwrap();
+        let chosen = registry
+            .measured_small_substitute(&small_request(), "current-8b", Some(8.0))
+            .expect("debe elegir 1.5b y excluir 0.5b de baja calidad");
+        assert_eq!(chosen.id, "mid-1.5b");
+        assert_eq!(chosen.measured_success_rate, Some(0.967));
+        assert!(registry
+            .measured_small_substitute_with_min_success(
+                &small_request(),
+                "current-8b",
+                Some(8.0),
+                0.05
+            )
+            .is_some());
+        assert!(registry
+            .measured_small_substitute_with_min_success(
+                &small_request(),
+                "current-8b",
+                Some(8.0),
+                1.01
+            )
+            .is_none());
+    }
+
+    #[test]
+    fn small_substitute_requires_known_success_rate_when_measured() {
+        let unknown_rate = local_profile("small-1.5b", 1.5, vec![TaskClass::CodeEdit])
+            .with_measured("medido sin tasa de éxito");
+        let registry = ModelRegistry::new(vec![
+            unknown_rate,
+            measured_profile("current-8b", 8.0, true),
+        ])
+        .unwrap();
+        assert!(
+            registry
+                .measured_small_substitute(&small_request(), "current-8b", Some(8.0))
+                .is_none(),
+            "un perfil sin measured_success_rate no debe sustituir"
+        );
     }
 
     #[test]

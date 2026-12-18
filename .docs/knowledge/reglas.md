@@ -37,3 +37,31 @@ Si el conflicto persiste, se pregunta al operador.
 - Lecciones: `.docs/lessons/2026.yaml`.
 - ADRs: `DOCS/decisions/`.
 - Verificación: `scripts/check_metarules.py`.
+
+## Reglas 23 y 24 (2026-12-17)
+
+- **Regla 23 — Contención emocional y autonomía responsable**: ninguna emoción,
+  apuro o urgencia autoriza operaciones irreversibles sobre código crítico o
+  datos productivos; cambios sensibles exigen evidencia, revisión/segunda llave,
+  backup con restauración probada, rollback, permisos mínimos y auditoría; la
+  IA no se autoexime ni amplía permisos y escala ante duda/riesgo; excepciones
+  humanas registradas y acotadas.
+- **Regla 24 — Fidelidad al alcance, humildad estructural y verificación en la
+  realidad de la IA**: el contrato del usuario prevalece sobre el conocimiento
+  paramétrico; fuentes externas verificables y trazabilidad factual; pruebas
+  reales en entornos seguros; detenerse y escalar si no se puede cumplir;
+  decisiones de alcance humanas y registradas; prohibida la autoexención.
+- Texto normativo completo en `DOCUMENTACION_REGLAS.md`; cambio en
+  `DOCS/CAMBIOS_2026-12-17_REGLAS_23_24.md`.
+
+## Regla 25 (2026-12-17)
+
+- **Diversidad geográfica y rigor de fuentes en la investigación**: la
+  investigación externa (Regla 17) debe contrastar fuentes primarias
+  verificables de Asia (China, India, Japón, Corea, Sudeste Asiático), Oriente
+  Medio, África y Latinoamérica además de Europa/EE. UU. cuando el tema sea
+  global; declarar región, autores, fecha, tipo de fuente y URL/DOI; no
+  inventar citas ni presentar cifras externas como propias.
+- Catálogo: `DOCS/FUENTES_GLOBALES_2026-12-17.md`; verificación en
+  `scripts/check_metarules.py`; cambio:
+  `DOCS/CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md`.

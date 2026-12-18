@@ -47,7 +47,10 @@ impl Default for PolicyConfig {
             extra_protected_paths: vec![],
             block_network_egress: true,
             max_consecutive_calls: 3,
-            max_writes_per_file: 3,
+            // Antes 3: una tarea de horizonte largo (4–5 ediciones al mismo
+            // archivo) quedaba bloqueada por DuplicateWrite aunque progresara.
+            // Medido en WP5 (bucle autónomo): d=4/5 no podían converger.
+            max_writes_per_file: 10,
             detect_secrets: true,
             workspace_root: cwd,
             allowed_write_paths: None,
@@ -152,6 +155,12 @@ impl PolicyEngine {
             consecutive_calls: 0,
         }
     }
+    /// Fija la raíz del workspace contra la que se validan rutas.
+    /// Útil para ejecutores aislados y baterías sobre directorios temporales.
+    pub fn set_workspace_root(&mut self, root: PathBuf) {
+        self.config.workspace_root = root;
+    }
+
     /// Aplica un scope de escritura. Con `Some(paths)`, cualquier escritura
     /// fuera de esas rutas se rechaza y los comandos no pueden desactivar el
     /// sandbox. `None` restaura el comportamiento general.
@@ -785,6 +794,31 @@ mod tests {
             )]),
         );
         assert!(!denied.allowed);
+    }
+
+    #[test]
+    fn default_write_limit_permits_five_sequential_edits() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let cfg = PolicyConfig {
+            workspace_root: dir.path().to_path_buf(),
+            ..Default::default()
+        };
+        let mut engine = PolicyEngine::new(cfg);
+        for step in 0..5 {
+            let write = Operation::ToolCall {
+                tool: "write_file".into(),
+                args: serde_json::json!({
+                    "path": "app.py",
+                    "content": format!("VALUE = {step}\n")
+                }),
+            };
+            let decision = engine.check(&write);
+            assert!(
+                decision.allowed,
+                "edición {step} bloqueada: {} ({})",
+                decision.reason, decision.policy
+            );
+        }
     }
 
     #[test]

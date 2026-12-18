@@ -23,6 +23,9 @@ A comprehensive CLI tool for reviewing, repairing, and improving any code projec
 5. **Loopback only**: `serve` binds to `127.0.0.1:8082` by default; gateway binds to `127.0.0.1:8081`.
 6. **Regla 18**: Before concluding a technique "does not help", prove it had a fair chance: valid regime, equal resources, verified mechanism (no silent fallback), pre-registered prediction and honest falsification. Protects evaluation from confirmation bias and from the agent's own pre-training bias. See `DOCUMENTACION_REGLAS.md`.
 7. **Regla 21**: Maintain exactly 20 autonomy scoreboard categories scored 0–100 with real local evidence, a reason for every low score and a next verifiable improvement. Scores below 80 require a root cause; below 60 require a declared blocker. Verified by `scripts/check_autonomy_scores.py` (`make autonomy-scores`). See `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`.
+8. **Regla 23**: Contención emocional y autonomía responsable: ningún estado emocional, apuro, urgencia o situación personal autoriza operaciones irreversibles sobre código crítico o datos productivos; todo cambio sensible exige evidencia, revisión/segunda llave, backup con restauración probada, rollback, permisos mínimos y auditoría; la IA no se autoexime ni amplía permisos y escala ante duda o riesgo. See `DOCUMENTACION_REGLAS.md`.
+9. **Regla 24**: Fidelidad al alcance, humildad estructural y verificación en la realidad de la IA: el contrato del usuario es vinculante y prevalece sobre el conocimiento paramétrico; fuentes externas y pruebas ejecutadas trazables; verificación real en entornos seguros antes de declarar éxito; detenerse y escalar si no se puede cumplir; cambios de alcance con decisión humana registrada; prohibida la autoexención. See `DOCUMENTACION_REGLAS.md`.
+10. **Regla 25**: Diversidad geográfica y rigor de fuentes: la investigación externa debe incluir fuentes primarias verificables de Asia, Oriente Medio, África y Latinoamérica además de Europa/EE. UU. cuando el tema sea global; declarar cobertura, autores, fecha, tipo de fuente y URL/DOI; no inventar citas ni presentar cifras externas como propias. See `DOCS/FUENTES_GLOBALES_2026-12-17.md`.
 
 ## Governance and metarules
 
@@ -201,7 +204,7 @@ principales.
 <!-- GENERATED:STATS:START -->
 | Métrica | Valor |
 |---|---|
-| Subcomandos Rust | 41 |
+| Subcomandos Rust | 42 |
 | Herramientas del agente | 27 |
 <!-- GENERATED:STATS:END -->
 

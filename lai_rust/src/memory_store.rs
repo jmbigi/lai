@@ -355,11 +355,12 @@ impl MemoryStore {
             sql.push(')');
         }
 
-        sql.push_str(" ORDER BY confidence DESC, last_accessed DESC LIMIT ?");
-        params_vec.push(Box::new(
-            (limit.saturating_mul(20).max(limit) as i64).min(500),
-        ));
-
+        // Candidatos: todos los que coinciden por token. Antes se ordenaba por
+        // confianza y se cortaba a limit*20 antes de puntuar por solapamiento:
+        // una memoria relevante con menor confianza quedaba fuera del Top y
+        // nunca se puntuaba (medido en WP6: Recall@3 0/32 con 65 distractores
+        // de mayor confianza). El ranking real se hace en Rust y se trunca a
+        // `limit` al final.
         let params_refs: Vec<&dyn rusqlite::ToSql> =
             params_vec.iter().map(|b| b.as_ref()).collect();
 

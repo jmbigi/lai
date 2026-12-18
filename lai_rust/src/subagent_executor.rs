@@ -508,6 +508,7 @@ impl SubAgentExecutor {
                                 Duration::from_millis(tool_start.elapsed().as_millis() as u64),
                                 false,
                                 Some(format!("Args inválidos: {}", e)),
+                                None,
                             );
                             self.rollback_all(&checkpoints)?;
                             end_task_span(
@@ -642,6 +643,7 @@ impl SubAgentExecutor {
                     } else {
                         Some(result_json_for_record.to_string())
                     },
+                    None,
                 );
 
                 // Devolver el resultado al modelo en el historial. Sin esto el
@@ -1389,6 +1391,12 @@ mod leaf_guard_tests {
             aggregated_summary: None,
             key_findings: None,
             aggregation_confidence: None,
+            stage: None,
+            owner_model: None,
+            owner_profile: None,
+            artifact_contract: None,
+            success_criterion: None,
+            fallback_policy: None,
             tool_outputs: Vec::new(),
         };
         assert!(collect_leaf_nodes(&node).is_empty());
@@ -1415,6 +1423,12 @@ mod leaf_guard_tests {
                 aggregated_summary: None,
                 key_findings: None,
                 aggregation_confidence: None,
+                stage: None,
+                owner_model: None,
+                owner_profile: None,
+                artifact_contract: None,
+                success_criterion: None,
+                fallback_policy: None,
                 tool_outputs: Vec::new(),
             }
         }
@@ -1451,6 +1465,12 @@ mod leaf_guard_tests {
             aggregated_summary: None,
             key_findings: None,
             aggregation_confidence: None,
+            stage: None,
+            owner_model: None,
+            owner_profile: None,
+            artifact_contract: None,
+            success_criterion: None,
+            fallback_policy: None,
             tool_outputs: Vec::new(),
         };
         assert!(!leaf_requires_tool_call(&make(TaskClass::Extraction)));

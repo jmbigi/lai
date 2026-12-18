@@ -8,6 +8,7 @@ serviría (Regla 15).
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 
 import pytest
@@ -120,12 +121,21 @@ class TestVerifyPathIsAbsolute:
             "#!/bin/bash\nset -e\ntest -f marker.txt\n", encoding="utf-8"
         )
 
-        stub = tmp_path / "stub-lai"
-        stub.write_text(
-            "#!/bin/bash\nprintf 'x' > marker.txt\necho 'prompt 1 tokens, completion 1 tokens'\n",
-            encoding="utf-8",
-        )
-        stub.chmod(0o755)
+        if sys.platform == "win32":
+            stub = tmp_path / "stub-lai.cmd"
+            stub.write_text(
+                "@echo off\r\necho x> marker.txt\r\n"
+                "echo prompt 1 tokens, completion 1 tokens\r\n",
+                encoding="utf-8",
+            )
+        else:
+            stub = tmp_path / "stub-lai"
+            stub.write_text(
+                "#!/bin/bash\nprintf 'x' > marker.txt\n"
+                "echo 'prompt 1 tokens, completion 1 tokens'\n",
+                encoding="utf-8",
+            )
+            stub.chmod(0o755)
         monkeypatch.setattr(ablate, "LAI_BIN", stub)
 
         # Proceso con cwd distinto de la raíz: la tarea se pasa como ruta relativa,

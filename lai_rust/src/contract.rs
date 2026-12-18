@@ -458,18 +458,7 @@ impl Contract {
 
 /// Ejecuta un caso de comando con el shell nativo de la plataforma.
 fn command_shell(command: &str) -> Command {
-    #[cfg(windows)]
-    {
-        let mut cmd = Command::new("cmd");
-        cmd.arg("/C").arg(command);
-        cmd
-    }
-    #[cfg(not(windows))]
-    {
-        let mut cmd = Command::new("sh");
-        cmd.arg("-c").arg(command);
-        cmd
-    }
+    crate::tools::shell_command(command)
 }
 
 /// Ejecuta los casos de comando de un contrato en `workspace` (B1).

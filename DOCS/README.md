@@ -26,6 +26,7 @@ describe what was true on their date.
 | [PUNTAJES_PROGRAMACION_AUTONOMA.md](PUNTAJES_PROGRAMACION_AUTONOMA.md) | Rule 21: exactly 20 autonomy categories scored 0–100 with local evidence, low-score causes and next improvements |
 | [AVANCES.md](AVANCES.md) | Rule 22: dated advance ledger with roadmap before→after and research applied |
 | [INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md](INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md) | External studies and standards behind the 20-category scoreboard (Rules 17/21) |
+| [METODOLOGIA_INVESTIGACION_AGENTES_2026-12-17.md](METODOLOGIA_INVESTIGACION_AGENTES_2026-12-17.md) | Research methodology for score-board improvements: pre-registration, falsification, honest score ceilings and Fase B gate |
 | [REGLA14_TOKENS.md](REGLA14_TOKENS.md) | Rule 14: measure and minimise tokens; tool profile chosen from the real context window (`lai tokens`) |
 | [REGLA15_TESTS.md](REGLA15_TESTS.md) | Rule 15: tests must be able to fail; audit of vacuous tests and the deterministic checker |
 | [decisions/README.md](decisions/README.md) | Architecture decision records (ADR) index |
@@ -66,6 +67,27 @@ describe what was true on their date.
 | [PREREGISTRO_DESCRIPCIONES_2026-12-16.md](PREREGISTRO_DESCRIPCIONES_2026-12-16.md) | Pre-registration: tool description disambiguation vs selection/execution (Regla 18) |
 | [PREREGISTRO_TOOLRAG_2026-12-16.md](PREREGISTRO_TOOLRAG_2026-12-16.md) | Pre-registration: keyword Tool RAG recall@k (n=105, Regla 18) |
 | [PREREGISTRO_TOOLCALL_MODELOS_2026-12-16.md](PREREGISTRO_TOOLCALL_MODELOS_2026-12-16.md) | Pre-registration: tool selection by model (qwen3:8b / qwen3:1.7b, n=105) |
+| [PREREGISTRO_LOCALIZADOR_OFFLINE_2026-12-17.md](PREREGISTRO_LOCALIZADOR_OFFLINE_2026-12-17.md) | Pre-registration: offline BM25 localizer pilot n=5, H1 activation and H2 test-path prior |
+| [PREREGISTRO_REQUISITOS_AMBIGUEDAD_2026-12-17.md](PREREGISTRO_REQUISITOS_AMBIGUEDAD_2026-12-17.md) | Pre-registration: deterministic requirements ambiguity lint, n=32 labeled specs |
+| [PREREGISTRO_MULTIARCHIVO_ROLLBACK_2026-12-17.md](PREREGISTRO_MULTIARCHIVO_ROLLBACK_2026-12-17.md) | Pre-registration: multi-file patch + SHA-256 rollback battery n=30 |
+| [PREREGISTRO_EIG_AB_2026-12-17.md](PREREGISTRO_EIG_AB_2026-12-17.md) | Pre-registration: active inference vs static keyword A/B n=80 |
+| [PREREGISTRO_LOCALIZADOR_N30_2026-12-17.md](PREREGISTRO_LOCALIZADOR_N30_2026-12-17.md) | Pre-registration: localizer offline evaluation on n≥30 SWE-bench snapshots |
+| [PREREGISTRO_BUCLE_AUTONOMO_2026-12-17.md](PREREGISTRO_BUCLE_AUTONOMO_2026-12-17.md) | Pre-registration: autonomous loop battery 20 tasks with variable duration |
+| [PREREGISTRO_MEMORIA_RETRIEVAL_2026-12-17.md](PREREGISTRO_MEMORIA_RETRIEVAL_2026-12-17.md) | Pre-registration: memory retrieval n=32 and SQL candidate-bias fix |
+| [PREREGISTRO_JERARQUICO_E2E_2026-12-17.md](PREREGISTRO_JERARQUICO_E2E_2026-12-17.md) | Pre-registration: hierarchical planning e2e battery n=10 + failed-leaf case |
+| [PREREGISTRO_PLANIFICACION_AB_2026-12-17.md](PREREGISTRO_PLANIFICACION_AB_2026-12-17.md) | Pre-registration: flat DAG vs hierarchical execution n=30 with fixed budget |
+| [PREREGISTRO_EIG_H2_2026-12-17.md](PREREGISTRO_EIG_H2_2026-12-17.md) | Pre-registration: H2 EIG top-5 utility policy confirmed on fresh n=80 holdout |
+| [PREREGISTRO_ROUTING_REAL_2026-12-17.md](PREREGISTRO_ROUTING_REAL_2026-12-17.md) | Pre-registration: real routing 0.5b vs 3b, n=30 for Classification and CodeReview |
+| [PREREGISTRO_ROUTING_EXTRACCION_2026-12-17.md](PREREGISTRO_ROUTING_EXTRACCION_2026-12-17.md) | Pre-registration: routing H2 on disjoint Extraction class, n=30 |
+| [PREREGISTRO_ROUTING_H3_2026-12-17.md](PREREGISTRO_ROUTING_H3_2026-12-17.md) | Pre-registration: routing H3 1.5b vs 3b on disjoint Extraction sample n=30 |
+| [PREREGISTRO_ROUTING_H4_2026-12-17.md](PREREGISTRO_ROUTING_H4_2026-12-17.md) | Pre-registration: routing H4 practical cost threshold 0.65× and measured-quality gate on new sample |
+| [PREREGISTRO_MEMORIA_AUTO_REAL_2026-12-17.md](PREREGISTRO_MEMORIA_AUTO_REAL_2026-12-17.md) | Pre-registration: real memory A/B in `auto` n=30 with/without `LAI_MEMORY_INJECT` |
+| [PREREGISTRO_MEMORIA_AUTO_V2_2026-12-17.md](PREREGISTRO_MEMORIA_AUTO_V2_2026-12-17.md) | Pre-registration: memory A/B v2 n=30 on `answer.txt` fixture after argument-repair/Windows-quoting fixes |
+| [MEDICION_MEMORIA_AUTO_V2_2026-12-17.md](MEDICION_MEMORIA_AUTO_V2_2026-12-17.md) | A/B real memoria v2 n=30: ON 30/30 vs OFF 0/30, McNemar p=1,86e-9; categoría 11 65→75 |
+| [MEDICION_SERVING_DIAGNOSTICS_2026-12-17.md](MEDICION_SERVING_DIAGNOSTICS_2026-12-17.md) | Diagnóstico estructurado de serving/tool calling L4: backend, formato native/text/none, errores HTTP/transporte y límites |
+| [PREREGISTRO_JERARQUICO_REAL_2026-12-17.md](PREREGISTRO_JERARQUICO_REAL_2026-12-17.md) | Pre-registration: real hierarchical auto run with local model |
+| [PREREGISTRO_JERARQUICO_REAL_V2_2026-12-17.md](PREREGISTRO_JERARQUICO_REAL_V2_2026-12-17.md) | Pre-registration: v2 after harness config fix (max_output_tokens 1024, context 8192, timeout 900 s) |
+| [PREREGISTRO_JERARQUICO_REAL_V3_2026-12-17.md](PREREGISTRO_JERARQUICO_REAL_V3_2026-12-17.md) | Pre-registration: v3 with max_output_tokens 2048 required by SPEC/PLAN routing |
 | [PREREGISTRO_SWE_MUESTRA_PREPARADA_2026-12-14.md](PREREGISTRO_SWE_MUESTRA_PREPARADA_2026-12-14.md) | Pre-registration: SWE run over already-prepared images (availability sample, Regla 18) |
 | [MEDICION_THINKING_CALIDAD_3_2026-12-09.md](MEDICION_THINKING_CALIDAD_3_2026-12-09.md) | Measured quality with/without thinking truncation at n=30 (Regla 12/18) |
 | [MEDICION_THINKING_CALIDAD_2026-12-09.md](MEDICION_THINKING_CALIDAD_2026-12-09.md) | Measured quality with/without thinking truncation (Regla 14/18) |
@@ -78,14 +100,18 @@ describe what was true on their date.
 
 | File | Description |
 |------|-------------|
-| [ESTADO_2026-12-14.md](ESTADO_2026-12-14.md) | **Current** project state: roadmap themes 5/6/8/9/10/15/20 advanced with evidence (2026-12-14) |
+| [ESTADO_2026-12-17.md](ESTADO_2026-12-17.md) | **Current** project state: main→windows integration, Windows shell fix, localizer pilot (2026-12-17) |
+| [ESTADO_2026-12-15.md](ESTADO_2026-12-15.md) | Previous project state: session advances, honest scorecard and limits (2026-12-15) |
+| [ESTADO_2026-12-14.md](ESTADO_2026-12-14.md) | Previous project state: roadmap themes 5/6/8/9/10/15/20 advanced with evidence (2026-12-14) |
 | [ESTADO_2026-12-09.md](ESTADO_2026-12-09.md) | Previous project state, measurements, and pending items (2026-12-09) |
 | [ESTADO_2026-12-06.md](ESTADO_2026-12-06.md) | Project state and verified capabilities (2026-12-06) |
 | [ESTADO_2026-12-05.md](ESTADO_2026-12-05.md) | Project state (2026-12-05) |
 | [ESTADO_2026-12-04.md](ESTADO_2026-12-04.md) | Project state: phases 0–5, specialist pipeline, real benchmarks |
 | [ESTADO_2026-12-02_LAI_VS_OPENCODE.md](ESTADO_2026-12-02_LAI_VS_OPENCODE.md) | Project state after the gpt-oss robustness work |
 | [ESTADO_2026-11-30.md](ESTADO_2026-11-30.md) | Project state and full pending list (2026-11-30) |
-| [PENDIENTES_2026-12-09.md](PENDIENTES_2026-12-09.md) | **Current** pending table: roadmap items, inherited work and known documentation debt |
+| [PENDIENTES_2026-12-17.md](PENDIENTES_2026-12-17.md) | **Current** pending table after integration and localizer pilot (2026-12-17) |
+| [PENDIENTES_2026-12-15.md](PENDIENTES_2026-12-15.md) | Previous pending table: what is done and what remains after 2026-12-15 |
+| [PENDIENTES_2026-12-09.md](PENDIENTES_2026-12-09.md) | Previous pending table: roadmap items, inherited work and known documentation debt |
 | [PENDIENTES_2026-12-06.md](PENDIENTES_2026-12-06.md) | Previous pending table (2026-12-06), kept as history |
 | [PENDIENTES_2026-11-30.md](PENDIENTES_2026-11-30.md) | Prioritised pending list (2026-11-30) |
 
@@ -102,6 +128,19 @@ describe what was true on their date.
 | [MEDICION_ESPECULACION_2026-12-09.md](MEDICION_ESPECULACION_2026-12-09.md) | Measured `ngram-simple` speculation: +3,5 % with n=3, i.e. no measurable gain on novel code generation |
 | [MEDICION_KV_CACHE_2026-12-09.md](MEDICION_KV_CACHE_2026-12-09.md) | Measured `f16` vs `q8_0` KV cache: 104 MiB saved at 8K context, no detectable speed difference with n=3 |
 | [MEDICION_THINKING_2026-12-09.md](MEDICION_THINKING_2026-12-09.md) | Measured `thinking`/reasoning-effort truncation (Regla 14), opt-in, default unchanged |
+| [MEDICION_LOCALIZADOR_OFFLINE_2026-12-17.md](MEDICION_LOCALIZADOR_OFFLINE_2026-12-17.md) | Offline BM25 localizer pilot n=5 (PRELIMINAR): baseline vs test-path prior H2 (MRR 0,367→0,507) |
+| [MEDICION_REQUISITOS_AMBIGUEDAD_2026-12-17.md](MEDICION_REQUISITOS_AMBIGUEDAD_2026-12-17.md) | Requirements ambiguity lint n=32: recall 16/16, FP 0/16, accuracy 1,000 |
+| [MEDICION_MULTIARCHIVO_ROLLBACK_2026-12-17.md](MEDICION_MULTIARCHIVO_ROLLBACK_2026-12-17.md) | Multi-file patch + rollback battery n=30: 30/30 exact |
+| [MEDICION_EIG_AB_2026-12-17.md](MEDICION_EIG_AB_2026-12-17.md) | Active inference A/B n=80: H1 falsified (EIG 0,588 vs baseline 0,738), no score change |
+| [MEDICION_LOCALIZADOR_N30_2026-12-17.md](MEDICION_LOCALIZADOR_N30_2026-12-17.md) | Localizer offline n=30: hit@5 0,733 [0,556–0,858], MRR 0,433, complete 30/30 |
+| [MEDICION_BUCLE_AUTONOMO_2026-12-17.md](MEDICION_BUCLE_AUTONOMO_2026-12-17.md) | Autonomous loop battery n=20: 16/16 solved, 4/4 clean stops, max_writes fix |
+| [MEDICION_MEMORIA_RETRIEVAL_2026-12-17.md](MEDICION_MEMORIA_RETRIEVAL_2026-12-17.md) | Memory retrieval n=32: Recall@3 0/32→32/32, MRR 0→1,000 after SQL fix |
+| [MEDICION_JERARQUICO_E2E_2026-12-17.md](MEDICION_JERARQUICO_E2E_2026-12-17.md) | Hierarchical e2e n=10 without fallback + failed-leaf case |
+| [MEDICION_PLANIFICACION_AB_2026-12-17.md](MEDICION_PLANIFICACION_AB_2026-12-17.md) | Flat DAG vs hierarchical n=30: both 30/30, 60 vs 240 requests, 0 fallbacks |
+| [MEDICION_EIG_H2_2026-12-17.md](MEDICION_EIG_H2_2026-12-17.md) | EIG H2 holdout n=80: 75/80 vs baseline 73/80, smaller mean set, mechanism active 80/80 |
+| [MEDICION_ROUTING_REAL_2026-12-17.md](MEDICION_ROUTING_REAL_2026-12-17.md) | Real routing n=30/class 0.5b vs 3b: H1 and H2 refuted, no score change (65) |
+| [MEDICION_MEMORIA_AUTO_PILOTO_2026-12-17.md](MEDICION_MEMORIA_AUTO_PILOTO_2026-12-17.md) | Memory `auto` A/B pilot n=1 per model: mechanism active, blocked by small-model tool calling |
+| [MEDICION_JERARQUICO_REAL_2026-12-17.md](MEDICION_JERARQUICO_REAL_2026-12-17.md) | Real hierarchical auto run with local 3b model: v1 harness config failure; v2 corrected |
 | [MEDICION_OLVIDO_LR_BAJO_2026-12-09.md](MEDICION_OLVIDO_LR_BAJO_2026-12-09.md) | Pre-registered hypothesis falsified: lr 20x lower did not prevent forgetting (-11,5 pp, p=0,0002) |
 | [MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md](MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md) | Real end-to-end audit: a locally trained model lost 10 pp (McNemar p=0.0008) against a 1 pp null-control noise; verdict REJECTED |
 | [MEDICION_OLVIDO_PEFT_TOOLCALL_2026-12-14.md](MEDICION_OLVIDO_PEFT_TOOLCALL_2026-12-14.md) | REQ-048 audit of the PEFT tool-call adapter: +5,34 pp, verdict Deployable (n=5224) |
@@ -165,6 +204,17 @@ describe the state on their date and are not rewritten.
 | File | Description |
 |------|-------------|
 | [CAMBIOS_2026-12-17_THINK_CONTROL.md](CAMBIOS_2026-12-17_THINK_CONTROL.md) | Control de `think` en el cliente nativo (`LAI_OLLAMA_THINK`) |
+| [CAMBIOS_2026-12-17_REGLAS_23_24.md](CAMBIOS_2026-12-17_REGLAS_23_24.md) | Reglas 23 (contención emocional y autonomía responsable) y 24 (fidelidad al alcance, humildad estructural y verificación en la realidad) |
+| [CAMBIOS_2026-12-17_EVIDENCIA_REAL_RONDA3.md](CAMBIOS_2026-12-17_EVIDENCIA_REAL_RONDA3.md) | Ronda 3 con modelos locales reales: routing n=30/clase (H1/H2 refutadas), piloto memoria bloqueado, jerárquico real sin completar; notas sin cambio |
+| [CAMBIOS_2026-12-17_OTLP_STREAMING.md](CAMBIOS_2026-12-17_OTLP_STREAMING.md) | OTLP/HTTP JSON de `gen_ai.*` (feature `otel`) y streaming SSE real en `auto --streaming` con `LlmCall`; observabilidad 80→84 |
+| [CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md](CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md) | Regla 25 (diversidad geográfica y rigor de fuentes) y catálogo verificado de fuentes globales |
+| [CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md](CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md) | Routing H4 confirmada y compuerta de calidad medida `min_measured_success_rate`; categoría 12 65→70 |
+| [CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md](CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md) | Reparación de argumentos de herramientas, guía de Args y comillas `cmd /S /C` en Windows; tests y piloto de memoria |
+| [CAMBIOS_2026-12-17_HARNESS_FASE2.md](CAMBIOS_2026-12-17_HARNESS_FASE2.md) | Procedencia de memoria, contratos jerárquicos opcionales, estado de perfiles lazy y bloqueos de routing/especialización/SWE |
+| [MEDICION_DESBLOQUEO_LORA_SWE_2026-12-17.md](MEDICION_DESBLOQUEO_LORA_SWE_2026-12-17.md) | Conversión LoRA PEFT→GGUF verificada con llama-server y estado real del harness SWE/oracle5; sin subir notas 13/14 |
+| [FUENTES_GLOBALES_2026-12-17.md](FUENTES_GLOBALES_2026-12-17.md) | Catálogo verificado de fuentes de Asia, India, Oriente Medio, África, Latinoamérica y Europa/EE. UU. (Regla 25) |
+| [CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md](CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md) | Ronda de mejora de notas bajas (WP1–WP7): pre-registros, mediciones, fixes y actualización del tablero |
+| [CAMBIOS_2026-12-17_INTEGRACION_WINDOWS.md](CAMBIOS_2026-12-17_INTEGRACION_WINDOWS.md) | Integración main→windows, `raw_arg` para `cmd /C` en Windows y piloto del localizador (REQ-055) |
 | [CAMBIOS_2026-12-17_MEMORY_SEARCH.md](CAMBIOS_2026-12-17_MEMORY_SEARCH.md) | Memoria: `search` respeta `limit` y registra uso para la relevancia |
 | [CAMBIOS_2026-12-17_TRAINING_MANIFEST.md](CAMBIOS_2026-12-17_TRAINING_MANIFEST.md) | Manifiesto reproducible de entrenamiento (SHA-256 de dataset y config) |
 | [CAMBIOS_2026-12-17_HIERARCHY_VALIDATE.md](CAMBIOS_2026-12-17_HIERARCHY_VALIDATE.md) | Validación de invariantes del árbol jerárquico al cargar `PLAN_TREE.json` |
@@ -181,6 +231,7 @@ describe the state on their date and are not rewritten.
 | [CAMBIOS_2026-12-16_CODIGO_EXIT_BENCHMARK.md](CAMBIOS_2026-12-16_CODIGO_EXIT_BENCHMARK.md) | `lai code` con exit code real, sin archivos inválidos con `--yolo`, y benchmark avanzado de modelos |
 | [CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md](CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md) | Regla 21: tablero de 20 categorías, verificador y marco de evaluación externa |
 | [CAMBIOS_2026-12-15_LINT_PRODUCCION.md](CAMBIOS_2026-12-15_LINT_PRODUCCION.md) | Lint de producción: `lora_train.py` corregido, fixtures/arneses excluidos y `make check` verde |
+| [CAMBIOS_2026-12-15_LOCALIZADOR_BM25.md](CAMBIOS_2026-12-15_LOCALIZADOR_BM25.md) | Localizador BM25 determinista (`lai locate`) e inyección compacta en `auto` |
 | [CAMBIOS_2026-12-15_INFERENCIA_ACTIVA_MEMORIA.md](CAMBIOS_2026-12-15_INFERENCIA_ACTIVA_MEMORIA.md) | EIG exacto en tool_rag y recuperación de memoria por tokens/resultado aceptado |
 | [CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md](CAMBIOS_2026-12-15_DOCKER_FORMAL_PLANIFICACION.md) | Sandbox Docker real en Windows, verificación formal Dafny/TLC/Z3/cvc5 y planificación jerárquica conectada a auto |
 | [CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md](CAMBIOS_2026-12-15_AUTO_REPARACION_VERIFICACION_OBSERVABILIDAD.md) | Reparación real, verificación por lenguaje, prompt compacto, telemetría JSONL y ACP con modelo local |
@@ -312,11 +363,11 @@ Legacy: lai.py (CLI) ──▶ ToolRegistry ──▶ llama.cpp (8080)
         lai.py serve (8082) ──▶ OpenCode / [OI]-compatible clients
 ```
 
-> The Rust CLI has **37 subcommands**, including `serve`, `review`, `fix`,
+> The Rust CLI has **42 subcommands**, including `serve`, `review`, `fix`,
 > `search` and `project`. The Python CLI still exposes `serve` on 8082 and some
 > behaviours the Rust port does not, so **do not assume parity in either
 > direction**: check `lai --help` and `lai_rust/src/main.rs`.
-> Verified 2026-12-09 with `lai_rust/target/release/lai --help`.
+> Verified 2026-12-17 with `lai --help`.
 
 ## Service Ports
 

@@ -12,6 +12,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   en la petición nativa, evitando que el razonamiento consuma `max_tokens` antes
   de la tool call. Sin la variable no se envía. Ver
   `DOCS/CAMBIOS_2026-12-17_THINK_CONTROL.md`.
+- **Memoria episódica 65→75 y fiabilidad de tool-calling**: A/B real `auto`
+  v2 n=30 (`qwen2.5-coder:0.5b`, `answer.txt`, temp 0): memoria ON 30/30 vs
+  OFF 0/30, McNemar p=1,86e-9, mecanismo 30/30 vs 0/30. Reparación
+  determinista de `path` ausente, alias `new_string→new_content`, guía de
+  argumentos y corrección de comillas Windows `cmd /S /C` para
+  `LAI_TEST_CMD`; tests de regresión. Ver
+  `DOCS/MEDICION_MEMORIA_AUTO_V2_2026-12-17.md` y
+  `DOCS/CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md`.
+- **Routing con calidad medida (categoría 12, 65→70)**: H4 pre-registrada y
+  confirmada (1.5b 29/30 vs 3b 30/30; latencia 0,433×≤0,65×) y compuerta
+  `min_measured_success_rate` en `measured_small_substitute`
+  (`LAI_ROUTE_MIN_SUCCESS_RATE`, default 0.60) que rechaza perfiles medidos
+  con baja tasa o sin tasa conocida. Ver
+  `DOCS/CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md`.
+- **Regla 25 — Diversidad geográfica y rigor de fuentes**: la investigación
+  externa debe incluir fuentes primarias verificables de Asia, Oriente Medio,
+  África y Latinoamérica además de Europa/EE. UU.; catálogo verificado en
+  `DOCS/FUENTES_GLOBALES_2026-12-17.md`, exigido por
+  `scripts/check_metarules.py`. Ver
+  `DOCS/CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md`.
+- **Observabilidad (categoría 19, 80→84)**: exportador OTLP/HTTP JSON de
+  spans `gen_ai.*` (`otel.rs`, feature `otel`,
+  `OTEL_EXPORTER_OTLP_ENDPOINT`) y streaming SSE real en
+  `lai auto --streaming` con `LlmCall` (tokens/usage, deltas y tool calls
+  incrementales). Tests `otlp_export`, `streaming_telemetry` y
+  `streaming_auto_test`. Ver `DOCS/CAMBIOS_2026-12-17_OTLP_STREAMING.md`.
+- **Reglas 23 y 24 de gobernanza**: contención emocional y autonomía
+  responsable; fidelidad al alcance, humildad estructural y verificación en la
+  realidad de la IA. Añadidas a `DOCUMENTACION_REGLAS.md` (numeración 1–24),
+  resumidas en `README.md`/`AGENTS.md`, reflejadas en `CHECKLIST_ENTREGA.md` y
+  exigidas por `scripts/check_metarules.py`. Ver
+  `DOCS/CAMBIOS_2026-12-17_REGLAS_23_24.md`.
+- **Ronda de mejoras de calificaciones bajas (Regla 21)**: metodología de
+  investigación y pre-registros; lint determinista de requisitos n=32
+  (cat. 2: 75→80); batería multiarchivo n=30 con rollback SHA-256 (cat. 6:
+  78→80); localizador n=30 (cat. 1: 78→80); batería bucle autónomo n=20 y fix
+  `max_writes_per_file` 3→10 (cat. 4: 78→79); fix SQL de memoria y benchmark
+  n=32 (cat. 11: 60→65); e2e jerárquico n=10 (cat. 16: 70→75); WP7b plano vs
+  jerárquico n=30 (cat. 3: 70→75); política EIG top-5 por utilidad confirmada
+  en holdout n=80 (cat. 15: 78→80). Ver
+  `DOCS/CAMBIOS_2026-12-17_MEJORAS_CALIFICACIONES.md`.
+- **Integración main→windows y shell Windows correcto**: merge de `origin/main`
+  (incluye `origin/master`) en `windows`; nuevo `tools::shell_command` con
+  `CommandExt::raw_arg` para `cmd /C`, aplicado a `run_command`/`bash`,
+  `LAI_TEST_CMD`, `contract` y `verify_clean`. Antes `python -c "..."` fallaba
+  en Windows por escape de comillas (`\"`). Ver
+  `DOCS/CAMBIOS_2026-12-17_INTEGRACION_WINDOWS.md`.
+- **Evaluador offline del localizador BM25 (REQ-055)**: `scripts/evaluate_localizer.py`
+  mide hit@1/3/5, MRR e IC95 Wilson sobre repos SWE-bench locales; 8 tests.
+  Piloto n=5 PRELIMINAR con prior de ruta para tests (0.5, sin excluir):
+  hit@1 0,200→0,400, hit@5 0,600→0,800, MRR 0,367→0,507. Cap `max_files`
+  determinista por orden de nombre. Ver
+  `DOCS/MEDICION_LOCALIZADOR_OFFLINE_2026-12-17.md`.
 - **Memoria: límite real y registro de uso en `search`**: el resultado se
   trunca a `limit` (antes podía devolver hasta 20×) y cada entrada devuelta
   actualiza `access_count`/`last_accessed`, activando la relevancia por uso.

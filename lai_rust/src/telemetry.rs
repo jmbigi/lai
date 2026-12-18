@@ -171,6 +171,8 @@ pub enum TelemetryEventKind {
         duration_ms: u64,
         success: bool,
         error: Option<String>,
+        #[serde(default)]
+        profile: Option<String>,
     },
     LlmCall {
         model: String,
@@ -182,6 +184,10 @@ pub enum TelemetryEventKind {
         success: bool,
         error: Option<String>,
     },
+    /// Diagnóstico de la pila de serving/tool calling (L4): separa fallos de
+    /// plantilla/parser/reintentos de la capacidad del modelo. No incluye
+    /// prompts, respuestas completas ni datos sensibles.
+    ServingDiagnostic { diagnostics: serde_json::Value },
     Error {
         error_type: String,
         message: String,
@@ -355,6 +361,7 @@ pub fn record_tool_call(
     duration: Duration,
     success: bool,
     error: Option<String>,
+    profile: Option<String>,
 ) {
     with_telemetry(|t| {
         t.inc_tool_calls();
@@ -371,6 +378,7 @@ pub fn record_tool_call(
                 duration_ms: duration.as_millis() as u64,
                 success,
                 error,
+                profile,
             },
             data: serde_json::json!({}),
         };
@@ -391,6 +399,16 @@ pub fn record_llm_call(
     success: bool,
     error: Option<String>,
 ) {
+    #[cfg(feature = "otel")]
+    crate::otel::record_llm_span(
+        task_id,
+        model,
+        prompt_tokens,
+        completion_tokens,
+        duration,
+        success,
+        error.as_deref(),
+    );
     with_telemetry(|t| {
         t.inc_llm_calls();
         let event = TelemetryEvent {
@@ -431,6 +449,27 @@ pub fn gen_ai_attributes(
         "gen_ai.usage.input_tokens": prompt_tokens,
         "gen_ai.usage.output_tokens": completion_tokens,
     })
+}
+
+/// Registra un diagnóstico estructurado de serving/tool calling. `diagnostics`
+/// debe contener solo metadatos no sensibles (backend, formato, estado,
+/// reintentos, clase de error), nunca contenido de prompts o respuestas.
+pub fn record_serving_diagnostic(task_id: &str, model: &str, diagnostics: serde_json::Value) {
+    with_telemetry(|t| {
+        let event = TelemetryEvent {
+            timestamp: now(),
+            session_id: t.session_id.clone(),
+            task_id: Some(task_id.to_string()),
+            kind: TelemetryEventKind::ServingDiagnostic {
+                diagnostics: diagnostics.clone(),
+            },
+            data: serde_json::json!({
+                "model": model,
+                "diagnostics": diagnostics,
+            }),
+        };
+        t.record_event(event);
+    });
 }
 
 pub fn record_error(
@@ -665,6 +704,7 @@ mod tests {
             None,
             Duration::from_millis(1),
             true,
+            None,
             None,
         );
         record_verification("t1", "Syntax", 1, true, "ok".into(), vec![]);

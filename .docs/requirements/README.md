@@ -39,6 +39,9 @@
 | REQ-052 | Piloto IFIM mínimo con métrica propia | Borrador | P2 |
 | REQ-053 | Protocolo QLoRA de 4 bits para equipos de 4–8 GB | Borrador | P1 |
 | REQ-054 | Tablero de 20 categorías para programación autónoma avanzada | Implementado | P1 |
+| REQ-055 | Localización determinista evaluable offline con prior de ruta | Implementado | P1 |
+| REQ-060 | Especialista local agéntico validado con A/B n≥30 y control de olvido | Borrador | P1 |
+| REQ-061 | Campaña SWE local registrada, reproducible y multilingüe para resolución de issues | Borrador | P1 |
 
 ## Plantilla
 

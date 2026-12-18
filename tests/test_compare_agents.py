@@ -45,6 +45,26 @@ def make_task(root: Path, name: str = "t1") -> Path:
     return task
 
 
+def make_agent_stub(tmp_path: Path, name: str = "stub-lai", touch: Path | None = None) -> Path:
+    """Stub ejecutable de agente, portable en POSIX y Windows (.cmd)."""
+    if sys.platform == "win32":
+        path = tmp_path / f"{name}.cmd"
+        lines = ["@echo off"]
+        if touch is not None:
+            lines.append(f'type nul > "{touch}"')
+        lines.extend(["echo x> marker.txt", "echo prompt 1 tokens, completion 1 tokens"])
+        path.write_text("\r\n".join(lines) + "\r\n", encoding="utf-8")
+        return path
+    path = tmp_path / name
+    body = "#!/bin/bash\n"
+    if touch is not None:
+        body += f"touch {touch}\n"
+    body += "printf 'x' > marker.txt\necho 'prompt 1 tokens, completion 1 tokens'\n"
+    path.write_text(body, encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
 class TestVerifyPathIsAbsolute:
     def test_relative_task_path_still_verifies(self, tmp_path, monkeypatch):
         make_task(tmp_path / "tasks")
@@ -106,15 +126,9 @@ class TestResume:
         make_task(tasks_root)
         json_path = tmp_path / "out.json"
 
-        stub = tmp_path / "stub-lai"
         # Si el stub se ejecutara, escribiría un archivo centinela.
         sentinel = tmp_path / "ran"
-        stub.write_text(
-            f"#!/bin/bash\ntouch {sentinel}\nprintf 'x' > marker.txt\n"
-            "echo 'prompt 1 tokens, completion 1 tokens'\n",
-            encoding="utf-8",
-        )
-        stub.chmod(0o755)
+        stub = make_agent_stub(tmp_path, touch=sentinel)
         monkeypatch.setattr(compare_agents, "LAI_BIN", stub)
 
         already = compare_agents.RunResult(
@@ -153,13 +167,7 @@ class TestResume:
         json_path = tmp_path / "out.json"
 
         sentinel = tmp_path / "ran"
-        stub = tmp_path / "stub-lai"
-        stub.write_text(
-            f"#!/bin/bash\ntouch {sentinel}\nprintf 'x' > marker.txt\n"
-            "echo 'prompt 1 tokens, completion 1 tokens'\n",
-            encoding="utf-8",
-        )
-        stub.chmod(0o755)
+        stub = make_agent_stub(tmp_path, touch=sentinel)
         monkeypatch.setattr(compare_agents, "LAI_BIN", stub)
 
         already = compare_agents.RunResult(
@@ -222,7 +230,8 @@ class TestOpencodeUsesTheWorkdir:
 
         def run(cmd, *a, **kw):
             if cmd and cmd[0] == "opencode":
-                cmd = [str(stub), *cmd[1:]]
+                prefix = [sys.executable, str(stub)] if sys.platform == "win32" else [str(stub)]
+                cmd = [*prefix, *cmd[1:]]
             return real_run(cmd, *a, **kw)
 
         monkeypatch.setattr(compare_agents.subprocess, "run", run)
@@ -239,9 +248,7 @@ class TestRepoGuard:
     def test_aborts_when_repo_changes(self, tmp_path, monkeypatch):
         tasks_root = tmp_path / "tasks"
         make_task(tasks_root)
-        stub = tmp_path / "stub-lai"
-        stub.write_text("#!/bin/bash\necho 'prompt 1 tokens, completion 1 tokens'\n", encoding="utf-8")
-        stub.chmod(0o755)
+        stub = make_agent_stub(tmp_path)
         monkeypatch.setattr(compare_agents, "LAI_BIN", stub)
 
         snapshots = iter(["limpio", "MODIFICADO"])
@@ -256,9 +263,7 @@ class TestRepoGuard:
         """Trabajo concurrente del desarrollador no debe matar la corrida."""
         tasks_root = tmp_path / "tasks"
         make_task(tasks_root)
-        stub = tmp_path / "stub-lai"
-        stub.write_text("#!/bin/bash\necho 'prompt 1 tokens, completion 1 tokens'\n", encoding="utf-8")
-        stub.chmod(0o755)
+        stub = make_agent_stub(tmp_path)
         monkeypatch.setattr(compare_agents, "LAI_BIN", stub)
 
         snapshots = iter(["limpio", "MODIFICADO"])
