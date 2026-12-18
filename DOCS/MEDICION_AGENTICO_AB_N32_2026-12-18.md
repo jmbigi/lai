@@ -67,6 +67,30 @@ tarea resuelta por ambos es `d24` (cambiar `origen.txt` de `viejo` a
 - Coste por éxito (wall-clock): base ≈60,7 s vs adaptado ≈16,1 s.
   Con n=3 éxitos por brazo esto es **indicativo**, no concluyente.
 
+## 2b. Repetición con métricas leading (segunda corrida, 2026-12-18)
+
+La primera corrida no registraba mutaciones válidas ni latencia por percentiles.
+Se repitió el mismo diseño (mismo binario, batería y configuración) con el
+arnés instrumentado: `experiments/agentic_ab/runs/ab-n32-metrics.json`.
+
+| Brazo | Éxito | Wilson 95 % | Mutaciones válidas | Errores de herramienta | p50 / p95 | s por éxito |
+|---|---:|---|---:|---:|---|---:|
+| Base | **3/32** | [3,2 – 24,2] % | 16/76 (21,1 %) | 85 | 25,6 / 144,5 s | 473,4 |
+| Adaptado v2 | **2/32** | [1,7 – 20,1] % | **24/51 (47,1 %)** | 79 | 24,6 / **28,8** s | 373,2 |
+
+- Discordantes: `base_only=3`, `adapted_only=2`, **McNemar p=1,0** (5
+  discordancias; tampoco hay potencia para rechazar).
+- Coincide con la primera corrida en lo esencial: **sin diferencia de éxito**.
+  Base resolvió `d24, d25, d26`; adaptado `a01, b13`.
+- Diferencias de mecanismo, consistentes con el canario: el adaptado logra
+  **más del doble** de tasa de mutación válida (47,1 % vs 21,1 %) y su p95 de
+  latencia es **5× menor** (28,8 s vs 144,5 s), porque la base entra en bucles
+  largos de reintento.
+- Lectura: el adaptador **actúa** mejor y de forma más estable; no **resuelve**
+  más. El cuello está entre la mutación válida y la tarea cerrada.
+- Gate de preflight verificado en esta corrida:
+  `✅ gate OK: mutaciones válidas base=4/16 adaptado=5/6`.
+
 ## 3. Ablación del andamiaje (Regla 26)
 
 El pre-registro original comparaba solo adaptador vs base. A petición de la

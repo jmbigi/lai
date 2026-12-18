@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Valida que la batería agéntica v1 no sea vacua (Regla 15).
+"""Valida que una batería agéntica no sea vacua (Regla 15).
 
 Para cada tarea se comprueba, en directorios temporales:
   1. con una solución de referencia el verificador oculto pasa (exit 0), y
@@ -8,11 +8,14 @@ Para cada tarea se comprueba, en directorios temporales:
 Si un verificador pasara en ambos casos sería un test que nunca falla y el
 script termina en error.
 
-Uso: python3 scripts/validate_agentic_ab_tasks.py
+Uso:
+    python3 scripts/validate_agentic_ab_tasks.py                 # batería v1
+    python3 scripts/validate_agentic_ab_tasks.py --canary        # set canario
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import subprocess
 import sys
@@ -20,10 +23,10 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TASKS = ROOT / "experiments" / "agentic_ab" / "tasks_v1.json"
+TASKS_V1 = ROOT / "experiments" / "agentic_ab" / "tasks_v1.json"
+TASKS_CANARY = ROOT / "experiments" / "agentic_ab" / "canary_v1.json"
 
-
-SOLUTIONS: dict[str, dict[str, str]] = {
+SOLUTIONS_V1: dict[str, dict[str, str]] = {
     "a01": {"precio.txt": "34.75"},
     "a02": {"ciudad.txt": "Montevideo"},
     "a03": {"version.txt": "v2.3.1"},
@@ -58,6 +61,43 @@ SOLUTIONS: dict[str, dict[str, str]] = {
     "e32": {"estado.json": '{"activo": true}\n'},
 }
 
+SOLUTIONS_CANARY: dict[str, dict[str, str]] = {
+    "k01": {"notas.txt": "primera\nsegunda\n"},
+    "k02": {"lista.txt": "alfa\nomega\n"},
+    "k03": {"config.txt": "host=local\n"},
+    "k04": {"tareas.txt": "uno\ntres\n"},
+    "k05": {
+        "mates.py": "def sumar(a, b):\n    return a + b\n\n\ndef restar(a, b):\n    return a - b\n"
+    },
+    "k06": {
+        "texto.py": (
+            "def unir(a, b):\n    return a + b\n\n\n"
+            "def separar(texto, sep):\n    return texto.split(sep)\n"
+        )
+    },
+    "k07": {"compara.py": "def mayor_que(a, b):\n    return a > b\n"},
+    "k08": {"rango.py": "def hasta(n):\n    return [i for i in range(n + 1)]\n"},
+    "k09": {"grito.py": "def en_minusculas(texto):\n    return texto.lower()\n"},
+    "k10": {
+        "acceso.py": (
+            "def valor(datos, clave):\n"
+            "    return datos[clave] if clave in datos else 'falta'\n"
+        )
+    },
+    "k11": {
+        "saludo.py": "def saludar(nombre, saludo='Buenas'):\n    return saludo + ' ' + nombre\n"
+    },
+    "k12": {"escala.py": "def convertir(n, factor=10):\n    return n * factor\n"},
+    "k13": {"contador.py": "class Contador:\n    def valor(self):\n        return 0\n"},
+    "k14": {
+        "utilidades.py": (
+            "def doble(n):\n    return n * 2\n\n\ndef triple(n):\n    return n * 3\n"
+        )
+    },
+    "k15": {"registro.csv": "ana,3,true\n"},
+    "k16": {"cuenta.py": "def atras(n):\n    if n < 0:\n        return []\n    return [n] + atras(n - 1)\n"},
+}
+
 
 def run_check(check: str, workspace: Path) -> subprocess.CompletedProcess[str]:
     check_file = workspace.parent / (workspace.name + "__hidden.py")
@@ -74,11 +114,28 @@ def run_check(check: str, workspace: Path) -> subprocess.CompletedProcess[str]:
         check_file.unlink(missing_ok=True)
 
 
-def main() -> int:
-    tasks = json.loads(TASKS.read_text(encoding="utf-8"))["tasks"]
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tasks", default=None, help="Ruta del JSON de tareas")
+    parser.add_argument("--canary", action="store_true", help="Validar el set canario")
+    args = parser.parse_args(argv)
+
+    tasks_path = Path(args.tasks) if args.tasks else (TASKS_CANARY if args.canary else TASKS_V1)
+    solutions = SOLUTIONS_CANARY if (args.canary or tasks_path == TASKS_CANARY) else SOLUTIONS_V1
+    tasks = json.loads(tasks_path.read_text(encoding="utf-8"))["tasks"]
+    if len(solutions) != len(tasks):
+        print(
+            f"❌ hay {len(tasks)} tareas y {len(solutions)} soluciones de referencia",
+            file=sys.stderr,
+        )
+        return 1
+
     failures: list[str] = []
     for task in tasks:
         tid = task["id"]
+        if tid not in solutions:
+            failures.append(f"{tid}: falta solución de referencia")
+            continue
         with tempfile.TemporaryDirectory(prefix=f"abval_{tid}_ok_") as ok_tmp, \
              tempfile.TemporaryDirectory(prefix=f"abval_{tid}_bad_") as bad_tmp:
             ok_ws = Path(ok_tmp)
@@ -86,7 +143,7 @@ def main() -> int:
             for name, content in task["files"].items():
                 (ok_ws / name).write_text(content, encoding="utf-8")
                 (bad_ws / name).write_text(content, encoding="utf-8")
-            for name, content in SOLUTIONS[tid].items():
+            for name, content in solutions[tid].items():
                 (ok_ws / name).write_text(content, encoding="utf-8")
 
             ok = run_check(task["check"], ok_ws)
@@ -100,7 +157,10 @@ def main() -> int:
         for failure in failures:
             print(" -", failure)
         return 1
-    print(f"OK: {len(tasks)} tareas; referencia pasa y estado inicial falla en todas.")
+    print(
+        f"OK: {len(tasks)} tareas de {tasks_path.name}; "
+        "referencia pasa y estado inicial falla en todas."
+    )
     return 0
 
 

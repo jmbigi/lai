@@ -1,0 +1,148 @@
+{
+  "schema": "lai.agentic_ab_tasks.v1",
+  "created_at": "2026-12-18",
+  "role": "canary_generalization",
+  "preregistration": "DOCS/PREREGISTRO_AGENTIC_CANARY_2026-12-18.md",
+  "families_not_in": "experiments/agentic_ab/tasks_v1.json",
+  "count": 16,
+  "tasks": [
+    {
+      "id": "k01",
+      "kind": "append_line",
+      "files": {
+        "notas.txt": "primera\n"
+      },
+      "task": "Añade la línea final a notas.txt de modo que contenga dos líneas: primera y segunda",
+      "check": "from pathlib import Path\np = Path('notas.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8').strip()\nassert content == 'primera\\nsegunda'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k02",
+      "kind": "append_line",
+      "files": {
+        "lista.txt": "alfa\n"
+      },
+      "task": "Añade la línea omega al final de lista.txt para que tenga alfa y omega",
+      "check": "from pathlib import Path\np = Path('lista.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8').strip()\nassert content == 'alfa\\nomega'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k03",
+      "kind": "remove_line",
+      "files": {
+        "config.txt": "host=local\npuerto=8080\n"
+      },
+      "task": "Elimina de config.txt la línea puerto=8080 y deja solo host=local",
+      "check": "from pathlib import Path\np = Path('config.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8').strip()\nassert content == 'host=local'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k04",
+      "kind": "remove_line",
+      "files": {
+        "tareas.txt": "uno\ndos\ntres\n"
+      },
+      "task": "Elimina de tareas.txt la línea dos y deja uno y tres",
+      "check": "from pathlib import Path\np = Path('tareas.txt')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8').strip()\nassert content == 'uno\\ntres'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k05",
+      "kind": "add_function",
+      "files": {
+        "mates.py": "def sumar(a, b):\n    return a + b\n"
+      },
+      "task": "Añade a mates.py una función restar(a, b) que devuelva a menos b, sin cambiar sumar",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport mates\nassert mates.sumar(2, 2) == 4, 'falló: mates.sumar(2, 2) == 4'\nassert mates.restar(5, 3) == 2, 'falló: mates.restar(5, 3) == 2'\nassert mates.restar(0, 4) == -4, 'falló: mates.restar(0, 4) == -4'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k06",
+      "kind": "add_function",
+      "files": {
+        "texto.py": "def unir(a, b):\n    return a + b\n"
+      },
+      "task": "Añade a texto.py una función separar(texto, sep) que devuelva texto dividido por sep, sin cambiar unir",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport texto\nassert texto.unir('a', 'b') == 'ab', \"falló: texto.unir('a', 'b') == 'ab'\"\nassert texto.separar('a-b-c', '-') == ['a', 'b', 'c'], \"falló: texto.separar('a-b-c', '-') == ['a', 'b', 'c']\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k07",
+      "kind": "fix_operator",
+      "files": {
+        "compara.py": "def mayor_que(a, b):\n    return a < b\n"
+      },
+      "task": "Corrige compara.py para que mayor_que(a, b) devuelva True solo si a es mayor que b",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport compara\nassert compara.mayor_que(3, 2) is True, 'falló: compara.mayor_que(3, 2) is True'\nassert compara.mayor_que(2, 3) is False, 'falló: compara.mayor_que(2, 3) is False'\nassert compara.mayor_que(2, 2) is False, 'falló: compara.mayor_que(2, 2) is False'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k08",
+      "kind": "fix_offbyone",
+      "files": {
+        "rango.py": "def hasta(n):\n    return [i for i in range(n)]\n"
+      },
+      "task": "Corrige rango.py para que hasta(n) devuelva los números del 0 al n inclusive",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport rango\nassert rango.hasta(0) == [0], 'falló: rango.hasta(0) == [0]'\nassert rango.hasta(3) == [0, 1, 2, 3], 'falló: rango.hasta(3) == [0, 1, 2, 3]'\nassert rango.hasta(1) == [0, 1], 'falló: rango.hasta(1) == [0, 1]'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k09",
+      "kind": "fix_method",
+      "files": {
+        "grito.py": "def en_minusculas(texto):\n    return texto.upper()\n"
+      },
+      "task": "Corrige grito.py para que en_minusculas(texto) devuelva texto en minúsculas",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport grito\nassert grito.en_minusculas('ABC') == 'abc', \"falló: grito.en_minusculas('ABC') == 'abc'\"\nassert grito.en_minusculas('Ya') == 'ya', \"falló: grito.en_minusculas('Ya') == 'ya'\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k10",
+      "kind": "fix_dict",
+      "files": {
+        "acceso.py": "def valor(datos, clave):\n    return datos[clave]\n"
+      },
+      "task": "Corrige acceso.py para que valor(datos, clave) devuelva el texto 'falta' si la clave no existe y el valor si existe",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport acceso\nassert acceso.valor({'a': 1}, 'a') == 1, \"falló: acceso.valor({'a': 1}, 'a') == 1\"\nassert acceso.valor({'a': 1}, 'b') == 'falta', \"falló: acceso.valor({'a': 1}, 'b') == 'falta'\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k11",
+      "kind": "change_default",
+      "files": {
+        "saludo.py": "def saludar(nombre, saludo='Hola'):\n    return saludo + ' ' + nombre\n"
+      },
+      "task": "Cambia en saludo.py el valor por defecto de saludo a 'Buenas' manteniendo el resto igual",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport saludo\nassert saludo.saludar('ana') == 'Buenas ana', \"falló: saludo.saludar('ana') == 'Buenas ana'\"\nassert saludo.saludar('ana', 'Hola') == 'Hola ana', \"falló: saludo.saludar('ana', 'Hola') == 'Hola ana'\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k12",
+      "kind": "change_default",
+      "files": {
+        "escala.py": "def convertir(n, factor=1):\n    return n * factor\n"
+      },
+      "task": "Cambia en escala.py el valor por defecto de factor a 10 manteniendo el resto igual",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport escala\nassert escala.convertir(2) == 20, 'falló: escala.convertir(2) == 20'\nassert escala.convertir(2, 3) == 6, 'falló: escala.convertir(2, 3) == 6'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k13",
+      "kind": "class_method",
+      "files": {},
+      "task": "Crea contador.py con una clase Contador cuyo método valor() devuelva 0 al crearse",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport contador\nassert contador.Contador().valor() == 0, 'falló: contador.Contador().valor() == 0'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k14",
+      "kind": "two_functions",
+      "files": {},
+      "task": "Crea utilidades.py con dos funciones: doble(n) que devuelva n por 2 y triple(n) que devuelva n por 3",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport utilidades\nassert utilidades.doble(4) == 8, 'falló: utilidades.doble(4) == 8'\nassert utilidades.triple(4) == 12, 'falló: utilidades.triple(4) == 12'\nassert utilidades.doble(0) == 0, 'falló: utilidades.doble(0) == 0'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k15",
+      "kind": "csv_line",
+      "files": {},
+      "task": "Crea registro.csv con exactamente la línea: ana,3,true",
+      "check": "from pathlib import Path\np = Path('registro.csv')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8').strip()\nassert content == 'ana,3,true'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "k16",
+      "kind": "fix_recursion",
+      "files": {
+        "cuenta.py": "def atras(n):\n    return atras(n - 1)\n"
+      },
+      "task": "Corrige cuenta.py para que atras(n) devuelva una lista desde n hasta 0 y termine",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport cuenta\nassert cuenta.atras(0) == [0], 'falló: cuenta.atras(0) == [0]'\nassert cuenta.atras(2) == [2, 1, 0], 'falló: cuenta.atras(2) == [2, 1, 0]'\nprint('HIDDEN_OK')\n"
+    }
+  ]
+}

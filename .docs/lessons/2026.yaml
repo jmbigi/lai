@@ -2193,3 +2193,37 @@
     apply` sobre parches reales, no solo con comparación de texto.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-123
+  proyecto: lai
+  fase: medicion
+  categoria: evaluacion
+  problema: >-
+    El A/B agéntico n=32 se ejecutó sin indicadores leading ni gate: se
+    gastaron 64 ensayos antes de poder afirmar que el arnés/endpoint permitía
+    actuar, y una primera corrida con --profile full murió entera por contexto
+    (64/64). Tampoco había latencia por percentiles ni coste por éxito.
+  recomendacion: >-
+    Registrar mutaciones válidas y errores de herramienta como indicadores
+    baratos, y añadir un gate de preflight que aborte si en N pares ningún
+    brazo muta (o si el adaptado no muta mientras la base sí). Publicar p50/p95
+    y segundos por éxito junto a la tasa. Un set congelado único no basta:
+    añadir un canario de familias no usadas en el ajuste.
+  estado: implementada
+  fecha: 2026-12-18
+
+- id: L-2026-124
+  proyecto: lai
+  fase: medicion
+  categoria: especializacion
+  problema: >-
+    El adaptador LoRA v2 no mejora el éxito de tarea (3/32 vs 3/32; canario
+    0/16 vs 1/16) pero sí el mecanismo: 47–67 % de mutaciones válidas frente a
+    17–21 % de la base y p95 5x menor. Medir solo "resuelto" ocultaba la
+     mejora real y medir solo "tool call válido" la habría inflado.
+  recomendacion: >-
+     Reportar siempre el par (mutación válida, tarea resuelta). La especialización
+     a 0,5B compra fiabilidad de acción, no capacidad de cierre; el siguiente
+     paso es reparación/verificación guiada, no más LoRA.
+  estado: implementada
+  fecha: 2026-12-18

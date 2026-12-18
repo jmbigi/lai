@@ -523,3 +523,20 @@ El refinador reescribió `django__django-11433` sin ejecutar acciones:
 `render()` reubicó `\ No newline at end of file` y `git apply` falló
 (`apply_failed`). Ahora, si no hay acciones, se conserva el original byte a
 byte. Registrada como `L-2026-122`.
+
+## 2026-12-18 — Indicadores leading y gate barato antes de gastar la corrida
+
+El A/B n=32 se lanzó sin poder saber en minutos si el arnés permitía actuar:
+una corrida entera murió por contexto (64/64) y otra gastó 64 ensayos antes de
+concluir nada. Ahora el arnés registra **mutaciones válidas** y errores de
+herramienta, y `--preflight N` aborta si en N pares ningún brazo muta (o si el
+adaptado no muta mientras la base sí). También publica p50/p95 y segundos por
+éxito. Registrada como `L-2026-123`.
+
+## 2026-12-18 — La especialización compró fiabilidad, no cierre
+
+El adaptador v2 no mejora el éxito (3/32 vs 3/32; canario 0/16 vs 1/16) pero
+logra **47–67 % de mutaciones válidas frente a 17–21 %** de la base y baja el
+p95 de latencia 5×. Medir solo «resuelto» ocultaba la mejora; medir solo «tool
+call válido» la habría inflado. Hay que reportar siempre el par. Registrada
+como `L-2026-124`.

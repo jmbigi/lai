@@ -2,7 +2,7 @@
 """A/B agéntico pareado base vs especialista (REQ-060).
 
 Implementa el pre-registro
-`DOCS/PREREGISTRO_AGENTICO_AB_N32_2026-12-18.md`: 32 tareas congeladas
+`DOCS/PREREGISTRO_AGENTICO_AB_N32_2026-12-18.md`: tareas congeladas
 (`experiments/agentic_ab/tasks_v1.json`), dos brazos servidos por
 `llama-server` (mismo GGUF base, solo cambia `--lora`), directorio limpio por
 ensayo y verificador oculto fuera del workspace.
@@ -11,8 +11,14 @@ ensayo y verificador oculto fuera del workspace.
 verde + artefacto presente. Una aceptación con artefacto incorrecto se cuenta
 como falso positivo y NO como éxito.
 
+Además de éxito/tiempo, registra **indicadores leading** (mutaciones válidas,
+errores de herramienta) y un **gate de preflight** (`--preflight N`) que aborta
+si en los primeros N pares ningún brazo consigue una mutación válida: evita
+gastar la corrida completa cuando el arnés o el endpoint están rotos.
+
 Uso:
     python3 scripts/agentic_ab.py --json-out experiments/agentic_ab/runs/ab-n32.json
+    python3 scripts/agentic_ab.py --preflight 4 --limit 32 --json-out out.json
 """
 
 from __future__ import annotations
@@ -35,6 +41,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_LAI = ROOT / "lai_rust" / "target" / "release" / "lai"
 TASKS = ROOT / "experiments" / "agentic_ab" / "tasks_v1.json"
 
+MUTATION_TOOLS = ("write_file", "edit", "replace_lines", "apply_patch")
+
 
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
@@ -55,7 +63,7 @@ def wilson(successes: int, n: int, z: float = 1.959963984540054) -> tuple[float,
 
 
 def binom_pmf(n: int, k: int, p: float) -> float:
-    return math.comb(n, k) * (p ** k) * ((1 - p) ** (n - k))
+    return math.comb(n, k) * (p**k) * ((1 - p) ** (n - k))
 
 
 def mcnemar_exact(b: int, c: int) -> float:
@@ -93,6 +101,36 @@ def mde_paired(n_discordant: int, alpha: float = 0.05, power: float = 0.8) -> fl
         if prob >= power:
             return 100.0 * d / n_discordant
     return None
+
+
+def percentile(values: list[float], pct: float) -> float | None:
+    """Percentil nearest-rank; `None` sin datos (no se inventan latencias)."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    rank = max(0, min(len(ordered) - 1, math.ceil(pct / 100.0 * len(ordered)) - 1))
+    return round(ordered[rank], 2)
+
+
+def classify_tool_activity(stdout: str) -> tuple[int, int]:
+    """Cuenta mutaciones y mutaciones fallidas a partir de la salida de `auto`.
+
+    Una línea `→ write_file ...` seguida de `✗ Error` es una mutación fallida.
+    """
+    mutations = 0
+    errors = 0
+    pending = False
+    for line in stdout.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("→ ") and any(
+            f"→ {name} " in stripped for name in MUTATION_TOOLS
+        ):
+            mutations += 1
+            pending = True
+        elif stripped.startswith("✗ Error") and pending:
+            errors += 1
+            pending = False
+    return mutations, errors
 
 
 def run_trial(
@@ -161,17 +199,21 @@ def run_trial(
         except subprocess.TimeoutExpired as exc:
             timed_out = True
             returncode = 124
-            stdout = exc.stdout.decode("utf-8", "replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
-            stderr = exc.stderr.decode("utf-8", "replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+            stdout = (
+                exc.stdout.decode("utf-8", "replace")
+                if isinstance(exc.stdout, bytes)
+                else (exc.stdout or "")
+            )
+            stderr = (
+                exc.stderr.decode("utf-8", "replace")
+                if isinstance(exc.stderr, bytes)
+                else (exc.stderr or "")
+            )
 
-        # Snapshot del artefacto esperado: el primer nombre del verificador o la
-        # solución no se conoce a priori, así que se listan los archivos del
-        # workspace (excluyendo directorios ocultos y sesiones de lai).
         files = sorted(
             str(p.relative_to(workspace))
             for p in workspace.rglob("*")
-            if p.is_file()
-            and not str(p.relative_to(workspace)).startswith((".lai", ".git"))
+            if p.is_file() and not str(p.relative_to(workspace)).startswith((".lai", ".git"))
         )
 
         check = subprocess.run(
@@ -188,6 +230,8 @@ def run_trial(
         artifact_ok = check.returncode == 0 and "HIDDEN_OK" in (check.stdout or "")
         tool_calls = [line.strip() for line in stdout.splitlines() if line.strip().startswith("→")]
         iterations = sum(1 for line in stdout.splitlines() if line.strip().startswith("--- Iteration"))
+        mutations, mutation_errors = classify_tool_activity(stdout)
+
         log_name = f"{task['id']}.{arm}.log"
         log_dir.mkdir(parents=True, exist_ok=True)
         (log_dir / log_name).write_text(
@@ -207,7 +251,12 @@ def run_trial(
             "success": accepted and artifact_ok,
             "false_positive": accepted and not artifact_ok,
             "tool_calls": len(tool_calls),
-            "tool_call_log": tool_calls[:12],
+            "tool_errors": sum(
+                1 for line in stdout.splitlines() if line.strip().startswith("✗ Error")
+            ),
+            "mutations": mutations,
+            "mutation_errors": mutation_errors,
+            "mutation_ok": max(0, mutations - mutation_errors),
             "iterations": iterations,
             "elapsed_s": round(elapsed, 2),
             "files": files,
@@ -223,22 +272,34 @@ def summarize(rows: list[dict], n: int) -> dict:
     def arm_stats(arm: str) -> dict:
         arm_rows = [r for r in rows if r["arm"] == arm]
         hits = sum(1 for r in arm_rows if r["success"])
-        accepted = sum(1 for r in arm_rows if r["accepted"])
-        artifacts = sum(1 for r in arm_rows if r["artifact_ok"])
-        fps = sum(1 for r in arm_rows if r["false_positive"])
+        mutations = sum(r["mutations"] for r in arm_rows)
+        mutation_ok = sum(r["mutation_ok"] for r in arm_rows)
         return {
             "n": len(arm_rows),
             "success": hits,
             "success_rate": hits / len(arm_rows) if arm_rows else 0.0,
             "wilson95": list(wilson(hits, len(arm_rows))),
-            "accepted": accepted,
-            "artifact_ok": artifacts,
-            "false_positives": fps,
+            "accepted": sum(1 for r in arm_rows if r["accepted"]),
+            "artifact_ok": sum(1 for r in arm_rows if r["artifact_ok"]),
+            "false_positives": sum(1 for r in arm_rows if r["false_positive"]),
             "timeouts": sum(1 for r in arm_rows if r["timed_out"]),
             "mean_elapsed_s": round(
                 sum(r["elapsed_s"] for r in arm_rows) / len(arm_rows), 2
-            ) if arm_rows else 0.0,
+            )
+            if arm_rows
+            else 0.0,
+            "latency_p50_s": percentile([r["elapsed_s"] for r in arm_rows], 50),
+            "latency_p95_s": percentile([r["elapsed_s"] for r in arm_rows], 95),
             "total_tool_calls": sum(r["tool_calls"] for r in arm_rows),
+            "tool_errors": sum(r["tool_errors"] for r in arm_rows),
+            "mutations": mutations,
+            "mutation_ok": mutation_ok,
+            "mutation_ok_rate": mutation_ok / max(1, mutations),
+            # Coste por tarea resuelta (wall-clock). Inferencia local = 0 USD;
+            # el recurso limitante es tiempo.
+            "seconds_per_success": (
+                round(sum(r["elapsed_s"] for r in arm_rows) / hits, 2) if hits else None
+            ),
         }
 
     by_task: dict[str, dict] = {}
@@ -246,22 +307,17 @@ def summarize(rows: list[dict], n: int) -> dict:
         by_task.setdefault(row["task"], {})[row["arm"]] = row
     complete = [pair for pair in by_task.values() if "base" in pair and "adapted" in pair]
     base_only = sum(
-        1 for pair in complete
-        if pair["base"].get("success") and not pair["adapted"].get("success")
+        1 for pair in complete if pair["base"].get("success") and not pair["adapted"].get("success")
     )
     adapted_only = sum(
-        1 for pair in complete
-        if pair["adapted"].get("success") and not pair["base"].get("success")
+        1 for pair in complete if pair["adapted"].get("success") and not pair["base"].get("success")
     )
     discordant = base_only + adapted_only
     base = arm_stats("base")
     adapted = arm_stats("adapted")
-    # Ablación de un solo brazo (`--only-arm`): no hay diferencia pareada que
-    # calcular. Se devuelve `None` en vez de un 0 % o un −6,2 pp engañoso.
     comparable = base["n"] > 0 and adapted["n"] > 0
-    diff_pp = (
-        100.0 * (adapted["success_rate"] - base["success_rate"]) if comparable else None
-    )
+    diff_pp = 100.0 * (adapted["success_rate"] - base["success_rate"]) if comparable else None
+    mde = mde_paired(discordant)
     return {
         "n_pairs": n,
         "base": base,
@@ -271,11 +327,79 @@ def summarize(rows: list[dict], n: int) -> dict:
         "mcnemar_p": mcnemar_exact(base_only, adapted_only),
         "diff_pp": round(diff_pp, 2) if diff_pp is not None else None,
         "comparable": comparable,
-        "mde_pp_80pct_power": (
-            round(mde_paired(discordant), 2) if mde_paired(discordant) is not None else None
-        ),
+        "mde_pp_80pct_power": round(mde, 2) if mde is not None else None,
         "discordant_pairs": discordant,
     }
+
+
+def preflight_verdict(summary: dict, min_pairs: int) -> tuple[bool, str]:
+    """Gate barato antes de gastar la corrida completa (Regla 18/22).
+
+    Falla si en los primeros `min_pairs` pares ningún brazo logró una mutación
+    válida (arnés/endpoint roto) o si el brazo adaptado no mutó nada mientras
+    la base sí (mecanismo muerto). No juzga calidad: evita quemar tiempo.
+    """
+    base, adapted = summary["base"], summary["adapted"]
+    if base["n"] == 0 or adapted["n"] == 0:
+        return False, "gate: falta un brazo (¿--only-arm?)"
+    if summary["n_pairs"] < min_pairs:
+        return False, f"gate: solo {summary['n_pairs']} de {min_pairs} pares"
+    if base["mutation_ok"] == 0 and adapted["mutation_ok"] == 0:
+        return False, (
+            "gate: ningún brazo logró una mutación válida en "
+            f"{summary['n_pairs']} pares (arnés/endpoint roto)"
+        )
+    if adapted["mutation_ok"] == 0 and base["mutation_ok"] > 0:
+        return False, "gate: el brazo adaptado no mutó nada mientras la base sí"
+    return True, (
+        f"gate OK: mutaciones válidas base={base['mutation_ok']}/{base['mutations']} "
+        f"adaptado={adapted['mutation_ok']}/{adapted['mutations']}"
+    )
+
+
+def write_report(
+    args: argparse.Namespace,
+    summary: dict,
+    rows: list[dict],
+    tasks_path: Path,
+    log_dir: Path,
+    started: str,
+    run_id: str,
+    lai: Path,
+) -> Path:
+    """Escribe el JSON crudo; también se usa al abortar por gate."""
+    report = {
+        "schema": "lai.agentic_ab.v1",
+        "run_id": run_id,
+        "started_at": started,
+        "finished_at": datetime.now(timezone.utc).isoformat(),
+        "tasks_file": str(tasks_path.relative_to(ROOT)),
+        "tasks_sha256": sha256_file(tasks_path),
+        "lai_binary": str(lai),
+        "lai_sha256": sha256_file(lai),
+        "logs_dir": str(log_dir),
+        "config": {
+            "profile": args.profile,
+            "max_iterations": args.max_iterations,
+            "temperature": args.temperature,
+            "timeout_s": args.timeout,
+            "context_window": 8192,
+            "tool_classifier": 0,
+            "memory_inject": 0,
+            "only_arm": args.only_arm,
+            "preflight_pairs": args.preflight,
+            "arms": {
+                "base": {"base_url": args.base_url_base, "model": args.model_base},
+                "adapted": {"base_url": args.base_url_adapted, "model": args.model_adapted},
+            },
+        },
+        "summary": summary,
+        "trials": rows,
+    }
+    out = Path(args.json_out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -291,19 +415,27 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--temperature", default="0.2")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--limit", type=int, default=0, help="Solo las primeras N tareas (piloto)")
+    parser.add_argument(
+        "--preflight",
+        type=int,
+        default=0,
+        help="Tras N pares, abortar si ningún brazo logra una mutación válida",
+    )
     parser.add_argument("--json-out", required=True)
-    parser.add_argument("--logs-dir", default=str(ROOT / "experiments" / "agentic_ab" / "runs" / "logs"))
+    parser.add_argument(
+        "--logs-dir", default=str(ROOT / "experiments" / "agentic_ab" / "runs" / "logs")
+    )
     parser.add_argument(
         "--only-arm",
         choices=["base", "adapted"],
         default=None,
-        help="Ejecutar solo un brazo (ablation de andamiaje); el resumen omite el otro",
+        help="Ejecutar solo un brazo (ablación de andamiaje); el resumen omite el otro",
     )
     parser.add_argument(
         "--parallel-pairs",
         type=int,
         default=1,
-        help="Número de pares (base+adaptado) ejecutados a la vez; cada par usa un servidor por brazo",
+        help="Pares (base+adaptado) ejecutados a la vez; cada par usa un servidor por brazo",
     )
     args = parser.parse_args(argv)
 
@@ -355,6 +487,13 @@ def main(argv: list[str] | None = None) -> int:
                 f"base success={base.get('success')} adapted success={adapted.get('success')}",
                 flush=True,
             )
+            if args.preflight and index + 1 == min(args.preflight, len(pairs)):
+                partial = summarize(rows, index + 1)
+                ok, message = preflight_verdict(partial, index + 1)
+                print(("✅ " if ok else "⛔ ") + message, flush=True)
+                if not ok:
+                    write_report(args, partial, rows, tasks_path, log_dir, started, run_id, lai)
+                    return 3
     else:
         with ThreadPoolExecutor(max_workers=args.parallel_pairs) as pool:
             futures = [pool.submit(one_pair, task) for task in pairs]
@@ -366,50 +505,41 @@ def main(argv: list[str] | None = None) -> int:
                     f"base success={base.get('success')} adapted success={adapted.get('success')}",
                     flush=True,
                 )
+                if args.preflight and index + 1 == min(args.preflight, len(pairs)):
+                    partial = summarize(rows, index + 1)
+                    ok, message = preflight_verdict(partial, index + 1)
+                    print(("✅ " if ok else "⛔ ") + message, flush=True)
+                    if not ok:
+                        write_report(args, partial, rows, tasks_path, log_dir, started, run_id, lai)
+                        return 3
 
     summary = summarize(rows, len(pairs))
-    report = {
-        "schema": "lai.agentic_ab.v1",
-        "preregistration": payload.get("preregistration"),
-        "run_id": run_id,
-        "started_at": started,
-        "finished_at": datetime.now(timezone.utc).isoformat(),
-        "tasks_file": str(tasks_path.relative_to(ROOT)),
-        "tasks_sha256": sha256_file(tasks_path),
-        "tasks_count": len(pairs),
-        "lai_binary": str(lai),
-        "lai_sha256": sha256_file(lai),
-        "config": {
-            "profile": args.profile,
-            "max_iterations": args.max_iterations,
-            "temperature": args.temperature,
-            "timeout_s": args.timeout,
-            "context_window": 8192,
-            "tool_classifier": 0,
-            "memory_inject": 0,
-            "arms": {
-                "base": {"base_url": args.base_url_base, "model": args.model_base},
-                "adapted": {"base_url": args.base_url_adapted, "model": args.model_adapted},
-            },
-        },
-        "summary": summary,
-        "trials": rows,
-    }
-    out = Path(args.json_out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    out = write_report(args, summary, rows, tasks_path, log_dir, started, run_id, lai)
 
     base, adapted = summary["base"], summary["adapted"]
+    if summary["comparable"]:
+        print(
+            f"A/B n={len(pairs)}: base {base['success']}/{base['n']} "
+            f"[{base['wilson95'][0]:.3f}-{base['wilson95'][1]:.3f}] vs "
+            f"adaptado {adapted['success']}/{adapted['n']} "
+            f"[{adapted['wilson95'][0]:.3f}-{adapted['wilson95'][1]:.3f}]; "
+            f"diff={summary['diff_pp']:+.1f} pp; base_only={summary['base_only']} "
+            f"adapted_only={summary['adapted_only']} McNemar p={summary['mcnemar_p']:.4g}; "
+            f"MDE={summary['mde_pp_80pct_power']} pp; falsos positivos "
+            f"base={base['false_positives']} adaptado={adapted['false_positives']}"
+        )
+    else:
+        print(
+            f"n={len(pairs)} (un solo brazo): base {base['success']}/{base['n']} "
+            f"adaptado {adapted['success']}/{adapted['n']}; "
+            f"mutaciones válidas base={base['mutation_ok']}/{base['mutations']} "
+            f"adaptado={adapted['mutation_ok']}/{adapted['mutations']}"
+        )
     print(
-        f"A/B n={len(pairs)}: base {base['success']}/{base['n']} "
-        f"[{base['wilson95'][0]:.3f}-{base['wilson95'][1]:.3f}] vs "
-        f"adaptado {adapted['success']}/{adapted['n']} "
-        f"[{adapted['wilson95'][0]:.3f}-{adapted['wilson95'][1]:.3f}]; "
-        f"diff={summary['diff_pp']:+.1f} pp; base_only={summary['base_only']} " if summary["comparable"] else
-        f"(un solo brazo; sin diferencia pareada) base_only={summary['base_only']} "
-        f"adapted_only={summary['adapted_only']} McNemar p={summary['mcnemar_p']:.4g}; "
-        f"MDE={summary['mde_pp_80pct_power']} pp; falsos positivos "
-        f"base={base['false_positives']} adaptado={adapted['false_positives']}"
+        f"latencia p50/p95: base {base['latency_p50_s']}/{base['latency_p95_s']} s "
+        f"adaptado {adapted['latency_p50_s']}/{adapted['latency_p95_s']} s; "
+        f"segundos por éxito: base {base['seconds_per_success']} "
+        f"adaptado {adapted['seconds_per_success']}"
     )
     print(f"JSON: {out}")
     return 0
