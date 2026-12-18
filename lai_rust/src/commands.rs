@@ -3834,7 +3834,7 @@ Do not reply with analysis or questions — act."
                             // `path` (medido 2026-12-18 con 0.5b): se lista el
                             // contenido real y se pide una ruta de archivo.
                             post_tool_feedback.push(hint);
-                        } else if let Some(hint) = missing_path_hint(&message) {
+                        } else if let Some(hint) = missing_path_hint_with(&message, Some(&cwd)) {
                             // Rutas inventadas en bucle (medido: src/pprint.py
                             // inexistente): pedir localizar antes de editar.
                             post_tool_feedback.push(hint);
@@ -5339,7 +5339,19 @@ fn test_failure_excerpt(output: &str, limit_chars: usize) -> String {
 /// El modelo pequeño tiende a repetir la misma ruta inventada (medido:
 /// `src/pprint.py` cuando el archivo real estaba en otro sitio). Se le pide
 /// localizar el archivo antes de editarlo, sin inventar la ruta por él.
+#[cfg(test)]
 fn missing_path_hint(message: &str) -> Option<String> {
+    missing_path_hint_with(message, None)
+}
+
+/// Pista de ruta inexistente, con **localización determinista**: si se pasa el
+/// workspace, lista archivos reales parecidos al que el modelo inventó.
+///
+/// Medido 2026-12-18 en SWE con qwen2.5-coder:7b: 6/8 instancias fallaban
+/// repitiendo rutas inexistentes (`astropy/modeling/compound.py` cuando el
+/// archivo real era `separable.py`). Decirle «usa grep» no bastó; listar
+/// candidatos reales del directorio padre es barato y no inventa nada.
+fn missing_path_hint_with(message: &str, cwd: Option<&Path>) -> Option<String> {
     let lower = message.to_ascii_lowercase();
     let nosuch = lower.contains("no such file or directory")
         || lower.contains("no existe")
@@ -5353,16 +5365,105 @@ fn missing_path_hint(message: &str) -> Option<String> {
     // archivo. La pista anterior solo hablaba de localizar, así que un archivo
     // que hay que CREAR quedaba sin salida. Ahora se distingue creación de
     // localización; el mensaje no inventa rutas ni contenido.
-    Some(
+    let mut hint = String::from(
         "RECUPERACIÓN: la ruta no existe.\n\
          - Si la tarea pide CREAR ese archivo, usa write_file con la ruta \
          relativa (p. ej. \"nota.txt\", nunca el directorio del repositorio) y \
          el contenido completo. No uses edit sobre un archivo que no existe.\n\
-         - Si el archivo debería existir con otro nombre, localízalo con \
-         find_files (patrón del nombre) o grep (símbolo) y usa la ruta real \
-         devuelta. No repitas la misma ruta inventada."
-            .to_string(),
-    )
+         - Si el archivo debería existir con otro nombre, usa la ruta REAL de \
+         los candidatos de abajo (o find_files/grep). No repitas la ruta \
+         inventada.",
+    );
+    if let Some(root) = cwd {
+        if let Some(candidates) = nearby_files_hint(message, root) {
+            hint.push('\n');
+            hint.push_str(&candidates);
+        }
+    }
+    Some(hint)
+}
+
+/// Archivos reales que podrían ser el que el modelo buscaba.
+///
+/// Extrae la ruta del mensaje de error, busca el directorio ancestro que sí
+/// exista y lista hasta 8 archivos cuyo nombre comparte prefijo o sufijo con el
+/// inventado; si no hay parecido, lista los primeros 8 del directorio. Todo
+/// sale del sistema de archivos: no se inventa ninguna ruta.
+fn nearby_files_hint(message: &str, root: &Path) -> Option<String> {
+    let tail = message
+        .split_once(':')
+        .map(|(head, _)| head)
+        .unwrap_or(message);
+    let raw = tail.split_whitespace().last()?.trim_matches('"');
+    if raw.is_empty() {
+        return None;
+    }
+    let cleaned = raw.trim_start_matches('/');
+    // Si la ruta es absoluta y cae dentro del workspace, se hace relativa.
+    let rel = match cleaned.strip_prefix(root.to_string_lossy().trim_start_matches('/')) {
+        Some(rest) => rest.trim_start_matches('/').to_string(),
+        None => cleaned.to_string(),
+    };
+    let wanted = Path::new(&rel);
+    let wanted_name = wanted.file_name()?.to_string_lossy().to_ascii_lowercase();
+    let mut dir = root.to_path_buf();
+    for component in wanted.parent()?.components() {
+        let next = dir.join(component);
+        if next.is_dir() {
+            dir = next;
+        } else {
+            break;
+        }
+    }
+    let mut files: Vec<(u8, u8, String)> = Vec::new();
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return None;
+    };
+    for entry in entries.flatten().take(500) {
+        if entry.path().is_dir() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_string();
+        let lower_name = name.to_ascii_lowercase();
+        // Orden determinista: nombre exacto primero y luego prefijo común más
+        // largo (p. ej. `compound` y `core` comparten «co»).
+        let common: u8 = lower_name
+            .chars()
+            .zip(wanted_name.chars())
+            .take_while(|(a, b)| a == b)
+            .count()
+            .min(250) as u8;
+        let score = if lower_name == wanted_name {
+            0
+        } else if common >= 3 {
+            1
+        } else {
+            2
+        };
+        files.push((score, 255u8 - common, name));
+    }
+    files.sort();
+    if files.is_empty() {
+        return None;
+    }
+    let listing: Vec<String> = files
+        .iter()
+        .take(8)
+        .map(|(_, _, name)| name.clone())
+        .collect();
+    let dir_rel = dir
+        .strip_prefix(root)
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
+    let where_ = if dir_rel.is_empty() {
+        "la raíz del proyecto".to_string()
+    } else {
+        format!("`{dir_rel}/`")
+    };
+    Some(format!(
+        "Candidatos reales en {where_}: {}",
+        listing.join(", ")
+    ))
 }
 
 /// Nombres que un modelo pequeño confunde con archivos (medido 2026-12-18:
@@ -12121,6 +12222,33 @@ mod project_verification_tests {
         assert!(hint.contains("CREAR"));
         assert!(hint.contains("write_file"));
         assert!(hint.contains("find_files"));
+    }
+
+    /// Regresión 2026-12-18 (SWE, 6/8 instancias): el modelo inventaba rutas
+    /// (`astropy/modeling/compound.py`) cuando el archivo real era
+    /// `separable.py`. La pista debe listar candidatos reales del directorio
+    /// padre, sin inventar rutas.
+    #[test]
+    fn missing_path_hint_lists_real_candidates() {
+        let dir = tempfile::tempdir().unwrap();
+        let modeling = dir.path().join("astropy").join("modeling");
+        std::fs::create_dir_all(&modeling).unwrap();
+        std::fs::write(modeling.join("separable.py"), "# real\n").unwrap();
+        std::fs::write(modeling.join("core.py"), "# otro\n").unwrap();
+
+        let msg = "edit astropy/modeling/compound.py: No such file or directory (os error 2)";
+        let hint = missing_path_hint_with(msg, Some(dir.path())).expect("pista");
+        assert!(hint.contains("separable.py"), "{hint}");
+        assert!(hint.contains("astropy/modeling"), "{hint}");
+        // Orden determinista por prefijo común: `core` comparte «co» con
+        // `compound`; lo importante es que ambos reales aparezcan.
+        let core = hint.find("core.py").unwrap();
+        let sep = hint.find("separable.py").unwrap();
+        assert!(core < sep, "orden por prefijo común: {hint}");
+
+        // Sin cwd, la pista sigue existiendo pero sin listado.
+        let plain = missing_path_hint_with(msg, None).expect("pista");
+        assert!(!plain.contains("separable.py"));
     }
 
     /// Regresión 2026-12-18: el modelo pequeño usaba el directorio del proyecto

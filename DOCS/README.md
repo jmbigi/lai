@@ -94,6 +94,8 @@ describe what was true on their date.
 | [MEDICION_AGENTIC_TOOLNAME_GUARD_2026-12-18.md](MEDICION_AGENTIC_TOOLNAME_GUARD_2026-12-18.md) | Pareado n=32: 3/32 vs 2/32, p=1,0; la guarda no mejora el cierre; queda apagada por defecto |
 | [MEDICION_ESCALADA_7B_2026-12-18.md](MEDICION_ESCALADA_7B_2026-12-18.md) | Escalada local medida: mismo arnés, 0,5B 3/32 vs 7b 31/32 y canario 1/16 vs 14/16; el techo es el modelo, no el arnés |
 | [MEDICION_BASE_1_7B_2026-12-18.md](MEDICION_BASE_1_7B_2026-12-18.md) | Base ≤3B viable: qwen3:1.7b resuelve 28/32 y 12/16 (vs 3/32 y 1/16 del 0,5B); escalera 0,5B→1.7b→7b medida |
+| [PREREGISTRO_SWE_REINTENTO_8_2026-12-18.md](PREREGISTRO_SWE_REINTENTO_8_2026-12-18.md) | Pre-registro del reintento de las 8 instancias SWE 0/8 con el binario actual y localización determinista |
+| [MEDICION_SWE_REINTENTO_8_2026-12-18.md](MEDICION_SWE_REINTENTO_8_2026-12-18.md) | Reintento 8 instancias: 0/8 otra vez, pero el modelo pasa de inventar la ruta a editar el archivo real; el fallo se movió al contenido del edit |
 | [MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md](MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md) | Pareado n=32: 3/32 vs 3/32 con 0 discordancias; el efecto anterior era ruido; extracto apagado por defecto |
 | [MEDICION_AGENTIC_REPARACION_2026-12-18.md](MEDICION_AGENTIC_REPARACION_2026-12-18.md) | Reparación guiada: v2 2/32 → 4/32 y coste por éxito 373 → 182 s; base 3/32 → 2/32; señal direccional sin potencia (p=0,625) |
 | [MEDICION_AGENTIC_BUDGET_2026-12-18.md](MEDICION_AGENTIC_BUDGET_2026-12-18.md) | Presupuesto 4 vs 8 iteraciones: base 4/32 vs v2 2/32; duplicar turnos no convierte mutaciones válidas en tareas; H-T1/H-T3 falsadas |
@@ -230,6 +232,7 @@ describe the state on their date and are not rewritten.
 | [CAMBIOS_2026-12-18_PRESUPUESTO_ITERACIONES.md](CAMBIOS_2026-12-18_PRESUPUESTO_ITERACIONES.md) | Presupuesto 4 vs 8 iteraciones: hipótesis de test-time compute falsada; más turnos no cierran tareas y suben errores |
 | [CAMBIOS_2026-12-18_REPARACION_GUIADA.md](CAMBIOS_2026-12-18_REPARACION_GUIADA.md) | Reparación guiada con la salida real del test: mejora en el set congelado, **no replica** en el canario; se conserva sin atribuir mejora |
 | [CAMBIOS_2026-12-18_ESCALADA_7B.md](CAMBIOS_2026-12-18_ESCALADA_7B.md) | Escalada local 0,5B→7b con el mismo arnés: 3/32→31/32 y 1/16→14/16; el techo es el modelo; gate corregido para un brazo |
+| [CAMBIOS_2026-12-18_LOCALIZACION_SWE.md](CAMBIOS_2026-12-18_LOCALIZACION_SWE.md) | Localización determinista en SWE: el 7b pasa de inventar la ruta a editar el archivo real, pero sigue 0/8 porque el `old_string` no coincide |
 | [CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md](CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md) | Reparación de argumentos de herramientas, guía de Args y comillas `cmd /S /C` en Windows; tests y piloto de memoria |
 | [CAMBIOS_2026-12-17_HARNESS_FASE2.md](CAMBIOS_2026-12-17_HARNESS_FASE2.md) | Procedencia de memoria, contratos jerárquicos opcionales, estado de perfiles lazy y bloqueos de routing/especialización/SWE |
 | [MEDICION_DESBLOQUEO_LORA_SWE_2026-12-17.md](MEDICION_DESBLOQUEO_LORA_SWE_2026-12-17.md) | Conversión LoRA PEFT→GGUF verificada con llama-server y estado real del harness SWE/oracle5; sin subir notas 13/14 |

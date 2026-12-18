@@ -589,3 +589,11 @@ Con el mismo arnés, `qwen3:1.7b` resolvió **28/32** en `tasks_v1` y **12/16** 
 el canario (0,5B: 3/32 y 1/16; 7b: 31/32 y 14/16). El tamaño mínimo debe
 elegirse midiendo: la especialización debe partir de una base que ya cierra
 tareas. Registrada como `L-2026-130`.
+
+## 2026-12-18 — Localizar no es parchear
+
+La localización determinista hizo que el 7b pasara de inventar `compound.py` a
+editar `separable.py` (la ruta real) en SWE, pero el reintento siguió en 0/8:
+el `old_string` inventado no existe en el archivo. Arreglar una etapa mueve el
+fallo a la siguiente; hay que medir la cadena completa. Registrada como
+`L-2026-131`.

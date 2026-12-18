@@ -2329,3 +2329,21 @@
     una propiedad binaria.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-131
+  proyecto: lai
+  fase: medicion
+  categoria: evaluacion
+  problema: >-
+    En SWE real con qwen2.5-coder:7b, 6/8 instancias fallaban repitiendo rutas
+    inexistentes. Se añadió localización determinista (listar candidatos reales
+    del directorio padre al fallar una ruta). El reintento siguió en 0/8, pero
+    el modelo pasó de inventar compound.py a editar separable.py (la ruta real);
+    el fallo se movió a que old_string no coincide con el contenido.
+  recomendacion: >-
+    Un arreglo de localización puede ser correcto y aun así no producir parches:
+    medir siempre la etapa siguiente. En SWE, tras localizar, la palanca es
+    exigir lectura del archivo antes de editar (o dar el contenido) y verificar
+    que old_string existe; sin eso el modelo inventa el fragmento.
+  estado: implementada
+  fecha: 2026-12-18
