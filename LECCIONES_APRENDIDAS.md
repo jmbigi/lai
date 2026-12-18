@@ -597,3 +597,11 @@ editar `separable.py` (la ruta real) en SWE, pero el reintento siguió en 0/8:
 el `old_string` inventado no existe en el archivo. Arreglar una etapa mueve el
 fallo a la siguiente; hay que medir la cadena completa. Registrada como
 `L-2026-131`.
+
+## 2026-12-18 — La condensación de contexto borra lo que el modelo acaba de leer
+
+Con read-before-edit activo, la guarda rechazó el `edit` sin lectura y el 7b
+leyó el archivo; aun así siguió 0/8. Tras condensar (34,5k → 27,7k caracteres)
+el modelo emitió placeholders (`<path>`, `old_code_here`, `start_line: "N"`):
+perdió el contenido leído. La siguiente palanca es anclar la última lectura del
+archivo objetivo al condensar. Registrada como `L-2026-132`.

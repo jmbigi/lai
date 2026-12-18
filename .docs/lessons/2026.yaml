@@ -2347,3 +2347,20 @@
     que old_string existe; sin eso el modelo inventa el fragmento.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-132
+  proyecto: lai
+  fase: medicion
+  categoria: contexto
+  problema: >-
+    En SWE con qwen2.5-coder:7b, read-before-edit funcionó (rechazó el edit sin
+    lectura y el modelo leyó el archivo), pero siguió 0/8: tras la condensación
+    de contexto (34506 -> 27680 caracteres) el modelo perdió el contenido leído
+    y emitió placeholders (<path>, old_code_here, start_line "N").
+  recomendacion: >-
+    Al condensar, no elidir la última lectura del archivo que se va a editar:
+    anclar el archivo objetivo y su rango. Medir la tasa de placeholders
+    (<path>, old_code_here, start_line no numérico) como indicador de pérdida
+    de contenido, antes de culpar al modelo o al parser.
+  estado: implementada
+  fecha: 2026-12-18

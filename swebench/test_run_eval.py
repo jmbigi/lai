@@ -432,9 +432,8 @@ class TestClassifyEmptyReason(unittest.TestCase):
 
 
 def test_validate_env_item_accepts_and_rejects():
-    import pytest
-
-    import run_eval
+    pytest = __import__("pytest")
+    run_eval = __import__("run_eval")
 
     assert (
         run_eval.validate_env_item("LAI_ENFORCE_READ_BEFORE_EDIT=1")

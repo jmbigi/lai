@@ -3,7 +3,7 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **20**. Modelos: **7** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`).
+Corridas registradas: **21**. Modelos: **7** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`).
 
 ## Tabla histórica
 
@@ -28,6 +28,7 @@ Corridas registradas: **20**. Modelos: **7** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:
 | 2026-12-18 | `qwen3-8b` | ctx 16384, ngl 99, full | 32 | 5 | 15.6 % | [6.9 % – 31.8 %] | ✔ reportable |
 | 2026-12-18 | `qwen3-8b` | ctx 16384, ngl 99, full | 32 | 5 | 15.6 % | [6.9 % – 31.8 %] | ✔ reportable |
 | 2026-12-18 | `qwen3-8b` | ctx 16384, ngl 99, full | 32 | 5 | 15.6 % | [6.9 % – 31.8 %] | ✔ reportable |
+| 2026-12-18 | `qwen2.5-coder:7b` | ctx 16384, full | 8 | 0 | 0.0 % | [0.0 % – 32.4 %] | ⚠ preliminar |
 | 2026-12-18 | `qwen2.5-coder:7b` | ctx 16384, full | 8 | 0 | 0.0 % | [0.0 % – 32.4 %] | ⚠ preliminar |
 
 ## Progreso — `Qwen2.5-0.5B-Instruct`
@@ -74,10 +75,11 @@ Los deltas solo son interpretables si las corridas comparten muestra y harness (
 ## Progreso — `qwen2.5-coder:7b`
 
 ```
-Progreso de `qwen2.5-coder:7b` (2 corrida(s) registrada(s))
+Progreso de `qwen2.5-coder:7b` (3 corrida(s) registrada(s))
 
   2026-12-14  piloto-20261214-postfix          0/8 = 0.0 % [0.0 % – 32.4 %]  full
   2026-12-18  retry8-localizacion-20261218     0/8 = 0.0 % [0.0 % – 32.4 %]  (+0.0 pp)  ctx 16384, full
+  2026-12-18  retry8-readbefore-20261218       0/8 = 0.0 % [0.0 % – 32.4 %]  (+0.0 pp)  ctx 16384, full
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```
