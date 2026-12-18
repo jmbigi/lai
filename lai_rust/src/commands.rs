@@ -3823,6 +3823,12 @@ Do not reply with analysis or questions — act."
                         // exactamente qué cambiar, sin debilitar el fail-closed.
                         if let Some(hint) = sandbox_unavailable_hint(&message) {
                             post_tool_feedback.push(hint);
+                        } else if let Some(hint) = tool_name_as_path_hint(&message, &cwd) {
+                            // El modelo confunde el nombre de una herramienta con
+                            // el archivo de la tarea (medido 2026-12-18: 20 de 58
+                            // fallos del A/B pareado). Se le dice qué es y se
+                            // listan los archivos reales.
+                            post_tool_feedback.push(hint);
                         } else if let Some(hint) = directory_as_file_hint(&message, &cwd) {
                             // El modelo usa el directorio del proyecto como
                             // `path` (medido 2026-12-18 con 0.5b): se lista el
@@ -5357,6 +5363,101 @@ fn missing_path_hint(message: &str) -> Option<String> {
          devuelta. No repitas la misma ruta inventada."
             .to_string(),
     )
+}
+
+/// Nombres que un modelo pequeño confunde con archivos (medido 2026-12-18:
+/// `todo`, `todo.md`, `time.py`). Incluye herramientas reales y variantes.
+const TOOL_NAME_STEMS: &[&str] = &[
+    "todo",
+    "todos",
+    "read_file",
+    "write_file",
+    "edit",
+    "replace_lines",
+    "list_dir",
+    "grep",
+    "find_files",
+    "apply_patch",
+    "run_command",
+    "run_python",
+    "run_tests",
+    "bash",
+    "repo_map",
+    "load_tools",
+    "tool",
+    "tools",
+];
+
+/// ¿El mensaje de error corresponde a una ruta cuyo basename es un nombre de
+/// herramienta? Devuelve la ruta ofensora si es así.
+fn tool_name_path(message: &str) -> Option<String> {
+    // El error de ruta incluye la ruta tras el nombre de la herramienta:
+    // `read_file <ruta>: No such file...`, `edit <ruta>: ...`.
+    let lower = message.to_ascii_lowercase();
+    if !(lower.contains("no such file or directory") || lower.contains("os error 2")) {
+        return None;
+    }
+    let tail = message
+        .split_once(':')
+        .map(|(head, _)| head)
+        .unwrap_or(message);
+    let path = tail.split_whitespace().last()?.trim_matches('"');
+    if path.is_empty() {
+        return None;
+    }
+    let base = path.rsplit('/').next().unwrap_or(path);
+    let stem = base.split('.').next().unwrap_or(base).to_ascii_lowercase();
+    if TOOL_NAME_STEMS.contains(&stem.as_str()) {
+        Some(path.to_string())
+    } else {
+        None
+    }
+}
+
+/// Guarda (`LAI_TOOL_NAME_GUARD`, activada por defecto): el modelo usó el
+/// nombre de una herramienta como archivo. Se le dice que es una herramienta,
+/// se listan los archivos reales y se le pide la ruta que indica la tarea.
+/// No inventa nombres: solo lista lo que existe.
+fn tool_name_as_path_hint(message: &str, cwd: &Path) -> Option<String> {
+    // **Apagada por defecto (2026-12-18).** El A/B pareado n=32 no mostró
+    // mejora (3/32 control vs 2/32 tratamiento, 1 discordancia, p=1,0): sin
+    // beneficio demostrado no se cambia el comportamiento por defecto.
+    // Opt-in con `LAI_TOOL_NAME_GUARD=1` para experimentos o modelos mayores.
+    let enabled = std::env::var("LAI_TOOL_NAME_GUARD")
+        .map(|value| value.trim() == "1")
+        .unwrap_or(false);
+    tool_name_as_path_hint_with(message, cwd, enabled)
+}
+
+/// Versión pura (sin entorno) para poder probar ambas ramas sin condiciones de
+/// carrera entre tests que comparten proceso.
+fn tool_name_as_path_hint_with(message: &str, cwd: &Path, enabled: bool) -> Option<String> {
+    if !enabled {
+        return None;
+    }
+    let offending = tool_name_path(message)?;
+    let mut files: Vec<String> = std::fs::read_dir(cwd)
+        .map(|iter| {
+            iter.filter_map(|e| e.ok())
+                .filter(|e| e.path().is_file())
+                .map(|e| e.file_name().to_string_lossy().to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    files.truncate(10);
+    let listing = if files.is_empty() {
+        "el directorio no tiene archivos".to_string()
+    } else {
+        format!("archivos reales: {}", files.join(", "))
+    };
+    Some(format!(
+        "RECUPERACIÓN: `{offending}` es el NOMBRE DE UNA HERRAMIENTA, no un \
+         archivo de la tarea (eso es un error de razonamiento, no de ruta).\n\
+         - Usa la ruta que pide la tarea; en este directorio {listing}.\n\
+         - Si la tarea pide crear un archivo, usa write_file con ese nombre.\n\
+         - Para listar el proyecto usa list_dir, no read_file."
+    ))
 }
 
 /// Texto accionable cuando una herramienta recibe un DIRECTORIO como archivo.
@@ -12670,6 +12771,43 @@ mod repair_and_verify_tests {
         assert!(prompt.contains("previous syntax error"));
         assert!(prompt.contains("Attempt 2 of 3"));
         assert!(prompt.contains("ONE fenced code block"));
+    }
+
+    /// Regresión 2026-12-18 (20 de 58 fallos del A/B pareado): el modelo usa el
+    /// nombre de una herramienta como ruta de archivo (`todo`, `todo.md`,
+    /// `time.py`). La guarda lo detecta y lista los archivos reales.
+    #[test]
+    fn tool_name_as_path_detects_tool_confusion() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("doble.py"), "x = 1\n").unwrap();
+
+        let msg = "edit todo: No such file or directory (os error 2)";
+        let hint =
+            tool_name_as_path_hint_with(msg, dir.path(), true).expect("debe detectar 'todo'");
+        assert!(hint.contains("NOMBRE DE UNA HERRAMIENTA"), "{hint}");
+        assert!(hint.contains("doble.py"), "{hint}");
+        assert!(hint.contains("write_file"), "{hint}");
+
+        let md = "read_file todo.md: No such file or directory (os error 2)";
+        assert!(tool_name_as_path_hint_with(md, dir.path(), true).is_some());
+
+        // `time.py` cuando la tarea pide `tiempo.py` NO es confusión de
+        // herramienta sino traducción del nombre: fuera del alcance de esta
+        // guarda (se declara en el pre-registro, no se finge cubrirlo).
+        let translated = "edit time.py: No such file or directory (os error 2)";
+        assert!(tool_name_as_path_hint_with(translated, dir.path(), true).is_none());
+
+        // Una ruta normal no dispara la guarda.
+        assert!(tool_name_as_path_hint_with(
+            "read_file src/app.py: No such file or directory (os error 2)",
+            dir.path(),
+            true
+        )
+        .is_none());
+        // Apagada no devuelve nada, aunque el patrón coincida.
+        assert!(tool_name_as_path_hint_with(msg, dir.path(), false).is_none());
+        // Un mensaje sin error de ruta tampoco.
+        assert!(tool_name_as_path_hint_with("edit requiere 'path'", dir.path(), true).is_none());
     }
 
     /// Reparación guiada: con extracto el mensaje lleva el error real; sin él

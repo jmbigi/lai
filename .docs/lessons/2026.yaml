@@ -2279,3 +2279,20 @@
     beneficio.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-128
+  proyecto: lai
+  fase: medicion
+  categoria: evaluacion
+  problema: >-
+    Se detectó que 20 de 58 fallos (34,5 %) usaban el nombre de una herramienta
+    como ruta (`todo`, `todo.md`) y se implementó una guarda explicativa. El
+    A/B pareado intra-corrida n=32 dio 3/32 vs 2/32 (p=1,0): explicar el error
+    no mejora el cierre de tareas.
+  recomendacion: >-
+    Un error de herramienta frecuente no es necesariamente la causa del fallo.
+    Antes de activar una corrección por defecto, medirla pareada; si no mejora
+    el éxito, dejarla opt-in aunque parezca razonable. La causa real estaba en
+    la corrección semántica (escribir el contenido correcto).
+  estado: implementada
+  fecha: 2026-12-18

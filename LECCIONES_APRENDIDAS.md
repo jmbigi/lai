@@ -565,3 +565,11 @@ replicó en el canario. Con A/B pareado en la misma corrida (mismo servidor,
 con y sin extracto, orden alternado) dio 3/32 vs 3/32 con **0 discordancias**:
 era varianza de servidor/orden. El extracto queda apagado por defecto (opt-in).
 Registrada como `L-2026-127`.
+
+## 2026-12-18 — Un error frecuente no es la causa del fallo
+
+El 34,5 % de los fallos usaba el nombre de una herramienta como ruta de archivo
+(`todo`, `todo.md`). Se añadió una guarda que lo detecta y explica; el A/B
+pareado dio 3/32 vs 2/32 (p=1,0): **explicar el error no cierra tareas**. La
+guarda queda opt-in. La causa sigue estando en la corrección semántica.
+Registrada como `L-2026-128`.
