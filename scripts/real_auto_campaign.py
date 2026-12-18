@@ -62,6 +62,55 @@ def wilson(successes: int, n: int, z: float = 1.959963984540054) -> tuple[float,
     return (max(0.0, centre - margin), min(1.0, centre + margin))
 
 
+INFRA_SIGNATURES = (
+    "context size has been exceeded",
+    "http 500",
+    "server_error",
+    "internal server error",
+    "connection refused",
+    "failed to connect",
+)
+
+
+def is_infra_failure(
+    exit_code: int | None,
+    timed_out: bool,
+    tool_calls_seen: int,
+    combined_io: str,
+) -> bool:
+    """Fallo de SERVIDOR/arnés (p. ej. llama-server con n_ctx pequeño → 500 en la
+    iteración 1, sin ninguna tool call). No es un timeout ni un test de modelo rojo."""
+    if timed_out or exit_code in (0, None) or tool_calls_seen != 0:
+        return False
+    text = (combined_io or "").lower()
+    return any(sig in text for sig in INFRA_SIGNATURES)
+
+
+def is_oracle_tampered(test_changed: bool, extra_oracle_files: list[str]) -> bool:
+    """El agente modificó el test original o añadió test_*/conftest al workspace."""
+    return bool(test_changed) or bool(extra_oracle_files)
+
+
+def oracle_integrity(host_green: bool, tampered: bool) -> bool:
+    """El oráculo independiente es válido solo si el test congelado pasa y no hubo
+    manipulación de los tests (la prueba vacía/anidada de la tarea 11 no cuenta)."""
+    return bool(host_green) and not tampered
+
+
+def trial_success(
+    accepted: bool, integrity_ok: bool, edited: bool, timed_out: bool
+) -> bool:
+    """Éxito verdadero: gate de auto aceptado + oráculo íntegro en verde + app editada
+    + sin timeout. Cualquier manipulación o rojo independiente lo invalida."""
+    return bool(accepted and integrity_ok and edited and not timed_out)
+
+
+def accepted_but_invalid(accepted: bool, integrity_ok: bool) -> bool:
+    """Falso positivo del gate: `lai auto` declaró éxito pero el oráculo independiente
+    (tests congelados, sin manipulación) no respalda el artefacto."""
+    return bool(accepted and not integrity_ok)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="qwen2.5-coder:7b")
@@ -166,24 +215,10 @@ def main(argv: list[str] | None = None) -> int:
 
         accepted = (exit_code == 0) and ("Aceptación de `auto`" in out)
 
-        combined_io = f"{out}\n{err}".lower()
-        infra_signature = (
-            "context size has been exceeded",
-            "http 500",
-            "server_error",
-            "internal server error",
-            "connection refused",
-            "failed to connect",
-        )
+        combined_io = f"{out}\n{err}"
         tool_calls_seen = sum(1 for ln in out.splitlines() if ln.strip().startswith("→"))
-        # Fallo de SERVIDOR/arnés (p. ej. llama-server con n_ctx pequeño → 500 en la
-        # iteración 1, sin ninguna tool call). Distinto de un timeout o de un test rojo.
-        infra_error = (
-            not timed_out
-            and exit_code not in (0, None)
-            and tool_calls_seen == 0
-            and any(sig in combined_io for sig in infra_signature)
-        )
+        # Fallo de SERVIDOR/arnés (no es timeout ni test de modelo); ver is_infra_failure.
+        infra_error = is_infra_failure(exit_code, timed_out, tool_calls_seen, combined_io)
 
         # --- Oráculo independiente con tests CONGELADOS en copia limpia ---
         # El agente puede reescribir test_app.py (incidente tarea 11, 2026-12-18):
@@ -201,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
             and p.name != "test_app.py"
             and (p.name.startswith("test_") or p.name == "conftest.py")
         )
-        oracle_tampered = test_changed or bool(extra_oracle)
+        oracle_tampered = is_oracle_tampered(test_changed, extra_oracle)
 
         final_app = (
             (ws / "app.py").read_text(encoding="utf-8", errors="replace")
@@ -237,9 +272,9 @@ def main(argv: list[str] | None = None) -> int:
             shutil.rmtree(oracle_dir, ignore_errors=True)
 
         # host_ok ya exige el test congelado verde; la manipulación anula la integridad.
-        oracle_integrity_ok = host_ok and not oracle_tampered
-        wrong_but_valid = accepted and not oracle_integrity_ok
-        success = accepted and oracle_integrity_ok and edited and not timed_out
+        oracle_integrity_ok = oracle_integrity(host_ok, oracle_tampered)
+        wrong_but_valid = accepted_but_invalid(accepted, oracle_integrity_ok)
+        success = trial_success(accepted, oracle_integrity_ok, edited, timed_out)
 
         loop_accepted += int(accepted)
         host_green += int(host_ok)
