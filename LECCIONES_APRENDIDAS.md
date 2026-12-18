@@ -557,3 +557,11 @@ congelado. En el canario de familias nuevas el efecto desapareció (0/16 vs
 0/16) y las mutaciones válidas del adaptado bajaron del 66,7 % al 50 %. Se
 conserva el cambio (no degrada, aporta información real) pero se registra como
 **sin efecto demostrado**. Registrada como `L-2026-126`.
+
+## 2026-12-18 — El pareado intra-corrida desmintió un efecto de arnés
+
+La reparación guiada subió 2/32 → 4/32 comparando corridas distintas y no
+replicó en el canario. Con A/B pareado en la misma corrida (mismo servidor,
+con y sin extracto, orden alternado) dio 3/32 vs 3/32 con **0 discordancias**:
+era varianza de servidor/orden. El extracto queda apagado por defecto (opt-in).
+Registrada como `L-2026-127`.

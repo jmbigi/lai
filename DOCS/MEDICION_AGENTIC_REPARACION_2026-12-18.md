@@ -70,6 +70,15 @@ Se repitió el canario n=16 con el mismo binario que incluye el extracto
 - Se mantiene el cambio (no degrada y da información real al modelo), pero se
   registra como **sin efecto demostrado** y no justifica subir la nota.
 
+
+### 4c. Confirmación con diseño pareado intra-corrida
+
+Se repitió con el diseño correcto (mismo servidor y modelo, dos ensayos por
+tarea con y sin extracto, orden alternado): **3/32 vs 3/32, 0 discordancias,
+McNemar p=1,0** (`DOCS/MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md`).
+La subida 2/32 → 4/32 de la comparación entre corridas era ruido. El extracto
+queda **apagado por defecto** (opt-in `LAI_REPAIR_EXCERPT=1`).
+
 ## 5. Límites
 
 - Entre corridas; varianza de servidor/caché KV.

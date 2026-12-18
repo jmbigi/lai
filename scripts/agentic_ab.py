@@ -112,6 +112,17 @@ def percentile(values: list[float], pct: float) -> float | None:
     return round(ordered[rank], 2)
 
 
+def parse_env(pairs: list[str], flag: str) -> dict[str, str]:
+    """Convierte `--flag KEY=VALUE` repetidos en un dict; falla si falta `=`."""
+    out: dict[str, str] = {}
+    for item in pairs or []:
+        key, sep, value = item.partition("=")
+        if not sep or not key.strip():
+            raise SystemExit(f"{flag} espera KEY=VALUE, recibido: {item!r}")
+        out[key.strip()] = value
+    return out
+
+
 def classify_tool_activity(stdout: str) -> tuple[int, int]:
     """Cuenta mutaciones y mutaciones fallidas a partir de la salida de `auto`.
 
@@ -144,6 +155,7 @@ def run_trial(
     max_iterations: int,
     temperature: str,
     timeout: int,
+    extra_env: dict[str, str] | None = None,
 ) -> dict:
     started = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix=f"ab_{task['id']}_{arm}_ws_") as ws_tmp, \
@@ -167,6 +179,8 @@ def run_trial(
                 "LAI_TEST_CMD": f"{shlex.quote(sys.executable)} {shlex.quote(str(check_file))}",
             }
         )
+        if extra_env:
+            env.update(extra_env)
         for key in ("LAI_LOG_DIR", "LAI_MODEL_REGISTRY", "LAI_TEST_CMD_EXTRA"):
             env.pop(key, None)
 
@@ -432,6 +446,28 @@ def main(argv: list[str] | None = None) -> int:
         help="Ejecutar solo un brazo (ablación de andamiaje); el resumen omite el otro",
     )
     parser.add_argument(
+        "--base-env",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Variable de entorno extra para el brazo base (repetible)",
+    )
+    parser.add_argument(
+        "--adapted-env",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Variable de entorno extra para el brazo adaptado (repetible)",
+    )
+    parser.add_argument(
+        "--pair-order",
+        choices=["parallel", "alternate"],
+        default="parallel",
+        help="parallel: ambos brazos a la vez (servidores distintos). "
+        "alternate: secuencial y con orden alternado (mismo servidor, sin "
+        "concurrencia ni varianza de caché entre brazos)",
+    )
+    parser.add_argument(
         "--parallel-pairs",
         type=int,
         default=1,
@@ -439,6 +475,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    base_env = parse_env(args.base_env, "--base-env")
+    adapted_env = parse_env(args.adapted_env, "--adapted-env")
     lai = Path(args.lai).resolve()
     tasks_path = Path(args.tasks).resolve()
     payload = json.loads(tasks_path.read_text(encoding="utf-8"))
@@ -450,37 +488,42 @@ def main(argv: list[str] | None = None) -> int:
     log_dir = Path(args.logs_dir) / run_id
     started = datetime.now(timezone.utc).isoformat()
 
-    def one_pair(task: dict) -> tuple[dict, dict]:
+    def run_base(task: dict) -> dict:
+        return run_trial(
+            lai, args.model_base, args.base_url_base, task, "base",
+            log_dir, args.profile, args.max_iterations, args.temperature, args.timeout,
+            base_env,
+        )
+
+    def run_adapted(task: dict) -> dict:
+        return run_trial(
+            lai, args.model_adapted, args.base_url_adapted, task, "adapted",
+            log_dir, args.profile, args.max_iterations, args.temperature, args.timeout,
+            adapted_env,
+        )
+
+    def one_pair(task: dict, index: int = 0) -> tuple[dict, dict]:
         if args.only_arm == "base":
-            base = run_trial(
-                lai, args.model_base, args.base_url_base, task, "base",
-                log_dir, args.profile, args.max_iterations, args.temperature, args.timeout,
-            )
-            return base, {}
+            return run_base(task), {}
         if args.only_arm == "adapted":
-            adapted = run_trial(
-                lai, args.model_adapted, args.base_url_adapted, task, "adapted",
-                log_dir, args.profile, args.max_iterations, args.temperature, args.timeout,
-            )
-            return {}, adapted
+            return {}, run_adapted(task)
+        if args.pair_order == "alternate":
+            # Mismo servidor y sin concurrencia: el orden se alterna para que
+            # ningún brazo se beneficie siempre del KV cache caliente.
+            if index % 2 == 0:
+                return run_base(task), run_adapted(task)
+            adapted = run_adapted(task)
+            return run_base(task), adapted
         with ThreadPoolExecutor(max_workers=2) as pool:
-            f_base = pool.submit(
-                run_trial,
-                lai, args.model_base, args.base_url_base, task, "base",
-                log_dir, args.profile, args.max_iterations, args.temperature, args.timeout,
-            )
-            f_adapted = pool.submit(
-                run_trial,
-                lai, args.model_adapted, args.base_url_adapted, task, "adapted",
-                log_dir, args.profile, args.max_iterations, args.temperature, args.timeout,
-            )
+            f_base = pool.submit(run_base, task)
+            f_adapted = pool.submit(run_adapted, task)
             return f_base.result(), f_adapted.result()
 
     rows: list[dict] = []
     pairs = list(tasks)
     if args.parallel_pairs <= 1:
         for index, task in enumerate(pairs):
-            base, adapted = one_pair(task)
+            base, adapted = one_pair(task, index)
             rows.extend([r for r in (base, adapted) if r])
             print(
                 f"progreso {index + 1}/{len(pairs)} {task['id']}: "

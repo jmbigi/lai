@@ -4154,21 +4154,9 @@ Do not reply with analysis or questions — act."
                         });
                         break 'agent;
                     }
-                    let excerpt = test_failure_excerpt(&output, 1_500);
                     messages.push(crate::llm::Message {
                         role: "user".into(),
-                        content: if excerpt.is_empty() {
-                            format!(
-                                "TESTS FAILED after your edits. Read the failure, fix the cause, \
-                                 and run the tests again before finishing.\n\nTASK:\n{task}"
-                            )
-                        } else {
-                            format!(
-                                "TESTS FAILED after your edits. This is the real test output \
-                                 (tail):\n```\n{excerpt}\n```\nFix the cause it shows and run \
-                                 the tests again before finishing.\n\nTASK:\n{task}"
-                            )
-                        },
+                        content: repair_prompt(task, &output, repair_excerpt_enabled()),
                         tool_calls: None,
                         tool_call_id: None,
                         name: None,
@@ -5248,6 +5236,44 @@ fn search_episodic_merged(
     }
     merged.truncate(limit);
     merged
+}
+
+/// ¿Incluir la salida real del test en el mensaje de reparación?
+///
+/// **Apagado por defecto (2026-12-18).** El A/B pareado intra-corrida n=32
+/// (mismo servidor, misma tarea, orden alternado) dio 3/32 vs 3/32 con **0
+/// discordancias**: la diferencia observada antes entre corridas era ruido.
+/// Sin beneficio demostrado, se prefiere no gastar tokens de prompt (Regla 14).
+/// Opt-in con `LAI_REPAIR_EXCERPT=1` para experimentos o modelos mayores.
+fn repair_excerpt_enabled() -> bool {
+    std::env::var("LAI_REPAIR_EXCERPT")
+        .map(|value| value.trim() == "1")
+        .unwrap_or(false)
+}
+
+/// Mensaje de reparación tras un test en rojo.
+///
+/// Función pura para poder probar ambas ramas: con extracto real y sin él.
+/// Sin salida (o con el extracto desactivado) se mantiene la instrucción
+/// genérica; nunca se inventa contenido.
+fn repair_prompt(task: &str, test_output: &str, include_output: bool) -> String {
+    let excerpt = if include_output {
+        test_failure_excerpt(test_output, 1_500)
+    } else {
+        String::new()
+    };
+    if excerpt.is_empty() {
+        format!(
+            "TESTS FAILED after your edits. Read the failure, fix the cause, \
+             and run the tests again before finishing.\n\nTASK:\n{task}"
+        )
+    } else {
+        format!(
+            "TESTS FAILED after your edits. This is the real test output \
+             (tail):\n```\n{excerpt}\n```\nFix the cause it shows and run \
+             the tests again before finishing.\n\nTASK:\n{task}"
+        )
+    }
 }
 
 /// Extracto acotado del fallo real de tests para la reparación guiada.
@@ -12644,6 +12670,25 @@ mod repair_and_verify_tests {
         assert!(prompt.contains("previous syntax error"));
         assert!(prompt.contains("Attempt 2 of 3"));
         assert!(prompt.contains("ONE fenced code block"));
+    }
+
+    /// Reparación guiada: con extracto el mensaje lleva el error real; sin él
+    /// mantiene la instrucción genérica (rama de control del A/B pareado).
+    #[test]
+    fn repair_prompt_includes_excerpt_only_when_enabled() {
+        let output = "FAILED test_app.py::test_value - AssertionError: 5 != 100\n";
+        let with = repair_prompt("corrige app.py", output, true);
+        assert!(with.contains("AssertionError: 5 != 100"), "{with}");
+        assert!(with.contains("corrige app.py"), "{with}");
+
+        let without = repair_prompt("corrige app.py", output, false);
+        assert!(!without.contains("AssertionError"), "{without}");
+        assert!(without.contains("TESTS FAILED"), "{without}");
+        assert!(without.contains("corrige app.py"), "{without}");
+
+        // Salida vacía: nunca se inyecta un bloque inventado.
+        let empty = repair_prompt("t", "  \n", true);
+        assert!(!empty.contains("real test output"), "{empty}");
     }
 
     #[test]

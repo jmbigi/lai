@@ -89,6 +89,8 @@ describe what was true on their date.
 | [PREREGISTRO_AGENTIC_CANARY_2026-12-18.md](PREREGISTRO_AGENTIC_CANARY_2026-12-18.md) | Pre-registro del canario de generalización n=16 con familias que no aparecen en el set congelado |
 | [PREREGISTRO_AGENTIC_BUDGET_2026-12-18.md](PREREGISTRO_AGENTIC_BUDGET_2026-12-18.md) | Pre-registro del presupuesto de iteraciones (4 vs 8) para medir si el cuello es turnos o corrección |
 | [PREREGISTRO_AGENTIC_REPARACION_2026-12-18.md](PREREGISTRO_AGENTIC_REPARACION_2026-12-18.md) | Pre-registro de la reparación guiada por el fallo real del test (el mensaje de reparación antes no incluía la salida) |
+| [PREREGISTRO_AGENTIC_REPARACION_PAREADO_2026-12-18.md](PREREGISTRO_AGENTIC_REPARACION_PAREADO_2026-12-18.md) | Pre-registro del A/B pareado intra-corrida (mismo servidor/tarea, con y sin extracto, orden alternado) |
+| [MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md](MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md) | Pareado n=32: 3/32 vs 3/32 con 0 discordancias; el efecto anterior era ruido; extracto apagado por defecto |
 | [MEDICION_AGENTIC_REPARACION_2026-12-18.md](MEDICION_AGENTIC_REPARACION_2026-12-18.md) | Reparación guiada: v2 2/32 → 4/32 y coste por éxito 373 → 182 s; base 3/32 → 2/32; señal direccional sin potencia (p=0,625) |
 | [MEDICION_AGENTIC_BUDGET_2026-12-18.md](MEDICION_AGENTIC_BUDGET_2026-12-18.md) | Presupuesto 4 vs 8 iteraciones: base 4/32 vs v2 2/32; duplicar turnos no convierte mutaciones válidas en tareas; H-T1/H-T3 falsadas |
 | [MEDICION_AGENTIC_CANARY_2026-12-18.md](MEDICION_AGENTIC_CANARY_2026-12-18.md) | Canario n=16 PRELIMINAR: base 0/16 vs v2 1/16; el adaptador cuadruplica las mutaciones válidas (66,7 % vs 17,2 %) sin cerrar tareas; nota 13 sigue en 45 |

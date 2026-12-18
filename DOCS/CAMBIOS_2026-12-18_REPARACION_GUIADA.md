@@ -50,6 +50,19 @@ Se inserta en el mensaje de reparación como bloque delimitado con el texto
   potencia.
 - En el canario: 0 discordancias, p=1,0 ⇒ **el efecto no replica**.
 
+
+### 4b. Confirmación pareada intra-corrida (misma corrida, mismo servidor)
+
+| Brazo | Éxito | Mutaciones válidas | s por éxito |
+|---|---:|---|---:|
+| Control (`LAI_REPAIR_EXCERPT=0`) | 3/32 | 47,4 % | 150 |
+| Tratamiento (`=1`) | 3/32 | 53,6 % | 107 |
+
+**0 discordancias, McNemar p=1,0.** La mejora entre corridas era ruido. Decisión
+final: el extracto queda **apagado por defecto**, opt-in con
+`LAI_REPAIR_EXCERPT=1`. Ver
+`DOCS/MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md`.
+
 ## 5. Interpretación honesta
 
 - La hipótesis (H-R1) se cumple **solo en el set congelado** y **no replica** en

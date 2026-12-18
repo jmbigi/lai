@@ -2261,3 +2261,21 @@
     cuesta ~40 min y evita conclusiones por ruido entre corridas.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-127
+  proyecto: lai
+  fase: medicion
+  categoria: evaluacion
+  problema: >-
+    La reparación guiada pareció mejorar entre corridas (v2 2/32 -> 4/32) y no
+    replicó en el canario. Con A/B pareado intra-corrida (mismo servidor y
+    modelo, con y sin extracto, orden alternado) el resultado fue 3/32 vs 3/32
+    con 0 discordancias: la diferencia era varianza de servidor/orden.
+  recomendacion: >-
+    Comparar tratamientos con un diseño pareado en la misma corrida siempre que
+    sea posible (misma máquina, mismo servidor, orden alternado). Una comparación
+    entre corridas no basta para atribuir efecto. Si el pareado no muestra señal,
+    no replicar con más n: apagar el cambio si consume recursos y no demuestra
+    beneficio.
+  estado: implementada
+  fecha: 2026-12-18
