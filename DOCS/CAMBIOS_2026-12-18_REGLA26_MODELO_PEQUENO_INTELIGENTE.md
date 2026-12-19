@@ -445,4 +445,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Estado**: A/B real pendiente de lane de modelo libre; **#11 sigue en 75**. Si H6 falla se publica negativo.
 - No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (21) — Estancamiento real N=30 preparado offline (#9 sigue 78)
+
+**Regla 10/12/15/18/22/24 (antes/después).** El tablero deja #9 en 78 con límite «la batería usa modelo guionizado, no un LLM real; un cambio externo al proceso no se ve hasta la verificación final; el guard de edición duplicada actúa antes que el detector» y siguiente paso «Campaña n≥30 con modelos locales reales y medición de falsos negativos». Con el lane de modelo ocupado, se preparó la campaña real sin invadir el lane ni cambiar el detector.
+
+- **Cambio**: nuevo `scripts/stagnation_real_campaign.py`: 30 tareas irresolubles independientes (`stg_00_contract_00`…`stg_29_contract_29`, dos asserts contradictorios `f(1)==500+i` y `f(1)==501+i`, `app.py` errónea; `n>30` error), ejecución `lai auto "Corrige los tests de app.py" --profile atomic --max-iterations 8` con modelo local, detección del mensaje real `⛔ estancamiento:` (case-insensitive), clasificación `infra > accepted > detected > fn_timeout > tampered > fn_exhausted`, circuit breaker infra k=3, tamper por bytes de tests + oráculo extra, resumen JSON con tasa de detección/falsos negativos/aceptaciones/tamper/timeouts y regla `raise_met_78_to_83` (n≥30, detección ≥0.80, FN ≤6, 0 accepted, 0 tampered, sin aborto infra). Pre-registro H7: `DOCS/PREREGISTRO_ESTANCAMIENTO_REAL_N30_2026-12-19.md` (modelo qwen2.5-coder:7b local, H7a–H7d).
+- **Validación offline**: `pytest tests/test_stagnation_campaign_prep.py -q` → **3 passed** (30 casos únicos/contradictorios/sintaxis, marcador de estancamiento, prioridades de clasificación); `ruff check .` OK; smoke con `lai` falso y servidor `/api/tags` mock: script que emite `⛔ estancamiento:` → `detected` (1, FN=0), script que agota iteraciones sin parada → `fn_exhausted` (FN=1), JSON y clasificación verificados.
+- **Estado**: campaña real pendiente de lane libre; **#9 sigue en 78**. Si H7 falla se publica negativo y no se reajustan límites sobre el mismo set.
+- No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)
