@@ -690,3 +690,11 @@ p=0,0156; bootstrap por familia +7,3 pp, IC95 [3,1–12,5]) con éxito en 7
 familias distintas. Es transferencia real pero <10 pp: la nota 13 se queda en
 55 y no se declara límite del 0,5B sin comparar tamaños. Registrada como
 `L-2026-143`.
+
+## 2026-12-19 — La «transferencia» era el estilo del prompt
+
+v9 pasó de 0/96 a 7/96 en familias nuevas, pero los 7 éxitos eran la variante de
+enunciado usada en entrenamiento. Con 5 estilos nuevos (mismo contenido, mismo
+verificador) cayó a 4/96 vs base 3/96 (p=1,0). La nota 13 baja de 55 a 50: era
+adaptación superficial, no transferencia semántica. Registrada como
+`L-2026-144`.

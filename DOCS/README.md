@@ -122,6 +122,9 @@ describe what was true on their date.
 | [PREREGISTRO_FLYWHEEL_V8_2026-12-19.md](PREREGISTRO_FLYWHEEL_V8_2026-12-19.md) | Pre-registro del flywheel amplio (20 familias) y transferencia a canario v3 |
 | [PREREGISTRO_V9_OOD_2026-12-19.md](PREREGISTRO_V9_OOD_2026-12-19.md) | Pre-registro v9: benchmark OOD de 96 tareas/32 familias, potencia Connor, bootstrap por familia y criterios congelados |
 | [MEDICION_V9_OOD_2026-12-19.md](MEDICION_V9_OOD_2026-12-19.md) | **Transferencia OOD medida**: 0/96 → 7/96 (McNemar p=0,0156; bootstrap por familia +7,3 pp [3,1–12,5]); 7 familias distintas; <10 pp → nota 13 sigue 55 |
+| [PREREGISTRO_V9_L1_2026-12-19.md](PREREGISTRO_V9_L1_2026-12-19.md) | Pre-registro del control L1: mismos contenidos con 5 estilos de enunciado no vistos |
+| [MEDICION_V9_L1_2026-12-19.md](MEDICION_V9_L1_2026-12-19.md) | **Control L1**: v9 4/96 vs base 3/96 (p=1,0) con estilos nuevos; la mejora OOD era adaptación al estilo del prompt → **nota 13 baja 55→50** |
+| [PREREGISTRO_REQUISITOS_REALES_2026-12-19.md](PREREGISTRO_REQUISITOS_REALES_2026-12-19.md) | Pre-registro: validar el lint de requisitos con especificaciones reales del repo (categoría 2) |
 | [MEDICION_FLYWHEEL_V8_2026-12-19.md](MEDICION_FLYWHEEL_V8_2026-12-19.md) | v8 (107 trayectorias): 13/32 (p=0,00098) y canario v2 5/16; canario v3 familias nuevas 2/16 (p=0,5, mutaciones p=0,235): sin transferencia significativa; nota 13 sigue 55 |
 | [MEDICION_ADAPTADOR_V5_V6_2026-12-19.md](MEDICION_ADAPTADOR_V5_V6_2026-12-19.md) | v5 (datos curados) fija `edit`; v6 (balanceado) 1/32 vs 3/32 y p95 18 s vs 116 s: formato y latencia, no cierre |
 | [MEDICION_AGENTIC_PASSK_CANARY2_2026-12-18.md](MEDICION_AGENTIC_PASSK_CANARY2_2026-12-18.md) | pass@3 con oráculo perfecto: base 0/16 y v2 1/16 (p=1,0); el fallo del 0,5B es sistemático y repetir no rescata |

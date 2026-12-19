@@ -2559,3 +2559,21 @@
     profesor no falla.
   estado: implementada
   fecha: 2026-12-19
+
+- id: L-2026-144
+  proyecto: lai
+  fase: medicion
+  categoria: evaluacion
+  problema: >-
+    v9 parecia transferir a familias nuevas (0/96 -> 7/96, p=0,0156), pero los 7
+    exitos eran todos la variante v1, cuyo enunciado coincide con el estilo del
+    flywheel. Al cambiar solo la redaccion (5 estilos no vistos, mismo contenido
+    y verificador) v9 cayo a 4/96 vs base 3/96 (p=1,0): la mejora era adaptacion
+    al estilo del prompt, no transferencia semantica.
+  recomendacion: >-
+    Todo benchmark OOD debe variar el estilo ademas de la familia; de lo
+    contrario mide adaptacion lexica. Registrar la variante/estilo por tarea y
+    hacer un control L1 antes de subir una nota. Entrenar con 5+ estilos por
+    tarea es una palanca de primera clase.
+  estado: implementada
+  fecha: 2026-12-19
