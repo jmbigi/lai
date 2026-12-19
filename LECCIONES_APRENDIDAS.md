@@ -674,3 +674,11 @@ Profesor 7b local → 58/60 trayectorias verificadas → alumno 0,5B: en `tasks_
 pasa de 2/32 a 11/32 (McNemar p=0,0039), mutaciones válidas 10,4 % → 64,4 % y
 p95 180 s → 30 s. En el canario de familias nuevas sigue 0/16: la mejora no
 transfiere. Datos correctos, no más parámetros. Registrada como `L-2026-141`.
+
+## 2026-12-19 — El flywheel generaliza dentro de lo visto, no fuera
+
+v8 (107 trayectorias verificadas, 20 familias) subió `tasks_v1` a 13/32
+(p=0,00098) y el canario v2 a 5/16, pero en el canario v3 de familias nuevas dio
+2/16 vs 0/16 (McNemar p=0,5; mutaciones p=0,235). El límite real del 0,5B es
+la generalización fuera de familia. La nota 13 se queda en 55. Registrada como
+`L-2026-142`.

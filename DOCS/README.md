@@ -119,6 +119,8 @@ describe what was true on their date.
 | [PREREGISTRO_ADAPTADOR_V4_2026-12-19.md](PREREGISTRO_ADAPTADOR_V4_2026-12-19.md) | Pre-registro de v4 (transcripciones tarea+archivo→edición exacta) |
 | [MEDICION_ADAPTADOR_V4_2026-12-19.md](MEDICION_ADAPTADOR_V4_2026-12-19.md) | v4: el adaptador fija `src/main.rs` (sesgo del dataset) y el gate aborta con 0 mutaciones válidas |
 | [MEDICION_FLYWHEEL_V7_2026-12-19.md](MEDICION_FLYWHEEL_V7_2026-12-19.md) | **Flywheel local**: 58/60 trayectorias verificadas del 7b entrenan al 0,5B → 2/32 a 11/32 (p=0,0039) sin transferencia al canario; **nota 13 50→55** |
+| [PREREGISTRO_FLYWHEEL_V8_2026-12-19.md](PREREGISTRO_FLYWHEEL_V8_2026-12-19.md) | Pre-registro del flywheel amplio (20 familias) y transferencia a canario v3 |
+| [MEDICION_FLYWHEEL_V8_2026-12-19.md](MEDICION_FLYWHEEL_V8_2026-12-19.md) | v8 (107 trayectorias): 13/32 (p=0,00098) y canario v2 5/16; canario v3 familias nuevas 2/16 (p=0,5, mutaciones p=0,235): sin transferencia significativa; nota 13 sigue 55 |
 | [MEDICION_ADAPTADOR_V5_V6_2026-12-19.md](MEDICION_ADAPTADOR_V5_V6_2026-12-19.md) | v5 (datos curados) fija `edit`; v6 (balanceado) 1/32 vs 3/32 y p95 18 s vs 116 s: formato y latencia, no cierre |
 | [MEDICION_AGENTIC_PASSK_CANARY2_2026-12-18.md](MEDICION_AGENTIC_PASSK_CANARY2_2026-12-18.md) | pass@3 con oráculo perfecto: base 0/16 y v2 1/16 (p=1,0); el fallo del 0,5B es sistemático y repetir no rescata |
 | [PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md](PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md) | Pre-registro del refinador determinista sobre 32 instancias SWE congeladas, hipótesis y regla de decisión |

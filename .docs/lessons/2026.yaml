@@ -2523,3 +2523,21 @@
     y declarar el limite (no pasar de 60).
   estado: implementada
   fecha: 2026-12-19
+
+- id: L-2026-142
+  proyecto: lai
+  fase: medicion
+  categoria: especializacion
+  problema: >-
+    El flywheel v7 subio el cierre de 0,5B en familias entrenadas (2/32 -> 11/32)
+    pero no transfirio (canario v2 0/16). Se amplio a v8 (107 trayectorias, 20
+    familias): 13/32 (p=0,00098) y canario v2 5/16, pero en un canario v3 de
+    familias nuevas el resultado fue 2/16 vs 0/16 (McNemar p=0,5) y mutaciones
+    49 % vs 36,5 % (Fisher p=0,235): sin transferencia significativa.
+  recomendacion: >-
+    El rejection sampling con profesor local mejora la especializacion dentro de
+    las familias vistas; la generalizacion fuera de familia es el limite real en
+    0,5B y exige mas diversidad de datos y n>=51 para resolverse. No subir la
+    nota por una direccion positiva sin p<0,05.
+  estado: implementada
+  fecha: 2026-12-19
