@@ -52,6 +52,8 @@ FUNCS = [
 
 
 def make_task(rng: random.Random) -> dict:
+    if rng.random() < 0.6:
+        return make_broad_task(rng)
     kind = rng.choices(
         ["create_text", "create_fn", "fix_fn", "edit_text"],
         weights=[0.3, 0.3, 0.25, 0.15],
@@ -111,6 +113,194 @@ def make_task(rng: random.Random) -> dict:
             "assert p.is_file(), 'falta el archivo'\n"
             f"assert p.read_text(encoding='utf-8').strip() == {new!r}\n"
             "print('HIDDEN_OK')\n"
+        ),
+    }
+
+
+def make_broad_task(rng: random.Random) -> dict:
+    """Familias amplias para que el alumno vea variedad (no solo crear/corregir)."""
+    name = rng.choice(FILES)
+    kind = rng.choice(
+        [
+            "docstring", "return_type", "fstring", "list_comp", "try_except",
+            "regex", "sort_key", "dict_merge", "strip", "count_words",
+            "bool_logic", "csv_file", "json_nested", "rename_fn", "class_method",
+        ]
+    )
+    if kind == "docstring":
+        body = "def f():\n    return 1\n"
+        return {
+            "kind": kind,
+            "files": {f"{name}.py": body},
+            "task": f"Añade a {name}.py un docstring a f con el texto exacto: devuelve uno",
+            "check": (
+                "import sys\nsys.path.insert(0, '.')\n"
+                f"import {name}\n"
+                f"assert {name}.f.__doc__ is not None and 'devuelve uno' in {name}.f.__doc__\n"
+                f"assert {name}.f() == 1\nprint('HIDDEN_OK')\n"
+            ),
+        }
+    if kind == "return_type":
+        return {
+            "kind": kind,
+            "files": {f"{name}.py": "def texto():\n    return 5\n"},
+            "task": f"Cambia {name}.py para que texto() devuelva el número como cadena",
+            "check": (
+                "import sys\nsys.path.insert(0, '.')\n"
+                f"from {name} import texto\n"
+                "assert texto() == '5'\nprint('HIDDEN_OK')\n"
+            ),
+        }
+    if kind == "fstring":
+        return {
+            "kind": kind,
+            "files": {f"{name}.py": "def hola(nombre):\n    return 'Hola ' + nombre\n"},
+            "task": f"Cambia {name}.py para que hola(nombre) use una f-string y devuelva lo mismo",
+            "check": (
+                "import sys\nsys.path.insert(0, '.')\n"
+                f"from {name} import hola\n"
+                "assert hola('ana') == 'Hola ana'\nprint('HIDDEN_OK')\n"
+            ),
+        }
+    if kind == "list_comp":
+        return {
+            "kind": kind,
+            "files": {f"{name}.py": (
+                "def cubos(n):\n    out = []\n    for i in range(n):\n"
+                "        out.append(i * i * i)\n    return out\n"
+            )},
+            "task": f"Reescribe {name}.py con una list comprehension que devuelva lo mismo",
+            "check": (
+                "import sys\nsys.path.insert(0, '.')\n"
+                f"from {name} import cubos\n"
+                "assert cubos(3) == [0, 1, 8]\nprint('HIDDEN_OK')\n"
+            ),
+        }
+    if kind == "try_except":
+        return {
+            "kind": kind,
+            "files": {f"{name}.py": "def dividir(a, b):\n    return a / b\n"},
+            "task": f"Modifica {name}.py para que dividir(a, b) devuelva None si b es cero",
+            "check": (
+                "import sys\nsys.path.insert(0, '.')\n"
+                f"from {name} import dividir\n"
+                "assert dividir(6, 2) == 3 and dividir(1, 0) is None\nprint('HIDDEN_OK')\n"
+            ),
+        }
+    if kind == "regex":
+        return {
+            "kind": kind,
+            "files": {f"{name}.py": "def es_email(texto):\n    return False\n"},
+            "task": f"Corrige {name}.py para que es_email(texto) devuelva True si hay arroba y punto después",
+            "check": (
+                "import sys\nsys.path.insert(0, '.')\n"
+                f"from {name} import es_email\n"
+                "assert es_email('a@b.com') is True and es_email('ab.com') is False\n"
+                "print('HIDDEN_OK')\n"
+            ),
+        }
+    if kind == "sort_key":
+        return {
+            "kind": kind,
+            "files": {f"{name}.py": "def ordenar(palabras):\n    return palabras\n"},
+            "task": f"Corrige {name}.py para que ordenar(palabras) ordene por longitud",
+            "check": (
+                "import sys\nsys.path.insert(0, '.')\n"
+                f"from {name} import ordenar\n"
+                "assert ordenar(['bbb', 'a', 'cc']) == ['a', 'cc', 'bbb']\n"
+                "print('HIDDEN_OK')\n"
+            ),
+        }
+    if kind == "dict_merge":
+        return {
+            "kind": kind,
+            "files": {f"{name}.py": "def mezclar(a, b):\n    return a\n"},
+            "task": f"Corrige {name}.py para que mezclar(a, b) una ambos diccionarios, ganando b",
+            "check": (
+                "import sys\nsys.path.insert(0, '.')\n"
+                f"from {name} import mezclar\n"
+                "assert mezclar({'x': 1}, {'y': 2}) == {'x': 1, 'y': 2}\n"
+                "assert mezclar({'x': 1}, {'x': 3}) == {'x': 3}\nprint('HIDDEN_OK')\n"
+            ),
+        }
+    if kind == "strip":
+        return {
+            "kind": kind,
+            "files": {f"{name}.py": "def limpia(texto):\n    return texto\n"},
+            "task": f"Corrige {name}.py para que limpia(texto) quite espacios de los extremos",
+            "check": (
+                "import sys\nsys.path.insert(0, '.')\n"
+                f"from {name} import limpia\n"
+                "assert limpia('  hola  ') == 'hola'\nprint('HIDDEN_OK')\n"
+            ),
+        }
+    if kind == "count_words":
+        return {
+            "kind": kind,
+            "files": {f"{name}.py": "def cuantas(texto):\n    return 0\n"},
+            "task": f"Corrige {name}.py para que cuantas(texto) cuente las palabras",
+            "check": (
+                "import sys\nsys.path.insert(0, '.')\n"
+                f"from {name} import cuantas\n"
+                "assert cuantas('a b c') == 3 and cuantas('') == 0\nprint('HIDDEN_OK')\n"
+            ),
+        }
+    if kind == "bool_logic":
+        return {
+            "kind": kind,
+            "files": {f"{name}.py": "def puede(edad, permiso):\n    return edad >= 18\n"},
+            "task": f"Corrige {name}.py para que puede(edad, permiso) exija edad>=18 y permiso",
+            "check": (
+                "import sys\nsys.path.insert(0, '.')\n"
+                f"from {name} import puede\n"
+                "assert puede(20, True) is True and puede(20, False) is False and puede(10, True) is False\n"
+                "print('HIDDEN_OK')\n"
+            ),
+        }
+    if kind == "csv_file":
+        value = rng.choice(["nombre,edad", "clave,valor", "id,nombre"])
+        return {
+            "kind": kind,
+            "files": {},
+            "task": f"Crea {name}.csv con exactamente la línea: {value}",
+            "check": (
+                "from pathlib import Path\n"
+                f"p = Path({name + '.csv'!r})\n"
+                "assert p.is_file() and p.read_text().strip() == %r\n"
+                "print('HIDDEN_OK')\n" % value
+            ),
+        }
+    if kind == "json_nested":
+        return {
+            "kind": kind,
+            "files": {},
+            "task": f"Crea {name}.json con un objeto JSON que tenga la clave debug en false",
+            "check": (
+                "import json\nfrom pathlib import Path\n"
+                f"d = json.loads(Path({name + '.json'!r}).read_text())\n"
+                "assert d == {'debug': False}, d\nprint('HIDDEN_OK')\n"
+            ),
+        }
+    if kind == "rename_fn":
+        return {
+            "kind": kind,
+            "files": {f"{name}.py": "def suma(a, b):\n    return a + b\n"},
+            "task": f"Renombra en {name}.py la función suma a sumar",
+            "check": (
+                "import sys\nsys.path.insert(0, '.')\n"
+                f"from {name} import sumar\n"
+                "assert sumar(2, 3) == 5\nprint('HIDDEN_OK')\n"
+            ),
+        }
+    # class_method
+    return {
+        "kind": "class_method",
+        "files": {f"{name}.py": "class Caja:\n    pass\n"},
+        "task": f"Añade a {name}.py un método valor() a Caja que devuelva 0",
+        "check": (
+            "import sys\nsys.path.insert(0, '.')\n"
+            f"from {name} import Caja\n"
+            "assert Caja().valor() == 0\nprint('HIDDEN_OK')\n"
         ),
     }
 

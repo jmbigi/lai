@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parent.parent
 TASKS_V1 = ROOT / "experiments" / "agentic_ab" / "tasks_v1.json"
 TASKS_CANARY = ROOT / "experiments" / "agentic_ab" / "canary_v1.json"
 TASKS_CANARY2 = ROOT / "experiments" / "agentic_ab" / "canary_v2.json"
+TASKS_CANARY3 = ROOT / "experiments" / "agentic_ab" / "canary_v3.json"
+SOLUTIONS_CANARY3_FILE = ROOT / "experiments" / "agentic_ab" / "canary_v3_solutions.json"
 
 SOLUTIONS_V1: dict[str, dict[str, str]] = {
     "a01": {"precio.txt": "34.75"},
@@ -140,17 +142,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tasks", default=None, help="Ruta del JSON de tareas")
     parser.add_argument("--canary", action="store_true", help="Validar el set canario v1")
     parser.add_argument("--canary2", action="store_true", help="Validar el set canario v2")
+    parser.add_argument("--canary3", action="store_true", help="Validar el set canario v3")
     args = parser.parse_args(argv)
 
     if args.tasks:
         tasks_path = Path(args.tasks)
+    elif args.canary3:
+        tasks_path = TASKS_CANARY3
     elif args.canary2:
         tasks_path = TASKS_CANARY2
     elif args.canary:
         tasks_path = TASKS_CANARY
     else:
         tasks_path = TASKS_V1
-    if tasks_path == TASKS_CANARY:
+    if tasks_path == TASKS_CANARY3:
+        solutions = json.loads(SOLUTIONS_CANARY3_FILE.read_text(encoding="utf-8"))
+    elif tasks_path == TASKS_CANARY:
         solutions = SOLUTIONS_CANARY
     elif tasks_path == TASKS_CANARY2:
         solutions = SOLUTIONS_CANARY2
