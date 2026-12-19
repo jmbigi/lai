@@ -401,4 +401,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Decisión**: aplicar la regla pre-registrada → **revertir** `localizer.rs` (`git checkout --`), sin cambios de código en este incremento; `cargo test --lib localizer` 7 passed tras revertir y binario baseline reconstruido; `cargo fmt --check` OK. **#1 se mantiene 84**; negativo documentado en `DOCS/MEDICION_LOCALIZADOR_H3_HOLDOUT_2026-12-19.md` (añadida la brecha de generalización a repos grandes al límite del tablero). No se re-ajusta la ventana sobre el mismo holdout.
 - No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (17) — EIG H3: cobertura de las 27 herramientas (#15 80→83)
+
+**Regla 10/12/15/18/22/24 (antes/después).** El tablero dejaba #15 en 80; tras H2 (n=80, 16 herramientas) el hueco era que `tool_rag::TOOL_LABELS` tenía 16 nombres y el bucle EIG de `select_tools` solo iteraba esos 16; las otras 11 herramientas del registro caían en `tool_keywords _ => &[]` y no recibían EIG. Pre-registro: `DOCS/PREREGISTRO_EIG_H3_27TOOLS_2026-12-19.md`.
+
+- **Cambio**: `tool_rag::TOOL_LABELS` 16→**27** (todas las del registro) y `tool_keywords` ES/EN para `git_status`, `git_diff`, `git_rollback`, `git_undo`, `git_worktree_add/list/remove`, `git_blame`, `session_fork`, `web_search`, `web_fetch`; clasificador DeBERTa (`tool_classifier`, 16 etiquetas) sin tocar. Test de cobertura 27/27 en `tool_rag::tests`.
+- **Holdout nuevo (H3, 27×4=108 consultas sintéticas ES/EN no usadas en H2)**: `cargo test --test active_inference_h3 -- --nocapture` → **1 passed**; mecanismo activo **108/108** (`eig_values.len()==27`); baseline **107/108=0,991** IC95 [0,949–0,998], tamaño 9,18 vs EIG **107/108=0,991**, tamaño **9,00**; subset 11 nuevas **44/44=1,000** ambos; 1 fallo compartido `apply_patch` desplazado por `git_diff`. **H2 no-regresión**: 72/80=0,900 → **74/80=0,925**, tamaño 8,56, mecanismo 80/80. `tool_rag` 5 passed; `active_inference_ab` 1 passed/1 ignored; clippy/fmt OK. Evidencia en `DOCS/MEDICION_EIG_H3_27TOOLS_2026-12-19.md`.
+- **Límites**: consultas **sintéticas** (sin consultas reales: `sessions/` vacío, sin `telemetry.jsonl`); **techo/saturación** (107/108 ambos, nuevas 100 % ambos; no demuestra superioridad EIG aquí); etiqueta única por consulta; clasificador sigue en 16; sin modelo/tool calling; una corrida determinista; sin validación externa. **#15 80→83 (+3)** (H3a–H3f cumplen).
+- No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)

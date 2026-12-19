@@ -352,8 +352,9 @@ impl ToolRAGService {
     }
 }
 
-// Tool labels (deben coincidir con tool_classifier)
-pub const TOOL_LABELS: [&str; 16] = [
+// Tool labels del rango EIG (las 27 herramientas del registro; el clasificador
+// DeBERTa mantiene sus 16 etiquetas propias en `tool_classifier::TOOL_LABELS`).
+pub const TOOL_LABELS: [&str; 27] = [
     "read_file",
     "write_file",
     "edit",
@@ -370,6 +371,17 @@ pub const TOOL_LABELS: [&str; 16] = [
     "load_tools",
     "git_add",
     "git_commit",
+    "git_status",
+    "git_diff",
+    "git_rollback",
+    "git_undo",
+    "git_worktree_add",
+    "git_worktree_list",
+    "git_worktree_remove",
+    "git_blame",
+    "session_fork",
+    "web_search",
+    "web_fetch",
 ];
 
 /// Tokens de consulta normalizados (minúsculas, sin tildes simples).
@@ -502,6 +514,33 @@ fn tool_keywords(tool: &str) -> &'static [&'static str] {
         ],
         "git_add" => &["git", "add", "stage", "agregar", "preparar"],
         "git_commit" => &["commit", "git", "confirmar", "guardar"],
+        "git_status" => &[
+            "git",
+            "status",
+            "estado",
+            "cambios",
+            "working",
+            "tree",
+            "modificados",
+        ],
+        "git_diff" => &["git", "diff", "diferencias", "comparar", "cambios"],
+        "git_rollback" => &["git", "rollback", "revertir", "restaurar", "volver"],
+        "git_undo" => &["git", "undo", "deshacer", "ultimo", "commit", "reset"],
+        "git_worktree_add" => &["git", "worktree", "add", "añadir", "crear", "rama"],
+        "git_worktree_list" => &["git", "worktree", "list", "listar", "ramas", "arboles"],
+        "git_worktree_remove" => &["git", "worktree", "remove", "eliminar", "borrar", "quitar"],
+        "git_blame" => &["git", "blame", "autor", "linea", "quien", "historia"],
+        "session_fork" => &["sesion", "session", "fork", "bifurcar", "clonar", "rama"],
+        "web_search" => &["web", "search", "buscar", "internet", "online", "busqueda"],
+        "web_fetch" => &[
+            "web",
+            "fetch",
+            "url",
+            "http",
+            "descargar",
+            "pagina",
+            "enlace",
+        ],
         _ => &[],
     }
 }
@@ -570,6 +609,28 @@ fn tool_likelihood_matrix(tool: &str) -> Vec<Vec<f64>> {
 mod tests {
     use super::*;
     use crate::tools::{ToolProfile, ToolRegistry};
+
+    #[test]
+    fn all_registry_tools_have_eig_labels_and_keywords() {
+        let tools = ToolRegistry::new().get_tools_schema_for(ToolProfile::Full);
+        assert_eq!(
+            TOOL_LABELS.len(),
+            tools.len(),
+            "27 herramientas del registro"
+        );
+        for tool in &tools {
+            assert!(
+                TOOL_LABELS.contains(&tool.name.as_str()),
+                "{} sin etiqueta EIG",
+                tool.name
+            );
+            assert!(
+                !tool_keywords(&tool.name).is_empty(),
+                "{} sin keywords",
+                tool.name
+            );
+        }
+    }
 
     #[test]
     fn test_tool_selection_with_classifier() {
