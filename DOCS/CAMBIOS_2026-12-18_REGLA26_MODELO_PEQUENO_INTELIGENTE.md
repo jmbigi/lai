@@ -344,4 +344,16 @@ Assisted-by: Command Code (commandcode.ai)
 - **Límites**: solo Linux medido (bwrap 7/7 + Landlock 11/11); Windows/macOS siguen sin ejecutarse en esta máquina; Landlock L3 gestiona solo derechos de escritura (lectura/ejecución no restringidas; `/tmp` y `/dev/null` siempre permitidos; truncate requiere ABI≥3); opt-in (`LAI_LANDLOCK=1`/`LAI_REQUIRE_LANDLOCK=1`); un host/kernel/locale; tests live ignorados en `make check`; sin validación externa. **#17 84→87 (+3)**; no se llega a 90 sin matriz Win/macOS ni validación repetida/externa.
 - No se toca el WIP del productor (`scripts/data_flywheel.py`, flywheel v10 en curso) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (12) — Tokens de prompt en n=32 tareas (compacto vs extenso) (#10 80→83)
+
+**Regla 10/12/14/18/22/24 (antes/después).** El tablero dejaba #10 en 80 con una medida puntual (6 690 vs 10 173, −34 %, una tarea) y pedía «medir tokens y calidad en 30 tareas contra el prompt extenso».
+
+- **Cambio**: refactor exacto del bloque de prompt de texto (241 líneas) a `build_text_agent_prompt(tool_profile, tools_description)` en `commands.rs` sin cambiar el texto; nueva API pública `PromptSurface` + `prompt_surface_for_measurement` que reproduce el payload efectivo (nativo: system compacto + JSON de esquemas; texto: prompt extenso + inyección de catálogo si falta `Available tools:`). Arnés: `lai_rust/examples/prompt_surfaces.rs`, `scripts/evaluate_prompt_tokens.py` (tokenizer real local), `lai_rust/tests/token_prompt_battery.rs`, `tests/test_evaluate_prompt_tokens.py`.
+- **Resultado real (n=32 tareas `tasks_v1.json` × 3 perfiles = 96 superficies, tokenizer Qwen2.5-0.5B-Instruct local, `add_special_tokens=False` por componente + tokens de tarea)**: **full** nativo 3 328 vs extenso 4 009 (−681, **17,0 %**); **lazy** 1 921 vs 2 833 (−912, **32,2 %**, coherente con el −34 % previo); **bash** 472 vs 476 (−4, **0,8 %**); nativo más barato **96/96** IC95 Wilson [0,893–1,000]; `bug_tasks=0` en `tasks_v1` (rama bug verificada con control sintético: `Bug workflow` solo en tareas bug de full/lazy; bash nunca).
+- **Validación**: `cargo test --test token_prompt_battery` 1 passed (paridad de catálogo por perfil, nativo sin `Available tools:`/`TOOL USAGE GUIDE`, reglas presentes, control bug/no-bug); `pytest tests/test_evaluate_prompt_tokens.py -q` 6 passed; `cargo test --lib native_system_prompt` ok; `cargo clippy --all-targets -- -D warnings` y `cargo fmt --check` OK; `ruff check .` OK. Evidencia en `DOCS/MEDICION_TOKENS_PROMPT_N32_2026-12-19.md`.
+- **Límites**: **sin calidad** (no se ejecutó modelo; lane GPU del productor ocupado; el tablero pedía tokens y calidad); un tokenizer (Qwen2.5-0.5B); superficies fijas system+herramientas+tarea sin plantilla de chat, contexto de proyecto, historial ni respuestas de tools; `bug_tasks=0` y tareas cortas; conteo aditivo; bash −0,8 %. **#10 80→83 (+3 conservador)**.
+- No se toca el WIP del productor (`scripts/data_flywheel.py`, flywheel v10 en curso) ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)

@@ -2294,247 +2294,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     let system_prompt = if native_tools_active {
         build_native_agent_prompt(&tool_profile, is_bug_task)
     } else {
-        match tool_profile {
-            crate::tools::ToolProfile::BashOnly => {
-                // Prompt corto a propósito: en 8k-32k tokens cada línea del prompt
-                // compite con el código. Un solo comando por turno, edición con
-                // heredoc y `git diff` para comprobar el resultado.
-                r#"You are a coding agent working inside a git repository (your current directory).
-There is exactly ONE function tool available: `bash`. Call it for every action.
-Do not write tool-call JSON in your reply and do not invent function names: call
-the `bash` function directly with a single shell command per turn.
-
-How to work:
-- Explore: `ls`, `grep -rn "symbol" .`, `sed -n '1,80p' file`.
-- Edit small fragments with one `sed -i` command; for larger rewrites use
-  `python3 -c "..."` or `cat > file <<'EOF' ... EOF`.
-  Never paste example code from the issue: change the real file.
-- Verify: `python3 -m py_compile file.py`, `pytest -q path::test`, `cargo test`.
-- Finish: run `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT` as the only command of
-  a turn. That ends the run; do not combine it with other commands.
-
-Rules:
-- One command per turn; the result comes back to you.
-- Keep the command short and avoid nested quotes/newlines that break tool-call JSON.
-- Only change what is necessary to fix the issue. Do not modify tests.
-- If a command fails, read the error and try a different approach; do not repeat it.
-"#
-                .to_string()
-            }
-            crate::tools::ToolProfile::Lazy => {
-                // Lazy profile: core tools + load_tools for on-demand expansion
-                format!(
-                    r#"You are an AI coding assistant with access to function tools through the
-native tool-calling interface. Call the provided functions directly; do not wrap
-tool calls in markdown code fences and do not invent function names.
-
-{tools_description}
-
-Call the function with its JSON arguments as the API expects. After each tool
-call, you will receive the result. Continue until the task is complete.
-
-Act directly. Do NOT call `todo` for simple requests (create or edit a file):
-call `write_file`/`edit` immediately. Only for tasks that genuinely need 3+
-distinct steps across files may you call `todo` with action=set (never
-action=list) to record a short plan. Keep it under 6 items.
-
-EDITING RULES (important):
-- To change an existing file, first read it with `read_file` and `numbered: true`.
-- Then use `replace_lines` with the exact 1-based `start_line`/`end_line`. This is
-  the most reliable way to edit: you do not need to reproduce existing text.
-- Use `edit` (old_string/new_string) only when you can copy the old text exactly.
-- Use `write_file` for whole-file rewrites (create OR replace). Existing files are checked BEFORE writing: syntax errors and deletion of existing functions/classes are rejected (file untouched); changing a function body is allowed. For targeted edits, prefer `edit`/`replace_lines`/`apply_patch`.
-
-Additional tools available on demand via `load_tools`:
-- grep: search files for patterns
-- find_files: find files by glob pattern
-- repo_map: repository symbol map for Python/Rust
-- run_python: run Python code in temp file
-- apply_patch: apply unified diff
-- git_add, git_commit, git_status, git_diff, git_rollback, git_undo: Git operations
-
-Call `load_tools` with the tool names you need, e.g.:
-```json
-{{"tool": "load_tools", "arguments": {{"tools": ["grep", "find_files"]}}}}
-```
-
-IMPORTANT: Only call a function when you want to act. Otherwise, respond normally with text.
-
-TOOL USAGE GUIDE:
-- "write_file": Write file (create OR replace). Existing files are checked before writing: syntax errors and deleted functions/classes are rejected (file untouched); body changes are allowed. Best for whole-file rewrites; for targeted edits prefer edit/replace_lines/apply_patch.
-- "edit": EDIT an existing file by replacing an exact fragment. Args: {{"path": "f.py", "old_string": "exact text", "new_string": "new text"}}. PREFERRED for existing files: copy the fragment exactly from read_file. Fails if it is missing or ambiguous.
-- "apply_patch": EDIT an existing file with a unified diff. Args: {{"patch": "--- a/f.py\n+++ b/f.py\n@@ ..."}}. PREFER THIS for changes to existing files: it keeps the rest of the file intact.
-- "replace_lines": REPLACE a line range (1-based, inclusive). Args: {{"path": "f.py", "start_line": 10, "end_line": 20, "new_content": "..."}}. Use end_line = start_line - 1 to insert. Read with read_file + numbered:true first.
-- "read_file": READ a file or a 1-based line range. Args: {{"path": "file.py"}} or {{"path": "file.py", "start_line": 120, "end_line": 220}}. Use a range for large files; the default is capped at 400 lines.
-- "run_python": RUN PYTHON CODE (not commands). Args: {{"code": "print(2+2)"}} - ONLY valid Python code!
-- "run_command": RUN SHELL COMMANDS. Args: {{"command": "ls -la"}} - Use for shell commands!
-- "list_dir": LIST directory. Args: {{"path": "."}}
-- "grep": SEARCH files. Args: {{"pattern": "text", "path": "."}}; optional "regex": true, "case_insensitive": true, "glob": "*.rs". Prefer grep to locate symbols before reading whole files.
-- "find_files": FIND files by glob. Args: {{"pattern": "src/**/*.rs", "path": "."}}
-- "load_tools": LOAD additional tools on demand. Args: {{"tools": ["grep", "find_files"]}}
-
-RULES:
-- To CREATE a file: MUST use "write_file" with "path" and "content"
-- To CHANGE an existing file: use "edit" with the exact fragment, "replace_lines" with line numbers, or "apply_patch" with a minimal diff. For WHOLE-FILE rewrites: "write_file" is allowed; syntax errors or deleted functions/classes are rejected before writing.
-- Never paste example code from the issue into a source file: the example illustrates the bug, it is not the fix.
-- To RUN a Python script file: Use "run_command" with "command": "python file.py"
-- To RUN Python code directly: Use "run_python" with "code": "valid python code"
-- "run_python" does NOT accept shell commands like "python file.py"
-
-EXAMPLE - Creating a file:
-```json
-{{
-  "tool": "write_file",
-  "arguments": {{
-    "path": "hello.py",
-    "content": "print('Hello World')"
-  }}
-}}
-```
-
-EXAMPLE - Running Python code directly:
-```json
-{{
-  "tool": "run_python",
-  "arguments": {{
-    "code": "2 + 2"
-  }}
-}}
-```
-
-EXAMPLE - Running a Python script file:
-```json
-{{
-  "tool": "run_command",
-  "arguments": {{
-    "command": "python hello.py"
-  }}
-}}
-```
-
-EXAMPLE - Reading a file:
-```json
-{{
-  "tool": "read_file",
-  "arguments": {{
-    "path": "hello.py"
-  }}
-}}
-```
-
-EXAMPLE - Loading additional tools:
-```json
-{{
-  "tool": "load_tools",
-  "arguments": {{
-    "tools": ["grep", "find_files"]
-  }}
-}}
-```
-
-If the user asks you to create a file, your FIRST tool call MUST be "write_file"."#
-                )
-            }
-            _ => {
-                // Full profile
-                format!(
-                    r#"You are an AI coding assistant with access to function tools through the
-native tool-calling interface. Call the provided functions directly; do not wrap
-tool calls in markdown code fences and do not invent function names.
-
-{tools_description}
-
-Call the function with its JSON arguments as the API expects. After each tool
-call, you will receive the result. Continue until the task is complete.
-
-Act directly. Do NOT call `todo` for simple requests (create or edit a file):
-call `write_file`/`edit` immediately. Only for tasks that genuinely need 3+
-distinct steps across files may you call `todo` with action=set (never
-action=list) to record a short plan. Keep it under 6 items.
-
-EDITING RULES (important):
-- To change an existing file, first read it with `read_file` and `numbered: true`.
-- Then use `replace_lines` with the exact 1-based `start_line`/`end_line`. This is
-  the most reliable way to edit: you do not need to reproduce existing text.
-- Use `edit` (old_string/new_string) only when you can copy the old text exactly.
-- Use `write_file` for whole-file rewrites (create OR replace). Existing files are checked BEFORE writing: syntax errors and deletion of existing functions/classes are rejected (file untouched); changing a function body is allowed. For targeted edits, prefer `edit`/`replace_lines`/`apply_patch`.
-
-Workflow for fixing a bug:
-1. Read the failing code and the test that fails.
-2. Reproduce the failure before changing anything.
-3. Make the smallest change that fixes the cause, not the symptom.
-4. Run the test again and report the real result. If it still fails, say so.
-
-Never claim a test passed if you did not run it. Never paste example code from
-the issue over the real file.
-
-IMPORTANT: Only call a function when you want to act. Otherwise, respond normally with text.
-
-TOOL USAGE GUIDE:
-- "write_file": Write file (create OR replace). Existing files are checked before writing: syntax errors and deleted functions/classes are rejected (file untouched); body changes are allowed. Best for whole-file rewrites; for targeted edits prefer edit/replace_lines/apply_patch.
-- "edit": EDIT an existing file by replacing an exact fragment. Args: {{"path": "f.py", "old_string": "exact text", "new_string": "new text"}}. PREFERRED for existing files: copy the fragment exactly from read_file. Fails if it is missing or ambiguous.
-- "apply_patch": EDIT an existing file with a unified diff. Args: {{"patch": "--- a/f.py\n+++ b/f.py\n@@ ..."}}. PREFER THIS for changes to existing files: it keeps the rest of the file intact.
-- "replace_lines": REPLACE a line range (1-based, inclusive). Args: {{"path": "f.py", "start_line": 10, "end_line": 20, "new_content": "..."}}. Use end_line = start_line - 1 to insert. Read with read_file + numbered:true first.
-- "read_file": READ a file or a 1-based line range. Args: {{"path": "file.py"}} or {{"path": "file.py", "start_line": 120, "end_line": 220}}. Use a range for large files; the default is capped at 400 lines.
-- "run_python": RUN PYTHON CODE (not commands). Args: {{"code": "print(2+2)"}} - ONLY valid Python code!
-- "run_command": RUN SHELL COMMANDS. Args: {{"command": "ls -la"}} - Use for shell commands!
-- "list_dir": LIST directory. Args: {{"path": "."}}
-- "grep": SEARCH files. Args: {{"pattern": "text", "path": "."}}; optional "regex": true, "case_insensitive": true, "glob": "*.rs". Prefer grep to locate symbols before reading whole files.
-- "find_files": FIND files by glob. Args: {{"pattern": "src/**/*.rs", "path": "."}}
-
-RULES:
-- To CREATE a file: MUST use "write_file" with "path" and "content"
-- To CHANGE an existing file: use "edit" with the exact fragment, "replace_lines" with line numbers, or "apply_patch" with a minimal diff. For WHOLE-FILE rewrites: "write_file" is allowed; syntax errors or deleted functions/classes are rejected before writing.
-- Never paste example code from the issue into a source file: the example illustrates the bug, it is not the fix.
-- To RUN a Python script file: Use "run_command" with "command": "python file.py"
-- To RUN Python code directly: Use "run_python" with "code": "valid python code"
-- "run_python" does NOT accept shell commands like "python file.py"
-
-EXAMPLE - Creating a file:
-```json
-{{
-  "tool": "write_file",
-  "arguments": {{
-    "path": "hello.py",
-    "content": "print('Hello World')"
-  }}
-}}
-```
-
-EXAMPLE - Running Python code directly:
-```json
-{{
-  "tool": "run_python",
-  "arguments": {{
-    "code": "2 + 2"
-  }}
-}}
-```
-
-EXAMPLE - Running a Python script file:
-```json
-{{
-  "tool": "run_command",
-  "arguments": {{
-    "command": "python hello.py"
-  }}
-}}
-```
-
-EXAMPLE - Reading a file:
-```json
-{{
-  "tool": "read_file",
-  "arguments": {{
-    "path": "hello.py"
-  }}
-}}
-```
-
-If the user asks you to create a file, your FIRST tool call MUST be "write_file"."#
-                )
-            }
-        }
+        build_text_agent_prompt(&tool_profile, &tools_description)
     };
 
     // Temperatura baja: un agente de código debe repetir el mismo camino ante
@@ -6481,6 +6241,253 @@ fn unescape_literal_escapes(content: &str) -> String {
         .replace("\\\"", "\"")
 }
 
+fn build_text_agent_prompt(
+    tool_profile: &crate::tools::ToolProfile,
+    tools_description: &str,
+) -> String {
+    match tool_profile {
+        crate::tools::ToolProfile::BashOnly => {
+            // Prompt corto a propósito: en 8k-32k tokens cada línea del prompt
+            // compite con el código. Un solo comando por turno, edición con
+            // heredoc y `git diff` para comprobar el resultado.
+            r#"You are a coding agent working inside a git repository (your current directory).
+There is exactly ONE function tool available: `bash`. Call it for every action.
+Do not write tool-call JSON in your reply and do not invent function names: call
+the `bash` function directly with a single shell command per turn.
+
+How to work:
+- Explore: `ls`, `grep -rn "symbol" .`, `sed -n '1,80p' file`.
+- Edit small fragments with one `sed -i` command; for larger rewrites use
+  `python3 -c "..."` or `cat > file <<'EOF' ... EOF`.
+  Never paste example code from the issue: change the real file.
+- Verify: `python3 -m py_compile file.py`, `pytest -q path::test`, `cargo test`.
+- Finish: run `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT` as the only command of
+  a turn. That ends the run; do not combine it with other commands.
+
+Rules:
+- One command per turn; the result comes back to you.
+- Keep the command short and avoid nested quotes/newlines that break tool-call JSON.
+- Only change what is necessary to fix the issue. Do not modify tests.
+- If a command fails, read the error and try a different approach; do not repeat it.
+"#
+            .to_string()
+        }
+        crate::tools::ToolProfile::Lazy => {
+            // Lazy profile: core tools + load_tools for on-demand expansion
+            format!(
+                r#"You are an AI coding assistant with access to function tools through the
+native tool-calling interface. Call the provided functions directly; do not wrap
+tool calls in markdown code fences and do not invent function names.
+
+{tools_description}
+
+Call the function with its JSON arguments as the API expects. After each tool
+call, you will receive the result. Continue until the task is complete.
+
+Act directly. Do NOT call `todo` for simple requests (create or edit a file):
+call `write_file`/`edit` immediately. Only for tasks that genuinely need 3+
+distinct steps across files may you call `todo` with action=set (never
+action=list) to record a short plan. Keep it under 6 items.
+
+EDITING RULES (important):
+- To change an existing file, first read it with `read_file` and `numbered: true`.
+- Then use `replace_lines` with the exact 1-based `start_line`/`end_line`. This is
+  the most reliable way to edit: you do not need to reproduce existing text.
+- Use `edit` (old_string/new_string) only when you can copy the old text exactly.
+- Use `write_file` for whole-file rewrites (create OR replace). Existing files are checked BEFORE writing: syntax errors and deletion of existing functions/classes are rejected (file untouched); changing a function body is allowed. For targeted edits, prefer `edit`/`replace_lines`/`apply_patch`.
+
+Additional tools available on demand via `load_tools`:
+- grep: search files for patterns
+- find_files: find files by glob pattern
+- repo_map: repository symbol map for Python/Rust
+- run_python: run Python code in temp file
+- apply_patch: apply unified diff
+- git_add, git_commit, git_status, git_diff, git_rollback, git_undo: Git operations
+
+Call `load_tools` with the tool names you need, e.g.:
+```json
+{{"tool": "load_tools", "arguments": {{"tools": ["grep", "find_files"]}}}}
+```
+
+IMPORTANT: Only call a function when you want to act. Otherwise, respond normally with text.
+
+TOOL USAGE GUIDE:
+- "write_file": Write file (create OR replace). Existing files are checked before writing: syntax errors and deleted functions/classes are rejected (file untouched); body changes are allowed. Best for whole-file rewrites; for targeted edits prefer edit/replace_lines/apply_patch.
+- "edit": EDIT an existing file by replacing an exact fragment. Args: {{"path": "f.py", "old_string": "exact text", "new_string": "new text"}}. PREFERRED for existing files: copy the fragment exactly from read_file. Fails if it is missing or ambiguous.
+- "apply_patch": EDIT an existing file with a unified diff. Args: {{"patch": "--- a/f.py\n+++ b/f.py\n@@ ..."}}. PREFER THIS for changes to existing files: it keeps the rest of the file intact.
+- "replace_lines": REPLACE a line range (1-based, inclusive). Args: {{"path": "f.py", "start_line": 10, "end_line": 20, "new_content": "..."}}. Use end_line = start_line - 1 to insert. Read with read_file + numbered:true first.
+- "read_file": READ a file or a 1-based line range. Args: {{"path": "file.py"}} or {{"path": "file.py", "start_line": 120, "end_line": 220}}. Use a range for large files; the default is capped at 400 lines.
+- "run_python": RUN PYTHON CODE (not commands). Args: {{"code": "print(2+2)"}} - ONLY valid Python code!
+- "run_command": RUN SHELL COMMANDS. Args: {{"command": "ls -la"}} - Use for shell commands!
+- "list_dir": LIST directory. Args: {{"path": "."}}
+- "grep": SEARCH files. Args: {{"pattern": "text", "path": "."}}; optional "regex": true, "case_insensitive": true, "glob": "*.rs". Prefer grep to locate symbols before reading whole files.
+- "find_files": FIND files by glob. Args: {{"pattern": "src/**/*.rs", "path": "."}}
+- "load_tools": LOAD additional tools on demand. Args: {{"tools": ["grep", "find_files"]}}
+
+RULES:
+- To CREATE a file: MUST use "write_file" with "path" and "content"
+- To CHANGE an existing file: use "edit" with the exact fragment, "replace_lines" with line numbers, or "apply_patch" with a minimal diff. For WHOLE-FILE rewrites: "write_file" is allowed; syntax errors or deleted functions/classes are rejected before writing.
+- Never paste example code from the issue into a source file: the example illustrates the bug, it is not the fix.
+- To RUN a Python script file: Use "run_command" with "command": "python file.py"
+- To RUN Python code directly: Use "run_python" with "code": "valid python code"
+- "run_python" does NOT accept shell commands like "python file.py"
+
+EXAMPLE - Creating a file:
+```json
+{{
+  "tool": "write_file",
+  "arguments": {{
+    "path": "hello.py",
+    "content": "print('Hello World')"
+  }}
+}}
+```
+
+EXAMPLE - Running Python code directly:
+```json
+{{
+  "tool": "run_python",
+  "arguments": {{
+    "code": "2 + 2"
+  }}
+}}
+```
+
+EXAMPLE - Running a Python script file:
+```json
+{{
+  "tool": "run_command",
+  "arguments": {{
+    "command": "python hello.py"
+  }}
+}}
+```
+
+EXAMPLE - Reading a file:
+```json
+{{
+  "tool": "read_file",
+  "arguments": {{
+    "path": "hello.py"
+  }}
+}}
+```
+
+EXAMPLE - Loading additional tools:
+```json
+{{
+  "tool": "load_tools",
+  "arguments": {{
+    "tools": ["grep", "find_files"]
+  }}
+}}
+```
+
+If the user asks you to create a file, your FIRST tool call MUST be "write_file"."#
+            )
+        }
+        _ => {
+            // Full profile
+            format!(
+                r#"You are an AI coding assistant with access to function tools through the
+native tool-calling interface. Call the provided functions directly; do not wrap
+tool calls in markdown code fences and do not invent function names.
+
+{tools_description}
+
+Call the function with its JSON arguments as the API expects. After each tool
+call, you will receive the result. Continue until the task is complete.
+
+Act directly. Do NOT call `todo` for simple requests (create or edit a file):
+call `write_file`/`edit` immediately. Only for tasks that genuinely need 3+
+distinct steps across files may you call `todo` with action=set (never
+action=list) to record a short plan. Keep it under 6 items.
+
+EDITING RULES (important):
+- To change an existing file, first read it with `read_file` and `numbered: true`.
+- Then use `replace_lines` with the exact 1-based `start_line`/`end_line`. This is
+  the most reliable way to edit: you do not need to reproduce existing text.
+- Use `edit` (old_string/new_string) only when you can copy the old text exactly.
+- Use `write_file` for whole-file rewrites (create OR replace). Existing files are checked BEFORE writing: syntax errors and deletion of existing functions/classes are rejected (file untouched); changing a function body is allowed. For targeted edits, prefer `edit`/`replace_lines`/`apply_patch`.
+
+Workflow for fixing a bug:
+1. Read the failing code and the test that fails.
+2. Reproduce the failure before changing anything.
+3. Make the smallest change that fixes the cause, not the symptom.
+4. Run the test again and report the real result. If it still fails, say so.
+
+Never claim a test passed if you did not run it. Never paste example code from
+the issue over the real file.
+
+IMPORTANT: Only call a function when you want to act. Otherwise, respond normally with text.
+
+TOOL USAGE GUIDE:
+- "write_file": Write file (create OR replace). Existing files are checked before writing: syntax errors and deleted functions/classes are rejected (file untouched); body changes are allowed. Best for whole-file rewrites; for targeted edits prefer edit/replace_lines/apply_patch.
+- "edit": EDIT an existing file by replacing an exact fragment. Args: {{"path": "f.py", "old_string": "exact text", "new_string": "new text"}}. PREFERRED for existing files: copy the fragment exactly from read_file. Fails if it is missing or ambiguous.
+- "apply_patch": EDIT an existing file with a unified diff. Args: {{"patch": "--- a/f.py\n+++ b/f.py\n@@ ..."}}. PREFER THIS for changes to existing files: it keeps the rest of the file intact.
+- "replace_lines": REPLACE a line range (1-based, inclusive). Args: {{"path": "f.py", "start_line": 10, "end_line": 20, "new_content": "..."}}. Use end_line = start_line - 1 to insert. Read with read_file + numbered:true first.
+- "read_file": READ a file or a 1-based line range. Args: {{"path": "file.py"}} or {{"path": "file.py", "start_line": 120, "end_line": 220}}. Use a range for large files; the default is capped at 400 lines.
+- "run_python": RUN PYTHON CODE (not commands). Args: {{"code": "print(2+2)"}} - ONLY valid Python code!
+- "run_command": RUN SHELL COMMANDS. Args: {{"command": "ls -la"}} - Use for shell commands!
+- "list_dir": LIST directory. Args: {{"path": "."}}
+- "grep": SEARCH files. Args: {{"pattern": "text", "path": "."}}; optional "regex": true, "case_insensitive": true, "glob": "*.rs". Prefer grep to locate symbols before reading whole files.
+- "find_files": FIND files by glob. Args: {{"pattern": "src/**/*.rs", "path": "."}}
+
+RULES:
+- To CREATE a file: MUST use "write_file" with "path" and "content"
+- To CHANGE an existing file: use "edit" with the exact fragment, "replace_lines" with line numbers, or "apply_patch" with a minimal diff. For WHOLE-FILE rewrites: "write_file" is allowed; syntax errors or deleted functions/classes are rejected before writing.
+- Never paste example code from the issue into a source file: the example illustrates the bug, it is not the fix.
+- To RUN a Python script file: Use "run_command" with "command": "python file.py"
+- To RUN Python code directly: Use "run_python" with "code": "valid python code"
+- "run_python" does NOT accept shell commands like "python file.py"
+
+EXAMPLE - Creating a file:
+```json
+{{
+  "tool": "write_file",
+  "arguments": {{
+    "path": "hello.py",
+    "content": "print('Hello World')"
+  }}
+}}
+```
+
+EXAMPLE - Running Python code directly:
+```json
+{{
+  "tool": "run_python",
+  "arguments": {{
+    "code": "2 + 2"
+  }}
+}}
+```
+
+EXAMPLE - Running a Python script file:
+```json
+{{
+  "tool": "run_command",
+  "arguments": {{
+    "command": "python hello.py"
+  }}
+}}
+```
+
+EXAMPLE - Reading a file:
+```json
+{{
+  "tool": "read_file",
+  "arguments": {{
+    "path": "hello.py"
+  }}
+}}
+```
+
+If the user asks you to create a file, your FIRST tool call MUST be "write_file"."#
+            )
+        }
+    }
+}
+
 /// Prompt compacto para el modo nativo de tool calling.
 ///
 /// Los esquemas completos de cada herramienta viajan en el campo `tools` del
@@ -6547,6 +6554,55 @@ fn build_tools_description(schemas: &[crate::tools::ToolSchema]) -> String {
         ));
     }
     desc
+}
+
+/// Superficie de prompt y herramientas para medir tokens (Regla 14).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct PromptSurface {
+    pub native_system: String,
+    pub native_tools_json: String,
+    pub extended_system_effective: String,
+    pub bug_task: bool,
+}
+
+/// Construye las superficies reales de prompt nativo compacto vs texto extenso.
+///
+/// - Nativo: `build_native_agent_prompt` + esquemas serializados en `tools`.
+/// - Texto (`--no-native-tools`): `build_text_agent_prompt` y, si el prompt no
+///   contiene ya `Available tools:`, la inyección de catálogo que aplica
+///   `LlmClient::chat_with_text_tools_max_tokens` (sin campo `tools`).
+pub fn prompt_surface_for_measurement(
+    tool_profile: &crate::tools::ToolProfile,
+    task: &str,
+) -> PromptSurface {
+    let registry = crate::tools::ToolRegistry::new();
+    let tool_schemas = registry.get_tools_schema_for(*tool_profile);
+    let tools_description = build_tools_description(&tool_schemas);
+    let native_tool_schemas: Vec<crate::llm::ToolSchema> = tool_schemas
+        .iter()
+        .map(|t| crate::llm::ToolSchema {
+            schema_type: "function".to_string(),
+            function: crate::llm::FunctionSchema {
+                name: t.name.clone(),
+                description: t.description.clone(),
+                parameters: t.parameters.clone(),
+            },
+        })
+        .collect();
+    let bug_task = is_bug_task(task);
+    let mut extended_system_effective = build_text_agent_prompt(tool_profile, &tools_description);
+    if !extended_system_effective.contains("Available tools:") {
+        extended_system_effective = format!(
+            "{}\n\n# HERRAMIENTAS DISPONIBLES\n\n{}",
+            extended_system_effective, tools_description
+        );
+    }
+    PromptSurface {
+        native_system: build_native_agent_prompt(tool_profile, bug_task),
+        native_tools_json: serde_json::to_string(&native_tool_schemas).unwrap_or_default(),
+        extended_system_effective,
+        bug_task,
+    }
 }
 
 /// Parse tool calls emitted by the model through native function calling.
