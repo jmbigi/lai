@@ -220,4 +220,17 @@ Assisted-by: Command Code (commandcode.ai)
 - **Servidores compartidos** `:18080/:18081` (llama-server base + LoRA) ociosos; no se matan ni reinician sin la orden exclusiva `toma los puertos`; no se duplican runs LoRA/Docker terminados.
 - **Rama aislada** `feat/oracle-integrity-auto` (`ad82727`, empujada): cableado caliente del oráculo en `auto` (`AutoEvidence.oracle_integrity` + `decide_auto` + `verify_clean`, orden de gates `--verify`, política `allow_new_tests`); el núcleo puro y los tests ya están en `main` por `346381f`/`0591bd2`; la integración de producción se revisa como PR, no a ciegas en el árbol compartido.
 
+---
+
+## Addendum 2026-12-19 — Metodología reforzada y subida verificada #7 84→87
+
+**Metodología (regla reforzada por el operador):** investigar y analizar (estado real, código, datos, fuentes) → hacer/mejorar (cambio mínimo medible) → probar (tests/fixtures) → ejecutar/realizar la medición → validar (checkers, antes/después, evidencia reproducible) → documentar (Regla 10/21/22) → commit/push con guardas y sin inflar. Las notas se mueven solo con evidencia nueva; las cifras externas son contexto, no medición de lai (Regla 17/24/25). «Seguir siempre las reglas del proyecto LAI.»
+
+**Antes/después (Regla 10/22), #7 Verificación determinista: 84→87.**
+- Diagnóstico: la campaña real de bucle n=16 (2026-12-18) produjo una aceptación inválida con el test reescrito/vaciado (`-999` no ejecutado) y verde de pytest en workspace; el tablero dejaba como siguiente mejora de #7 «añadir mutación y oráculo independiente en tareas de aceptación».
+- Cambio verificado vivo en `main` (no por memoria): oráculo en `test_manifest.rs` (`oracle_tampered`, `oracle_integrity_ok`, `accepted_but_invalid`), `AutoEvidence.oracle_integrity_ok` y gate fail-closed de `decide_auto` (`acceptance.rs:277`, `Some(false)` rechaza; `None` = sin framework o puerta fuerte `--verify`/verify-clean diferida), cálculo en `commands.rs:4469-4512` que conserva el veredicto para memoria episódica.
+- Prueba real 2026-12-19 en `origin/main` `ad89b66`: `cargo test --lib oracle` = 5 passed; `cargo test --lib acceptance` = 9 passed; `pytest tests/test_real_campaign_oracle.py -q` = 14 passed (27 total); `6ffaa60`, `346381f`, `0591bd2` ancestros de HEAD.
+- Límites (por qué no 90+): el fail-closed cubre el modo simple de `auto`; la integración e2e de verify-clean en worktree limpio/manifiesto congelado con `allow_new_tests` sigue en la rama aislada `feat/oracle-integrity-auto` (`ad82727`, PR); las mutaciones cubren manipulación de tests/manifiesto y oráculos extra (una clase de fallo real), no campaña amplia de mutantes con kill rate; falta medición repetida de baja varianza, regresión automatizada a escala y validación externa (banda 90–100, Regla 21/22/24).
+- Resto de categorías (excepto 13/14): mismo ciclo; las que dependen de modelo local real (#3,#4,#9,#11,#12,#16) exigen n≥30 preregistrado y el lane GPU/eval compartido —sin duplicar runs ni matar el productor activo—; las deterministas se refuerzan offline con tests/mediciones y su nota sube solo con evidencia. No se llevan 18 notas a 99 por edición manual: sería fabricar medición.
+
 Assisted-by: Command Code (commandcode.ai)
