@@ -298,4 +298,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Validación**: `cargo test --lib external_verifiers` **16 passed**; `cargo test --test formal_verifier_battery` (2 passed, 1 ignored); batería real `--ignored` 42/0/0; `cargo clippy --all-targets -- -D warnings` OK; `cargo fmt --check` OK; checkers de gobernanza y docs-index a validar en el commit. Límites: TLC/Crown/Marabou/ERAN no instalados (solo fail-closed), batería curada pequeña (no benchmarks formales externos), `auto` mantiene e2e 2/2 Z3 sin campaña con modelos reales, timings dependientes de máquina; sin validación externa. **#18 82→86.**
 - No se toca el WIP del productor (su `41ce8cf` de benchmark OOD quedó en `origin/main` antes de este cambio) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (8) — Batería e2e real de sandbox Linux+bwrap (#17 80→84)
+
+**Regla 10/18/22/24 (antes/después).** Los tests de `sandbox.rs` cubrían argv y estados simulados, sin ejecutar `bwrap` real; el tablero pedía matriz Linux/Windows/macOS con fallo cerrado y red bloqueada. `bwrap 0.11.1` y Landlock están presentes en esta máquina (kernel 7.0.0-48). Se añadió `lai_rust/tests/sandbox_real_e2e.rs` (1 test `#[ignore]` Linux+bwrap) que ejecuta 7 comandos reales con `build_command_full(..., required=true, allow_net, preflight())`.
+
+- **Resultado real (2026-12-19)**: `preflight: sandbox: disponible (bubblewrap, opt-in, red bloqueada)`; **7/7 escenarios OK, 0 fallos, 293 ms totales**: `write_inside_workspace` (exit 0, 30 ms, persiste en host), `write_outside_denied` (`/etc` → `Sistema de archivos de solo lectura`, exit 1, 23 ms, sin archivo en host), `private_tmp` (exit 0, 62 ms, no visible en `/tmp` host), `env_scrubbed` (exit 0, 43 ms, sin `GITHUB_TOKEN`/`AWS_SECRET_ACCESS_KEY`/`SSH_AUTH_SOCK`), `cwd_is_workspace` (exit 0, 17 ms), `network_blocked_default` (`BLOCKED ConnectionRefusedError`, exit 3, 61 ms), `network_allowed_explicit` (`CONNECTED`, exit 0, 57 ms con `--share-net`). Evidencia en `DOCS/MEDICION_SANDBOX_REAL_LINUX_2026-12-19.md`.
+- **Validación**: `cargo test --test sandbox_real_e2e -- --ignored --nocapture` 7/7; `cargo test --lib sandbox` **17 passed / 0 failed / 8 ignored** (incluye `sandbox_crossplatform` y fail-closed `required_without_sandbox_is_an_error_not_a_fallback`); `cargo clippy --all-targets -- -D warnings` OK; `cargo fmt --check` OK; checkers de gobernanza/docs-index a validar en el commit. **#17 80→84.**
+- **Límites**: solo Linux/bwrap ejecutado; Windows (Docker Desktop/AppContainer) y macOS (Seatbelt) solo con tests de abstracción/argv; Landlock presente en LSM pero el guard L3 (`landlock.rs`/`landlock_guard`) no se midió en esta batería; opt-in por defecto; `tests live` siguen ignorados en `make check`; tiempos dependientes de la máquina. Siguiente: matriz real Win/macOS + Landlock L3 e2e.
+- No se toca el WIP del productor (L1 canary: `validate_agentic_ab_tasks.py`, `PREREGISTRO_V9_L1`, `canary_L1*`, `build_agentic_canary_l1.py`) ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)
