@@ -115,6 +115,10 @@ describe what was true on their date.
 | [PREREGISTRO_AGENTIC_PASSK_CANARY2_2026-12-18.md](PREREGISTRO_AGENTIC_PASSK_CANARY2_2026-12-18.md) | Pre-registro de pass@k con verificador (best-of-k) sobre el canario v2 |
 | [PREREGISTRO_ADAPTADOR_V3_2026-12-18.md](PREREGISTRO_ADAPTADOR_V3_2026-12-18.md) | Pre-registro del adaptador v3 (contenido exacto verificado): hipótesis de cierre y criterios |
 | [MEDICION_ADAPTADOR_V3_2026-12-18.md](MEDICION_ADAPTADOR_V3_2026-12-18.md) | v3: 0/16 cierre y **24,3 %** de mutaciones válidas (v2: 51,2 %); el contenido exacto no cierra y degrada el formato; no se despliega |
+| [PREREGISTRO_ADAPTADOR_1_5B_2026-12-18.md](PREREGISTRO_ADAPTADOR_1_5B_2026-12-18.md) | Pre-registro de especializar 1.5B; **descartado** por indicación del operador (modelos más livianos) |
+| [PREREGISTRO_ADAPTADOR_V4_2026-12-19.md](PREREGISTRO_ADAPTADOR_V4_2026-12-19.md) | Pre-registro de v4 (transcripciones tarea+archivo→edición exacta) |
+| [MEDICION_ADAPTADOR_V4_2026-12-19.md](MEDICION_ADAPTADOR_V4_2026-12-19.md) | v4: el adaptador fija `src/main.rs` (sesgo del dataset) y el gate aborta con 0 mutaciones válidas |
+| [MEDICION_ADAPTADOR_V5_V6_2026-12-19.md](MEDICION_ADAPTADOR_V5_V6_2026-12-19.md) | v5 (datos curados) fija `edit`; v6 (balanceado) 1/32 vs 3/32 y p95 18 s vs 116 s: formato y latencia, no cierre |
 | [MEDICION_AGENTIC_PASSK_CANARY2_2026-12-18.md](MEDICION_AGENTIC_PASSK_CANARY2_2026-12-18.md) | pass@3 con oráculo perfecto: base 0/16 y v2 1/16 (p=1,0); el fallo del 0,5B es sistemático y repetir no rescata |
 | [PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md](PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md) | Pre-registro del refinador determinista sobre 32 instancias SWE congeladas, hipótesis y regla de decisión |
 | [MEDICION_SWE_REFINADOR_N32_2026-12-18.md](MEDICION_SWE_REFINADOR_N32_2026-12-18.md) | Refinador n=32: baseline 5/32 vs refinado 5/32; rechaza 2/32 que tocan tests; corrige un `apply_failed` por marcador de fin de archivo |

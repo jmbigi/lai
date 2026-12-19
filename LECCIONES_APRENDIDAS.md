@@ -659,3 +659,11 @@ El adaptador v3 (540 ejemplos de contenido exacto, loss 0,043) cerró 0/16 y baj
 las mutaciones válidas de 51,2 % a 24,3 %, con más errores. En 0,5B el contenido
 exacto interfiere con el formato. No se despliega; la palanca real es un modelo
 con capacidad medida. Registrada como `L-2026-139`.
+
+## 2026-12-19 — El sesgo del dataset domina al adaptador
+
+v4 fijó `src/main.rs`; v5 fijó `edit`; v6 (balanceado) quedó en 1/32 vs 3/32 de
+la base, aunque con p95 18 s vs 116 s. La especialización sintética en 0,5B
+compra formato y velocidad, no corrección. Antes de reentrenar hay que curar
+rutas y balancear herramientas; para cerrar tareas, data flywheel con profesor
+verificado o un modelo con capacidad medida. Registrada como `L-2026-140`.

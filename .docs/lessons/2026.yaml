@@ -2486,3 +2486,21 @@
     modelo con capacidad medida (1.7b/7b) en vez de insistir en el 0,5B.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-140
+  proyecto: lai
+  fase: medicion
+  categoria: especializacion
+  problema: >-
+    Tres iteraciones de datos sobre el mismo 0,5B: v4 (transcripciones edit) fijo
+    src/main.rs y dejo de mutar; v5 (tool-call curado + transcripciones) fijo
+    edit y tampoco muto; v6 (balanceado con creacion) dio 1/32 vs base 3/32
+    (p=0,625) pero p95 18 s vs 116 s. El sesgo del dataset domino al adaptador.
+  recomendacion: >-
+    Curar el dataset de origen (deduplicar rutas, balancear write_file vs edit)
+    antes de reentrenar, y no usar la loss como criterio. La especializacion
+    sintetica en 0,5B compra formato y velocidad, no correccion: para cerrar
+    tareas hace falta data flywheel con profesor local verificado o un modelo
+    con capacidad medida. Medir siempre con gate y n>=32.
+  estado: implementada
+  fecha: 2026-12-19
