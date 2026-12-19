@@ -379,4 +379,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Límites**: colector HTTP mock local (no OTel Collector/Jaeger externo); batch con defaults SDK (delay 5 s, lote 512, flush al shutdown); IDs deterministas por scope (no aleatorios globalmente, colisión teórica); sin clientes ACP externos; tokens de streaming desconocidos sin `usage`; `otel` opt-in; un host/proceso; sin validación externa → **#19 87→89 (+2)**, no 90.
 - No se toca el WIP del productor (`scripts/data_flywheel.py`, flywheel v10 en curso) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (15) — Auditoría OSV.dev real + cruce RustSec (#20 86→89)
+
+**Regla 10/12/15/17/18/22/24 (antes/después).** El tablero dejaba #20 en 86 y pedía «Añadir cargo audit/OSV o refresco programado de la base RustSec en CI».
+
+- **Cambio**: `scripts/osv_audit.py` consulta OSV.dev (`/v1/querybatch` en lotes, `/v1/vulns/<id>` con errores reportados), agrupa aliases GHSA↔RUSTSEC sin doble conteo, clasifica informativos (reutilizando `rustsec-advisories.json` + resumen unsound/unmaintained) vs vulnerables, compara con RustSec local y falla cerrado (exit 2 si incompleta). Artifact `osv-findings.json`, target opcional `make osv-audit` (fuera de `make check` para no exigir red), 9 tests en `tests/test_osv_audit.py`.
+- **Resultado real (2026-12-19)**: `python3 scripts/osv_audit.py --json-out osv-findings.json` → exit 0, `complete=true`; **330 paquetes crates.io** (1 omitido de 331), 9 IDs crudos → **7 grupos por alias**, **0 vulnerabilidades activas, 7 informativos activos** (difference, atty unsound, atty unmaintained, paste, lru unsound ×2, chrono); **RustSec local 7 ids, 7/7 grupos coinciden, `osv_only=[]`, `rustsec_only=[]`** (acuerdo exacto dos fuentes); artifact 3,5 KB; `pytest tests/test_osv_audit.py -q` 9 passed. Evidencia en `DOCS/MEDICION_OSV_AUDIT_2026-12-19.md`.
+- **Límites**: red necesaria (fuera de `make check`, target opcional); instantánea puntual sin refresco programado en CI cloud (no hay CI cloud; queda cron/CI local); 1 paquete no-crates.io omitido; clasificación/severidad OSV heurística; 7 informativos en deps transitivas sin reemplazar; `tests live` fuera de `make check`; sin validación externa → **#20 86→89 (+3)**, no 90.
+- No se toca el WIP del productor (`scripts/data_flywheel.py`, flywheel v10 en curso) ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)

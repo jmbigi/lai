@@ -1,4 +1,4 @@
-.PHONY: help check metarules autonomy-scores docs-check docs-fix lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check active-inference-check gateway-check sandbox-check swe-estimate swe-register swe-registry vuln-check
+.PHONY: help check metarules autonomy-scores docs-check docs-fix lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check active-inference-check gateway-check sandbox-check swe-estimate swe-register swe-registry vuln-check osv-audit
 
 # Default target
 help:
@@ -17,6 +17,7 @@ help:
 	@echo "  ablate        E0-E8 ablations with a frozen tree"
 	@echo "  docs-fix     Rewrite the generated stats blocks after an intentional CLI change"
 	@echo "  vuln-check   Check Rust dependencies for known vulnerabilities (RustSec via GitHub API)"
+	@echo "  osv-audit    OSV.dev cross-check of Cargo dependencies (network; writes osv-findings.json)"
 	@echo "  lint         Run ruff linter"
 	@echo "  format       Format code with ruff and black"
 	@echo "  type         Run mypy type checker"
@@ -38,6 +39,10 @@ check: compile lint test rust-check active-inference-check docs-check tests-chec
 # Vulnerability check (RustSec advisories for high-profile crates)
 vuln-check:
 	python3 scripts/check_vulns.py
+
+# OSV.dev cross-check (network; opcional, fuera de make check)
+osv-audit:
+	python3 scripts/osv_audit.py --json-out osv-findings.json
 
 # Metarules: ruleset, guardrails, traceability, lessons and secrets.
 metarules:

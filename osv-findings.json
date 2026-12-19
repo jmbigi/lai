@@ -1,0 +1,159 @@
+{
+  "tool": "osv_audit",
+  "endpoint": "https://api.osv.dev",
+  "generated_at": "2026-12-19T20:21:12.765118+00:00",
+  "packages_crates_io": 330,
+  "skipped_packages": 1,
+  "complete": true,
+  "raw_ids": 9,
+  "groups": 7,
+  "active_groups": 7,
+  "vulnerabilities": 0,
+  "informational": 7,
+  "withdrawn": 0,
+  "vulnerability_ids": [],
+  "informational_ids": [
+    "RUSTSEC-2020-0095",
+    "RUSTSEC-2021-0145",
+    "RUSTSEC-2024-0375",
+    "RUSTSEC-2024-0436",
+    "RUSTSEC-2026-0002",
+    "RUSTSEC-2026-0253",
+    "RUSTSEC-2026-0543"
+  ],
+  "rustsec_local_ids": 7,
+  "rustsec_matched_groups": [
+    "RUSTSEC-2020-0095",
+    "RUSTSEC-2021-0145",
+    "RUSTSEC-2024-0375",
+    "RUSTSEC-2024-0436",
+    "RUSTSEC-2026-0002",
+    "RUSTSEC-2026-0253",
+    "RUSTSEC-2026-0543"
+  ],
+  "osv_only_groups": [],
+  "rustsec_only_ids": [],
+  "findings": [
+    {
+      "canonical_id": "RUSTSEC-2020-0095",
+      "ids": [
+        "RUSTSEC-2020-0095"
+      ],
+      "packages": [
+        "difference@2.0.0"
+      ],
+      "kind": "informational",
+      "informational": "unmaintained",
+      "summaries": [
+        "difference is unmaintained"
+      ],
+      "severity": [],
+      "withdrawn": false
+    },
+    {
+      "canonical_id": "RUSTSEC-2021-0145",
+      "ids": [
+        "GHSA-g98v-hv3f-hcfr",
+        "RUSTSEC-2021-0145"
+      ],
+      "packages": [
+        "atty@0.2.14"
+      ],
+      "kind": "informational",
+      "informational": "unsound",
+      "summaries": [
+        "Potential unaligned read",
+        "atty potential unaligned read"
+      ],
+      "severity": [
+        "LOW"
+      ],
+      "withdrawn": false
+    },
+    {
+      "canonical_id": "RUSTSEC-2024-0375",
+      "ids": [
+        "RUSTSEC-2024-0375"
+      ],
+      "packages": [
+        "atty@0.2.14"
+      ],
+      "kind": "informational",
+      "informational": "unmaintained",
+      "summaries": [
+        "`atty` is unmaintained"
+      ],
+      "severity": [],
+      "withdrawn": false
+    },
+    {
+      "canonical_id": "RUSTSEC-2024-0436",
+      "ids": [
+        "RUSTSEC-2024-0436"
+      ],
+      "packages": [
+        "paste@1.0.15"
+      ],
+      "kind": "informational",
+      "informational": "unmaintained",
+      "summaries": [
+        "paste - no longer maintained"
+      ],
+      "severity": [],
+      "withdrawn": false
+    },
+    {
+      "canonical_id": "RUSTSEC-2026-0002",
+      "ids": [
+        "GHSA-rhfx-m35p-ff5j",
+        "RUSTSEC-2026-0002"
+      ],
+      "packages": [
+        "lru@0.12.5"
+      ],
+      "kind": "informational",
+      "informational": "unsound",
+      "summaries": [
+        "`IterMut` violates Stacked Borrows by invalidating internal pointer"
+      ],
+      "severity": [
+        "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N/E:U",
+        "LOW"
+      ],
+      "withdrawn": false
+    },
+    {
+      "canonical_id": "RUSTSEC-2026-0253",
+      "ids": [
+        "RUSTSEC-2026-0253"
+      ],
+      "packages": [
+        "lru@0.12.5"
+      ],
+      "kind": "informational",
+      "informational": "unsound",
+      "summaries": [
+        "Potential use-after-free due to lack of panic safety in `LruCache::pop()`"
+      ],
+      "severity": [],
+      "withdrawn": false
+    },
+    {
+      "canonical_id": "RUSTSEC-2026-0543",
+      "ids": [
+        "RUSTSEC-2026-0543"
+      ],
+      "packages": [
+        "chrono@0.4.46"
+      ],
+      "kind": "informational",
+      "informational": "unmaintained",
+      "summaries": [
+        "chrono is unmaintained"
+      ],
+      "severity": [],
+      "withdrawn": false
+    }
+  ],
+  "detail_errors": []
+}
