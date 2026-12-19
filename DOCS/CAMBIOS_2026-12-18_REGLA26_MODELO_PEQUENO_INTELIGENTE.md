@@ -200,3 +200,24 @@ compartidos ni se sobrescribieron run_ids; los `llama-server` `:18080/:18081` qu
 ociosos y su lane de eval lo cierra el productor paralelo.
 
 Assisted-by: Command Code (commandcode.ai)
+
+---
+
+## Cierre de estado, avance y pendientes — sesion 2026-12-18 (UTC)
+
+### Publicado y verificado en `origin/main`
+- **Arnés de campaña real + oráculo**: `scripts/real_auto_campaign.py`, prereg `PREREGISTRO_BUCLE_REAL_N16`, `MEDICION_BUCLE_REAL_N16`; 8/16 = 0,500 [0,280–0,720], umbral preregistrado 0,80 no cumplido -> `#4` permanece **79**. Oráculo endurecido: tests congelados en copia limpia, detección de manipulación (`wrong-but-valid`, tarea 11), breaker INFRA y CPS; Python `6ffaa60` (+14 tests), núcleo Rust `oracle_integrity`/`accepted_but_invalid` `346381f` (+4 tests, `cargo fmt`, lib compila); cableado fail-closed de `decide_auto` en rama aislada `feat/oracle-integrity-auto` (`ad82727`, empujada; equivalente integrado a `main` por el workstream en `0591bd2`).
+- **Regla 26** (SLM inteligente, no depender de LLMs grandes) en `DOCUMENTACION_REGLAS`, `AGENTS.md`, `README.md`, `ROADMAP`; investigación primaria 15/15 referencias 2025–26 verificadas (arXiv/OpenAlex), cifras de la crítica como punteros, no medición de lai.
+- **Workstream eval LoRA/SWE/canary/reparación**: corridas terminadas y confirmadas por su flujo (`794227c`, `05838bd`, `2444d83`, `d5650cd`, `49199dd`, `91ac508`, `fac79ea`, `53f99a9`, `a2cf5b6`); run nulo `20261218T122450Z` preservado como INFRA; run válido `20261218T145400Z` (`ab-n32-it8`).
+
+### Veredictos de tablero (sin inflar)
+`#13` **50** — juicio de banda 41–60 registrado por el workstream por fiabilidad de acción (mutaciones válidas 47–67 % vs 14–21 %, Fisher en 5 corridas, p95 ~5× menor), **no** superioridad LoRA: cierre 0–9 %, A/B n=32 3–4/32 vs 2–3/32, McNemar p=1,0/0,6875, FP 0, MDE 100 pp / 4–6 discordantes; canary held-out 0/16 vs 1/16; reparación guiada 2/32 vs 4/32 sin replicación pareada (3/32 vs 3/32, p=1,0, efecto ruido, `49199dd`); olvido solo general (MMLU/C-Eval n=5224, Δ+4,54 pp `Deployable`), fuga 16/24. `#14` **45** — refinador SWE higiene `5/32 vs 5/32`, 2 test-touch rechazados, `apply_failed` EOF corregido; no resolución. `#16` **75** — árbol activo 3b/7b/14b pero hoja agota tool calls y `incomplete` se recupera por bucle clásico; cuello de mecanismo, no tamaño.
+
+### Pendientes (no ejecutados; lane workstream/operador o compuerta compartida)
+- **WIP sin confirmar del productor especialista** al cierre: `scripts/data_flywheel.py`, `scripts/validate_agentic_ab_tasks.py`, `experiments/agentic_ab/canary_v3.json`, `canary_v3_solutions.json`, `experiments/especializacion/data/flywheel_v8.jsonl`, `scripts/build_agentic_canary_v3.py`, `DOCS/PREREGISTRO_FLYWHEEL_V8_2026-12-19.md`, `DOCS/PREREGISTRO_AGENTIC_TOOLNAME_GUARD_2026-12-18.md`, `DOCS/REGISTRO_SWE.md`, `swebench/data/registry.jsonl`. Se integran por el flujo del productor con su gate (`py_compile`/secreto/índice) y su propio commit; CommandCode no los barre con `git add -A` ni confirma código vivo sin revisión (Regla 23/24). Al cierre, `data_flywheel.py` + `validate_agentic_ab_tasks.py` se confirmaron en `27db578`; el resto permanece sin trackear como WIP del workstream.
+- **Flywheel de especialización (siguiente mejora grande, preregistrar ANTES de entrenar):** manifest de procedencia + split por 20 familias held-out (cerrar fuga 16/24), solo trayectorias con oráculo congelado + verify-clean + 0 FP; reparación guiada como generador candidato condicionado a replicación pareada/alternada; QLoRA v8 gateado por canario v3 post-entrenamiento, olvido agéntico y potencia/discordantes n≥51 (MDE ≤10 pp); cuantización GGUF y serve `--lora` aislado; despliegue opt-in medido, nunca routing por defecto.
+- **Olvidado agéntico:** suite sobre tareas de agente (cierre de herramienta, 0 FP, reparación), no solo MMLU/C-Eval.
+- **Servidores compartidos** `:18080/:18081` (llama-server base + LoRA) ociosos; no se matan ni reinician sin la orden exclusiva `toma los puertos`; no se duplican runs LoRA/Docker terminados.
+- **Rama aislada** `feat/oracle-integrity-auto` (`ad82727`, empujada): cableado caliente del oráculo en `auto` (`AutoEvidence.oracle_integrity` + `decide_auto` + `verify_clean`, orden de gates `--verify`, política `allow_new_tests`); el núcleo puro y los tests ya están en `main` por `346381f`/`0591bd2`; la integración de producción se revisa como PR, no a ciegas en el árbol compartido.
+
+Assisted-by: Command Code (commandcode.ai)
