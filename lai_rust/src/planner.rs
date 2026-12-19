@@ -493,13 +493,191 @@ fn has_verifiable_detail(task: &str, normalized: &str) -> bool {
         .any(|term| contains_term(normalized, term))
 }
 
-/// Analiza un enunciado de requisito en busca de ambigüedad determinista.
-///
-/// No comprende semántica: marca señales léxicas observables (texto vacío,
-/// términos vagos, placeholders, falta de archivo/símbolo objetivo en una
-/// tarea de código y falta de criterio verificable). Referencia: ISO/IEC/IEEE
-/// 29148:2018 (requisitos no ambiguos y verificables).
-pub fn analyze_requirement_text(task: &str) -> Vec<RequirementWarning> {
+/// Resultado del análisis de un documento de requisito estructurado.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RequirementDocumentAnalysis {
+    pub statement: String,
+    pub has_acceptance_criteria: bool,
+    pub has_traceability: bool,
+    pub warnings: Vec<RequirementWarning>,
+}
+
+fn flush_placeholder_token(token: &str, markers: &mut Vec<&'static str>) {
+    let trimmed = token.trim_matches('-');
+    let code = match trimmed {
+        "TODO" => "todo",
+        "TBD" | "tbd" => "tbd",
+        "FIXME" | "fixme" => "fixme",
+        "XXX" => "xxx",
+        _ => return,
+    };
+    if !markers.contains(&code) {
+        markers.push(code);
+    }
+}
+
+/// Detecta marcadores placeholder por token exacto, evitando falsos positivos
+/// reales en español («Todo requisito…») y en convenciones de nombre
+/// (`REQ-XXX.md`).
+fn find_placeholders(original: &str) -> Vec<&'static str> {
+    let mut markers: Vec<&'static str> = Vec::new();
+    let mut token = String::new();
+    for ch in original.chars() {
+        if ch.is_alphanumeric() || ch == '_' || ch == '-' {
+            token.push(ch);
+        } else {
+            flush_placeholder_token(&token, &mut markers);
+            token.clear();
+        }
+    }
+    flush_placeholder_token(&token, &mut markers);
+    if original.contains("???") && !markers.contains(&"???") {
+        markers.push("???");
+    }
+    markers
+}
+
+fn strip_yaml_frontmatter(markdown: &str) -> &str {
+    if let Some(rest) = markdown.strip_prefix("---\n") {
+        if let Some(pos) = rest.find("\n---\n") {
+            return &rest[pos + 5..];
+        }
+    }
+    markdown
+}
+
+fn collapse_whitespace(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn markdown_sections(body: &str) -> (Vec<String>, Vec<(String, String)>) {
+    let mut preamble: Vec<String> = Vec::new();
+    let mut sections: Vec<(String, String)> = Vec::new();
+    let mut current: Option<(String, Vec<String>)> = None;
+    for line in body.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("## ") {
+            if let Some((name, lines)) = current.take() {
+                sections.push((name, lines.join("\n")));
+            }
+            current = Some((rest.trim().to_string(), Vec::new()));
+            continue;
+        }
+        if let Some((_, lines)) = current.as_mut() {
+            lines.push(line.to_string());
+        } else {
+            preamble.push(line.to_string());
+        }
+    }
+    if let Some((name, lines)) = current.take() {
+        sections.push((name, lines.join("\n")));
+    }
+    (preamble, sections)
+}
+
+const STATEMENT_SECTION_PRIORITY: [&str; 7] = [
+    "requisito",
+    "requerimiento",
+    "requirement",
+    "descripcion",
+    "description",
+    "objetivo general",
+    "objetivo",
+];
+
+fn heading_matches(heading: &str, key: &str) -> bool {
+    let normalized = normalize_requirement_text(heading);
+    let normalized = normalized.trim().trim_end_matches(':').trim();
+    normalized == key || normalized.starts_with(&format!("{key} "))
+}
+
+fn extract_requirement_statement_from_sections(
+    preamble: &[String],
+    sections: &[(String, String)],
+) -> String {
+    for key in STATEMENT_SECTION_PRIORITY {
+        if let Some((_, text)) = sections
+            .iter()
+            .find(|(heading, text)| heading_matches(heading, key) && !text.trim().is_empty())
+        {
+            return collapse_whitespace(text);
+        }
+    }
+    let mut paragraph: Vec<&str> = Vec::new();
+    for raw in preamble {
+        let line = raw.trim();
+        if line.starts_with('#') {
+            continue;
+        }
+        if line.is_empty() {
+            if !paragraph.is_empty() {
+                break;
+            }
+            continue;
+        }
+        paragraph.push(line);
+    }
+    if paragraph.is_empty() {
+        if let Some((_, text)) = sections.iter().find(|(_, text)| !text.trim().is_empty()) {
+            return collapse_whitespace(text);
+        }
+    }
+    collapse_whitespace(&paragraph.join(" "))
+}
+
+fn section_has_list_item(body: &str) -> bool {
+    body.lines().map(str::trim).any(|line| {
+        if line.is_empty() || line.starts_with('#') {
+            return false;
+        }
+        line.starts_with('-')
+            || line.starts_with('*')
+            || line
+                .chars()
+                .next()
+                .map(|c| c.is_ascii_digit())
+                .unwrap_or(false)
+    })
+}
+
+fn is_criteria_heading(heading: &str) -> bool {
+    let normalized = normalize_requirement_text(heading);
+    let normalized = normalized.trim();
+    normalized.contains("criterios de aceptacion")
+        || normalized.contains("criterio de aceptacion")
+        || normalized.contains("acceptance criteria")
+        || normalized.starts_with("criterios")
+}
+
+fn has_acceptance_criteria_section(sections: &[(String, String)]) -> bool {
+    sections
+        .iter()
+        .any(|(heading, body)| is_criteria_heading(heading) && !body.trim().is_empty())
+}
+
+fn has_measurable_acceptance_criteria(sections: &[(String, String)]) -> bool {
+    sections
+        .iter()
+        .any(|(heading, body)| is_criteria_heading(heading) && section_has_list_item(body))
+}
+
+fn has_traceability_section(sections: &[(String, String)]) -> bool {
+    sections.iter().any(|(heading, body)| {
+        let normalized = normalize_requirement_text(heading);
+        let normalized = normalized.trim();
+        let heading_ok = normalized.contains("trazabilidad")
+            || normalized.contains("traceability")
+            || normalized.contains("referencias de implementacion")
+            || normalized.contains("implementation reference");
+        heading_ok && !body.trim().is_empty() && has_code_target(body)
+    })
+}
+
+fn analyze_requirement_text_internal(
+    task: &str,
+    document_has_criteria: bool,
+    document_has_target: bool,
+) -> Vec<RequirementWarning> {
     let trimmed = task.trim();
     let normalized = normalize_requirement_text(trimmed);
     let words = trimmed.split_whitespace().count();
@@ -511,10 +689,7 @@ pub fn analyze_requirement_text(task: &str) -> Vec<RequirementWarning> {
     }
 
     let mut warnings = Vec::new();
-    let placeholders: Vec<&str> = ["tbd", "todo", "fixme", "???", "xxx"]
-        .into_iter()
-        .filter(|p| contains_term(&normalized, p))
-        .collect();
+    let placeholders = find_placeholders(trimmed);
     if !placeholders.is_empty() {
         warnings.push(RequirementWarning::new(
             "placeholder",
@@ -544,13 +719,13 @@ pub fn analyze_requirement_text(task: &str) -> Vec<RequirementWarning> {
         .iter()
         .any(|verb| contains_term(&normalized, verb));
     if is_code_task {
-        if !has_code_target(trimmed) {
+        if !document_has_target && !has_code_target(trimmed) {
             warnings.push(RequirementWarning::new(
                 "sin-objetivo",
                 "Tarea de código sin archivo ni símbolo objetivo identificable.",
             ));
         }
-        if !has_verifiable_detail(trimmed, &normalized) {
+        if !document_has_criteria && !has_verifiable_detail(trimmed, &normalized) {
             warnings.push(RequirementWarning::new(
                 "sin-criterio",
                 "No indica criterio de aceptación, ejemplo ni resultado esperado verificable.",
@@ -559,6 +734,41 @@ pub fn analyze_requirement_text(task: &str) -> Vec<RequirementWarning> {
     }
 
     warnings
+}
+
+/// Analiza un enunciado de requisito en busca de ambigüedad determinista.
+///
+/// No comprende semántica: marca señales léxicas observables (texto vacío,
+/// términos vagos, placeholders, falta de archivo/símbolo objetivo en una
+/// tarea de código y falta de criterio verificable). Referencia: ISO/IEC/IEEE
+/// 29148:2018 (requisitos no ambiguos y verificables).
+pub fn analyze_requirement_text(task: &str) -> Vec<RequirementWarning> {
+    analyze_requirement_text_internal(task, false, false)
+}
+
+/// Analiza un documento de requisito estructurado (frontmatter + secciones `##`).
+///
+/// Extrae el enunciado normativo (`Requisito` > `Descripción` >
+/// `Objetivo general`, o primer párrafo tras el H1), detecta secciones de
+/// criterios de aceptación y trazabilidad/referencias de implementación, y usa
+/// esa evidencia documental para no marcar `sin-criterio`/`sin-objetivo`
+/// cuando el documento sí aporta criterios u objetivos rastreables.
+pub fn analyze_requirement_document(markdown: &str) -> RequirementDocumentAnalysis {
+    let cleaned = markdown.replace("\r\n", "\n");
+    let body = strip_yaml_frontmatter(&cleaned);
+    let (preamble, sections) = markdown_sections(body);
+    let statement = extract_requirement_statement_from_sections(&preamble, &sections);
+    let has_acceptance_criteria = has_acceptance_criteria_section(&sections);
+    let has_measurable_criteria = has_measurable_acceptance_criteria(&sections);
+    let has_traceability = has_traceability_section(&sections);
+    let warnings =
+        analyze_requirement_text_internal(&statement, has_measurable_criteria, has_traceability);
+    RequirementDocumentAnalysis {
+        statement,
+        has_acceptance_criteria,
+        has_traceability,
+        warnings,
+    }
 }
 
 impl Spec {
