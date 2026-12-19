@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased] - 2026-12-14
 
 ### Added
+- **Regla 29 — profesor cloud excepcional, acotado y solo como conocimiento (2026-12-19)**: excepción acotada a la Regla 0; solo para generar propuestas/datos cuando el profesor local no cubre una familia; nunca envía código del proyecto ni datos de usuario; su salida es dato no confiable y toda propuesta pasa verificación determinista local; cuota/propósito registrados, revocable, nunca dependencia ni decisión crítica. Registro: `DOCS/CAMBIOS_2026-12-19_REGLA29_PROFESOR_CLOUD_ACOTADO.md`.
 - **Regla 26 — Hipótesis de modelo pequeño inteligente (2026-12-18)**: el proyecto no depende de LLMs grandes; vía prioritaria = modelos locales ≤3B (Regla 19) más capaces por herramientas/parsers, memoria/RAG, routing/cascadas con compuerta, reflexión/verificación y especialización LoRA; escalada local mayor explícita y medida, nube prohibida (Regla 0). Investigación primaria por API arXiv (9 referencias) + catálogo Regla 25; registro `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md`. Metarreglas y numeración 1–26.
 - **Fiabilidad de tool-calling en ruta jerárquica (2026-12-18)**: parser CLI/posicional (`replace_lines`, `run_command`) para modelos sin tool calling nativo y harness de corrida real con criterio honesto (`incomplete` y fallback al bucle clásico no cuentan como éxito del árbol); tests de regresión.
 - **Control de `think` (Ollama)**: `LAI_OLLAMA_THINK=0` envía `think: false`
