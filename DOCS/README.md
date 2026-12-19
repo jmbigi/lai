@@ -112,6 +112,8 @@ describe what was true on their date.
 | [MEDICION_AGENTIC_CANARY_2026-12-18.md](MEDICION_AGENTIC_CANARY_2026-12-18.md) | Canario n=16 PRELIMINAR: base 0/16 vs v2 1/16; el adaptador cuadruplica las mutaciones válidas (66,7 % vs 17,2 %) sin cerrar tareas; nota 13 sigue en 45 |
 | [PREREGISTRO_AGENTIC_CANARY_V2_2026-12-18.md](PREREGISTRO_AGENTIC_CANARY_V2_2026-12-18.md) | Pre-registro del tercer set independiente (canario v2) y criterio congelado para subir 50→55 |
 | [MEDICION_AGENTIC_CANARY_V2_2026-12-18.md](MEDICION_AGENTIC_CANARY_V2_2026-12-18.md) | Canario v2: 51,2 % vs 30,0 % de mutaciones válidas, Fisher p=0,071 (no cruza α); 0/16 éxito; **no se sube a 55** y se publica el negativo |
+| [PREREGISTRO_AGENTIC_PASSK_CANARY2_2026-12-18.md](PREREGISTRO_AGENTIC_PASSK_CANARY2_2026-12-18.md) | Pre-registro de pass@k con verificador (best-of-k) sobre el canario v2 |
+| [MEDICION_AGENTIC_PASSK_CANARY2_2026-12-18.md](MEDICION_AGENTIC_PASSK_CANARY2_2026-12-18.md) | pass@3 con oráculo perfecto: base 0/16 y v2 1/16 (p=1,0); el fallo del 0,5B es sistemático y repetir no rescata |
 | [PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md](PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md) | Pre-registro del refinador determinista sobre 32 instancias SWE congeladas, hipótesis y regla de decisión |
 | [MEDICION_SWE_REFINADOR_N32_2026-12-18.md](MEDICION_SWE_REFINADOR_N32_2026-12-18.md) | Refinador n=32: baseline 5/32 vs refinado 5/32; rechaza 2/32 que tocan tests; corrige un `apply_failed` por marcador de fin de archivo |
 | [MEDICION_SERVING_DIAGNOSTICS_2026-12-17.md](MEDICION_SERVING_DIAGNOSTICS_2026-12-17.md) | Diagnóstico estructurado de serving/tool calling L4: backend, formato native/text/none, errores HTTP/transporte y límites |
@@ -247,6 +249,7 @@ describe the state on their date and are not rewritten.
 | [CAMBIOS_2026-12-18_ESCALADA_7B.md](CAMBIOS_2026-12-18_ESCALADA_7B.md) | Escalada local 0,5B→7b con el mismo arnés: 3/32→31/32 y 1/16→14/16; el techo es el modelo; gate corregido para un brazo |
 | [CAMBIOS_2026-12-18_LOCALIZACION_SWE.md](CAMBIOS_2026-12-18_LOCALIZACION_SWE.md) | Localización determinista en SWE: el 7b pasa de inventar la ruta a editar el archivo real, pero sigue 0/8 porque el `old_string` no coincide |
 | [CAMBIOS_2026-12-18_READBEFORE_SWE.md](CAMBIOS_2026-12-18_READBEFORE_SWE.md) | `--env` en el arnés SWE y read-before-edit medido: la guarda funciona, pero tras condensar contexto el modelo usa placeholders; 0/8 |
+| [CAMBIOS_2026-12-18_CALIDAD_PASSK_AVISO.md](CAMBIOS_2026-12-18_CALIDAD_PASSK_AVISO.md) | pass@k negativo (no rescata al 0,5B) y aviso de calidad medida en `auto` con recomendación de escalada |
 | [CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md](CAMBIOS_2026-12-17_TOOLCALL_WINDOWS.md) | Reparación de argumentos de herramientas, guía de Args y comillas `cmd /S /C` en Windows; tests y piloto de memoria |
 | [CAMBIOS_2026-12-17_HARNESS_FASE2.md](CAMBIOS_2026-12-17_HARNESS_FASE2.md) | Procedencia de memoria, contratos jerárquicos opcionales, estado de perfiles lazy y bloqueos de routing/especialización/SWE |
 | [MEDICION_DESBLOQUEO_LORA_SWE_2026-12-17.md](MEDICION_DESBLOQUEO_LORA_SWE_2026-12-17.md) | Conversión LoRA PEFT→GGUF verificada con llama-server y estado real del harness SWE/oracle5; sin subir notas 13/14 |

@@ -2198,6 +2198,25 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     println!("   Model: {}", model);
     println!("   Base URL: {}", base_url);
 
+    // Aviso de calidad **medida** (2026-12-18). Si el modelo elegido está en el
+    // registro local con una tasa de éxito medida por debajo del umbral, se
+    // avisa y se recomienda escalar. No cambia el modelo ni el comportamiento:
+    // la escalada debe ser explícita (Regla 26), nunca silenciosa.
+    // Medido: 0,5B ≈9 % de cierre, qwen3:1.7b ≈88 %, 7b ≈97 % en el mismo arnés.
+    if let Ok(registry) = crate::routing::ModelRegistry::from_env_or_single(base_url, model) {
+        if let Some(profile) = registry
+            .profiles()
+            .iter()
+            .find(|p| p.model == model || p.id == model)
+        {
+            if let Some(rate) = profile.measured_success_rate {
+                if let Some(warning) = quality_warning(rate, quality_warn_threshold(), model) {
+                    eprintln!("{warning}");
+                }
+            }
+        }
+    }
+
     // Load project context (lazy: minimal initial, expand on demand)
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let use_lazy_context = std::env::var("LAI_LAZY_CONTEXT").unwrap_or("1".to_string()) != "0";
@@ -5303,6 +5322,31 @@ fn search_episodic_merged(
     }
     merged.truncate(limit);
     merged
+}
+
+/// Umbral de aviso de calidad medida (default 0,60, configurable).
+fn quality_warn_threshold() -> f32 {
+    std::env::var("LAI_QUALITY_WARN_THRESHOLD")
+        .ok()
+        .and_then(|v| v.trim().parse::<f32>().ok())
+        .filter(|v| (0.0..=1.0).contains(v))
+        .unwrap_or(0.60)
+}
+
+/// Aviso cuando la tasa de éxito **medida** del modelo está por debajo del
+/// umbral. Devuelve `None` si no hay nada que avisar (modelo sin medición o
+/// con tasa suficiente). Función pura para poder probarla.
+fn quality_warning(measured_rate: f32, threshold: f32, model: &str) -> Option<String> {
+    if !measured_rate.is_finite() || measured_rate >= threshold {
+        return None;
+    }
+    Some(format!(
+        "⚠ Calidad medida de '{model}': {:.0} % de tareas cerradas (umbral {:.0} %).\n\
+         Para tareas de agente se midió qwen3:1.7b ≈88 % y qwen2.5-coder:7b ≈97 % con el mismo arnés.\n\
+         Considera escalar explícitamente (--model qwen3:1.7b) o usar un modelo mayor local.",
+        measured_rate * 100.0,
+        threshold * 100.0
+    ))
 }
 
 /// ¿Incluir la salida real del test en el mensaje de reparación?
@@ -13024,6 +13068,20 @@ mod repair_and_verify_tests {
         assert!(prompt.contains("previous syntax error"));
         assert!(prompt.contains("Attempt 2 of 3"));
         assert!(prompt.contains("ONE fenced code block"));
+    }
+
+    /// Regresión 2026-12-18: un modelo medido como malo (0,5B ≈9 %) no debe
+    /// usarse en silencio para tareas de agente; se avisa y se sugiere escalar.
+    /// Un modelo medido bueno no genera aviso.
+    #[test]
+    fn quality_warning_fires_only_below_threshold() {
+        let low = quality_warning(0.09, 0.60, "base-0.5b").expect("debe avisar");
+        assert!(low.contains("9 %"), "{low}");
+        assert!(low.contains("qwen3:1.7b"), "{low}");
+        assert!(quality_warning(0.88, 0.60, "qwen3:1.7b").is_none());
+        assert!(quality_warning(0.60, 0.60, "x").is_none());
+        // Sin medición no hay aviso inventado.
+        assert!(quality_warning(f32::NAN, 0.60, "x").is_none());
     }
 
     /// Regresión 2026-12-18 (SWE con 7b): al detectar un IndentationError el

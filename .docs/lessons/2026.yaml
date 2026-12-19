@@ -2453,3 +2453,19 @@
     tablero depende de no re-etiquetar evidencia no concluyente.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-138
+  proyecto: lai
+  fase: medicion
+  categoria: evaluacion
+  problema: >-
+    Se probo best-of-k con verificador perfecto (pass@3) sobre el canario v2:
+    base 0/16 y adaptado 1/16 (McNemar p=1,0) con 3x coste. El fallo del 0,5B
+    es sistematico (no produce el contenido correcto), no varianza de muestreo.
+  recomendacion: >-
+    No productizar best-of-N para modelos cuyo pass@1 es ~0: el muestreo solo
+    ayuda cuando pass@1 ya es apreciable. Para calidad real, elegir un modelo
+    con tasa medida suficiente (1.7b/7b) y avisar en auto cuando el modelo
+    medido esta por debajo del umbral, sin cambiar el modelo en silencio.
+  estado: implementada
+  fecha: 2026-12-18

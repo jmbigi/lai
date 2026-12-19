@@ -644,3 +644,11 @@ El canario v2 repitió la ventaja del adaptador en mutaciones válidas (51,2 % v
 30,0 %) pero Fisher p=0,071 y sign test p=0,065: no cruza α=0,05. Subir la nota
 por «va en la dirección esperada» habría sido inflarla. Se queda en 50 y se
 publica el negativo. Registrada como `L-2026-137`.
+
+## 2026-12-18 — Muestrear no arregla un fallo sistemático
+
+pass@3 con verificador perfecto sobre el canario v2: base 0/16 y adaptado 1/16
+(p=1,0) con 3× coste. El 0,5B no falla «a veces»: no produce el contenido
+correcto. Best-of-N solo ayuda cuando pass@1 ya es apreciable. La mejora real es
+elegir un modelo con tasa medida suficiente y avisar de la calidad medida.
+Registrada como `L-2026-138`.
