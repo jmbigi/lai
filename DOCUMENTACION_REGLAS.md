@@ -634,6 +634,49 @@ la limitación y se escala en vez de delegar el criterio en un modelo grande no
 medido. La verificación es documental y mediante los comandos locales `lai plan`,
 `lai tokens` y los checkers del repositorio.
 
+### Regla 28: Deep Learning y Redes Neuronales locales para razonamiento, arquitectura y diseño — sin nube ni «magia» sin evidencia
+
+**Decisión del operador (2026-12-19).** LAI se apoya especialmente en el aprendizaje
+profundo y las redes neuronales —en ejecución y especialización locales— para mejorar
+el razonamiento, la arquitectura y el diseño de sus modelos de gestión del desarrollo
+de software y de las salidas principales. Esta regla es de medios y de calidad, no una
+autorización de dependencia de escala:
+
+- **Preferencia por lo neuronal/local cuando hay evidencia:** forman parte de la
+  estrategia el clasificador neuronal de herramientas (`tool_classifier`,
+  DeBERTa-v3-small multi-etiqueta), la especialización LoRA/QLoRA con profesor local y
+  flywheel de datos, las representaciones/embeddings y `repomap` (tree-sitter), la
+  memoria/RAG, la inferencia activa (VFE/EFE/EIG) y el enrutamiento/cascadas medidos;
+  pueden añadirse modelos neuronales locales de razonamiento, planificación o diseño
+  cuando se midan localmente.
+- **Respaldo científico real, sin magia:** toda técnica neuronal o de generación
+  autónoma que se adopte debe tener respaldo primario verificable (Reglas 17 y 25;
+  catálogo `DOCS/FUENTES_GLOBALES_2026-12-17.md` y referencias Regla 26) y una medición
+  local antes/después con denominador, IC y n (Reglas 12, 18, 22, 26); los resultados
+  negativos se publican. Los «inventos mágicos» sin respaldo ni medición no se integran.
+- **Sin LLMs grandes en la nube:** igual que Reglas 0, 26 y 27, no se usan LLMs grandes
+  en nube ni API keys; la escalada es a modelo local mayor, explícita, medida y
+  registrada.
+- **Verificación y contención:** las salidas y decisiones críticas pasan por los
+  verificadores deterministas, tests, `verify_clean`/`acceptance`, `change_engine` con
+  rollback y el oráculo de tests congelado; las redes neuronales proponen, la
+  verificación dispone. Existen adaptadores de verificación formal/neuronal
+  (α,β-CROWN, Marabou, ERAN, además de Dafny/TLA+); su instalación y medición están
+  pendientes y no se declaran operativos sin evidencia (Regla 24).
+
+**Alcance de la cláusula aspiracional (interpretación registrada, Reglas 23/24).** La
+frase «se utilizarán todas las técnicas que hacen que la generación autónoma tienda a la
+perfección» se interpreta como un norte asintótico y un conjunto abierto de técnicas
+avanzadas *elegibles por evidencia* —no como un mandato de implementarlo todo a la vez ni
+como una promesa de perfección o de éxito sin verificación—. La perfección no es un
+resultado declarable ni un criterio de aceptación: cada avance se incorpora de forma
+incremental, aislable y reversible (Regla 16), con su before/after y su puerta de
+calidad; si una técnica no tiene respaldo, falla la medición local o reduce corrección o
+seguridad, no se adopta y se documenta el negativo. El propio texto de la regla prohíbe
+los inventos «mágicos» sin respaldo, lo que hace incoherente una lectura de perfección
+garantizada. El operador puede acotar o ampliar esta interpretación por decisión humana
+registrada; prohibida la autoexención.
+
 ---
 
 ## 2. Definiciones para evitar ambigüedades
@@ -686,6 +729,7 @@ Si el conflicto persiste, detenerse y preguntar al operador humano.
 | 25. Diversidad geográfica y rigor de fuentes en la investigación | 🆕 Nueva | Regla agregada 2026-12-17. La investigación externa debe incluir fuentes primarias verificables de Asia, Oriente Medio, África y Latinoamérica además de Europa/EE. UU. cuando el tema sea global; declarar cobertura y tipo de fuente; no usar cifras externas como propias ni inventar citas; registrar en `DOCS/FUENTES_GLOBALES_2026-12-17.md` y traducir a mediciones locales. |
 | 26. Modelo pequeño inteligente, no dependencia de LLMs grandes | 🆕 Nueva | Regla agregada 2026-12-18 (decisión del operador). Prioriza modelos locales ≤3B (Regla 19) hechos más capaces con herramientas/parsers tolerantes, memoria/RAG, routing/cascadas con compuerta medida, reflexión/verificación y especialización LoRA/QLoRA; la escalada a un modelo mayor local es explícita, medida y registrada (nunca dependencia silenciosa); nube y API keys siguen prohibidas por Regla 0. Evidencia primaria arXiv:2305.05176, 2406.18665, 2407.01489, 2302.04761, 2305.02301, 2005.11401, 2303.11366, 2408.03314, 2404.06395 + catálogo Regla 25; local: A/B memoria 0.5b 30/30 vs 0/30, H4 routing, e2e 7b y corrida jerárquica 14b negativa (el cuello es el mecanismo, no el tamaño). Ver `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md`. |
 | 27. Planificador local anclado a referencias, metodología y herramientas locales, no a LLMs grandes | 🆕 Nueva | Regla agregada 2026-12-19 (decisión del operador). Toda planificación de proyectos/cambios/mejoras se apoya en `DOCS/`, ADR, REQ, lecciones y mediciones previas; metodologías/preregistros y estadística pareada; `DOCUMENTACION_REGLAS.md`, `DOCS/REGLAS_METAPROYECTOS.md`, `CHECKLIST_ENTREGA.md` y checkers; y herramientas/modelos locales especializados (`planner.rs`, `hierarchy.rs`, `decomposition.rs`, `localizer.rs`, `tool_rag.rs`, `active_inference.rs`, routing medido ≤3B, verificadores deterministas). Extensión de planificación de la Regla 26; escalada local mayor explícita/medida/registrada; nube y API keys prohibidas por Regla 0; excepciones humanas Regla 23. Ver `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md` (Addendum 2026-12-19-2). |
+| 28. Deep Learning/Redes Neuronales locales para razonamiento, arquitectura y diseño; sin nube ni magia sin evidencia | 🆕 Nueva | Regla agregada 2026-12-19 (decisión del operador). Preferencia por componentes neuronales locales ya existentes (clasificador DeBERTa de herramientas, LoRA/QLoRA + flywheel con profesor local, embeddings/repomap, RAG, inferencia activa, routing medido) y por técnicas avanzadas de generación autónoma adoptadas solo con respaldo primario (Reglas 17/25) y medición local antes/después (Reglas 12/18/22/26); nube y LLMs grandes prohibidos (Regla 0/26/27); verificación determinista, oráculo congelado y rollback obligatorios; verificadores neuronales/formales α,β-CROWN/Marabou/ERAN con instalación/medición pendientes. La cláusula «todas las técnicas… perfección» se registra como norte asintótico y toolkit elegible por evidencia, no promesa de perfección ni implementación total obligatoria; sin inventos mágicos. Ver `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md` (Addendum 2026-12-19-3). |
 
 ---
 
@@ -696,7 +740,7 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–27 y evitar duplicados.
+4. Mantener la numeración 1–28 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
    `scripts/check_docs_stats.py`, `scripts/check_docs_index.py`,

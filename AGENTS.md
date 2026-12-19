@@ -191,6 +191,8 @@ lai_rust/
 
 23. **Regla 27**: Local, reference- and methodology-grounded planning — project/change/improvement planning must not depend on large LLMs; it is anchored to project references (DOCS, ADRs, REQs, lessons, prior measurements), methodologies/preregistration and paired statistics, the rules/metarules and delivery checklist, and local specialized tools/models (`planner.rs`, `hierarchy.rs`, `localizer.rs`, `tool_rag.rs`, active inference, measured ≤3B routing, deterministic verifiers). A larger *local* model is the explicit, measured, logged escalation of Regla 26 (never a silent default); cloud/API keys stay forbidden by Regla 0. See `DOCUMENTACION_REGLAS.md` (Regla 27).
 
+24. **Regla 28**: Local Deep Learning / neural methods are a first-class toolkit for the reasoning, architecture and design of the software-development models and main outputs — including existing local neural components (tool classifier DeBERTa, LoRA/QLoRA specialists + local-teacher flywheel, embeddings/repomap, RAG, active inference, measured routing) and evidence-gated advanced autonomous-generation techniques — never large cloud LLMs (Regla 0/26/27) and never "magic" without primary scientific backing plus local before/after measurement (Regla 17/22/25/26). Neural proposals still pass deterministic verification, frozen-test oracle, acceptance and rollback; "toward perfection" is an asymptotic, evidence-gated north star, not a perfection claim or an implement-everything mandate. See `DOCUMENTACION_REGLAS.md` (Regla 28).
+
 ## Planning and local routing
 
 - `lai plan generate "<task>"` writes `SPEC.md`, `PLAN.json` and
