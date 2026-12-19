@@ -208,6 +208,85 @@ EXTRACTION_H4: list[tuple[str, str]] = [
 ]
 
 
+MULTILINGUAL_CLASSIFICATION: list[tuple[str, str]] = [
+    # Español (5): 2 facturacion, 2 soporte, 1 ventas
+    ("Me cobraron dos veces en la factura", "facturacion"),
+    ("La aplicación no arranca después de actualizar", "soporte"),
+    ("No puedo iniciar sesión en mi cuenta", "soporte"),
+    ("Quiero contratar el plan anual para mi equipo", "ventas"),
+    ("Necesito corregir mis datos fiscales de facturación", "facturacion"),
+    # English (5): 2 facturacion, 1 soporte, 2 ventas
+    ("I was charged twice on my invoice", "facturacion"),
+    ("The app crashes when I open my account", "soporte"),
+    ("I want to buy five licenses for my company", "ventas"),
+    ("Please update the billing address on my account", "facturacion"),
+    ("Can I get a quote for the enterprise plan?", "ventas"),
+    # Português (5): 2 facturacion, 2 soporte, 1 ventas
+    ("Fui cobrado duas vezes na fatura", "facturacion"),
+    ("O aplicativo fecha sozinho ao abrir", "soporte"),
+    ("Não consigo redefinir minha senha", "soporte"),
+    ("Quero contratar o plano anual", "ventas"),
+    ("Preciso alterar meus dados de faturamento", "facturacion"),
+    # Français (5): 2 facturacion, 1 soporte, 2 ventas
+    ("J'ai été débité deux fois sur ma facture", "facturacion"),
+    ("L'application plante à l'ouverture", "soporte"),
+    ("Je souhaite souscrire au forfait annuel", "ventas"),
+    ("Merci de corriger mon adresse de facturation", "facturacion"),
+    ("Pouvez-vous me faire un devis pour l'offre entreprise ?", "ventas"),
+    # Deutsch (5): 2 facturacion, 1 soporte, 2 ventas
+    ("Mir wurde die Rechnung doppelt berechnet", "facturacion"),
+    ("Die App stürzt beim Start ab", "soporte"),
+    ("Ich möchte den Jahresplan kaufen", "ventas"),
+    ("Bitte aktualisieren Sie meine Rechnungsdaten", "facturacion"),
+    ("Ich brauche ein Angebot für das Enterprise-Paket", "ventas"),
+    # 中文 (5): 0 facturacion, 3 soporte, 2 ventas
+    ("应用打开后立即崩溃", "soporte"),
+    ("我无法登录我的账户", "soporte"),
+    ("收不到重置密码的邮件", "soporte"),
+    ("我想购买年度套餐", "ventas"),
+    ("可以给我一个企业版报价吗？", "ventas"),
+]
+
+MULTILINGUAL_EXTRACTION: list[tuple[str, str]] = [
+    # Español (5)
+    ("Cliente Ana, pedido P-9101, urgente", "P-9101"),
+    ("Envío del pedido P-9102 confirmado", "P-9102"),
+    ("Pedido P-9103 registrado para Luis", "P-9103"),
+    ("Factura del pedido P-9104 emitida", "P-9104"),
+    ("Incidencia en el pedido P-9105 en tránsito", "P-9105"),
+    # English (5)
+    ("Customer Jane, order P-9106, urgent", "P-9106"),
+    ("Shipment for order P-9107 confirmed", "P-9107"),
+    ("Order P-9108 registered for Michael", "P-9108"),
+    ("Invoice for order P-9109 issued", "P-9109"),
+    ("Issue with order P-9110 in transit", "P-9110"),
+    # Português (5)
+    ("Cliente Maria, pedido P-9111, urgente", "P-9111"),
+    ("Envio do pedido P-9112 confirmado", "P-9112"),
+    ("Pedido P-9113 registrado para João", "P-9113"),
+    ("Fatura do pedido P-9114 emitida", "P-9114"),
+    ("Problema no pedido P-9115 em trânsito", "P-9115"),
+    # Français (5)
+    ("Cliente Claire, commande P-9116, urgente", "P-9116"),
+    ("Expédition de la commande P-9117 confirmée", "P-9117"),
+    ("Commande P-9118 enregistrée pour Paul", "P-9118"),
+    ("Facture de la commande P-9119 émise", "P-9119"),
+    ("Incident sur la commande P-9120 en transit", "P-9120"),
+    # Deutsch (5)
+    ("Kunde Anna, Bestellung P-9121, dringend", "P-9121"),
+    ("Versand der Bestellung P-9122 bestätigt", "P-9122"),
+    ("Bestellung P-9123 registriert für Lukas", "P-9123"),
+    ("Rechnung für Bestellung P-9124 erstellt", "P-9124"),
+    ("Problem mit Bestellung P-9125 unterwegs", "P-9125"),
+    # 中文 (5)
+    ("客户李娜，订单 P-9126，加急", "P-9126"),
+    ("订单 P-9127 已确认发货", "P-9127"),
+    ("订单 P-9128 已为张伟登记", "P-9128"),
+    ("订单 P-9129 的发票已开具", "P-9129"),
+    ("订单 P-9130 运输中出问题", "P-9130"),
+]
+
+
 def wilson(successes: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
     if n <= 0:
         return (0.0, 0.0)
@@ -220,7 +299,7 @@ def wilson(successes: int, n: int, z: float = 1.959963984540054) -> tuple[float,
 
 def normalize(text: str, cls: str) -> str:
     cleaned = text.strip().lower().strip(" .`*\"'")
-    if cls == "classification":
+    if cls.startswith("classification"):
         for label in ("facturacion", "facturación", "soporte", "ventas"):
             if label in cleaned:
                 return "facturacion" if label.startswith("factur") else label
@@ -236,7 +315,7 @@ def normalize(text: str, cls: str) -> str:
 
 
 def build_prompt(cls: str, text: str) -> str:
-    if cls == "classification":
+    if cls.startswith("classification"):
         return (
             "Clasifica el mensaje en una sola palabra: facturacion, soporte o "
             f"ventas. Responde solo la etiqueta.\nMensaje: {text}\nEtiqueta:"
@@ -307,6 +386,9 @@ def main(argv: list[str] | None = None) -> int:
             "extraction",
             "extraction_h3",
             "extraction_h4",
+            "classification_multilingual",
+            "extraction_multilingual",
+            "multilingual",
         ],
         default="full",
         help="Clase(s) a evaluar",
@@ -320,9 +402,13 @@ def main(argv: list[str] | None = None) -> int:
         "extraction": EXTRACTION,
         "extraction_h3": EXTRACTION_H3,
         "extraction_h4": EXTRACTION_H4,
+        "classification_multilingual": MULTILINGUAL_CLASSIFICATION,
+        "extraction_multilingual": MULTILINGUAL_EXTRACTION,
     }
     if args.suite == "full":
         classes = ["classification", "code_review", "extraction", "extraction_h3", "extraction_h4"]
+    elif args.suite == "multilingual":
+        classes = ["classification_multilingual", "extraction_multilingual"]
     else:
         classes = [args.suite]
     tasks = [

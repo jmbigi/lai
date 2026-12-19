@@ -423,4 +423,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Estado**: campaña real pendiente de lane de modelo libre; **#4 permanece 79** (sin cambio de nota hasta ejecutar). Si H1 falla, se publicará negativo.
 - No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (19) — Routing H5: suites multilingües preparadas offline (#12 sigue 70)
+
+**Regla 10/12/15/18/22/24 (antes/después).** El tablero deja #12 en 70 con límite «una sola clase sintética y dos modelos locales en CPU; sin benchmark de clases abiertas ni modelos mayores» y pide clases reales/multilingües. Con el lane de modelo ocupado por el productor, se preparó el benchmark sin ejecutar modelo.
+
+- **Cambio**: `scripts/routing_benchmark.py` añade `MULTILINGUAL_CLASSIFICATION` (30 mensajes únicos, 5 por idioma ES/EN/PT/FR/DE/ZH, etiquetas balanceadas 10 facturacion / 10 soporte / 10 ventas) y `MULTILINGUAL_EXTRACTION` (30 textos con código único P-9101…P-9130, 5 por idioma); `normalize`/`build_prompt` usan `cls.startswith("classification")`; CLI acepta `classification_multilingual`, `extraction_multilingual`, `multilingual` (ambas) y mantiene las 5 suites antiguas (30/30/30/30/30). Pre-registro H5: `DOCS/PREREGISTRO_ROUTING_MULTILINGUAL_2026-12-19.md` (modelos locales qwen3:1.7b vs qwen2.5-coder:7b, `--max-latency-ratio 0.65`, H5a–H5e; predicción de exactitudes/latencia).
+- **Validación offline**: `pytest tests/test_routing_multilingual.py -q` → **4 passed** (30 únicos/balance 10-10-10/6 bloques/scripts no latinos, normalización/prefijos, 30 códigos únicos, suites antiguas intactas); `ruff check .` OK; smoke `--suite multilingual` contra `/api/generate` mock → JSON con n=30 por clase y por modelo, `routed_by_class`, extracción mock 30/30, clasificación 10/30 (mock constante), sin errores.
+- **Estado**: ejecución real pendiente de lane de modelo libre; **#12 sigue en 70** (sin cambio de nota hasta correr el benchmark con modelos reales). Si H5 falla se publica negativo.
+- No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)
