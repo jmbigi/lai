@@ -2469,3 +2469,20 @@
     medido esta por debajo del umbral, sin cambiar el modelo en silencio.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-139
+  proyecto: lai
+  fase: medicion
+  categoria: especializacion
+  problema: >-
+    El adaptador v3 se entreno anadiendo 540 ejemplos de tarea -> contenido
+    exacto (loss 0,043). En el canario v2 cerro 0/16 y bajo las mutaciones
+    validas de 51,2 % (v2) a 24,3 %, con mas errores de herramienta (46 vs 32).
+    La perdida baja no predijo calidad agentica.
+  recomendacion: >-
+    En 0,5B, anadir contenido no es la palanca: interfiere con el formato. No
+    usar la loss de entrenamiento como criterio de aceptacion; medir siempre en
+    el arnes con cierre y mutaciones validas. Para calidad real, escalar a un
+    modelo con capacidad medida (1.7b/7b) en vez de insistir en el 0,5B.
+  estado: implementada
+  fecha: 2026-12-18

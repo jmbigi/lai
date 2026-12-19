@@ -652,3 +652,10 @@ pass@3 con verificador perfecto sobre el canario v2: base 0/16 y adaptado 1/16
 correcto. Best-of-N solo ayuda cuando pass@1 ya es apreciable. La mejora real es
 elegir un modelo con tasa medida suficiente y avisar de la calidad medida.
 Registrada como `L-2026-138`.
+
+## 2026-12-18 — La loss baja no es calidad agéntica
+
+El adaptador v3 (540 ejemplos de contenido exacto, loss 0,043) cerró 0/16 y bajó
+las mutaciones válidas de 51,2 % a 24,3 %, con más errores. En 0,5B el contenido
+exacto interfiere con el formato. No se despliega; la palanca real es un modelo
+con capacidad medida. Registrada como `L-2026-139`.

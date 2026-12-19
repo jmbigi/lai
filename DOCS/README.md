@@ -113,6 +113,8 @@ describe what was true on their date.
 | [PREREGISTRO_AGENTIC_CANARY_V2_2026-12-18.md](PREREGISTRO_AGENTIC_CANARY_V2_2026-12-18.md) | Pre-registro del tercer set independiente (canario v2) y criterio congelado para subir 50→55 |
 | [MEDICION_AGENTIC_CANARY_V2_2026-12-18.md](MEDICION_AGENTIC_CANARY_V2_2026-12-18.md) | Canario v2: 51,2 % vs 30,0 % de mutaciones válidas, Fisher p=0,071 (no cruza α); 0/16 éxito; **no se sube a 55** y se publica el negativo |
 | [PREREGISTRO_AGENTIC_PASSK_CANARY2_2026-12-18.md](PREREGISTRO_AGENTIC_PASSK_CANARY2_2026-12-18.md) | Pre-registro de pass@k con verificador (best-of-k) sobre el canario v2 |
+| [PREREGISTRO_ADAPTADOR_V3_2026-12-18.md](PREREGISTRO_ADAPTADOR_V3_2026-12-18.md) | Pre-registro del adaptador v3 (contenido exacto verificado): hipótesis de cierre y criterios |
+| [MEDICION_ADAPTADOR_V3_2026-12-18.md](MEDICION_ADAPTADOR_V3_2026-12-18.md) | v3: 0/16 cierre y **24,3 %** de mutaciones válidas (v2: 51,2 %); el contenido exacto no cierra y degrada el formato; no se despliega |
 | [MEDICION_AGENTIC_PASSK_CANARY2_2026-12-18.md](MEDICION_AGENTIC_PASSK_CANARY2_2026-12-18.md) | pass@3 con oráculo perfecto: base 0/16 y v2 1/16 (p=1,0); el fallo del 0,5B es sistemático y repetir no rescata |
 | [PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md](PREREGISTRO_SWE_REFINADOR_N32_2026-12-18.md) | Pre-registro del refinador determinista sobre 32 instancias SWE congeladas, hipótesis y regla de decisión |
 | [MEDICION_SWE_REFINADOR_N32_2026-12-18.md](MEDICION_SWE_REFINADOR_N32_2026-12-18.md) | Refinador n=32: baseline 5/32 vs refinado 5/32; rechaza 2/32 que tocan tests; corrige un `apply_failed` por marcador de fin de archivo |
