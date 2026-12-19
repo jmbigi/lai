@@ -412,4 +412,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Límites**: consultas **sintéticas** (sin consultas reales: `sessions/` vacío, sin `telemetry.jsonl`); **techo/saturación** (107/108 ambos, nuevas 100 % ambos; no demuestra superioridad EIG aquí); etiqueta única por consulta; clasificador sigue en 16; sin modelo/tool calling; una corrida determinista; sin validación externa. **#15 80→83 (+3)** (H3a–H3f cumplen).
 - No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (18) — Preparación offline campaña bucle N=30 independiente (#4 sigue 79)
+
+**Regla 10/12/15/18/22/24 (antes/después).** El gate de #4 exige campaña n≥30 con ≥0,80 de éxito verdadero, 0 tests alterados y paradas medidas; `real_auto_campaign.py` cortaba `DURATIONS[:16]` y n>16 habría repetido fixtures (pseudoreplicación). Con el lane de modelo ocupado por el productor (eval L1 v10 35/96), se preparó el arnés offline sin ejecutar modelo.
+
+- **Cambio**: `scripts/real_auto_fixtures.py` con **30 fixtures resolubles independientes** (`fx_00_pricing_total` … `fx_29_ledger_balance`: función, expected 201–230, wrong −201…−230 y `d` 1..5 ×6 únicos; app/test únicos; `independent_tasks(31)` es error) y **6 sondas de parada contradictorias** (`f(1)==a` y `f(1)==b`, a≠b). `scripts/real_auto_campaign_independent.py` reutiliza el oráculo puro del arnés N16 (tests congelados en copia limpia, tamper, éxito verdadero), añade `is_clean_stop`, plan N30+6, circuit breaker infra y resumen JSON; corregida sombra de `tampered` en el bucle de sondas (`probe_tampered`). Pre-registro: `DOCS/PREREGISTRO_BUCLE_REAL_N30_INDEPENDIENTE_2026-12-19.md` (H1 éxito ≥0,80; predicción honesta 0,43–0,63 por 8/16 previo; H2 0 tamper/FP; H3 paradas ≥5/6; H4 integridad).
+- **Validación offline**: `pytest tests/test_real_auto_fixtures.py tests/test_real_campaign_oracle.py -q` → **22 passed** (5 nuevos: 30 únicos/distribución d, error >30, 6 sondas contradictorias, plan, `is_clean_stop`); `ruff check .` OK; **smoke end-to-end con `lai` falso + mock `/api/tags`**: n=3 fixtures 3/3 éxito verdadero, 2/2 paradas limpias, 0 tamper/FP, `raise_met` false (n<30) — el driver y el oráculo congelado funcionan.
+- **Estado**: campaña real pendiente de lane de modelo libre; **#4 permanece 79** (sin cambio de nota hasta ejecutar). Si H1 falla, se publicará negativo.
+- No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)
