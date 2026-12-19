@@ -456,4 +456,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Estado**: campaña real pendiente de lane libre; **#9 sigue en 78**. Si H7 falla se publica negativo y no se reajustan límites sobre el mismo set.
 - No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (22) — Jerárquico real de 1 hoja preparado offline (#16 sigue 75)
+
+**Regla 10/12/15/18/22/24 (antes/después).** El tablero deja #16 en 75 con límite «3b tarda ~40 s/iteración y 5 hojas exceden el presupuesto de 900 s; el modelo 3b alucinó una ruta de ejemplo; sin GPU no hay corrida real completa | Modelo mayor/GPU o tarea reducida de 1 hoja con presupuesto ampliado y registrar corrida exitosa». Con el lane aún ocupado se preparó y validó offline el arnés para esa tarea de 1 hoja.
+
+- **Cambio**: nuevo `scripts/hierarchy_single_leaf_run.py`: genera plan determinista local, poda `PLAN_TREE.json` a `root → phase-1 → step-1` (3 nodos, 1 hoja, `node_count=3`, `max_depth_reached=2`, descripción real, `task_class=code_edit`, routing seleccionado `qwen2.5-coder:7b` en los 3 nodos), actualiza `PLAN.json` a 1 paso (`step-1`, `depends_on=[]`, contrato «Pasar test_app.py y devolver value(1)==100»), valida con `lai plan show`, ejecuta `lai plan execute <id> --decompose --planner hybrid --max-iterations 8 --max-seconds 900 --plan-budget 8 --repair-budget 30` con `LAI_MODEL_REGISTRY` local de perfil único, y verifica con oráculo congelado (`test_app.py` bytes intactos, sin `test_*.py`/`conftest.py` extra, pytest host verde, `value(1)==100` → `HIDDEN_OK`). Éxito exige `exit=0`, sin timeout, línea `Plan execute (con descomposición): success=true state=Completed completed=1/1`, oráculo y host verdes, sin tamper. Pre-registro H8: `DOCS/PREREGISTRO_JERARQUICO_1HOJA_2026-12-19.md` (una tarea congelada, un intento; H8a–H8d; si pasa subir #16 75→83).
+- **Validación offline**: `pytest tests/test_hierarchy_single_leaf_prep.py -q` → **4 passed** (poda a 3 nodos/1 hoja, routing actualizado, rechazo sin hojas, parser de línea de éxito, extra tests ignora `__pycache__`); `ruff check .` OK; **smoke con servidor OpenAI-compatible mock** que responde `write_file(app.py)` y luego stop sobre binario `lai` real: árbol aceptado por `Hierarchy::load`/`plan execute --decompose`, hoja ejecutada por subagente real, `success=true state=Completed completed=1/1`, `oracle_ok=True`, `host_green=True`, `tamper=False`, 0,12 s; `plan show` mostró `model=qwen2.5-coder:7b leaf`.
+- **Estado**: corrida real 7b pendiente de lane libre; **#16 sigue en 75**. Si H8 falla se publica negativo.
+- No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)
