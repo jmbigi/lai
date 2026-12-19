@@ -108,6 +108,30 @@ def main() -> int:
         seen.add(key)
         out.append({"prompt": new_prompt, "completion": new_completion})
 
+    # Balance write_file vs edit (medido: v5 fijó `edit` porque dominaba).
+    by_tool: dict[str, list[dict]] = {"write_file": [], "edit": [], "other": []}
+    for row in out:
+        try:
+            tool = json.loads(row["completion"]).get("tool", "other")
+        except json.JSONDecodeError:
+            tool = "other"
+        by_tool.setdefault(tool, []).append(row)
+    if by_tool.get("write_file") and by_tool.get("edit"):
+        # Cap 3:1 en lugar de 1:1: igualar a 1:1 dejaba solo 2 ejemplos de cada
+        # herramienta (el dataset es mayoritariamente de otras herramientas).
+        smaller = min(len(by_tool["write_file"]), len(by_tool["edit"]))
+        target = max(smaller, smaller * 3)
+        rng.shuffle(by_tool["write_file"])
+        rng.shuffle(by_tool["edit"])
+        balanced = (
+            by_tool["write_file"][:target]
+            + by_tool["edit"][:target]
+            + by_tool.get("other", [])
+        )
+        rng.shuffle(balanced)
+        out = balanced
+        print(f"balance write_file/edit: {len(by_tool['write_file'])}/{len(by_tool['edit'])} -> {target} cada uno")
+
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(

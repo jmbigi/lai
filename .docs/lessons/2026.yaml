@@ -2504,3 +2504,22 @@
     con capacidad medida. Medir siempre con gate y n>=32.
   estado: implementada
   fecha: 2026-12-19
+
+- id: L-2026-141
+  proyecto: lai
+  fase: medicion
+  categoria: especializacion
+  problema: >-
+    Tras seis adaptadores con datos de plantilla (formato y latencia, sin
+    cierre), se probo rejection sampling con profesor local: el 7b genero 60
+    tareas nuevas y solo entraron las 58 verificadas por test. El alumno 0,5B
+    paso de 2/32 a 11/32 en tasks_v1 (McNemar p=0,0039, mutaciones validas
+    10,4 % -> 64,4 %, p95 180 s -> 30 s) pero el canario de familias nuevas
+    siguio 0/16.
+  recomendacion: >-
+    El flywheel verificado es la palanca real para especializar modelos
+    livianos: datos correctos, no mas parametros. Medir siempre transferencia a
+    familias no vistas; sin transferencia, subir la nota solo dentro de la banda
+    y declarar el limite (no pasar de 60).
+  estado: implementada
+  fecha: 2026-12-19

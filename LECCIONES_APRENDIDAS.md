@@ -667,3 +667,10 @@ la base, aunque con p95 18 s vs 116 s. La especialización sintética en 0,5B
 compra formato y velocidad, no corrección. Antes de reentrenar hay que curar
 rutas y balancear herramientas; para cerrar tareas, data flywheel con profesor
 verificado o un modelo con capacidad medida. Registrada como `L-2026-140`.
+
+## 2026-12-19 — El flywheel verificado sí mueve el cierre (dentro de familia)
+
+Profesor 7b local → 58/60 trayectorias verificadas → alumno 0,5B: en `tasks_v1`
+pasa de 2/32 a 11/32 (McNemar p=0,0039), mutaciones válidas 10,4 % → 64,4 % y
+p95 180 s → 30 s. En el canario de familias nuevas sigue 0/16: la mejora no
+transfiere. Datos correctos, no más parámetros. Registrada como `L-2026-141`.
