@@ -132,4 +132,71 @@ compila sin errores (815 filtrados). Sin servidores LoRA ni Docker; sin tocar
 los artefactos del workstream paralelo (`agentic_ab.py`,
 `validate_agentic_ab_tasks.py`, `PREREGISTRO_AGENTIC_CANARY_2026-12-18.md`).
 
+---
+
+## Cierre consolidado: descubrimientos e investigaciones verificadas (2026-12-18, noche)
+
+Registro de cierre de la sesión de especialización/arnés; los datos crudos y el detalle
+estadístico viven en los `MEDICION_*.md` y `PREREGISTRO_*.md` que el workstream de
+evaluación confirmó en `794227c`, `05838bd`, `2444d83`, `d5650cd`, `49199dd`, `91ac508`,
+`53f99a9` y `a2cf5b6`. No se duplican aquí todas las cifras; se fijan el veredicto y los
+límites de interpretación (Regla 18/22/24).
+
+### 1. Arnés, oráculo y campaña real — éxito de ingeniería medido
+- Campaña `auto` real n=16 con qwen2.5-coder:7b en GPU (`scripts/real_auto_campaign.py`,
+  `PREREGISTRO_BUCLE_REAL_N16`, `MEDICION_BUCLE_REAL_N16`): **8/16 = 0,500 [0,280–0,720]**,
+  lejos del umbral preregistrado 0,80; la subida 79→80 de `#4` **no se cumplió**.
+- Endurecimiento del oráculo: tests congelados en copia limpia, detección de manipulación
+  de tests (`wrong-but-valid`, tarea 11), breaker INFRA y CPS; 14 tests Python
+  (`6ffaa60`) y núcleo puro Rust `oracle_tampered/oracle_integrity_ok/trial_success/
+  accepted_but_invalid` + 4 tests (`346381f`); cableado fail-closed de `decide_auto` en la
+  rama aislada `feat/oracle-integrity-auto` (`ad82727`, PR opcional; equivalente funcional
+  integrado a `main` por el workstream en `0591bd2`).
+
+### 2. Especialista LoRA y SWE — investigación rigurosa con resultado NULO/inconcluso
+- A/B agéntico n=32 versionado (tareas SHA `8bfe4058`, run `20261218T145400Z`,
+  `ab-n32-it8.json`): base 3–4/32 vs v2 2–3/32, McNemar p=1,0/0,6875, FP 0/0,
+  `MDE≈100 pp` / 4–6 discordantes → sin potencia para no-inferioridad a −10 pp ni
+  superioridad. Canary held-out n16: 0/16 vs 1/16, p=1,0. Reparación guiada v1
+  2/32 vs 4/32 (+6,2 pp, 1 vs 3, p=0,625) **no replica** en pareado/orden alterno
+  3/32 vs 3/32, p=1,0 (`49199dd`: efecto ruido).
+- Acción-reliability: el adaptado produce más mutaciones válidas (47–67 % vs 14–21 %,
+  Fisher en 5 corridas) y p95 ~5× menor, **sin convertir en más tareas resueltas
+  (0–9 % ambos)**: el cuello es corrección semántica/verificación, no el adaptador ni el
+  tamaño. `#13` se registró 45→50 como juicio de madurez de banda 41–60 con excepción
+  humana Regla 23 acotada por el workstream, **no** como ganancia de capacidad LoRA; el
+  techo 55 opt-in exige familia held-out + olvido agéntico + potencia/discordantes.
+- Olvido: solo general MMLU/C-Eval (REQ-048, n=5224, Δ+4,54 pp `Deployable`); falta la
+  suite agéntica. Fuga de 16/24 trayectorias sin documentar → held-out puro pendiente.
+- SWE: refinador determinista n=32 higiene `5/32 vs 5/32`, 2 parches que tocan tests
+  rechazados, `apply_failed` EOF corregido; no es resolución. Run nulo
+  `20261218T122450Z` preservado como INFRA; run válido `20261218T145400Z`. `#14=45`.
+
+### 3. Routing, SLM e investigación externa — contexto, no medición de lai
+- H1/H2/H3 refutadas; H4 confirmada 1.5b≈3b en extracción (29/30 vs 30/30, Δ0,033,
+  latencia 0,433×); compuerta `min_measured_success_rate` 0,60 opt-in; benchmark n=30/clase
+  0,5b/1,7b/7b = 9/88/97 %. Regla 26 añadida al marco y roadmaps.
+- 15/15 referencias 2025–26 verificadas por arXiv/OpenAlex (Mingbird `2610.02001`,
+  Three Roles `2604.11465`, Own-the-Loop ACM `3843282.3844442`, SWE-Bench Illusion
+  `2506.12286`, Resolution Diagnostics `2605.30315`, SLM survey/handoff
+  `2510.03847`/`2610.07816`, QLoRA-tool `2605.17774`, olvido `2601.02151`, Agentless
+  `2407.01489`, SWE-agent `2405.15793`, SWE-bench `2310.06770`, Multi-SWE `2504.02605`,
+  LoRA `2106.09685`, QLoRA `2305.14314`, STaR `2203.14465`, Gorilla `2305.15334`,
+  AgentTuning `2310.12823`, EWC `1612.00796`, Toolformer `2302.04761`, RAG `2005.11401`,
+  Reflexion `2303.11366`, test-time compute `2408.03314`, FrugalGPT `2305.05176`,
+  RouteLLM `2406.18665`, MiniCPM `2404.06395`). Las cifras exactas atribuidas a la
+  crítica de operador quedan como punteros no archivados a texto completo; no se presentan
+  como mediciones de lai (Regla 17/24/25).
+
+### 4. Gobernanza
+`check_autonomy_scores`, `check_docs_index` y `check_metarules` (126) verdes en el estado
+confirmado; tablero 20 categorías sin inflar (`#4=79`, `#13=50` banda con excepción
+registrada, `#14=45`, `#16=75`). El cableado caliente del oráculo en el `auto` de Rust
+(`AutoEvidence.oracle_integrity` + `decide_auto` + `verify_clean`, orden de gates con
+`--verify`, política `allow_new_tests`) queda como feature aislada en la rama
+`feat/oracle-integrity-auto` (`ad82727`, empujada); el núcleo puro y sus tests ya están en
+`main` por `346381f`/`0591bd2`. No se ejecutaron ni duplicaron runs LoRA/Docker
+compartidos ni se sobrescribieron run_ids; los `llama-server` `:18080/:18081` quedan
+ociosos y su lane de eval lo cierra el productor paralelo.
+
 Assisted-by: Command Code (commandcode.ai)
