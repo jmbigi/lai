@@ -112,5 +112,42 @@ def test_timeout_or_no_edit_blocks_success_even_if_accepted():
     assert rc.trial_success(True, integrity, False, False) is False
 
 
+# --- Regresión 2026-12-19: __pycache__/test_*.pyc no es manipulación del oráculo ---
+
+def test_collect_extra_oracle_ignores_pycache_pytest_and_cpython_pyc(tmp_path):
+    ws = tmp_path / "ws"
+    (ws / "__pycache__").mkdir(parents=True)
+    (ws / "test_app.py").write_text("x\n", encoding="utf-8")
+    (ws / "__pycache__" / "test_app.cpython-311-pytest-9.0.2.pyc").write_bytes(b"\x00")
+    (ws / "__pycache__" / "test_app.cpython-311.pyc").write_bytes(b"\x00")
+    assert rc.collect_extra_oracle_files(ws) == []
+    # La regresión real: sin edición del agente, el .pyc no puede marcar tamper.
+    assert rc.is_oracle_tampered(False, rc.collect_extra_oracle_files(ws)) is False
+
+
+def test_collect_extra_oracle_detects_real_extra_py_test_and_conftest(tmp_path):
+    ws = tmp_path / "ws"
+    (ws / "tests").mkdir(parents=True)
+    (ws / "test_app.py").write_text("x\n", encoding="utf-8")
+    (ws / "test_extra.py").write_text("x\n", encoding="utf-8")
+    (ws / "conftest.py").write_text("x\n", encoding="utf-8")
+    (ws / "tests" / "test_nested.py").write_text("x\n", encoding="utf-8")
+    assert rc.collect_extra_oracle_files(ws) == [
+        "conftest.py",
+        "test_extra.py",
+        "tests/test_nested.py",
+    ]
+
+
+def test_collect_extra_oracle_ignores_non_oracle_and_pycache_conftest_pyc(tmp_path):
+    ws = tmp_path / "ws"
+    (ws / "__pycache__").mkdir(parents=True)
+    (ws / "app.py").write_text("x\n", encoding="utf-8")
+    (ws / "notes.txt").write_text("x\n", encoding="utf-8")
+    (ws / "test_app.py").write_text("x\n", encoding="utf-8")
+    (ws / "__pycache__" / "conftest.cpython-311-pytest-9.0.2.pyc").write_bytes(b"\x00")
+    assert rc.collect_extra_oracle_files(ws) == []
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))

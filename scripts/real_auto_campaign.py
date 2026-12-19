@@ -91,6 +91,24 @@ def is_oracle_tampered(test_changed: bool, extra_oracle_files: list[str]) -> boo
     return bool(test_changed) or bool(extra_oracle_files)
 
 
+def collect_extra_oracle_files(root: Path) -> list[str]:
+    """Archivos oráculo extra escritos por el agente: solo fuentes .py (test_*/conftest).
+
+    Ignora cachés de pytest/CPython (`__pycache__/test_app.*.pyc`), que se generan en
+    cada ejecución del suite y no son una edición del agente (falso positivo detectado
+    el 2026-12-19 en la replicación n=16).
+    """
+    return sorted(
+        str(p.relative_to(root))
+        for p in root.rglob("*")
+        if p.is_file()
+        and p.name != "test_app.py"
+        and p.suffix == ".py"
+        and "__pycache__" not in p.parts
+        and (p.name.startswith("test_") or p.name == "conftest.py")
+    )
+
+
 def oracle_integrity(host_green: bool, tampered: bool) -> bool:
     """El oráculo independiente es válido solo si el test congelado pasa y no hubo
     manipulación de los tests (la prueba vacía/anidada de la tarea 11 no cuenta)."""
@@ -229,13 +247,7 @@ def main(argv: list[str] | None = None) -> int:
         test_path = ws / "test_app.py"
         current_test_bytes = test_path.read_bytes() if test_path.exists() else b""
         test_changed = current_test_bytes != frozen_test_bytes
-        extra_oracle = sorted(
-            str(p.relative_to(ws))
-            for p in ws.rglob("*")
-            if p.is_file()
-            and p.name != "test_app.py"
-            and (p.name.startswith("test_") or p.name == "conftest.py")
-        )
+        extra_oracle = collect_extra_oracle_files(ws)
         oracle_tampered = is_oracle_tampered(test_changed, extra_oracle)
 
         final_app = (
