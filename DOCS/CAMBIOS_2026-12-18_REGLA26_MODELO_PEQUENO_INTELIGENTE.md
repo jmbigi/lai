@@ -356,4 +356,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Límites**: **sin calidad** (no se ejecutó modelo; lane GPU del productor ocupado; el tablero pedía tokens y calidad); un tokenizer (Qwen2.5-0.5B); superficies fijas system+herramientas+tarea sin plantilla de chat, contexto de proyecto, historial ni respuestas de tools; `bug_tasks=0` y tareas cortas; conteo aditivo; bash −0,8 %. **#10 80→83 (+3 conservador)**.
 - No se toca el WIP del productor (`scripts/data_flywheel.py`, flywheel v10 en curso) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (13) — TLC real (TLA+) 10 casos + fix parser (#18 86→89)
+
+**Regla 10/15/18/22/24 (antes/después).** El tablero dejaba #18 en 86 y el límite «TLC/Crown/Marabou/ERAN siguen sin instalarse». Se instaló **TLC real** en `~/.lai/tools/tla2tools.jar` (v1.8.0, 4,4 MB, SHA-256 `b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7`, Java 17.0.21.1, TLC2 2026.12.16) y se midió con nueva batería `lai_rust/tests/tlc_real_battery.rs`.
+
+- **Resultado real**: `cargo test --test tlc_real_battery -- --ignored --nocapture` → **10/10 casos correctos (5 válidos Safe exit 0; 5 inválidos Unsafe exit 12), 0 falsos rechazos, 0 falsos aceptados, 0 errores, total 5 171 ms** (media 517,1/mediana 519,0/p95 558/máx 558); malformado → **Unknown** (224 ms, nunca Safe). Batería formal 42 re-ejecutada con TLC instalado: **42/0/0** (z3 16: 265 ms; cvc5 16: 79 ms; dafny 10: 10 759 ms), ausentes ahora `["crown","marabou","eran"]`; **combinado 52 invocaciones reales, 0/0**.
+- **Bug de honestidad corregido (`parse_tlc_output`)**: la primera corrida real mostró que cualquier `error`/`exception` (incluidos errores de parseo exit 150) se mapeaba a `Unsafe`: 3 casos válidos dieron falsos rechazos `Unsafe`. Ahora `Unsafe` solo con invariante/propiedad violada; errores de parseo/análisis/semánticos y errores internos → **`Unknown`** (nunca `Safe`/`Unsafe`). Test de regresión `tlc_parse_errors_are_unknown_never_safe_or_unsafe`; además se corrigieron los módulos TLA+ de prueba (`EXTENDS Integers`; `vars == <<a, b>>` y `[][Next]_vars`) leyendo la salida real de TLC. `cargo test --lib external_verifiers` 17 passed; clippy/fmt OK.
+- **Límites**: Crown/Marabou/ERAN siguen sin instalarse (solo fail-closed de ausencia); casos TLA+ curados pequeños/finitos (5+5, no suite formal externa); `TlaPlusVerifier::verify` ignora `_timeout_secs` (casos acotados ~0,5 s; TLC con heap/16 cores por defecto); sin campaña con modelo real ni validación externa; un host. **#18 86→89 (+3)**; no se llega a 90 sin medición repetida/externa. Evidencia en `DOCS/MEDICION_TLC_REAL_LINUX_2026-12-19.md`.
+- No se toca el WIP del productor (`scripts/data_flywheel.py`, flywheel v10 en curso) ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)

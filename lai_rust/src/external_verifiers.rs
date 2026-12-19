@@ -790,14 +790,28 @@ fn parse_tlc_output(output: &str) -> (ExternalVerdict, Option<String>) {
     let lower = output.to_lowercase();
     if lower.contains("no error has been found") || lower.contains("all invariants hold") {
         (ExternalVerdict::Safe, None)
-    } else if lower.contains("invariant") && lower.contains("violated") {
+    } else if (lower.contains("invariant") && lower.contains("violated"))
+        || lower.contains("temporal properties were violated")
+    {
         let counterexample = output
             .lines()
-            .find(|l| l.to_lowercase().contains("invariant"))
+            .find(|l| {
+                let line = l.to_lowercase();
+                line.contains("invariant") || line.contains("violated")
+            })
             .map(|s| s.to_string());
         (ExternalVerdict::Unsafe, counterexample)
-    } else if lower.contains("error") || lower.contains("exception") {
-        (ExternalVerdict::Unsafe, None)
+    } else if lower.contains("parsing or semantic analysis failed")
+        || lower.contains("fatal errors while parsing")
+        || lower.contains("semantic errors")
+        || lower.contains("couldn't resolve")
+        || lower.contains("could not find declaration")
+        || lower.contains("error")
+        || lower.contains("exception")
+    {
+        // Un fallo de parseo/análisis o error interno no es un contraejemplo:
+        // no puede clasificarse ni Safe ni Unsafe.
+        (ExternalVerdict::Unknown, None)
     } else if lower.contains("timeout") {
         (ExternalVerdict::Timeout, None)
     } else {
@@ -1070,6 +1084,22 @@ mod tests {
         let (verdict, counterexample) = parse_tlc_output(output);
         assert!(matches!(verdict, ExternalVerdict::Unsafe));
         assert!(counterexample.is_some());
+    }
+
+    #[test]
+    fn tlc_parse_errors_are_unknown_never_safe_or_unsafe() {
+        for output in [
+            "*** Errors: 8\nParsing or semantic analysis failed.\nError: Could not find declaration or definition of symbol '<'.",
+            "Semantic errors:\nCouldn't resolve infix operator symbol `<='.",
+            "Error: unexpected internal failure",
+            "Exception in thread main",
+        ] {
+            let (verdict, _) = parse_tlc_output(output);
+            assert!(
+                matches!(verdict, ExternalVerdict::Unknown),
+                "debe ser Unknown para {output:?}, fue {verdict:?}"
+            );
+        }
     }
 
     #[test]
