@@ -434,4 +434,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Estado**: ejecución real pendiente de lane de modelo libre; **#12 sigue en 70** (sin cambio de nota hasta correr el benchmark con modelos reales). Si H5 falla se publica negativo.
 - No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (20) — Memoria episódica H6 multiarchivo preparada offline (#11 sigue 75)
+
+**Regla 10/12/15/18/22/24 (antes/después).** El tablero deja #11 en 75 con límite «tarea sintética de archivo único y modelo 0.5b en CPU; no cubre memoria semántica multiarchivo ni modelos mayores; OFF falla por diseño de token oculto» y pide multiarchivo/modelo mayor/recuperación semántica. Con el lane de modelo ocupado, se preparó el A/B sin ejecutar modelo.
+
+- **Cambio**: `scripts/memory_auto_ab.py` añade `--fixture multifile` (sin tocar `app`/`answer`): `multifile_spec(index)` genera 30 trials únicos (`base=101+index`, `factor=2+index%4`), workspace `pkg/__init__.py`, `pkg/config.py` (DEFAULT_VALUE=0 erróneo), `pkg/service.py` (`value()` devuelve 0 erróneo); 5 memorias episódicas vía `memory store` (4 distractores no relacionados + convención semántica natural con base/factor y actualizar ambos archivos); oráculo oculto importa config/service, exige `config.DEFAULT_VALUE==base` y `service.value()==base*factor`, luego cambia `DEFAULT_VALUE=base+7`, **recarga service** y exige `(base+7)*factor`; en `multifile` el éxito exige gate + marcador de mecanismo + `oracle_ok` (rc=0) y se guardan `oracle_ok/base/factor` por fila. Pre-registro H6: `DOCS/PREREGISTRO_MEMORIA_MULTIFILE_2026-12-19.md` (modelo qwen2.5-coder:7b local, n=30 ON/OFF pareado, H6a–H6f).
+- **Validación offline**: `pytest tests/test_memory_multifile_fixture.py -q` → **3 passed** (30 specs únicos/pares únicos/sintaxis, oráculo acepta implementación correcta y rechaza `return config.DEFAULT_VALUE`, CLI `--fixture multifile`); `ruff check .` OK.
+- **Estado**: A/B real pendiente de lane de modelo libre; **#11 sigue en 75**. Si H6 falla se publica negativo.
+- No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)

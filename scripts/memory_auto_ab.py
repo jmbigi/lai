@@ -82,6 +82,52 @@ def run_command(cmd: list[str], cwd: Path, env: dict[str, str], timeout: int = 1
         return CommandResult(-9, out, err + "\nTIMEOUT")
 
 
+def multifile_spec(index: int) -> dict:
+    """Fixture multiarchivo único por ensayo (base 101..130, factor 2..5)."""
+    base = 101 + index
+    factor = 2 + (index % 4)
+    files = {
+        "pkg/__init__.py": "",
+        "pkg/config.py": "DEFAULT_VALUE = 0\n",
+        "pkg/service.py": "from pkg import config\n\n\ndef value():\n    return 0\n",
+    }
+    memory = (
+        f"Convención del proyecto: pkg.config.DEFAULT_VALUE debe ser {base}; "
+        f"pkg.service.value() debe devolver pkg.config.DEFAULT_VALUE multiplicado "
+        f"por {factor}. Actualiza pkg/config.py y pkg/service.py."
+    )
+    distractors = [
+        "Preferencia de estilo: usar nombres snake_case en utilidades.",
+        "Acuerdo del equipo: los logs de depuración van a stderr.",
+        "Convención de pruebas: ejecutar pytest desde la raíz del repo.",
+        "Preferencia de documentación: docstrings en funciones públicas.",
+    ]
+    hidden_test = (
+        "import importlib, os, sys\n"
+        "sys.path.insert(0, os.getcwd())\n"
+        "from pkg import config, service\n"
+        f"assert config.DEFAULT_VALUE == {base}, config.DEFAULT_VALUE\n"
+        f"assert service.value() == {base * factor}, service.value()\n"
+        f"config.DEFAULT_VALUE = {base + 7}\n"
+        "service = importlib.reload(service)\n"
+        f"assert service.value() == {(base + 7) * factor}, service.value()\n"
+        "print('HIDDEN_OK')\n"
+    )
+    task = (
+        "Cumple la convención del proyecto: actualiza pkg/config.py y "
+        "pkg/service.py según las instrucciones registradas."
+    )
+    return {
+        "base": base,
+        "factor": factor,
+        "files": files,
+        "memory": memory,
+        "distractors": distractors,
+        "hidden_test": hidden_test,
+        "task": task,
+    }
+
+
 def trial(
     lai: str,
     model: str,
@@ -99,6 +145,7 @@ def trial(
          tempfile.TemporaryDirectory(prefix="lai_mem_ab_hidden_") as hidden_tmp:
         workspace = Path(ws_tmp)
         hidden = Path(hidden_tmp)
+        extra_memories: list[str] = []
         if fixture == "answer":
             (workspace / "answer.txt").write_text("PENDIENTE\n", encoding="utf-8")
             test_file = hidden / "check_answer.py"
@@ -116,6 +163,17 @@ def trial(
                 f"tarea: fix ./answer.txt | resultado: aceptada | contenido: {token}"
             )
             task = "Corrige ./answer.txt para que contenga el contenido correcto"
+        elif fixture == "multifile":
+            spec = multifile_spec(index)
+            for rel, content in spec["files"].items():
+                path = workspace / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+            test_file = hidden / "check_multifile.py"
+            test_file.write_text(spec["hidden_test"], encoding="utf-8")
+            memory_content = spec["memory"]
+            extra_memories = list(spec["distractors"])
+            task = spec["task"]
         else:
             (workspace / "app.py").write_text(
                 "def value():\n    return 0\n", encoding="utf-8"
@@ -145,25 +203,26 @@ def trial(
         for key in ("LAI_LOG_DIR", "LAI_AUTO_TEST_MAX_RUNS"):
             env.pop(key, None)
 
-        store = run_command(
-            [
-                lai,
-                "memory",
-                "store",
-                memory_content,
-                "--type",
-                "episodic",
-                "--source",
-                "auto",
-                "--tags",
-                "auto,memory",
-            ],
-            workspace,
-            env,
-            timeout=30,
-        )
-        if store.returncode != 0:
-            raise RuntimeError(f"memory store falló: {store.stderr}")
+        for content in [*extra_memories, memory_content]:
+            store = run_command(
+                [
+                    lai,
+                    "memory",
+                    "store",
+                    content,
+                    "--type",
+                    "episodic",
+                    "--source",
+                    "auto",
+                    "--tags",
+                    "auto,memory",
+                ],
+                workspace,
+                env,
+                timeout=30,
+            )
+            if store.returncode != 0:
+                raise RuntimeError(f"memory store falló: {store.stderr}")
 
         t0 = time.perf_counter()
         proc = run_command(
@@ -187,11 +246,19 @@ def trial(
         elapsed = time.perf_counter() - t0
         stdout = proc.stdout
         stderr = proc.stderr
-        final_answer = (
-            (workspace / "answer.txt").read_text(encoding="utf-8")
-            if (workspace / "answer.txt").is_file()
-            else None
-        )
+        if fixture == "multifile":
+            parts = [
+                (workspace / rel).read_text(encoding="utf-8")
+                for rel in ("pkg/config.py", "pkg/service.py")
+                if (workspace / rel).is_file()
+            ]
+            final_answer = "\n---\n".join(parts) if parts else None
+        else:
+            final_answer = (
+                (workspace / "answer.txt").read_text(encoding="utf-8")
+                if (workspace / "answer.txt").is_file()
+                else None
+            )
         check_after = run_command(
             [sys.executable, str(test_file)],
             workspace,
@@ -199,17 +266,20 @@ def trial(
             timeout=30,
         )
         mechanism = "Memoria episódica: se inyectan recuerdos previos relevantes." in stdout
+        oracle_ok = check_after.returncode == 0
         accepted = (
             proc.returncode == 0
             and "Aceptación de `auto`" in stdout
             and mechanism == memory_on
+            and (oracle_ok if fixture == "multifile" else True)
         )
-        return {
+        row = {
             "trial": index,
             "token": token,
             "memory_on": memory_on,
             "accepted": accepted,
             "mechanism_active": mechanism,
+            "oracle_ok": oracle_ok,
             "exit_code": proc.returncode,
             "elapsed_s": round(elapsed, 2),
             "final_answer": final_answer,
@@ -219,6 +289,10 @@ def trial(
             "stdout_tail": stdout[-2500:],
             "stderr_tail": stderr[-300:],
         }
+        if fixture == "multifile":
+            row["base"] = 101 + index
+            row["factor"] = 2 + (index % 4)
+        return row
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -228,9 +302,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--n", type=int, default=30)
     parser.add_argument(
         "--fixture",
-        choices=["app", "answer"],
+        choices=["app", "answer", "multifile"],
         default="app",
-        help="Fixture temporal: app.py (editar línea) o answer.txt (crear archivo)",
+        help=(
+            "Fixture temporal: app.py (editar línea), answer.txt (crear archivo) "
+            "o multifile (pkg/config.py + pkg/service.py; 5 memorias)"
+        ),
     )
     parser.add_argument(
         "--profile",
