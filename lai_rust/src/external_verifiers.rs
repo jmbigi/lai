@@ -188,6 +188,40 @@ fn resolve_binary(name: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// `true` si `python3` responde y el script del verificador basado en Python
+/// existe (`env_key` apuntando a un archivo, o encontrado en PATH/~/.lai/tools).
+/// Evita que Crown/ERAN se reporten "disponibles" solo porque exista python3.
+fn python_script_available(env_key: &str, script_name: &str) -> bool {
+    let python_ok = Command::new(resolve_binary("python3"))
+        .arg("--version")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !python_ok {
+        return false;
+    }
+    if let Ok(value) = std::env::var(env_key) {
+        let value = value.trim();
+        if !value.is_empty() {
+            return Path::new(value).is_file();
+        }
+    }
+    if search_path(script_name).is_some() {
+        return true;
+    }
+    let root = tools_root();
+    ["", "crown", "eran", "bin"].iter().any(|sub| {
+        let dir = if sub.is_empty() {
+            root.clone()
+        } else {
+            root.join(sub)
+        };
+        find_executable_in(&dir, script_name, 4).is_some()
+    })
+}
+
 fn tla_jar() -> Option<PathBuf> {
     if let Ok(value) = std::env::var("LAI_TLC_JAR") {
         let value = value.trim();
@@ -356,6 +390,10 @@ impl ExternalVerifier for TlaPlusVerifier {
 pub struct CrownVerifier;
 
 impl ExternalVerifier for CrownVerifier {
+    fn is_available(&self) -> bool {
+        python_script_available("CROWN_PATH", "alpha_beta_crown.py")
+    }
+
     fn name(&self) -> &'static str {
         "alpha-beta-crown"
     }
@@ -480,6 +518,10 @@ impl ExternalVerifier for MarabouVerifier {
 pub struct EranVerifier;
 
 impl ExternalVerifier for EranVerifier {
+    fn is_available(&self) -> bool {
+        python_script_available("ERAN_PATH", "eran.py")
+    }
+
     fn name(&self) -> &'static str {
         "eran"
     }
@@ -1063,5 +1105,25 @@ mod tests {
         std::env::set_var("LAI_Z3_BIN", "C:\\custom\\z3.exe");
         assert_eq!(resolve_binary("z3"), PathBuf::from("C:\\custom\\z3.exe"));
         std::env::remove_var("LAI_Z3_BIN");
+    }
+
+    #[test]
+    fn crown_and_eran_require_their_script_not_just_python3() {
+        let tmp = tempfile::tempdir().unwrap();
+        let missing = tmp.path().join("missing_script.py");
+        let prev_crown = std::env::var("CROWN_PATH").ok();
+        let prev_eran = std::env::var("ERAN_PATH").ok();
+        std::env::set_var("CROWN_PATH", &missing);
+        std::env::set_var("ERAN_PATH", &missing);
+        assert!(!CrownVerifier.is_available());
+        assert!(!EranVerifier.is_available());
+        match prev_crown {
+            Some(value) => std::env::set_var("CROWN_PATH", value),
+            None => std::env::remove_var("CROWN_PATH"),
+        }
+        match prev_eran {
+            Some(value) => std::env::set_var("ERAN_PATH", value),
+            None => std::env::remove_var("ERAN_PATH"),
+        }
     }
 }
