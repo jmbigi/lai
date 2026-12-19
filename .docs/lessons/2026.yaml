@@ -2418,3 +2418,20 @@
     a ciegas: el diff ya se genera.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-136
+  proyecto: lai
+  fase: medicion
+  categoria: evaluacion
+  problema: >-
+    Dos corridas SWE de qwen3:1.7b sobre las mismas 8 instancias, mismo binario
+    y configuracion, dieron 4/8 y 0/8 parches. La segunda ademas no activo la
+    guarda de reversion (0 "Se revirtio"): los edit fueron rechazados antes por
+    old_string inexistente. Atribuir el cambio a la reversion habria sido falso.
+  recomendacion: >-
+    Con n=8 y esta varianza, no comparar corridas para atribuir efecto: usar
+    diseno pareado intra-corrida, n>=30 por brazo con IC, o tests unitarios
+    dirigidos para mecanismos deterministas. Reportar los motivos de fallo por
+    corrida, no solo el conteo de parches.
+  estado: implementada
+  fecha: 2026-12-18

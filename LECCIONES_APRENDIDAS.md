@@ -629,3 +629,11 @@ Con contexto real 16k, `qwen3:1.7b` (≤3B) produjo **4/8 parches evaluables**
 frente a 1/8 del 7b, pero **0/8 resueltas** en ambos. El modelo menor incluso
 genera más diffs. Hay que medir «parche evaluable» y «resuelto» por separado y
 no confundirlos. Registrada como `L-2026-135`.
+
+## 2026-12-18 — n=8 no distingue efecto de varianza
+
+La misma configuración con `qwen3:1.7b` dio 4/8 y luego 0/8 parches SWE, y la
+segunda corrida ni siquiera activó la reversión (los `edit` se rechazaron
+antes). Con esta varianza, comparar corridas de 8 no atribuye efecto: hacen
+falta diseños pareados, n≥30 por brazo o tests unitarios dirigidos. Registrada
+como `L-2026-136`.

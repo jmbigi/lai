@@ -3613,6 +3613,14 @@ Do not reply with analysis or questions — act."
                 .cloned()
                 .unwrap_or_else(|| ".".to_string());
 
+            // Foto previa de los archivos que esta llamada va a mutar. Si la
+            // edición deja el archivo sintácticamente inválido, se restaura
+            // exactamente esta versión (reparación determinista, 2026-12-18).
+            // Medido: con qwen2.5-coder:7b el bucle detectaba el
+            // IndentationError pero dejaba el archivo roto y los reintentos
+            // acumulaban bucles anidados hasta invalidar el parche.
+            let pre_edit_snapshots = snapshot_files(&edited_files, &cwd);
+
             if let Some(error) = arguments.get("_error") {
                 let error_msg = error.as_str().unwrap_or("Unknown error");
                 println!("  ✗ Validation Error: {}", error_msg);
@@ -3867,11 +3875,28 @@ Do not reply with analysis or questions — act."
                             if !syntax_errors.is_empty() {
                                 let joined = syntax_errors.join("\n");
                                 eprintln!("  ⚠ Syntax validation failed:\n{joined}");
+                                // Reversión determinista: el archivo vuelve a la
+                                // versión válida anterior. Sin esto el workspace
+                                // queda roto y cada reintento empeora el parche.
+                                let restored = if syntax_rollback_enabled() {
+                                    restore_snapshots(&pre_edit_snapshots, &cwd)
+                                } else {
+                                    Vec::new()
+                                };
+                                let restored_note = if restored.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!(
+                                        "\nSe revirtió a la versión válida anterior: {}.\n",
+                                        restored.join(", ")
+                                    )
+                                };
                                 post_tool_feedback.push(format!(
-                                    "SYNTAX ERROR after your edit:\n{joined}\n\n\
+                                    "SYNTAX ERROR after your edit:\n{joined}\n{restored_note}\n\
                                      Fix the syntax error before doing anything else.\n\
-                                     Tip: Use read_file with start_line/end_line to see the exact context,\n\
-                                     then use replace_lines with the exact 1-based line range."
+                                     Tip: read the exact lines with read_file (start_line/end_line)\
+                                     and change the smallest possible range. Do not retry the \
+                                     same replacement."
                                 ));
                                 // Decrement edits_made since we're asking for a fix
                                 edits_made = edits_made.saturating_sub(1);
@@ -5642,6 +5667,70 @@ fn directory_as_file_hint(message: &str, cwd: &Path) -> Option<String> {
          la lista anterior.\n\
          Nunca pases el directorio del proyecto como `path`."
     ))
+}
+
+/// ¿Activar la reversión determinista ante un error de sintaxis?
+///
+/// Opt-out `LAI_SYNTAX_ROLLBACK=0` para medir el efecto (A/B de una variable).
+/// Por defecto activada: dejar el archivo roto solo empeora los reintentos.
+fn syntax_rollback_enabled() -> bool {
+    std::env::var("LAI_SYNTAX_ROLLBACK")
+        .map(|value| value.trim() != "0")
+        .unwrap_or(true)
+}
+
+/// Foto del contenido de los archivos que una llamada va a mutar.
+///
+/// `None` = el archivo no existía (si la edición lo crea inválido, se borra al
+/// revertir). No se guardan archivos enormes: por encima de 8 MiB se omite y la
+/// reversión no aplica a ese archivo (se declara con el mensaje de vuelta).
+fn snapshot_files(paths: &[String], cwd: &Path) -> HashMap<String, Option<Vec<u8>>> {
+    const MAX_SNAPSHOT_BYTES: u64 = 8 * 1024 * 1024;
+    let mut map: HashMap<String, Option<Vec<u8>>> = HashMap::new();
+    for rel in paths {
+        if rel == "." || rel.is_empty() {
+            continue;
+        }
+        let path = if Path::new(rel).is_absolute() {
+            PathBuf::from(rel)
+        } else {
+            cwd.join(rel)
+        };
+        if let Ok(meta) = std::fs::metadata(&path) {
+            if meta.len() > MAX_SNAPSHOT_BYTES {
+                continue;
+            }
+        }
+        map.insert(rel.clone(), std::fs::read(&path).ok());
+    }
+    map
+}
+
+/// Restaura la foto previa. Devuelve las rutas efectivamente revertidas
+/// (los archivos creados por la edición inválida se eliminan).
+fn restore_snapshots(snapshots: &HashMap<String, Option<Vec<u8>>>, cwd: &Path) -> Vec<String> {
+    let mut restored: Vec<String> = Vec::new();
+    for (rel, content) in snapshots {
+        let path = if Path::new(rel).is_absolute() {
+            PathBuf::from(rel)
+        } else {
+            cwd.join(rel)
+        };
+        match content {
+            Some(bytes) => {
+                if std::fs::write(&path, bytes).is_ok() {
+                    restored.push(rel.clone());
+                }
+            }
+            None => {
+                if path.exists() && std::fs::remove_file(&path).is_ok() {
+                    restored.push(format!("{rel} (creado y eliminado)"));
+                }
+            }
+        }
+    }
+    restored.sort();
+    restored
 }
 
 /// Recorre un árbol de proyecto y valida la sintaxis de cada fuente conocida.
@@ -12935,6 +13024,53 @@ mod repair_and_verify_tests {
         assert!(prompt.contains("previous syntax error"));
         assert!(prompt.contains("Attempt 2 of 3"));
         assert!(prompt.contains("ONE fenced code block"));
+    }
+
+    /// Regresión 2026-12-18 (SWE con 7b): al detectar un IndentationError el
+    /// archivo quedaba roto y los reintentos acumulaban bucles anidados. La
+    /// reversión determinista debe devolver el contenido válido anterior y
+    /// eliminar un archivo creado inválido.
+    #[test]
+    fn syntax_rollback_restores_previous_content_and_removes_new_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let existing = dir.path().join("app.py");
+        std::fs::write(&existing, "def f():\n    return 1\n").unwrap();
+
+        let paths = vec!["app.py".to_string(), "nuevo.py".to_string()];
+        let snapshots = snapshot_files(&paths, dir.path());
+        assert!(snapshots.get("app.py").unwrap().is_some());
+        assert!(snapshots.get("nuevo.py").unwrap().is_none());
+
+        // Edición inválida + archivo nuevo inválido.
+        std::fs::write(&existing, "def f(:\n").unwrap();
+        std::fs::write(dir.path().join("nuevo.py"), "def g(:\n").unwrap();
+
+        let restored = restore_snapshots(&snapshots, dir.path());
+        assert_eq!(
+            std::fs::read_to_string(&existing).unwrap(),
+            "def f():\n    return 1\n"
+        );
+        assert!(!dir.path().join("nuevo.py").exists());
+        assert_eq!(
+            restored,
+            vec![
+                "app.py".to_string(),
+                "nuevo.py (creado y eliminado)".to_string()
+            ]
+        );
+        // Las rutas no mutadas no se tocan.
+        assert!(snapshot_files(&[], dir.path()).is_empty());
+    }
+
+    /// Los archivos enormes no se fotografían (no se copian 100 MB en memoria).
+    #[test]
+    fn snapshot_skips_huge_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let big = dir.path().join("big.py");
+        let data = vec![b'x'; 9 * 1024 * 1024];
+        std::fs::write(&big, &data).unwrap();
+        let snapshots = snapshot_files(&["big.py".to_string()], dir.path());
+        assert!(snapshots.is_empty(), "no debe fotografiar >8 MiB");
     }
 
     /// Regresión 2026-12-18 (20 de 58 fallos del A/B pareado): el modelo usa el

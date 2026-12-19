@@ -3,7 +3,7 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **25**. Modelos: **7** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`).
+Corridas registradas: **26**. Modelos: **7** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`).
 
 ## Tabla histórica
 
@@ -34,6 +34,7 @@ Corridas registradas: **25**. Modelos: **7** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:
 | 2026-12-18 | `qwen2.5-coder:7b` | ctx 16384, full | 8 | 0 | 0.0 % | [0.0 % – 32.4 %] | ⚠ preliminar |
 | 2026-12-18 | `qwen3:1.7b` | ctx 16384, full | 35 | 0 | 0.0 % | [0.0 % – 9.9 %] | ✔ reportable |
 | 2026-12-18 | `qwen3:1.7b` | ctx 16384, full | 8 | 0 | 0.0 % | [0.0 % – 32.4 %] | ⚠ preliminar |
+| 2026-12-19 | `qwen3:1.7b` | ctx 16384, full | 8 | 0 | 0.0 % | [0.0 % – 32.4 %] | ⚠ preliminar |
 
 ## Progreso — `Qwen2.5-0.5B-Instruct`
 
@@ -112,13 +113,14 @@ Los deltas solo son interpretables si las corridas comparten muestra y harness (
 ## Progreso — `qwen3:1.7b`
 
 ```
-Progreso de `qwen3:1.7b` (5 corrida(s) registrada(s))
+Progreso de `qwen3:1.7b` (6 corrida(s) registrada(s))
 
   2026-12-07  20261207-2200-qwen3-1.7b-tier0   1/30 = 3.3 % [0.6 % – 16.7 %]  ctx 16384, ngl 0, bash, Q4_K_M
   2026-12-14  piloto-20261214-qwen31_7b        1/35 = 2.9 % [0.5 % – 14.5 %]  (-0.5 pp)  ctx 16384, full
   2026-12-14  piloto-20261214-conversion       1/35 = 2.9 % [0.5 % – 14.5 %]  (+0.0 pp)  ctx 16384, full
   2026-12-18  retry8-qwen3-1.7b-20261218       0/35 = 0.0 % [0.0 % – 9.9 %]  (-2.9 pp)  ctx 16384, full
   2026-12-18  retry8-qwen3-1.7b-sub8-20261218  0/8 = 0.0 % [0.0 % – 32.4 %]  (+0.0 pp)  ctx 16384, full
+  2026-12-19  retry8-qwen3-rollback-20261218   0/8 = 0.0 % [0.0 % – 32.4 %]  (+0.0 pp)  ctx 16384, full
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```

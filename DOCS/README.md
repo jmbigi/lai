@@ -104,6 +104,8 @@ describe what was true on their date.
 | [MEDICION_SWE_CTX16K_8_2026-12-18.md](MEDICION_SWE_CTX16K_8_2026-12-18.md) | Contexto real 16k verificado en `/api/ps`: primer parche evaluable (1/8, sphinx) y placeholders 0/8; el fallo pasa a corrección del parche |
 | [PREREGISTRO_SWE_QWEN3_1_7B_8_2026-12-18.md](PREREGISTRO_SWE_QWEN3_1_7B_8_2026-12-18.md) | Pre-registro de la campaña SWE con `qwen3:1.7b` (≤3B) en las mismas 8 instancias |
 | [MEDICION_SWE_QWEN3_1_7B_8_2026-12-18.md](MEDICION_SWE_QWEN3_1_7B_8_2026-12-18.md) | `qwen3:1.7b` (≤3B): **4/8 parches** (vs 1/8 del 7b), 0/8 resueltas, 0 placeholders; la corrección del parche sigue siendo el cuello |
+| [PREREGISTRO_SWE_SYNTAX_ROLLBACK_8_2026-12-18.md](PREREGISTRO_SWE_SYNTAX_ROLLBACK_8_2026-12-18.md) | Pre-registro de la reversión determinista ante error de sintaxis (una variable) |
+| [MEDICION_SWE_SYNTAX_ROLLBACK_8_2026-12-18.md](MEDICION_SWE_SYNTAX_ROLLBACK_8_2026-12-18.md) | Reversión implementada y con tests; no se activó (0 reversiones) y la corrida dio 0/8 vs 4/8 previa: **varianza alta con n=8**, no efecto del cambio |
 | [MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md](MEDICION_AGENTIC_REPARACION_PAREADO_2026-12-18.md) | Pareado n=32: 3/32 vs 3/32 con 0 discordancias; el efecto anterior era ruido; extracto apagado por defecto |
 | [MEDICION_AGENTIC_REPARACION_2026-12-18.md](MEDICION_AGENTIC_REPARACION_2026-12-18.md) | Reparación guiada: v2 2/32 → 4/32 y coste por éxito 373 → 182 s; base 3/32 → 2/32; señal direccional sin potencia (p=0,625) |
 | [MEDICION_AGENTIC_BUDGET_2026-12-18.md](MEDICION_AGENTIC_BUDGET_2026-12-18.md) | Presupuesto 4 vs 8 iteraciones: base 4/32 vs v2 2/32; duplicar turnos no convierte mutaciones válidas en tareas; H-T1/H-T3 falsadas |
