@@ -1,134 +1,112 @@
 #!/usr/bin/env python3
+"""Verificador de vulnerabilidades Rust (RustSec) — cobertura completa y honesta.
+
+Usa TODAS las dependencias de `cargo metadata` (offline) y una copia local de
+RustSec advisory-db (caché en `.lai/rustsec-advisory-db`, gitignored, o
+`LAI_RUSTSEC_DB`/`--db-dir`). Compara versiones reales contra
+`[versions] patched/unaffected` con semver.
+
+Códigos de salida (Regla 15/24: sin pass silencioso):
+- 0: auditoría completa, sin vulnerabilidades (puede haber avisos informativos).
+- 1: auditoría completa con al menos una vulnerabilidad no informativa.
+- 2: auditoría INCOMPLETA (sin base RustSec, sin metadatos o errores de
+     parseo/requisitos). No se escribe un falso «sin hallazgos».
 """
-Check RustSec advisories for our dependencies using GitHub API with rate limiting.
-"""
+from __future__ import annotations
+
+import argparse
 import json
-import urllib.request
-import urllib.error
-import time
+import pathlib
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-METADATA_FILE = ROOT / "cargo-metadata-full.json"
-FINDINGS_FILE = ROOT / "vulnerability-findings.json"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import rustsec_audit as ra  # noqa: E402
 
-GITHUB_API = "https://api.github.com/repos/RustSec/advisory-db/contents/crates"
-RAW_BASE = "https://raw.githubusercontent.com/RustSec/advisory-db/main/crates"
-
-# GitHub API rate limit: 60 req/hour unauthenticated
-# We'll add delays and only check high-profile crates
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DEFAULT_OUT = ROOT / "vulnerability-findings.json"
+MANIFEST_DIR = ROOT / "lai_rust"
 
 
-HIGH_PROFILE_CRATES = {
-    "tokio", "reqwest", "serde", "serde_json", "clap", "anyhow",
-    "thiserror", "tracing", "regex", "chrono", "uuid", "rand",
-    "ring", "rustls", "hyper", "http", "bytes", "futures",
-    "async-trait", "parking_lot", "crossbeam", "dashmap",
-    "sqlx", "rusqlite", "sea-orm", "diesel", "mongodb",
-    "axum", "actix-web", "warp", "rocket", "tide",
-    "yaml", "toml", "json", "csv", "arrow", "parquet",
-    "openssl", "native-tls", "ssh2", "ssh",
-    "wasm", "wasm-bindgen", "web-sys", "js-sys",
-}
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db-dir", default=None, help="RustSec advisory-db local")
+    parser.add_argument(
+        "--no-clone",
+        action="store_true",
+        help="no clonar la base si falta (para entornos offline/pruebas)",
+    )
+    parser.add_argument(
+        "--metadata",
+        default=None,
+        help="cargo metadata JSON; si se omite ejecuta `cargo metadata --offline`",
+    )
+    parser.add_argument("--json-out", default=str(DEFAULT_OUT))
+    args = parser.parse_args(argv)
 
+    db_dir, cloned = ra.resolve_db_dir(
+        explicit=args.db_dir, repo_root=ROOT, allow_clone=not args.no_clone
+    )
+    if db_dir is None:
+        print(
+            "INCOMPLETO: no hay RustSec advisory-db local y no se pudo clonar; "
+            "NO se afirma ausencia de vulnerabilidades.",
+            file=sys.stderr,
+        )
+        return 2
 
-def get_our_deps() -> dict[str, str]:
-    with open(METADATA_FILE, encoding="utf-8-sig") as f:
-        metadata = json.load(f)
-    return {pkg["name"]: pkg["version"] for pkg in metadata.get("packages", [])}
-
-
-def fetch_advisory_content(crate: str, adv_file: str) -> dict | None:
-    url = f"{RAW_BASE}/{crate}/{adv_file}"
     try:
-        with urllib.request.urlopen(url, timeout=10) as resp:
-            content = resp.read().decode("utf-8")
-        if content.startswith("---"):
-            parts = content.split("---", 2)
-            if len(parts) >= 3:
-                import yaml
-                frontmatter = yaml.safe_load(parts[1])
-                return frontmatter
-    except Exception as e:
-        pass
-    return None
+        metadata = ra.load_metadata(path=args.metadata, manifest_dir=MANIFEST_DIR)
+    except Exception as exc:  # noqa: BLE001
+        print(f"INCOMPLETO: no se pudieron cargar los metadatos de Cargo: {exc}", file=sys.stderr)
+        return 2
 
-
-def check_crate_advisories(crate: str, version: str) -> list[dict]:
-    findings = []
-    url = f"{GITHUB_API}/{crate}"
+    packages = ra.packages_from_metadata(metadata)
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "lai-sbom-check"})
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            items = json.load(resp)
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return []
-        if e.code == 403:
-            print(f"  Rate limited on {crate}, stopping...", file=sys.stderr)
-            raise
-        raise
-    except Exception:
-        return []
+        result = ra.audit(packages, db_dir)
+    except Exception as exc:  # noqa: BLE001
+        print(f"INCOMPLETO: la auditoría no se pudo completar: {exc}", file=sys.stderr)
+        return 2
 
-    for item in items:
-        if not item["name"].endswith(".md"):
-            continue
-        adv = fetch_advisory_content(crate, item["name"])
-        if not adv:
-            continue
-        affected = adv.get("affected", [])
-        for a in affected:
-            findings.append({
-                "advisory_id": adv.get("id"),
-                "package": crate,
-                "our_version": version,
-                "title": adv.get("title"),
-                "description": adv.get("description"),
-                "cvss": adv.get("cvss"),
-                "date": adv.get("date"),
-                "url": f"https://github.com/RustSec/advisory-db/blob/main/crates/{crate}/{item['name']}",
-                "patched_versions": adv.get("patched", []),
-                "affected_ranges": a.get("ranges", []),
-            })
-    return findings
+    errors = result["errors"]
+    if errors:
+        print(
+            f"INCOMPLETO: {len(errors)} error(es) de parseo/requisitos; "
+            "NO se afirma ausencia de vulnerabilidades.",
+            file=sys.stderr,
+        )
+        for err in errors[:5]:
+            print(f"  - {err}", file=sys.stderr)
+        return 2
 
+    findings = result["findings"]
+    vulns = [f for f in findings if not f.get("informational")]
+    infos = [f for f in findings if f.get("informational")]
+    out = pathlib.Path(args.json_out)
+    out.write_text(json.dumps(findings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-def main():
-    deps = get_our_deps()
-    # Only check high-profile crates to avoid rate limits
-    to_check = {k: v for k, v in deps.items() if k in HIGH_PROFILE_CRATES}
-    print(f"Checking {len(to_check)} high-profile dependencies (of {len(deps)} total)...")
-
-    all_findings = []
-    for i, (crate, version) in enumerate(to_check.items(), 1):
-        try:
-            findings = check_crate_advisories(crate, version)
-            if findings:
-                print(f"  ⚠️  {crate} {version}: {len(findings)} advisory(ies)")
-                all_findings.extend(findings)
-        except urllib.error.HTTPError as e:
-            if e.code == 403:
-                print(f"\n  Rate limit hit. Stopping after {i} crates.")
-                break
-            raise
-        time.sleep(1)  # Be nice to the API
-
-    with open(FINDINGS_FILE, "w") as f:
-        json.dump(all_findings, f, indent=2)
-
-    print(f"\nVulnerability findings written to {FINDINGS_FILE}")
-    print(f"Total findings: {len(all_findings)}")
-
-    if all_findings:
-        for f in all_findings:
-            print(f"  - {f['package']} {f['our_version']}: {f['advisory_id']} - {f['title']}")
-    else:
-        print("✅ No advisories found for checked high-profile dependencies")
-        print("Note: Only high-profile crates checked due to GitHub API rate limits.")
-        print("For full coverage, run 'cargo audit' locally (installation failed on Windows).")
+    print("Verificador de vulnerabilidades Rust (RustSec)")
+    print(f"DB: {db_dir}{' (clonada ahora)' if cloned else ''}")
+    print(
+        f"Dependencias únicas: {len(packages)}; advisories revisados: "
+        f"{result['stats']['files']} (withdrawn saltados: {result['stats']['withdrawn']}; "
+        f"expect-deleted incluidos: {result['stats']['expect_deleted']})"
+    )
+    print(f"Vulnerabilidades: {len(vulns)}; informativos (unsound/unmaintained/notice): {len(infos)}")
+    for f in vulns[:20]:
+        print(
+            f"  VULN {f['advisory_id']} {f['package']} {f['version']} - "
+            f"{f.get('title') or ''}"
+        )
+    for f in infos[:20]:
+        print(
+            f"  INFO {f['advisory_id']} {f['package']} {f['version']} "
+            f"({f['informational']}) - {f.get('title') or ''}"
+        )
+    print(f"JSON: {out}")
+    if vulns:
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

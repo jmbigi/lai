@@ -274,4 +274,17 @@ Assisted-by: Command Code (commandcode.ai)
 
 **Validación (2026-12-19):** `cargo test --lib` → **813 passed, 0 failed, 15 ignored**; `cargo clippy --all-targets -- -D warnings` OK; `cargo fmt --check` OK. Límites que quedan (por qué no 90): exportación batch/correlación de trazas distribuidas con colector real, tokens de streaming si el servidor no envía `usage`, y prueba con clientes ACP externos; sin validación externa. **#19 84→87.** No se toca el WIP del productor (Regla 29/rulebook sucio, eval v9) ni el proceso `paired_power.py` ni los servidores.
 
+---
+
+## Addendum 2026-12-19 (6) — Auditoría de dependencias real y completa + SBOM 331 + honestidad de check_vulns/generate_sbom (#20)
+
+**Regla 10/15/22/24 (antes/después).** Estado previo: `scripts/check_vulns.py` y `scripts/generate_sbom.py` buscaban un formato inexistente (frontmatter YAML / `index.json` / JSON por año), tragaban errores de red como «sin hallazgos», cortaban por rate-limit y aun así imprimían «No advisories found», solo miraban 23 crates «de alto perfil» y no comparaban versiones afectadas. Resultado: `vulnerability-findings.json` y `rustsec-advisories.json` con `[]`, `cargo-metadata-full.json`/`SBOM-cyclonedx.json` obsoletos (279 paquetes de Dic-4 frente a 331 actuales de `cargo metadata --offline`) — falso limpio.
+
+- **Motor nuevo `scripts/rustsec_audit.py`**: parsea el formato real de RustSec (Markdown con bloque TOML `[advisory]`/`[versions]`), semver propio (patched/unaffected, operadores `>=,>,<,<=,=,^,~`, comparadores compuestos, pre-release, wildcard/parciales), salta `withdrawn`, **incluye** `expect-deleted` (no ocultar advisories de crates maliciosos retirados), separa `informational` (`unsound`/`unmaintained`/`notice`) de vulnerabilidades, y devuelve `errors` → auditoría incompleta (nunca limpia falsa). Base local en `.lai/rustsec-advisory-db` (gitignored; clonada `--depth 1` si falta; `--db-dir`/`LAI_RUSTSEC_DB`/`--no-clone` para offline/tests).
+- **`scripts/check_vulns.py`**: cobertura de **todas** las dependencias de `cargo metadata --offline` (331), salida 0/1/2 (0 limpia con informativos, 1 vulnerabilidad, 2 incompleta sin escribir falso `[]`).
+- **`scripts/generate_sbom.py`**: refresca `cargo-metadata-full.json` (331 paquetes) y `SBOM-cyclonedx.json` (CycloneDX 1.5, 331 componentes, `bom-ref`), y escribe `rustsec-advisories.json` con el motor real; si no hay base no escribe lista vacía falsa.
+- **Resultado real (2026-12-19)**: 331 dependencias únicas; 114 advisories revisados en nuestras crates (3 `withdrawn` saltados; 0 `expect-deleted`); **0 vulnerabilidades**; **7 avisos informativos** (`unsound`: atty 0.2.14 RUSTSEC-2021-0145, lru 0.12.5 RUSTSEC-2026-0002 y RUSTSEC-2026-0253; `unmaintained`: atty RUSTSEC-2024-0375, chrono 0.4.46 RUSTSEC-2026-0543, difference 2.0.0 RUSTSEC-2020-0095, paste 1.0.15 RUSTSEC-2024-0436). `make vuln-check` OK.
+- **Pruebas**: `tests/test_rustsec_audit.py` — 36 tests (matriz semver con pre-release/compuestos/wildcard, parseo TOML real, withdrawn/expect-deleted, clasificación, requisito roto → error, códigos CLI 0/1/2 y no-falso-JSON, SBOM dedupe/root). Límites: la auditoría usa instantánea local de RustSec (sin binario `cargo-audit`), no filtra `[affected]` por SO/arquitectura; los 7 avisos informativos quedan en dependencias transitivas; tests live ignorados. **#20 80→86.**
+- No se toca el WIP del productor (eval v9) ni sus archivos; `.lai/rustsec-advisory-db` es caché gitignored.
+
 Assisted-by: Command Code (commandcode.ai)
