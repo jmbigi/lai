@@ -367,4 +367,16 @@ Assisted-by: Command Code (commandcode.ai)
 - **Límites**: Crown/Marabou/ERAN siguen sin instalarse (solo fail-closed de ausencia); casos TLA+ curados pequeños/finitos (5+5, no suite formal externa); `TlaPlusVerifier::verify` ignora `_timeout_secs` (casos acotados ~0,5 s; TLC con heap/16 cores por defecto); sin campaña con modelo real ni validación externa; un host. **#18 86→89 (+3)**; no se llega a 90 sin medición repetida/externa. Evidencia en `DOCS/MEDICION_TLC_REAL_LINUX_2026-12-19.md`.
 - No se toca el WIP del productor (`scripts/data_flywheel.py`, flywheel v10 en curso) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (14) — OTLP batch + correlación de trazas por sesión (#19 87→89)
+
+**Regla 10/15/18/22/24 (antes/después).** El tablero dejaba #19 en 87 con límites «Sin correlación de trazas distribuidas (trace/span padre); exportador OTLP síncrono simple; sin IDs de traza por sesión».
+
+- **Cambio**: `lai_rust/src/otel.rs` — `with_batch_exporter` (flush en `OtelGuard::drop`/`shutdown`) en lugar de simple; `trace_id_for_scope` (FNV-1a 128 bits) y `parent_span_id_for_scope` (FNV-1a 64 bits, no-cero) deterministas por `task_id` (= `sessionId` en ACP); `record_llm_span` crea el span con `Context::with_remote_span_context` + `SpanBuilder::start_with_context` (misma sesión comparte `traceId`/`parentSpanId`, cada llamada con su `spanId`). Tests en `lai_rust/tests/otlp_export.rs` (colector mock multi-conexión) y `otel::tests`.
+- **Resultado real (2026-12-19)**: `cargo test --features otel --test otlp_export` → **2 passed, 0,16 s, 3/3 corridas**: test simple existente OK con batch; test nuevo: 3 llamadas `record_llm_call` (session-A ×2, session-B ×1) → **1 petición POST `/v1/traces` batch con 3 spans**; session-A comparte `traceId` (32 hex) y `parentSpanId` (16 hex), `spanId` distinto; session-B con `traceId`/`parentSpanId` distintos; IDs exportados = `trace_id_for_scope("session-A")` y `parent_span_id_for_scope("session-A")`. `cargo test --features otel --lib otel::tests` 1 passed. `cargo clippy --all-targets --features otel -- -D warnings` y `cargo fmt --check` OK.
+- **Hallazgo honesto**: los dos tests en paralelo comparten tracer global; una corrida dio 1 span en el batch en vez de 3 (carrera, no fallo del batch). Se serializaron con `Mutex` estático (`serial_guard()`) y la suite pasó 3/3. Evidencia en `DOCS/MEDICION_OTLP_BATCH_TRAZAS_2026-12-19.md`.
+- **Límites**: colector HTTP mock local (no OTel Collector/Jaeger externo); batch con defaults SDK (delay 5 s, lote 512, flush al shutdown); IDs deterministas por scope (no aleatorios globalmente, colisión teórica); sin clientes ACP externos; tokens de streaming desconocidos sin `usage`; `otel` opt-in; un host/proceso; sin validación externa → **#19 87→89 (+2)**, no 90.
+- No se toca el WIP del productor (`scripts/data_flywheel.py`, flywheel v10 en curso) ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)

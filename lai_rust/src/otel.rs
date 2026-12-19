@@ -7,15 +7,20 @@
 //!
 //! `telemetry::record_llm_call` emits one client span per LLM request with the
 //! `gen_ai.*` semantic-convention attributes already carried by the local
-//! telemetry events.
+//! telemetry events. Spans of the same task/session share a deterministic
+//! `trace_id` and synthetic `parentSpanId`; spans are exported in batches and
+//! flushed on `OtelGuard::drop`.
 
 #[cfg(feature = "otel")]
 use std::time::{Duration, SystemTime};
 
 #[cfg(feature = "otel")]
-use opentelemetry::trace::{Span, SpanKind, Status, Tracer, TracerProvider as OtelTracerProvider};
+use opentelemetry::trace::{
+    Span, SpanContext, SpanKind, Status, TraceContextExt, TraceState, Tracer,
+    TracerProvider as OtelTracerProvider,
+};
 #[cfg(feature = "otel")]
-use opentelemetry::{global, KeyValue};
+use opentelemetry::{global, Context, KeyValue, SpanId, TraceFlags, TraceId};
 #[cfg(feature = "otel")]
 use opentelemetry_otlp::WithExportConfig;
 #[cfg(feature = "otel")]
@@ -55,10 +60,10 @@ fn build_tracer_provider(endpoint: Option<&str>) -> anyhow::Result<SdkTracerProv
             .with_endpoint(endpoint)
             .build()
             .map_err(|e| anyhow::anyhow!("OTLP exporter: {e}"))?;
-        // Simple processor: export each span synchronously when it ends, which
-        // keeps short-lived CLI runs deterministic and does not require a
-        // background runtime. Only active when an OTLP endpoint is configured.
-        builder = builder.with_simple_exporter(exporter);
+        // Batch processor: the SDK worker thread groups spans into one OTLP
+        // request; `OtelGuard::drop` calls provider.shutdown(), which flushes
+        // pending spans deterministically for short CLI runs.
+        builder = builder.with_batch_exporter(exporter);
     }
     Ok(builder.build())
 }
@@ -113,10 +118,65 @@ pub fn init_otel() -> anyhow::Result<OtelGuard> {
     })
 }
 
+const FNV_OFFSET_BASIS: u64 = 0xcbf29ce484222325;
+const FNV_PRIME: u64 = 0x100000001b3;
+
+fn fnv1a64(bytes: &[u8], seed: u64) -> u64 {
+    let mut hash = seed;
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(FNV_PRIME);
+    }
+    hash
+}
+
+fn scope_bytes(scope: &str) -> &[u8] {
+    if scope.is_empty() {
+        b"lai-global"
+    } else {
+        scope.as_bytes()
+    }
+}
+
+/// Deterministic 128-bit trace id for a task/session scope.
+///
+/// Stable across calls in the same process run so every LLM span of a session
+/// shares the same OpenTelemetry `traceId`.
+#[cfg(feature = "otel")]
+pub fn trace_id_for_scope(scope: &str) -> TraceId {
+    let bytes = scope_bytes(scope);
+    let high = fnv1a64(bytes, FNV_OFFSET_BASIS);
+    let low = fnv1a64(bytes, FNV_OFFSET_BASIS ^ 0x9e3779b97f4a7c15);
+    let mut raw = [0_u8; 16];
+    raw[..8].copy_from_slice(&high.to_be_bytes());
+    raw[8..].copy_from_slice(&low.to_be_bytes());
+    if raw.iter().all(|b| *b == 0) {
+        raw[15] = 1;
+    }
+    TraceId::from_bytes(raw)
+}
+
+/// Deterministic synthetic parent span id for a task/session scope.
+///
+/// LLM spans of the same session are children of this synthetic parent
+/// (`parentSpanId`); each span still gets its own generated `spanId`.
+#[cfg(feature = "otel")]
+pub fn parent_span_id_for_scope(scope: &str) -> SpanId {
+    let mut prefixed = Vec::with_capacity(11 + scope.len());
+    prefixed.extend_from_slice(b"lai-parent:");
+    prefixed.extend_from_slice(scope_bytes(scope));
+    let mut raw = fnv1a64(&prefixed, FNV_OFFSET_BASIS);
+    if raw == 0 {
+        raw = 1;
+    }
+    SpanId::from_bytes(raw.to_be_bytes())
+}
+
 /// Emits one OTLP client span for an LLM request with `gen_ai.*` attributes.
 ///
 /// If no global provider was installed the tracer is a no-op, so this is safe
-/// to call unconditionally under the `otel` feature.
+/// to call unconditionally under the `otel` feature. Spans share the scope's
+/// trace id and synthetic parent span id (task_id = session id in ACP).
 #[cfg(feature = "otel")]
 #[allow(clippy::too_many_arguments)]
 pub fn record_llm_span(
@@ -143,6 +203,18 @@ pub fn record_llm_span(
     if !task_id.is_empty() {
         attributes.push(KeyValue::new("lai.task_id", task_id.to_string()));
     }
+    let scope = if task_id.is_empty() {
+        "lai-global"
+    } else {
+        task_id
+    };
+    let parent_cx = Context::new().with_remote_span_context(SpanContext::new(
+        trace_id_for_scope(scope),
+        parent_span_id_for_scope(scope),
+        TraceFlags::SAMPLED,
+        true,
+        TraceState::default(),
+    ));
     let start = SystemTime::now()
         .checked_sub(duration)
         .unwrap_or_else(SystemTime::now);
@@ -151,7 +223,7 @@ pub fn record_llm_span(
         .with_kind(SpanKind::Client)
         .with_attributes(attributes)
         .with_start_time(start)
-        .start(&tracer);
+        .start_with_context(&tracer, &parent_cx);
     if success {
         span.set_status(Status::Ok);
     } else {
@@ -223,4 +295,35 @@ pub fn init_telemetry() -> anyhow::Result<OtelGuard> {
     return Ok(OtelGuard { provider: None });
     #[cfg(not(feature = "otel"))]
     return Ok(());
+}
+
+#[cfg(all(test, feature = "otel"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trace_and_parent_ids_are_stable_valid_and_distinct() {
+        let a1 = trace_id_for_scope("session-A");
+        let a2 = trace_id_for_scope("session-A");
+        let b = trace_id_for_scope("session-B");
+        assert_eq!(a1, a2);
+        assert_ne!(a1, b);
+        assert_ne!(a1, TraceId::INVALID);
+        let trace_hex = a1.to_string();
+        assert_eq!(trace_hex.len(), 32);
+        assert!(trace_hex.chars().all(|c| c.is_ascii_hexdigit()));
+
+        let p1 = parent_span_id_for_scope("session-A");
+        let p2 = parent_span_id_for_scope("session-A");
+        let pb = parent_span_id_for_scope("session-B");
+        assert_eq!(p1, p2);
+        assert_ne!(p1, pb);
+        assert_ne!(p1, SpanId::INVALID);
+        let span_hex = p1.to_string();
+        assert_eq!(span_hex.len(), 16);
+        assert!(span_hex.chars().all(|c| c.is_ascii_hexdigit()));
+
+        assert_ne!(trace_id_for_scope(""), TraceId::INVALID);
+        assert_ne!(parent_span_id_for_scope(""), SpanId::INVALID);
+    }
 }
