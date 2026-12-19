@@ -595,6 +595,45 @@ coinciden con el catálogo verificado `DOCS/FUENTES_GLOBALES_2026-12-17.md`.
 El antes/después y la evidencia local están en
 `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md`.
 
+### Regla 27: El planificador no depende de LLMs grandes — referencias, metodología, reglas y herramientas/modelos locales especializados
+
+**Decisión del operador (2026-12-19).** Toda planificación de proyectos, cambios y
+mejoras —no solo la generación de código— debe apoyarse en el acervo verificable
+del proyecto y en capacidades locales, no en la disponibilidad de un LLM grande ni
+en una nube. El planificador de LAI se ancla a:
+
+- **Referencias del proyecto:** `DOCS/`, decisiones ADR (`DOCS/decisions/`),
+  requisitos (`.docs/requirements/`), lecciones (`.docs/lessons/`), mediciones y
+  registros previos (`DOCS/MEDICION_*`, `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`,
+  `swebench/data/registry.jsonl`), sin inventar fuentes ni cifras (Reglas 17, 24, 25).
+- **Metodologías y preregistros:** hipótesis y criterios de aceptación, diseño
+  pareado y análisis de potencia, antes/después y contratos verificables
+  (Reglas 16, 18, 22); la investigación externa es contexto, no sustituto de la
+  evidencia local.
+- **Reglas, metarreglas y checklist:** este documento,
+  `DOCS/REGLAS_METAPROYECTOS.md`, `CHECKLIST_ENTREGA.md` y los verificadores
+  deterministas (`scripts/check_metarules.py`, `check_autonomy_scores.py`,
+  `check_docs_index.py`).
+- **Herramientas y modelos locales especializados:** planificador y jerarquía
+  deterministas (`planner.rs`, `hierarchy.rs`, `decomposition.rs`), localización
+  (`localizer.rs`, `repomap.rs`), enrutamiento y selección de herramientas
+  (`routing.rs`, `tool_rag.rs`, `active_inference.rs`), verificación
+  (`verification_engine.rs`, `acceptance.rs`, `verify_clean.rs`,
+  `test_manifest.rs`) y modelos locales ≤3B medidos (Reglas 19 y 26).
+
+**El entrenamiento y la mejora local son indispensables (fundamentales y muy importantes).** La especialización mediante LoRA/QLoRA en máquina local, la cuantización GGUF, el flywheel de datos con profesor local y la evaluación/verificación locales son el camino por defecto (Reglas 19 y 26); esta regla no los restringe, sino que impide que la planificación y la mejora dependan de LLMs grandes o de la nube en lugar de esa capacidad local.
+
+**Alcance y límites.** Es la extensión específica de la Regla 26 a la función de
+planificación y a la gestión de cambios/mejoras. Un modelo local mayor sigue siendo
+una escalada explícita, medida y registrada, nunca una dependencia silenciosa ni el
+planificador por defecto; la nube y las API keys permanecen prohibidas por la
+Regla 0 salvo excepción humana registrada y acotada (Regla 23). Las decisiones de
+alcance no se reinterpretan silenciosamente (Regla 24); si el acervo o las
+herramientas locales no alcanzan para planificar o verificar un cambio, se declara
+la limitación y se escala en vez de delegar el criterio en un modelo grande no
+medido. La verificación es documental y mediante los comandos locales `lai plan`,
+`lai tokens` y los checkers del repositorio.
+
 ---
 
 ## 2. Definiciones para evitar ambigüedades
@@ -646,6 +685,7 @@ Si el conflicto persiste, detenerse y preguntar al operador humano.
 | 24. Fidelidad al alcance, humildad estructural y verificación en la realidad de la IA | 🆕 Nueva | Regla agregada 2026-12-17. El conocimiento paramétrico nunca prevalece sobre el contrato verificable del problema real; alcance/requisitos/criterios son contrato vinculante; fuentes externas verificables y trazabilidad factual obligatorias; verificación ejecutada en entornos seguros antes de declarar funcionamiento; detenerse y escalar si no se puede cumplir; cambios de alcance exigen decisión humana registrada; prohibida la autoexención. |
 | 25. Diversidad geográfica y rigor de fuentes en la investigación | 🆕 Nueva | Regla agregada 2026-12-17. La investigación externa debe incluir fuentes primarias verificables de Asia, Oriente Medio, África y Latinoamérica además de Europa/EE. UU. cuando el tema sea global; declarar cobertura y tipo de fuente; no usar cifras externas como propias ni inventar citas; registrar en `DOCS/FUENTES_GLOBALES_2026-12-17.md` y traducir a mediciones locales. |
 | 26. Modelo pequeño inteligente, no dependencia de LLMs grandes | 🆕 Nueva | Regla agregada 2026-12-18 (decisión del operador). Prioriza modelos locales ≤3B (Regla 19) hechos más capaces con herramientas/parsers tolerantes, memoria/RAG, routing/cascadas con compuerta medida, reflexión/verificación y especialización LoRA/QLoRA; la escalada a un modelo mayor local es explícita, medida y registrada (nunca dependencia silenciosa); nube y API keys siguen prohibidas por Regla 0. Evidencia primaria arXiv:2305.05176, 2406.18665, 2407.01489, 2302.04761, 2305.02301, 2005.11401, 2303.11366, 2408.03314, 2404.06395 + catálogo Regla 25; local: A/B memoria 0.5b 30/30 vs 0/30, H4 routing, e2e 7b y corrida jerárquica 14b negativa (el cuello es el mecanismo, no el tamaño). Ver `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md`. |
+| 27. Planificador local anclado a referencias, metodología y herramientas locales, no a LLMs grandes | 🆕 Nueva | Regla agregada 2026-12-19 (decisión del operador). Toda planificación de proyectos/cambios/mejoras se apoya en `DOCS/`, ADR, REQ, lecciones y mediciones previas; metodologías/preregistros y estadística pareada; `DOCUMENTACION_REGLAS.md`, `DOCS/REGLAS_METAPROYECTOS.md`, `CHECKLIST_ENTREGA.md` y checkers; y herramientas/modelos locales especializados (`planner.rs`, `hierarchy.rs`, `decomposition.rs`, `localizer.rs`, `tool_rag.rs`, `active_inference.rs`, routing medido ≤3B, verificadores deterministas). Extensión de planificación de la Regla 26; escalada local mayor explícita/medida/registrada; nube y API keys prohibidas por Regla 0; excepciones humanas Regla 23. Ver `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md` (Addendum 2026-12-19-2). |
 
 ---
 
@@ -656,7 +696,7 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–26 y evitar duplicados.
+4. Mantener la numeración 1–27 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
    `scripts/check_docs_stats.py`, `scripts/check_docs_index.py`,

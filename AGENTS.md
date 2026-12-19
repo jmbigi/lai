@@ -189,6 +189,8 @@ lai_rust/
 
 22. **Regla 26**: Small-model-smart hypothesis — do not depend on large LLMs; default to local models ≤3B (Regla 19) made more capable through tools/lenient parsers, memory/RAG, measured routing/cascades with a quality gate, reflection/repair/verification and LoRA/QLoRA specialization, rather than swapping in a bigger model on every failure. A larger *local* model remains an explicit, measured and logged escalation (never a silent dependency); cloud/API keys stay forbidden by Regla 0. External papers are context, not lai results; every improvement needs local before/after evidence and negative results are disclosed. See `DOCUMENTACION_REGLAS.md` (Regla 26) and `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md`.
 
+23. **Regla 27**: Local, reference- and methodology-grounded planning — project/change/improvement planning must not depend on large LLMs; it is anchored to project references (DOCS, ADRs, REQs, lessons, prior measurements), methodologies/preregistration and paired statistics, the rules/metarules and delivery checklist, and local specialized tools/models (`planner.rs`, `hierarchy.rs`, `localizer.rs`, `tool_rag.rs`, active inference, measured ≤3B routing, deterministic verifiers). A larger *local* model is the explicit, measured, logged escalation of Regla 26 (never a silent default); cloud/API keys stay forbidden by Regla 0. See `DOCUMENTACION_REGLAS.md` (Regla 27).
+
 ## Planning and local routing
 
 - `lai plan generate "<task>"` writes `SPEC.md`, `PLAN.json` and
