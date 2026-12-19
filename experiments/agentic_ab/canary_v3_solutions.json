@@ -1,0 +1,50 @@
+{
+  "n01": {
+    "junta.py": "def unir(lista):\n    return ','.join(lista)\n"
+  },
+  "n02": {
+    "unico.py": "def unicos(lista):\n    out = []\n    for x in lista:\n        if x not in out:\n            out.append(x)\n    return out\n"
+  },
+  "n03": {
+    "inter.py": "def intercambiar(a, b):\n    return b, a\n"
+  },
+  "n04": {
+    "limita.py": "def limitar(n, bajo, alto):\n    return max(bajo, min(n, alto))\n"
+  },
+  "n05": {
+    "corta.py": "def primeros(lista, n):\n    return lista[:n]\n"
+  },
+  "n06": {
+    "claves.py": "def claves(d):\n    return list(d.keys())\n"
+  },
+  "n07": {
+    "cambia.py": "def cambiar(texto):\n    return texto.replace('-', ' ')\n"
+  },
+  "n08": {
+    "entero.py": "def a_entero(texto):\n    try:\n        return int(texto)\n    except ValueError:\n        return -1\n"
+  },
+  "n09": {
+    "mayor2.py": "def mayor(lista):\n    return max(lista)\n"
+  },
+  "n10": {
+    "suma3.py": "def total(lista):\n    return sum(lista)\n"
+  },
+  "n11": {
+    "alreves.py": "def alreves(lista):\n    return list(reversed(lista))\n"
+  },
+  "n12": {
+    "palin.py": "def es_palindromo(texto):\n    return texto == texto[::-1]\n"
+  },
+  "n13": {
+    "cuenta2.py": "def cuantas(texto, c):\n    return texto.count(c)\n"
+  },
+  "n14": {
+    "ajustes.ini": "[app]\nmodo=test\n"
+  },
+  "n15": {
+    "plano.py": "def plano(listas):\n    return [x for l in listas for x in l]\n"
+  },
+  "n16": {
+    "titulo.py": "def titulo(texto):\n    return texto.title()\n"
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "schema": "lai.agentic_ab_tasks.v1",
+  "created_at": "2026-12-19",
+  "role": "canary_generalization_v3",
+  "preregistration": "DOCS/PREREGISTRO_FLYWHEEL_V8_2026-12-19.md",
+  "count": 16,
+  "tasks": [
+    {
+      "id": "n01",
+      "kind": "join",
+      "files": {
+        "junta.py": "def unir(lista):\n    return ''\n"
+      },
+      "task": "Corrige junta.py para que unir(lista) devuelva los elementos separados por comas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom junta import *\nassert unir(['a','b','c']) == 'a,b,c', \"falló: unir(['a','b','c']) == 'a,b,c'\"\nassert unir([]) == '', \"falló: unir([]) == ''\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n02",
+      "kind": "unique",
+      "files": {
+        "unico.py": "def unicos(lista):\n    return lista\n"
+      },
+      "task": "Corrige unico.py para que unicos(lista) quite los elementos repetidos conservando el orden",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom unico import *\nassert unicos([1,2,1,3]) == [1,2,3], 'falló: unicos([1,2,1,3]) == [1,2,3]'\nassert unicos([]) == [], 'falló: unicos([]) == []'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n03",
+      "kind": "swap",
+      "files": {
+        "inter.py": "def intercambiar(a, b):\n    return a, b\n"
+      },
+      "task": "Corrige inter.py para que intercambiar(a, b) devuelva los valores al revés",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom inter import *\nassert intercambiar(1, 2) == (2, 1), 'falló: intercambiar(1, 2) == (2, 1)'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n04",
+      "kind": "clamp",
+      "files": {
+        "limita.py": "def limitar(n, bajo, alto):\n    return n\n"
+      },
+      "task": "Corrige limita.py para que limitar(n, bajo, alto) recorte n al rango [bajo, alto]",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom limita import *\nassert limitar(5, 0, 10) == 5, 'falló: limitar(5, 0, 10) == 5'\nassert limitar(-1, 0, 10) == 0, 'falló: limitar(-1, 0, 10) == 0'\nassert limitar(11, 0, 10) == 10, 'falló: limitar(11, 0, 10) == 10'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n05",
+      "kind": "slice",
+      "files": {
+        "corta.py": "def primeros(lista, n):\n    return lista\n"
+      },
+      "task": "Corrige corta.py para que primeros(lista, n) devuelva los n primeros elementos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom corta import *\nassert primeros([1,2,3,4], 2) == [1,2], 'falló: primeros([1,2,3,4], 2) == [1,2]'\nassert primeros([1], 5) == [1], 'falló: primeros([1], 5) == [1]'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n06",
+      "kind": "dict_keys",
+      "files": {
+        "claves.py": "def claves(d):\n    return []\n"
+      },
+      "task": "Corrige claves.py para que claves(d) devuelva una lista con las claves del diccionario",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom claves import *\nassert claves({'a':1,'b':2}) == ['a','b'], \"falló: claves({'a':1,'b':2}) == ['a','b']\"\nassert claves({}) == [], 'falló: claves({}) == []'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n07",
+      "kind": "replace",
+      "files": {
+        "cambia.py": "def cambiar(texto):\n    return texto\n"
+      },
+      "task": "Corrige cambia.py para que cambiar(texto) reemplace guion por espacio",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cambia import *\nassert cambiar('a-b-c') == 'a b c', \"falló: cambiar('a-b-c') == 'a b c'\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n08",
+      "kind": "parse_int",
+      "files": {
+        "entero.py": "def a_entero(texto):\n    return 0\n"
+      },
+      "task": "Corrige entero.py para que a_entero(texto) devuelva el entero o -1 si no se puede",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom entero import *\nassert a_entero('42') == 42, \"falló: a_entero('42') == 42\"\nassert a_entero('x') == -1, \"falló: a_entero('x') == -1\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n09",
+      "kind": "max_list",
+      "files": {
+        "mayor2.py": "def mayor(lista):\n    return 0\n"
+      },
+      "task": "Corrige mayor2.py para que mayor(lista) devuelva el valor máximo",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mayor2 import *\nassert mayor([3,9,2]) == 9, 'falló: mayor([3,9,2]) == 9'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n10",
+      "kind": "sum_list",
+      "files": {
+        "suma3.py": "def total(lista):\n    return 0\n"
+      },
+      "task": "Corrige suma3.py para que total(lista) devuelva la suma",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom suma3 import *\nassert total([1,2,3]) == 6, 'falló: total([1,2,3]) == 6'\nassert total([]) == 0, 'falló: total([]) == 0'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n11",
+      "kind": "reverse",
+      "files": {
+        "alreves.py": "def alreves(lista):\n    return lista\n"
+      },
+      "task": "Corrige alreves.py para que alreves(lista) devuelva la lista invertida",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom alreves import *\nassert alreves([1,2,3]) == [3,2,1], 'falló: alreves([1,2,3]) == [3,2,1]'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n12",
+      "kind": "palindrome",
+      "files": {
+        "palin.py": "def es_palindromo(texto):\n    return False\n"
+      },
+      "task": "Corrige palin.py para que es_palindromo(texto) devuelva True si se lee igual al revés",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom palin import *\nassert es_palindromo('ana') is True, \"falló: es_palindromo('ana') is True\"\nassert es_palindromo('casa') is False, \"falló: es_palindromo('casa') is False\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n13",
+      "kind": "count_char",
+      "files": {
+        "cuenta2.py": "def cuantas(texto, c):\n    return 0\n"
+      },
+      "task": "Corrige cuenta2.py para que cuantas(texto, c) cuente cuántas veces aparece c",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cuenta2 import *\nassert cuantas('banana', 'a') == 3, \"falló: cuantas('banana', 'a') == 3\"\nassert cuantas('abc', 'z') == 0, \"falló: cuantas('abc', 'z') == 0\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n14",
+      "kind": "ini_file",
+      "files": {},
+      "task": "Crea ajustes.ini con exactamente dos líneas: [app] y modo=test",
+      "check": "from pathlib import Path\np=Path('ajustes.ini')\nassert p.is_file()\nassert p.read_text().strip() == '[app]\\nmodo=test', repr(p.read_text())\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n15",
+      "kind": "flatten",
+      "files": {
+        "plano.py": "def plano(listas):\n    return listas\n"
+      },
+      "task": "Corrige plano.py para que plano(listas) devuelva una sola lista con todos los elementos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom plano import *\nassert plano([[1,2],[3]]) == [1,2,3], 'falló: plano([[1,2],[3]]) == [1,2,3]'\nassert plano([]) == [], 'falló: plano([]) == []'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "n16",
+      "kind": "title",
+      "files": {
+        "titulo.py": "def titulo(texto):\n    return texto\n"
+      },
+      "task": "Corrige titulo.py para que titulo(texto) ponga en mayúscula la primera letra de cada palabra",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom titulo import *\nassert titulo('hola mundo') == 'Hola Mundo', \"falló: titulo('hola mundo') == 'Hola Mundo'\"\nprint('HIDDEN_OK')\n"
+    }
+  ]
+}
