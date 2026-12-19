@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
-use tokio::sync::RwLock;
+use tokio::sync::{mpsc, RwLock};
 use tracing::{debug, error, info};
 use uuid::Uuid;
 
@@ -558,6 +558,66 @@ impl AcpServer {
                 continue;
             }
 
+            let parsed: Option<Value> = serde_json::from_str(line).ok();
+            let prompt_request = parsed.filter(|request| {
+                request.get("method").and_then(|v| v.as_str()) == Some("session/prompt")
+            });
+
+            if let Some(request) = prompt_request {
+                let id = request.get("id").cloned().unwrap_or(Value::Null);
+                let params = request.get("params").cloned().unwrap_or(json!({}));
+                let (base_url, allow_remote) = prompt_endpoint();
+                let (tx, mut rx) = mpsc::unbounded_channel::<Value>();
+                let mut sink = |notification: Value| {
+                    let _ = tx.send(notification);
+                };
+                let sink_ref: &mut dyn FnMut(Value) = &mut sink;
+                let pending = self.handle_session_prompt_with_base_url_and_sink(
+                    params,
+                    &base_url,
+                    allow_remote,
+                    Some(sink_ref),
+                );
+                tokio::pin!(pending);
+                let mut updates_open = true;
+                loop {
+                    tokio::select! {
+                        result = &mut pending => {
+                            while let Ok(notification) = rx.try_recv() {
+                                self.write_message(&mut writer, &notification).await?;
+                            }
+                            match result {
+                                Ok(result) => {
+                                    let response = json!({
+                                        "jsonrpc": "2.0",
+                                        "id": id,
+                                        "result": result
+                                    });
+                                    self.write_message(&mut writer, &response).await?;
+                                }
+                                Err(e) => {
+                                    error!("Error handling request: {}", e);
+                                    let error_resp = self.build_error_response(e.to_string());
+                                    self.write_message(&mut writer, &error_resp).await?;
+                                }
+                            }
+                            break;
+                        }
+                        notification = rx.recv(), if updates_open => {
+                            match notification {
+                                Some(notification) => {
+                                    self.write_message(&mut writer, &notification).await?;
+                                }
+                                None => {
+                                    updates_open = false;
+                                }
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+
             match self.handle_request(line).await {
                 Ok(response) => {
                     if let Some(resp) = response {
@@ -854,17 +914,22 @@ impl AcpServer {
     }
 
     async fn handle_session_prompt(&self, params: Value) -> Result<Value> {
-        let base_url = std::env::var("LAI_BASE_URL")
-            .unwrap_or_else(|_| "http://localhost:8080/v1".to_string());
-        let allow_remote = std::env::var("LAI_ALLOW_REMOTE")
-            .map(|v| {
-                matches!(
-                    v.trim().to_ascii_lowercase().as_str(),
-                    "1" | "true" | "yes" | "on"
-                )
-            })
-            .unwrap_or(false);
+        let (base_url, allow_remote) = prompt_endpoint();
         self.handle_session_prompt_with_base_url(params, &base_url, allow_remote)
+            .await
+    }
+
+    /// Ejecuta `session/prompt` contra un modelo local (OpenAI-compatible).
+    ///
+    /// Variante sin streaming (usada por pruebas y clientes que no consumen
+    /// actualizaciones incrementales).
+    async fn handle_session_prompt_with_base_url(
+        &self,
+        params: Value,
+        base_url: &str,
+        allow_remote: bool,
+    ) -> Result<Value> {
+        self.handle_session_prompt_with_base_url_and_sink(params, base_url, allow_remote, None)
             .await
     }
 
@@ -873,12 +938,15 @@ impl AcpServer {
     /// El texto del asistente se devuelve en `_meta.assistantText` (el cliente
     /// ACP puede además leer el historial actualizado de la sesión) y `usage`
     /// refleja los tokens reales informados por el servidor, o `null` si no
-    /// los informa (nunca cifras inventadas).
-    async fn handle_session_prompt_with_base_url(
+    /// los informa (nunca cifras inventadas). Cuando se entrega `sink`, el
+    /// prompt se procesa con streaming SSE y se emiten notificaciones
+    /// `session/update` (`agent_message_chunk`) por cada delta real.
+    async fn handle_session_prompt_with_base_url_and_sink(
         &self,
         params: Value,
         base_url: &str,
         allow_remote: bool,
+        sink: Option<&mut dyn FnMut(Value)>,
     ) -> Result<Value> {
         let req: PromptRequest = serde_json::from_value(params)?;
         let mut prompt_text = String::new();
@@ -958,10 +1026,21 @@ impl AcpServer {
 
         let llm = LlmClient::new(base_url.to_string(), model.clone())
             .with_allow_remote(allow_remote)
-            .with_temperature(0.2);
-        let outcome = llm
-            .chat_with_native_tools_max_tokens(messages, None, None, 2048)
-            .await?;
+            .with_temperature(0.2)
+            .with_task_id(req.session_id.clone());
+        let session_id_for_updates = req.session_id.clone();
+        let outcome = match sink {
+            Some(callback) => {
+                llm.chat_with_native_tools_streaming(messages, None, None, |delta| {
+                    callback(session_update_notification(&session_id_for_updates, delta));
+                })
+                .await?
+            }
+            None => {
+                llm.chat_with_native_tools_max_tokens(messages, None, None, 2048)
+                    .await?
+            }
+        };
         let assistant_text = outcome.message.content.trim().to_string();
         if assistant_text.is_empty() {
             return Err(anyhow!("Model returned an empty response"));
@@ -1158,6 +1237,39 @@ fn prompt_response_usage(usage: &Value) -> Option<Usage> {
     })
 }
 
+/// Notificación ACP `session/update` con un delta de texto del asistente.
+fn session_update_notification(session_id: &str, delta: &str) -> Value {
+    let update = SessionUpdate {
+        session_update: "agent_message_chunk".to_string(),
+        data: json!({
+            "content": {"type": "text", "text": delta}
+        }),
+    };
+    json!({
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+            "sessionId": session_id,
+            "update": update
+        }
+    })
+}
+
+/// Endpoint local del prompt y permiso de escalada remota (Regla 4).
+fn prompt_endpoint() -> (String, bool) {
+    let base_url =
+        std::env::var("LAI_BASE_URL").unwrap_or_else(|_| "http://localhost:8080/v1".to_string());
+    let allow_remote = std::env::var("LAI_ALLOW_REMOTE")
+        .map(|v| {
+            matches!(
+                v.trim().to_ascii_lowercase().as_str(),
+                "1" | "true" | "yes" | "on"
+            )
+        })
+        .unwrap_or(false);
+    (base_url, allow_remote)
+}
+
 fn parse_worktree_list(output: &[u8]) -> Vec<Value> {
     let output = String::from_utf8_lossy(output);
     let mut worktrees = Vec::new();
@@ -1308,5 +1420,141 @@ mod tests {
             .await
             .unwrap_err();
         assert!(err.to_string().contains("non-empty text"));
+    }
+
+    #[test]
+    fn session_update_notification_has_acp_shape() {
+        let notification = session_update_notification("sess-1", "hola");
+        assert_eq!(notification["jsonrpc"], "2.0");
+        assert_eq!(notification["method"], "session/update");
+        assert_eq!(notification["params"]["sessionId"], "sess-1");
+        assert_eq!(
+            notification["params"]["update"]["sessionUpdate"],
+            "agent_message_chunk"
+        );
+        assert_eq!(notification["params"]["update"]["content"]["type"], "text");
+        assert_eq!(notification["params"]["update"]["content"]["text"], "hola");
+    }
+
+    #[tokio::test]
+    async fn session_prompt_streaming_emits_session_updates_and_returns_real_usage() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use tokio::io::AsyncReadExt;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let saw_stream = Arc::new(AtomicBool::new(false));
+        let saw_stream_thread = Arc::clone(&saw_stream);
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut buf = vec![0u8; 32768];
+            let mut total = 0usize;
+            let mut expected: Option<usize> = None;
+            loop {
+                let read = socket.read(&mut buf[total..]).await.unwrap_or(0);
+                if read == 0 {
+                    break;
+                }
+                total += read;
+                if expected.is_none() {
+                    if let Some(end) = buf[..total].windows(4).position(|w| w == b"\r\n\r\n") {
+                        let headers = String::from_utf8_lossy(&buf[..end]);
+                        let len = headers
+                            .lines()
+                            .find_map(|line| {
+                                let (key, value) = line.split_once(':')?;
+                                if key.eq_ignore_ascii_case("content-length") {
+                                    value.trim().parse::<usize>().ok()
+                                } else {
+                                    None
+                                }
+                            })
+                            .unwrap_or(0);
+                        expected = Some(end + 4 + len);
+                    }
+                }
+                if expected.is_some_and(|need| total >= need) {
+                    break;
+                }
+            }
+            let request = String::from_utf8_lossy(&buf[..total]).to_string();
+            saw_stream_thread.store(request.contains("\"stream\":true"), Ordering::SeqCst);
+            let head =
+                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n";
+            socket.write_all(head.as_bytes()).await.unwrap();
+            let first = "data: {\"choices\":[{\"delta\":{\"content\":\"Hola \"},\"finish_reason\":null}]}\n\n";
+            socket.write_all(first.as_bytes()).await.unwrap();
+            socket.flush().await.unwrap();
+            let second = concat!(
+                "data: {\"choices\":[{\"delta\":{\"content\":\"mundo\"},\"finish_reason\":\"stop\"}]}\n\n",
+                "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":42,\"completion_tokens\":7,\"total_tokens\":49}}\n\n",
+                "data: [DONE]\n\n"
+            );
+            socket.write_all(second.as_bytes()).await.unwrap();
+            let _ = socket.shutdown().await;
+        });
+
+        let server = AcpServer::new(PathBuf::from("."));
+        let new_res = server
+            .handle_request(
+                &json!({
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "session/new",
+                    "params": {"cwd": ".", "config": {"model": "mock-model"}}
+                })
+                .to_string(),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        let session_id = new_res["result"]["sessionId"].as_str().unwrap().to_string();
+        let base_url = format!("http://{}/v1", addr);
+        let mut updates: Vec<Value> = Vec::new();
+        let response = {
+            let mut sink = |notification: Value| updates.push(notification);
+            let sink_ref: &mut dyn FnMut(Value) = &mut sink;
+            server
+                .handle_session_prompt_with_base_url_and_sink(
+                    json!({
+                        "sessionId": session_id,
+                        "prompt": {"parts": [{"type": "text", "text": "Hola"}]}
+                    }),
+                    &base_url,
+                    false,
+                    Some(sink_ref),
+                )
+                .await
+                .unwrap()
+        };
+
+        assert!(
+            saw_stream.load(Ordering::SeqCst),
+            "debe pedir stream:true al servidor"
+        );
+        assert!(!updates.is_empty(), "debe emitir session/update");
+        let mut streamed = String::new();
+        for notification in &updates {
+            assert_eq!(notification["jsonrpc"], "2.0");
+            assert_eq!(notification["method"], "session/update");
+            assert_eq!(notification["params"]["sessionId"], session_id);
+            assert_eq!(
+                notification["params"]["update"]["sessionUpdate"],
+                "agent_message_chunk"
+            );
+            let text = notification["params"]["update"]["content"]["text"]
+                .as_str()
+                .unwrap();
+            streamed.push_str(text);
+        }
+        assert_eq!(streamed, "Hola mundo");
+        assert_eq!(response["stopReason"], "end_turn");
+        assert_eq!(response["_meta"]["assistantText"], "Hola mundo");
+        assert_eq!(response["usage"]["inputTokens"], 42);
+        assert_eq!(response["usage"]["outputTokens"], 7);
+        assert_eq!(response["usage"]["totalTokens"], 49);
+        let sessions = server.sessions.read().await;
+        let session = sessions.get(&session_id).unwrap();
+        assert_eq!(session.messages.len(), 2);
     }
 }

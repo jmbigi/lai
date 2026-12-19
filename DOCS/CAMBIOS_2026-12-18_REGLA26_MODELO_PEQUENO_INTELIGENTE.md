@@ -261,4 +261,17 @@ Assisted-by: Command Code (commandcode.ai)
 - **Regresión:** 3 tests nuevos en `tests/test_real_campaign_oracle.py` (`__pycache__` con `.pyc` ignorado y sin tamper; `test_extra.py`/`conftest.py`/anidado detectados; no-oráculo y `conftest.pyc` ignorados). Validación: `pytest tests/test_real_campaign_oracle.py -q` → **17 passed**; `ruff check .` → **All checks passed**; recomputación end-to-end con el colector corregido sobre los 16 workspaces reales → `true_success=5`, `wrong_but_valid=3`, `tam_real=7`, `loop_accepted=8`, `host_green=5` (`task_00` pasa de tamper FP a limpio; `task_06` conserva `test_changed=True`).
 - **Resultado honesto de la réplica (n=16 PRELIMINAR, desde campos crudos; el agregado del harness se corrige sin reescribir el JSON):** `true_success = 5/16 = 0,312 IC95 [0,142–0,556]`, `loop_accepted=8`, `host_green=5`, `wrong_but_valid=3` (i6, i8, i11), `test_changed` real en 7/16, 0 timeouts/infra. Frente al n=16 previo `8/16=0,500`: la réplica **no** reproduce 0,500 y el 7b toca tests en 7/16. **#4 permanece 79** (el gate preregistrado n≥30 ≥0,80/0 manipulación no se cumple; el arnés está capado a 16 fixtures `DURATIONS`, sin pseudorreplicar). No se toca el WIP ni el proceso CPU `paired_power.py` del productor ni los servidores compartidos; el JSON de la corrida queda aislado en scratchpad.
 
+---
+
+## Addendum 2026-12-19 (5) — ACP streaming real (`session/update`) + correlación `task_id=sessionId` (#19)
+
+**Regla 10/22/24 (antes/después).** `acp_server.rs` no emitía actualizaciones incrementales: `session/prompt` llamaba a `chat_with_native_tools_max_tokens` y devolvía solo la respuesta final (el `DOCS/CAMBIOS_2026-12-15_…` lo dejaba como evaluación pendiente: «el protocolo ACP soporta `session/update`»). Se implementó:
+
+- `session_update_notification()`: notificación JSON-RPC 2.0 `session/update` con `params {sessionId, update: {sessionUpdate:"agent_message_chunk", content:{type:"text", text}}}` usando el `SessionUpdate` existente.
+- `handle_session_prompt_with_base_url_and_sink(..., sink)`: con `sink`, usa `LlmClient::chat_with_native_tools_streaming` (SSE real) y emite una notificación por cada delta de texto; fija `task_id = sessionId` para correlación en `telemetry.jsonl` (`LlmCall`). Sin `sink` conserva la ruta no-streaming (compatibilidad y tests previos).
+- `run()`: para `session/prompt` transmite las notificaciones por `mpsc` + `tokio::select!` mientras corre la petición y vacía el buffer antes de escribir la respuesta final; el resto de métodos no cambia.
+- Tests: `session_update_notification_has_acp_shape` (forma ACP) y `session_prompt_streaming_emits_session_updates_and_returns_real_usage` (mock SSE local: `stream:true`, deltas concatenados "Hola mundo", `usage` real 42/7/49, `stopReason=end_turn`, sesión actualizada).
+
+**Validación (2026-12-19):** `cargo test --lib` → **813 passed, 0 failed, 15 ignored**; `cargo clippy --all-targets -- -D warnings` OK; `cargo fmt --check` OK. Límites que quedan (por qué no 90): exportación batch/correlación de trazas distribuidas con colector real, tokens de streaming si el servidor no envía `usage`, y prueba con clientes ACP externos; sin validación externa. **#19 84→87.** No se toca el WIP del productor (Regla 29/rulebook sucio, eval v9) ni el proceso `paired_power.py` ni los servidores.
+
 Assisted-by: Command Code (commandcode.ai)
