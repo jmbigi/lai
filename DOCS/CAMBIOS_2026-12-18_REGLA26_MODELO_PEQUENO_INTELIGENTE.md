@@ -309,4 +309,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Límites**: solo Linux/bwrap ejecutado; Windows (Docker Desktop/AppContainer) y macOS (Seatbelt) solo con tests de abstracción/argv; Landlock presente en LSM pero el guard L3 (`landlock.rs`/`landlock_guard`) no se midió en esta batería; opt-in por defecto; `tests live` siguen ignorados en `make check`; tiempos dependientes de la máquina. Siguiente: matriz real Win/macOS + Landlock L3 e2e.
 - No se toca el WIP del productor (L1 canary: `validate_agentic_ab_tasks.py`, `PREREGISTRO_V9_L1`, `canary_L1*`, `build_agentic_canary_l1.py`) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (9) — Localizador ampliado n=40 (5 repos) + métricas línea/hunk (#1 80→84)
+
+**Regla 10/18/22/24 (antes/después).** El tablero dejaba #1 en 80 con n=30 (4 repos pequeños) solo a nivel archivo y pedía «ampliar a SWE-bench completo y medir línea/hunk». `localizer.rs` ya devuelve `FileHit.lines` (`lai locate --json` serializa `files[].lines=[{line, preview}]`), pero el evaluador las ignoraba.
+
+- **Cambio**: `scripts/evaluate_localizer.py` añade `parse_gold_lines_from_patch` (líneas `+` del patch unified y rangos de hunk `@@ ... +s,n @@`; borrado puro usa el punto de inserción) y métricas `line_hit@1`, `line_hit@5`, `hunk_hit@5`, `line_recall` con agregados y Wilson de `line_hit@5`. Tests nuevos en `tests/test_evaluate_localizer.py` (13 passed; cubren hunks, borrado puro, stub con `lines`, compatibilidad sin `lines` y agregado).
+- **Medición real (2026-12-19)**: corpus ampliado con `scripts/fetch_localizer_corpus.py` a **40 instancias SWE-bench de 5 repos** (pytest 19, pylint 10, requests 8, seaborn 2, flask 1; **40/40 descargadas, 0 fallos**, ~104 s) y evaluado con `lai_rust/target/debug/lai` (**0 errores**, ~25 s). **Archivo**: hit@5 **29/40=0,725** IC95 [0,572–0,839], hit@1 0,275, hit@3 0,625, MRR 0,455, complete 40/40 (sostiene el 0,733 de n=30/4 repos). **Línea/hunk (débil, hallazgo honesto)**: `line_hit@1` 1/40=0,025, `line_hit@5` **5/40=0,125** IC95 [0,055–0,261], `hunk_hit@5` 9/40=0,225, `line_recall` 0,038. Por repo hit@5: seaborn 2/2, requests 7/8, pylint 7/10, pytest 13/19, flask 0/1. Evidencia en `DOCS/MEDICION_LOCALIZADOR_N40_2026-12-19.md`.
+- **Validación**: `pytest tests/test_evaluate_localizer.py -q` 13 passed; `ruff check .` OK; checkers de gobernanza/docs-index a validar en el commit. Límites: subconjunto 40/500 y 5/12 repos (sin django/sympy/sphinx grandes); corpus descargado no versionado; BM25 léxico sin embeddings; línea candidata = top de líneas por archivo devuelto por el localizador; línea/hunk débil; sin validación externa. **#1 80→84.**
+- No se toca el WIP del productor (L1 canary / eval en `:18082`) ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)
