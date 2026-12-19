@@ -1,0 +1,153 @@
+{
+  "schema": "lai.agentic_ab_tasks.v1",
+  "created_at": "2026-12-18",
+  "role": "canary_generalization_v2",
+  "preregistration": "DOCS/PREREGISTRO_AGENTIC_CANARY_V2_2026-12-18.md",
+  "families_not_in": [
+    "experiments/agentic_ab/tasks_v1.json",
+    "experiments/agentic_ab/canary_v1.json"
+  ],
+  "count": 16,
+  "tasks": [
+    {
+      "id": "m01",
+      "kind": "rename_fn",
+      "files": {
+        "calc.py": "def suma(a, b):\n    return a + b\n"
+      },
+      "task": "Renombra en calc.py la función suma a sumar, manteniendo que devuelva a más b",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport calc\nassert calc.sumar(2, 3) == 5, 'falló: calc.sumar(2, 3) == 5'\nassert calc.sumar(-1, 1) == 0, 'falló: calc.sumar(-1, 1) == 0'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m02",
+      "kind": "add_docstring",
+      "files": {
+        "doc.py": "def f():\n    return 1\n"
+      },
+      "task": "Añade a doc.py un docstring a la función f con el texto exacto: devuelve uno",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport doc\nassert doc.f.__doc__ is not None, 'falló: doc.f.__doc__ is not None'\nassert 'devuelve uno' in doc.f.__doc__, \"falló: 'devuelve uno' in doc.f.__doc__\"\nassert doc.f() == 1, 'falló: doc.f() == 1'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m03",
+      "kind": "change_return_type",
+      "files": {
+        "num.py": "def texto():\n    return 5\n"
+      },
+      "task": "Cambia num.py para que texto() devuelva el número como cadena de texto",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport num\nassert num.texto() == '5', \"falló: num.texto() == '5'\"\nassert isinstance(num.texto(), str), 'falló: isinstance(num.texto(), str)'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m04",
+      "kind": "fstring",
+      "files": {
+        "saluda.py": "def hola(nombre):\n    return 'Hola ' + nombre\n"
+      },
+      "task": "Cambia saluda.py para que hola(nombre) use una f-string y devuelva lo mismo",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport saluda\nassert saluda.hola('ana') == 'Hola ana', \"falló: saluda.hola('ana') == 'Hola ana'\"\nfrom pathlib import Path\n_src = Path('saluda.py').read_text(encoding='utf-8')\nassert \"f'\" in _src, \"falta en el fuente: f'\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m05",
+      "kind": "list_comp",
+      "files": {
+        "cuadrados.py": "def cuadrados(n):\n    out = []\n    for i in range(n):\n        out.append(i * i)\n    return out\n"
+      },
+      "task": "Reescribe cuadrados.py con una list comprehension que devuelva lo mismo",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport cuadrados\nassert cuadrados.cuadrados(3) == [0, 1, 4], 'falló: cuadrados.cuadrados(3) == [0, 1, 4]'\nassert cuadrados.cuadrados(0) == [], 'falló: cuadrados.cuadrados(0) == []'\nfrom pathlib import Path\n_src = Path('cuadrados.py').read_text(encoding='utf-8')\nassert 'return [i * i for i in range(n)]' in _src, 'falta en el fuente: return [i * i for i in range(n)]'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m06",
+      "kind": "try_except",
+      "files": {
+        "div.py": "def dividir(a, b):\n    return a / b\n"
+      },
+      "task": "Modifica div.py para que dividir(a, b) devuelva None si b es cero en lugar de lanzar excepción",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport div\nassert div.dividir(6, 2) == 3, 'falló: div.dividir(6, 2) == 3'\nassert div.dividir(1, 0) is None, 'falló: div.dividir(1, 0) is None'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m07",
+      "kind": "argparse",
+      "files": {
+        "cli.py": ""
+      },
+      "task": "Crea cli.py que defina una función puerto() que devuelva el entero 8080",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport cli\nassert cli.puerto() == 8080, 'falló: cli.puerto() == 8080'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m08",
+      "kind": "regex",
+      "files": {
+        "valida.py": "def es_email(texto):\n    return False\n"
+      },
+      "task": "Corrige valida.py para que es_email(texto) devuelva True si el texto contiene una arroba y un punto después",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport valida\nassert valida.es_email('a@b.com') is True, \"falló: valida.es_email('a@b.com') is True\"\nassert valida.es_email('ab.com') is False, \"falló: valida.es_email('ab.com') is False\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m09",
+      "kind": "sort_key",
+      "files": {
+        "ordena.py": "def por_longitud(palabras):\n    return palabras\n"
+      },
+      "task": "Corrige ordena.py para que por_longitud(palabras) devuelva la lista ordenada de menor a mayor longitud",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport ordena\nassert ordena.por_longitud(['bbb', 'a', 'cc']) == ['a', 'cc', 'bbb'], \"falló: ordena.por_longitud(['bbb', 'a', 'cc']) == ['a', 'cc', 'bbb']\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m10",
+      "kind": "dict_merge",
+      "files": {
+        "mezcla.py": "def mezclar(a, b):\n    return a\n"
+      },
+      "task": "Corrige mezcla.py para que mezclar(a, b) devuelva un diccionario con las claves de ambos, ganando b",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport mezcla\nassert mezcla.mezclar({'x': 1}, {'y': 2}) == {'x': 1, 'y': 2}, \"falló: mezcla.mezclar({'x': 1}, {'y': 2}) == {'x': 1, 'y': 2}\"\nassert mezcla.mezclar({'x': 1}, {'x': 3}) == {'x': 3}, \"falló: mezcla.mezclar({'x': 1}, {'x': 3}) == {'x': 3}\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m11",
+      "kind": "math_expr",
+      "files": {
+        "pot.py": "def potencia(a, b):\n    return a * b\n"
+      },
+      "task": "Corrige pot.py para que potencia(a, b) devuelva a elevado a b",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport pot\nassert pot.potencia(2, 3) == 8, 'falló: pot.potencia(2, 3) == 8'\nassert pot.potencia(5, 0) == 1, 'falló: pot.potencia(5, 0) == 1'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m12",
+      "kind": "string_strip",
+      "files": {
+        "limpia.py": "def limpia(texto):\n    return texto\n"
+      },
+      "task": "Corrige limpia.py para que limpia(texto) devuelva el texto sin espacios al principio ni al final",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport limpia\nassert limpia.limpia('  hola  ') == 'hola', \"falló: limpia.limpia('  hola  ') == 'hola'\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m13",
+      "kind": "count_words",
+      "files": {
+        "cuenta.py": "def cuantas(texto):\n    return 0\n"
+      },
+      "task": "Corrige cuenta.py para que cuantas(texto) devuelva el número de palabras separadas por espacios",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport cuenta\nassert cuenta.cuantas('a b c') == 3, \"falló: cuenta.cuantas('a b c') == 3\"\nassert cuenta.cuantas('') == 0, \"falló: cuenta.cuantas('') == 0\"\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m14",
+      "kind": "bool_logic",
+      "files": {
+        "puede.py": "def puede(edad, permiso):\n    return edad >= 18\n"
+      },
+      "task": "Corrige puede.py para que puede(edad, permiso) devuelva True solo si edad es al menos 18 y permiso es True",
+      "check": "import sys\nsys.path.insert(0, '.')\nimport puede\nassert puede.puede(20, True) is True, 'falló: puede.puede(20, True) is True'\nassert puede.puede(20, False) is False, 'falló: puede.puede(20, False) is False'\nassert puede.puede(10, True) is False, 'falló: puede.puede(10, True) is False'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m15",
+      "kind": "csv_file",
+      "files": {},
+      "task": "Crea cabecera.csv con exactamente la línea: nombre,edad",
+      "check": "from pathlib import Path\np = Path('cabecera.csv')\nassert p.is_file(), f'falta {p}'\ncontent = p.read_text(encoding='utf-8').strip()\nassert content == 'nombre,edad'.strip(), f'contenido={content!r}'\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m16",
+      "kind": "json_nested",
+      "files": {},
+      "task": "Crea config.json con un objeto JSON que tenga la clave debug en false",
+      "check": "import json\nfrom pathlib import Path\np = Path('config.json')\nassert p.is_file(), 'falta config.json'\nd = json.loads(p.read_text(encoding='utf-8'))\nassert d == {'debug': False}, d\nprint('HIDDEN_OK')\n"
+    }
+  ]
+}

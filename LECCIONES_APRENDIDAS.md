@@ -637,3 +637,10 @@ segunda corrida ni siquiera activó la reversión (los `edit` se rechazaron
 antes). Con esta varianza, comparar corridas de 8 no atribuye efecto: hacen
 falta diseños pareados, n≥30 por brazo o tests unitarios dirigidos. Registrada
 como `L-2026-136`.
+
+## 2026-12-18 — La dirección consistente no es significación
+
+El canario v2 repitió la ventaja del adaptador en mutaciones válidas (51,2 % vs
+30,0 %) pero Fisher p=0,071 y sign test p=0,065: no cruza α=0,05. Subir la nota
+por «va en la dirección esperada» habría sido inflarla. Se queda en 50 y se
+publica el negativo. Registrada como `L-2026-137`.

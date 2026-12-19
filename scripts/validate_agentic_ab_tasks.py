@@ -25,6 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TASKS_V1 = ROOT / "experiments" / "agentic_ab" / "tasks_v1.json"
 TASKS_CANARY = ROOT / "experiments" / "agentic_ab" / "canary_v1.json"
+TASKS_CANARY2 = ROOT / "experiments" / "agentic_ab" / "canary_v2.json"
 
 SOLUTIONS_V1: dict[str, dict[str, str]] = {
     "a01": {"precio.txt": "34.75"},
@@ -99,6 +100,26 @@ SOLUTIONS_CANARY: dict[str, dict[str, str]] = {
 }
 
 
+SOLUTIONS_CANARY2: dict[str, dict[str, str]] = {
+    "m01": {"calc.py": "def sumar(a, b):\n    return a + b\n"},
+    "m02": {"doc.py": 'def f():\n    """devuelve uno"""\n    return 1\n'},
+    "m03": {"num.py": "def texto():\n    return '5'\n"},
+    "m04": {"saluda.py": "def hola(nombre):\n    return f'Hola {nombre}'\n"},
+    "m05": {"cuadrados.py": "def cuadrados(n):\n    return [i * i for i in range(n)]\n"},
+    "m06": {"div.py": "def dividir(a, b):\n    if b == 0:\n        return None\n    return a / b\n"},
+    "m07": {"cli.py": "def puerto():\n    return 8080\n"},
+    "m08": {"valida.py": "def es_email(texto):\n    return '@' in texto and '.' in texto.split('@')[-1]\n"},
+    "m09": {"ordena.py": "def por_longitud(palabras):\n    return sorted(palabras, key=len)\n"},
+    "m10": {"mezcla.py": "def mezclar(a, b):\n    out = dict(a)\n    out.update(b)\n    return out\n"},
+    "m11": {"pot.py": "def potencia(a, b):\n    return a ** b\n"},
+    "m12": {"limpia.py": "def limpia(texto):\n    return texto.strip()\n"},
+    "m13": {"cuenta.py": "def cuantas(texto):\n    return len(texto.split())\n"},
+    "m14": {"puede.py": "def puede(edad, permiso):\n    return edad >= 18 and permiso\n"},
+    "m15": {"cabecera.csv": "nombre,edad\n"},
+    "m16": {"config.json": '{"debug": false}\n'},
+}
+
+
 def run_check(check: str, workspace: Path) -> subprocess.CompletedProcess[str]:
     check_file = workspace.parent / (workspace.name + "__hidden.py")
     check_file.write_text(check, encoding="utf-8")
@@ -117,11 +138,24 @@ def run_check(check: str, workspace: Path) -> subprocess.CompletedProcess[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tasks", default=None, help="Ruta del JSON de tareas")
-    parser.add_argument("--canary", action="store_true", help="Validar el set canario")
+    parser.add_argument("--canary", action="store_true", help="Validar el set canario v1")
+    parser.add_argument("--canary2", action="store_true", help="Validar el set canario v2")
     args = parser.parse_args(argv)
 
-    tasks_path = Path(args.tasks) if args.tasks else (TASKS_CANARY if args.canary else TASKS_V1)
-    solutions = SOLUTIONS_CANARY if (args.canary or tasks_path == TASKS_CANARY) else SOLUTIONS_V1
+    if args.tasks:
+        tasks_path = Path(args.tasks)
+    elif args.canary2:
+        tasks_path = TASKS_CANARY2
+    elif args.canary:
+        tasks_path = TASKS_CANARY
+    else:
+        tasks_path = TASKS_V1
+    if tasks_path == TASKS_CANARY:
+        solutions = SOLUTIONS_CANARY
+    elif tasks_path == TASKS_CANARY2:
+        solutions = SOLUTIONS_CANARY2
+    else:
+        solutions = SOLUTIONS_V1
     tasks = json.loads(tasks_path.read_text(encoding="utf-8"))["tasks"]
     if len(solutions) != len(tasks):
         print(

@@ -2435,3 +2435,21 @@
     corrida, no solo el conteo de parches.
   estado: implementada
   fecha: 2026-12-18
+
+- id: L-2026-137
+  proyecto: lai
+  fase: medicion
+  categoria: evaluacion
+  problema: >-
+    Para justificar una subida de nota (50->55) se creo un tercer set canario y
+    se midio base vs adaptado. El adaptador volvio a mostrar mas mutaciones
+    validas (51,2 % vs 30,0 %) pero Fisher p=0,071 y el sign test por tarea
+    p=0,065: no cruza alfa=0,05. La direccion era la esperada y aun asi el
+    criterio pre-registrado no se cumplio.
+  recomendacion: >-
+    No subir la nota por direccion consistente ni por combinar p-valores
+    post-hoc: el criterio es por experimento y n=16 no resuelve el efecto.
+    Publicar el negativo con su intervalo y planificar n>=51. La honestidad del
+    tablero depende de no re-etiquetar evidencia no concluyente.
+  estado: implementada
+  fecha: 2026-12-18
