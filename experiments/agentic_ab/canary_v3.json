@@ -1,151 +1,873 @@
 {
   "schema": "lai.agentic_ab_tasks.v1",
   "created_at": "2026-12-19",
-  "role": "canary_generalization_v3",
+  "role": "canary_generalization_v3_n96",
   "preregistration": "DOCS/PREREGISTRO_FLYWHEEL_V8_2026-12-19.md",
-  "count": 16,
+  "count": 96,
   "tasks": [
     {
-      "id": "n01",
-      "kind": "join",
+      "id": "c01v1",
+      "kind": "compactar",
       "files": {
-        "junta.py": "def unir(lista):\n    return ''\n"
+        "tarea_a_1.py": "def compactar(x):\n    return None\n"
       },
-      "task": "Corrige junta.py para que unir(lista) devuelva los elementos separados por comas",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom junta import *\nassert unir(['a','b','c']) == 'a,b,c', \"falló: unir(['a','b','c']) == 'a,b,c'\"\nassert unir([]) == '', \"falló: unir([]) == ''\"\nprint('HIDDEN_OK')\n"
+      "task": "Crea tarea_a_1.py con una función compactar(x) que devuelva los elementos distintos de None",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_a_1 import compactar\n_got = compactar([1, None, 2])\nassert _got == [1, 2], _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n02",
-      "kind": "unique",
+      "id": "c01v2",
+      "kind": "compactar",
       "files": {
-        "unico.py": "def unicos(lista):\n    return lista\n"
+        "tarea_b_1.py": "def compactar(x):\n    return None\n"
       },
-      "task": "Corrige unico.py para que unicos(lista) quite los elementos repetidos conservando el orden",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom unico import *\nassert unicos([1,2,1,3]) == [1,2,3], 'falló: unicos([1,2,1,3]) == [1,2,3]'\nassert unicos([]) == [], 'falló: unicos([]) == []'\nprint('HIDDEN_OK')\n"
+      "task": "Escribe tarea_b_1.py definiendo compactar(x) que devuelva los elementos distintos de None",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_b_1 import compactar\n_got = compactar([1, None, 2])\nassert _got == [1, 2], _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n03",
-      "kind": "swap",
+      "id": "c01v3",
+      "kind": "compactar",
       "files": {
-        "inter.py": "def intercambiar(a, b):\n    return a, b\n"
+        "tarea_c_1.py": "def compactar(x):\n    return None\n"
       },
-      "task": "Corrige inter.py para que intercambiar(a, b) devuelva los valores al revés",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom inter import *\nassert intercambiar(1, 2) == (2, 1), 'falló: intercambiar(1, 2) == (2, 1)'\nprint('HIDDEN_OK')\n"
+      "task": "Implementa en tarea_c_1.py la función compactar(x) que devuelva los elementos distintos de None",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_c_1 import compactar\n_got = compactar([1, None, 2])\nassert _got == [1, 2], _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n04",
-      "kind": "clamp",
+      "id": "c02v1",
+      "kind": "aplanar",
       "files": {
-        "limita.py": "def limitar(n, bajo, alto):\n    return n\n"
+        "tarea_c_2.py": "def aplanar(x):\n    return None\n"
       },
-      "task": "Corrige limita.py para que limitar(n, bajo, alto) recorte n al rango [bajo, alto]",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom limita import *\nassert limitar(5, 0, 10) == 5, 'falló: limitar(5, 0, 10) == 5'\nassert limitar(-1, 0, 10) == 0, 'falló: limitar(-1, 0, 10) == 0'\nassert limitar(11, 0, 10) == 10, 'falló: limitar(11, 0, 10) == 10'\nprint('HIDDEN_OK')\n"
+      "task": "Crea tarea_c_2.py con una función aplanar(x) que devuelva una sola lista con los elementos de las sublistas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_c_2 import aplanar\n_got = aplanar([[1], [2, 3]])\nassert _got == [1, 2, 3], _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n05",
-      "kind": "slice",
+      "id": "c02v2",
+      "kind": "aplanar",
       "files": {
-        "corta.py": "def primeros(lista, n):\n    return lista\n"
+        "tarea_d_2.py": "def aplanar(x):\n    return None\n"
       },
-      "task": "Corrige corta.py para que primeros(lista, n) devuelva los n primeros elementos",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom corta import *\nassert primeros([1,2,3,4], 2) == [1,2], 'falló: primeros([1,2,3,4], 2) == [1,2]'\nassert primeros([1], 5) == [1], 'falló: primeros([1], 5) == [1]'\nprint('HIDDEN_OK')\n"
+      "task": "Escribe tarea_d_2.py definiendo aplanar(x) que devuelva una sola lista con los elementos de las sublistas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_d_2 import aplanar\n_got = aplanar([[1], [2, 3]])\nassert _got == [1, 2, 3], _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n06",
-      "kind": "dict_keys",
+      "id": "c02v3",
+      "kind": "aplanar",
       "files": {
-        "claves.py": "def claves(d):\n    return []\n"
+        "util_1_2.py": "def aplanar(x):\n    return None\n"
       },
-      "task": "Corrige claves.py para que claves(d) devuelva una lista con las claves del diccionario",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom claves import *\nassert claves({'a':1,'b':2}) == ['a','b'], \"falló: claves({'a':1,'b':2}) == ['a','b']\"\nassert claves({}) == [], 'falló: claves({}) == []'\nprint('HIDDEN_OK')\n"
+      "task": "Implementa en util_1_2.py la función aplanar(x) que devuelva una sola lista con los elementos de las sublistas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_1_2 import aplanar\n_got = aplanar([[1], [2, 3]])\nassert _got == [1, 2, 3], _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n07",
-      "kind": "replace",
+      "id": "c03v1",
+      "kind": "max_longitud",
       "files": {
-        "cambia.py": "def cambiar(texto):\n    return texto\n"
+        "util_1_3.py": "def max_longitud(x):\n    return None\n"
       },
-      "task": "Corrige cambia.py para que cambiar(texto) reemplace guion por espacio",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom cambia import *\nassert cambiar('a-b-c') == 'a b c', \"falló: cambiar('a-b-c') == 'a b c'\"\nprint('HIDDEN_OK')\n"
+      "task": "Crea util_1_3.py con una función max_longitud(x) que devuelva la palabra más larga",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_1_3 import max_longitud\n_got = max_longitud(['a', 'bbb', 'cc'])\nassert _got == 'bbb', _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n08",
-      "kind": "parse_int",
+      "id": "c03v2",
+      "kind": "max_longitud",
       "files": {
-        "entero.py": "def a_entero(texto):\n    return 0\n"
+        "util_2_3.py": "def max_longitud(x):\n    return None\n"
       },
-      "task": "Corrige entero.py para que a_entero(texto) devuelva el entero o -1 si no se puede",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom entero import *\nassert a_entero('42') == 42, \"falló: a_entero('42') == 42\"\nassert a_entero('x') == -1, \"falló: a_entero('x') == -1\"\nprint('HIDDEN_OK')\n"
+      "task": "Escribe util_2_3.py definiendo max_longitud(x) que devuelva la palabra más larga",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_2_3 import max_longitud\n_got = max_longitud(['a', 'bbb', 'cc'])\nassert _got == 'bbb', _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n09",
-      "kind": "max_list",
+      "id": "c03v3",
+      "kind": "max_longitud",
       "files": {
-        "mayor2.py": "def mayor(lista):\n    return 0\n"
+        "util_3_3.py": "def max_longitud(x):\n    return None\n"
       },
-      "task": "Corrige mayor2.py para que mayor(lista) devuelva el valor máximo",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom mayor2 import *\nassert mayor([3,9,2]) == 9, 'falló: mayor([3,9,2]) == 9'\nprint('HIDDEN_OK')\n"
+      "task": "Implementa en util_3_3.py la función max_longitud(x) que devuelva la palabra más larga",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_3_3 import max_longitud\n_got = max_longitud(['a', 'bbb', 'cc'])\nassert _got == 'bbb', _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n10",
-      "kind": "sum_list",
+      "id": "c04v1",
+      "kind": "min_alfabetico",
       "files": {
-        "suma3.py": "def total(lista):\n    return 0\n"
+        "util_3_4.py": "def min_alfabetico(x):\n    return None\n"
       },
-      "task": "Corrige suma3.py para que total(lista) devuelva la suma",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom suma3 import *\nassert total([1,2,3]) == 6, 'falló: total([1,2,3]) == 6'\nassert total([]) == 0, 'falló: total([]) == 0'\nprint('HIDDEN_OK')\n"
+      "task": "Crea util_3_4.py con una función min_alfabetico(x) que devuelva la palabra menor alfabéticamente",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_3_4 import min_alfabetico\n_got = min_alfabetico(['b', 'a', 'c'])\nassert _got == 'a', _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n11",
-      "kind": "reverse",
+      "id": "c04v2",
+      "kind": "min_alfabetico",
       "files": {
-        "alreves.py": "def alreves(lista):\n    return lista\n"
+        "util_4_4.py": "def min_alfabetico(x):\n    return None\n"
       },
-      "task": "Corrige alreves.py para que alreves(lista) devuelva la lista invertida",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom alreves import *\nassert alreves([1,2,3]) == [3,2,1], 'falló: alreves([1,2,3]) == [3,2,1]'\nprint('HIDDEN_OK')\n"
+      "task": "Escribe util_4_4.py definiendo min_alfabetico(x) que devuelva la palabra menor alfabéticamente",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_4_4 import min_alfabetico\n_got = min_alfabetico(['b', 'a', 'c'])\nassert _got == 'a', _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n12",
-      "kind": "palindrome",
+      "id": "c04v3",
+      "kind": "min_alfabetico",
       "files": {
-        "palin.py": "def es_palindromo(texto):\n    return False\n"
+        "mod_1_4.py": "def min_alfabetico(x):\n    return None\n"
       },
-      "task": "Corrige palin.py para que es_palindromo(texto) devuelva True si se lee igual al revés",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom palin import *\nassert es_palindromo('ana') is True, \"falló: es_palindromo('ana') is True\"\nassert es_palindromo('casa') is False, \"falló: es_palindromo('casa') is False\"\nprint('HIDDEN_OK')\n"
+      "task": "Implementa en mod_1_4.py la función min_alfabetico(x) que devuelva la palabra menor alfabéticamente",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_1_4 import min_alfabetico\n_got = min_alfabetico(['b', 'a', 'c'])\nassert _got == 'a', _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n13",
-      "kind": "count_char",
+      "id": "c05v1",
+      "kind": "suma_pares",
       "files": {
-        "cuenta2.py": "def cuantas(texto, c):\n    return 0\n"
+        "mod_1_5.py": "def suma_pares(x):\n    return None\n"
       },
-      "task": "Corrige cuenta2.py para que cuantas(texto, c) cuente cuántas veces aparece c",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom cuenta2 import *\nassert cuantas('banana', 'a') == 3, \"falló: cuantas('banana', 'a') == 3\"\nassert cuantas('abc', 'z') == 0, \"falló: cuantas('abc', 'z') == 0\"\nprint('HIDDEN_OK')\n"
+      "task": "Crea mod_1_5.py con una función suma_pares(x) que devuelva la suma de los elementos en posiciones pares",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_1_5 import suma_pares\n_got = suma_pares([1, 2, 3, 4])\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n14",
-      "kind": "ini_file",
-      "files": {},
-      "task": "Crea ajustes.ini con exactamente dos líneas: [app] y modo=test",
-      "check": "from pathlib import Path\np=Path('ajustes.ini')\nassert p.is_file()\nassert p.read_text().strip() == '[app]\\nmodo=test', repr(p.read_text())\nprint('HIDDEN_OK')\n"
+      "id": "c05v2",
+      "kind": "suma_pares",
+      "files": {
+        "mod_2_5.py": "def suma_pares(x):\n    return None\n"
+      },
+      "task": "Escribe mod_2_5.py definiendo suma_pares(x) que devuelva la suma de los elementos en posiciones pares",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_2_5 import suma_pares\n_got = suma_pares([1, 2, 3, 4])\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n15",
-      "kind": "flatten",
+      "id": "c05v3",
+      "kind": "suma_pares",
       "files": {
-        "plano.py": "def plano(listas):\n    return listas\n"
+        "mod_3_5.py": "def suma_pares(x):\n    return None\n"
       },
-      "task": "Corrige plano.py para que plano(listas) devuelva una sola lista con todos los elementos",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom plano import *\nassert plano([[1,2],[3]]) == [1,2,3], 'falló: plano([[1,2],[3]]) == [1,2,3]'\nassert plano([]) == [], 'falló: plano([]) == []'\nprint('HIDDEN_OK')\n"
+      "task": "Implementa en mod_3_5.py la función suma_pares(x) que devuelva la suma de los elementos en posiciones pares",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_3_5 import suma_pares\n_got = suma_pares([1, 2, 3, 4])\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
     },
     {
-      "id": "n16",
-      "kind": "title",
+      "id": "c06v1",
+      "kind": "indice_max",
       "files": {
-        "titulo.py": "def titulo(texto):\n    return texto\n"
+        "mod_3_6.py": "def indice_max(x):\n    return None\n"
       },
-      "task": "Corrige titulo.py para que titulo(texto) ponga en mayúscula la primera letra de cada palabra",
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom titulo import *\nassert titulo('hola mundo') == 'Hola Mundo', \"falló: titulo('hola mundo') == 'Hola Mundo'\"\nprint('HIDDEN_OK')\n"
+      "task": "Crea mod_3_6.py con una función indice_max(x) que devuelva la posición del elemento mayor",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_3_6 import indice_max\n_got = indice_max([3, 9, 2])\nassert _got == 1, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c06v2",
+      "kind": "indice_max",
+      "files": {
+        "mod_4_6.py": "def indice_max(x):\n    return None\n"
+      },
+      "task": "Escribe mod_4_6.py definiendo indice_max(x) que devuelva la posición del elemento mayor",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_4_6 import indice_max\n_got = indice_max([3, 9, 2])\nassert _got == 1, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c06v3",
+      "kind": "indice_max",
+      "files": {
+        "ej_1_6.py": "def indice_max(x):\n    return None\n"
+      },
+      "task": "Implementa en ej_1_6.py la función indice_max(x) que devuelva la posición del elemento mayor",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_1_6 import indice_max\n_got = indice_max([3, 9, 2])\nassert _got == 1, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c07v1",
+      "kind": "sin_duplicados_set",
+      "files": {
+        "ej_1_7.py": "def sin_duplicados_set(x):\n    return None\n"
+      },
+      "task": "Crea ej_1_7.py con una función sin_duplicados_set(x) que devuelva una lista ordenada con los valores únicos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_1_7 import sin_duplicados_set\n_got = sin_duplicados_set([3, 1, 3, 2])\nassert _got == [1, 2, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c07v2",
+      "kind": "sin_duplicados_set",
+      "files": {
+        "ej_2_7.py": "def sin_duplicados_set(x):\n    return None\n"
+      },
+      "task": "Escribe ej_2_7.py definiendo sin_duplicados_set(x) que devuelva una lista ordenada con los valores únicos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_2_7 import sin_duplicados_set\n_got = sin_duplicados_set([3, 1, 3, 2])\nassert _got == [1, 2, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c07v3",
+      "kind": "sin_duplicados_set",
+      "files": {
+        "ej_3_7.py": "def sin_duplicados_set(x):\n    return None\n"
+      },
+      "task": "Implementa en ej_3_7.py la función sin_duplicados_set(x) que devuelva una lista ordenada con los valores únicos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_3_7 import sin_duplicados_set\n_got = sin_duplicados_set([3, 1, 3, 2])\nassert _got == [1, 2, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c08v1",
+      "kind": "contar_mayores",
+      "files": {
+        "ej_3_8.py": "def contar_mayores(x):\n    return None\n"
+      },
+      "task": "Crea ej_3_8.py con una función contar_mayores(x) que devuelva cuántos elementos son mayores que 5",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_3_8 import contar_mayores\n_got = contar_mayores([4, 6, 7])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c08v2",
+      "kind": "contar_mayores",
+      "files": {
+        "ej_4_8.py": "def contar_mayores(x):\n    return None\n"
+      },
+      "task": "Escribe ej_4_8.py definiendo contar_mayores(x) que devuelva cuántos elementos son mayores que 5",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_4_8 import contar_mayores\n_got = contar_mayores([4, 6, 7])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c08v3",
+      "kind": "contar_mayores",
+      "files": {
+        "tarea_a_8.py": "def contar_mayores(x):\n    return None\n"
+      },
+      "task": "Implementa en tarea_a_8.py la función contar_mayores(x) que devuelva cuántos elementos son mayores que 5",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_a_8 import contar_mayores\n_got = contar_mayores([4, 6, 7])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c09v1",
+      "kind": "unir_comas",
+      "files": {
+        "tarea_a_9.py": "def unir_comas(x):\n    return None\n"
+      },
+      "task": "Crea tarea_a_9.py con una función unir_comas(x) que devuelva el texto con las letras separadas por comas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_a_9 import unir_comas\n_got = unir_comas('abc')\nassert _got == 'a,b,c', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c09v2",
+      "kind": "unir_comas",
+      "files": {
+        "tarea_b_9.py": "def unir_comas(x):\n    return None\n"
+      },
+      "task": "Escribe tarea_b_9.py definiendo unir_comas(x) que devuelva el texto con las letras separadas por comas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_b_9 import unir_comas\n_got = unir_comas('abc')\nassert _got == 'a,b,c', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c09v3",
+      "kind": "unir_comas",
+      "files": {
+        "tarea_c_9.py": "def unir_comas(x):\n    return None\n"
+      },
+      "task": "Implementa en tarea_c_9.py la función unir_comas(x) que devuelva el texto con las letras separadas por comas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_c_9 import unir_comas\n_got = unir_comas('abc')\nassert _got == 'a,b,c', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c10v1",
+      "kind": "solo_digitos",
+      "files": {
+        "tarea_c_10.py": "def solo_digitos(x):\n    return None\n"
+      },
+      "task": "Crea tarea_c_10.py con una función solo_digitos(x) que devuelva solo los caracteres que son dígitos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_c_10 import solo_digitos\n_got = solo_digitos('a1b2')\nassert _got == '12', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c10v2",
+      "kind": "solo_digitos",
+      "files": {
+        "tarea_d_10.py": "def solo_digitos(x):\n    return None\n"
+      },
+      "task": "Escribe tarea_d_10.py definiendo solo_digitos(x) que devuelva solo los caracteres que son dígitos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_d_10 import solo_digitos\n_got = solo_digitos('a1b2')\nassert _got == '12', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c10v3",
+      "kind": "solo_digitos",
+      "files": {
+        "util_1_10.py": "def solo_digitos(x):\n    return None\n"
+      },
+      "task": "Implementa en util_1_10.py la función solo_digitos(x) que devuelva solo los caracteres que son dígitos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_1_10 import solo_digitos\n_got = solo_digitos('a1b2')\nassert _got == '12', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c11v1",
+      "kind": "sin_espacios_internos",
+      "files": {
+        "util_1_11.py": "def sin_espacios_internos(x):\n    return None\n"
+      },
+      "task": "Crea util_1_11.py con una función sin_espacios_internos(x) que devuelva el texto quitando todos los espacios",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_1_11 import sin_espacios_internos\n_got = sin_espacios_internos('a b c')\nassert _got == 'abc', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c11v2",
+      "kind": "sin_espacios_internos",
+      "files": {
+        "util_2_11.py": "def sin_espacios_internos(x):\n    return None\n"
+      },
+      "task": "Escribe util_2_11.py definiendo sin_espacios_internos(x) que devuelva el texto quitando todos los espacios",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_2_11 import sin_espacios_internos\n_got = sin_espacios_internos('a b c')\nassert _got == 'abc', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c11v3",
+      "kind": "sin_espacios_internos",
+      "files": {
+        "util_3_11.py": "def sin_espacios_internos(x):\n    return None\n"
+      },
+      "task": "Implementa en util_3_11.py la función sin_espacios_internos(x) que devuelva el texto quitando todos los espacios",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_3_11 import sin_espacios_internos\n_got = sin_espacios_internos('a b c')\nassert _got == 'abc', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c12v1",
+      "kind": "vocales",
+      "files": {
+        "util_3_12.py": "def vocales(x):\n    return None\n"
+      },
+      "task": "Crea util_3_12.py con una función vocales(x) que devuelva el número de vocales",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_3_12 import vocales\n_got = vocales('hola')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c12v2",
+      "kind": "vocales",
+      "files": {
+        "util_4_12.py": "def vocales(x):\n    return None\n"
+      },
+      "task": "Escribe util_4_12.py definiendo vocales(x) que devuelva el número de vocales",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_4_12 import vocales\n_got = vocales('hola')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c12v3",
+      "kind": "vocales",
+      "files": {
+        "mod_1_12.py": "def vocales(x):\n    return None\n"
+      },
+      "task": "Implementa en mod_1_12.py la función vocales(x) que devuelva el número de vocales",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_1_12 import vocales\n_got = vocales('hola')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c13v1",
+      "kind": "duplicar_texto",
+      "files": {
+        "mod_1_13.py": "def duplicar_texto(x):\n    return None\n"
+      },
+      "task": "Crea mod_1_13.py con una función duplicar_texto(x) que devuelva el texto repetido dos veces",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_1_13 import duplicar_texto\n_got = duplicar_texto('ab')\nassert _got == 'abab', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c13v2",
+      "kind": "duplicar_texto",
+      "files": {
+        "mod_2_13.py": "def duplicar_texto(x):\n    return None\n"
+      },
+      "task": "Escribe mod_2_13.py definiendo duplicar_texto(x) que devuelva el texto repetido dos veces",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_2_13 import duplicar_texto\n_got = duplicar_texto('ab')\nassert _got == 'abab', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c13v3",
+      "kind": "duplicar_texto",
+      "files": {
+        "mod_3_13.py": "def duplicar_texto(x):\n    return None\n"
+      },
+      "task": "Implementa en mod_3_13.py la función duplicar_texto(x) que devuelva el texto repetido dos veces",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_3_13 import duplicar_texto\n_got = duplicar_texto('ab')\nassert _got == 'abab', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c14v1",
+      "kind": "longitud_palabras",
+      "files": {
+        "mod_3_14.py": "def longitud_palabras(x):\n    return None\n"
+      },
+      "task": "Crea mod_3_14.py con una función longitud_palabras(x) que devuelva la lista con la longitud de cada palabra",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_3_14 import longitud_palabras\n_got = longitud_palabras('a bb')\nassert _got == [1, 2], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c14v2",
+      "kind": "longitud_palabras",
+      "files": {
+        "mod_4_14.py": "def longitud_palabras(x):\n    return None\n"
+      },
+      "task": "Escribe mod_4_14.py definiendo longitud_palabras(x) que devuelva la lista con la longitud de cada palabra",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_4_14 import longitud_palabras\n_got = longitud_palabras('a bb')\nassert _got == [1, 2], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c14v3",
+      "kind": "longitud_palabras",
+      "files": {
+        "ej_1_14.py": "def longitud_palabras(x):\n    return None\n"
+      },
+      "task": "Implementa en ej_1_14.py la función longitud_palabras(x) que devuelva la lista con la longitud de cada palabra",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_1_14 import longitud_palabras\n_got = longitud_palabras('a bb')\nassert _got == [1, 2], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c15v1",
+      "kind": "iniciales",
+      "files": {
+        "ej_1_15.py": "def iniciales(x):\n    return None\n"
+      },
+      "task": "Crea ej_1_15.py con una función iniciales(x) que devuelva las iniciales de cada palabra separadas por punto",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_1_15 import iniciales\n_got = iniciales('ana belen')\nassert _got == 'a.b', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c15v2",
+      "kind": "iniciales",
+      "files": {
+        "ej_2_15.py": "def iniciales(x):\n    return None\n"
+      },
+      "task": "Escribe ej_2_15.py definiendo iniciales(x) que devuelva las iniciales de cada palabra separadas por punto",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_2_15 import iniciales\n_got = iniciales('ana belen')\nassert _got == 'a.b', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c15v3",
+      "kind": "iniciales",
+      "files": {
+        "ej_3_15.py": "def iniciales(x):\n    return None\n"
+      },
+      "task": "Implementa en ej_3_15.py la función iniciales(x) que devuelva las iniciales de cada palabra separadas por punto",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_3_15 import iniciales\n_got = iniciales('ana belen')\nassert _got == 'a.b', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c16v1",
+      "kind": "contar_mayus",
+      "files": {
+        "ej_3_16.py": "def contar_mayus(x):\n    return None\n"
+      },
+      "task": "Crea ej_3_16.py con una función contar_mayus(x) que devuelva cuántas letras mayúsculas hay",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_3_16 import contar_mayus\n_got = contar_mayus('AbC')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c16v2",
+      "kind": "contar_mayus",
+      "files": {
+        "ej_4_16.py": "def contar_mayus(x):\n    return None\n"
+      },
+      "task": "Escribe ej_4_16.py definiendo contar_mayus(x) que devuelva cuántas letras mayúsculas hay",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_4_16 import contar_mayus\n_got = contar_mayus('AbC')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c16v3",
+      "kind": "contar_mayus",
+      "files": {
+        "tarea_a_16.py": "def contar_mayus(x):\n    return None\n"
+      },
+      "task": "Implementa en tarea_a_16.py la función contar_mayus(x) que devuelva cuántas letras mayúsculas hay",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_a_16 import contar_mayus\n_got = contar_mayus('AbC')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c17v1",
+      "kind": "claves_mayus",
+      "files": {
+        "tarea_a_17.py": "def claves_mayus(x):\n    return None\n"
+      },
+      "task": "Crea tarea_a_17.py con una función claves_mayus(x) que devuelva la lista de claves en mayúsculas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_a_17 import claves_mayus\n_got = claves_mayus({'a': 1, 'b': 2})\nassert _got == ['A', 'B'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c17v2",
+      "kind": "claves_mayus",
+      "files": {
+        "tarea_b_17.py": "def claves_mayus(x):\n    return None\n"
+      },
+      "task": "Escribe tarea_b_17.py definiendo claves_mayus(x) que devuelva la lista de claves en mayúsculas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_b_17 import claves_mayus\n_got = claves_mayus({'a': 1, 'b': 2})\nassert _got == ['A', 'B'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c17v3",
+      "kind": "claves_mayus",
+      "files": {
+        "tarea_c_17.py": "def claves_mayus(x):\n    return None\n"
+      },
+      "task": "Implementa en tarea_c_17.py la función claves_mayus(x) que devuelva la lista de claves en mayúsculas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_c_17 import claves_mayus\n_got = claves_mayus({'a': 1, 'b': 2})\nassert _got == ['A', 'B'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c18v1",
+      "kind": "dict_invertido",
+      "files": {
+        "tarea_c_18.py": "def dict_invertido(x):\n    return None\n"
+      },
+      "task": "Crea tarea_c_18.py con una función dict_invertido(x) que devuelva un diccionario con valores y claves intercambiados",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_c_18 import dict_invertido\n_got = dict_invertido({'a': 1})\nassert _got == {1: 'a'}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c18v2",
+      "kind": "dict_invertido",
+      "files": {
+        "tarea_d_18.py": "def dict_invertido(x):\n    return None\n"
+      },
+      "task": "Escribe tarea_d_18.py definiendo dict_invertido(x) que devuelva un diccionario con valores y claves intercambiados",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_d_18 import dict_invertido\n_got = dict_invertido({'a': 1})\nassert _got == {1: 'a'}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c18v3",
+      "kind": "dict_invertido",
+      "files": {
+        "util_1_18.py": "def dict_invertido(x):\n    return None\n"
+      },
+      "task": "Implementa en util_1_18.py la función dict_invertido(x) que devuelva un diccionario con valores y claves intercambiados",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_1_18 import dict_invertido\n_got = dict_invertido({'a': 1})\nassert _got == {1: 'a'}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c19v1",
+      "kind": "solo_positivos",
+      "files": {
+        "util_1_19.py": "def solo_positivos(x):\n    return None\n"
+      },
+      "task": "Crea util_1_19.py con una función solo_positivos(x) que devuelva un diccionario solo con los valores positivos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_1_19 import solo_positivos\n_got = solo_positivos({'a': 1, 'b': -2})\nassert _got == {'a': 1}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c19v2",
+      "kind": "solo_positivos",
+      "files": {
+        "util_2_19.py": "def solo_positivos(x):\n    return None\n"
+      },
+      "task": "Escribe util_2_19.py definiendo solo_positivos(x) que devuelva un diccionario solo con los valores positivos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_2_19 import solo_positivos\n_got = solo_positivos({'a': 1, 'b': -2})\nassert _got == {'a': 1}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c19v3",
+      "kind": "solo_positivos",
+      "files": {
+        "util_3_19.py": "def solo_positivos(x):\n    return None\n"
+      },
+      "task": "Implementa en util_3_19.py la función solo_positivos(x) que devuelva un diccionario solo con los valores positivos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_3_19 import solo_positivos\n_got = solo_positivos({'a': 1, 'b': -2})\nassert _got == {'a': 1}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c20v1",
+      "kind": "valor_mas_uno",
+      "files": {
+        "util_3_20.py": "def valor_mas_uno(x):\n    return None\n"
+      },
+      "task": "Crea util_3_20.py con una función valor_mas_uno(x) que devuelva un diccionario con todos los valores aumentados en 1",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_3_20 import valor_mas_uno\n_got = valor_mas_uno({'a': 1})\nassert _got == {'a': 2}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c20v2",
+      "kind": "valor_mas_uno",
+      "files": {
+        "util_4_20.py": "def valor_mas_uno(x):\n    return None\n"
+      },
+      "task": "Escribe util_4_20.py definiendo valor_mas_uno(x) que devuelva un diccionario con todos los valores aumentados en 1",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_4_20 import valor_mas_uno\n_got = valor_mas_uno({'a': 1})\nassert _got == {'a': 2}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c20v3",
+      "kind": "valor_mas_uno",
+      "files": {
+        "mod_1_20.py": "def valor_mas_uno(x):\n    return None\n"
+      },
+      "task": "Implementa en mod_1_20.py la función valor_mas_uno(x) que devuelva un diccionario con todos los valores aumentados en 1",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_1_20 import valor_mas_uno\n_got = valor_mas_uno({'a': 1})\nassert _got == {'a': 2}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c21v1",
+      "kind": "factorial_corto",
+      "files": {
+        "mod_1_21.py": "def factorial_corto(x):\n    return None\n"
+      },
+      "task": "Crea mod_1_21.py con una función factorial_corto(x) que devuelva el factorial del número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_1_21 import factorial_corto\n_got = factorial_corto(5)\nassert _got == 120, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c21v2",
+      "kind": "factorial_corto",
+      "files": {
+        "mod_2_21.py": "def factorial_corto(x):\n    return None\n"
+      },
+      "task": "Escribe mod_2_21.py definiendo factorial_corto(x) que devuelva el factorial del número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_2_21 import factorial_corto\n_got = factorial_corto(5)\nassert _got == 120, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c21v3",
+      "kind": "factorial_corto",
+      "files": {
+        "mod_3_21.py": "def factorial_corto(x):\n    return None\n"
+      },
+      "task": "Implementa en mod_3_21.py la función factorial_corto(x) que devuelva el factorial del número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_3_21 import factorial_corto\n_got = factorial_corto(5)\nassert _got == 120, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c22v1",
+      "kind": "raiz_entera",
+      "files": {
+        "mod_3_22.py": "def raiz_entera(x):\n    return None\n"
+      },
+      "task": "Crea mod_3_22.py con una función raiz_entera(x) que devuelva la raíz cuadrada entera",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_3_22 import raiz_entera\n_got = raiz_entera(17)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c22v2",
+      "kind": "raiz_entera",
+      "files": {
+        "mod_4_22.py": "def raiz_entera(x):\n    return None\n"
+      },
+      "task": "Escribe mod_4_22.py definiendo raiz_entera(x) que devuelva la raíz cuadrada entera",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_4_22 import raiz_entera\n_got = raiz_entera(17)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c22v3",
+      "kind": "raiz_entera",
+      "files": {
+        "ej_1_22.py": "def raiz_entera(x):\n    return None\n"
+      },
+      "task": "Implementa en ej_1_22.py la función raiz_entera(x) que devuelva la raíz cuadrada entera",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_1_22 import raiz_entera\n_got = raiz_entera(17)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c23v1",
+      "kind": "divisible_3",
+      "files": {
+        "ej_1_23.py": "def divisible_3(x):\n    return None\n"
+      },
+      "task": "Crea ej_1_23.py con una función divisible_3(x) que devuelva True si es divisible por 3",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_1_23 import divisible_3\n_got = divisible_3(9)\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c23v2",
+      "kind": "divisible_3",
+      "files": {
+        "ej_2_23.py": "def divisible_3(x):\n    return None\n"
+      },
+      "task": "Escribe ej_2_23.py definiendo divisible_3(x) que devuelva True si es divisible por 3",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_2_23 import divisible_3\n_got = divisible_3(9)\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c23v3",
+      "kind": "divisible_3",
+      "files": {
+        "ej_3_23.py": "def divisible_3(x):\n    return None\n"
+      },
+      "task": "Implementa en ej_3_23.py la función divisible_3(x) que devuelva True si es divisible por 3",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_3_23 import divisible_3\n_got = divisible_3(9)\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c24v1",
+      "kind": "rango_hasta",
+      "files": {
+        "ej_3_24.py": "def rango_hasta(x):\n    return None\n"
+      },
+      "task": "Crea ej_3_24.py con una función rango_hasta(x) que devuelva la lista del 0 al número inclusive",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_3_24 import rango_hasta\n_got = rango_hasta(3)\nassert _got == [0, 1, 2, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c24v2",
+      "kind": "rango_hasta",
+      "files": {
+        "ej_4_24.py": "def rango_hasta(x):\n    return None\n"
+      },
+      "task": "Escribe ej_4_24.py definiendo rango_hasta(x) que devuelva la lista del 0 al número inclusive",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_4_24 import rango_hasta\n_got = rango_hasta(3)\nassert _got == [0, 1, 2, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c24v3",
+      "kind": "rango_hasta",
+      "files": {
+        "tarea_a_24.py": "def rango_hasta(x):\n    return None\n"
+      },
+      "task": "Implementa en tarea_a_24.py la función rango_hasta(x) que devuelva la lista del 0 al número inclusive",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_a_24 import rango_hasta\n_got = rango_hasta(3)\nassert _got == [0, 1, 2, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c25v1",
+      "kind": "potencia_2",
+      "files": {
+        "tarea_a_25.py": "def potencia_2(x):\n    return None\n"
+      },
+      "task": "Crea tarea_a_25.py con una función potencia_2(x) que devuelva el número elevado a 2",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_a_25 import potencia_2\n_got = potencia_2(6)\nassert _got == 36, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c25v2",
+      "kind": "potencia_2",
+      "files": {
+        "tarea_b_25.py": "def potencia_2(x):\n    return None\n"
+      },
+      "task": "Escribe tarea_b_25.py definiendo potencia_2(x) que devuelva el número elevado a 2",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_b_25 import potencia_2\n_got = potencia_2(6)\nassert _got == 36, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c25v3",
+      "kind": "potencia_2",
+      "files": {
+        "tarea_c_25.py": "def potencia_2(x):\n    return None\n"
+      },
+      "task": "Implementa en tarea_c_25.py la función potencia_2(x) que devuelva el número elevado a 2",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_c_25 import potencia_2\n_got = potencia_2(6)\nassert _got == 36, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c26v1",
+      "kind": "redondear_entero",
+      "files": {
+        "tarea_c_26.py": "def redondear_entero(x):\n    return None\n"
+      },
+      "task": "Crea tarea_c_26.py con una función redondear_entero(x) que devuelva el número redondeado al entero más cercano",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_c_26 import redondear_entero\n_got = redondear_entero(2.6)\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c26v2",
+      "kind": "redondear_entero",
+      "files": {
+        "tarea_d_26.py": "def redondear_entero(x):\n    return None\n"
+      },
+      "task": "Escribe tarea_d_26.py definiendo redondear_entero(x) que devuelva el número redondeado al entero más cercano",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_d_26 import redondear_entero\n_got = redondear_entero(2.6)\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c26v3",
+      "kind": "redondear_entero",
+      "files": {
+        "util_1_26.py": "def redondear_entero(x):\n    return None\n"
+      },
+      "task": "Implementa en util_1_26.py la función redondear_entero(x) que devuelva el número redondeado al entero más cercano",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_1_26 import redondear_entero\n_got = redondear_entero(2.6)\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c27v1",
+      "kind": "mitad_superior",
+      "files": {
+        "util_1_27.py": "def mitad_superior(x):\n    return None\n"
+      },
+      "task": "Crea util_1_27.py con una función mitad_superior(x) que devuelva True si es mayor o igual que 10",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_1_27 import mitad_superior\n_got = mitad_superior(12)\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c27v2",
+      "kind": "mitad_superior",
+      "files": {
+        "util_2_27.py": "def mitad_superior(x):\n    return None\n"
+      },
+      "task": "Escribe util_2_27.py definiendo mitad_superior(x) que devuelva True si es mayor o igual que 10",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_2_27 import mitad_superior\n_got = mitad_superior(12)\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c27v3",
+      "kind": "mitad_superior",
+      "files": {
+        "util_3_27.py": "def mitad_superior(x):\n    return None\n"
+      },
+      "task": "Implementa en util_3_27.py la función mitad_superior(x) que devuelva True si es mayor o igual que 10",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_3_27 import mitad_superior\n_got = mitad_superior(12)\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c28v1",
+      "kind": "par_o_cero",
+      "files": {
+        "util_3_28.py": "def par_o_cero(x):\n    return None\n"
+      },
+      "task": "Crea util_3_28.py con una función par_o_cero(x) que devuelva el número si es par o 0 si no",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_3_28 import par_o_cero\n_got = par_o_cero(7)\nassert _got == 0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c28v2",
+      "kind": "par_o_cero",
+      "files": {
+        "util_4_28.py": "def par_o_cero(x):\n    return None\n"
+      },
+      "task": "Escribe util_4_28.py definiendo par_o_cero(x) que devuelva el número si es par o 0 si no",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom util_4_28 import par_o_cero\n_got = par_o_cero(7)\nassert _got == 0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c28v3",
+      "kind": "par_o_cero",
+      "files": {
+        "mod_1_28.py": "def par_o_cero(x):\n    return None\n"
+      },
+      "task": "Implementa en mod_1_28.py la función par_o_cero(x) que devuelva el número si es par o 0 si no",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_1_28 import par_o_cero\n_got = par_o_cero(7)\nassert _got == 0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c29v1",
+      "kind": "suma_digitos",
+      "files": {
+        "mod_1_29.py": "def suma_digitos(x):\n    return None\n"
+      },
+      "task": "Crea mod_1_29.py con una función suma_digitos(x) que devuelva la suma de los dígitos del número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_1_29 import suma_digitos\n_got = suma_digitos(123)\nassert _got == 6, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c29v2",
+      "kind": "suma_digitos",
+      "files": {
+        "mod_2_29.py": "def suma_digitos(x):\n    return None\n"
+      },
+      "task": "Escribe mod_2_29.py definiendo suma_digitos(x) que devuelva la suma de los dígitos del número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_2_29 import suma_digitos\n_got = suma_digitos(123)\nassert _got == 6, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c29v3",
+      "kind": "suma_digitos",
+      "files": {
+        "mod_3_29.py": "def suma_digitos(x):\n    return None\n"
+      },
+      "task": "Implementa en mod_3_29.py la función suma_digitos(x) que devuelva la suma de los dígitos del número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_3_29 import suma_digitos\n_got = suma_digitos(123)\nassert _got == 6, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c30v1",
+      "kind": "tabla_doble",
+      "files": {
+        "mod_3_30.py": "def tabla_doble(x):\n    return None\n"
+      },
+      "task": "Crea mod_3_30.py con una función tabla_doble(x) que devuelva la lista con el doble de 1 a x",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_3_30 import tabla_doble\n_got = tabla_doble(3)\nassert _got == [2, 4, 6], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c30v2",
+      "kind": "tabla_doble",
+      "files": {
+        "mod_4_30.py": "def tabla_doble(x):\n    return None\n"
+      },
+      "task": "Escribe mod_4_30.py definiendo tabla_doble(x) que devuelva la lista con el doble de 1 a x",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom mod_4_30 import tabla_doble\n_got = tabla_doble(3)\nassert _got == [2, 4, 6], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c30v3",
+      "kind": "tabla_doble",
+      "files": {
+        "ej_1_30.py": "def tabla_doble(x):\n    return None\n"
+      },
+      "task": "Implementa en ej_1_30.py la función tabla_doble(x) que devuelva la lista con el doble de 1 a x",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_1_30 import tabla_doble\n_got = tabla_doble(3)\nassert _got == [2, 4, 6], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c31v1",
+      "kind": "longitud_ultima",
+      "files": {
+        "ej_1_31.py": "def longitud_ultima(x):\n    return None\n"
+      },
+      "task": "Crea ej_1_31.py con una función longitud_ultima(x) que devuelva la longitud de la última palabra",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_1_31 import longitud_ultima\n_got = longitud_ultima('hola mundo')\nassert _got == 5, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c31v2",
+      "kind": "longitud_ultima",
+      "files": {
+        "ej_2_31.py": "def longitud_ultima(x):\n    return None\n"
+      },
+      "task": "Escribe ej_2_31.py definiendo longitud_ultima(x) que devuelva la longitud de la última palabra",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_2_31 import longitud_ultima\n_got = longitud_ultima('hola mundo')\nassert _got == 5, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c31v3",
+      "kind": "longitud_ultima",
+      "files": {
+        "ej_3_31.py": "def longitud_ultima(x):\n    return None\n"
+      },
+      "task": "Implementa en ej_3_31.py la función longitud_ultima(x) que devuelva la longitud de la última palabra",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_3_31 import longitud_ultima\n_got = longitud_ultima('hola mundo')\nassert _got == 5, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c32v1",
+      "kind": "sumar_pares_dict",
+      "files": {
+        "ej_3_32.py": "def sumar_pares_dict(x):\n    return None\n"
+      },
+      "task": "Crea ej_3_32.py con una función sumar_pares_dict(x) que devuelva la suma de los valores de las claves pares",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_3_32 import sumar_pares_dict\n_got = sumar_pares_dict({1: 5, 2: 3})\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c32v2",
+      "kind": "sumar_pares_dict",
+      "files": {
+        "ej_4_32.py": "def sumar_pares_dict(x):\n    return None\n"
+      },
+      "task": "Escribe ej_4_32.py definiendo sumar_pares_dict(x) que devuelva la suma de los valores de las claves pares",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom ej_4_32 import sumar_pares_dict\n_got = sumar_pares_dict({1: 5, 2: 3})\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "c32v3",
+      "kind": "sumar_pares_dict",
+      "files": {
+        "tarea_a_32.py": "def sumar_pares_dict(x):\n    return None\n"
+      },
+      "task": "Implementa en tarea_a_32.py la función sumar_pares_dict(x) que devuelva la suma de los valores de las claves pares",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom tarea_a_32 import sumar_pares_dict\n_got = sumar_pares_dict({1: 5, 2: 3})\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
     }
   ]
 }

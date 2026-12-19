@@ -1,50 +1,290 @@
 {
-  "n01": {
-    "junta.py": "def unir(lista):\n    return ','.join(lista)\n"
+  "c01v1": {
+    "tarea_a_1.py": "def compactar(x):\n    return [n for n in x if n is not None]\n"
   },
-  "n02": {
-    "unico.py": "def unicos(lista):\n    out = []\n    for x in lista:\n        if x not in out:\n            out.append(x)\n    return out\n"
+  "c01v2": {
+    "tarea_b_1.py": "def compactar(x):\n    return [n for n in x if n is not None]\n"
   },
-  "n03": {
-    "inter.py": "def intercambiar(a, b):\n    return b, a\n"
+  "c01v3": {
+    "tarea_c_1.py": "def compactar(x):\n    return [n for n in x if n is not None]\n"
   },
-  "n04": {
-    "limita.py": "def limitar(n, bajo, alto):\n    return max(bajo, min(n, alto))\n"
+  "c02v1": {
+    "tarea_c_2.py": "def aplanar(x):\n    return [n for sub in x for n in sub]\n"
   },
-  "n05": {
-    "corta.py": "def primeros(lista, n):\n    return lista[:n]\n"
+  "c02v2": {
+    "tarea_d_2.py": "def aplanar(x):\n    return [n for sub in x for n in sub]\n"
   },
-  "n06": {
-    "claves.py": "def claves(d):\n    return list(d.keys())\n"
+  "c02v3": {
+    "util_1_2.py": "def aplanar(x):\n    return [n for sub in x for n in sub]\n"
   },
-  "n07": {
-    "cambia.py": "def cambiar(texto):\n    return texto.replace('-', ' ')\n"
+  "c03v1": {
+    "util_1_3.py": "def max_longitud(x):\n    return max(x, key=len)\n"
   },
-  "n08": {
-    "entero.py": "def a_entero(texto):\n    try:\n        return int(texto)\n    except ValueError:\n        return -1\n"
+  "c03v2": {
+    "util_2_3.py": "def max_longitud(x):\n    return max(x, key=len)\n"
   },
-  "n09": {
-    "mayor2.py": "def mayor(lista):\n    return max(lista)\n"
+  "c03v3": {
+    "util_3_3.py": "def max_longitud(x):\n    return max(x, key=len)\n"
   },
-  "n10": {
-    "suma3.py": "def total(lista):\n    return sum(lista)\n"
+  "c04v1": {
+    "util_3_4.py": "def min_alfabetico(x):\n    return min(x)\n"
   },
-  "n11": {
-    "alreves.py": "def alreves(lista):\n    return list(reversed(lista))\n"
+  "c04v2": {
+    "util_4_4.py": "def min_alfabetico(x):\n    return min(x)\n"
   },
-  "n12": {
-    "palin.py": "def es_palindromo(texto):\n    return texto == texto[::-1]\n"
+  "c04v3": {
+    "mod_1_4.py": "def min_alfabetico(x):\n    return min(x)\n"
   },
-  "n13": {
-    "cuenta2.py": "def cuantas(texto, c):\n    return texto.count(c)\n"
+  "c05v1": {
+    "mod_1_5.py": "def suma_pares(x):\n    return sum(x[::2])\n"
   },
-  "n14": {
-    "ajustes.ini": "[app]\nmodo=test\n"
+  "c05v2": {
+    "mod_2_5.py": "def suma_pares(x):\n    return sum(x[::2])\n"
   },
-  "n15": {
-    "plano.py": "def plano(listas):\n    return [x for l in listas for x in l]\n"
+  "c05v3": {
+    "mod_3_5.py": "def suma_pares(x):\n    return sum(x[::2])\n"
   },
-  "n16": {
-    "titulo.py": "def titulo(texto):\n    return texto.title()\n"
+  "c06v1": {
+    "mod_3_6.py": "def indice_max(x):\n    return x.index(max(x))\n"
+  },
+  "c06v2": {
+    "mod_4_6.py": "def indice_max(x):\n    return x.index(max(x))\n"
+  },
+  "c06v3": {
+    "ej_1_6.py": "def indice_max(x):\n    return x.index(max(x))\n"
+  },
+  "c07v1": {
+    "ej_1_7.py": "def sin_duplicados_set(x):\n    return sorted(set(x))\n"
+  },
+  "c07v2": {
+    "ej_2_7.py": "def sin_duplicados_set(x):\n    return sorted(set(x))\n"
+  },
+  "c07v3": {
+    "ej_3_7.py": "def sin_duplicados_set(x):\n    return sorted(set(x))\n"
+  },
+  "c08v1": {
+    "ej_3_8.py": "def contar_mayores(x):\n    return sum(1 for n in x if n > 5)\n"
+  },
+  "c08v2": {
+    "ej_4_8.py": "def contar_mayores(x):\n    return sum(1 for n in x if n > 5)\n"
+  },
+  "c08v3": {
+    "tarea_a_8.py": "def contar_mayores(x):\n    return sum(1 for n in x if n > 5)\n"
+  },
+  "c09v1": {
+    "tarea_a_9.py": "def unir_comas(x):\n    return ','.join(x)\n"
+  },
+  "c09v2": {
+    "tarea_b_9.py": "def unir_comas(x):\n    return ','.join(x)\n"
+  },
+  "c09v3": {
+    "tarea_c_9.py": "def unir_comas(x):\n    return ','.join(x)\n"
+  },
+  "c10v1": {
+    "tarea_c_10.py": "def solo_digitos(x):\n    return ''.join(c for c in x if c.isdigit())\n"
+  },
+  "c10v2": {
+    "tarea_d_10.py": "def solo_digitos(x):\n    return ''.join(c for c in x if c.isdigit())\n"
+  },
+  "c10v3": {
+    "util_1_10.py": "def solo_digitos(x):\n    return ''.join(c for c in x if c.isdigit())\n"
+  },
+  "c11v1": {
+    "util_1_11.py": "def sin_espacios_internos(x):\n    return x.replace(' ', '')\n"
+  },
+  "c11v2": {
+    "util_2_11.py": "def sin_espacios_internos(x):\n    return x.replace(' ', '')\n"
+  },
+  "c11v3": {
+    "util_3_11.py": "def sin_espacios_internos(x):\n    return x.replace(' ', '')\n"
+  },
+  "c12v1": {
+    "util_3_12.py": "def vocales(x):\n    return sum(1 for c in x.lower() if c in 'aeiou')\n"
+  },
+  "c12v2": {
+    "util_4_12.py": "def vocales(x):\n    return sum(1 for c in x.lower() if c in 'aeiou')\n"
+  },
+  "c12v3": {
+    "mod_1_12.py": "def vocales(x):\n    return sum(1 for c in x.lower() if c in 'aeiou')\n"
+  },
+  "c13v1": {
+    "mod_1_13.py": "def duplicar_texto(x):\n    return x * 2\n"
+  },
+  "c13v2": {
+    "mod_2_13.py": "def duplicar_texto(x):\n    return x * 2\n"
+  },
+  "c13v3": {
+    "mod_3_13.py": "def duplicar_texto(x):\n    return x * 2\n"
+  },
+  "c14v1": {
+    "mod_3_14.py": "def longitud_palabras(x):\n    return [len(w) for w in x.split()]\n"
+  },
+  "c14v2": {
+    "mod_4_14.py": "def longitud_palabras(x):\n    return [len(w) for w in x.split()]\n"
+  },
+  "c14v3": {
+    "ej_1_14.py": "def longitud_palabras(x):\n    return [len(w) for w in x.split()]\n"
+  },
+  "c15v1": {
+    "ej_1_15.py": "def iniciales(x):\n    return '.'.join(w[0] for w in x.split())\n"
+  },
+  "c15v2": {
+    "ej_2_15.py": "def iniciales(x):\n    return '.'.join(w[0] for w in x.split())\n"
+  },
+  "c15v3": {
+    "ej_3_15.py": "def iniciales(x):\n    return '.'.join(w[0] for w in x.split())\n"
+  },
+  "c16v1": {
+    "ej_3_16.py": "def contar_mayus(x):\n    return sum(1 for c in x if c.isupper())\n"
+  },
+  "c16v2": {
+    "ej_4_16.py": "def contar_mayus(x):\n    return sum(1 for c in x if c.isupper())\n"
+  },
+  "c16v3": {
+    "tarea_a_16.py": "def contar_mayus(x):\n    return sum(1 for c in x if c.isupper())\n"
+  },
+  "c17v1": {
+    "tarea_a_17.py": "def claves_mayus(x):\n    return [k.upper() for k in x]\n"
+  },
+  "c17v2": {
+    "tarea_b_17.py": "def claves_mayus(x):\n    return [k.upper() for k in x]\n"
+  },
+  "c17v3": {
+    "tarea_c_17.py": "def claves_mayus(x):\n    return [k.upper() for k in x]\n"
+  },
+  "c18v1": {
+    "tarea_c_18.py": "def dict_invertido(x):\n    return {v: k for k, v in x.items()}\n"
+  },
+  "c18v2": {
+    "tarea_d_18.py": "def dict_invertido(x):\n    return {v: k for k, v in x.items()}\n"
+  },
+  "c18v3": {
+    "util_1_18.py": "def dict_invertido(x):\n    return {v: k for k, v in x.items()}\n"
+  },
+  "c19v1": {
+    "util_1_19.py": "def solo_positivos(x):\n    return {k: v for k, v in x.items() if v > 0}\n"
+  },
+  "c19v2": {
+    "util_2_19.py": "def solo_positivos(x):\n    return {k: v for k, v in x.items() if v > 0}\n"
+  },
+  "c19v3": {
+    "util_3_19.py": "def solo_positivos(x):\n    return {k: v for k, v in x.items() if v > 0}\n"
+  },
+  "c20v1": {
+    "util_3_20.py": "def valor_mas_uno(x):\n    return {k: v + 1 for k, v in x.items()}\n"
+  },
+  "c20v2": {
+    "util_4_20.py": "def valor_mas_uno(x):\n    return {k: v + 1 for k, v in x.items()}\n"
+  },
+  "c20v3": {
+    "mod_1_20.py": "def valor_mas_uno(x):\n    return {k: v + 1 for k, v in x.items()}\n"
+  },
+  "c21v1": {
+    "mod_1_21.py": "def factorial_corto(x):\n    return __import__('math').factorial(x)\n"
+  },
+  "c21v2": {
+    "mod_2_21.py": "def factorial_corto(x):\n    return __import__('math').factorial(x)\n"
+  },
+  "c21v3": {
+    "mod_3_21.py": "def factorial_corto(x):\n    return __import__('math').factorial(x)\n"
+  },
+  "c22v1": {
+    "mod_3_22.py": "def raiz_entera(x):\n    return __import__('math').isqrt(x)\n"
+  },
+  "c22v2": {
+    "mod_4_22.py": "def raiz_entera(x):\n    return __import__('math').isqrt(x)\n"
+  },
+  "c22v3": {
+    "ej_1_22.py": "def raiz_entera(x):\n    return __import__('math').isqrt(x)\n"
+  },
+  "c23v1": {
+    "ej_1_23.py": "def divisible_3(x):\n    return x % 3 == 0\n"
+  },
+  "c23v2": {
+    "ej_2_23.py": "def divisible_3(x):\n    return x % 3 == 0\n"
+  },
+  "c23v3": {
+    "ej_3_23.py": "def divisible_3(x):\n    return x % 3 == 0\n"
+  },
+  "c24v1": {
+    "ej_3_24.py": "def rango_hasta(x):\n    return list(range(x + 1))\n"
+  },
+  "c24v2": {
+    "ej_4_24.py": "def rango_hasta(x):\n    return list(range(x + 1))\n"
+  },
+  "c24v3": {
+    "tarea_a_24.py": "def rango_hasta(x):\n    return list(range(x + 1))\n"
+  },
+  "c25v1": {
+    "tarea_a_25.py": "def potencia_2(x):\n    return pow(x, 2)\n"
+  },
+  "c25v2": {
+    "tarea_b_25.py": "def potencia_2(x):\n    return pow(x, 2)\n"
+  },
+  "c25v3": {
+    "tarea_c_25.py": "def potencia_2(x):\n    return pow(x, 2)\n"
+  },
+  "c26v1": {
+    "tarea_c_26.py": "def redondear_entero(x):\n    return round(x)\n"
+  },
+  "c26v2": {
+    "tarea_d_26.py": "def redondear_entero(x):\n    return round(x)\n"
+  },
+  "c26v3": {
+    "util_1_26.py": "def redondear_entero(x):\n    return round(x)\n"
+  },
+  "c27v1": {
+    "util_1_27.py": "def mitad_superior(x):\n    return x >= 10\n"
+  },
+  "c27v2": {
+    "util_2_27.py": "def mitad_superior(x):\n    return x >= 10\n"
+  },
+  "c27v3": {
+    "util_3_27.py": "def mitad_superior(x):\n    return x >= 10\n"
+  },
+  "c28v1": {
+    "util_3_28.py": "def par_o_cero(x):\n    return x if x % 2 == 0 else 0\n"
+  },
+  "c28v2": {
+    "util_4_28.py": "def par_o_cero(x):\n    return x if x % 2 == 0 else 0\n"
+  },
+  "c28v3": {
+    "mod_1_28.py": "def par_o_cero(x):\n    return x if x % 2 == 0 else 0\n"
+  },
+  "c29v1": {
+    "mod_1_29.py": "def suma_digitos(x):\n    return sum(int(c) for c in str(x))\n"
+  },
+  "c29v2": {
+    "mod_2_29.py": "def suma_digitos(x):\n    return sum(int(c) for c in str(x))\n"
+  },
+  "c29v3": {
+    "mod_3_29.py": "def suma_digitos(x):\n    return sum(int(c) for c in str(x))\n"
+  },
+  "c30v1": {
+    "mod_3_30.py": "def tabla_doble(x):\n    return [2 * i for i in range(1, x + 1)]\n"
+  },
+  "c30v2": {
+    "mod_4_30.py": "def tabla_doble(x):\n    return [2 * i for i in range(1, x + 1)]\n"
+  },
+  "c30v3": {
+    "ej_1_30.py": "def tabla_doble(x):\n    return [2 * i for i in range(1, x + 1)]\n"
+  },
+  "c31v1": {
+    "ej_1_31.py": "def longitud_ultima(x):\n    return len(x.split()[-1])\n"
+  },
+  "c31v2": {
+    "ej_2_31.py": "def longitud_ultima(x):\n    return len(x.split()[-1])\n"
+  },
+  "c31v3": {
+    "ej_3_31.py": "def longitud_ultima(x):\n    return len(x.split()[-1])\n"
+  },
+  "c32v1": {
+    "ej_3_32.py": "def sumar_pares_dict(x):\n    return sum(v for k, v in x.items() if k % 2 == 0)\n"
+  },
+  "c32v2": {
+    "ej_4_32.py": "def sumar_pares_dict(x):\n    return sum(v for k, v in x.items() if k % 2 == 0)\n"
+  },
+  "c32v3": {
+    "tarea_a_32.py": "def sumar_pares_dict(x):\n    return sum(v for k, v in x.items() if k % 2 == 0)\n"
   }
 }

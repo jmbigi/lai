@@ -682,3 +682,11 @@ v8 (107 trayectorias verificadas, 20 familias) subió `tasks_v1` a 13/32
 2/16 vs 0/16 (McNemar p=0,5; mutaciones p=0,235). El límite real del 0,5B es
 la generalización fuera de familia. La nota 13 se queda en 55. Registrada como
 `L-2026-142`.
+
+## 2026-12-19 — Transferencia OOD parcial y medida
+
+Con 96 tareas de 32 familias no vistas, v9 pasó de 0/96 a 7/96 (McNemar
+p=0,0156; bootstrap por familia +7,3 pp, IC95 [3,1–12,5]) con éxito en 7
+familias distintas. Es transferencia real pero <10 pp: la nota 13 se queda en
+55 y no se declara límite del 0,5B sin comparar tamaños. Registrada como
+`L-2026-143`.

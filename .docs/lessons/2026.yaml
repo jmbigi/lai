@@ -2541,3 +2541,21 @@
     nota por una direccion positiva sin p<0,05.
   estado: implementada
   fecha: 2026-12-19
+
+- id: L-2026-143
+  proyecto: lai
+  fase: medicion
+  categoria: especializacion
+  problema: >-
+    v8 solo mostraba mejora dentro de familia. Se construyo un benchmark OOD de
+    96 tareas en 32 familias disjuntas del flywheel, con validacion por familia,
+    potencia Connor y bootstrap agrupado. v9 dio 0/96 vs 7/96 (McNemar p=0,0156;
+    bootstrap +7,3 pp IC95[3,1-12,5]) en 7 familias distintas.
+  recomendacion: >-
+    Hay transferencia parcial fuera de familia, significativa pero por debajo del
+    umbral practico de 10 pp: no subir la nota ni declarar limite de capacidad
+    sin comparacion de tamanos. Para decidir entre 7 y 10 pp hacen falta ~155
+    pares OOD y >=3 semillas; no inventar trayectorias de recuperacion si el
+    profesor no falla.
+  estado: implementada
+  fecha: 2026-12-19

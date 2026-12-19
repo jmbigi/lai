@@ -136,6 +136,11 @@ def parse_args() -> argparse.Namespace:
         help="JSONL con prompt/completion",
     )
     parser.add_argument(
+        "--val",
+        default=None,
+        help="JSONL de validación (split disjunto por familia) para early stopping",
+    )
+    parser.add_argument(
         "--out",
         default="experiments/especializacion/adapter-lora-r16",
         help="directorio donde guardar el adaptador",
@@ -246,11 +251,25 @@ def main() -> int:
         label_names=["labels"],
     )
 
+    val_dataset = None
+    if args.val:
+        val_rows = read_jsonl(Path(args.val).resolve())
+        val_dataset = TokenizedDataset(val_rows, tokenizer, args.max_seq_len)
+        training_args.eval_strategy = "epoch"
+        training_args.save_strategy = "epoch"
+        training_args.save_total_limit = 2
+        training_args.load_best_model_at_end = True
+        training_args.metric_for_best_model = "eval_loss"
+        training_args.greater_is_better = False
+        from transformers import EarlyStoppingCallback
+
     trainer = Trainer(
         model=model,
         args=training_args,
         train_dataset=dataset,
+        eval_dataset=val_dataset,
         data_collator=make_collator(tokenizer.pad_token_id),
+        callbacks=[EarlyStoppingCallback(early_stopping_patience=1)] if args.val else None,
     )
 
     started = time.perf_counter()

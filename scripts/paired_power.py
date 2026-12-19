@@ -90,6 +90,44 @@ def n_required(mde_pp: float, pi: float, alpha: float = 0.05, power: float = 0.8
     return None
 
 
+def connor_n(delta: float, q: float, alpha: float = 0.05, power: float = 0.8) -> float | None:
+    """Tamaño muestral pareado (Connor 1987, Biometrics 43:207-211).
+
+    N = [z_{1-alpha/2}·sqrt(q) + z_{1-beta}·sqrt(q - delta^2)]^2 / delta^2
+    donde `q` es la proporción de pares discordantes y `delta` la diferencia
+    absoluta esperada. Devuelve None si q <= delta^2 (el efecto no cabe en las
+    discordancias esperadas).
+    """
+    if q <= delta * delta or delta <= 0:
+        return None
+    z_alpha = normal_quantile(1 - alpha / 2)
+    z_beta = normal_quantile(power)
+    numerator = (z_alpha * math.sqrt(q) + z_beta * math.sqrt(q - delta * delta)) ** 2
+    return numerator / (delta * delta)
+
+
+def normal_quantile(p: float) -> float:
+    """Inversa aproximada de la normal estándar (Acklam), suficiente para potencia."""
+    a = [-3.969683028665376e01, 2.209460984245205e02, -2.759285104469687e02,
+         1.383577518672690e02, -3.066479806614716e01, 2.506628277459239e00]
+    b = [-5.447609879822406e01, 1.615858368580409e02, -1.556989798598866e02,
+         6.680131188771972e01, -1.328068155288572e01]
+    c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e00,
+         -2.549732539343734e00, 4.374664141464968e00, 2.938163982698783e00]
+    d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e00,
+         3.754408661907416e00]
+    plow, phigh = 0.02425, 1 - 0.02425
+    if p < plow:
+        q = math.sqrt(-2 * math.log(p))
+        return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /                ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    if p > phigh:
+        q = math.sqrt(-2 * math.log(1 - p))
+        return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /                 ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1)
+    q = p - 0.5
+    r = q * q
+    return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /            (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--n", type=int, required=True, help="Pares del diseño")
@@ -128,6 +166,13 @@ def main(argv: list[str] | None = None) -> int:
                 f"n* para MDE {args.mde} pp = {required} pares; "
                 f"resolution ratio q = {ratio:.2f} ({verdict})"
             )
+    if args.mde is not None:
+        delta = args.mde / 100.0
+        print("Tabla Connor (delta=%.0f pp, alpha=%.2f, potencia=%.0f%%):" % (
+            args.mde, args.alpha, args.power * 100))
+        for q_pct in (10, 20, 30, 40):
+            n = connor_n(delta, q_pct / 100.0, args.alpha, args.power)
+            print(f"  discordancia {q_pct:>2}% -> {('%.0f' % n) if n else 'no alcanzable':>6} pares")
     return 0
 
 

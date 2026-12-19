@@ -346,6 +346,43 @@ def summarize(rows: list[dict], n: int) -> dict:
     }
 
 
+def bootstrap_by_family(
+    pairs: list[tuple[str, bool, bool]], iterations: int = 10_000, seed: int = 42
+) -> dict:
+    """Bootstrap agrupado por familia para la diferencia de éxito pareada.
+
+    `pairs` = [(family, éxito_base, éxito_adaptado)]. Se remuestrean **familias
+    completas** (no tareas sueltas) para no ignorar la dependencia intrafamiliar
+    (Regla 18/v10). Devuelve media e IC95 percentil de la diferencia en pp.
+    """
+    import random as _random
+
+    by_family: dict[str, list[tuple[bool, bool]]] = {}
+    for family, base_ok, adapted_ok in pairs:
+        by_family.setdefault(family, []).append((base_ok, adapted_ok))
+    families = list(by_family)
+    if len(families) < 2:
+        return {"families": len(families), "mean_pp": None, "ci95_pp": None}
+    rng = _random.Random(seed)
+    diffs: list[float] = []
+    for _ in range(iterations):
+        sample = [rng.choice(families) for _ in families]
+        base_hits = sum(1 for f in sample for ok, _ in by_family[f] if ok)
+        adapted_hits = sum(1 for f in sample for _, ok in by_family[f] if ok)
+        total = sum(len(by_family[f]) for f in sample)
+        if total:
+            diffs.append(100.0 * (adapted_hits - base_hits) / total)
+    diffs.sort()
+    lo = diffs[int(0.025 * len(diffs))]
+    hi = diffs[int(0.975 * len(diffs)) - 1]
+    return {
+        "families": len(families),
+        "mean_pp": round(sum(diffs) / len(diffs), 2),
+        "ci95_pp": [round(lo, 2), round(hi, 2)],
+        "iterations": iterations,
+    }
+
+
 def preflight_verdict(summary: dict, min_pairs: int) -> tuple[bool, str]:
     """Gate barato antes de gastar la corrida completa (Regla 18/22).
 

@@ -305,6 +305,38 @@ def make_broad_task(rng: random.Random) -> dict:
     }
 
 
+
+def make_bank_task(rng: random.Random, family: tuple) -> dict:
+    """Tarea a partir de una micro-familia del banco (enunciado con 3 estilos)."""
+    op, desc, expr, sample = family
+    name = rng.choice(FILES)
+    file_name = f"{name}_{rng.randint(10, 99)}"
+    style = rng.choice(
+        [
+            f"Crea {file_name}.py con una función {op}(x) que devuelva {desc}",
+            f"Escribe {file_name}.py definiendo {op}(x) que devuelva {desc}",
+            f"Implementa en {file_name}.py la función {op}(x) que devuelva {desc}",
+        ]
+    )
+    value = eval(sample)
+    expected = eval(expr, {"__import__": __import__}, {"x": value})
+    cmp = "is" if isinstance(expected, bool) else "=="
+    check = (
+        "import sys\nsys.path.insert(0, '.')\n"
+        f"from {file_name} import {op}\n"
+        f"_got = {op}({sample})\n"
+        f"assert _got {cmp} {expected!r}, _got\n"
+        "print('HIDDEN_OK')\n"
+    )
+    return {
+        "kind": op,
+        "family": op,
+        "files": {f"{file_name}.py": f"def {op}(x):\n    return None\n"},
+        "task": style,
+        "check": check,
+    }
+
+
 TOOL_RE = re.compile(r"^\s*→ (\w+) \((\{.*\})\)\s*$")
 
 
@@ -345,14 +377,29 @@ def main() -> int:
     parser.add_argument("--max-iterations", type=int, default=4)
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--out", default=str(ROOT / "experiments" / "especializacion" / "data" / "flywheel_v7.jsonl"))
+    parser.add_argument("--bank", action="store_true", help="Usar las 50 micro-familias del banco")
+    parser.add_argument("--per-family", type=int, default=3)
     args = parser.parse_args()
 
     rng = random.Random(args.seed)
     rows: list[dict] = []
     stats = {"ok": 0, "fail": 0, "no_mutation": 0}
 
+    spec_list: list[dict] = []
+    if args.bank:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from agentic_family_bank import FLYWHEEL  # type: ignore
+
+        for family in FLYWHEEL:
+            for _ in range(args.per_family):
+                spec_list.append(make_bank_task(rng, family))
+        rng.shuffle(spec_list)
+        args.n = len(spec_list)
+    else:
+        spec_list = [None] * args.n
+
     for index in range(args.n):
-        spec = make_task(rng)
+        spec = spec_list[index] if spec_list[index] is not None else make_task(rng)
         with tempfile.TemporaryDirectory(prefix="fly_ws_") as ws_tmp, \
              tempfile.TemporaryDirectory(prefix="fly_h_") as h_tmp:
             ws, hidden = Path(ws_tmp), Path(h_tmp)
@@ -412,8 +459,28 @@ def main() -> int:
                 "prompt": prompt,
                 "completion": completion,
                 "kind": spec["kind"],
+                "family": spec.get("family", spec["kind"]),
                 "source": "flywheel_7b_verified",
             })
+            # Trayectoria de recuperación: si el profesor tuvo un error real
+            # (herramienta rechazada) antes de acertar, esa transcripción
+            # enseña al alumno a usar el error como retroalimentación.
+            log_text = log_file.read_text(encoding="utf-8", errors="replace")
+            errors = [l.strip() for l in log_text.splitlines() if "✗ Error" in l]
+            if errors:
+                recovery_prompt = (
+                    f"Usuario: {spec['task']}\n"
+                    f"Asistente: (intento previo)\n"
+                    f"Herramienta: {errors[0]}\n"
+                    "Asistente: "
+                )
+                rows.append({
+                    "prompt": recovery_prompt,
+                    "completion": completion,
+                    "kind": spec["kind"],
+                    "family": spec.get("family", spec["kind"]),
+                    "source": "flywheel_7b_recovery",
+                })
             stats["ok"] += 1
         if (index + 1) % 10 == 0:
             print(f"{index + 1}/{args.n} ok={stats['ok']} fail={stats['fail']}", flush=True)
