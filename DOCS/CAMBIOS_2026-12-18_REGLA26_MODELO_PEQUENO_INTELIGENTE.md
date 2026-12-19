@@ -390,4 +390,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Límites**: red necesaria (fuera de `make check`, target opcional); instantánea puntual sin refresco programado en CI cloud (no hay CI cloud; queda cron/CI local); 1 paquete no-crates.io omitido; clasificación/severidad OSV heurística; 7 informativos en deps transitivas sin reemplazar; `tests live` fuera de `make check`; sin validación externa → **#20 86→89 (+3)**, no 90.
 - No se toca el WIP del productor (`scripts/data_flywheel.py`, flywheel v10 en curso) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (16) — Localizador H3 en holdout nuevo: NEGATIVO y revertido (#1 sin cambio, 84)
+
+**Regla 10/12/15/18/22/24 (antes/después).** Tras n=40 en 5 repos pequeños (#1 80→84), se pre-registró `DOCS/PREREGISTRO_LOCALIZADOR_H3_HOLDOUT_2026-12-19.md`: holdout nuevo no usado (xarray 22 + sphinx 18 = n=40, 40/40 descargadas 0 fallos) y una única variable, ventana de contexto ±2 alrededor de las líneas léxicas top (tope 12 líneas/archivo, sin tocar ranking de archivos).
+
+- **Baseline real (holdout n=40)**: archivo hit@1 0,125 / hit@3 0,275 / **hit@5 0,425 (17/40) [0,285–0,578]**, MRR 0,217; `line_hit@5` 0,050 (2/40), `hunk_hit@5` 0,075 (3/40), `line_recall` 0,026. Brecha de generalización frente a 0,725/0,455 en los 5 repos pequeños previos.
+- **Intervención H3**: `cargo test --lib localizer` 8 passed (incluye test de ventana); evaluación → `line_hit@5` 3/40 = 0,075 (+0,025), `hunk_hit@5` 4/40 = 0,100 (+0,025), `line_recall` 0,030 (+0,004); métricas de archivo y rankings idénticos; 40/40 complete; max líneas 20→60 (≤60). **H3a/b/c FALLAN** (umbrales pre-registrados +0,075/+0,05/+0,02).
+- **Decisión**: aplicar la regla pre-registrada → **revertir** `localizer.rs` (`git checkout --`), sin cambios de código en este incremento; `cargo test --lib localizer` 7 passed tras revertir y binario baseline reconstruido; `cargo fmt --check` OK. **#1 se mantiene 84**; negativo documentado en `DOCS/MEDICION_LOCALIZADOR_H3_HOLDOUT_2026-12-19.md` (añadida la brecha de generalización a repos grandes al límite del tablero). No se re-ajusta la ventana sobre el mismo holdout.
+- No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)
