@@ -207,3 +207,15 @@ El ciclo 2 (v1) aceptó con familia +5 (p=0,125) e id +2 (p=0,77): ruido con
 n=32. Desde el ciclo 3 se exige no-regresión en los cuatro guardianes **y**
 (p<0,05 en alguno **o** mejora ≥+6 en uno), comparando contra la base medida en
 la misma corrida. El ciclo 2 no se usa para claims; se confirma en L2.
+
+## 14. Calibración de la política con validación externa
+
+El servicio registra en `service/calibration.jsonl` (por ciclo) el guardián
+base/candidato, los p-valores y la decisión. `scripts/calibrate_service.py`
+cruza ese registro con el resultado externo (L1/L2) y reporta el **acuerdo de
+dirección** guardián↔externo. Con el ciclo 2: family +5 → externo +13,5 pp
+(acuerdo); id +2 también subió, pero `style`/`ood` dieron 0 y no discriminan.
+
+Con 1 ciclo no se concluye: la calibración sirve para decidir, tras varios
+ciclos, si v2 (p<0,05 o +6) bloquea señal real. No se relaja la política por un
+caso; se ajusta con datos acumulados.

@@ -468,6 +468,17 @@ def knowledge_pack(service_dir: Path, topic: str, context: dict) -> dict:
     }
 
 
+def append_calibration(entry: dict) -> None:
+    """Registra guardián vs validación externa (si existe) para calibrar v2.
+
+    El servicio no mide L1/L2 por sí mismo (esos son tests externos); si un
+    experimento externo deja su resultado junto al ciclo, se enlaza aquí.
+    """
+    path = SERVICE_DIR / "calibration.jsonl"
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
 def write_report(state: dict, payload: dict) -> None:
     REPORTS.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H")
@@ -763,6 +774,17 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
             f"- McNemar id p={basic.get('mcnemar_p')}, style p={style.get('mcnemar_p')}\n"
         ),
     }
+    append_calibration(
+        {
+            "cycle": cycle,
+            "guard_base": best_metrics,
+            "guard_cand": cand_metrics,
+            "p_values": p_values,
+            "accepted": accepted,
+            "policy": args.accept_policy,
+            "at": now(),
+        }
+    )
     if hypothesis is not None:
         research_miner.record_result(SERVICE_DIR, {
             "hypothesis_id": hypothesis["hypothesis_id"],

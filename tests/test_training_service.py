@@ -158,3 +158,18 @@ def test_timeout_rate_guard_rejects_contaminated_eval():
     assert ts.check_timeout_rate(clean) is None
     dirty = {"base": {"n": 32, "timeouts": 12}, "adapted": {"n": 32, "timeouts": 0}}
     assert "base" in ts.check_timeout_rate(dirty)
+
+
+def test_calibration_appends_jsonl(tmp_path):
+    ts = _load()
+    import json
+
+    original = ts.SERVICE_DIR
+    ts.SERVICE_DIR = tmp_path
+    try:
+        ts.append_calibration({"cycle": 1, "accepted": True})
+        ts.append_calibration({"cycle": 2, "accepted": False})
+    finally:
+        ts.SERVICE_DIR = original
+    rows = [json.loads(line) for line in (tmp_path / "calibration.jsonl").read_text().splitlines()]
+    assert [row["cycle"] for row in rows] == [1, 2]
