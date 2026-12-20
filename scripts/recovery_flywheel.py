@@ -30,6 +30,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 import tempfile
 from pathlib import Path
 
@@ -155,6 +156,10 @@ def main() -> int:
     parser.add_argument("--max-iterations", type=int, default=3)
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument(
+        "--deadline-s", type=int, default=0,
+        help="Corta la campaña tras N segundos y conserva las filas ya verificadas (0 = sin límite)",
+    )
+    parser.add_argument(
         "--out",
         default=str(ROOT / "experiments" / "especializacion" / "data" / "recovery_v11.jsonl"),
     )
@@ -191,7 +196,12 @@ def main() -> int:
         "recovery_rows": 0,
     }
 
+    started = time.monotonic()
     for index, spec in enumerate(specs, 1):
+        if args.deadline_s and time.monotonic() - started > args.deadline_s:
+            stats["deadline_hit"] = True
+            print(f"deadline de {args.deadline_s}s alcanzado; se conservan las filas verificadas", flush=True)
+            break
         with tempfile.TemporaryDirectory(prefix="rec_ws_") as ws_tmp, \
              tempfile.TemporaryDirectory(prefix="rec_h_") as hidden_tmp, \
              tempfile.TemporaryDirectory(prefix="rec_t_") as teacher_tmp:

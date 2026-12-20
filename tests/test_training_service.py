@@ -139,3 +139,10 @@ def test_knowledge_pack_combines_plan_and_local_mining(tmp_path):
     assert isinstance(pack["mining"]["recent_measurements"], list)
     assert pack["mining"]["ledger"]["entries"] == 0
     assert pack["context"]["cycle"] == 3
+
+def test_timeout_rate_guard_rejects_contaminated_eval():
+    ts = _load()
+    clean = {"base": {"n": 32, "timeouts": 1}, "adapted": {"n": 32, "timeouts": 2}}
+    assert ts.check_timeout_rate(clean) is None
+    dirty = {"base": {"n": 32, "timeouts": 12}, "adapted": {"n": 32, "timeouts": 0}}
+    assert "base" in ts.check_timeout_rate(dirty)

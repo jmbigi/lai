@@ -346,7 +346,21 @@ def evaluate_pair(best_model: str, cand_model: str, guard: Path, tag: str) -> di
     )
     if code != 0:
         raise RuntimeError(f"fusión {tag} falló (rc={code})")
-    return json.loads(merged.read_text(encoding="utf-8"))["summary"]
+    summary = json.loads(merged.read_text(encoding="utf-8"))["summary"]
+    problem = check_timeout_rate(summary)
+    if problem:
+        raise RuntimeError(f"evaluación {tag} contaminada por timeouts: {problem}")
+    return summary
+
+
+def check_timeout_rate(summary: dict, max_rate: float = 0.2) -> str | None:
+    """No se acepta una evaluación si un brazo tiene demasiados timeouts."""
+    for arm in ("base", "adapted"):
+        n = summary.get(arm, {}).get("n") or 0
+        timeouts = summary.get(arm, {}).get("timeouts") or 0
+        if n and timeouts / n > max_rate:
+            return f"{arm}: {timeouts}/{n} timeouts ({timeouts / n:.0%} > {max_rate:.0%})"
+    return None
 
 
 def decide(best: dict, cand: dict) -> tuple[bool, str]:
@@ -541,7 +555,8 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
         code = run(
             [sys.executable, str(RECOVERY), "--n", str(args.max_recovery),
              "--seed", str(20261220 + cycle), "--student-url", "http://127.0.0.1:18083/v1",
-             "--student-model", "svc-best", "--out", str(rec_out)],
+             "--student-model", "svc-best", "--deadline-s", str(args.recovery_deadline_s),
+             "--out", str(rec_out)],
             3600, work / "recovery.log",
         )
     finally:
@@ -777,6 +792,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-seq-len", type=int, default=256)
     parser.add_argument("--dropout", type=float, default=0.05)
     parser.add_argument("--gpu-min-mb", type=int, default=4500)
+    parser.add_argument("--recovery-deadline-s", type=int, default=1800)
     parser.add_argument("--no-research", action="store_true",
                         help="Desactiva el ciclo de investigación (solo entrenamiento")
     args = parser.parse_args(argv)
