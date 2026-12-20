@@ -540,4 +540,10 @@ Assisted-by: Command Code (commandcode.ai)
 - **Estado**: no hay corrida H9 n=30 ni cambio de nota; #6 permanece 80. El preregistro/corrida confirmatoria con modelo local queda pendiente de lane libre; este addendum solo registra la mejora determinista del harness y sus tests.
 - **Cambios del commit**: `scripts/edit_multifile_real_campaign.py`, `tests/test_edit_multifile_campaign.py`, este Addendum. No se agregan artefactos untracked del productor ni se tocan sus procesos.
 
+### Actualización de ejecución H9 (2026-12-20, corte parcial 17/30)
+
+- El smoke previo n=2 solo validó plomería: 2/2 accepted/oracle, 0 manipulación, 0 timeouts; no sustituye al lote confirmatorio.
+- El lote n=30 con `--visible-tests --max-iterations 8 --timeout 300` llevaba 17 casos al corte: **7 accepted** según el log; 5 timeouts de proceso de 300 s (`edit_11`, `edit_13`, `edit_14`, `edit_15`, `edit_16`), uno de ellos con oráculo oculto `HIDDEN_OK` pero `timed_out=true`, por lo que no se acepta; los demás fallos fueron `exit=1` sin aceptación.
+- Quedaban 13 casos por ejecutar; el máximo teórico de accepted al cierre es 20/30. Por tanto, el umbral pre-registrado **H9a ≥24/30 es inalcanzable**. La corrida continúa para obtener el JSON n=30, timeouts y filas completas; **#6 permanece 80** y no se reajustan umbrales. El resultado final definitivo se documentará desde el JSON cuando el runner termine; este corte parcial no reemplaza esa medición.
+
 Assisted-by: Command Code (commandcode.ai)
