@@ -58,3 +58,29 @@ Comparación pareada **v10 seed42 vs candidato del ciclo 2**, mismo backend
 ---
 
 Assisted-by: DeepSeek V4.1 Flash (refuseless) — agente; revisión humana operador (2026-12-20).
+
+## 5. L1 y lectura correcta (corrección importante)
+
+La confirmación en L1 (familias y estilos distintos) dio:
+
+| Brazo | Éxito | Wilson 95 % |
+|---|---:|---|
+| v10 | **10/96 · 10,4 %** | [5,8 – 18,1] |
+| candidato ciclo 2 | **12/96 · 12,5 %** | [7,3 – 20,6] |
+
+- **Δ = +2,1 pp, McNemar p=0,754**: no significativo.
+- Combinado L1+L2: 21/192 → 36/192, +7,8 pp, p=0,0135, IC95 [+1,6, +14,1],
+  pero **heterogéneo** (L2 +13,5; L1 +2,1).
+
+**El guardián `family` usaba familias CANARY2, que son las familias de L2.**
+Aceptar por ese guardián y luego “confirmar” en L2 es **selección sobre el
+mismo test**: el +13,5 pp de L2 no demuestra generalización. L1, que es el
+control limpio, no muestra mejora significativa. Por tanto:
+
+- **No se sube la nota 13** por este ciclo.
+- El resultado L2 se conserva como evidencia **interna/seleccionada**, no como
+  confirmación externa.
+- Se sustituyen los guardianes `ood`/`family` por **CANARY3** (16 familias
+  nuevas, disjuntas de FLYWHEEL, CANARY y CANARY2) y se corrigen las semillas
+  (el guardián usaba 20261221, la misma que el flywheel del ciclo 1; el chequeo
+  anti-fuga detectó 9 tareas filtradas).

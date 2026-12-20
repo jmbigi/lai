@@ -164,3 +164,34 @@ _c2 = {op for op, *_ in CANARY2}
 assert not (_fw & _c2), _fw & _c2
 assert not (_cy & _c2), _cy & _c2
 
+# CANARY3: familias NUEVAS para el guardián del servicio (Regla 30). Deben ser
+# disjuntas de FLYWHEEL (entrenamiento), CANARY (L1) y CANARY2 (L2): así el
+# guardián no selecciona sobre las familias de ningún test externo.
+CANARY3 = [
+    # listas
+    ("sin_duplicados_lista", "la lista sin elementos repetidos, conservando el orden", "list(dict.fromkeys(x))", "[1, 2, 1, 3]"),
+    ("descendente_lista", "la lista ordenada de mayor a menor", "sorted(x, reverse=True)", "[3, 1, 2]"),
+    ("suma_pares_lista", "la suma de los elementos pares", "sum(n for n in x if n % 2 == 0)", "[1, 2, 4]"),
+    ("producto_lista", "el producto de todos los elementos", "__import__('math').prod(x)", "[2, 3, 4]"),
+    ("media_lista", "la media aritmética", "sum(x) / len(x)", "[2, 4]"),
+    # texto
+    ("contar_vocales", "cuántas vocales hay", "sum(1 for c in x.lower() if c in 'aeiou')", "'hola'"),
+    ("contar_mayusculas", "cuántas letras mayúsculas hay", "sum(1 for c in x if c.isupper())", "'HolaMundo'"),
+    ("quitar_vocales", "el texto sin vocales", "''.join(c for c in x if c.lower() not in 'aeiou')", "'hola'"),
+    ("mayusculas_texto", "el texto en mayúsculas", "x.upper()", "'hola'"),
+    ("reemplazar_espacios", "el texto con guiones bajos en vez de espacios", "x.replace(' ', '_')", "'a b c'"),
+    ("contar_palabras", "cuántas palabras hay", "len(x.split())", "'hola mundo'"),
+    ("longitud_texto", "cuántos caracteres tiene", "len(x)", "'hola'"),
+    # diccionarios
+    ("min_clave_dict", "la clave menor alfabéticamente", "min(x)", "{'b': 1, 'a': 2}"),
+    ("suma_valores_dict", "la suma de los valores", "sum(x.values())", "{'a': 1, 'b': 2}"),
+    # números
+    ("es_negativo", "True si el número es negativo", "x < 0", "-3"),
+    ("redondear_num", "el número redondeado al entero más cercano", "round(x)", "2.6"),
+]
+
+_c3 = {op for op, *_ in CANARY3}
+assert len(CANARY3) == 16, len(CANARY3)
+assert not (_fw & _c3), _fw & _c3
+assert not (_cy & _c3), _cy & _c3
+assert not (_c2 & _c3), _c2 & _c3

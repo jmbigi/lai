@@ -753,3 +753,12 @@ L2 dio 11/96 → 24/96 (+13,5 pp, McNemar p=0,0106; IC95 [+4,2,+24,0]; 10
 familias solo-candidato). El guardián `family` fue el indicador adelantado; el
 doble OOD (0/32) no discrimina. Se endureció la aceptación a v2 y se revisará
 con más ciclos. Registrada como L-2026-158.
+
+## 2026-12-20 — El guardián seleccionaba sobre las familias de L2
+
+El ciclo 2 mejoró L2 (+13,5 pp, p=0,0106) pero L1 solo +2,1 pp (p=0,754). La
+causa: `guard_family`/`guard_ood` usaban familias CANARY2, las mismas de L2.
+Era selección sobre el test, no generalización. Además, la semilla del guardián
+(20261221) coincidía con el flywheel y 9 tareas estaban en el dataset; el
+chequeo anti-fuga lo detectó. Se creó CANARY3 (16 familias disjuntas), se
+cambiaron las semillas y el guardián ahora falla cerrado ante fuga. L-2026-159.

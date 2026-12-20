@@ -2837,3 +2837,24 @@
     funciono y debe seguir siendo automatico.
   estado: implementada
   fecha: 2026-12-20
+
+- id: L-2026-159
+  proyecto: lai
+  fase: servicio
+  categoria: metodologia
+  problema: >-
+    El ciclo 2 del servicio acepto un candidato usando guardianes con familias
+    CANARY2, que son exactamente las familias de L2. Al confirmar en L2 dio
+    +13,5 pp (p=0,0106), pero L1 (familias y estilos distintos) dio +2,1 pp
+    (p=0,754): el resultado era seleccion sobre las familias del test, no
+    generalizacion. Ademas, el guardian usaba la semilla 20261221, la misma que
+    el flywheel del ciclo 1, y el chequeo anti-fuga encontro 9 tareas del
+    guardian dentro del dataset de entrenamiento.
+  recomendacion: >-
+    Los guardianes de aceptacion deben ser disjuntos de TODOS los tests
+    externos (familias y estilos), no solo del entrenamiento. Verificar la
+    semilla y ejecutar un chequeo anti-fuga que falle cerrado al construir el
+    guardian. Una confirmacion en el mismo conjunto que guio la seleccion no es
+    confirmacion. Declarar el resultado como interno y no subir notas con el.
+  estado: implementada
+  fecha: 2026-12-20

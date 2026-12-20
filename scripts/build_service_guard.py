@@ -28,12 +28,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from agentic_family_bank import CANARY, CANARY2, FLYWHEEL  # noqa: E402
+from agentic_family_bank import CANARY, CANARY2, CANARY3, FLYWHEEL  # noqa: E402
 from data_flywheel import make_bank_task  # noqa: E402
 
 OUT_DIR = ROOT / "experiments" / "especializacion" / "service"
-SEED_ID = 20261221
-SEED_STYLE = 20261222
+SEED_ID = 20261231
+SEED_STYLE = 20261232
 N = 32
 STYLES = [
     "En {file}.py define {op} que, dado x, entregue {desc}",
@@ -147,22 +147,24 @@ def main() -> int:
     overlap = families & test_families
     if overlap:
         raise SystemExit(f"familias del guardián se solapan con L1/L2: {sorted(overlap)}")
-    if {item[0] for item in CANARY2} & families:
+    if {item[0] for item in CANARY3} & families:
         raise SystemExit("las familias del guardián OOD se solapan con el entrenamiento")
+    if {item[0] for item in CANARY3} & ({item[0] for item in CANARY} | {item[0] for item in CANARY2}):
+        raise SystemExit("CANARY3 se solapa con L1/L2")
 
     id_tasks = build_tasks(SEED_ID, style_ood=False, prefix="gID")
     style_tasks = build_tasks(SEED_STYLE, style_ood=True, prefix="gST")
     # Guardián OOD real: familias de CANARY2 (nunca vistas en entrenamiento) con
     # los estilos de L1. Mide que el servicio no regrese fuera de distribución;
     # no se usa para afirmar transferencia (eso lo hacen L1/L2 con pre-registro).
-    ood_tasks = build_tasks(SEED_STYLE + 1, style_ood=True, prefix="gOD", pool=CANARY2)
+    ood_tasks = build_tasks(SEED_STYLE + 1, style_ood=True, prefix="gOD", pool=CANARY3)
     # Familia OOD con estilo visto: CANARY2 + estilos de entrenamiento. Es el
     # guardián discriminativo para no-regresión (el doble OOD suele dar 0/32).
-    family_tasks = build_tasks(SEED_ID + 1, style_ood=False, prefix="gFA", pool=CANARY2)
+    family_tasks = build_tasks(SEED_ID + 1, style_ood=False, prefix="gFA", pool=CANARY3)
     validate(id_tasks)
     validate(style_tasks)
-    validate(ood_tasks, pool=CANARY2)
-    validate(family_tasks, pool=CANARY2)
+    validate(ood_tasks, pool=CANARY3)
+    validate(family_tasks, pool=CANARY3)
     data_files = [
         ROOT / "experiments" / "especializacion" / "data" / "flywheel_v10_train.jsonl",
         OUT_DIR / "dataset.jsonl",
@@ -190,8 +192,8 @@ def main() -> int:
         "guard_sets": {
             "id": "familias de entrenamiento, estilos de entrenamiento",
             "style": "familias de entrenamiento, 5 estilos de L1",
-            "ood": "familias CANARY2 (no entrenadas), 5 estilos de L1",
-            "family": "familias CANARY2 (no entrenadas), 8 estilos de entrenamiento",
+            "ood": "familias CANARY3 (no entrenadas, disjuntas de L1/L2), 5 estilos de L1",
+            "family": "familias CANARY3 (no entrenadas, disjuntas de L1/L2), 8 estilos de entrenamiento",
         },
     }
     (OUT_DIR / "guard_manifest.json").write_text(

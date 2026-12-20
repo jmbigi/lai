@@ -160,3 +160,20 @@ Para no promover ruido, desde el ciclo 3:
 El ciclo 2 se conserva como aceptado v1 y **no se usa para afirmar capacidad**;
 su confirmación externa en L2 se publica aparte, con o sin acuerdo. Esta
 enmienda solo endurece la aceptación y se registra antes del ciclo 3.
+
+## 10. Enmienda: guardianes disjuntos de L1/L2 (2026-12-20)
+
+Auditoría del ciclo 2: `guard_ood`/`guard_family` usaban familias **CANARY2**,
+que son las de L2. Aceptar por ese guardián y confirmar en L2 es selección
+sobre el mismo test; L1 (familias distintas) no mostró mejora significativa
+(+2,1 pp, p=0,754). Se corrige:
+
+- nuevo banco **CANARY3** (16 familias) disjunto de FLYWHEEL, CANARY (L1) y
+  CANARY2 (L2); `guard_ood` y `guard_family` usan CANARY3;
+- semillas del guardián cambiadas (20261231/32): la anterior (20261221)
+  colisionaba con el flywheel del ciclo 1 y el chequeo anti-fuga encontró 9
+  tareas del guardián dentro del dataset;
+- el chequeo anti-fuga falla cerrado y se ejecuta al construir el guardián.
+
+El resultado L2 del ciclo 2 queda como evidencia **interna/seleccionada**, no
+como confirmación de transferencia. No se usa para subir notas.

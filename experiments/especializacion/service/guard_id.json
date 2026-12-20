@@ -9,321 +9,321 @@
       "id": "gID00",
       "kind": "suma_lista",
       "family": "suma_lista",
-      "task": "Escribe pago_96.py definiendo suma_lista(x) que devuelva la suma de los elementos",
+      "task": "Crea almacen_44.py con una función suma_lista(x) que devuelva la suma de los elementos",
       "files": {
-        "pago_96.py": "def suma_lista(x):\n    return None\n"
+        "almacen_44.py": "def suma_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_96 import suma_lista\n_got = suma_lista([1, 2, 3])\nassert _got == 6, _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_44 import suma_lista\n_got = suma_lista([1, 2, 3])\nassert _got == 6, _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID01",
       "kind": "mayor_lista",
       "family": "mayor_lista",
-      "task": "Escribe control_67.py definiendo mayor_lista(x) que devuelva el elemento mayor",
+      "task": "Crea remito2_43.py con una función mayor_lista(x) que devuelva el elemento mayor",
       "files": {
-        "control_67.py": "def mayor_lista(x):\n    return None\n"
+        "remito2_43.py": "def mayor_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_67 import mayor_lista\n_got = mayor_lista([4, 9, 2])\nassert _got == 9, _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_43 import mayor_lista\n_got = mayor_lista([4, 9, 2])\nassert _got == 9, _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID02",
       "kind": "menor_lista",
       "family": "menor_lista",
-      "task": "Implementa en proveedor2_40.py la función menor_lista(x) que devuelva el elemento menor",
+      "task": "Programa menor_lista(x) dentro de carpeta_49.py para obtener el elemento menor",
       "files": {
-        "proveedor2_40.py": "def menor_lista(x):\n    return None\n"
+        "carpeta_49.py": "def menor_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_40 import menor_lista\n_got = menor_lista([4, 9, 2])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_49 import menor_lista\n_got = menor_lista([4, 9, 2])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID03",
       "kind": "largo_lista",
       "family": "largo_lista",
-      "task": "Programa largo_lista(x) dentro de muestra_16.py para obtener cuántos elementos tiene",
+      "task": "Crea cliente2_25.py con una función largo_lista(x) que devuelva cuántos elementos tiene",
       "files": {
-        "muestra_16.py": "def largo_lista(x):\n    return None\n"
+        "cliente2_25.py": "def largo_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_16 import largo_lista\n_got = largo_lista([1, 2])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_25 import largo_lista\n_got = largo_lista([1, 2])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID04",
       "kind": "doble_lista",
       "family": "doble_lista",
-      "task": "Programa doble_lista(x) dentro de almacen_92.py para obtener cada elemento multiplicado por 2",
+      "task": "Programa doble_lista(x) dentro de almacen_56.py para obtener cada elemento multiplicado por 2",
       "files": {
-        "almacen_92.py": "def doble_lista(x):\n    return None\n"
+        "almacen_56.py": "def doble_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_92 import doble_lista\n_got = doble_lista([1, 3])\nassert _got == [2, 6], _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_56 import doble_lista\n_got = doble_lista([1, 3])\nassert _got == [2, 6], _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID05",
       "kind": "cuadrados_lista",
       "family": "cuadrados_lista",
-      "task": "Implementa en carpeta_23.py la función cuadrados_lista(x) que devuelva cada elemento al cuadrado",
+      "task": "Escribe contador2_76.py definiendo cuadrados_lista(x) que devuelva cada elemento al cuadrado",
       "files": {
-        "carpeta_23.py": "def cuadrados_lista(x):\n    return None\n"
+        "contador2_76.py": "def cuadrados_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_23 import cuadrados_lista\n_got = cuadrados_lista([2, 3])\nassert _got == [4, 9], _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_76 import cuadrados_lista\n_got = cuadrados_lista([2, 3])\nassert _got == [4, 9], _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID06",
       "kind": "positivos_lista",
       "family": "positivos_lista",
-      "task": "Crea legajo_65.py con una función positivos_lista(x) que devuelva solo los elementos mayores que 0",
+      "task": "Crea legajo_28.py con una función positivos_lista(x) que devuelva solo los elementos mayores que 0",
       "files": {
-        "legajo_65.py": "def positivos_lista(x):\n    return None\n"
+        "legajo_28.py": "def positivos_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_65 import positivos_lista\n_got = positivos_lista([-1, 2, 0, 3])\nassert _got == [2, 3], _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_28 import positivos_lista\n_got = positivos_lista([-1, 2, 0, 3])\nassert _got == [2, 3], _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID07",
       "kind": "pares_lista",
       "family": "pares_lista",
-      "task": "Dentro de control_60.py crea pares_lista, que transforma x en solo los elementos pares",
+      "task": "Implementa en remito2_26.py la función pares_lista(x) que devuelva solo los elementos pares",
       "files": {
-        "control_60.py": "def pares_lista(x):\n    return None\n"
+        "remito2_26.py": "def pares_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_60 import pares_lista\n_got = pares_lista([1, 2, 4, 5])\nassert _got == [2, 4], _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_26 import pares_lista\n_got = pares_lista([1, 2, 4, 5])\nassert _got == [2, 4], _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID08",
       "kind": "invertir_lista",
       "family": "invertir_lista",
-      "task": "Escribe cliente2_95.py definiendo invertir_lista(x) que devuelva los elementos en orden inverso",
+      "task": "Codifica en legajo_11.py una función llamada invertir_lista que produzca los elementos en orden inverso",
       "files": {
-        "cliente2_95.py": "def invertir_lista(x):\n    return None\n"
+        "legajo_11.py": "def invertir_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_95 import invertir_lista\n_got = invertir_lista([1, 2, 3])\nassert _got == [3, 2, 1], _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_11 import invertir_lista\n_got = invertir_lista([1, 2, 3])\nassert _got == [3, 2, 1], _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID09",
       "kind": "ordenar_lista",
       "family": "ordenar_lista",
-      "task": "Implementa en cliente2_65.py la función ordenar_lista(x) que devuelva los elementos ordenados",
+      "task": "cliente2_37.py debe incluir ordenar_lista(x); su salida esperada es los elementos ordenados",
       "files": {
-        "cliente2_65.py": "def ordenar_lista(x):\n    return None\n"
+        "cliente2_37.py": "def ordenar_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_65 import ordenar_lista\n_got = ordenar_lista([3, 1, 2])\nassert _got == [1, 2, 3], _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_37 import ordenar_lista\n_got = ordenar_lista([3, 1, 2])\nassert _got == [1, 2, 3], _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID10",
       "kind": "primer_lista",
       "family": "primer_lista",
-      "task": "Codifica en control_84.py una función llamada primer_lista que produzca el primer elemento",
+      "task": "Crea contador2_50.py con una función primer_lista(x) que devuelva el primer elemento",
       "files": {
-        "control_84.py": "def primer_lista(x):\n    return None\n"
+        "contador2_50.py": "def primer_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_84 import primer_lista\n_got = primer_lista([7, 8])\nassert _got == 7, _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_50 import primer_lista\n_got = primer_lista([7, 8])\nassert _got == 7, _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID11",
       "kind": "ultimo_lista",
       "family": "ultimo_lista",
-      "task": "Implementa en legajo_95.py la función ultimo_lista(x) que devuelva el último elemento",
+      "task": "Programa ultimo_lista(x) dentro de carpeta_47.py para obtener el último elemento",
       "files": {
-        "legajo_95.py": "def ultimo_lista(x):\n    return None\n"
+        "carpeta_47.py": "def ultimo_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_95 import ultimo_lista\n_got = ultimo_lista([7, 8])\nassert _got == 8, _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_47 import ultimo_lista\n_got = ultimo_lista([7, 8])\nassert _got == 8, _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID12",
       "kind": "promedio_lista",
       "family": "promedio_lista",
-      "task": "Programa promedio_lista(x) dentro de legajo_98.py para obtener el promedio de los elementos",
+      "task": "Crea proveedor2_16.py con una función promedio_lista(x) que devuelva el promedio de los elementos",
       "files": {
-        "legajo_98.py": "def promedio_lista(x):\n    return None\n"
+        "proveedor2_16.py": "def promedio_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_98 import promedio_lista\n_got = promedio_lista([2, 4])\nassert _got == 3.0, _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_16 import promedio_lista\n_got = promedio_lista([2, 4])\nassert _got == 3.0, _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID13",
       "kind": "unica_lista",
       "family": "unica_lista",
-      "task": "Crea carpeta_39.py con una función unica_lista(x) que devuelva los elementos sin repetir en orden",
+      "task": "Dentro de control_56.py crea unica_lista, que transforma x en los elementos sin repetir en orden",
       "files": {
-        "carpeta_39.py": "def unica_lista(x):\n    return None\n"
+        "control_56.py": "def unica_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_39 import unica_lista\n_got = unica_lista([1, 2, 1, 3])\nassert _got == [1, 2, 3], _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_56 import unica_lista\n_got = unica_lista([1, 2, 1, 3])\nassert _got == [1, 2, 3], _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID14",
       "kind": "conteo_lista",
       "family": "conteo_lista",
-      "task": "Dentro de carpeta_14.py crea conteo_lista, que transforma x en cuántas veces aparece 2",
+      "task": "Crea almacen_34.py con una función conteo_lista(x) que devuelva cuántas veces aparece 2",
       "files": {
-        "carpeta_14.py": "def conteo_lista(x):\n    return None\n"
+        "almacen_34.py": "def conteo_lista(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_14 import conteo_lista\n_got = conteo_lista([1, 2, 2, 3])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_34 import conteo_lista\n_got = conteo_lista([1, 2, 2, 3])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID15",
       "kind": "mayusculas",
       "family": "mayusculas",
-      "task": "Escribe control_31.py definiendo mayusculas(x) que devuelva el texto en mayúsculas",
+      "task": "Crea almacen_70.py con una función mayusculas(x) que devuelva el texto en mayúsculas",
       "files": {
-        "control_31.py": "def mayusculas(x):\n    return None\n"
+        "almacen_70.py": "def mayusculas(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_31 import mayusculas\n_got = mayusculas('abc')\nassert _got == 'ABC', _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_70 import mayusculas\n_got = mayusculas('abc')\nassert _got == 'ABC', _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID16",
       "kind": "minusculas",
       "family": "minusculas",
-      "task": "control_38.py debe incluir minusculas(x); su salida esperada es el texto en minúsculas",
+      "task": "Implementa en envio2_77.py la función minusculas(x) que devuelva el texto en minúsculas",
       "files": {
-        "control_38.py": "def minusculas(x):\n    return None\n"
+        "envio2_77.py": "def minusculas(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_38 import minusculas\n_got = minusculas('ABC')\nassert _got == 'abc', _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_77 import minusculas\n_got = minusculas('ABC')\nassert _got == 'abc', _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID17",
       "kind": "invertir_texto",
       "family": "invertir_texto",
-      "task": "Implementa en muestra_90.py la función invertir_texto(x) que devuelva el texto al revés",
+      "task": "Programa invertir_texto(x) dentro de proveedor2_68.py para obtener el texto al revés",
       "files": {
-        "muestra_90.py": "def invertir_texto(x):\n    return None\n"
+        "proveedor2_68.py": "def invertir_texto(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_90 import invertir_texto\n_got = invertir_texto('hola')\nassert _got == 'aloh', _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_68 import invertir_texto\n_got = invertir_texto('hola')\nassert _got == 'aloh', _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID18",
       "kind": "largo_texto",
       "family": "largo_texto",
-      "task": "Dentro de carpeta_94.py crea largo_texto, que transforma x en cuántos caracteres tiene",
+      "task": "Para pago_13.py, escribe largo_texto(x) devolviendo cuántos caracteres tiene",
       "files": {
-        "carpeta_94.py": "def largo_texto(x):\n    return None\n"
+        "pago_13.py": "def largo_texto(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_94 import largo_texto\n_got = largo_texto('hola')\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_13 import largo_texto\n_got = largo_texto('hola')\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID19",
       "kind": "sin_espacios",
       "family": "sin_espacios",
-      "task": "Escribe cliente2_23.py definiendo sin_espacios(x) que devuelva el texto sin espacios al inicio ni al final",
+      "task": "Implementa en envio2_95.py la función sin_espacios(x) que devuelva el texto sin espacios al inicio ni al final",
       "files": {
-        "cliente2_23.py": "def sin_espacios(x):\n    return None\n"
+        "envio2_95.py": "def sin_espacios(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_23 import sin_espacios\n_got = sin_espacios('  hola  ')\nassert _got == 'hola', _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_95 import sin_espacios\n_got = sin_espacios('  hola  ')\nassert _got == 'hola', _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID20",
       "kind": "primera_letra",
       "family": "primera_letra",
-      "task": "Dentro de remito2_66.py crea primera_letra, que transforma x en el primer carácter",
+      "task": "Crea remito2_56.py con una función primera_letra(x) que devuelva el primer carácter",
       "files": {
-        "remito2_66.py": "def primera_letra(x):\n    return None\n"
+        "remito2_56.py": "def primera_letra(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_66 import primera_letra\n_got = primera_letra('hola')\nassert _got == 'h', _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_56 import primera_letra\n_got = primera_letra('hola')\nassert _got == 'h', _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID21",
       "kind": "ultima_letra",
       "family": "ultima_letra",
-      "task": "Dentro de contador2_45.py crea ultima_letra, que transforma x en el último carácter",
+      "task": "Implementa en contador2_90.py la función ultima_letra(x) que devuelva el último carácter",
       "files": {
-        "contador2_45.py": "def ultima_letra(x):\n    return None\n"
+        "contador2_90.py": "def ultima_letra(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_45 import ultima_letra\n_got = ultima_letra('hola')\nassert _got == 'a', _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_90 import ultima_letra\n_got = ultima_letra('hola')\nassert _got == 'a', _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID22",
       "kind": "reemplazar_guion",
       "family": "reemplazar_guion",
-      "task": "Dentro de cliente2_89.py crea reemplazar_guion, que transforma x en el texto cambiando guiones por espacios",
+      "task": "Dentro de carpeta_45.py crea reemplazar_guion, que transforma x en el texto cambiando guiones por espacios",
       "files": {
-        "cliente2_89.py": "def reemplazar_guion(x):\n    return None\n"
+        "carpeta_45.py": "def reemplazar_guion(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_89 import reemplazar_guion\n_got = reemplazar_guion('a-b')\nassert _got == 'a b', _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_45 import reemplazar_guion\n_got = reemplazar_guion('a-b')\nassert _got == 'a b', _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID23",
       "kind": "capitalizar",
       "family": "capitalizar",
-      "task": "Codifica en muestra_59.py una función llamada capitalizar que produzca el texto con la primera letra en mayúscula",
+      "task": "Implementa en carpeta_44.py la función capitalizar(x) que devuelva el texto con la primera letra en mayúscula",
       "files": {
-        "muestra_59.py": "def capitalizar(x):\n    return None\n"
+        "carpeta_44.py": "def capitalizar(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_59 import capitalizar\n_got = capitalizar('hola')\nassert _got == 'Hola', _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_44 import capitalizar\n_got = capitalizar('hola')\nassert _got == 'Hola', _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID24",
       "kind": "titulo_texto",
       "family": "titulo_texto",
-      "task": "Para legajo_82.py, escribe titulo_texto(x) devolviendo el texto con cada palabra capitalizada",
+      "task": "Dentro de control_76.py crea titulo_texto, que transforma x en el texto con cada palabra capitalizada",
       "files": {
-        "legajo_82.py": "def titulo_texto(x):\n    return None\n"
+        "control_76.py": "def titulo_texto(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_82 import titulo_texto\n_got = titulo_texto('hola mundo')\nassert _got == 'Hola Mundo', _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_76 import titulo_texto\n_got = titulo_texto('hola mundo')\nassert _got == 'Hola Mundo', _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID25",
       "kind": "contar_a",
       "family": "contar_a",
-      "task": "Implementa en carpeta_32.py la función contar_a(x) que devuelva cuántas veces aparece la letra a",
+      "task": "Implementa en envio2_73.py la función contar_a(x) que devuelva cuántas veces aparece la letra a",
       "files": {
-        "carpeta_32.py": "def contar_a(x):\n    return None\n"
+        "envio2_73.py": "def contar_a(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_32 import contar_a\n_got = contar_a('banana')\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_73 import contar_a\n_got = contar_a('banana')\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID26",
       "kind": "es_palindromo",
       "family": "es_palindromo",
-      "task": "Escribe factura3_58.py definiendo es_palindromo(x) que devuelva True si se lee igual al revés",
+      "task": "Crea muestra_69.py con una función es_palindromo(x) que devuelva True si se lee igual al revés",
       "files": {
-        "factura3_58.py": "def es_palindromo(x):\n    return None\n"
+        "muestra_69.py": "def es_palindromo(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_58 import es_palindromo\n_got = es_palindromo('ana')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_69 import es_palindromo\n_got = es_palindromo('ana')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID27",
       "kind": "termina_punto",
       "family": "termina_punto",
-      "task": "Codifica en pago_19.py una función llamada termina_punto que produzca True si el texto acaba en punto",
+      "task": "Escribe proveedor2_12.py definiendo termina_punto(x) que devuelva True si el texto acaba en punto",
       "files": {
-        "pago_19.py": "def termina_punto(x):\n    return None\n"
+        "proveedor2_12.py": "def termina_punto(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_19 import termina_punto\n_got = termina_punto('fin.')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_12 import termina_punto\n_got = termina_punto('fin.')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID28",
       "kind": "empieza_h",
       "family": "empieza_h",
-      "task": "Escribe almacen_18.py definiendo empieza_h(x) que devuelva True si el texto empieza por h",
+      "task": "Para contador2_67.py, escribe empieza_h(x) devolviendo True si el texto empieza por h",
       "files": {
-        "almacen_18.py": "def empieza_h(x):\n    return None\n"
+        "contador2_67.py": "def empieza_h(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_18 import empieza_h\n_got = empieza_h('hola')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_67 import empieza_h\n_got = empieza_h('hola')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID29",
       "kind": "dividir_espacios",
       "family": "dividir_espacios",
-      "task": "Para legajo_82.py, escribe dividir_espacios(x) devolviendo la lista de palabras separadas por espacios",
+      "task": "Codifica en remito2_36.py una función llamada dividir_espacios que produzca la lista de palabras separadas por espacios",
       "files": {
-        "legajo_82.py": "def dividir_espacios(x):\n    return None\n"
+        "remito2_36.py": "def dividir_espacios(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_82 import dividir_espacios\n_got = dividir_espacios('a b c')\nassert _got == ['a', 'b', 'c'], _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_36 import dividir_espacios\n_got = dividir_espacios('a b c')\nassert _got == ['a', 'b', 'c'], _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID30",
       "kind": "claves_dict",
       "family": "claves_dict",
-      "task": "Codifica en muestra_36.py una función llamada claves_dict que produzca la lista de claves",
+      "task": "Implementa en pago_44.py la función claves_dict(x) que devuelva la lista de claves",
       "files": {
-        "muestra_36.py": "def claves_dict(x):\n    return None\n"
+        "pago_44.py": "def claves_dict(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_36 import claves_dict\n_got = claves_dict({'a': 1, 'b': 2})\nassert _got == ['a', 'b'], _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_44 import claves_dict\n_got = claves_dict({'a': 1, 'b': 2})\nassert _got == ['a', 'b'], _got\nprint('HIDDEN_OK')\n"
     },
     {
       "id": "gID31",
       "kind": "valores_dict",
       "family": "valores_dict",
-      "task": "Crea cliente2_29.py con una función valores_dict(x) que devuelva la lista de valores",
+      "task": "Codifica en pago_39.py una función llamada valores_dict que produzca la lista de valores",
       "files": {
-        "cliente2_29.py": "def valores_dict(x):\n    return None\n"
+        "pago_39.py": "def valores_dict(x):\n    return None\n"
       },
-      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_29 import valores_dict\n_got = valores_dict({'a': 1, 'b': 2})\nassert _got == [1, 2], _got\nprint('HIDDEN_OK')\n"
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_39 import valores_dict\n_got = valores_dict({'a': 1, 'b': 2})\nassert _got == [1, 2], _got\nprint('HIDDEN_OK')\n"
     }
   ]
 }
