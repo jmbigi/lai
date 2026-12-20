@@ -127,6 +127,7 @@ describe what was true on their date.
 | [MEDICION_V10_ESTILOS_2026-12-19.md](MEDICION_V10_ESTILOS_2026-12-19.md) | **Diversidad de estilos**: 192 tareas OOD de 64 familias; base 3/192 vs v10 24/192 (McNemar p=2,0e-05; bootstrap +10,9 pp [5,7–16,7]; 18/64 familias) → **nota 13 50→60** |
 | [MEDICION_V9_L1_2026-12-19.md](MEDICION_V9_L1_2026-12-19.md) | **Control L1**: v9 4/96 vs base 3/96 (p=1,0) con estilos nuevos; la mejora OOD era adaptación al estilo del prompt → **nota 13 baja 55→50** |
 | [PREREGISTRO_V10_ESTILOS_2026-12-19.md](PREREGISTRO_V10_ESTILOS_2026-12-19.md) | Pre-registro v10: 8 estilos de entrenamiento disjuntos de L1, 3 semillas, regla de decisión congelada |
+| [PREREGISTRO_CONFIRMACION_SERVICIO_L1_2026-12-20.md](PREREGISTRO_CONFIRMACION_SERVICIO_L1_2026-12-20.md) | Confirmación externa en L1 de candidatos aceptados: p<0,05 y Δ≥+5 pp; L2 no se reutiliza |
 | [PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md](PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md) | Pre-registro del servicio: guardián congelado 32+32, ciclo acotado y criterio de aceptación sin regresión |
 | [SERVICIO_ESPECIALIZACION_2026-12-20.md](SERVICIO_ESPECIALIZACION_2026-12-20.md) | Servicio local persistente (Regla 30): arranque, guardián, aceptación, KPIs y anti-excusas |
 | [MEDICION_SERVICIO_CICLO2_2026-12-20.md](MEDICION_SERVICIO_CICLO2_2026-12-20.md) | Ciclo 2 del servicio: aceptado v1 y confirmado en L2 (+13,5 pp, McNemar p=0,0106; L1 en curso) |
