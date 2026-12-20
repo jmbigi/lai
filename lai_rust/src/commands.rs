@@ -7014,8 +7014,8 @@ fn split_python_keyword(arg: &str) -> Option<(&str, &str)> {
             b'=' if depth == 0 => {
                 let prev = arg[..i].trim_end().chars().last();
                 let next = arg[i + 1..].trim_start().chars().next();
-                if prev.map_or(false, |c| c.is_alphanumeric() || c == '_')
-                    && next.map_or(false, |c| c != '=')
+                if prev.is_some_and(|c| c.is_alphanumeric() || c == '_')
+                    && next.is_some_and(|c| c != '=')
                     && prev != Some('=')
                 {
                     let left = arg[..i].trim();
