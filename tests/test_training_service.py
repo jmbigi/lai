@@ -173,3 +173,10 @@ def test_calibration_appends_jsonl(tmp_path):
         ts.SERVICE_DIR = original
     rows = [json.loads(line) for line in (tmp_path / "calibration.jsonl").read_text().splitlines()]
     assert [row["cycle"] for row in rows] == [1, 2]
+
+
+def test_should_use_4bit_threshold():
+    ts = _load()
+    assert ts.should_use_4bit(2000) is True
+    assert ts.should_use_4bit(6000) is False
+    assert ts.should_use_4bit(None) is False

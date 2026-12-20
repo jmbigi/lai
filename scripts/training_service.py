@@ -159,6 +159,26 @@ def run(cmd: list[str], timeout: int, log_path: Path, env: dict | None = None) -
     return proc.returncode
 
 
+def should_use_4bit(free_mb: int | None, threshold_mb: int = 5000) -> bool:
+    """Con poca GPU libre, QLoRA 4-bit evita el intento fp16 que moriría por OOM."""
+    return free_mb is not None and free_mb < threshold_mb
+
+
+def unload_teacher(model: str = "qwen2.5-coder:7b", url: str = "http://127.0.0.1:11434") -> None:
+    """Pide a Ollama que descargue el profesor antes de entrenar."""
+    import urllib.request
+
+    payload = json.dumps({"model": model, "keep_alive": 0}).encode("utf-8")
+    request = urllib.request.Request(
+        url.rstrip("/") + "/api/generate", data=payload, method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        urllib.request.urlopen(request, timeout=15).read()
+    except OSError:
+        pass
+
+
 def gpu_free_mb() -> int | None:
     try:
         out = subprocess.run(
@@ -641,6 +661,8 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
 
     state["phase"] = "train"
     save_state(state)
+    unload_teacher()
+    free_now = gpu_free_mb()
     out_dir = CANDIDATES / f"cycle_{cycle:04d}"
     train_cmd = [
         sys.executable, str(TRAIN_SCRIPT), "--model", str(BASE_MODEL),
@@ -651,6 +673,9 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
         "--max-seq-len", str(args.max_seq_len), "--dropout", str(args.dropout),
         "--grad-accum", "8", "--seed", str(cycle), "--device", "cuda", "--lr", lr,
     ]
+    if should_use_4bit(free_now):
+        train_cmd = train_cmd + ["--load-in-4bit"]
+        log(f"ciclo {cycle}: GPU libre {free_now} MB; QLoRA 4-bit desde el inicio")
     code = run(train_cmd, 45 * 60, work / "train.log")
     train_metrics = {}
     metrics_path = out_dir / "metrics.json"
