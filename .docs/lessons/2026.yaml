@@ -2636,3 +2636,40 @@
     uso paired_power.py, no la funcion del arnes.
   estado: implementada
   fecha: 2026-12-20
+
+- id: L-2026-148
+  proyecto: lai
+  fase: servicio
+  categoria: especializacion
+  problema: >-
+    El entrenamiento de especialistas era manual y sin control de regresion; un
+    candidato nuevo podia desplazar al mejor sin evidencia. Se creo un servicio
+    persistente que evalua candidato vs mejor en un guardian congelado (32+32)
+    y solo promueve con mejora estricta y sin regresion; empates y regresiones
+    se rechazan y el candidato queda archivado.
+  recomendacion: >-
+    Todo bucle de mejora autonoma debe tener un conjunto guardian congelado y
+    disjunto de los tests externos, promocion atomica con SHA-256, criterio de
+    aceptacion pre-registrado y modo de recoleccion tras estancamiento. El
+    servicio nunca edita el tablero ni declara capacidades.
+  estado: implementada
+  fecha: 2026-12-20
+
+- id: L-2026-149
+  proyecto: lai
+  fase: proceso
+  categoria: agentes
+  problema: >-
+    Los LLM de desarrollo tienden a declarar "no se puede" tras un intento o a
+    repetir el mismo enfoque. Se añadio un desbloqueador que exige diagnosticar
+    el bloqueo, probar al menos dos alternativas locales y una ruta de mineria
+    de conocimiento/innovacion (lecciones, mediciones, fuente primaria,
+    hipotesis pre-registrada y variante nueva); sin eso la excusa se rechaza.
+  recomendacion: >-
+    Reintentar lo mismo no es un intento. La innovacion se demuestra con
+    artefacto y medicion, no con una idea. Las alternativas deben respetar las
+    P0 (sin sudo, sin cloud obligatorio, sin destruccion). El desbloqueador se
+    integra en el servicio: ante OOM reintenta QLoRA; ante estancamiento pasa a
+    recoleccion y pide revision humana.
+  estado: implementada
+  fecha: 2026-12-20

@@ -127,6 +127,9 @@ describe what was true on their date.
 | [MEDICION_V10_ESTILOS_2026-12-19.md](MEDICION_V10_ESTILOS_2026-12-19.md) | **Diversidad de estilos**: 192 tareas OOD de 64 familias; base 3/192 vs v10 24/192 (McNemar p=2,0e-05; bootstrap +10,9 pp [5,7–16,7]; 18/64 familias) → **nota 13 50→60** |
 | [MEDICION_V9_L1_2026-12-19.md](MEDICION_V9_L1_2026-12-19.md) | **Control L1**: v9 4/96 vs base 3/96 (p=1,0) con estilos nuevos; la mejora OOD era adaptación al estilo del prompt → **nota 13 baja 55→50** |
 | [PREREGISTRO_V10_ESTILOS_2026-12-19.md](PREREGISTRO_V10_ESTILOS_2026-12-19.md) | Pre-registro v10: 8 estilos de entrenamiento disjuntos de L1, 3 semillas, regla de decisión congelada |
+| [PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md](PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md) | Pre-registro del servicio: guardián congelado 32+32, ciclo acotado y criterio de aceptación sin regresión |
+| [SERVICIO_ESPECIALIZACION_2026-12-20.md](SERVICIO_ESPECIALIZACION_2026-12-20.md) | Servicio local persistente (Regla 30): arranque, guardián, aceptación, KPIs y anti-excusas |
+| [CAMBIOS_2026-12-20_SERVICIO_ESPECIALIZACION.md](CAMBIOS_2026-12-20_SERVICIO_ESPECIALIZACION.md) | Cambio antes/después de las Reglas 30 y 31 con evidencia y fuentes |
 | [PREREGISTRO_RECUPERACION_2026-12-20.md](PREREGISTRO_RECUPERACION_2026-12-20.md) | Pre-registro de la ablación fail→fix: fallos reales del alumno corregidos por el profesor local, solo correcciones verificadas |
 | [MEDICION_SWE_PILOTO_V10_2026-12-20.md](MEDICION_SWE_PILOTO_V10_2026-12-20.md) | Piloto SWE real de v10: 0/5 parches (0 % [0–43,4 %], PRELIMINAR); el 0,5B no emite ediciones en repos grandes |
 | [MEDICION_TAMANOS_2026-12-20.md](MEDICION_TAMANOS_2026-12-20.md) | Comparativo 0,5B/1,5B/3B con la misma receta; 1,5B: Δ=+2,1 pp, p=0,86 (no concluyente) |

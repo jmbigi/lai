@@ -722,6 +722,75 @@ Regla 28 cuando el profesor local de 7B no cubre una familia. Esta regla es una
 (iii) que está registrado, entonces **no cumple** esta regla y se trata como una
 violación de la Regla 0.
 
+### Regla 30: Servicio de especialización por entrenamiento si hay GPU (desarrollo)
+
+**Decisión del operador (2026-12-20).** Si el equipo dispone de una **GPU local**,
+el proyecto mantiene activo un **servicio de especialización por entrenamiento**
+para desarrollo. No es un generador de claims ni un sustituto de la revisión
+humana: es un bucle local, incremental y medido que mejora adaptadores pequeños
+sin degradar lo ya conseguido.
+
+- **Local-only (Regla 0).** Profesor, entrenamiento, evaluación e inferencia
+  ocurren en la máquina. Sin cloud, sin API keys, sin cuentas externas.
+- **Incremental y gradual.** Cada ciclo acumula datos **verificados** (flywheel
+  + recuperación de fallos reales), entrena un candidato acotado y lo compara
+  con el mejor actual en un **guardián congelado**. Solo promueve si no hay
+  regresión; si no, archiva el candidato y conserva el mejor.
+- **Evidencia y pre-registro (Reglas 12, 18, 22, 24).** El criterio de
+  aceptación se congela antes de medir (`DOCS/PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md`).
+  L1/L2 no se usan para aceptar candidatos; siguen siendo tests externos.
+- **Límites (P0.19).** Filas nuevas, épocas, tiempo de entrenamiento y tiempo
+  por ciclo acotados; GPU mínima libre; si no hay recursos, espera y lo declara.
+- **No destructivo (P0.3/P0.14).** Nunca borra datasets ni modelos aceptados;
+  la promoción es atómica y reversible; los rechazados quedan archivados.
+- **Sin systemd/cron sin permiso (P0.5).** Se arranca como proceso de usuario
+  (`make training-service-start`). El arranque al reiniciar exige decisión
+  explícita del operador.
+- **KPIs medidos.** Tasa de aceptación, ciclos estancados, crecimiento del
+  dataset, errores y último ciclo aceptado (`kpis.json`, informes por hora).
+- **Estancamiento declarado.** Tras 12 ciclos sin aceptar, pasa a recolección de
+  datos y pide revisión humana; no fuerza una promoción peor.
+
+**Criterio de cumplimiento:** el servicio debe poder mostrar (i) el pre-registro,
+(ii) la evaluación pareada del candidato contra el mejor, (iii) la decisión con
+su motivo y (iv) el manifiesto SHA-256 del adaptador promovido. Sin eso, no se
+considera cumplida esta regla.
+
+---
+
+### Regla 31: Anti-excusas, desbloqueo y minería de conocimiento para innovación
+
+**Decisión del operador (2026-12-20).** Los LLM y agentes de desarrollo tienen
+una tendencia promedio a rendirse, repetir el mismo enfoque o dar respuestas
+genéricas. Esta regla la contrarresta: **ningún agente puede declarar «no se
+puede» sin evidencia**. Ante un bloqueo debe:
+
+1. **Diagnosticarlo** con el log/estado real (no de memoria).
+2. **Intentar al menos dos alternativas locales** seguras y acotadas (otro
+   modelo/cuantización, CPU/GPU, reducir alcance, reutilizar una utilidad del
+   repo, caché local), registrando el resultado de cada una.
+3. **Incluir al menos una ruta de minería de conocimiento o innovación**:
+   revisar `.docs/knowledge/`, `DOCS/`, `.docs/lessons/`, ADRs y mediciones
+   previas; consultar fuentes primarias (DOI/arXiv, Reglas 17 y 25); formular
+   una **hipótesis falsable**, pre-registrarla y ejecutar una **variante nueva**
+   (no un reintento idéntico).
+4. **Escalar** con una petición concreta solo después de lo anterior.
+
+- Reintentar lo mismo, «esperar y ya», o una explicación genérica **no cuentan**
+  como intento. Una excusa sin evidencia se rechaza.
+- Las alternativas no pueden violar las P0: nada de `sudo`, cloud obligatorio,
+  destrucción, secretos ni cambios de sistema sin permiso.
+- La innovación se demuestra con un artefacto y una medición (Regla 22), no con
+  una idea; los resultados negativos se publican igual (Regla 18).
+- Herramienta: `scripts/unblocker.py` (`diagnose`, `challenge`,
+  `knowledge_mining_plan`, `kpi_snapshot`), integrada en el servicio de la
+  Regla 30. Un «no se puede» sin al menos dos intentos y una ruta de
+  conocimiento/innovación es una violación de esta regla.
+
+**Criterio de cumplimiento:** la respuesta debe mostrar el diagnóstico, los
+intentos con su resultado y la fuente/hipótesis nueva probada; si se escala, la
+petición debe ser ejecutable por el operador sin ambigüedad.
+
 ---
 
 ## 2. Definiciones para evitar ambigüedades

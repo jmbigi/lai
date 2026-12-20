@@ -188,6 +188,27 @@ install:
 dev-install:
 	pip install -e .[dev]
 
+# Servicio de especialización por entrenamiento (Regla 30)
+training-service-start:
+	@mkdir -p experiments/especializacion/service
+	@setsid nohup python3 scripts/training_service.py > experiments/especializacion/service/nohup.log 2>&1 < /dev/null & echo "servicio iniciado; estado con: make training-service-status"
+
+training-service-stop:
+	python3 scripts/training_service.py --stop
+
+training-service-status:
+	python3 scripts/training_service.py --status
+
+training-service-once:
+	python3 scripts/training_service.py --once
+
+training-service-kpis:
+	python3 scripts/unblocker.py --kpis experiments/especializacion/service
+
+# Anti-excusas (Regla 31): un "no se puede" sin evidencia se rechaza
+unblocker-check:
+	@python3 scripts/unblocker.py --claim "no se puede" --attempts "reintenté" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['verdict']=='excusa_rechazada', d; print('unblocker OK: excusa sin evidencia rechazada')"
+
 # Gateway
 gateway-build:
 	cd gateway-go && go build -o gateway

@@ -51,7 +51,6 @@ def test_atomic_write_json_roundtrip(tmp_path):
 
 
 def test_guard_is_frozen_disjoint_and_valid():
-    ts = _load()
     manifest = json.loads((ROOT / "experiments" / "especializacion" / "service"
                            / "guard_manifest.json").read_text(encoding="utf-8"))
     assert manifest["n_id"] == 32 and manifest["n_style"] == 32
