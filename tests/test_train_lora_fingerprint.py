@@ -5,6 +5,8 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parent.parent / "experiments" / "especializacion" / "train_lora.py"
 
 
@@ -29,9 +31,5 @@ def test_fingerprint_covers_all_shards_and_is_order_independent(tmp_path):
 
 def test_fingerprint_fails_without_shards(tmp_path):
     tl = _load()
-    try:
+    with pytest.raises(SystemExit, match="no hay safetensors"):
         tl.model_fingerprint(tmp_path)
-    except SystemExit as exc:
-        assert "no hay safetensors" in str(exc)
-    else:  # pragma: no cover
-        raise AssertionError("debía fallar sin safetensors")
