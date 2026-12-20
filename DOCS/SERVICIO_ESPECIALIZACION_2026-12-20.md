@@ -189,3 +189,12 @@ La aceptación ahora exige mejora estricta **y** no-regresión en los **tres**
 guardianes (`id`, `style`, `ood`). El OOD no afirma transferencia: es un
 control de no-regresión. Enmienda registrada en el pre-registro antes del
 primer ciclo.
+
+## 12. Cuarto guardián: familia OOD con estilo visto
+
+`guard_style` y `guard_ood` dieron 0/32 en el baseline, así que no podían
+detectar regresiones. Se añadió `guard_family.json` (32 tareas de CANARY2 con
+los 8 estilos de entrenamiento), validado 32/32+32/32 y disjunto de FLYWHEEL.
+La aceptación exige no-regresión en los **cuatro** guardianes y mejora
+estricta en al menos uno. El baseline se migra automáticamente midiendo el
+mejor actual en los cuatro.

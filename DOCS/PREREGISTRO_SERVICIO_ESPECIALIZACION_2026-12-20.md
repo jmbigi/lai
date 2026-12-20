@@ -123,3 +123,20 @@ No se cambia ninguna otra condición ni el criterio de la sección 3; esta
 enmienda es anterior al primer ciclo y solo **endurece** la aceptación. El
 guardián OOD no se usa para afirmar transferencia (eso sigue siendo L1/L2 con
 pre-registro): solo como control de no-regresión del servicio.
+
+## 8. Segunda enmienda (2026-12-20, tras medir el baseline y antes del ciclo 2)
+
+El baseline del servicio reveló que `guard_style` y `guard_ood` daban **0/32**
+con v10: no pueden detectar regresiones (no se puede bajar de 0). Se añade un
+cuarto guardián:
+
+| Set | Tareas | Familias | Estilos |
+|---|---:|---|---|
+| `guard_family.json` | 32 | **CANARY2 (no entrenadas)** | 8 de entrenamiento |
+
+Validado 32/32 referencia y 32/32 roto, disjunto de FLYWHEEL. Al ser familia
+OOD con estilo visto, discrimina mejor que el doble OOD. La aceptación exige
+ahora no-regresión en `id`, `style`, `ood` y `family`, y mejora estricta en al
+menos uno. El baseline existente se migra midiendo el mejor actual en los
+cuatro guardianes. Esta enmienda solo endurece la aceptación y se registra
+antes del ciclo 2.

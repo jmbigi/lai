@@ -60,6 +60,7 @@ MERGE = ROOT / "scripts" / "merge_ab_arms.py"
 GUARD_ID = SERVICE_DIR / "guard_id.json"
 GUARD_STYLE = SERVICE_DIR / "guard_style.json"
 GUARD_OOD = SERVICE_DIR / "guard_ood.json"
+GUARD_FAMILY = SERVICE_DIR / "guard_family.json"
 
 INITIAL_DATA = [
     ROOT / "experiments" / "especializacion" / "data" / "toolcall_curated_v7.jsonl",
@@ -354,23 +355,29 @@ def decide(best: dict, cand: dict) -> tuple[bool, str]:
     El guardián OOD usa familias no entrenadas: evita aceptar una mejora en el
     dominio visto que degrade la generalización.
     """
-    ood_ok = cand.get("ood", 0) >= best.get("ood", 0)
-    if (
-        ood_ok
+    no_regression = (
+        cand.get("ood", 0) >= best.get("ood", 0)
+        and cand.get("family", 0) >= best.get("family", 0)
         and cand["id"] >= best["id"]
         and cand["style"] >= best["style"]
-        and (cand["id"] > best["id"] or cand["style"] > best["style"])
-    ):
-        return True, "mejora estricta sin regresión en id/style/ood"
+    )
+    strict = cand["id"] > best["id"] or cand["style"] > best["style"] or cand.get("family", 0) > best.get("family", 0)
+    if no_regression and strict:
+        return True, "mejora estricta sin regresión en id/style/ood/family"
     return False, (
-        f"rechazado: best id={best['id']}/style={best['style']}/ood={best.get('ood')} "
-        f"vs cand id={cand['id']}/style={cand['style']}/ood={cand.get('ood')}"
+        f"rechazado: best id={best['id']}/style={best['style']}/"
+        f"ood={best.get('ood')}/family={best.get('family')} vs cand "
+        f"id={cand['id']}/style={cand['style']}/ood={cand.get('ood')}/"
+        f"family={cand.get('family')}"
     )
 
 
 def measure_model(model: str, tag: str) -> dict:
     out = {}
-    for name, guard in (("id", GUARD_ID), ("style", GUARD_STYLE), ("ood", GUARD_OOD)):
+    for name, guard in (
+        ("id", GUARD_ID), ("style", GUARD_STYLE),
+        ("ood", GUARD_OOD), ("family", GUARD_FAMILY),
+    ):
         code = run(
             [sys.executable, str(AGENTIC_AB), "--tasks", str(guard), "--only-arm", "adapted",
              "--base-url-adapted", OLLAMA_URL, "--model-adapted", model,
@@ -448,6 +455,13 @@ def promote(adapter_dir: Path, adapter_gguf: Path, metrics: dict, cycle: int, da
 def baseline_best(state: dict) -> dict:
     best = state.get("best")
     if best and Path(best["adapter_gguf"]).exists():
+        if "family" not in (best.get("guard") or {}):
+            make_ollama_model("lai-svc-best:latest", Path(best["adapter_gguf"]))
+            measured = measure_model("lai-svc-best:latest", f"migrate{state.get('cycle', 0)}")
+            best["guard"] = {**best.get("guard", {}), **measured}
+            state["best"] = best
+            save_state(state)
+            log(f"baseline migrado a 4 guardianes: {best['guard']}")
         return best
     # Primer arranque: parte del adaptador v10 seed42 y lo PERSISTE en el
     # servicio para sobrevivir a reinicios y a la limpieza de /tmp.
@@ -615,10 +629,12 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
     basic = evaluate_pair(best_model, cand_model, GUARD_ID, f"cycle{cycle}_id")
     style = evaluate_pair(best_model, cand_model, GUARD_STYLE, f"cycle{cycle}_style")
     ood = evaluate_pair(best_model, cand_model, GUARD_OOD, f"cycle{cycle}_ood")
+    family = evaluate_pair(best_model, cand_model, GUARD_FAMILY, f"cycle{cycle}_family")
     cand_metrics = {
         "id": basic["adapted"]["success"],
         "style": style["adapted"]["success"],
         "ood": ood["adapted"]["success"],
+        "family": family["adapted"]["success"],
     }
     best_metrics = best["guard"]
 
@@ -651,9 +667,9 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
             f"## Ciclo {cycle}\n\n"
             f"- Dataset: {rows_before} → {rows_after} (+{added} verificadas)\n"
             f"- Mejor: id={best_metrics['id']}/32, style={best_metrics['style']}/32, "
-            f"ood={best_metrics.get('ood')}/32\n"
+            f"ood={best_metrics.get('ood')}/32, family={best_metrics.get('family')}/32\n"
             f"- Candidato: id={cand_metrics['id']}/32, style={cand_metrics['style']}/32, "
-            f"ood={cand_metrics.get('ood')}/32\n"
+            f"ood={cand_metrics.get('ood')}/32, family={cand_metrics.get('family')}/32\n"
             f"- Decisión: **{'ACEPTADO' if accepted else 'RECHAZADO'}** — {reason}\n"
             f"- McNemar id p={basic.get('mcnemar_p')}, style p={style.get('mcnemar_p')}\n"
         ),
@@ -673,6 +689,7 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
             "mcnemar_p_id": basic.get("mcnemar_p"),
             "mcnemar_p_style": style.get("mcnemar_p"),
             "mcnemar_p_ood": ood.get("mcnemar_p"),
+            "mcnemar_p_family": family.get("mcnemar_p"),
             "at": now(),
         })
         payload["research"] = {

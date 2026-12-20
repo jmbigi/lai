@@ -132,21 +132,28 @@ def main() -> int:
     # los estilos de L1. Mide que el servicio no regrese fuera de distribución;
     # no se usa para afirmar transferencia (eso lo hacen L1/L2 con pre-registro).
     ood_tasks = build_tasks(SEED_STYLE + 1, style_ood=True, prefix="gOD", pool=CANARY2)
+    # Familia OOD con estilo visto: CANARY2 + estilos de entrenamiento. Es el
+    # guardián discriminativo para no-regresión (el doble OOD suele dar 0/32).
+    family_tasks = build_tasks(SEED_ID + 1, style_ood=False, prefix="gFA", pool=CANARY2)
     validate(id_tasks)
     validate(style_tasks)
     validate(ood_tasks, pool=CANARY2)
+    validate(family_tasks, pool=CANARY2)
 
     sha_id = write_set(OUT_DIR / "guard_id.json", id_tasks, "service_guard_id")
     sha_style = write_set(OUT_DIR / "guard_style.json", style_tasks, "service_guard_style")
     sha_ood = write_set(OUT_DIR / "guard_ood.json", ood_tasks, "service_guard_ood")
+    sha_family = write_set(OUT_DIR / "guard_family.json", family_tasks, "service_guard_family")
     manifest = {
         "created_at": "2026-12-20",
         "n_id": len(id_tasks),
         "n_style": len(style_tasks),
         "n_ood": len(ood_tasks),
+        "n_family": len(family_tasks),
         "sha256_id": sha_id,
         "sha256_style": sha_style,
         "sha256_ood": sha_ood,
+        "sha256_family": sha_family,
         "families": sorted({task["family"] for task in id_tasks}),
         "families_ood": sorted({task["family"] for task in ood_tasks}),
         "validated": "32/32 referencia pasa; 32/32 roto falla (por set)",
@@ -154,6 +161,7 @@ def main() -> int:
             "id": "familias de entrenamiento, estilos de entrenamiento",
             "style": "familias de entrenamiento, 5 estilos de L1",
             "ood": "familias CANARY2 (no entrenadas), 5 estilos de L1",
+            "family": "familias CANARY2 (no entrenadas), 8 estilos de entrenamiento",
         },
     }
     (OUT_DIR / "guard_manifest.json").write_text(

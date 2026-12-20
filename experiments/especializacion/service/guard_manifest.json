@@ -3,9 +3,11 @@
   "n_id": 32,
   "n_style": 32,
   "n_ood": 32,
+  "n_family": 32,
   "sha256_id": "09b42809f55772e6b7295d9219d4d9dd9ba491fc3f0d0374931ce29cc58c76e7",
   "sha256_style": "769218adf1b57bfebc246c9c41f982e892f756a383c63fa04157e32d049852d3",
   "sha256_ood": "d66a999fe6291486c95eb5f3cbcc677fa5c9dbf0a04d410ce9bad2555ed5e1fe",
+  "sha256_family": "22c80d724b2a6a5b56866754c3a4443039eaf09b377df07aeee416baa60b3a03",
   "families": [
     "capitalizar",
     "claves_dict",
@@ -78,6 +80,7 @@
   "guard_sets": {
     "id": "familias de entrenamiento, estilos de entrenamiento",
     "style": "familias de entrenamiento, 5 estilos de L1",
-    "ood": "familias CANARY2 (no entrenadas), 5 estilos de L1"
+    "ood": "familias CANARY2 (no entrenadas), 5 estilos de L1",
+    "family": "familias CANARY2 (no entrenadas), 8 estilos de entrenamiento"
   }
 }
