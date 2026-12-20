@@ -6,6 +6,9 @@
 
 Sin cambios respecto a la revisión anterior.
 
+- Media 79.4 · mín 45 · máx 89 · <80: 7 · <60: 1
+- Bloqueo declarado en categorías <60: [14] (cada una debe tener causa y condición de subida).
+
 ## Roadmap
 
 - Categorías con área trazable: 20 / 20
@@ -15,12 +18,11 @@ Sin cambios respecto a la revisión anterior.
 
 ## Servicio de especialización
 
-- Ciclos: 1 · aceptados: 0 · rechazados: 0 · errores: 1
+- Ciclos: 0 · aceptados: 0 · rechazados: 0 · errores: 1
 - Dataset: 969 filas · hipótesis pendientes: 16 · pre-registros: 1
 
 ## Avisos
 
-- el servicio no ha aceptado ningún candidato todavía
 - el servicio registró 1 error(es) en las últimas 24 h
 
 ---

@@ -23,5 +23,21 @@
     "20": 89
   },
   "date": "2026-12-20",
-  "roadmap_themes": 26
+  "roadmap_themes": 26,
+  "history": [
+    {
+      "date": "2026-12-20",
+      "mean": 79.4,
+      "below_80": 7,
+      "below_60": 1,
+      "roadmap_themes": 26
+    },
+    {
+      "date": "2026-12-20",
+      "mean": 79.4,
+      "below_80": 7,
+      "below_60": 1,
+      "roadmap_themes": 26
+    }
+  ]
 }

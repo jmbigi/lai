@@ -98,3 +98,13 @@ def test_every_category_has_traceable_roadmap_area():
 def test_coverage_folds_accents():
     pr = _load()
     assert pr._fold("Planificación") == "planificacion"
+
+
+def test_score_stats_are_computed():
+    pr = _load()
+    import datetime as dt
+
+    result = pr.review(dt.date(2026, 12, 20), {"scores": {}})
+    stats = result["score_stats"]
+    assert 0 <= stats["min"] <= stats["mean"] <= stats["max"] <= 100
+    assert stats["below_80"] == [n for n in range(1, 21) if result["scores"][str(n)] < 80]

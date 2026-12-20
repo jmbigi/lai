@@ -371,7 +371,15 @@ def review(today: dt.date, state: dict) -> dict:
         },
         "kpis": kpis,
         "evidence_recent": len(avances),
-        "coverage": coverage, "covered_categories": len(coverage["covered"]),
+        "coverage": coverage,
+        "covered_categories": len(coverage["covered"]),
+        "score_stats": {
+            "mean": round(sum(row["score"] for row in scores) / len(scores), 1),
+            "min": min(row["score"] for row in scores),
+            "max": max(row["score"] for row in scores),
+            "below_80": [row["n"] for row in scores if row["score"] < 80],
+            "below_60": [row["n"] for row in scores if row["score"] < 60],
+        },
     }
 
 
@@ -393,6 +401,17 @@ def render(result: dict) -> str:
             )
     else:
         lines.append("Sin cambios respecto a la revisión anterior.")
+    stats = result["score_stats"]
+    lines += [
+        "",
+        f"- Media {stats['mean']} · mín {stats['min']} · máx {stats['max']} · "
+        f"<80: {len(stats['below_80'])} · <60: {len(stats['below_60'])}",
+    ]
+    if stats["below_60"]:
+        lines.append(
+            f"- Bloqueo declarado en categorías <60: {stats['below_60']} "
+            "(cada una debe tener causa y condición de subida)."
+        )
     lines += [
         "",
         "## Roadmap",
@@ -445,11 +464,22 @@ def main(argv: list[str] | None = None) -> int:
         path.write_text(report, encoding="utf-8")
         print(f"informe: {path}")
         if result["verdict"] == "CUMPLE" and not args.no_state:
+            history = state.get("history") or []
+            history.append(
+                {
+                    "date": today.isoformat(),
+                    "mean": result["score_stats"]["mean"],
+                    "below_80": len(result["score_stats"]["below_80"]),
+                    "below_60": len(result["score_stats"]["below_60"]),
+                    "roadmap_themes": result["roadmap"]["themes"],
+                }
+            )
             state.update(
                 {
                     "scores": result["scores"],
                     "date": today.isoformat(),
                     "roadmap_themes": result["roadmap"]["themes"],
+                    "history": history[-90:],
                 }
             )
             save_state(state)

@@ -70,7 +70,8 @@ def test_kpi_snapshot_reads_registry(tmp_path):
     u = _load()
     (tmp_path / "registry.jsonl").write_text(
         json.dumps({"cycle": 1, "accepted": True}) + "\n"
-        + json.dumps({"cycle": 2, "accepted": False}) + "\n",
+        + json.dumps({"cycle": 2, "accepted": False}) + "\n"
+        + json.dumps({"type": "error", "cycle": 3, "error": "x"}) + "\n",
         encoding="utf-8",
     )
     (tmp_path / "dataset.jsonl").write_text("{}\n{}\n{}\n", encoding="utf-8")
@@ -80,6 +81,7 @@ def test_kpi_snapshot_reads_registry(tmp_path):
     assert kpis["acceptance_rate"] == 0.5
     assert kpis["dataset_rows"] == 3
     assert kpis["errors_24h"] == 0
+    assert kpis["errors"] == 1
 
 def test_kpis_include_research_state(tmp_path):
     u = _load()

@@ -250,7 +250,12 @@ def kpi_snapshot(service_dir: Path) -> dict:
     rows = []
     if registry.exists():
         rows = [json.loads(line) for line in registry.read_text(encoding="utf-8").splitlines() if line.strip()]
-    cycles = [row for row in rows if "cycle" in row and row.get("type") != "heartbeat"]
+    # Un ciclo cuenta si completó su decisión (accepted True/False); los errores
+    # se cuentan aparte para no inflar los ciclos.
+    cycles = [
+        row for row in rows
+        if row.get("type") != "heartbeat" and isinstance(row.get("accepted"), bool)
+    ]
     accepted = sum(1 for row in cycles if row.get("accepted") is True)
     rejected = sum(1 for row in cycles if row.get("accepted") is False)
     errors = sum(1 for row in rows if row.get("type") == "error")
