@@ -44,6 +44,23 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def model_fingerprint(path: Path) -> tuple[str, dict[str, str]]:
+    """SHA-256 combinado de todos los shards safetensors del modelo base.
+
+    Qwen2.5-3B se distribuye en dos shards; asumir `model.safetensors` hacía
+    fallar el guardado de métricas después de entrenar. El hash combinado es
+    estable e independiente del orden del sistema de ficheros.
+    """
+    shards = sorted(path.glob("*.safetensors"))
+    if not shards:
+        raise SystemExit(f"no hay safetensors en {path}")
+    hashes = {shard.name: sha256_file(shard) for shard in shards}
+    combined = hashlib.sha256(
+        "".join(f"{name}:{digest}" for name, digest in sorted(hashes.items())).encode("utf-8")
+    ).hexdigest()
+    return combined, hashes
+
+
 def read_jsonl(path: Path) -> list[dict]:
     rows: list[dict] = []
     with path.open("r", encoding="utf-8") as handle:
@@ -317,7 +334,8 @@ def main() -> int:
         "python": sys.version,
         "torch": torch.__version__,
         "model": str(model_path),
-        "model_safetensors_sha256": sha256_file(model_path / "model.safetensors"),
+        "model_safetensors_sha256": model_fingerprint(model_path)[0],
+        "model_safetensors_files": model_fingerprint(model_path)[1],
         "train": str(train_path),
         "train_sha256": sha256_file(train_path),
         "samples": len(records),
