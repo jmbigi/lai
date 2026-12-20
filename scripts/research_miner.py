@@ -132,10 +132,18 @@ def digest(text: str) -> str:
 
 
 def mine_lessons() -> list[dict]:
-    """Extrae lecciones con recomendación de las fuentes locales (sin YAML si no hay)."""
+    """Extrae las lecciones del YAML estructurado (fallback regex si no hay PyYAML)."""
     if not LESSONS.exists():
         return []
     text = LESSONS.read_text(encoding="utf-8", errors="replace")
+    try:
+        import yaml
+
+        parsed = yaml.safe_load(text)
+        if isinstance(parsed, list):
+            return [entry for entry in parsed if isinstance(entry, dict) and entry.get("id")]
+    except (ImportError, ValueError):
+        pass
     entries: list[dict] = []
     current: dict[str, str] = {}
     key = None

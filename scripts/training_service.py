@@ -639,8 +639,10 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
     best_metrics = best["guard"]
 
     accepted, reason = decide(best_metrics, cand_metrics)
+    promoted = None
     if accepted:
         record = promote(out_dir, gguf, cand_metrics, cycle, rows_after)
+        promoted = record
         state["best"] = record
         state["accepted"] = int(state.get("accepted", 0)) + 1
         state["stagnant_cycles"] = 0
@@ -690,6 +692,8 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
             "mcnemar_p_style": style.get("mcnemar_p"),
             "mcnemar_p_ood": ood.get("mcnemar_p"),
             "mcnemar_p_family": family.get("mcnemar_p"),
+            "candidate_gguf_sha256": sha256_file(gguf),
+            "promoted": promoted,
             "at": now(),
         })
         payload["research"] = {

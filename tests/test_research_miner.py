@@ -82,3 +82,23 @@ def test_pre_register_is_idempotent_for_pending_hypothesis(tmp_path):
     assert second.get("already_preregistered") is True
     assert body1 == body2
     assert "Ciclo del servicio: 1" in body1
+
+def test_guard_builder_detects_leakage(tmp_path):
+    import importlib.util
+
+    builder_path = Path(__file__).resolve().parent.parent / "scripts" / "build_service_guard.py"
+    spec = importlib.util.spec_from_file_location("build_service_guard", builder_path)
+    builder = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = builder
+    spec.loader.exec_module(builder)
+    data = tmp_path / "data.jsonl"
+    data.write_text(json.dumps({"prompt": "Usuario: tarea filtrada"}) + "\n", encoding="utf-8")
+    tasks = [{"id": "g1", "task": "tarea filtrada"}]
+    try:
+        builder.assert_no_leakage(tasks, [data])
+    except SystemExit as exc:
+        assert "fuga" in str(exc)
+    else:  # pragma: no cover
+        raise AssertionError("debía detectar la fuga")
+    builder.assert_no_leakage([{"id": "g2", "task": "otra tarea"}], [data])

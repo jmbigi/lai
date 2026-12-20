@@ -69,6 +69,30 @@ def build_tasks(seed: int, style_ood: bool, prefix: str, pool: list[tuple] | Non
     return tasks
 
 
+def _normalize(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def assert_no_leakage(tasks: list[dict], paths: list[Path]) -> None:
+    """Comprueba que ninguna tarea del guardián está en el dataset de entrenamiento."""
+    training: set[str] = set()
+    for path in paths:
+        if not path.exists():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            prompt = row.get("prompt", "")
+            first = prompt.splitlines()[0] if prompt else ""
+            if first.startswith("Usuario: "):
+                first = first[len("Usuario: "):]
+            training.add(_normalize(first))
+    leaked = [task["id"] for task in tasks if _normalize(task["task"]) in training]
+    if leaked:
+        raise SystemExit(f"fuga: tareas del guardián presentes en entrenamiento: {leaked}")
+
+
 def validate(tasks: list[dict], pool: list[tuple] | None = None) -> None:
     pool = pool or FLYWHEEL
     by_op = {item[0]: item for item in pool}
@@ -139,6 +163,12 @@ def main() -> int:
     validate(style_tasks)
     validate(ood_tasks, pool=CANARY2)
     validate(family_tasks, pool=CANARY2)
+    data_files = [
+        ROOT / "experiments" / "especializacion" / "data" / "flywheel_v10_train.jsonl",
+        OUT_DIR / "dataset.jsonl",
+        ROOT / "experiments" / "especializacion" / "data" / "recovery_v11.jsonl",
+    ]
+    assert_no_leakage(id_tasks + style_tasks + ood_tasks + family_tasks, data_files)
 
     sha_id = write_set(OUT_DIR / "guard_id.json", id_tasks, "service_guard_id")
     sha_style = write_set(OUT_DIR / "guard_style.json", style_tasks, "service_guard_style")
