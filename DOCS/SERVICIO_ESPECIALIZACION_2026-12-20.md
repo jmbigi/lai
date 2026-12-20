@@ -200,3 +200,10 @@ estricta en al menos uno. El baseline se migra automáticamente midiendo el
 mejor actual en los cuatro.
 
 Revisado-por: operador (2026-12-20).
+
+## 13. Política de aceptación v2 (desde el ciclo 3)
+
+El ciclo 2 (v1) aceptó con familia +5 (p=0,125) e id +2 (p=0,77): ruido con
+n=32. Desde el ciclo 3 se exige no-regresión en los cuatro guardianes **y**
+(p<0,05 en alguno **o** mejora ≥+6 en uno), comparando contra la base medida en
+la misma corrida. El ciclo 2 no se usa para claims; se confirma en L2.

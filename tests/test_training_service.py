@@ -48,6 +48,18 @@ def test_decide_accepts_only_without_ood_regression():
     assert ts.decide(best, {"id": 11, "style": 9, "ood": 6, "family": 10})[0] is True
 
 
+def test_policy_v2_rejects_small_noise_and_accepts_evidence():
+    ts = _load()
+    best = {"id": 9, "style": 0, "ood": 0, "family": 3}
+    noise = {"id": 11, "style": 0, "ood": 0, "family": 8}  # +2 id, +5 family
+    assert ts.decide(best, noise, {"id": 0.77, "family": 0.125}, "v2")[0] is False
+    assert ts.decide(best, noise, {"id": 0.77, "family": 0.04}, "v2")[0] is True
+    margin = {"id": 15, "style": 0, "ood": 0, "family": 3}  # +6 id
+    assert ts.decide(best, margin, {"id": 0.9, "family": 0.2}, "v2")[0] is True
+    regression = {"id": 11, "style": 0, "ood": 0, "family": 2}
+    assert ts.decide(best, regression, {"id": 0.01, "family": 0.01}, "v2")[0] is False
+
+
 def test_dedup_key_is_stable_and_separates_fields():
     ts = _load()
     row = {"prompt": "a", "completion": "b"}

@@ -376,11 +376,17 @@ def check_timeout_rate(summary: dict, max_rate: float = 0.2) -> str | None:
     return None
 
 
-def decide(best: dict, cand: dict) -> tuple[bool, str]:
-    """Acepta solo con mejora estricta y sin regresión en los TRES guardianes.
+def decide(
+    best: dict,
+    cand: dict,
+    p_values: dict | None = None,
+    policy: str = "v1",
+) -> tuple[bool, str]:
+    """Acepta solo con mejora estricta y sin regresión en los guardianes.
 
-    El guardián OOD usa familias no entrenadas: evita aceptar una mejora en el
-    dominio visto que degrade la generalización.
+    v1: mejora estricta y no regresión (regla histórica; ruidosa con n=32).
+    v2 (desde el ciclo 3): además exige significación McNemar p<0,05 en algún
+    guardián o un margen conjunto id+family >= +5. Evita promover ruido de +1/+2.
     """
     no_regression = (
         cand.get("ood", 0) >= best.get("ood", 0)
@@ -388,15 +394,35 @@ def decide(best: dict, cand: dict) -> tuple[bool, str]:
         and cand["id"] >= best["id"]
         and cand["style"] >= best["style"]
     )
-    strict = cand["id"] > best["id"] or cand["style"] > best["style"] or cand.get("family", 0) > best.get("family", 0)
-    if no_regression and strict:
-        return True, "mejora estricta sin regresión en id/style/ood/family"
-    return False, (
-        f"rechazado: best id={best['id']}/style={best['style']}/"
-        f"ood={best.get('ood')}/family={best.get('family')} vs cand "
-        f"id={cand['id']}/style={cand['style']}/ood={cand.get('ood')}/"
-        f"family={cand.get('family')}"
+    strict = (
+        cand["id"] > best["id"]
+        or cand["style"] > best["style"]
+        or cand.get("family", 0) > best.get("family", 0)
     )
+    reason = (
+        f"best id={best['id']}/style={best['style']}/ood={best.get('ood')}/"
+        f"family={best.get('family')} vs cand id={cand['id']}/style={cand['style']}/"
+        f"ood={cand.get('ood')}/family={cand.get('family')}"
+    )
+    if not (no_regression and strict):
+        return False, f"rechazado: {reason}"
+    if policy == "v2":
+        significant = any(
+            value is not None and value < 0.05 for value in (p_values or {}).values()
+        )
+        improvement = max(
+            cand["id"] - best["id"],
+            cand.get("family", 0) - best.get("family", 0),
+            cand.get("style", 0) - best.get("style", 0),
+            cand.get("ood", 0) - best.get("ood", 0),
+        )
+        if not significant and improvement < 6:
+            return False, (
+                f"rechazado (v2): mejora no significativa y máximo +{improvement} < +6 "
+                f"(con n=32, +6 es el umbral de p≈0,03 si todas las discordancias van a favor); "
+                f"{reason}"
+            )
+    return True, f"mejora estricta sin regresión ({policy}): {reason}"
 
 
 def measure_model(model: str, tag: str) -> dict:
@@ -682,9 +708,21 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
         "ood": ood["adapted"]["success"],
         "family": family["adapted"]["success"],
     }
-    best_metrics = best["guard"]
-
-    accepted, reason = decide(best_metrics, cand_metrics)
+    # Comparar contra la base medida en ESTA misma corrida, no contra métricas
+    # guardadas de otra corrida (el guardián de 32 tareas tiene ruido).
+    best_metrics = {
+        "id": basic["base"]["success"],
+        "style": style["base"]["success"],
+        "ood": ood["base"]["success"],
+        "family": family["base"]["success"],
+    }
+    p_values = {
+        "id": basic.get("mcnemar_p"),
+        "style": style.get("mcnemar_p"),
+        "ood": ood.get("mcnemar_p"),
+        "family": family.get("mcnemar_p"),
+    }
+    accepted, reason = decide(best_metrics, cand_metrics, p_values, args.accept_policy)
     promoted = None
     if accepted:
         record = promote(out_dir, gguf, cand_metrics, cycle, rows_after)
@@ -808,6 +846,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dropout", type=float, default=0.05)
     parser.add_argument("--gpu-min-mb", type=int, default=4500)
     parser.add_argument("--recovery-deadline-s", type=int, default=1800)
+    parser.add_argument(
+        "--accept-policy", choices=["v1", "v2"], default="v2",
+        help="v1: mejora estricta; v2: ademas p<0.05 o margen +5 (evita ruido)",
+    )
     parser.add_argument("--no-research", action="store_true",
                         help="Desactiva el ciclo de investigación (solo entrenamiento")
     args = parser.parse_args(argv)

@@ -142,3 +142,21 @@ cuatro guardianes. Esta enmienda solo endurece la aceptación y se registra
 antes del ciclo 2.
 
 Revisado-por: operador (2026-12-20).
+
+## 9. Enmienda v2 de aceptación (2026-12-20, antes del ciclo 3)
+
+El ciclo 2 fue aceptado bajo la regla v1 (mejora estricta sin regresión):
+familia 3→8 (+5, McNemar p=0,125) e id 9→11 (+2, p=0,77). Es una mejora
+**débil y no significativa** con n=32; el guardián de 32 tareas tiene ruido.
+Para no promover ruido, desde el ciclo 3:
+
+- la comparación usa la **base medida en la misma corrida** (no métricas
+  guardadas de otra corrida);
+- se exige no-regresión en `id/style/ood/family` **y** al menos una de:
+  McNemar **p<0,05** en algún guardián, o una mejora **≥ +6** en un guardián
+  (con n=32, +6 es el umbral de p≈0,03 si todas las discordancias van a favor);
+- empates y mejoras menores se rechazan.
+
+El ciclo 2 se conserva como aceptado v1 y **no se usa para afirmar capacidad**;
+su confirmación externa en L2 se publica aparte, con o sin acuerdo. Esta
+enmienda solo endurece la aceptación y se registra antes del ciclo 3.
