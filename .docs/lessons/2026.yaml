@@ -2577,3 +2577,23 @@
     tarea es una palanca de primera clase.
   estado: implementada
   fecha: 2026-12-19
+
+- id: L-2026-145
+  proyecto: lai
+  fase: medicion
+  categoria: especializacion
+  problema: >-
+    El control L1 mostro que v9 solo mejoraba con el estilo de enunciado del
+    entrenamiento. La hipotesis era que la diversidad de estilos era la palanca
+    que faltaba. v10 entreno con 8 estilos disjuntos de los 5 de L1 y se evaluo
+    en L1 + un banco L2 nuevo (32 familias y 5 estilos nuevos): 192 tareas OOD,
+    base 3/192 vs v10 24/192, McNemar p=2,0e-05, bootstrap por familia +10,9 pp
+    IC95[5,7-16,7], 18/64 familias con exito y mutaciones validas 21-28 % -> 45-50 %.
+  recomendacion: >-
+    La diversidad de estilos en entrenamiento es una palanca de primera clase y
+    debe disenarse disjunta del test. Antes de dar una mejora por buena, verificar
+    que no sea adaptacion al formato. Ademas se hallo y corrigio un bug real en
+    paired_power.reject_threshold (devolvia el menor k en vez del mayor, lo que
+    subestimaba la potencia y habria hecho declarar "sin potencia" falsamente).
+  estado: implementada
+  fecha: 2026-12-19

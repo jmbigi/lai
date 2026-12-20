@@ -22,6 +22,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import functools
 import math
 
 
@@ -45,13 +46,28 @@ def cdf(n: int, k: int, p: float) -> float:
     return min(1.0, sum(math.exp(log_pmf(n, j, p)) for j in range(0, k + 1)))
 
 
+@functools.lru_cache(maxsize=None)
 def reject_threshold(n_d: int, alpha: float = 0.05) -> int | None:
-    """Menor k tal que el McNemar exacto bilateral rechaza con k/n_d."""
+    """Mayor k tal que el McNemar exacto bilateral rechaza con k de n_d discordancias.
+
+    Bajo H0 cada discordancia es un lanzamiento justo; la región de rechazo es
+    ``k_obs <= k`` o ``k_obs >= n_d - k`` con ``2 * CDF(k) <= alpha``. Se
+    devuelve el **mayor** k que cumple (región de rechazo más amplia), no el
+    menor: devolver el menor hacía que `power_at` exigiera que casi todas las
+    discordancias fueran a favor y subestimaba la potencia (bug detectado
+    2026-12-19 al revisar `n_required`; ver tests/test_paired_power.py).
+    """
+    if n_d < 2:
+        return None
+    cumulative = 0.0
+    best: int | None = None
     for k in range(0, n_d // 2 + 1):
-        tail = cdf(n_d, k, 0.5)
-        if min(1.0, 2 * tail) <= alpha:
-            return k
-    return None
+        cumulative += math.exp(log_pmf(n_d, k, 0.5))
+        if min(1.0, 2 * cumulative) <= alpha:
+            best = k
+        else:
+            break
+    return best
 
 
 def power_at(n_d: int, d: int, alpha: float = 0.05) -> float:
@@ -84,6 +100,11 @@ def n_required(mde_pp: float, pi: float, alpha: float = 0.05, power: float = 0.8
             continue
         d_net = math.ceil(mde_pp / 100.0 * pairs)
         if d_net <= 0 or d_net > nd:
+            continue
+        # Cota superior: aunque todas las discordancias fueran a favor, la
+        # potencia no puede superar 1; si ni el mejor caso alcanza alpha, no
+        # tiene sentido seguir buscando con este pi.
+        if reject_threshold(nd, alpha) is None:
             continue
         if power_at(nd, d_net, alpha) >= power:
             return pairs

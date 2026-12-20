@@ -698,3 +698,14 @@ enunciado usada en entrenamiento. Con 5 estilos nuevos (mismo contenido, mismo
 verificador) cayó a 4/96 vs base 3/96 (p=1,0). La nota 13 baja de 55 a 50: era
 adaptación superficial, no transferencia semántica. Registrada como
 `L-2026-144`.
+
+## 2026-12-19 — La diversidad de estilos sí era la palanca (nota 13 a 60)
+
+Tras refutar la «transferencia» de v9 con el control L1, v10 se entrenó con 8
+estilos de enunciado disjuntos de los 5 del test, y se evaluó en 192 tareas OOD
+de 64 familias con estilos no vistos: base 3/192 vs v10 24/192 (McNemar
+p=2,0e-05; bootstrap por familia +10,9 pp, IC95 [5,7–16,7]; 18 familias con
+éxito, 16 solo-v10). Se cumple el criterio pre-registrado y la nota 13 sube a 60.
+
+De paso se encontró un bug en `paired_power.reject_threshold` que subestimaba la
+potencia; corregido con tests de regresión. Registrada como `L-2026-145`.

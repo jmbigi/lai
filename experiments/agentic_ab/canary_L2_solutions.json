@@ -1,0 +1,290 @@
+{
+  "m01v1": {
+    "pieza_a_1.py": "def sin_none_lista(x):\n    return [n for n in x if n is not None]\n"
+  },
+  "m01v2": {
+    "pieza_b_1.py": "def sin_none_lista(x):\n    return [n for n in x if n is not None]\n"
+  },
+  "m01v3": {
+    "pieza_c_1.py": "def sin_none_lista(x):\n    return [n for n in x if n is not None]\n"
+  },
+  "m02v1": {
+    "pieza_b_2.py": "def media_entera(x):\n    return sum(x) // len(x)\n"
+  },
+  "m02v2": {
+    "pieza_c_2.py": "def media_entera(x):\n    return sum(x) // len(x)\n"
+  },
+  "m02v3": {
+    "pieza_d_2.py": "def media_entera(x):\n    return sum(x) // len(x)\n"
+  },
+  "m03v1": {
+    "pieza_c_3.py": "def suma_cuadrados(x):\n    return sum(n * n for n in x)\n"
+  },
+  "m03v2": {
+    "pieza_d_3.py": "def suma_cuadrados(x):\n    return sum(n * n for n in x)\n"
+  },
+  "m03v3": {
+    "helper_1_3.py": "def suma_cuadrados(x):\n    return sum(n * n for n in x)\n"
+  },
+  "m04v1": {
+    "pieza_d_4.py": "def quitar_ceros(x):\n    return [n for n in x if n != 0]\n"
+  },
+  "m04v2": {
+    "helper_1_4.py": "def quitar_ceros(x):\n    return [n for n in x if n != 0]\n"
+  },
+  "m04v3": {
+    "helper_2_4.py": "def quitar_ceros(x):\n    return [n for n in x if n != 0]\n"
+  },
+  "m05v1": {
+    "helper_1_5.py": "def todas_positivas(x):\n    return all(n > 0 for n in x)\n"
+  },
+  "m05v2": {
+    "helper_2_5.py": "def todas_positivas(x):\n    return all(n > 0 for n in x)\n"
+  },
+  "m05v3": {
+    "helper_3_5.py": "def todas_positivas(x):\n    return all(n > 0 for n in x)\n"
+  },
+  "m06v1": {
+    "helper_2_6.py": "def algun_negativo(x):\n    return any(n < 0 for n in x)\n"
+  },
+  "m06v2": {
+    "helper_3_6.py": "def algun_negativo(x):\n    return any(n < 0 for n in x)\n"
+  },
+  "m06v3": {
+    "helper_4_6.py": "def algun_negativo(x):\n    return any(n < 0 for n in x)\n"
+  },
+  "m07v1": {
+    "helper_3_7.py": "def penultimo_lista(x):\n    return x[-2]\n"
+  },
+  "m07v2": {
+    "helper_4_7.py": "def penultimo_lista(x):\n    return x[-2]\n"
+  },
+  "m07v3": {
+    "libreria_1_7.py": "def penultimo_lista(x):\n    return x[-2]\n"
+  },
+  "m08v1": {
+    "helper_4_8.py": "def posiciones_impares(x):\n    return x[1::2]\n"
+  },
+  "m08v2": {
+    "libreria_1_8.py": "def posiciones_impares(x):\n    return x[1::2]\n"
+  },
+  "m08v3": {
+    "libreria_2_8.py": "def posiciones_impares(x):\n    return x[1::2]\n"
+  },
+  "m09v1": {
+    "libreria_1_9.py": "def contar_cero(x):\n    return x.count(0)\n"
+  },
+  "m09v2": {
+    "libreria_2_9.py": "def contar_cero(x):\n    return x.count(0)\n"
+  },
+  "m09v3": {
+    "libreria_3_9.py": "def contar_cero(x):\n    return x.count(0)\n"
+  },
+  "m10v1": {
+    "libreria_2_10.py": "def suma_uno_a_largo(x):\n    return sum(range(1, len(x) + 1))\n"
+  },
+  "m10v2": {
+    "libreria_3_10.py": "def suma_uno_a_largo(x):\n    return sum(range(1, len(x) + 1))\n"
+  },
+  "m10v3": {
+    "libreria_4_10.py": "def suma_uno_a_largo(x):\n    return sum(range(1, len(x) + 1))\n"
+  },
+  "m11v1": {
+    "libreria_3_11.py": "def invertir_palabras(x):\n    return ' '.join(reversed(x.split()))\n"
+  },
+  "m11v2": {
+    "libreria_4_11.py": "def invertir_palabras(x):\n    return ' '.join(reversed(x.split()))\n"
+  },
+  "m11v3": {
+    "caso_1_11.py": "def invertir_palabras(x):\n    return ' '.join(reversed(x.split()))\n"
+  },
+  "m12v1": {
+    "libreria_4_12.py": "def primera_mayuscula(x):\n    return x[:1].upper() + x[1:]\n"
+  },
+  "m12v2": {
+    "caso_1_12.py": "def primera_mayuscula(x):\n    return x[:1].upper() + x[1:]\n"
+  },
+  "m12v3": {
+    "caso_2_12.py": "def primera_mayuscula(x):\n    return x[:1].upper() + x[1:]\n"
+  },
+  "m13v1": {
+    "caso_1_13.py": "def quitar_punto(x):\n    return x.replace('.', '')\n"
+  },
+  "m13v2": {
+    "caso_2_13.py": "def quitar_punto(x):\n    return x.replace('.', '')\n"
+  },
+  "m13v3": {
+    "caso_3_13.py": "def quitar_punto(x):\n    return x.replace('.', '')\n"
+  },
+  "m14v1": {
+    "caso_2_14.py": "def contar_espacios(x):\n    return x.count(' ')\n"
+  },
+  "m14v2": {
+    "caso_3_14.py": "def contar_espacios(x):\n    return x.count(' ')\n"
+  },
+  "m14v3": {
+    "caso_4_14.py": "def contar_espacios(x):\n    return x.count(' ')\n"
+  },
+  "m15v1": {
+    "caso_3_15.py": "def ultima_palabra(x):\n    return x.split()[-1]\n"
+  },
+  "m15v2": {
+    "caso_4_15.py": "def ultima_palabra(x):\n    return x.split()[-1]\n"
+  },
+  "m15v3": {
+    "pieza_a_15.py": "def ultima_palabra(x):\n    return x.split()[-1]\n"
+  },
+  "m16v1": {
+    "caso_4_16.py": "def es_vocal(x):\n    return x.lower() in 'aeiou'\n"
+  },
+  "m16v2": {
+    "pieza_a_16.py": "def es_vocal(x):\n    return x.lower() in 'aeiou'\n"
+  },
+  "m16v3": {
+    "pieza_b_16.py": "def es_vocal(x):\n    return x.lower() in 'aeiou'\n"
+  },
+  "m17v1": {
+    "pieza_a_17.py": "def repetir_guion(x):\n    return '-'.join(x)\n"
+  },
+  "m17v2": {
+    "pieza_b_17.py": "def repetir_guion(x):\n    return '-'.join(x)\n"
+  },
+  "m17v3": {
+    "pieza_c_17.py": "def repetir_guion(x):\n    return '-'.join(x)\n"
+  },
+  "m18v1": {
+    "pieza_b_18.py": "def largo_sin_espacios(x):\n    return len(x.replace(' ', ''))\n"
+  },
+  "m18v2": {
+    "pieza_c_18.py": "def largo_sin_espacios(x):\n    return len(x.replace(' ', ''))\n"
+  },
+  "m18v3": {
+    "pieza_d_18.py": "def largo_sin_espacios(x):\n    return len(x.replace(' ', ''))\n"
+  },
+  "m19v1": {
+    "pieza_c_19.py": "def mayor_valor_dict(x):\n    return max(x.values())\n"
+  },
+  "m19v2": {
+    "pieza_d_19.py": "def mayor_valor_dict(x):\n    return max(x.values())\n"
+  },
+  "m19v3": {
+    "helper_1_19.py": "def mayor_valor_dict(x):\n    return max(x.values())\n"
+  },
+  "m20v1": {
+    "pieza_d_20.py": "def claves_ordenadas(x):\n    return sorted(x)\n"
+  },
+  "m20v2": {
+    "helper_1_20.py": "def claves_ordenadas(x):\n    return sorted(x)\n"
+  },
+  "m20v3": {
+    "helper_2_20.py": "def claves_ordenadas(x):\n    return sorted(x)\n"
+  },
+  "m21v1": {
+    "helper_1_21.py": "def valor_doble_dict(x):\n    return {k: v * 2 for k, v in x.items()}\n"
+  },
+  "m21v2": {
+    "helper_2_21.py": "def valor_doble_dict(x):\n    return {k: v * 2 for k, v in x.items()}\n"
+  },
+  "m21v3": {
+    "helper_3_21.py": "def valor_doble_dict(x):\n    return {k: v * 2 for k, v in x.items()}\n"
+  },
+  "m22v1": {
+    "helper_2_22.py": "def claves_largas(x):\n    return [k for k in x if len(k) > 3]\n"
+  },
+  "m22v2": {
+    "helper_3_22.py": "def claves_largas(x):\n    return [k for k in x if len(k) > 3]\n"
+  },
+  "m22v3": {
+    "helper_4_22.py": "def claves_largas(x):\n    return [k for k in x if len(k) > 3]\n"
+  },
+  "m23v1": {
+    "helper_3_23.py": "def menor_valor_dict(x):\n    return min(x.values())\n"
+  },
+  "m23v2": {
+    "helper_4_23.py": "def menor_valor_dict(x):\n    return min(x.values())\n"
+  },
+  "m23v3": {
+    "libreria_1_23.py": "def menor_valor_dict(x):\n    return min(x.values())\n"
+  },
+  "m24v1": {
+    "helper_4_24.py": "def pares_clave_valor(x):\n    return ','.join(f'{k}={v}' for k, v in x.items())\n"
+  },
+  "m24v2": {
+    "libreria_1_24.py": "def pares_clave_valor(x):\n    return ','.join(f'{k}={v}' for k, v in x.items())\n"
+  },
+  "m24v3": {
+    "libreria_2_24.py": "def pares_clave_valor(x):\n    return ','.join(f'{k}={v}' for k, v in x.items())\n"
+  },
+  "m25v1": {
+    "libreria_1_25.py": "def doble_mas_uno(x):\n    return x * 2 + 1\n"
+  },
+  "m25v2": {
+    "libreria_2_25.py": "def doble_mas_uno(x):\n    return x * 2 + 1\n"
+  },
+  "m25v3": {
+    "libreria_3_25.py": "def doble_mas_uno(x):\n    return x * 2 + 1\n"
+  },
+  "m26v1": {
+    "libreria_2_26.py": "def mitad_entera(x):\n    return x // 2\n"
+  },
+  "m26v2": {
+    "libreria_3_26.py": "def mitad_entera(x):\n    return x // 2\n"
+  },
+  "m26v3": {
+    "libreria_4_26.py": "def mitad_entera(x):\n    return x // 2\n"
+  },
+  "m27v1": {
+    "libreria_3_27.py": "def resto_tres(x):\n    return x % 3\n"
+  },
+  "m27v2": {
+    "libreria_4_27.py": "def resto_tres(x):\n    return x % 3\n"
+  },
+  "m27v3": {
+    "caso_1_27.py": "def resto_tres(x):\n    return x % 3\n"
+  },
+  "m28v1": {
+    "libreria_4_28.py": "def inverso_num(x):\n    return 1 / x\n"
+  },
+  "m28v2": {
+    "caso_1_28.py": "def inverso_num(x):\n    return 1 / x\n"
+  },
+  "m28v3": {
+    "caso_2_28.py": "def inverso_num(x):\n    return 1 / x\n"
+  },
+  "m29v1": {
+    "caso_1_29.py": "def par_impar_texto(x):\n    return 'par' if x % 2 == 0 else 'impar'\n"
+  },
+  "m29v2": {
+    "caso_2_29.py": "def par_impar_texto(x):\n    return 'par' if x % 2 == 0 else 'impar'\n"
+  },
+  "m29v3": {
+    "caso_3_29.py": "def par_impar_texto(x):\n    return 'par' if x % 2 == 0 else 'impar'\n"
+  },
+  "m30v1": {
+    "caso_2_30.py": "def mayor_que_cien(x):\n    return x > 100\n"
+  },
+  "m30v2": {
+    "caso_3_30.py": "def mayor_que_cien(x):\n    return x > 100\n"
+  },
+  "m30v3": {
+    "caso_4_30.py": "def mayor_que_cien(x):\n    return x > 100\n"
+  },
+  "m31v1": {
+    "caso_3_31.py": "def raiz_truncada(x):\n    return int(x ** 0.5)\n"
+  },
+  "m31v2": {
+    "caso_4_31.py": "def raiz_truncada(x):\n    return int(x ** 0.5)\n"
+  },
+  "m31v3": {
+    "pieza_a_31.py": "def raiz_truncada(x):\n    return int(x ** 0.5)\n"
+  },
+  "m32v1": {
+    "caso_4_32.py": "def contar_digitos(x):\n    return len(str(x))\n"
+  },
+  "m32v2": {
+    "pieza_a_32.py": "def contar_digitos(x):\n    return len(str(x))\n"
+  },
+  "m32v3": {
+    "pieza_b_32.py": "def contar_digitos(x):\n    return len(str(x))\n"
+  }
+}

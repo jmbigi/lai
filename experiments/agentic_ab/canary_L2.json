@@ -1,0 +1,873 @@
+{
+  "schema": "lai.agentic_ab_tasks.v1",
+  "created_at": "2026-12-19",
+  "role": "canary_ood_L2_n96",
+  "preregistration": "DOCS/PREREGISTRO_V10_L2_2026-12-19.md",
+  "count": 96,
+  "tasks": [
+    {
+      "id": "m01v1",
+      "kind": "sin_none_lista",
+      "files": {
+        "pieza_a_1.py": "def sin_none_lista(x):\n    return None\n"
+      },
+      "task": "Diseña sin_none_lista(x) en pieza_a_1.py; su resultado tiene que ser los elementos que no son None",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_a_1 import sin_none_lista\n_got = sin_none_lista([1, None, 3])\nassert _got == [1, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m01v2",
+      "kind": "sin_none_lista",
+      "files": {
+        "pieza_b_1.py": "def sin_none_lista(x):\n    return None\n"
+      },
+      "task": "Quiero que pieza_b_1.py contenga sin_none_lista; para x debe calcular los elementos que no son None",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_b_1 import sin_none_lista\n_got = sin_none_lista([1, None, 3])\nassert _got == [1, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m01v3",
+      "kind": "sin_none_lista",
+      "files": {
+        "pieza_c_1.py": "def sin_none_lista(x):\n    return None\n"
+      },
+      "task": "Genera pieza_c_1.py con una definición de sin_none_lista(x) cuyo valor sea los elementos que no son None",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_c_1 import sin_none_lista\n_got = sin_none_lista([1, None, 3])\nassert _got == [1, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m02v1",
+      "kind": "media_entera",
+      "files": {
+        "pieza_b_2.py": "def media_entera(x):\n    return None\n"
+      },
+      "task": "Quiero que pieza_b_2.py contenga media_entera; para x debe calcular el promedio redondeado hacia abajo",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_b_2 import media_entera\n_got = media_entera([1, 2, 4])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m02v2",
+      "kind": "media_entera",
+      "files": {
+        "pieza_c_2.py": "def media_entera(x):\n    return None\n"
+      },
+      "task": "Genera pieza_c_2.py con una definición de media_entera(x) cuyo valor sea el promedio redondeado hacia abajo",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_c_2 import media_entera\n_got = media_entera([1, 2, 4])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m02v3",
+      "kind": "media_entera",
+      "files": {
+        "pieza_d_2.py": "def media_entera(x):\n    return None\n"
+      },
+      "task": "El módulo pieza_d_2.py necesita media_entera(x) para calcular el promedio redondeado hacia abajo",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_d_2 import media_entera\n_got = media_entera([1, 2, 4])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m03v1",
+      "kind": "suma_cuadrados",
+      "files": {
+        "pieza_c_3.py": "def suma_cuadrados(x):\n    return None\n"
+      },
+      "task": "Genera pieza_c_3.py con una definición de suma_cuadrados(x) cuyo valor sea la suma de los cuadrados",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_c_3 import suma_cuadrados\n_got = suma_cuadrados([1, 2, 3])\nassert _got == 14, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m03v2",
+      "kind": "suma_cuadrados",
+      "files": {
+        "pieza_d_3.py": "def suma_cuadrados(x):\n    return None\n"
+      },
+      "task": "El módulo pieza_d_3.py necesita suma_cuadrados(x) para calcular la suma de los cuadrados",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_d_3 import suma_cuadrados\n_got = suma_cuadrados([1, 2, 3])\nassert _got == 14, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m03v3",
+      "kind": "suma_cuadrados",
+      "files": {
+        "helper_1_3.py": "def suma_cuadrados(x):\n    return None\n"
+      },
+      "task": "Añadir a helper_1_3.py un método suma_cuadrados que, aplicada a x, produzca la suma de los cuadrados",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_1_3 import suma_cuadrados\n_got = suma_cuadrados([1, 2, 3])\nassert _got == 14, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m04v1",
+      "kind": "quitar_ceros",
+      "files": {
+        "pieza_d_4.py": "def quitar_ceros(x):\n    return None\n"
+      },
+      "task": "El módulo pieza_d_4.py necesita quitar_ceros(x) para calcular los elementos distintos de 0",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_d_4 import quitar_ceros\n_got = quitar_ceros([0, 5, 0, 7])\nassert _got == [5, 7], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m04v2",
+      "kind": "quitar_ceros",
+      "files": {
+        "helper_1_4.py": "def quitar_ceros(x):\n    return None\n"
+      },
+      "task": "Añadir a helper_1_4.py un método quitar_ceros que, aplicada a x, produzca los elementos distintos de 0",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_1_4 import quitar_ceros\n_got = quitar_ceros([0, 5, 0, 7])\nassert _got == [5, 7], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m04v3",
+      "kind": "quitar_ceros",
+      "files": {
+        "helper_2_4.py": "def quitar_ceros(x):\n    return None\n"
+      },
+      "task": "Diseña quitar_ceros(x) en helper_2_4.py; su resultado tiene que ser los elementos distintos de 0",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_2_4 import quitar_ceros\n_got = quitar_ceros([0, 5, 0, 7])\nassert _got == [5, 7], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m05v1",
+      "kind": "todas_positivas",
+      "files": {
+        "helper_1_5.py": "def todas_positivas(x):\n    return None\n"
+      },
+      "task": "Añadir a helper_1_5.py un método todas_positivas que, aplicada a x, produzca True si todos son mayores que 0",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_1_5 import todas_positivas\n_got = todas_positivas([1, 2, 3])\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m05v2",
+      "kind": "todas_positivas",
+      "files": {
+        "helper_2_5.py": "def todas_positivas(x):\n    return None\n"
+      },
+      "task": "Diseña todas_positivas(x) en helper_2_5.py; su resultado tiene que ser True si todos son mayores que 0",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_2_5 import todas_positivas\n_got = todas_positivas([1, 2, 3])\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m05v3",
+      "kind": "todas_positivas",
+      "files": {
+        "helper_3_5.py": "def todas_positivas(x):\n    return None\n"
+      },
+      "task": "Quiero que helper_3_5.py contenga todas_positivas; para x debe calcular True si todos son mayores que 0",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_3_5 import todas_positivas\n_got = todas_positivas([1, 2, 3])\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m06v1",
+      "kind": "algun_negativo",
+      "files": {
+        "helper_2_6.py": "def algun_negativo(x):\n    return None\n"
+      },
+      "task": "Diseña algun_negativo(x) en helper_2_6.py; su resultado tiene que ser True si alguno es negativo",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_2_6 import algun_negativo\n_got = algun_negativo([1, -2])\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m06v2",
+      "kind": "algun_negativo",
+      "files": {
+        "helper_3_6.py": "def algun_negativo(x):\n    return None\n"
+      },
+      "task": "Quiero que helper_3_6.py contenga algun_negativo; para x debe calcular True si alguno es negativo",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_3_6 import algun_negativo\n_got = algun_negativo([1, -2])\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m06v3",
+      "kind": "algun_negativo",
+      "files": {
+        "helper_4_6.py": "def algun_negativo(x):\n    return None\n"
+      },
+      "task": "Genera helper_4_6.py con una definición de algun_negativo(x) cuyo valor sea True si alguno es negativo",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_4_6 import algun_negativo\n_got = algun_negativo([1, -2])\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m07v1",
+      "kind": "penultimo_lista",
+      "files": {
+        "helper_3_7.py": "def penultimo_lista(x):\n    return None\n"
+      },
+      "task": "Quiero que helper_3_7.py contenga penultimo_lista; para x debe calcular el penúltimo elemento",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_3_7 import penultimo_lista\n_got = penultimo_lista([1, 2, 3])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m07v2",
+      "kind": "penultimo_lista",
+      "files": {
+        "helper_4_7.py": "def penultimo_lista(x):\n    return None\n"
+      },
+      "task": "Genera helper_4_7.py con una definición de penultimo_lista(x) cuyo valor sea el penúltimo elemento",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_4_7 import penultimo_lista\n_got = penultimo_lista([1, 2, 3])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m07v3",
+      "kind": "penultimo_lista",
+      "files": {
+        "libreria_1_7.py": "def penultimo_lista(x):\n    return None\n"
+      },
+      "task": "El módulo libreria_1_7.py necesita penultimo_lista(x) para calcular el penúltimo elemento",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_1_7 import penultimo_lista\n_got = penultimo_lista([1, 2, 3])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m08v1",
+      "kind": "posiciones_impares",
+      "files": {
+        "helper_4_8.py": "def posiciones_impares(x):\n    return None\n"
+      },
+      "task": "Genera helper_4_8.py con una definición de posiciones_impares(x) cuyo valor sea los elementos en posiciones impares",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_4_8 import posiciones_impares\n_got = posiciones_impares([1, 2, 3, 4])\nassert _got == [2, 4], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m08v2",
+      "kind": "posiciones_impares",
+      "files": {
+        "libreria_1_8.py": "def posiciones_impares(x):\n    return None\n"
+      },
+      "task": "El módulo libreria_1_8.py necesita posiciones_impares(x) para calcular los elementos en posiciones impares",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_1_8 import posiciones_impares\n_got = posiciones_impares([1, 2, 3, 4])\nassert _got == [2, 4], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m08v3",
+      "kind": "posiciones_impares",
+      "files": {
+        "libreria_2_8.py": "def posiciones_impares(x):\n    return None\n"
+      },
+      "task": "Añadir a libreria_2_8.py un método posiciones_impares que, aplicada a x, produzca los elementos en posiciones impares",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_2_8 import posiciones_impares\n_got = posiciones_impares([1, 2, 3, 4])\nassert _got == [2, 4], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m09v1",
+      "kind": "contar_cero",
+      "files": {
+        "libreria_1_9.py": "def contar_cero(x):\n    return None\n"
+      },
+      "task": "El módulo libreria_1_9.py necesita contar_cero(x) para calcular cuántas veces aparece 0",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_1_9 import contar_cero\n_got = contar_cero([0, 1, 0])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m09v2",
+      "kind": "contar_cero",
+      "files": {
+        "libreria_2_9.py": "def contar_cero(x):\n    return None\n"
+      },
+      "task": "Añadir a libreria_2_9.py un método contar_cero que, aplicada a x, produzca cuántas veces aparece 0",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_2_9 import contar_cero\n_got = contar_cero([0, 1, 0])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m09v3",
+      "kind": "contar_cero",
+      "files": {
+        "libreria_3_9.py": "def contar_cero(x):\n    return None\n"
+      },
+      "task": "Diseña contar_cero(x) en libreria_3_9.py; su resultado tiene que ser cuántas veces aparece 0",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_3_9 import contar_cero\n_got = contar_cero([0, 1, 0])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m10v1",
+      "kind": "suma_uno_a_largo",
+      "files": {
+        "libreria_2_10.py": "def suma_uno_a_largo(x):\n    return None\n"
+      },
+      "task": "Añadir a libreria_2_10.py un método suma_uno_a_largo que, aplicada a x, produzca la suma de los números del 1 al número de elementos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_2_10 import suma_uno_a_largo\n_got = suma_uno_a_largo([5, 6])\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m10v2",
+      "kind": "suma_uno_a_largo",
+      "files": {
+        "libreria_3_10.py": "def suma_uno_a_largo(x):\n    return None\n"
+      },
+      "task": "Diseña suma_uno_a_largo(x) en libreria_3_10.py; su resultado tiene que ser la suma de los números del 1 al número de elementos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_3_10 import suma_uno_a_largo\n_got = suma_uno_a_largo([5, 6])\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m10v3",
+      "kind": "suma_uno_a_largo",
+      "files": {
+        "libreria_4_10.py": "def suma_uno_a_largo(x):\n    return None\n"
+      },
+      "task": "Quiero que libreria_4_10.py contenga suma_uno_a_largo; para x debe calcular la suma de los números del 1 al número de elementos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_4_10 import suma_uno_a_largo\n_got = suma_uno_a_largo([5, 6])\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m11v1",
+      "kind": "invertir_palabras",
+      "files": {
+        "libreria_3_11.py": "def invertir_palabras(x):\n    return None\n"
+      },
+      "task": "Diseña invertir_palabras(x) en libreria_3_11.py; su resultado tiene que ser las palabras en orden inverso separadas por espacio",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_3_11 import invertir_palabras\n_got = invertir_palabras('a b c')\nassert _got == 'c b a', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m11v2",
+      "kind": "invertir_palabras",
+      "files": {
+        "libreria_4_11.py": "def invertir_palabras(x):\n    return None\n"
+      },
+      "task": "Quiero que libreria_4_11.py contenga invertir_palabras; para x debe calcular las palabras en orden inverso separadas por espacio",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_4_11 import invertir_palabras\n_got = invertir_palabras('a b c')\nassert _got == 'c b a', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m11v3",
+      "kind": "invertir_palabras",
+      "files": {
+        "caso_1_11.py": "def invertir_palabras(x):\n    return None\n"
+      },
+      "task": "Genera caso_1_11.py con una definición de invertir_palabras(x) cuyo valor sea las palabras en orden inverso separadas por espacio",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_1_11 import invertir_palabras\n_got = invertir_palabras('a b c')\nassert _got == 'c b a', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m12v1",
+      "kind": "primera_mayuscula",
+      "files": {
+        "libreria_4_12.py": "def primera_mayuscula(x):\n    return None\n"
+      },
+      "task": "Quiero que libreria_4_12.py contenga primera_mayuscula; para x debe calcular el texto con la primera letra en mayúscula y el resto igual",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_4_12 import primera_mayuscula\n_got = primera_mayuscula('hola')\nassert _got == 'Hola', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m12v2",
+      "kind": "primera_mayuscula",
+      "files": {
+        "caso_1_12.py": "def primera_mayuscula(x):\n    return None\n"
+      },
+      "task": "Genera caso_1_12.py con una definición de primera_mayuscula(x) cuyo valor sea el texto con la primera letra en mayúscula y el resto igual",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_1_12 import primera_mayuscula\n_got = primera_mayuscula('hola')\nassert _got == 'Hola', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m12v3",
+      "kind": "primera_mayuscula",
+      "files": {
+        "caso_2_12.py": "def primera_mayuscula(x):\n    return None\n"
+      },
+      "task": "El módulo caso_2_12.py necesita primera_mayuscula(x) para calcular el texto con la primera letra en mayúscula y el resto igual",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_2_12 import primera_mayuscula\n_got = primera_mayuscula('hola')\nassert _got == 'Hola', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m13v1",
+      "kind": "quitar_punto",
+      "files": {
+        "caso_1_13.py": "def quitar_punto(x):\n    return None\n"
+      },
+      "task": "Genera caso_1_13.py con una definición de quitar_punto(x) cuyo valor sea el texto sin puntos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_1_13 import quitar_punto\n_got = quitar_punto('a.b.c')\nassert _got == 'abc', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m13v2",
+      "kind": "quitar_punto",
+      "files": {
+        "caso_2_13.py": "def quitar_punto(x):\n    return None\n"
+      },
+      "task": "El módulo caso_2_13.py necesita quitar_punto(x) para calcular el texto sin puntos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_2_13 import quitar_punto\n_got = quitar_punto('a.b.c')\nassert _got == 'abc', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m13v3",
+      "kind": "quitar_punto",
+      "files": {
+        "caso_3_13.py": "def quitar_punto(x):\n    return None\n"
+      },
+      "task": "Añadir a caso_3_13.py un método quitar_punto que, aplicada a x, produzca el texto sin puntos",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_3_13 import quitar_punto\n_got = quitar_punto('a.b.c')\nassert _got == 'abc', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m14v1",
+      "kind": "contar_espacios",
+      "files": {
+        "caso_2_14.py": "def contar_espacios(x):\n    return None\n"
+      },
+      "task": "El módulo caso_2_14.py necesita contar_espacios(x) para calcular cuántos espacios hay",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_2_14 import contar_espacios\n_got = contar_espacios('a b c')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m14v2",
+      "kind": "contar_espacios",
+      "files": {
+        "caso_3_14.py": "def contar_espacios(x):\n    return None\n"
+      },
+      "task": "Añadir a caso_3_14.py un método contar_espacios que, aplicada a x, produzca cuántos espacios hay",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_3_14 import contar_espacios\n_got = contar_espacios('a b c')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m14v3",
+      "kind": "contar_espacios",
+      "files": {
+        "caso_4_14.py": "def contar_espacios(x):\n    return None\n"
+      },
+      "task": "Diseña contar_espacios(x) en caso_4_14.py; su resultado tiene que ser cuántos espacios hay",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_4_14 import contar_espacios\n_got = contar_espacios('a b c')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m15v1",
+      "kind": "ultima_palabra",
+      "files": {
+        "caso_3_15.py": "def ultima_palabra(x):\n    return None\n"
+      },
+      "task": "Añadir a caso_3_15.py un método ultima_palabra que, aplicada a x, produzca la última palabra",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_3_15 import ultima_palabra\n_got = ultima_palabra('hola mundo')\nassert _got == 'mundo', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m15v2",
+      "kind": "ultima_palabra",
+      "files": {
+        "caso_4_15.py": "def ultima_palabra(x):\n    return None\n"
+      },
+      "task": "Diseña ultima_palabra(x) en caso_4_15.py; su resultado tiene que ser la última palabra",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_4_15 import ultima_palabra\n_got = ultima_palabra('hola mundo')\nassert _got == 'mundo', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m15v3",
+      "kind": "ultima_palabra",
+      "files": {
+        "pieza_a_15.py": "def ultima_palabra(x):\n    return None\n"
+      },
+      "task": "Quiero que pieza_a_15.py contenga ultima_palabra; para x debe calcular la última palabra",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_a_15 import ultima_palabra\n_got = ultima_palabra('hola mundo')\nassert _got == 'mundo', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m16v1",
+      "kind": "es_vocal",
+      "files": {
+        "caso_4_16.py": "def es_vocal(x):\n    return None\n"
+      },
+      "task": "Diseña es_vocal(x) en caso_4_16.py; su resultado tiene que ser True si el texto es una vocal",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_4_16 import es_vocal\n_got = es_vocal('A')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m16v2",
+      "kind": "es_vocal",
+      "files": {
+        "pieza_a_16.py": "def es_vocal(x):\n    return None\n"
+      },
+      "task": "Quiero que pieza_a_16.py contenga es_vocal; para x debe calcular True si el texto es una vocal",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_a_16 import es_vocal\n_got = es_vocal('A')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m16v3",
+      "kind": "es_vocal",
+      "files": {
+        "pieza_b_16.py": "def es_vocal(x):\n    return None\n"
+      },
+      "task": "Genera pieza_b_16.py con una definición de es_vocal(x) cuyo valor sea True si el texto es una vocal",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_b_16 import es_vocal\n_got = es_vocal('A')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m17v1",
+      "kind": "repetir_guion",
+      "files": {
+        "pieza_a_17.py": "def repetir_guion(x):\n    return None\n"
+      },
+      "task": "Quiero que pieza_a_17.py contenga repetir_guion; para x debe calcular el texto con cada carácter separado por guion",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_a_17 import repetir_guion\n_got = repetir_guion('abc')\nassert _got == 'a-b-c', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m17v2",
+      "kind": "repetir_guion",
+      "files": {
+        "pieza_b_17.py": "def repetir_guion(x):\n    return None\n"
+      },
+      "task": "Genera pieza_b_17.py con una definición de repetir_guion(x) cuyo valor sea el texto con cada carácter separado por guion",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_b_17 import repetir_guion\n_got = repetir_guion('abc')\nassert _got == 'a-b-c', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m17v3",
+      "kind": "repetir_guion",
+      "files": {
+        "pieza_c_17.py": "def repetir_guion(x):\n    return None\n"
+      },
+      "task": "El módulo pieza_c_17.py necesita repetir_guion(x) para calcular el texto con cada carácter separado por guion",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_c_17 import repetir_guion\n_got = repetir_guion('abc')\nassert _got == 'a-b-c', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m18v1",
+      "kind": "largo_sin_espacios",
+      "files": {
+        "pieza_b_18.py": "def largo_sin_espacios(x):\n    return None\n"
+      },
+      "task": "Genera pieza_b_18.py con una definición de largo_sin_espacios(x) cuyo valor sea cuántos caracteres hay sin contar espacios",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_b_18 import largo_sin_espacios\n_got = largo_sin_espacios('a b')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m18v2",
+      "kind": "largo_sin_espacios",
+      "files": {
+        "pieza_c_18.py": "def largo_sin_espacios(x):\n    return None\n"
+      },
+      "task": "El módulo pieza_c_18.py necesita largo_sin_espacios(x) para calcular cuántos caracteres hay sin contar espacios",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_c_18 import largo_sin_espacios\n_got = largo_sin_espacios('a b')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m18v3",
+      "kind": "largo_sin_espacios",
+      "files": {
+        "pieza_d_18.py": "def largo_sin_espacios(x):\n    return None\n"
+      },
+      "task": "Añadir a pieza_d_18.py un método largo_sin_espacios que, aplicada a x, produzca cuántos caracteres hay sin contar espacios",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_d_18 import largo_sin_espacios\n_got = largo_sin_espacios('a b')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m19v1",
+      "kind": "mayor_valor_dict",
+      "files": {
+        "pieza_c_19.py": "def mayor_valor_dict(x):\n    return None\n"
+      },
+      "task": "El módulo pieza_c_19.py necesita mayor_valor_dict(x) para calcular el mayor de los valores",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_c_19 import mayor_valor_dict\n_got = mayor_valor_dict({'a': 3, 'b': 7})\nassert _got == 7, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m19v2",
+      "kind": "mayor_valor_dict",
+      "files": {
+        "pieza_d_19.py": "def mayor_valor_dict(x):\n    return None\n"
+      },
+      "task": "Añadir a pieza_d_19.py un método mayor_valor_dict que, aplicada a x, produzca el mayor de los valores",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_d_19 import mayor_valor_dict\n_got = mayor_valor_dict({'a': 3, 'b': 7})\nassert _got == 7, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m19v3",
+      "kind": "mayor_valor_dict",
+      "files": {
+        "helper_1_19.py": "def mayor_valor_dict(x):\n    return None\n"
+      },
+      "task": "Diseña mayor_valor_dict(x) en helper_1_19.py; su resultado tiene que ser el mayor de los valores",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_1_19 import mayor_valor_dict\n_got = mayor_valor_dict({'a': 3, 'b': 7})\nassert _got == 7, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m20v1",
+      "kind": "claves_ordenadas",
+      "files": {
+        "pieza_d_20.py": "def claves_ordenadas(x):\n    return None\n"
+      },
+      "task": "Añadir a pieza_d_20.py un método claves_ordenadas que, aplicada a x, produzca la lista de claves ordenadas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_d_20 import claves_ordenadas\n_got = claves_ordenadas({'b': 1, 'a': 2})\nassert _got == ['a', 'b'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m20v2",
+      "kind": "claves_ordenadas",
+      "files": {
+        "helper_1_20.py": "def claves_ordenadas(x):\n    return None\n"
+      },
+      "task": "Diseña claves_ordenadas(x) en helper_1_20.py; su resultado tiene que ser la lista de claves ordenadas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_1_20 import claves_ordenadas\n_got = claves_ordenadas({'b': 1, 'a': 2})\nassert _got == ['a', 'b'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m20v3",
+      "kind": "claves_ordenadas",
+      "files": {
+        "helper_2_20.py": "def claves_ordenadas(x):\n    return None\n"
+      },
+      "task": "Quiero que helper_2_20.py contenga claves_ordenadas; para x debe calcular la lista de claves ordenadas",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_2_20 import claves_ordenadas\n_got = claves_ordenadas({'b': 1, 'a': 2})\nassert _got == ['a', 'b'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m21v1",
+      "kind": "valor_doble_dict",
+      "files": {
+        "helper_1_21.py": "def valor_doble_dict(x):\n    return None\n"
+      },
+      "task": "Diseña valor_doble_dict(x) en helper_1_21.py; su resultado tiene que ser un diccionario con los valores multiplicados por 2",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_1_21 import valor_doble_dict\n_got = valor_doble_dict({'a': 2})\nassert _got == {'a': 4}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m21v2",
+      "kind": "valor_doble_dict",
+      "files": {
+        "helper_2_21.py": "def valor_doble_dict(x):\n    return None\n"
+      },
+      "task": "Quiero que helper_2_21.py contenga valor_doble_dict; para x debe calcular un diccionario con los valores multiplicados por 2",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_2_21 import valor_doble_dict\n_got = valor_doble_dict({'a': 2})\nassert _got == {'a': 4}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m21v3",
+      "kind": "valor_doble_dict",
+      "files": {
+        "helper_3_21.py": "def valor_doble_dict(x):\n    return None\n"
+      },
+      "task": "Genera helper_3_21.py con una definición de valor_doble_dict(x) cuyo valor sea un diccionario con los valores multiplicados por 2",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_3_21 import valor_doble_dict\n_got = valor_doble_dict({'a': 2})\nassert _got == {'a': 4}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m22v1",
+      "kind": "claves_largas",
+      "files": {
+        "helper_2_22.py": "def claves_largas(x):\n    return None\n"
+      },
+      "task": "Quiero que helper_2_22.py contenga claves_largas; para x debe calcular las claves con más de 3 caracteres",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_2_22 import claves_largas\n_got = claves_largas({'abcd': 1, 'a': 2})\nassert _got == ['abcd'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m22v2",
+      "kind": "claves_largas",
+      "files": {
+        "helper_3_22.py": "def claves_largas(x):\n    return None\n"
+      },
+      "task": "Genera helper_3_22.py con una definición de claves_largas(x) cuyo valor sea las claves con más de 3 caracteres",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_3_22 import claves_largas\n_got = claves_largas({'abcd': 1, 'a': 2})\nassert _got == ['abcd'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m22v3",
+      "kind": "claves_largas",
+      "files": {
+        "helper_4_22.py": "def claves_largas(x):\n    return None\n"
+      },
+      "task": "El módulo helper_4_22.py necesita claves_largas(x) para calcular las claves con más de 3 caracteres",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_4_22 import claves_largas\n_got = claves_largas({'abcd': 1, 'a': 2})\nassert _got == ['abcd'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m23v1",
+      "kind": "menor_valor_dict",
+      "files": {
+        "helper_3_23.py": "def menor_valor_dict(x):\n    return None\n"
+      },
+      "task": "Genera helper_3_23.py con una definición de menor_valor_dict(x) cuyo valor sea el menor de los valores",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_3_23 import menor_valor_dict\n_got = menor_valor_dict({'a': 3, 'b': 7})\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m23v2",
+      "kind": "menor_valor_dict",
+      "files": {
+        "helper_4_23.py": "def menor_valor_dict(x):\n    return None\n"
+      },
+      "task": "El módulo helper_4_23.py necesita menor_valor_dict(x) para calcular el menor de los valores",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_4_23 import menor_valor_dict\n_got = menor_valor_dict({'a': 3, 'b': 7})\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m23v3",
+      "kind": "menor_valor_dict",
+      "files": {
+        "libreria_1_23.py": "def menor_valor_dict(x):\n    return None\n"
+      },
+      "task": "Añadir a libreria_1_23.py un método menor_valor_dict que, aplicada a x, produzca el menor de los valores",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_1_23 import menor_valor_dict\n_got = menor_valor_dict({'a': 3, 'b': 7})\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m24v1",
+      "kind": "pares_clave_valor",
+      "files": {
+        "helper_4_24.py": "def pares_clave_valor(x):\n    return None\n"
+      },
+      "task": "El módulo helper_4_24.py necesita pares_clave_valor(x) para calcular las parejas clave=valor unidas por coma",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom helper_4_24 import pares_clave_valor\n_got = pares_clave_valor({'a': 1, 'b': 2})\nassert _got == 'a=1,b=2', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m24v2",
+      "kind": "pares_clave_valor",
+      "files": {
+        "libreria_1_24.py": "def pares_clave_valor(x):\n    return None\n"
+      },
+      "task": "Añadir a libreria_1_24.py un método pares_clave_valor que, aplicada a x, produzca las parejas clave=valor unidas por coma",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_1_24 import pares_clave_valor\n_got = pares_clave_valor({'a': 1, 'b': 2})\nassert _got == 'a=1,b=2', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m24v3",
+      "kind": "pares_clave_valor",
+      "files": {
+        "libreria_2_24.py": "def pares_clave_valor(x):\n    return None\n"
+      },
+      "task": "Diseña pares_clave_valor(x) en libreria_2_24.py; su resultado tiene que ser las parejas clave=valor unidas por coma",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_2_24 import pares_clave_valor\n_got = pares_clave_valor({'a': 1, 'b': 2})\nassert _got == 'a=1,b=2', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m25v1",
+      "kind": "doble_mas_uno",
+      "files": {
+        "libreria_1_25.py": "def doble_mas_uno(x):\n    return None\n"
+      },
+      "task": "Añadir a libreria_1_25.py un método doble_mas_uno que, aplicada a x, produzca el doble del número más 1",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_1_25 import doble_mas_uno\n_got = doble_mas_uno(4)\nassert _got == 9, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m25v2",
+      "kind": "doble_mas_uno",
+      "files": {
+        "libreria_2_25.py": "def doble_mas_uno(x):\n    return None\n"
+      },
+      "task": "Diseña doble_mas_uno(x) en libreria_2_25.py; su resultado tiene que ser el doble del número más 1",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_2_25 import doble_mas_uno\n_got = doble_mas_uno(4)\nassert _got == 9, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m25v3",
+      "kind": "doble_mas_uno",
+      "files": {
+        "libreria_3_25.py": "def doble_mas_uno(x):\n    return None\n"
+      },
+      "task": "Quiero que libreria_3_25.py contenga doble_mas_uno; para x debe calcular el doble del número más 1",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_3_25 import doble_mas_uno\n_got = doble_mas_uno(4)\nassert _got == 9, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m26v1",
+      "kind": "mitad_entera",
+      "files": {
+        "libreria_2_26.py": "def mitad_entera(x):\n    return None\n"
+      },
+      "task": "Diseña mitad_entera(x) en libreria_2_26.py; su resultado tiene que ser la mitad entera del número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_2_26 import mitad_entera\n_got = mitad_entera(9)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m26v2",
+      "kind": "mitad_entera",
+      "files": {
+        "libreria_3_26.py": "def mitad_entera(x):\n    return None\n"
+      },
+      "task": "Quiero que libreria_3_26.py contenga mitad_entera; para x debe calcular la mitad entera del número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_3_26 import mitad_entera\n_got = mitad_entera(9)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m26v3",
+      "kind": "mitad_entera",
+      "files": {
+        "libreria_4_26.py": "def mitad_entera(x):\n    return None\n"
+      },
+      "task": "Genera libreria_4_26.py con una definición de mitad_entera(x) cuyo valor sea la mitad entera del número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_4_26 import mitad_entera\n_got = mitad_entera(9)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m27v1",
+      "kind": "resto_tres",
+      "files": {
+        "libreria_3_27.py": "def resto_tres(x):\n    return None\n"
+      },
+      "task": "Quiero que libreria_3_27.py contenga resto_tres; para x debe calcular el resto de dividir entre 3",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_3_27 import resto_tres\n_got = resto_tres(10)\nassert _got == 1, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m27v2",
+      "kind": "resto_tres",
+      "files": {
+        "libreria_4_27.py": "def resto_tres(x):\n    return None\n"
+      },
+      "task": "Genera libreria_4_27.py con una definición de resto_tres(x) cuyo valor sea el resto de dividir entre 3",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_4_27 import resto_tres\n_got = resto_tres(10)\nassert _got == 1, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m27v3",
+      "kind": "resto_tres",
+      "files": {
+        "caso_1_27.py": "def resto_tres(x):\n    return None\n"
+      },
+      "task": "El módulo caso_1_27.py necesita resto_tres(x) para calcular el resto de dividir entre 3",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_1_27 import resto_tres\n_got = resto_tres(10)\nassert _got == 1, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m28v1",
+      "kind": "inverso_num",
+      "files": {
+        "libreria_4_28.py": "def inverso_num(x):\n    return None\n"
+      },
+      "task": "Genera libreria_4_28.py con una definición de inverso_num(x) cuyo valor sea 1 dividido por el número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom libreria_4_28 import inverso_num\n_got = inverso_num(4)\nassert _got == 0.25, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m28v2",
+      "kind": "inverso_num",
+      "files": {
+        "caso_1_28.py": "def inverso_num(x):\n    return None\n"
+      },
+      "task": "El módulo caso_1_28.py necesita inverso_num(x) para calcular 1 dividido por el número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_1_28 import inverso_num\n_got = inverso_num(4)\nassert _got == 0.25, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m28v3",
+      "kind": "inverso_num",
+      "files": {
+        "caso_2_28.py": "def inverso_num(x):\n    return None\n"
+      },
+      "task": "Añadir a caso_2_28.py un método inverso_num que, aplicada a x, produzca 1 dividido por el número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_2_28 import inverso_num\n_got = inverso_num(4)\nassert _got == 0.25, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m29v1",
+      "kind": "par_impar_texto",
+      "files": {
+        "caso_1_29.py": "def par_impar_texto(x):\n    return None\n"
+      },
+      "task": "El módulo caso_1_29.py necesita par_impar_texto(x) para calcular 'par' si es par y 'impar' si no",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_1_29 import par_impar_texto\n_got = par_impar_texto(7)\nassert _got == 'impar', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m29v2",
+      "kind": "par_impar_texto",
+      "files": {
+        "caso_2_29.py": "def par_impar_texto(x):\n    return None\n"
+      },
+      "task": "Añadir a caso_2_29.py un método par_impar_texto que, aplicada a x, produzca 'par' si es par y 'impar' si no",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_2_29 import par_impar_texto\n_got = par_impar_texto(7)\nassert _got == 'impar', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m29v3",
+      "kind": "par_impar_texto",
+      "files": {
+        "caso_3_29.py": "def par_impar_texto(x):\n    return None\n"
+      },
+      "task": "Diseña par_impar_texto(x) en caso_3_29.py; su resultado tiene que ser 'par' si es par y 'impar' si no",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_3_29 import par_impar_texto\n_got = par_impar_texto(7)\nassert _got == 'impar', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m30v1",
+      "kind": "mayor_que_cien",
+      "files": {
+        "caso_2_30.py": "def mayor_que_cien(x):\n    return None\n"
+      },
+      "task": "Añadir a caso_2_30.py un método mayor_que_cien que, aplicada a x, produzca True si es mayor que 100",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_2_30 import mayor_que_cien\n_got = mayor_que_cien(150)\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m30v2",
+      "kind": "mayor_que_cien",
+      "files": {
+        "caso_3_30.py": "def mayor_que_cien(x):\n    return None\n"
+      },
+      "task": "Diseña mayor_que_cien(x) en caso_3_30.py; su resultado tiene que ser True si es mayor que 100",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_3_30 import mayor_que_cien\n_got = mayor_que_cien(150)\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m30v3",
+      "kind": "mayor_que_cien",
+      "files": {
+        "caso_4_30.py": "def mayor_que_cien(x):\n    return None\n"
+      },
+      "task": "Quiero que caso_4_30.py contenga mayor_que_cien; para x debe calcular True si es mayor que 100",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_4_30 import mayor_que_cien\n_got = mayor_que_cien(150)\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m31v1",
+      "kind": "raiz_truncada",
+      "files": {
+        "caso_3_31.py": "def raiz_truncada(x):\n    return None\n"
+      },
+      "task": "Diseña raiz_truncada(x) en caso_3_31.py; su resultado tiene que ser la raíz cuadrada truncada a entero",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_3_31 import raiz_truncada\n_got = raiz_truncada(16)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m31v2",
+      "kind": "raiz_truncada",
+      "files": {
+        "caso_4_31.py": "def raiz_truncada(x):\n    return None\n"
+      },
+      "task": "Quiero que caso_4_31.py contenga raiz_truncada; para x debe calcular la raíz cuadrada truncada a entero",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_4_31 import raiz_truncada\n_got = raiz_truncada(16)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m31v3",
+      "kind": "raiz_truncada",
+      "files": {
+        "pieza_a_31.py": "def raiz_truncada(x):\n    return None\n"
+      },
+      "task": "Genera pieza_a_31.py con una definición de raiz_truncada(x) cuyo valor sea la raíz cuadrada truncada a entero",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_a_31 import raiz_truncada\n_got = raiz_truncada(16)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m32v1",
+      "kind": "contar_digitos",
+      "files": {
+        "caso_4_32.py": "def contar_digitos(x):\n    return None\n"
+      },
+      "task": "Quiero que caso_4_32.py contenga contar_digitos; para x debe calcular cuántos dígitos tiene el número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom caso_4_32 import contar_digitos\n_got = contar_digitos(1234)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m32v2",
+      "kind": "contar_digitos",
+      "files": {
+        "pieza_a_32.py": "def contar_digitos(x):\n    return None\n"
+      },
+      "task": "Genera pieza_a_32.py con una definición de contar_digitos(x) cuyo valor sea cuántos dígitos tiene el número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_a_32 import contar_digitos\n_got = contar_digitos(1234)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "m32v3",
+      "kind": "contar_digitos",
+      "files": {
+        "pieza_b_32.py": "def contar_digitos(x):\n    return None\n"
+      },
+      "task": "El módulo pieza_b_32.py necesita contar_digitos(x) para calcular cuántos dígitos tiene el número",
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pieza_b_32 import contar_digitos\n_got = contar_digitos(1234)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    }
+  ]
+}

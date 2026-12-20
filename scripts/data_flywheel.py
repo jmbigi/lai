@@ -307,15 +307,23 @@ def make_broad_task(rng: random.Random) -> dict:
 
 
 def make_bank_task(rng: random.Random, family: tuple) -> dict:
-    """Tarea a partir de una micro-familia del banco (enunciado con 3 estilos)."""
+    """Tarea a partir de una micro-familia del banco (8 estilos, disjuntos de L1)."""
     op, desc, expr, sample = family
     name = rng.choice(FILES)
     file_name = f"{name}_{rng.randint(10, 99)}"
+    # Estilos v10: 8 redacciones propias, DISTINTAS de los 5 estilos de
+    # `canary_L1` (que permanecen como test no visto). Sin esto se contaminaría
+    # el control que refutó la subida anterior (lección L-2026-144).
     style = rng.choice(
         [
             f"Crea {file_name}.py con una función {op}(x) que devuelva {desc}",
             f"Escribe {file_name}.py definiendo {op}(x) que devuelva {desc}",
             f"Implementa en {file_name}.py la función {op}(x) que devuelva {desc}",
+            f"Programa {op}(x) dentro de {file_name}.py para obtener {desc}",
+            f"Dentro de {file_name}.py crea {op}, que transforma x en {desc}",
+            f"{file_name}.py debe incluir {op}(x); su salida esperada es {desc}",
+            f"Codifica en {file_name}.py una función llamada {op} que produzca {desc}",
+            f"Para {file_name}.py, escribe {op}(x) devolviendo {desc}",
         ]
     )
     value = eval(sample)

@@ -123,6 +123,7 @@ describe what was true on their date.
 | [PREREGISTRO_V9_OOD_2026-12-19.md](PREREGISTRO_V9_OOD_2026-12-19.md) | Pre-registro v9: benchmark OOD de 96 tareas/32 familias, potencia Connor, bootstrap por familia y criterios congelados |
 | [MEDICION_V9_OOD_2026-12-19.md](MEDICION_V9_OOD_2026-12-19.md) | **Transferencia OOD medida**: 0/96 → 7/96 (McNemar p=0,0156; bootstrap por familia +7,3 pp [3,1–12,5]); 7 familias distintas; <10 pp → nota 13 sigue 55 |
 | [PREREGISTRO_V9_L1_2026-12-19.md](PREREGISTRO_V9_L1_2026-12-19.md) | Pre-registro del control L1: mismos contenidos con 5 estilos de enunciado no vistos |
+| [MEDICION_V10_ESTILOS_2026-12-19.md](MEDICION_V10_ESTILOS_2026-12-19.md) | **Diversidad de estilos**: 192 tareas OOD de 64 familias; base 3/192 vs v10 24/192 (McNemar p=2,0e-05; bootstrap +10,9 pp [5,7–16,7]; 18/64 familias) → **nota 13 50→60** |
 | [MEDICION_V9_L1_2026-12-19.md](MEDICION_V9_L1_2026-12-19.md) | **Control L1**: v9 4/96 vs base 3/96 (p=1,0) con estilos nuevos; la mejora OOD era adaptación al estilo del prompt → **nota 13 baja 55→50** |
 | [PREREGISTRO_V10_ESTILOS_2026-12-19.md](PREREGISTRO_V10_ESTILOS_2026-12-19.md) | Pre-registro v10: 8 estilos de entrenamiento disjuntos de L1, 3 semillas, regla de decisión congelada |
 | [PREREGISTRO_V10_L2_2026-12-19.md](PREREGISTRO_V10_L2_2026-12-19.md) | Pre-registro L2: 96 tareas de 32 familias nuevas y 5 estilos nuevos; análisis confirmatorio L1+L2 (192 pares) y regla de decisión |

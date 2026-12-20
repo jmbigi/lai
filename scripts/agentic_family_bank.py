@@ -116,3 +116,51 @@ assert len(CANARY) == 32, len(CANARY)
 _fw = {op for op, *_ in FLYWHEEL}
 _cy = {op for op, *_ in CANARY}
 assert not (_fw & _cy), _fw & _cy
+
+# Segunda tanda de familias OOD (canary_v4 / canary_L2): añadida el 2026-12-19
+# porque L1 (96 tareas) no alcanza la potencia para un efecto de ~6 pp
+# (Connor: ~214 pares). Disjunta por operación de FLYWHEEL y de CANARY.
+CANARY2 = [
+    # listas
+    ("sin_none_lista", "los elementos que no son None", "[n for n in x if n is not None]", "[1, None, 3]"),
+    ("media_entera", "el promedio redondeado hacia abajo", "sum(x) // len(x)", "[1, 2, 4]"),
+    ("suma_cuadrados", "la suma de los cuadrados", "sum(n * n for n in x)", "[1, 2, 3]"),
+    ("quitar_ceros", "los elementos distintos de 0", "[n for n in x if n != 0]", "[0, 5, 0, 7]"),
+    ("todas_positivas", "True si todos son mayores que 0", "all(n > 0 for n in x)", "[1, 2, 3]"),
+    ("algun_negativo", "True si alguno es negativo", "any(n < 0 for n in x)", "[1, -2]"),
+    ("penultimo_lista", "el penúltimo elemento", "x[-2]", "[1, 2, 3]"),
+    ("posiciones_impares", "los elementos en posiciones impares", "x[1::2]", "[1, 2, 3, 4]"),
+    ("contar_cero", "cuántas veces aparece 0", "x.count(0)", "[0, 1, 0]"),
+    ("suma_uno_a_largo", "la suma de los números del 1 al número de elementos", "sum(range(1, len(x) + 1))", "[5, 6]"),
+    # cadenas
+    ("invertir_palabras", "las palabras en orden inverso separadas por espacio", "' '.join(reversed(x.split()))", "'a b c'"),
+    ("primera_mayuscula", "el texto con la primera letra en mayúscula y el resto igual", "x[:1].upper() + x[1:]", "'hola'"),
+    ("quitar_punto", "el texto sin puntos", "x.replace('.', '')", "'a.b.c'"),
+    ("contar_espacios", "cuántos espacios hay", "x.count(' ')", "'a b c'"),
+    ("ultima_palabra", "la última palabra", "x.split()[-1]", "'hola mundo'"),
+    ("es_vocal", "True si el texto es una vocal", "x.lower() in 'aeiou'", "'A'"),
+    ("repetir_guion", "el texto con cada carácter separado por guion", "'-'.join(x)", "'abc'"),
+    ("largo_sin_espacios", "cuántos caracteres hay sin contar espacios", "len(x.replace(' ', ''))", "'a b'"),
+    # diccionarios
+    ("mayor_valor_dict", "el mayor de los valores", "max(x.values())", "{'a': 3, 'b': 7}"),
+    ("claves_ordenadas", "la lista de claves ordenadas", "sorted(x)", "{'b': 1, 'a': 2}"),
+    ("valor_doble_dict", "un diccionario con los valores multiplicados por 2", "{k: v * 2 for k, v in x.items()}", "{'a': 2}"),
+    ("claves_largas", "las claves con más de 3 caracteres", "[k for k in x if len(k) > 3]", "{'abcd': 1, 'a': 2}"),
+    ("menor_valor_dict", "el menor de los valores", "min(x.values())", "{'a': 3, 'b': 7}"),
+    ("pares_clave_valor", "las parejas clave=valor unidas por coma", "','.join(f'{k}={v}' for k, v in x.items())", "{'a': 1, 'b': 2}"),
+    # números
+    ("doble_mas_uno", "el doble del número más 1", "x * 2 + 1", "4"),
+    ("mitad_entera", "la mitad entera del número", "x // 2", "9"),
+    ("resto_tres", "el resto de dividir entre 3", "x % 3", "10"),
+    ("inverso_num", "1 dividido por el número", "1 / x", "4"),
+    ("par_impar_texto", "'par' si es par y 'impar' si no", "'par' if x % 2 == 0 else 'impar'", "7"),
+    ("mayor_que_cien", "True si es mayor que 100", "x > 100", "150"),
+    ("raiz_truncada", "la raíz cuadrada truncada a entero", "int(x ** 0.5)", "16"),
+    ("contar_digitos", "cuántos dígitos tiene el número", "len(str(x))", "1234"),
+]
+
+assert len(CANARY2) == 32, len(CANARY2)
+_c2 = {op for op, *_ in CANARY2}
+assert not (_fw & _c2), _fw & _c2
+assert not (_cy & _c2), _cy & _c2
+

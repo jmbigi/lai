@@ -33,6 +33,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -466,6 +468,28 @@ def write_report(
     return out
 
 
+def check_endpoint(url: str, model: str, label: str, timeout: float = 5.0) -> str | None:
+    """Comprueba que el endpoint responde y sirve el alias esperado.
+
+    Falla rápido (P1.19) antes de medir: un servidor caído produce 0/N en un
+    brazo con latencias de milisegundos, lo que parece un resultado científico y
+    en realidad es un artefacto de infraestructura (visto 2026-12-19 con el
+    brazo base caído: 0/96 en 0,06 s).
+    """
+    base = url.rstrip("/")
+    endpoint = base + "/models"
+    try:
+        with urllib.request.urlopen(endpoint, timeout=timeout) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        return f"{label}: {endpoint} no responde ({exc})"
+    entries = payload.get("data") or payload.get("models") or []
+    names = {entry.get("id") or entry.get("name") for entry in entries if isinstance(entry, dict)}
+    if model not in names:
+        return f"{label}: '{model}' no está servido en {endpoint} (disponibles: {sorted(n for n in names if n)})"
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tasks", default=str(TASKS))
@@ -484,6 +508,13 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=0,
         help="Tras N pares, abortar si ningún brazo logra una mutación válida",
+    )
+    parser.add_argument(
+        "--max-timeout-rate",
+        type=float,
+        default=0.35,
+        help="Abortar si la tasa de timeouts supera este valor tras 40 tareas "
+        "(1.0 desactiva). Evita medir con la máquina contaminada.",
     )
     parser.add_argument("--json-out", required=True)
     parser.add_argument(
@@ -524,6 +555,22 @@ def main(argv: list[str] | None = None) -> int:
         help="Pares (base+adaptado) ejecutados a la vez; cada par usa un servidor por brazo",
     )
     args = parser.parse_args(argv)
+
+    arms_to_check: list[tuple[str, str, str]] = []
+    if args.only_arm != "adapted":
+        arms_to_check.append((args.base_url_base, args.model_base, "base"))
+    if args.only_arm != "base":
+        arms_to_check.append((args.base_url_adapted, args.model_adapted, "adaptado"))
+    problems = [msg for msg in (check_endpoint(*arm) for arm in arms_to_check) if msg]
+    if problems:
+        for message in problems:
+            print(f"⛔ {message}", flush=True)
+        print("⛔ preflight de endpoints fallido: no se mide", flush=True)
+        return 3
+    print(
+        "✅ endpoints OK: " + ", ".join(f"{label}={url}" for url, _model, label in arms_to_check),
+        flush=True,
+    )
 
     base_env = parse_env(args.base_env, "--base-env")
     adapted_env = parse_env(args.adapted_env, "--adapted-env")
@@ -571,6 +618,29 @@ def main(argv: list[str] | None = None) -> int:
 
     rows: list[dict] = []
     pairs = list(tasks)
+
+    def timeout_guard(processed: int) -> bool:
+        """Aborta si la tasa de timeouts indica contaminación de infraestructura.
+
+        Un p50 pegado al timeout significa que otro proceso se comió la CPU/GPU
+        (visto 2026-12-19: base caído y Ollama 7B cargado). Seguir midiendo gasta
+        horas y produce un resultado sesgado, así que se corta y se marca.
+        """
+        if args.max_timeout_rate >= 1.0 or processed < 40:
+            return False
+        timeouts = sum(1 for row in rows if row.get("timed_out"))
+        rate = timeouts / max(1, len(rows))
+        if rate <= args.max_timeout_rate:
+            return False
+        print(
+            f"⛔ tasa de timeouts {rate:.1%} > {args.max_timeout_rate:.0%} en "
+            f"{processed} tareas: corrida contaminada, se aborta (no es un resultado)",
+            flush=True,
+        )
+        partial = summarize(rows, processed)
+        write_report(args, partial, rows, tasks_path, log_dir, started, run_id, lai)
+        return True
+
     if args.parallel_pairs <= 1:
         for index, task in enumerate(pairs):
             base, adapted = one_pair(task, index)
@@ -587,6 +657,8 @@ def main(argv: list[str] | None = None) -> int:
                 if not ok:
                     write_report(args, partial, rows, tasks_path, log_dir, started, run_id, lai)
                     return 3
+            if timeout_guard(index + 1):
+                return 4
     else:
         with ThreadPoolExecutor(max_workers=args.parallel_pairs) as pool:
             futures = [pool.submit(one_pair, task) for task in pairs]
@@ -605,6 +677,8 @@ def main(argv: list[str] | None = None) -> int:
                     if not ok:
                         write_report(args, partial, rows, tasks_path, log_dir, started, run_id, lai)
                         return 3
+                if timeout_guard(index + 1):
+                    return 4
 
     summary = summarize(rows, len(pairs))
     out = write_report(args, summary, rows, tasks_path, log_dir, started, run_id, lai)
