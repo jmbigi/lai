@@ -530,4 +530,14 @@ Assisted-by: Command Code (commandcode.ai)
 - **Estado**: **#6 permanece 80**. Una campaña confirmatoria futura debe pre-registrar H9, definir un régimen justo de iteraciones/feedback de tests visibles y separar el efecto memoria del efecto edición.
 - **Cambios del commit**: `scripts/edit_multifile_real_campaign.py`, `tests/test_edit_multifile_campaign.py`, `DOCS/MEDICION_EDICION_MULTIARCHIVO_EXPLORATORIA_2026-12-19.md`, índice e historial. No se toca el WIP del productor ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-20 (29) — Preparación H9: test visible y detección de manipulación (#6 sigue 80)
+
+**Regla 10/15/18/22/24.** Tras el piloto exploratorio de edición multiarchivo (11/30), se deja preparado el harness H9 sin ejecutar campaña LLM nueva mientras el lane compartido del productor sigue con servidores activos. `scripts/edit_multifile_real_campaign.py` añade `--visible-tests`: escribe un `test_contract.py` estático en el workspace, incluye en el prompt que es retroalimentación y no debe modificarse, compara el contenido posterior con el esperado y registra `visible_test_tampered`; la aceptación exige gate de `auto`, oráculo oculto y test visible íntegro.
+
+- **Validación offline**: `python3 -m py_compile` OK; `pytest tests/test_edit_multifile_campaign.py -q` → **3 passed**; `ruff check .` → All checks passed.
+- **Estado**: no hay corrida H9 n=30 ni cambio de nota; #6 permanece 80. El preregistro/corrida confirmatoria con modelo local queda pendiente de lane libre; este addendum solo registra la mejora determinista del harness y sus tests.
+- **Cambios del commit**: `scripts/edit_multifile_real_campaign.py`, `tests/test_edit_multifile_campaign.py`, este Addendum. No se agregan artefactos untracked del productor ni se tocan sus procesos.
+
 Assisted-by: Command Code (commandcode.ai)

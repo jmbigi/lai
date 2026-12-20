@@ -44,3 +44,16 @@ def test_clean_env_disables_memory_and_routing_registry(monkeypatch: pytest.Monk
     assert env["LAI_TOOL_CLASSIFIER"] == "0"
     assert "LAI_MODEL_REGISTRY" not in env
     assert "LAI_ROUTE_SMALL" not in env
+
+
+def test_visible_test_content_and_prompt_contract():
+    spec = em.ma.multifile_spec(4)
+    content = em.visible_test_content(spec)
+    assert "def test_contract" in content
+    assert f"DEFAULT_VALUE == {spec['base']}" in content
+    assert f"service.value() == {spec['base'] * spec['factor']}" in content
+
+    prompt = em.edit_task(spec, visible_tests=True)
+    assert "test_contract.py" in prompt
+    assert "no lo modifiques" in prompt.lower()
+    assert "memoria" not in prompt.lower()
