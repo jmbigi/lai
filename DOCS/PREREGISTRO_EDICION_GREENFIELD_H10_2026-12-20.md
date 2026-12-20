@@ -36,7 +36,7 @@ Cuando exista lane limpio y se implemente el cambio, el fallback debería:
 3. Si tras esa corrección sigue sin haber tool call nativa, terminar temprano con código/clasificación `harness_format_failure`, sin gastar 3 reintentos idénticos ni declarar éxito.
 4. Registrar crudo: contenido del modelo, tool calls nativas detectadas, correcciones inyectadas, reintentos, timeouts, archivos escritos y verificación oculta.
 
-No se ejecutó ni midió esta intervención el 2026-12-20; este documento congela la hipótesis antes de implementarla/correrla.
+**Actualización pre-ejecución (2026-12-20, antes de cualquier corrida H10):** la revisión de código y de los resúmenes de sesión (`406bfced`, `c36737fa`; los JSON en `.lai/sessions` son resúmenes de 624/647 bytes, no transcripciones completas) mostró un hueco determinístico más inmediato: `parse_cli_tool_calls` rechazaba el estilo `write_file(...)` con paréntesis. El fallback de parser `parse_python_call_tool_calls` se implementó y publicó en `df46a59` con pruebas unitarias (`cargo test --lib commands::`: 97 passed, 1 ignored preexistente); no hubo corrida de modelo n=30 ni subida de puntaje. La primera medición H10 con lane limpio evaluará ese parser ya implementado en proyecto greenfield; la corrección de prompt y la parada temprana `harness_format_failure` quedan como H10b separado si el parser no basta. El umbral sigue congelado en ≥24/30 y #6 permanece 80 si la medición es negativa.
 
 ## 4. Diseño de evaluación futuro
 
