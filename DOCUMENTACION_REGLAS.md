@@ -923,3 +923,14 @@ Cualquier cambio en estas reglas debe:
 - `DOCS/FUENTES_GLOBALES_2026-12-17.md` — catálogo verificado de fuentes globales (Regla 25).
 - `DOCS/METODOLOGIA_INVESTIGACION_AGENTES_2026-12-17.md` — protocolo de investigación y pre-registro.
 - `CHANGELOG.md` — historial de cambios.
+
+---
+
+## Regla 33: Revisión de commits y trazabilidad de harnesses/modelos (2026-12-20)
+
+Para todo desarrollo integrado al proyecto:
+
+1. Antes de integrar o empujar cambios, revisar `git status`, `git log` y `git show --stat` de los commits/cambios afectados; separar código, tests, documentación, datos fuente versionables y runtime no versionable. No usar `git add -A` sobre WIP de otra sesión ni artefactos de servicio sin revisión explícita.
+2. Verificar `git diff --check`, ausencia de secretos y las pruebas offline relevantes; no usar `--force` ni `--no-verify` para saltar guardarraíles. Los datos/runtime de `training_service`, `recovery_flywheel`, `agentic_ab`, locks, pids, workspaces y salidas parciales no se commitearán salvo cierre, validación y confirmación de la sesión/productor responsable.
+3. Mantener trazabilidad en `DOCS/GOBERNANZA_HARNESSES_MODELOS_2026-12-20.md` o su reemplazo estable: harness/campaña, modelo alumno/profesor, backend/endpoint, tareas/n, resultado pareado/Wilson cuando aplique, artefacto crudo, validez (confirmatorio, exploratorio o inválido por infraestructura) y decisión de puntaje. Los negativos, timeouts y corridas inválidas también se documentan; no se declara un modelo o harness “mejor” sin diferencia/IC o criterio medido.
+4. Esta regla es de gobernanza y trazabilidad: no sube puntajes por sí sola. El tablero `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` solo cambia con medición local válida, denominador/contexto y registro de cambio (`DOCS/CAMBIOS_*.md` + índice `DOCS/README.md`), conforme a las Reglas 10, 12, 18, 21, 22, 24, 26 y 27.

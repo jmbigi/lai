@@ -585,4 +585,14 @@ Assisted-by: Command Code (commandcode.ai)
 - **Verificación offline**: `python3 -m py_compile` OK; `pytest tests/test_research_miner.py tests/test_training_service.py tests/test_unblocker.py -q` → **20 passed**, incluida `test_pre_register_is_idempotent_for_pending_hypothesis`; `ruff check .` All checks passed.
 - **Alcance**: no se ejecutó modelo ni entrenamiento; es una mejora de robustez/trazabilidad del servicio local. No se agregan datos runtime ni `recovery_v11.*` sin confirmación del productor.
 
+---
+
+## Addendum 2026-12-20 (34) — Gobernanza de commits y registro de harnesses/modelos
+
+**Regla 10/15/17/18/21/22/24/26/27/33.** Se añade la Regla 33 a `DOCUMENTACION_REGLAS.md` y el registro inicial `DOCS/GOBERNANZA_HARNESSES_MODELOS_2026-12-20.md`, indexado en `DOCS/README.md`. El registro resume qué harness/campaña y modelo local produjeron cada avance o negativo medido en la ventana reciente: memoria H6, v10/L2/semillas, comparativo 1.5B, recuperación fail→fix, H9 edición, bucle N30, estancamiento H7, routing H5, jerárquico H8 y harnesses offline de sandbox/formal/OTLP/OSV/tokens/localizer/EIG.
+
+- **Integridad**: se incluyen negativos, timeouts y corridas inválidas; no se convierten en subidas de nota. Los artefactos runtime/datos del productor (`service/work`, locks, pids, `dataset.jsonl` append-only, `recovery_v11.*`, `L2-*-arm.json`) se revisan en solo lectura y no se agregan en este cambio.
+- **Verificación**: documentación y registro derivados de commits/mediciones locales; no se ejecutó modelo nuevo. `check_docs_index.py` y `check_metarules.py` se ejecutan en el cierre del cambio; si el checker exige resumen en `AGENTS.md`, se ajusta en el mismo commit.
+- **Alcance**: gobernanza/trazabilidad; no modifica puntajes de `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` ni afirma capacidad SWE.
+
 Assisted-by: Command Code (commandcode.ai)
