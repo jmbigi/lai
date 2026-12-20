@@ -224,3 +224,30 @@ assert not (_fw & _c4), _fw & _c4
 assert not (_cy & _c4), _cy & _c4
 assert not (_c2 & _c4), _c2 & _c4
 assert not (_c3 & _c4), _c3 & _c4
+
+# CANARY5: segundo banco de familias para el guardian multi-banco del servicio
+# (Regla 30). Disjunto de todos los demas bancos: dos familias de guardian
+# distintas reducen el sobreajuste a una sola (leccion L-2026-161).
+CANARY5 = [
+    ("max_menos_min", "la diferencia entre el mayor y el menor", "max(x) - min(x)", "[3, 9, 1]"),
+    ("ordenar_texto", "las letras del texto ordenadas", "''.join(sorted(x))", "'cba'"),
+    ("contar_repetidos", "cuántos elementos se repiten", "len(x) - len(set(x))", "[1, 1, 2, 3]"),
+    ("suma_rango", "la suma de 1 hasta el número", "sum(range(1, x + 1))", "5"),
+    ("es_multiplo_tres", "True si el número es múltiplo de 3", "x % 3 == 0", "9"),
+    ("primera_palabra", "la primera palabra", "x.split()[0]", "'hola mundo'"),
+    ("quitar_ultimo", "el texto sin su último carácter", "x[:-1]", "'hola'"),
+    ("valor_max_dict", "la clave cuyo valor es el mayor", "max(x.items(), key=lambda kv: kv[1])[0]", "{'a': 3, 'b': 7}"),
+    ("dict_solo_positivos", "el diccionario con los valores positivos", "dict(filter(lambda kv: kv[1] > 0, x.items()))", "{'a': -1, 'b': 2}"),
+    ("contar_minusculas", "cuántas letras minúsculas hay", "sum(map(str.islower, x))", "'HolaMundo'"),
+    ("rotar_lista", "la lista rotada un lugar a la izquierda", "x[1:] + x[:1]", "[1, 2, 3]"),
+    ("promedio_positivos", "la media de los elementos", "sum(x) / len(x)", "[2, 4]"),
+    ("es_creciente", "True si la lista está ordenada de menor a mayor", "x == sorted(x)", "[1, 2, 2, 3]"),
+    ("contar_letra_a", "cuántas veces aparece la letra a", "x.lower().count('a')", "'banana'"),
+    ("triple_texto", "el texto repetido tres veces", "x * 3", "'ab'"),
+    ("resto_siete", "el resto de dividir entre 7", "x % 7", "23"),
+]
+
+_c5 = {op for op, *_ in CANARY5}
+assert len(CANARY5) == 16, len(CANARY5)
+for name, bank in (("fw", _fw), ("cy", _cy), ("c2", _c2), ("c3", _c3), ("c4", _c4)):
+    assert not (bank & _c5), (name, bank & _c5)

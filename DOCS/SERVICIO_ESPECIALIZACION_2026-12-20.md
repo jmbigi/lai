@@ -219,3 +219,11 @@ dirección** guardián↔externo. Con el ciclo 2: family +5 → externo +13,5 pp
 Con 1 ciclo no se concluye: la calibración sirve para decidir, tras varios
 ciclos, si v2 (p<0,05 o +6) bloquea señal real. No se relaja la política por un
 caso; se ajusta con datos acumulados.
+
+## 15. Guardián multi-banco y aceptación v3 (ciclo 7)
+
+Se añadió `guard_family_b.json` (CANARY5, 32 tareas, disjunto de todos los
+bancos) junto a `guard_family` (CANARY3). La aceptación v3 exige no-regresión en
+los cinco guardianes y evidencia (p<0,05 o +6) en **al menos dos** de ellos.
+Motivo: el ciclo 2 mejoró CANARY3 pero no CANARY4 en L3b; un guardián de una
+sola familia no basta. El coste es una evaluación más por ciclo.

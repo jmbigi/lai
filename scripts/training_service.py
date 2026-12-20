@@ -61,6 +61,7 @@ GUARD_ID = SERVICE_DIR / "guard_id.json"
 GUARD_STYLE = SERVICE_DIR / "guard_style.json"
 GUARD_OOD = SERVICE_DIR / "guard_ood.json"
 GUARD_FAMILY = SERVICE_DIR / "guard_family.json"
+GUARD_FAMILY_B = SERVICE_DIR / "guard_family_b.json"
 
 INITIAL_DATA = [
     ROOT / "experiments" / "especializacion" / "data" / "toolcall_curated_v7.jsonl",
@@ -430,6 +431,21 @@ def decide(
     )
     if not (no_regression and strict):
         return False, f"rechazado: {reason}"
+    if policy == "v3":
+        evidence = 0
+        evidence_guards: list[str] = []
+        for key in ("id", "style", "ood", "family", "family_b"):
+            gain = cand.get(key, 0) - best.get(key, 0)
+            p_value = (p_values or {}).get(key)
+            if gain > 0 and ((p_value is not None and p_value < 0.05) or gain >= 6):
+                evidence += 1
+                evidence_guards.append(key)
+        if evidence < 2:
+            return False, (
+                f"rechazado (v3): evidencia en {evidence} guardián(es) {evidence_guards} "
+                f"(se exigen >=2 bancos distintos); {reason}"
+            )
+        return True, f"mejora en {evidence_guards} sin regresión (v3): {reason}"
     if policy == "v2":
         significant = any(
             value is not None and value < 0.05 for value in (p_values or {}).values()
@@ -454,6 +470,7 @@ def measure_model(model: str, tag: str) -> dict:
     for name, guard in (
         ("id", GUARD_ID), ("style", GUARD_STYLE),
         ("ood", GUARD_OOD), ("family", GUARD_FAMILY),
+        ("family_b", GUARD_FAMILY_B),
     ):
         code = run(
             [sys.executable, str(AGENTIC_AB), "--tasks", str(guard), "--only-arm", "adapted",
@@ -770,11 +787,15 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
         "ood": ood["base"]["success"],
         "family": family["base"]["success"],
     }
+    family_b = evaluate_pair(best_model, cand_model, GUARD_FAMILY_B, f"cycle{cycle}_family_b")
+    cand_metrics["family_b"] = family_b["adapted"]["success"]
+    best_metrics["family_b"] = family_b["base"]["success"]
     p_values = {
         "id": basic.get("mcnemar_p"),
         "style": style.get("mcnemar_p"),
         "ood": ood.get("mcnemar_p"),
         "family": family.get("mcnemar_p"),
+        "family_b": family_b.get("mcnemar_p"),
     }
     accepted, reason = decide(best_metrics, cand_metrics, p_values, args.accept_policy)
     promoted = None
@@ -912,7 +933,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--gpu-min-mb", type=int, default=4500)
     parser.add_argument("--recovery-deadline-s", type=int, default=1800)
     parser.add_argument(
-        "--accept-policy", choices=["v1", "v2"], default="v2",
+        "--accept-policy", choices=["v1", "v2", "v3"], default="v3",
         help="v1: mejora estricta; v2: ademas p<0.05 o margen +5 (evita ruido)",
     )
     parser.add_argument("--no-research", action="store_true",

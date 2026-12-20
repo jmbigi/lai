@@ -28,7 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from agentic_family_bank import CANARY, CANARY2, CANARY3, FLYWHEEL  # noqa: E402
+from agentic_family_bank import CANARY, CANARY2, CANARY3, CANARY5, FLYWHEEL  # noqa: E402
 from data_flywheel import make_bank_task  # noqa: E402
 
 OUT_DIR = ROOT / "experiments" / "especializacion" / "service"
@@ -161,31 +161,38 @@ def main() -> int:
     # Familia OOD con estilo visto: CANARY2 + estilos de entrenamiento. Es el
     # guardián discriminativo para no-regresión (el doble OOD suele dar 0/32).
     family_tasks = build_tasks(SEED_ID + 1, style_ood=False, prefix="gFA", pool=CANARY3)
+    family_b_tasks = build_tasks(SEED_ID + 2, style_ood=False, prefix="gFB", pool=CANARY5)
     validate(id_tasks)
     validate(style_tasks)
     validate(ood_tasks, pool=CANARY3)
     validate(family_tasks, pool=CANARY3)
+    validate(family_b_tasks, pool=CANARY5)
     data_files = [
         ROOT / "experiments" / "especializacion" / "data" / "flywheel_v10_train.jsonl",
         OUT_DIR / "dataset.jsonl",
         ROOT / "experiments" / "especializacion" / "data" / "recovery_v11.jsonl",
     ]
-    assert_no_leakage(id_tasks + style_tasks + ood_tasks + family_tasks, data_files)
+    assert_no_leakage(
+        id_tasks + style_tasks + ood_tasks + family_tasks + family_b_tasks, data_files
+    )
 
     sha_id = write_set(OUT_DIR / "guard_id.json", id_tasks, "service_guard_id")
     sha_style = write_set(OUT_DIR / "guard_style.json", style_tasks, "service_guard_style")
     sha_ood = write_set(OUT_DIR / "guard_ood.json", ood_tasks, "service_guard_ood")
     sha_family = write_set(OUT_DIR / "guard_family.json", family_tasks, "service_guard_family")
+    sha_family_b = write_set(OUT_DIR / "guard_family_b.json", family_b_tasks, "service_guard_family_b")
     manifest = {
         "created_at": "2026-12-20",
         "n_id": len(id_tasks),
         "n_style": len(style_tasks),
         "n_ood": len(ood_tasks),
         "n_family": len(family_tasks),
+        "n_family_b": len(family_b_tasks),
         "sha256_id": sha_id,
         "sha256_style": sha_style,
         "sha256_ood": sha_ood,
         "sha256_family": sha_family,
+        "sha256_family_b": sha_family_b,
         "families": sorted({task["family"] for task in id_tasks}),
         "families_ood": sorted({task["family"] for task in ood_tasks}),
         "validated": "32/32 referencia pasa; 32/32 roto falla (por set)",
@@ -194,6 +201,7 @@ def main() -> int:
             "style": "familias de entrenamiento, 5 estilos de L1",
             "ood": "familias CANARY3 (no entrenadas, disjuntas de L1/L2), 5 estilos de L1",
             "family": "familias CANARY3 (no entrenadas, disjuntas de L1/L2), 8 estilos de entrenamiento",
+            "family_b": "familias CANARY5 (segundo banco, disjunto de todo), 8 estilos de entrenamiento",
         },
     }
     (OUT_DIR / "guard_manifest.json").write_text(

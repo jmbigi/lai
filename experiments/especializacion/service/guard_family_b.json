@@ -1,0 +1,329 @@
+{
+  "schema": "lai.agentic_ab_tasks.v1",
+  "created_at": "2026-12-20",
+  "role": "service_guard_family_b",
+  "preregistration": "DOCS/PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md",
+  "count": 32,
+  "tasks": [
+    {
+      "id": "gFB00",
+      "kind": "max_menos_min",
+      "family": "max_menos_min",
+      "task": "Para pago_11.py, escribe max_menos_min(x) devolviendo la diferencia entre el mayor y el menor",
+      "files": {
+        "pago_11.py": "def max_menos_min(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_11 import max_menos_min\n_got = max_menos_min([3, 9, 1])\nassert _got == 8, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB01",
+      "kind": "ordenar_texto",
+      "family": "ordenar_texto",
+      "task": "Dentro de envio2_75.py crea ordenar_texto, que transforma x en las letras del texto ordenadas",
+      "files": {
+        "envio2_75.py": "def ordenar_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_75 import ordenar_texto\n_got = ordenar_texto('cba')\nassert _got == 'abc', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB02",
+      "kind": "contar_repetidos",
+      "family": "contar_repetidos",
+      "task": "Programa contar_repetidos(x) dentro de almacen_94.py para obtener cuántos elementos se repiten",
+      "files": {
+        "almacen_94.py": "def contar_repetidos(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_94 import contar_repetidos\n_got = contar_repetidos([1, 1, 2, 3])\nassert _got == 1, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB03",
+      "kind": "suma_rango",
+      "family": "suma_rango",
+      "task": "Escribe proveedor2_21.py definiendo suma_rango(x) que devuelva la suma de 1 hasta el número",
+      "files": {
+        "proveedor2_21.py": "def suma_rango(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_21 import suma_rango\n_got = suma_rango(5)\nassert _got == 15, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB04",
+      "kind": "es_multiplo_tres",
+      "family": "es_multiplo_tres",
+      "task": "factura3_86.py debe incluir es_multiplo_tres(x); su salida esperada es True si el número es múltiplo de 3",
+      "files": {
+        "factura3_86.py": "def es_multiplo_tres(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_86 import es_multiplo_tres\n_got = es_multiplo_tres(9)\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB05",
+      "kind": "primera_palabra",
+      "family": "primera_palabra",
+      "task": "almacen_62.py debe incluir primera_palabra(x); su salida esperada es la primera palabra",
+      "files": {
+        "almacen_62.py": "def primera_palabra(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_62 import primera_palabra\n_got = primera_palabra('hola mundo')\nassert _got == 'hola', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB06",
+      "kind": "quitar_ultimo",
+      "family": "quitar_ultimo",
+      "task": "Dentro de carpeta_40.py crea quitar_ultimo, que transforma x en el texto sin su último carácter",
+      "files": {
+        "carpeta_40.py": "def quitar_ultimo(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_40 import quitar_ultimo\n_got = quitar_ultimo('hola')\nassert _got == 'hol', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB07",
+      "kind": "valor_max_dict",
+      "family": "valor_max_dict",
+      "task": "Dentro de contador2_22.py crea valor_max_dict, que transforma x en la clave cuyo valor es el mayor",
+      "files": {
+        "contador2_22.py": "def valor_max_dict(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_22 import valor_max_dict\n_got = valor_max_dict({'a': 3, 'b': 7})\nassert _got == 'b', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB08",
+      "kind": "dict_solo_positivos",
+      "family": "dict_solo_positivos",
+      "task": "Codifica en proveedor2_60.py una función llamada dict_solo_positivos que produzca el diccionario con los valores positivos",
+      "files": {
+        "proveedor2_60.py": "def dict_solo_positivos(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_60 import dict_solo_positivos\n_got = dict_solo_positivos({'a': -1, 'b': 2})\nassert _got == {'b': 2}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB09",
+      "kind": "contar_minusculas",
+      "family": "contar_minusculas",
+      "task": "Programa contar_minusculas(x) dentro de remito2_46.py para obtener cuántas letras minúsculas hay",
+      "files": {
+        "remito2_46.py": "def contar_minusculas(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_46 import contar_minusculas\n_got = contar_minusculas('HolaMundo')\nassert _got == 7, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB10",
+      "kind": "rotar_lista",
+      "family": "rotar_lista",
+      "task": "Para control_45.py, escribe rotar_lista(x) devolviendo la lista rotada un lugar a la izquierda",
+      "files": {
+        "control_45.py": "def rotar_lista(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_45 import rotar_lista\n_got = rotar_lista([1, 2, 3])\nassert _got == [2, 3, 1], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB11",
+      "kind": "promedio_positivos",
+      "family": "promedio_positivos",
+      "task": "Codifica en proveedor2_68.py una función llamada promedio_positivos que produzca la media de los elementos",
+      "files": {
+        "proveedor2_68.py": "def promedio_positivos(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_68 import promedio_positivos\n_got = promedio_positivos([2, 4])\nassert _got == 3.0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB12",
+      "kind": "es_creciente",
+      "family": "es_creciente",
+      "task": "Programa es_creciente(x) dentro de proveedor2_79.py para obtener True si la lista está ordenada de menor a mayor",
+      "files": {
+        "proveedor2_79.py": "def es_creciente(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_79 import es_creciente\n_got = es_creciente([1, 2, 2, 3])\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB13",
+      "kind": "contar_letra_a",
+      "family": "contar_letra_a",
+      "task": "Crea factura3_96.py con una función contar_letra_a(x) que devuelva cuántas veces aparece la letra a",
+      "files": {
+        "factura3_96.py": "def contar_letra_a(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_96 import contar_letra_a\n_got = contar_letra_a('banana')\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB14",
+      "kind": "triple_texto",
+      "family": "triple_texto",
+      "task": "Dentro de factura3_62.py crea triple_texto, que transforma x en el texto repetido tres veces",
+      "files": {
+        "factura3_62.py": "def triple_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_62 import triple_texto\n_got = triple_texto('ab')\nassert _got == 'ababab', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB15",
+      "kind": "resto_siete",
+      "family": "resto_siete",
+      "task": "Para cliente2_34.py, escribe resto_siete(x) devolviendo el resto de dividir entre 7",
+      "files": {
+        "cliente2_34.py": "def resto_siete(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_34 import resto_siete\n_got = resto_siete(23)\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB16",
+      "kind": "max_menos_min",
+      "family": "max_menos_min",
+      "task": "Para legajo_58.py, escribe max_menos_min(x) devolviendo la diferencia entre el mayor y el menor",
+      "files": {
+        "legajo_58.py": "def max_menos_min(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_58 import max_menos_min\n_got = max_menos_min([3, 9, 1])\nassert _got == 8, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB17",
+      "kind": "ordenar_texto",
+      "family": "ordenar_texto",
+      "task": "Codifica en contador2_94.py una función llamada ordenar_texto que produzca las letras del texto ordenadas",
+      "files": {
+        "contador2_94.py": "def ordenar_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_94 import ordenar_texto\n_got = ordenar_texto('cba')\nassert _got == 'abc', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB18",
+      "kind": "contar_repetidos",
+      "family": "contar_repetidos",
+      "task": "Implementa en almacen_42.py la función contar_repetidos(x) que devuelva cuántos elementos se repiten",
+      "files": {
+        "almacen_42.py": "def contar_repetidos(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_42 import contar_repetidos\n_got = contar_repetidos([1, 1, 2, 3])\nassert _got == 1, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB19",
+      "kind": "suma_rango",
+      "family": "suma_rango",
+      "task": "Codifica en carpeta_37.py una función llamada suma_rango que produzca la suma de 1 hasta el número",
+      "files": {
+        "carpeta_37.py": "def suma_rango(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_37 import suma_rango\n_got = suma_rango(5)\nassert _got == 15, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB20",
+      "kind": "es_multiplo_tres",
+      "family": "es_multiplo_tres",
+      "task": "Crea cliente2_64.py con una función es_multiplo_tres(x) que devuelva True si el número es múltiplo de 3",
+      "files": {
+        "cliente2_64.py": "def es_multiplo_tres(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_64 import es_multiplo_tres\n_got = es_multiplo_tres(9)\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB21",
+      "kind": "primera_palabra",
+      "family": "primera_palabra",
+      "task": "Dentro de almacen_35.py crea primera_palabra, que transforma x en la primera palabra",
+      "files": {
+        "almacen_35.py": "def primera_palabra(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_35 import primera_palabra\n_got = primera_palabra('hola mundo')\nassert _got == 'hola', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB22",
+      "kind": "quitar_ultimo",
+      "family": "quitar_ultimo",
+      "task": "Codifica en carpeta_98.py una función llamada quitar_ultimo que produzca el texto sin su último carácter",
+      "files": {
+        "carpeta_98.py": "def quitar_ultimo(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_98 import quitar_ultimo\n_got = quitar_ultimo('hola')\nassert _got == 'hol', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB23",
+      "kind": "valor_max_dict",
+      "family": "valor_max_dict",
+      "task": "Programa valor_max_dict(x) dentro de almacen_94.py para obtener la clave cuyo valor es el mayor",
+      "files": {
+        "almacen_94.py": "def valor_max_dict(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_94 import valor_max_dict\n_got = valor_max_dict({'a': 3, 'b': 7})\nassert _got == 'b', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB24",
+      "kind": "dict_solo_positivos",
+      "family": "dict_solo_positivos",
+      "task": "Dentro de contador2_36.py crea dict_solo_positivos, que transforma x en el diccionario con los valores positivos",
+      "files": {
+        "contador2_36.py": "def dict_solo_positivos(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_36 import dict_solo_positivos\n_got = dict_solo_positivos({'a': -1, 'b': 2})\nassert _got == {'b': 2}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB25",
+      "kind": "contar_minusculas",
+      "family": "contar_minusculas",
+      "task": "Escribe pago_99.py definiendo contar_minusculas(x) que devuelva cuántas letras minúsculas hay",
+      "files": {
+        "pago_99.py": "def contar_minusculas(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_99 import contar_minusculas\n_got = contar_minusculas('HolaMundo')\nassert _got == 7, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB26",
+      "kind": "rotar_lista",
+      "family": "rotar_lista",
+      "task": "Codifica en remito2_80.py una función llamada rotar_lista que produzca la lista rotada un lugar a la izquierda",
+      "files": {
+        "remito2_80.py": "def rotar_lista(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_80 import rotar_lista\n_got = rotar_lista([1, 2, 3])\nassert _got == [2, 3, 1], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB27",
+      "kind": "promedio_positivos",
+      "family": "promedio_positivos",
+      "task": "Crea almacen_13.py con una función promedio_positivos(x) que devuelva la media de los elementos",
+      "files": {
+        "almacen_13.py": "def promedio_positivos(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_13 import promedio_positivos\n_got = promedio_positivos([2, 4])\nassert _got == 3.0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB28",
+      "kind": "es_creciente",
+      "family": "es_creciente",
+      "task": "Dentro de almacen_91.py crea es_creciente, que transforma x en True si la lista está ordenada de menor a mayor",
+      "files": {
+        "almacen_91.py": "def es_creciente(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_91 import es_creciente\n_got = es_creciente([1, 2, 2, 3])\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB29",
+      "kind": "contar_letra_a",
+      "family": "contar_letra_a",
+      "task": "Programa contar_letra_a(x) dentro de remito2_89.py para obtener cuántas veces aparece la letra a",
+      "files": {
+        "remito2_89.py": "def contar_letra_a(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_89 import contar_letra_a\n_got = contar_letra_a('banana')\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB30",
+      "kind": "triple_texto",
+      "family": "triple_texto",
+      "task": "Crea cliente2_83.py con una función triple_texto(x) que devuelva el texto repetido tres veces",
+      "files": {
+        "cliente2_83.py": "def triple_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_83 import triple_texto\n_got = triple_texto('ab')\nassert _got == 'ababab', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gFB31",
+      "kind": "resto_siete",
+      "family": "resto_siete",
+      "task": "Para factura3_97.py, escribe resto_siete(x) devolviendo el resto de dividir entre 7",
+      "files": {
+        "factura3_97.py": "def resto_siete(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_97 import resto_siete\n_got = resto_siete(23)\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    }
+  ]
+}

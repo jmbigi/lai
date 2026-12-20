@@ -29,7 +29,7 @@ def test_decide_accepts_strict_improvement_without_regression():
 
 def test_decide_rejects_ties_and_regressions():
     ts = _load()
-    best = {"id": 10, "style": 8, "ood": 5, "family": 9}
+    best = {"id": 10, "style": 8, "ood": 5, "family": 9, "family_b": 5}
     for cand in (
         {"id": 10, "style": 8, "ood": 5, "family": 9},
         {"id": 9, "style": 9, "ood": 5},
@@ -50,13 +50,13 @@ def test_decide_accepts_only_without_ood_regression():
 
 def test_policy_v2_rejects_small_noise_and_accepts_evidence():
     ts = _load()
-    best = {"id": 9, "style": 0, "ood": 0, "family": 3}
-    noise = {"id": 11, "style": 0, "ood": 0, "family": 8}  # +2 id, +5 family
+    best = {"id": 9, "style": 0, "ood": 0, "family": 3, "family_b": 2}
+    noise = {"id": 11, "style": 0, "ood": 0, "family": 8, "family_b": 2}  # +2 id, +5 family
     assert ts.decide(best, noise, {"id": 0.77, "family": 0.125}, "v2")[0] is False
     assert ts.decide(best, noise, {"id": 0.77, "family": 0.04}, "v2")[0] is True
-    margin = {"id": 15, "style": 0, "ood": 0, "family": 3}  # +6 id
+    margin = {"id": 15, "style": 0, "ood": 0, "family": 3, "family_b": 2}  # +6 id
     assert ts.decide(best, margin, {"id": 0.9, "family": 0.2}, "v2")[0] is True
-    regression = {"id": 11, "style": 0, "ood": 0, "family": 2}
+    regression = {"id": 11, "style": 0, "ood": 0, "family": 2, "family_b": 2}
     assert ts.decide(best, regression, {"id": 0.01, "family": 0.01}, "v2")[0] is False
 
 
@@ -180,3 +180,14 @@ def test_should_use_4bit_threshold():
     assert ts.should_use_4bit(2000) is True
     assert ts.should_use_4bit(6000) is False
     assert ts.should_use_4bit(None) is False
+
+
+def test_policy_v3_requires_two_guard_banks():
+    ts = _load()
+    best = {"id": 9, "style": 0, "ood": 0, "family": 3, "family_b": 2}
+    single = {"id": 15, "style": 0, "ood": 0, "family": 3, "family_b": 2}  # +6 solo id
+    assert ts.decide(best, single, {"id": 0.9}, "v3")[0] is False
+    two = {"id": 15, "style": 0, "ood": 0, "family": 3, "family_b": 8}  # +6 id y +6 family_b
+    assert ts.decide(best, two, {"id": 0.9, "family_b": 0.9}, "v3")[0] is True
+    significant = {"id": 11, "style": 0, "ood": 0, "family": 8, "family_b": 9}
+    assert ts.decide(best, significant, {"id": 0.04, "family": 0.04}, "v3")[0] is True

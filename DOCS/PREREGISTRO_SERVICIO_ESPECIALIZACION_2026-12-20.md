@@ -177,3 +177,21 @@ sobre el mismo test; L1 (familias distintas) no mostró mejora significativa
 
 El resultado L2 del ciclo 2 queda como evidencia **interna/seleccionada**, no
 como confirmación de transferencia. No se usa para subir notas.
+
+## 11. Enmienda v3: guardián multi-banco (2026-12-20, antes del ciclo 7)
+
+El ciclo 2 mejoró `guard_family` (CANARY3) pero **no** CANARY4 en L3b: un
+guardián de una sola familia se sobreajusta (L-2026-161). Se añade un **segundo
+banco de familias** (CANARY5, 16 familias disjuntas de todo) como
+`guard_family_b` (32 tareas con estilos de entrenamiento).
+
+Desde el ciclo 7, la aceptación **v3** exige:
+
+- no-regresión en `id`, `style`, `ood`, `family` y `family_b`;
+- **evidencia en al menos 2 guardianes distintos**, donde evidencia =
+  McNemar p<0,05 a favor **o** mejora ≥+6 tareas;
+- empates y evidencia en un solo banco se rechazan.
+
+Esto reduce la promoción de candidatos que solo mejoran una familia. No cambia
+los tests externos (L1/L3b) ni autoriza claims: la confirmación externa sigue
+siendo necesaria para subir notas.

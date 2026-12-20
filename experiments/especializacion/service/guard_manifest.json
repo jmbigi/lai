@@ -4,10 +4,12 @@
   "n_style": 32,
   "n_ood": 32,
   "n_family": 32,
+  "n_family_b": 32,
   "sha256_id": "91183d1da6f0383cd7b524846a63ae7abc82610a19062c5c71800e0f5c3c75fa",
   "sha256_style": "94fcc83e4ad65f23aecbe3a9b0baf89debb0de40c0e57c67e0b6c68e9794d487",
   "sha256_ood": "711865027e2551ea2ce44ef8316cf6dba9dfadfe80375674797e1ab07f28e451",
   "sha256_family": "1b24abd4a33de1d0fcf47d729b0302775b3f2d5710833f2d7128ea3169801d73",
+  "sha256_family_b": "76255c7921a0b8ee97ceabd0d2f0386adebee2ea15643009dce09bc868236394",
   "families": [
     "capitalizar",
     "claves_dict",
@@ -65,6 +67,7 @@
     "id": "familias de entrenamiento, estilos de entrenamiento",
     "style": "familias de entrenamiento, 5 estilos de L1",
     "ood": "familias CANARY3 (no entrenadas, disjuntas de L1/L2), 5 estilos de L1",
-    "family": "familias CANARY3 (no entrenadas, disjuntas de L1/L2), 8 estilos de entrenamiento"
+    "family": "familias CANARY3 (no entrenadas, disjuntas de L1/L2), 8 estilos de entrenamiento",
+    "family_b": "familias CANARY5 (segundo banco, disjunto de todo), 8 estilos de entrenamiento"
   }
 }
