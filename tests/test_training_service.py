@@ -81,6 +81,37 @@ def test_ensure_dataset_dedups_and_keeps_sources(tmp_path, monkeypatch):
     assert again == 2
 
 
+def test_ensure_dataset_merges_existing_recovery_incrementally(tmp_path, monkeypatch):
+    ts = _load()
+    dataset = tmp_path / "dataset.jsonl"
+    initial = tmp_path / "initial.jsonl"
+    recovery = tmp_path / "recovery_v11.jsonl"
+    existing = {"prompt": "p", "completion": "c"}
+    duplicate_recovery = {"prompt": "p", "completion": "c"}
+    new_recovery = {"prompt": "r", "completion": "e"}
+
+    dataset.write_text(json.dumps(existing) + "\n", encoding="utf-8")
+    initial.write_text("", encoding="utf-8")
+    recovery.write_text(
+        json.dumps(duplicate_recovery) + "\n" + json.dumps(new_recovery) + "\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(ts, "DATASET", dataset)
+    monkeypatch.setattr(ts, "INITIAL_DATA", [initial])
+    monkeypatch.setattr(ts, "RECOVERY_DATA", recovery)
+
+    rows = ts.ensure_dataset()
+    assert rows == 2
+    stored = [json.loads(line) for line in dataset.read_text(encoding="utf-8").splitlines()]
+    assert stored == [existing, new_recovery]
+
+    again = ts.ensure_dataset()
+    assert again == 2
+    stored_again = [json.loads(line) for line in dataset.read_text(encoding="utf-8").splitlines()]
+    assert stored_again == stored
+
+
 def test_knowledge_pack_combines_plan_and_local_mining(tmp_path):
     ts = _load()
     pack = ts.knowledge_pack(

@@ -200,37 +200,47 @@ def wait_for_resources(state: dict, gpu_min_mb: int) -> bool:
     return False
 
 
+def _read_jsonl_rows(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
+
 def ensure_dataset() -> int:
-    if DATASET.exists():
-        rows = [json.loads(line) for line in DATASET.read_text(encoding="utf-8").splitlines() if line.strip()]
-        return len(rows)
     rows: list[dict] = []
     seen: set[str] = set()
-    for path in INITIAL_DATA:
-        if not path.exists():
-            raise SystemExit(f"falta el dataset inicial: {path}")
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            key = dedup_key(row)
-            if key not in seen:
-                seen.add(key)
-                rows.append(row)
+    if DATASET.exists():
+        rows = _read_jsonl_rows(DATASET)
+        seen = {dedup_key(row) for row in rows}
+    else:
+        for path in INITIAL_DATA:
+            if not path.exists():
+                raise SystemExit(f"falta el dataset inicial: {path}")
+            for row in _read_jsonl_rows(path):
+                key = dedup_key(row)
+                if key not in seen:
+                    seen.add(key)
+                    rows.append(row)
+
+    added_recovery = 0
     if RECOVERY_DATA.exists():
-        for line in RECOVERY_DATA.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
-                continue
-            row = json.loads(line)
+        for row in _read_jsonl_rows(RECOVERY_DATA):
             key = dedup_key(row)
             if key not in seen:
                 seen.add(key)
                 rows.append(row)
-    DATASET.parent.mkdir(parents=True, exist_ok=True)
-    DATASET.write_text(
-        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
-        encoding="utf-8",
-    )
+                added_recovery += 1
+
+    if not DATASET.exists() or added_recovery:
+        DATASET.parent.mkdir(parents=True, exist_ok=True)
+        DATASET.write_text(
+            "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+            encoding="utf-8",
+        )
     return len(rows)
 
 

@@ -566,4 +566,14 @@ Assisted-by: Command Code (commandcode.ai)
 - **Interpretación**: el test visible y más iteraciones no rescataron la reparación coordinada; los timeouts largos sugieren bucles costosos. La integridad del harness es fuerte (0 manipulación, oráculo fuera del workspace), pero la generación/autoreparación de parches multiarchivo con modelo local sigue débil.
 - **Evidencia**: `DOCS/MEDICION_EDICION_MULTIARCHIVO_H9_2026-12-20.md`, prereg H9, `scripts/edit_multifile_real_campaign.py`, `tests/test_edit_multifile_campaign.py`; crudos en scratch `edit_h9_real30_2026-12-20.{json,log}`.
 
+---
+
+## Addendum 2026-12-20 (32) — Fusión incremental de recuperación en el servicio de especialización
+
+**Regla 10/15/18/22/30/31.** Revisión del servicio de minería: `research_miner` propone/pre-registra hipótesis y `unblocker` aporta diagnóstico/plan; el ciclo ya generaba recuperación con `recovery_flywheel`, pero `ensure_dataset` solo leía `RECOVERY_DATA` en la construcción inicial de `dataset.jsonl`. Si el dataset acumulado ya existía, un `recovery_v11.jsonl` posterior quedaba ignorado hasta que el generador corriera dentro de un ciclo.
+
+- **Mejora**: `ensure_dataset` carga siempre el dataset existente, conserva la carga de datos iniciales solo en el primer arranque y combina `RECOVERY_DATA` de forma incremental con dedup por `prompt+completion`; reescribe `dataset.jsonl` únicamente cuando hay filas nuevas o el archivo no existía. No borra datos, no ejecuta modelo ni cambia promoción/notas.
+- **Verificación offline**: `python3 -m py_compile` OK; `pytest tests/test_training_service.py tests/test_research_miner.py tests/test_unblocker.py -q` → **19 passed** (incluye `test_ensure_dataset_merges_existing_recovery_incrementally`); `ruff check .` All checks passed.
+- **Alcance**: no se ejecutó entrenamiento ni carga LLM; los artefactos `recovery_v11.*` y el runtime del servicio se versionan por separado cuando el productor confirme su cierre. Esta mejora es de integración/trazabilidad, no sube por sí sola las notas de categorías.
+
 Assisted-by: Command Code (commandcode.ai)
