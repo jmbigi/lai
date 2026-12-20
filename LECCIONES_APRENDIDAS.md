@@ -734,3 +734,13 @@ experimento nuevo. Registrada como `L-2026-146`.
   pipes y la Regla 31 huérfana.
 - **KPIs y timeouts engañosos (L-2026-156):** se recomputan, separan errores
   recientes y se rechazan evaluaciones con >20 % de timeouts por contención.
+
+## 2026-12-20 — LAI acierta el código pero falla el nombre del archivo
+
+Pedido a LAI local: `suma(a, b)` con test. `lai code` falló el contrato 0/1 en
+3 iteraciones con v10 y con base 0.5B. Con `lai auto`, el contenido era
+correcto (`def suma(a, b): return a + b`) pero se escribió en `summa.py` en
+vez de `suma_lai.py`; el modelo repitió la misma edición y el guard de
+estancamiento detuvo el bucle. Al copiar el contenido al archivo pedido, el
+test pasa. Lección L-2026-157: la ruta exacta es parte del contrato; el arnés
+hizo bien en fallar cerrado.

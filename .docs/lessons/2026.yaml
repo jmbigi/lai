@@ -2793,3 +2793,24 @@
     brazo para no confundir contencion con calidad del modelo.
   estado: implementada
   fecha: 2026-12-20
+
+- id: L-2026-157
+  proyecto: lai
+  fase: medicion
+  categoria: edicion
+  problema: >-
+    Se pidio a LAI local (v10 y base 0.5B) una funcion suma(a,b) con test. El
+    comando `lai code` fallo el contrato 0/1 en 3 iteraciones (ambos modelos).
+    Con `lai auto`, el modelo escribio el contenido CORRECTO pero en
+    `summa.py` en vez del archivo pedido `suma_lai.py`, repitio la misma
+    edicion y el bucle se detuvo por estancamiento. El contenido pasaba el
+    test al copiarlo al nombre correcto.
+  recomendacion: >-
+    El contenido correcto no basta: el nombre/ruta del artefacto es parte del
+    contrato. El arnes hizo bien en fallar cerrado (artefacto no nombrado y
+    tests no ejecutados) y el guard de estancamiento evito repetir. Mejora:
+    reforzar la adherencia a la ruta exacta (prompt + verificacion
+    determinista) y usar esto como caso de entrenamiento/evaluacion de edicion;
+    no relajar el check para que "parezca" que funciona.
+  estado: implementada
+  fecha: 2026-12-20
