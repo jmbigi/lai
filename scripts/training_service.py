@@ -705,6 +705,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--status", action="store_true")
+    parser.add_argument("--kpis", action="store_true")
     parser.add_argument("--stop", action="store_true")
     parser.add_argument("--max-cycles", type=int, default=0)
     parser.add_argument("--cycle-minutes", type=int, default=60)
@@ -723,7 +724,12 @@ def main(argv: list[str] | None = None) -> int:
     state = load_state()
 
     if args.status:
-        print(json.dumps(state, indent=2, ensure_ascii=False))
+        kpis = unblocker.kpi_snapshot(SERVICE_DIR)
+        atomic_write_json(SERVICE_DIR / "kpis.json", kpis)
+        print(json.dumps({**state, "kpis": kpis}, indent=2, ensure_ascii=False))
+        return 0
+    if args.kpis:
+        print(json.dumps(unblocker.kpi_snapshot(SERVICE_DIR), indent=2, ensure_ascii=False))
         return 0
     if args.stop:
         if PID_FILE.exists():

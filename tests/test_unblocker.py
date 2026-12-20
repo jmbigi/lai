@@ -79,3 +79,15 @@ def test_kpi_snapshot_reads_registry(tmp_path):
     assert kpis["accepted"] == 1 and kpis["rejected"] == 1
     assert kpis["acceptance_rate"] == 0.5
     assert kpis["dataset_rows"] == 3
+
+def test_kpis_include_research_state(tmp_path):
+    u = _load()
+    (tmp_path / "knowledge_preregistry").mkdir()
+    (tmp_path / "knowledge_preregistry" / "h1.md").write_text("x", encoding="utf-8")
+    (tmp_path / "knowledge.jsonl").write_text(
+        json.dumps({"hypothesis_id": "h1", "outcome": "a_favor"}) + "\n", encoding="utf-8"
+    )
+    kpis = u.kpi_snapshot(tmp_path)
+    assert kpis["preregistries"] == 1
+    assert kpis["knowledge_entries"] == 1
+    assert isinstance(kpis["pending_hypotheses"], int)

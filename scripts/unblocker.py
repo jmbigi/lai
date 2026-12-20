@@ -249,6 +249,35 @@ def kpi_snapshot(service_dir: Path) -> dict:
     rows_dataset = 0
     if dataset.exists():
         rows_dataset = sum(1 for line in dataset.read_text(encoding="utf-8").splitlines() if line.strip())
+    prereg = service_dir / "knowledge_preregistry"
+    prereg_count = len(list(prereg.glob("*.md"))) if prereg.exists() else 0
+    ledger = service_dir / "knowledge.jsonl"
+    tried: set[str] = set()
+    if ledger.exists():
+        for line in ledger.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                tried.add(json.loads(line).get("hypothesis_id", ""))
+    pending = None
+    try:
+        import importlib.util
+        import sys
+
+        scripts_dir = Path(__file__).resolve().parent
+        if str(scripts_dir) not in sys.path:
+            sys.path.insert(0, str(scripts_dir))
+        spec = importlib.util.spec_from_file_location(
+            "research_miner_for_kpis", scripts_dir / "research_miner.py"
+        )
+        module = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
+        pending = len(
+            [item for item in module.open_questions(service_dir)
+             if item["hypothesis_id"] not in tried]
+        )
+    except (ImportError, OSError, AssertionError):
+        pending = None
     return {
         "cycles": len(cycles),
         "accepted": accepted,
@@ -259,6 +288,9 @@ def kpi_snapshot(service_dir: Path) -> dict:
         "last_accepted_cycle": max(
             (row["cycle"] for row in cycles if row.get("accepted") is True), default=None
         ),
+        "preregistries": prereg_count,
+        "pending_hypotheses": pending,
+        "knowledge_entries": len(tried) - (1 if "" in tried else 0),
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
 
