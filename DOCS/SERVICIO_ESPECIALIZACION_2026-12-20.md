@@ -176,3 +176,16 @@ potencia. Se declara.
 - **Evidencia minada.** `research_miner.mine_evidence()` extrae líneas con
   `p=`, `McNemar` o `IC95` de las mediciones recientes y las incluye en la
   minería del ciclo.
+
+## 11. Guardián OOD y decisión endurecida (2026-12-20)
+
+Auditoría del guardián: `guard_id`/`guard_style` usan familias del banco de
+entrenamiento, así que no detectaban pérdida de generalización. Se añadió
+`guard_ood.json` (32 tareas de familias **CANARY2**, nunca entrenadas, con los
+5 estilos de L1), validado 32/32 referencia y 32/32 roto y disjunto de
+FLYWHEEL.
+
+La aceptación ahora exige mejora estricta **y** no-regresión en los **tres**
+guardianes (`id`, `style`, `ood`). El OOD no afirma transferencia: es un
+control de no-regresión. Enmienda registrada en el pre-registro antes del
+primer ciclo.

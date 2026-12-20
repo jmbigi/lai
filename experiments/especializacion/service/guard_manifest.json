@@ -2,8 +2,10 @@
   "created_at": "2026-12-20",
   "n_id": 32,
   "n_style": 32,
+  "n_ood": 32,
   "sha256_id": "09b42809f55772e6b7295d9219d4d9dd9ba491fc3f0d0374931ce29cc58c76e7",
   "sha256_style": "769218adf1b57bfebc246c9c41f982e892f756a383c63fa04157e32d049852d3",
+  "sha256_ood": "d66a999fe6291486c95eb5f3cbcc677fa5c9dbf0a04d410ce9bad2555ed5e1fe",
   "families": [
     "capitalizar",
     "claves_dict",
@@ -38,5 +40,44 @@
     "unica_lista",
     "valores_dict"
   ],
-  "validated": "32/32 referencia pasa; 32/32 roto falla (por set)"
+  "families_ood": [
+    "algun_negativo",
+    "claves_largas",
+    "claves_ordenadas",
+    "contar_cero",
+    "contar_digitos",
+    "contar_espacios",
+    "doble_mas_uno",
+    "es_vocal",
+    "inverso_num",
+    "invertir_palabras",
+    "largo_sin_espacios",
+    "mayor_que_cien",
+    "mayor_valor_dict",
+    "media_entera",
+    "menor_valor_dict",
+    "mitad_entera",
+    "par_impar_texto",
+    "pares_clave_valor",
+    "penultimo_lista",
+    "posiciones_impares",
+    "primera_mayuscula",
+    "quitar_ceros",
+    "quitar_punto",
+    "raiz_truncada",
+    "repetir_guion",
+    "resto_tres",
+    "sin_none_lista",
+    "suma_cuadrados",
+    "suma_uno_a_largo",
+    "todas_positivas",
+    "ultima_palabra",
+    "valor_doble_dict"
+  ],
+  "validated": "32/32 referencia pasa; 32/32 roto falla (por set)",
+  "guard_sets": {
+    "id": "familias de entrenamiento, estilos de entrenamiento",
+    "style": "familias de entrenamiento, 5 estilos de L1",
+    "ood": "familias CANARY2 (no entrenadas), 5 estilos de L1"
+  }
 }

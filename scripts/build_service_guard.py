@@ -44,11 +44,12 @@ STYLES = [
 ]
 
 
-def build_tasks(seed: int, style_ood: bool, prefix: str) -> list[dict]:
+def build_tasks(seed: int, style_ood: bool, prefix: str, pool: list[tuple] | None = None) -> list[dict]:
     rng = random.Random(seed)
+    pool = pool or FLYWHEEL
     tasks: list[dict] = []
     for index in range(N):
-        family = FLYWHEEL[index % len(FLYWHEEL)]
+        family = pool[index % len(pool)]
         spec = make_bank_task(rng, family)
         file_name = next(iter(spec["files"]))
         task = {
@@ -68,10 +69,12 @@ def build_tasks(seed: int, style_ood: bool, prefix: str) -> list[dict]:
     return tasks
 
 
-def validate(tasks: list[dict]) -> None:
+def validate(tasks: list[dict], pool: list[tuple] | None = None) -> None:
+    pool = pool or FLYWHEEL
+    by_op = {item[0]: item for item in pool}
     for task in tasks:
         op = task["kind"]
-        family = next(item for item in FLYWHEEL if item[0] == op)
+        family = by_op[op]
         expr = family[2]
         file_name = next(iter(task["files"]))
         for body, should_pass in ((f"def {op}(x):\n    return {expr}\n", True),
@@ -120,22 +123,38 @@ def main() -> int:
     overlap = families & test_families
     if overlap:
         raise SystemExit(f"familias del guardián se solapan con L1/L2: {sorted(overlap)}")
+    if {item[0] for item in CANARY2} & families:
+        raise SystemExit("las familias del guardián OOD se solapan con el entrenamiento")
 
     id_tasks = build_tasks(SEED_ID, style_ood=False, prefix="gID")
     style_tasks = build_tasks(SEED_STYLE, style_ood=True, prefix="gST")
+    # Guardián OOD real: familias de CANARY2 (nunca vistas en entrenamiento) con
+    # los estilos de L1. Mide que el servicio no regrese fuera de distribución;
+    # no se usa para afirmar transferencia (eso lo hacen L1/L2 con pre-registro).
+    ood_tasks = build_tasks(SEED_STYLE + 1, style_ood=True, prefix="gOD", pool=CANARY2)
     validate(id_tasks)
     validate(style_tasks)
+    validate(ood_tasks, pool=CANARY2)
 
     sha_id = write_set(OUT_DIR / "guard_id.json", id_tasks, "service_guard_id")
     sha_style = write_set(OUT_DIR / "guard_style.json", style_tasks, "service_guard_style")
+    sha_ood = write_set(OUT_DIR / "guard_ood.json", ood_tasks, "service_guard_ood")
     manifest = {
         "created_at": "2026-12-20",
         "n_id": len(id_tasks),
         "n_style": len(style_tasks),
+        "n_ood": len(ood_tasks),
         "sha256_id": sha_id,
         "sha256_style": sha_style,
+        "sha256_ood": sha_ood,
         "families": sorted({task["family"] for task in id_tasks}),
+        "families_ood": sorted({task["family"] for task in ood_tasks}),
         "validated": "32/32 referencia pasa; 32/32 roto falla (por set)",
+        "guard_sets": {
+            "id": "familias de entrenamiento, estilos de entrenamiento",
+            "style": "familias de entrenamiento, 5 estilos de L1",
+            "ood": "familias CANARY2 (no entrenadas), 5 estilos de L1",
+        },
     }
     (OUT_DIR / "guard_manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"

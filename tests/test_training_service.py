@@ -21,18 +21,31 @@ def _load():
 
 def test_decide_accepts_strict_improvement_without_regression():
     ts = _load()
-    accepted, _ = ts.decide({"id": 10, "style": 8}, {"id": 11, "style": 8})
+    accepted, _ = ts.decide({"id": 10, "style": 8, "ood": 4}, {"id": 11, "style": 8, "ood": 4})
     assert accepted is True
-    accepted, _ = ts.decide({"id": 10, "style": 8}, {"id": 10, "style": 9})
+    accepted, _ = ts.decide({"id": 10, "style": 8, "ood": 4}, {"id": 10, "style": 9, "ood": 5})
     assert accepted is True
 
 
 def test_decide_rejects_ties_and_regressions():
     ts = _load()
-    for cand in ({"id": 10, "style": 8}, {"id": 9, "style": 9}, {"id": 12, "style": 7}):
-        accepted, reason = ts.decide({"id": 10, "style": 8}, cand)
+    best = {"id": 10, "style": 8, "ood": 5}
+    for cand in (
+        {"id": 10, "style": 8, "ood": 5},
+        {"id": 9, "style": 9, "ood": 5},
+        {"id": 12, "style": 7, "ood": 5},
+        {"id": 12, "style": 9, "ood": 4},
+    ):
+        accepted, reason = ts.decide(best, cand)
         assert accepted is False
         assert "rechazado" in reason
+
+
+def test_decide_accepts_only_without_ood_regression():
+    ts = _load()
+    best = {"id": 10, "style": 8, "ood": 5}
+    assert ts.decide(best, {"id": 11, "style": 8, "ood": 5})[0] is True
+    assert ts.decide(best, {"id": 11, "style": 9, "ood": 6})[0] is True
 
 
 def test_dedup_key_is_stable_and_separates_fields():

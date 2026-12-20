@@ -1,0 +1,329 @@
+{
+  "schema": "lai.agentic_ab_tasks.v1",
+  "created_at": "2026-12-20",
+  "role": "service_guard_ood",
+  "preregistration": "DOCS/PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md",
+  "count": 32,
+  "tasks": [
+    {
+      "id": "gOD00",
+      "kind": "sin_none_lista",
+      "family": "sin_none_lista",
+      "task": "En control_80.py.py define sin_none_lista que, dado x, entregue los elementos que no son None",
+      "files": {
+        "control_80.py": "def sin_none_lista(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_80 import sin_none_lista\n_got = sin_none_lista([1, None, 3])\nassert _got == [1, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD01",
+      "kind": "media_entera",
+      "family": "media_entera",
+      "task": "Necesito una función media_entera(x) en legajo_23.py.py; debe retornar el promedio redondeado hacia abajo",
+      "files": {
+        "legajo_23.py": "def media_entera(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_23 import media_entera\n_got = media_entera([1, 2, 4])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD02",
+      "kind": "suma_cuadrados",
+      "family": "suma_cuadrados",
+      "task": "Añade suma_cuadrados a envio2_31.py.py: recibe x y su resultado es la suma de los cuadrados",
+      "files": {
+        "envio2_31.py": "def suma_cuadrados(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_31 import suma_cuadrados\n_got = suma_cuadrados([1, 2, 3])\nassert _got == 14, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD03",
+      "kind": "quitar_ceros",
+      "family": "quitar_ceros",
+      "task": "En el archivo legajo_13.py.py, escribe una función quitar_ceros cuya salida sea los elementos distintos de 0",
+      "files": {
+        "legajo_13.py": "def quitar_ceros(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_13 import quitar_ceros\n_got = quitar_ceros([0, 5, 0, 7])\nassert _got == [5, 7], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD04",
+      "kind": "todas_positivas",
+      "family": "todas_positivas",
+      "task": "Función requerida en pago_92.py.py: todas_positivas(x) -> True si todos son mayores que 0",
+      "files": {
+        "pago_92.py": "def todas_positivas(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_92 import todas_positivas\n_got = todas_positivas([1, 2, 3])\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD05",
+      "kind": "algun_negativo",
+      "family": "algun_negativo",
+      "task": "En legajo_15.py.py define algun_negativo que, dado x, entregue True si alguno es negativo",
+      "files": {
+        "legajo_15.py": "def algun_negativo(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_15 import algun_negativo\n_got = algun_negativo([1, -2])\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD06",
+      "kind": "penultimo_lista",
+      "family": "penultimo_lista",
+      "task": "Necesito una función penultimo_lista(x) en remito2_76.py.py; debe retornar el penúltimo elemento",
+      "files": {
+        "remito2_76.py": "def penultimo_lista(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_76 import penultimo_lista\n_got = penultimo_lista([1, 2, 3])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD07",
+      "kind": "posiciones_impares",
+      "family": "posiciones_impares",
+      "task": "Añade posiciones_impares a control_47.py.py: recibe x y su resultado es los elementos en posiciones impares",
+      "files": {
+        "control_47.py": "def posiciones_impares(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_47 import posiciones_impares\n_got = posiciones_impares([1, 2, 3, 4])\nassert _got == [2, 4], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD08",
+      "kind": "contar_cero",
+      "family": "contar_cero",
+      "task": "En el archivo envio2_32.py.py, escribe una función contar_cero cuya salida sea cuántas veces aparece 0",
+      "files": {
+        "envio2_32.py": "def contar_cero(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_32 import contar_cero\n_got = contar_cero([0, 1, 0])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD09",
+      "kind": "suma_uno_a_largo",
+      "family": "suma_uno_a_largo",
+      "task": "Función requerida en control_64.py.py: suma_uno_a_largo(x) -> la suma de los números del 1 al número de elementos",
+      "files": {
+        "control_64.py": "def suma_uno_a_largo(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_64 import suma_uno_a_largo\n_got = suma_uno_a_largo([5, 6])\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD10",
+      "kind": "invertir_palabras",
+      "family": "invertir_palabras",
+      "task": "En legajo_12.py.py define invertir_palabras que, dado x, entregue las palabras en orden inverso separadas por espacio",
+      "files": {
+        "legajo_12.py": "def invertir_palabras(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_12 import invertir_palabras\n_got = invertir_palabras('a b c')\nassert _got == 'c b a', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD11",
+      "kind": "primera_mayuscula",
+      "family": "primera_mayuscula",
+      "task": "Necesito una función primera_mayuscula(x) en control_73.py.py; debe retornar el texto con la primera letra en mayúscula y el resto igual",
+      "files": {
+        "control_73.py": "def primera_mayuscula(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_73 import primera_mayuscula\n_got = primera_mayuscula('hola')\nassert _got == 'Hola', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD12",
+      "kind": "quitar_punto",
+      "family": "quitar_punto",
+      "task": "Añade quitar_punto a control_69.py.py: recibe x y su resultado es el texto sin puntos",
+      "files": {
+        "control_69.py": "def quitar_punto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_69 import quitar_punto\n_got = quitar_punto('a.b.c')\nassert _got == 'abc', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD13",
+      "kind": "contar_espacios",
+      "family": "contar_espacios",
+      "task": "En el archivo pago_68.py.py, escribe una función contar_espacios cuya salida sea cuántos espacios hay",
+      "files": {
+        "pago_68.py": "def contar_espacios(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_68 import contar_espacios\n_got = contar_espacios('a b c')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD14",
+      "kind": "ultima_palabra",
+      "family": "ultima_palabra",
+      "task": "Función requerida en carpeta_55.py.py: ultima_palabra(x) -> la última palabra",
+      "files": {
+        "carpeta_55.py": "def ultima_palabra(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_55 import ultima_palabra\n_got = ultima_palabra('hola mundo')\nassert _got == 'mundo', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD15",
+      "kind": "es_vocal",
+      "family": "es_vocal",
+      "task": "En almacen_90.py.py define es_vocal que, dado x, entregue True si el texto es una vocal",
+      "files": {
+        "almacen_90.py": "def es_vocal(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_90 import es_vocal\n_got = es_vocal('A')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD16",
+      "kind": "repetir_guion",
+      "family": "repetir_guion",
+      "task": "Necesito una función repetir_guion(x) en envio2_17.py.py; debe retornar el texto con cada carácter separado por guion",
+      "files": {
+        "envio2_17.py": "def repetir_guion(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_17 import repetir_guion\n_got = repetir_guion('abc')\nassert _got == 'a-b-c', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD17",
+      "kind": "largo_sin_espacios",
+      "family": "largo_sin_espacios",
+      "task": "Añade largo_sin_espacios a carpeta_48.py.py: recibe x y su resultado es cuántos caracteres hay sin contar espacios",
+      "files": {
+        "carpeta_48.py": "def largo_sin_espacios(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_48 import largo_sin_espacios\n_got = largo_sin_espacios('a b')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD18",
+      "kind": "mayor_valor_dict",
+      "family": "mayor_valor_dict",
+      "task": "En el archivo legajo_83.py.py, escribe una función mayor_valor_dict cuya salida sea el mayor de los valores",
+      "files": {
+        "legajo_83.py": "def mayor_valor_dict(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_83 import mayor_valor_dict\n_got = mayor_valor_dict({'a': 3, 'b': 7})\nassert _got == 7, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD19",
+      "kind": "claves_ordenadas",
+      "family": "claves_ordenadas",
+      "task": "Función requerida en carpeta_87.py.py: claves_ordenadas(x) -> la lista de claves ordenadas",
+      "files": {
+        "carpeta_87.py": "def claves_ordenadas(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_87 import claves_ordenadas\n_got = claves_ordenadas({'b': 1, 'a': 2})\nassert _got == ['a', 'b'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD20",
+      "kind": "valor_doble_dict",
+      "family": "valor_doble_dict",
+      "task": "En control_66.py.py define valor_doble_dict que, dado x, entregue un diccionario con los valores multiplicados por 2",
+      "files": {
+        "control_66.py": "def valor_doble_dict(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_66 import valor_doble_dict\n_got = valor_doble_dict({'a': 2})\nassert _got == {'a': 4}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD21",
+      "kind": "claves_largas",
+      "family": "claves_largas",
+      "task": "Necesito una función claves_largas(x) en remito2_81.py.py; debe retornar las claves con más de 3 caracteres",
+      "files": {
+        "remito2_81.py": "def claves_largas(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_81 import claves_largas\n_got = claves_largas({'abcd': 1, 'a': 2})\nassert _got == ['abcd'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD22",
+      "kind": "menor_valor_dict",
+      "family": "menor_valor_dict",
+      "task": "Añade menor_valor_dict a factura3_59.py.py: recibe x y su resultado es el menor de los valores",
+      "files": {
+        "factura3_59.py": "def menor_valor_dict(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_59 import menor_valor_dict\n_got = menor_valor_dict({'a': 3, 'b': 7})\nassert _got == 3, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD23",
+      "kind": "pares_clave_valor",
+      "family": "pares_clave_valor",
+      "task": "En el archivo cliente2_46.py.py, escribe una función pares_clave_valor cuya salida sea las parejas clave=valor unidas por coma",
+      "files": {
+        "cliente2_46.py": "def pares_clave_valor(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_46 import pares_clave_valor\n_got = pares_clave_valor({'a': 1, 'b': 2})\nassert _got == 'a=1,b=2', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD24",
+      "kind": "doble_mas_uno",
+      "family": "doble_mas_uno",
+      "task": "Función requerida en carpeta_71.py.py: doble_mas_uno(x) -> el doble del número más 1",
+      "files": {
+        "carpeta_71.py": "def doble_mas_uno(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_71 import doble_mas_uno\n_got = doble_mas_uno(4)\nassert _got == 9, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD25",
+      "kind": "mitad_entera",
+      "family": "mitad_entera",
+      "task": "En factura3_51.py.py define mitad_entera que, dado x, entregue la mitad entera del número",
+      "files": {
+        "factura3_51.py": "def mitad_entera(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_51 import mitad_entera\n_got = mitad_entera(9)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD26",
+      "kind": "resto_tres",
+      "family": "resto_tres",
+      "task": "Necesito una función resto_tres(x) en control_42.py.py; debe retornar el resto de dividir entre 3",
+      "files": {
+        "control_42.py": "def resto_tres(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_42 import resto_tres\n_got = resto_tres(10)\nassert _got == 1, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD27",
+      "kind": "inverso_num",
+      "family": "inverso_num",
+      "task": "Añade inverso_num a proveedor2_16.py.py: recibe x y su resultado es 1 dividido por el número",
+      "files": {
+        "proveedor2_16.py": "def inverso_num(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_16 import inverso_num\n_got = inverso_num(4)\nassert _got == 0.25, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD28",
+      "kind": "par_impar_texto",
+      "family": "par_impar_texto",
+      "task": "En el archivo cliente2_18.py.py, escribe una función par_impar_texto cuya salida sea 'par' si es par y 'impar' si no",
+      "files": {
+        "cliente2_18.py": "def par_impar_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_18 import par_impar_texto\n_got = par_impar_texto(7)\nassert _got == 'impar', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD29",
+      "kind": "mayor_que_cien",
+      "family": "mayor_que_cien",
+      "task": "Función requerida en muestra_83.py.py: mayor_que_cien(x) -> True si es mayor que 100",
+      "files": {
+        "muestra_83.py": "def mayor_que_cien(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_83 import mayor_que_cien\n_got = mayor_que_cien(150)\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD30",
+      "kind": "raiz_truncada",
+      "family": "raiz_truncada",
+      "task": "En remito2_31.py.py define raiz_truncada que, dado x, entregue la raíz cuadrada truncada a entero",
+      "files": {
+        "remito2_31.py": "def raiz_truncada(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_31 import raiz_truncada\n_got = raiz_truncada(16)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "gOD31",
+      "kind": "contar_digitos",
+      "family": "contar_digitos",
+      "task": "Necesito una función contar_digitos(x) en cliente2_75.py.py; debe retornar cuántos dígitos tiene el número",
+      "files": {
+        "cliente2_75.py": "def contar_digitos(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_75 import contar_digitos\n_got = contar_digitos(1234)\nassert _got == 4, _got\nprint('HIDDEN_OK')\n"
+    }
+  ]
+}

@@ -103,3 +103,23 @@ entrenar) hasta revisión humana. No se fuerza la promoción de un candidato peo
 ---
 
 Assisted-by: DeepSeek V4.1 Flash (refuseless) — agente; revisión humana pendiente.
+## 7. Enmienda (2026-12-20, antes de ejecutar el primer ciclo)
+
+Al auditar el guardián se detectó un sesgo: `guard_id` y `guard_style` usan
+familias del **banco de entrenamiento** y estilos de entrenamiento/L1, así que
+un adaptador podría mejorar ahí y perder generalización sin que el servicio lo
+viera. Se añade un tercer guardián:
+
+| Set | Tareas | Familias | Estilos |
+|---|---:|---|---|
+| `guard_ood.json` | 32 | **CANARY2 (no entrenadas)** | 5 de L1 |
+
+Validado 32/32 referencia y 32/32 roto; comprobado que no se solapa con
+FLYWHEEL. La regla de aceptación pasa a exigir, además de la mejora estricta:
+
+- `cand_ood ≥ best_ood` (**sin regresión fuera de distribución**).
+
+No se cambia ninguna otra condición ni el criterio de la sección 3; esta
+enmienda es anterior al primer ciclo y solo **endurece** la aceptación. El
+guardián OOD no se usa para afirmar transferencia (eso sigue siendo L1/L2 con
+pre-registro): solo como control de no-regresión del servicio.

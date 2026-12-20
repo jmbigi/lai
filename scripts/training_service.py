@@ -59,6 +59,7 @@ AGENTIC_AB = ROOT / "scripts" / "agentic_ab.py"
 MERGE = ROOT / "scripts" / "merge_ab_arms.py"
 GUARD_ID = SERVICE_DIR / "guard_id.json"
 GUARD_STYLE = SERVICE_DIR / "guard_style.json"
+GUARD_OOD = SERVICE_DIR / "guard_ood.json"
 
 INITIAL_DATA = [
     ROOT / "experiments" / "especializacion" / "data" / "toolcall_curated_v7.jsonl",
@@ -348,19 +349,28 @@ def evaluate_pair(best_model: str, cand_model: str, guard: Path, tag: str) -> di
 
 
 def decide(best: dict, cand: dict) -> tuple[bool, str]:
-    if cand["id"] >= best["id"] and cand["style"] >= best["style"] and (
-        cand["id"] > best["id"] or cand["style"] > best["style"]
+    """Acepta solo con mejora estricta y sin regresión en los TRES guardianes.
+
+    El guardián OOD usa familias no entrenadas: evita aceptar una mejora en el
+    dominio visto que degrade la generalización.
+    """
+    ood_ok = cand.get("ood", 0) >= best.get("ood", 0)
+    if (
+        ood_ok
+        and cand["id"] >= best["id"]
+        and cand["style"] >= best["style"]
+        and (cand["id"] > best["id"] or cand["style"] > best["style"])
     ):
-        return True, "mejora estricta sin regresión en guard_id y guard_style"
+        return True, "mejora estricta sin regresión en id/style/ood"
     return False, (
-        f"rechazado: best id={best['id']}/style={best['style']} "
-        f"vs cand id={cand['id']}/style={cand['style']}"
+        f"rechazado: best id={best['id']}/style={best['style']}/ood={best.get('ood')} "
+        f"vs cand id={cand['id']}/style={cand['style']}/ood={cand.get('ood')}"
     )
 
 
 def measure_model(model: str, tag: str) -> dict:
     out = {}
-    for name, guard in (("id", GUARD_ID), ("style", GUARD_STYLE)):
+    for name, guard in (("id", GUARD_ID), ("style", GUARD_STYLE), ("ood", GUARD_OOD)):
         code = run(
             [sys.executable, str(AGENTIC_AB), "--tasks", str(guard), "--only-arm", "adapted",
              "--base-url-adapted", OLLAMA_URL, "--model-adapted", model,
@@ -604,7 +614,12 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
     make_ollama_model(cand_model, gguf)
     basic = evaluate_pair(best_model, cand_model, GUARD_ID, f"cycle{cycle}_id")
     style = evaluate_pair(best_model, cand_model, GUARD_STYLE, f"cycle{cycle}_style")
-    cand_metrics = {"id": basic["adapted"]["success"], "style": style["adapted"]["success"]}
+    ood = evaluate_pair(best_model, cand_model, GUARD_OOD, f"cycle{cycle}_ood")
+    cand_metrics = {
+        "id": basic["adapted"]["success"],
+        "style": style["adapted"]["success"],
+        "ood": ood["adapted"]["success"],
+    }
     best_metrics = best["guard"]
 
     accepted, reason = decide(best_metrics, cand_metrics)
@@ -635,8 +650,10 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
         "markdown": (
             f"## Ciclo {cycle}\n\n"
             f"- Dataset: {rows_before} → {rows_after} (+{added} verificadas)\n"
-            f"- Mejor: id={best_metrics['id']}/32, style={best_metrics['style']}/32\n"
-            f"- Candidato: id={cand_metrics['id']}/32, style={cand_metrics['style']}/32\n"
+            f"- Mejor: id={best_metrics['id']}/32, style={best_metrics['style']}/32, "
+            f"ood={best_metrics.get('ood')}/32\n"
+            f"- Candidato: id={cand_metrics['id']}/32, style={cand_metrics['style']}/32, "
+            f"ood={cand_metrics.get('ood')}/32\n"
             f"- Decisión: **{'ACEPTADO' if accepted else 'RECHAZADO'}** — {reason}\n"
             f"- McNemar id p={basic.get('mcnemar_p')}, style p={style.get('mcnemar_p')}\n"
         ),
@@ -655,6 +672,7 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
             "outcome": "a_favor" if accepted else "en_contra",
             "mcnemar_p_id": basic.get("mcnemar_p"),
             "mcnemar_p_style": style.get("mcnemar_p"),
+            "mcnemar_p_ood": ood.get("mcnemar_p"),
             "at": now(),
         })
         payload["research"] = {
