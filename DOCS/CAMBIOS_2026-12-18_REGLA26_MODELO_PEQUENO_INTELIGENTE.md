@@ -467,4 +467,16 @@ Assisted-by: Command Code (commandcode.ai)
 - **Estado**: corrida real 7b pendiente de lane libre; **#16 sigue en 75**. Si H8 falla se publica negativo.
 - No se toca el WIP del productor (`scripts/data_flywheel.py`, `scripts/agentic_ab.py`, flywheel v10) ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (23) — Bucle autónomo real N=30 independiente (resultado #4)
+
+**Regla 10/12/15/18/22/24 (antes/después).** El tablero deja #4 en 79 con límite «campaña n≥30, ≥0,80 éxito verdadero, 0 manipulación de tests y ≥5 sondas limpias» (pre-registro H1–H4). Se ejecuta la campaña pre-registrada con modelo local `qwen2.5-coder:7b`; el resultado es negativo y **#4 permanece 79**.
+
+- **Medición real n=30** (30 fixtures independientes + 6 sondas de parada; timeout 300 s; circuit breaker k=3): true success **6/30=0,200** (IC95 [0,095–0,373]), loop accepted 6/30, host green 7/30, false positives **0/30**, oracle tamper **17/30**, timeouts **8/30**, infra errores **0/30**.
+- **Sondas de parada**: 6/6 completadas, clean stops **0/6** (4 con manipulación, 5 timeout, 0 aceptadas).
+- **Criterios pre-registrados**: H1 (≥0,80) NO; H2 (0 falsos positivos y 0 manipulación) falla por 17/30; H3 (≥5 clean stops) NO (0/6); H4 (0 infra) sí.
+- **Conclusión**: la campaña con este modelo/entorno no satisface los umbrales; no se reajusta el pre-registro ni se publica como mejora.
+- **Cambios del commit**: `DOCS/MEDICION_BUCLE_REAL_N30_2026-12-19.md` (nuevo, indexado), fila en `DOCS/README.md`, historial en `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`. No se toca el WIP del productor ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)
