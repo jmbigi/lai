@@ -509,4 +509,14 @@ Assisted-by: Command Code (commandcode.ai)
 - **Decisión**: no se cambia el detector a mitad de campaña ni se reajustan umbrales; **#9 permanece 78**. Una mejora futura debe tratar el bypass por tests manipulados y volver a medir con pre-registro nuevo.
 - **Cambios del commit**: `DOCS/MEDICION_ESTANCAMIENTO_REAL_N30_2026-12-19.md` (nuevo, indexado), fila en `DOCS/README.md`, historial en `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`. No se toca el WIP del productor ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (27) — Memoria episódica multiarchivo H6: #11 75→83
+
+**Regla 10/12/15/18/22/24/26.** Se ejecutó la campaña real H6 pre-registrada (`DOCS/PREREGISTRO_MEMORIA_MULTIFILE_2026-12-19.md`) con `qwen2.5-coder:7b` local y 30 pares ON/OFF en workspace multiarchivo `pkg/config.py` + `pkg/service.py`; cada trial ON almacenaba 4 memorias distractoras + 1 convención semántica con valores únicos y oráculo oculto con recarga dinámica.
+
+- **Resultado**: ON 30/30 accepted/oracle/mecanismo vs OFF 0/30; Wilson ON [0,886–1,000], OFF [0,000–0,114]; `on_only=30`, `off_only=0`, McNemar p=1,86e-9; 0 manipulación, 0 timeouts, 0 errores de infraestructura; tiempo medio ON 20,45 s vs OFF 53,99 s.
+- **Decisión**: H6a–H6f cumplidos; sube **#11 75→83 (+8)**. Límites: multiarchivo pequeño, un modelo 7b, una corrida temp 0, OFF falla por diseño de valores solo en memoria; no mide recuperación abierta ni invalidación a largo plazo.
+- **Cambios del commit**: `DOCS/MEDICION_MEMORIA_MULTIFILE_H6_2026-12-19.md` (nuevo, indexado), `DOCS/README.md`, `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` (tabla, historial y nota baja). No se toca el WIP del productor ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)
