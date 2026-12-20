@@ -77,6 +77,12 @@ ALTERNATIVES = {
         "revisar el guardián y la potencia",
         "escalar a revisión humana con el informe",
     ),
+    "truncated_row": (
+        "omitir la fila truncada y contarla en metrics",
+        "reducir max_seq_len o el prompt de la fila",
+        "regenerar datos mas cortos",
+        "reintentar el entrenamiento",
+    ),
     "subprocess_failed": (
         "leer el log completo",
         "reproducir el fallo en pequeño",
@@ -119,6 +125,9 @@ def diagnose(error: str, context: dict | None = None) -> Diagnosis:
     if "license" in text or "licencia" in text:
         return _diag("license", "measure_only", False,
                      "Licencia restrictiva: medir sin desplegar o usar un equivalente abierto.")
+    if "truncada" in text or "truncated" in text:
+        return _diag("truncated_row", "filter_rows", True,
+                     "Una fila no cabe en max_seq_len: omitirla y reintentar; no abortar el entrenamiento.")
     if "no such file" in text or "falta" in text or "not found" in text:
         return _diag("missing_asset", "restore_or_escalate", True,
                      "Falta un artefacto: restaurarlo o regenerarlo; si no existe, escalar con la ruta.")
@@ -245,6 +254,19 @@ def kpi_snapshot(service_dir: Path) -> dict:
     accepted = sum(1 for row in cycles if row.get("accepted") is True)
     rejected = sum(1 for row in cycles if row.get("accepted") is False)
     errors = sum(1 for row in rows if row.get("type") == "error")
+    from datetime import datetime, timezone
+
+    cutoff = datetime.now(timezone.utc).timestamp() - 24 * 3600
+    errors_24h = 0
+    for row in rows:
+        if row.get("type") != "error" or not row.get("at"):
+            continue
+        try:
+            stamp = datetime.fromisoformat(row["at"].replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        if stamp >= cutoff:
+            errors_24h += 1
     dataset = service_dir / "dataset.jsonl"
     rows_dataset = 0
     if dataset.exists():
@@ -284,6 +306,7 @@ def kpi_snapshot(service_dir: Path) -> dict:
         "rejected": rejected,
         "acceptance_rate": round(accepted / len(cycles), 3) if cycles else None,
         "errors": errors,
+        "errors_24h": errors_24h,
         "dataset_rows": rows_dataset,
         "last_accepted_cycle": max(
             (row["cycle"] for row in cycles if row.get("accepted") is True), default=None

@@ -558,6 +558,12 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
             "dataset_rows_before": rows_before,
             "dataset_rows_after": rows_after,
             "new_rows_added": added,
+        "train": {
+            "samples_used": train_metrics.get("samples_used"),
+            "skipped_truncated": train_metrics.get("skipped_truncated"),
+            "train_loss": train_metrics.get("train_loss"),
+            "train_runtime_s": train_metrics.get("train_runtime_s"),
+        },
             "markdown": (
                 f"- Ciclo {cycle}: modo **{state.get('mode')}**; +{added} filas verificadas, "
                 "entrenamiento pausado hasta revisión.\n"
@@ -581,6 +587,13 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
         "--grad-accum", "8", "--seed", str(cycle), "--device", "cuda", "--lr", lr,
     ]
     code = run(train_cmd, 45 * 60, work / "train.log")
+    train_metrics = {}
+    metrics_path = out_dir / "metrics.json"
+    if metrics_path.exists():
+        try:
+            train_metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+        except ValueError:
+            train_metrics = {}
     if code != 0:
         tail = (work / "train.log").read_text(encoding="utf-8", errors="replace")[-4000:]
         diag = unblocker.diagnose(tail, {"phase": "train", "cycle": cycle})
@@ -611,6 +624,11 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
                 f"plan={pack['plan']['steps']}"
             )
 
+    if metrics_path.exists():
+        try:
+            train_metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+        except ValueError:
+            train_metrics = {}
     gguf = work / "adapter.gguf"
     code = run(
         [sys.executable, str(CONVERT_SCRIPT), str(out_dir), "--base", str(BASE_MODEL),
@@ -668,6 +686,9 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
         "markdown": (
             f"## Ciclo {cycle}\n\n"
             f"- Dataset: {rows_before} → {rows_after} (+{added} verificadas)\n"
+            f"- Entrenamiento: usadas {train_metrics.get('samples_used')}, "
+            f"omitidas por truncado {train_metrics.get('skipped_truncated')}, "
+            f"loss {train_metrics.get('train_loss')}\n"
             f"- Mejor: id={best_metrics['id']}/32, style={best_metrics['style']}/32, "
             f"ood={best_metrics.get('ood')}/32, family={best_metrics.get('family')}/32\n"
             f"- Candidato: id={cand_metrics['id']}/32, style={cand_metrics['style']}/32, "

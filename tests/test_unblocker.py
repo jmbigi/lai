@@ -79,6 +79,7 @@ def test_kpi_snapshot_reads_registry(tmp_path):
     assert kpis["accepted"] == 1 and kpis["rejected"] == 1
     assert kpis["acceptance_rate"] == 0.5
     assert kpis["dataset_rows"] == 3
+    assert kpis["errors_24h"] == 0
 
 def test_kpis_include_research_state(tmp_path):
     u = _load()

@@ -197,6 +197,7 @@ lai_rust/
 
 26. **Regla 30**: Si hay GPU local, el proyecto mantiene activo un servicio de especialización por entrenamiento para desarrollo: local-only, incremental, con datos verificados, pre-registro del criterio de aceptación, guardián congelado, promoción solo sin regresión, rollback, KPIs e informes por hora. Sin systemd/cron sin permiso. No edita el tablero ni declara capacidades; L1/L2 no se usan para aceptar candidatos. Ver `DOCS/PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md` y `scripts/training_service.py`.
 27. **Regla 31**: Anti-excusas, desbloqueo y minería para innovación. Ningún agente puede declarar «no se puede» sin diagnosticar el bloqueo, probar al menos dos alternativas locales y una ruta de minería de conocimiento/innovación (lecciones, mediciones, fuentes primarias, hipótesis pre-registrada y variante nueva), con evidencia. Reintentar lo mismo no cuenta. Escalar solo con una petición concreta. Herramienta: `scripts/unblocker.py`. Ver `DOCUMENTACION_REGLAS.md` (Regla 31).
+28. **Regla 32**: Revisión de progreso determinista del Roadmap grande y de las 20 calificaciones: toda subida de nota exige evidencia reciente (≤7 días) y las bajadas se reportan; 26 temas con notas 0-100 y recuentos coherentes; Reglas 30/31/32 y KPIs del servicio en el informe; el estado solo se actualiza con veredicto CUMPLE. Rutina: `python3 scripts/progress_review.py` (informe en `DOCS/REVISION_PROGRESO_<fecha>.md`). Ver `DOCUMENTACION_REGLAS.md` (Regla 32).
 
 
 ## Planning and local routing

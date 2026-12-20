@@ -205,6 +205,10 @@ training-service-once:
 training-service-kpis:
 	python3 scripts/unblocker.py --kpis experiments/especializacion/service
 
+# Revision de progreso (Regla 32): tablero + roadmap + KPIs del servicio
+progress-review:
+	python3 scripts/progress_review.py
+
 # Autoria humana (P1.13): rechaza Co-authored-by de IA en los ultimos commits
 authorship-check:
 	python3 scripts/check_commit_trailers.py --range HEAD~20..HEAD

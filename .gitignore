@@ -114,3 +114,10 @@ experiments/especializacion/service/service.log
 experiments/especializacion/service/work/
 experiments/especializacion/service/candidates/
 experiments/especializacion/service/best/
+experiments/especializacion/service/baseline/
+experiments/especializacion/service/Modelfile-*
+experiments/especializacion/service/measure_*.json
+experiments/especializacion/service/eval_*.json
+experiments/especializacion/service/eval_*.log
+experiments/especializacion/service/ollama_create.log
+experiments/especializacion/service/best_server.log

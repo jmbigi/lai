@@ -77,9 +77,17 @@ def read_jsonl(path: Path) -> list[dict]:
 
 class TokenizedDataset(torch.utils.data.Dataset):
     def __init__(self, records: list[dict], tokenizer, max_seq_len: int) -> None:
-        self.rows = [
-            self._tokenize(record, tokenizer, max_seq_len) for record in records
-        ]
+        self.rows = []
+        self.skipped_truncated = 0
+        for record in records:
+            try:
+                self.rows.append(self._tokenize(record, tokenizer, max_seq_len))
+            except ValueError as exc:
+                if "completamente truncada" not in str(exc):
+                    raise
+                # Fila demasiado larga para la ventana: se omite y se cuenta,
+                # en vez de abortar todo el entrenamiento por una sola fila.
+                self.skipped_truncated += 1
 
     @staticmethod
     def _tokenize(record: dict, tokenizer, max_seq_len: int) -> dict:
@@ -339,6 +347,8 @@ def main() -> int:
         "train": str(train_path),
         "train_sha256": sha256_file(train_path),
         "samples": len(records),
+        "samples_used": len(dataset),
+        "skipped_truncated": dataset.skipped_truncated,
         "config": {
             "rank": args.rank,
             "alpha": args.alpha,

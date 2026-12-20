@@ -791,6 +791,38 @@ puede» sin evidencia**. Ante un bloqueo debe:
 intentos con su resultado y la fuente/hipótesis nueva probada; si se escala, la
 petición debe ser ejecutable por el operador sin ambigüedad.
 
+### Regla 32: Revisión de progreso del Roadmap y de las calificaciones
+
+**Decisión del operador (2026-12-20).** La revisión del progreso no se hace de
+memoria ni por impresión. Es una **rutina determinista y periódica** que cruza el
+Roadmap grande con el tablero oficial de 20 categorías y con los KPIs del
+servicio de especialización.
+
+- **Tablero de calificaciones** (`DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`): se
+  valida con `check_autonomy_scores.py`; **toda subida de nota exige evidencia
+  reciente** (medición o fila de `AVANCES.md` de los últimos 7 días) y toda
+  bajada se reporta para comprobar que su causa está documentada. No se sube una
+  nota por una idea: solo por un artefacto medido (Regla 22).
+- **Roadmap grande**: los **26 temas** de `ROADMAP_STATUS_TABLE.md` y
+  `ROADMAP_DETAILED_TABLE.md` deben existir, tener notas/probabilidades 0–100 y
+  un recuento de estado coherente con el resumen declarado. Los bloqueos
+  obsoletos (p. ej. «`llama-finetune` hace fine-tune completo») deben retirarse
+  cuando se resuelven.
+- **Metodología y servicio**: las Reglas 30/31/32 deben estar en el corpus y en
+  `AGENTS.md`; los KPIs del servicio (aceptación sin regresión, estancamiento,
+  hipótesis, errores) se incluyen en el informe.
+- **Salida**: `DOCS/REVISION_PROGRESO_<fecha>.md` con deltas, estado del Roadmap,
+  KPIs, avisos y violaciones. El estado de comparación solo se actualiza si el
+  veredicto es **CUMPLE**; si no, se mantiene para que la violación no
+  desaparezca.
+- **Cadencia**: cada 30 días como mínimo (la fecha del tablero) y tras cualquier
+  cambio que afecte una categoría, un tema del Roadmap o el servicio.
+
+**Criterio de cumplimiento:** `python3 scripts/progress_review.py` sale con 0
+(CUMPLE) y el informe generado demuestra, con fechas y fuentes, que las
+calificaciones y el Roadmap reflejan la realidad medida. Una afirmación de
+progreso sin informe vigente no cumple esta regla.
+
 ---
 
 ## 2. Definiciones para evitar ambigüedades
