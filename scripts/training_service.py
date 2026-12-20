@@ -560,7 +560,9 @@ def promote(adapter_dir: Path, adapter_gguf: Path, metrics: dict, cycle: int, da
 def baseline_best(state: dict) -> dict:
     best = state.get("best")
     if best and Path(best["adapter_gguf"]).exists():
-        if "family" not in (best.get("guard") or {}):
+        if "family" not in (best.get("guard") or {}) or "family_b" not in (
+            best.get("guard") or {}
+        ):
             make_ollama_model("lai-svc-best:latest", Path(best["adapter_gguf"]))
             measured = measure_model("lai-svc-best:latest", f"migrate{state.get('cycle', 0)}")
             best["guard"] = {**best.get("guard", {}), **measured}
