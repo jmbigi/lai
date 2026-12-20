@@ -64,3 +64,21 @@ def test_ledger_summary_counts_outcomes(tmp_path):
     summary = rm.ledger_summary(tmp_path)
     assert summary["entries"] == 2
     assert summary["by_outcome"] == {"a_favor": 1, "en_contra": 1}
+
+
+def test_pre_register_is_idempotent_for_pending_hypothesis(tmp_path):
+    rm = _load()
+    hypothesis = rm.next_hypothesis(tmp_path)
+    assert hypothesis is not None
+
+    first = rm.pre_register(tmp_path, hypothesis, cycle=1)
+    path = Path(first["path"])
+    body1 = path.read_text(encoding="utf-8")
+
+    second = rm.pre_register(tmp_path, hypothesis, cycle=2)
+    body2 = path.read_text(encoding="utf-8")
+
+    assert second["sha256"] == first["sha256"]
+    assert second.get("already_preregistered") is True
+    assert body1 == body2
+    assert "Ciclo del servicio: 1" in body1

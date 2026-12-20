@@ -576,4 +576,13 @@ Assisted-by: Command Code (commandcode.ai)
 - **Verificación offline**: `python3 -m py_compile` OK; `pytest tests/test_training_service.py tests/test_research_miner.py tests/test_unblocker.py -q` → **19 passed** (incluye `test_ensure_dataset_merges_existing_recovery_incrementally`); `ruff check .` All checks passed.
 - **Alcance**: no se ejecutó entrenamiento ni carga LLM; los artefactos `recovery_v11.*` y el runtime del servicio se versionan por separado cuando el productor confirme su cierre. Esta mejora es de integración/trazabilidad, no sube por sí sola las notas de categorías.
 
+---
+
+## Addendum 2026-12-20 (33) — Idempotencia del pre-registro de minería de conocimiento
+
+**Regla 10/15/18/22/30/31.** Revisión del servicio de minería: `research_miner.pre_register` podía sobrescribir el archivo de preregistro de una hipótesis si el ciclo fallaba antes de registrar resultado y el mismo `hypothesis_id` se re-seleccionaba al reiniciar. Ahora el primer preregistro se conserva: si el archivo ya existe, no se reescribe y se devuelve el SHA-256 existente con `already_preregistered=true`.
+
+- **Verificación offline**: `python3 -m py_compile` OK; `pytest tests/test_research_miner.py tests/test_training_service.py tests/test_unblocker.py -q` → **20 passed**, incluida `test_pre_register_is_idempotent_for_pending_hypothesis`; `ruff check .` All checks passed.
+- **Alcance**: no se ejecutó modelo ni entrenamiento; es una mejora de robustez/trazabilidad del servicio local. No se agregan datos runtime ni `recovery_v11.*` sin confirmación del productor.
+
 Assisted-by: Command Code (commandcode.ai)

@@ -33,6 +33,8 @@ LESSONS = ROOT / ".docs" / "lessons" / "2026.yaml"
 DOCS = ROOT / "DOCS"
 
 # Recetas candidatas: UNA variable por hipótesis, todas locales y reversibles.
+# Se agrupan en olas para que el servicio tenga investigación sostenida: si una
+# ola se agota, la siguiente ajusta los mismos ejes con otro régimen.
 RECIPES = {
     "more_recovery": {
         "variable": "proporción de datos de recuperación en el dataset del ciclo",
@@ -41,6 +43,20 @@ RECIPES = {
         "falsation": "cand_style < best_style o cand_id < best_id en el guardián",
         "source": "L-2026-145 (diversidad) + fallo real capturado en recovery_flywheel",
     },
+    "more_new": {
+        "variable": "proporción de datos nuevos del flywheel",
+        "knob": {"max_new": 32, "max_recovery": 8},
+        "prediction": "más datos nuevos verificados mejoran guard_id sin bajar guard_style",
+        "falsation": "cand_id < best_id o cand_style < best_style",
+        "source": "rejection sampling (arXiv:2305.02301)",
+    },
+    "balanced": {
+        "variable": "reparto equilibrado flywheel/recuperación",
+        "knob": {"max_new": 16, "max_recovery": 16},
+        "prediction": "el reparto equilibrado mejora ambos guardianes",
+        "falsation": "cand_id < best_id o cand_style < best_style",
+        "source": "L-2026-145 + recuperación real",
+    },
     "lower_lr": {
         "variable": "tasa de aprendizaje del candidato",
         "knob": {"lr": "3e-5"},
@@ -48,21 +64,63 @@ RECIPES = {
         "falsation": "cand_style <= best_style con mismo guard_id",
         "source": "Biderman, LoRA Learns Less and Forgets Less (arXiv:2405.09673)",
     },
-    "more_styles": {
-        "variable": "número de estilos de entrenamiento (receta del flywheel)",
-        "knob": {"styles": "ampliar a 12"},
-        "prediction": "más estilos disjuntos del test aumentan guard_style",
-        "falsation": "cand_style <= best_style sin ganancia en guard_id",
-        "source": "L-2026-145 y PREREGISTRO_V10_ESTILOS",
+    "higher_lr": {
+        "variable": "tasa de aprendizaje del candidato",
+        "knob": {"lr": "8e-5"},
+        "prediction": "una lr mayor acelera el ajuste y mejora guard_id",
+        "falsation": "cand_id <= best_id o inestabilidad de loss",
+        "source": "barrido local; contraste de lower_lr",
     },
-    "longer_train": {
+    "more_epochs": {
         "variable": "épocas de entrenamiento",
         "knob": {"epochs": 3.0},
         "prediction": "una época más con early stopping reduce eval_loss y mejora guard_id",
         "falsation": "cand_id <= best_id o early stop en la misma época",
         "source": "Hoffmann et al. (arXiv:2203.15556): rendimientos decrecientes",
     },
+    "rank32": {
+        "variable": "rango LoRA",
+        "knob": {"rank": 32},
+        "prediction": "más rango captura mejor la recuperación y mejora guard_style",
+        "falsation": "cand_style <= best_style sin ganancia en guard_id",
+        "source": "Hu et al., LoRA (arXiv:2106.09685)",
+    },
+    "rank8": {
+        "variable": "rango LoRA",
+        "knob": {"rank": 8},
+        "prediction": "menos rango reduce sobreajuste y mantiene guard_id",
+        "falsation": "cand_id < best_id",
+        "source": "Hu et al., LoRA (arXiv:2106.09685); ablación de rango",
+    },
 }
+
+# Olas: la 1 explora regímenes más agresivos; la 2, ablaciones conservadoras.
+WAVES = {
+    1: {
+        "more_recovery": {"max_recovery": 32, "max_new": 8},
+        "more_new": {"max_new": 40, "max_recovery": 0},
+        "lower_lr": {"lr": "2e-5"},
+        "more_epochs": {"epochs": 4.0},
+        "rank32": {"rank": 32, "lr": "4e-5"},
+    },
+    2: {
+        "balanced": {"max_new": 8, "max_recovery": 8},
+        "rank8": {"rank": 8, "lr": "3e-5"},
+        "higher_lr": {"lr": "1e-4"},
+    },
+}
+
+
+def wave_recipes(wave: int) -> dict[str, dict]:
+    """Recetas de una ola; ids únicos por ola (w1, w2...)."""
+    base = RECIPES if wave == 0 else {
+        name: {**RECIPES[name], "knob": {**RECIPES[name]["knob"], **override}}
+        for name, override in WAVES.get(wave, {}).items()
+    }
+    return {
+        (name if wave == 0 else f"{name}_w{wave}"): {**spec, "hypothesis_id": name if wave == 0 else f"{name}_w{wave}", "wave": wave}
+        for name, spec in base.items()
+    }
 
 
 def now() -> str:
@@ -107,24 +165,52 @@ def mine_measurements() -> list[str]:
     return sorted(path.name for path in DOCS.glob("MEDICION_*.md"))
 
 
+def mine_evidence(limit: int = 6) -> list[str]:
+    """Extrae evidencia medible (p, McNemar, IC95) de las mediciones recientes."""
+    if not DOCS.exists():
+        return []
+    files = sorted(DOCS.glob("MEDICION_*.md"), key=lambda p: p.stat().st_mtime, reverse=True)[:3]
+    hits: list[str] = []
+    for path in files:
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            text = line.strip()
+            if not text or len(text) > 240:
+                continue
+            low = text.lower()
+            if "p=" in low or "mcnemar" in low or "ic95" in low:
+                hits.append(f"{path.name}: {text}")
+                if len(hits) >= limit:
+                    return hits
+    return hits
+
+
 def open_questions(service_dir: Path) -> list[dict]:
-    """Hipótesis aún no registradas en el libro de conocimiento."""
+    """Hipótesis aún no registradas, recorriendo las olas en orden."""
     ledger = service_dir / "knowledge.jsonl"
     tried = set()
     if ledger.exists():
         for line in ledger.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 tried.add(json.loads(line)["hypothesis_id"])
-    return [
-        {"hypothesis_id": key, **spec}
-        for key, spec in RECIPES.items()
-        if key not in tried
-    ]
+    pending: list[dict] = []
+    for wave in range(len(WAVES) + 1):
+        for key, spec in wave_recipes(wave).items():
+            if key not in tried:
+                pending.append({"hypothesis_id": key, **spec})
+    return pending
 
 
 def pre_register(service_dir: Path, hypothesis: dict, cycle: int) -> dict:
     registry = service_dir / "knowledge_preregistry"
     registry.mkdir(parents=True, exist_ok=True)
+    path = registry / f"{hypothesis['hypothesis_id']}.md"
+    if path.exists():
+        existing = path.read_text(encoding="utf-8")
+        return {
+            "path": str(path),
+            "sha256": hashlib.sha256(existing.encode()).hexdigest(),
+            "already_preregistered": True,
+        }
     body = (
         f"# Pre-registro de hipótesis {hypothesis['hypothesis_id']}\n\n"
         f"- Ciclo del servicio: {cycle}\n- Fecha: {now()}\n"
@@ -136,9 +222,12 @@ def pre_register(service_dir: Path, hypothesis: dict, cycle: int) -> dict:
         "Se mide en el guardián congelado del servicio con el criterio de "
         "aceptación ya establecido; L1/L2 no se usan.\n"
     )
-    path = registry / f"{hypothesis['hypothesis_id']}.md"
     path.write_text(body, encoding="utf-8")
-    return {"path": str(path), "sha256": hashlib.sha256(body.encode()).hexdigest()}
+    return {
+        "path": str(path),
+        "sha256": hashlib.sha256(body.encode()).hexdigest(),
+        "already_preregistered": False,
+    }
 
 
 def record_result(service_dir: Path, entry: dict) -> None:
@@ -180,6 +269,7 @@ def main(argv: list[str] | None = None) -> int:
             "last": lessons[-1] if lessons else None,
             "measurements": mine_measurements()[-5:],
             "open_questions": [item["hypothesis_id"] for item in open_questions(service_dir)],
+            "evidence": mine_evidence(4),
         }, indent=2, ensure_ascii=False))
         return 0
     if args.ledger:
