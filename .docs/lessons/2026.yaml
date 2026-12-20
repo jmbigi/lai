@@ -2814,3 +2814,26 @@
     no relajar el check para que "parezca" que funciona.
   estado: implementada
   fecha: 2026-12-20
+
+- id: L-2026-158
+  proyecto: lai
+  fase: servicio
+  categoria: especializacion
+  problema: >-
+    El ciclo 2 del servicio acepto un candidato con evidencia debil en el
+    guardian (id +2 p=0,77; family +5 p=0,125) bajo la regla v1. La confirmacion
+    externa en L2 dio 11/96 -> 24/96 (+13,5 pp, McNemar p=0,0106, bootstrap
+    [+4,2,+24,0], 10 familias solo-candidato), entrenando solo con datos del
+    servicio (recuperacion real + flywheel) y sin ver L2. El guardian que se
+    movio fue family (familias CANARY2 no entrenadas + estilos vistos); id no,
+    y style/ood dieron 0.
+  recomendacion: >-
+    El guardian de familia OOD es un indicador adelantado util; el de estilo
+    doble OOD (0/32) no discrimina. Una aceptacion v1 por +1/+2 puede ser ruido:
+    se endurecio a v2 (p<0,05 o +6 en un guardian, comparando contra la base de
+    la misma corrida) y se revisara con varios ciclos para no bloquear senal
+    real. La confirmacion L2 es post-hoc y pareada; no se sube la nota 13 sin un
+    pre-registro nuevo con L1/L3 independiente. El reintento QLoRA ante OOM
+    funciono y debe seguir siendo automatico.
+  estado: implementada
+  fecha: 2026-12-20

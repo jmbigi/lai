@@ -744,3 +744,12 @@ vez de `suma_lai.py`; el modelo repitió la misma edición y el guard de
 estancamiento detuvo el bucle. Al copiar el contenido al archivo pedido, el
 test pasa. Lección L-2026-157: la ruta exacta es parte del contrato; el arnés
 hizo bien en fallar cerrado.
+
+## 2026-12-20 — El primer ciclo del servicio mejora L2 (+13,5 pp)
+
+El ciclo 2 (recuperación real + flywheel, QLoRA tras OOM) fue aceptado con
+evidencia débil en el guardián (id +2, familia +5). La confirmación externa en
+L2 dio 11/96 → 24/96 (+13,5 pp, McNemar p=0,0106; IC95 [+4,2,+24,0]; 10
+familias solo-candidato). El guardián `family` fue el indicador adelantado; el
+doble OOD (0/32) no discrimina. Se endureció la aceptación a v2 y se revisará
+con más ciclos. Registrada como L-2026-158.
