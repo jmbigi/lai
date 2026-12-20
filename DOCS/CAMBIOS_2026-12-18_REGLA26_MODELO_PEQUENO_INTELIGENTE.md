@@ -555,4 +555,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Verificación offline**: `python3 -m py_compile` OK; `pytest tests/test_training_service.py -q` → **7 passed** (incluye `test_knowledge_pack_combines_plan_and_local_mining`); `ruff check .` → All checks passed.
 - **Alcance**: no se ejecutó el servicio de entrenamiento ni carga LLM nueva; la corrida H9 de edición sigue en su propio lane/scratch. El cambio conecta minería/anti-excusa con el camino de error del servicio y deja evidencia para revisión humana.
 
+---
+
+## Addendum 2026-12-20 (31) — H9 edición multiarchivo: resultado final negativo (#6 sigue 80)
+
+**Regla 10/12/15/18/22/24/26.** Cierre de la campaña preregistrada H9 con `qwen2.5-coder:7b`, `--visible-tests --max-iterations 8 --timeout 300`, 30 tareas independientes de 2 archivos y oráculo oculto con recarga dinámica.
+
+- **Resultado final**: accepted/oráculo/test íntegro **8/30 = 0,267** (Wilson aprox [0,14,0,44]); `HIDDEN_OK` 10/30; timeouts de proceso 12/30; tests visibles manipulados 0; abortos de preflight 0. Dos oráculos OK llegaron con timeout y no se aceptan.
+- **Decisión**: H9a ≥24/30 fallado; H9b/H9c/H9d de integridad y oráculo cumplidos. El corte parcial 17/30 ya anticipaba máximo teórico 20/30; el cierre confirma el negativo. **#6 permanece 80**; no se reajustan umbrales ni se reinterpretan timeouts como éxitos.
+- **Interpretación**: el test visible y más iteraciones no rescataron la reparación coordinada; los timeouts largos sugieren bucles costosos. La integridad del harness es fuerte (0 manipulación, oráculo fuera del workspace), pero la generación/autoreparación de parches multiarchivo con modelo local sigue débil.
+- **Evidencia**: `DOCS/MEDICION_EDICION_MULTIARCHIVO_H9_2026-12-20.md`, prereg H9, `scripts/edit_multifile_real_campaign.py`, `tests/test_edit_multifile_campaign.py`; crudos en scratch `edit_h9_real30_2026-12-20.{json,log}`.
+
 Assisted-by: Command Code (commandcode.ai)
