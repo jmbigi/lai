@@ -107,3 +107,17 @@ manda sobre las cifras externas (Reglas 11 y 24).
 ---
 
 Assisted-by: DeepSeek V4.1 Flash (refuseless) — agente; revisión humana pendiente.
+
+## 8. Desviaciones registradas durante la ejecución (2026-12-20)
+
+1. **Backend de inferencia.** El `llama-server` local no tiene CUDA y
+   recompilarlo falla con CUDA 12.9/glibc. Para usar la GPU, 1,5B y 3B se
+   sirven con Ollama (GGUF q4_k_m + LoRA). Cada tamaño se compara contra su
+   propia base en el mismo backend; la fila 0,5B histórica usó `llama-server`.
+2. **3B no cabe en fp16.** El entrenamiento fp16 del 3B agotó memoria a los
+   125 pasos (OOM, 8 GB). Se usa **QLoRA 4-bit NF4** (`--load-in-4bit`) para el
+   3B. Esto introduce una diferencia de método (cuantización del base) frente a
+   0,5B/1,5B, que se declara y se tiene en cuenta al interpretar la curva.
+3. **Brazos en pasadas separadas.** Por los swaps de Ollama en 8 GB, cada brazo
+   se ejecuta completo con `--only-arm` y se empareja con
+   `scripts/merge_ab_arms.py`; el McNemar sigue siendo pareado por tarea.

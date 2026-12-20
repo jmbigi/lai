@@ -61,3 +61,12 @@ corrección; el análisis de v10 usó `paired_power.py`, no esta función, así 
 Se mantiene en **60**. El comparativo de tamaños no la sube (no hay Δ grande) ni
 la baja (no hay evidencia de que la técnica deje de funcionar; solo falta
 potencia a 1,5B con este n).
+
+## 3. Desviación del 3B (QLoRA) — declarada antes de ver su resultado
+
+El 3B en fp16 agotó los 8 GB de VRAM a los 125 pasos de entrenamiento (OOM
+real, log `train_v10_3b.log`). Según el pre-registro, se documenta la
+desviación: el 3B se entrena con **QLoRA 4-bit NF4** (mismo dataset, mismos
+hiperparámetros, misma seed). La comparación de Δ entre 0,5B/1,5B (LoRA fp16) y
+3B (QLoRA) queda confundida por la cuantización; se interpretará con esa
+limitación y no se usará para declarar un techo de capacidad.

@@ -162,6 +162,11 @@ def parse_args() -> argparse.Namespace:
         default="cpu",
         help="cpu (defecto histórico) o cuda si hay GPU local disponible",
     )
+    parser.add_argument(
+        "--load-in-4bit",
+        action="store_true",
+        help="QLoRA: carga el modelo base en 4-bit NF4 (para 3B en GPUs de 8 GB)",
+    )
     return parser.parse_args()
 
 
@@ -190,17 +195,40 @@ def main() -> int:
     if len(dataset) == 0:
         raise SystemExit("dataset vacío")
 
-    model = AutoModelForCausalLM.from_pretrained(
-        model_path,
-        dtype=torch.float32 if args.device == "cpu" else torch.float16,
-        low_cpu_mem_usage=True,
-        trust_remote_code=False,
-    )
-    if args.device == "cuda":
-        if not torch.cuda.is_available():
-            raise SystemExit("--device cuda pero torch.cuda.is_available() es False")
-        model = model.to("cuda")
-        torch.cuda.init()
+    if args.load_in_4bit and args.device != "cuda":
+        raise SystemExit("--load-in-4bit requiere --device cuda")
+    if args.load_in_4bit:
+        from transformers import BitsAndBytesConfig
+
+        quant = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.float16,
+            bnb_4bit_use_double_quant=True,
+        )
+        model = AutoModelForCausalLM.from_pretrained(
+            model_path,
+            quantization_config=quant,
+            dtype=torch.float16,
+            device_map={"": 0},
+            low_cpu_mem_usage=True,
+            trust_remote_code=False,
+        )
+        from peft import prepare_model_for_kbit_training
+
+        model = prepare_model_for_kbit_training(model)
+    else:
+        model = AutoModelForCausalLM.from_pretrained(
+            model_path,
+            dtype=torch.float32 if args.device == "cpu" else torch.float16,
+            low_cpu_mem_usage=True,
+            trust_remote_code=False,
+        )
+        if args.device == "cuda":
+            if not torch.cuda.is_available():
+                raise SystemExit("--device cuda pero torch.cuda.is_available() es False")
+            model = model.to("cuda")
+            torch.cuda.init()
     model.config.use_cache = False
     model.gradient_checkpointing_enable(
         gradient_checkpointing_kwargs={"use_reentrant": False}
