@@ -2858,3 +2858,22 @@
     confirmacion. Declarar el resultado como interno y no subir notas con el.
   estado: implementada
   fecha: 2026-12-20
+
+- id: L-2026-160
+  proyecto: lai
+  fase: servicio
+  categoria: recursos
+  problema: >-
+    El ciclo 3 fallo dos veces por OOM: el profesor 7B (5,4 GB) seguia cargado
+    durante el entrenamiento y el reintento QLoRA solo tenia 574 MB libres. El
+    fix (descargar al profesor con keep_alive=0 antes de entrenar y elegir
+    QLoRA si la GPU libre es <5 GB) se habia commiteado DESPUES de arrancar el
+    proceso, que seguia ejecutando el codigo viejo.
+  recomendacion: >-
+    Ciclo de vida de recursos explicito: tras generar datos, descargar el
+    profesor; comprobar memoria libre antes de entrenar; elegir QLoRA de forma
+    proactiva; y reiniciar el servicio tras cambiar su codigo (Python no
+    recarga el proceso en caliente). Verificar con nvidia-smi y el log, no
+    asumir que "ya esta arreglado".
+  estado: implementada
+  fecha: 2026-12-20

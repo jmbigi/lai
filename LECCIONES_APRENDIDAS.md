@@ -762,3 +762,11 @@ Era selección sobre el test, no generalización. Además, la semilla del guardi
 (20261221) coincidía con el flywheel y 9 tareas estaban en el dataset; el
 chequeo anti-fuga lo detectó. Se creó CANARY3 (16 familias disjuntas), se
 cambiaron las semillas y el guardián ahora falla cerrado ante fuga. L-2026-159.
+
+## 2026-12-20 — El profesor 7B ocupaba la GPU al entrenar
+
+El ciclo 3 falló dos veces por OOM: el profesor seguía cargado (5,4 GB) y el
+QLoRA solo tenía 574 MB. El fix (keep_alive=0 + QLoRA proactivo) se había
+commiteado después de arrancar el proceso, que ejecutaba código viejo. Se
+reinició con el código nuevo; ciclo 4 en marcha. Lección L-2026-160: reiniciar
+tras cambiar el servicio y verificar recursos antes de entrenar.
