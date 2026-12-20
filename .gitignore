@@ -101,3 +101,16 @@ experiments/**/*.gguf
 # Scratch local de la sesión (demos y modelos temporales)
 scratch_r3/
 experiments/especializacion/out/
+
+# Servicio de especialización (Regla 30): estado y artefactos de runtime
+experiments/especializacion/service/state.json
+experiments/especializacion/service/kpis.json
+experiments/especializacion/service/registry.jsonl
+experiments/especializacion/service/reports/
+experiments/especializacion/service/service.lock
+experiments/especializacion/service/service.pid
+experiments/especializacion/service/nohup.log
+experiments/especializacion/service/service.log
+experiments/especializacion/service/work/
+experiments/especializacion/service/candidates/
+experiments/especializacion/service/best/
