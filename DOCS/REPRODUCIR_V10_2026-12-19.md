@@ -134,3 +134,28 @@ python3 scripts/validate_agentic_ab_tasks.py --l2
 ---
 
 Assisted-by: DeepSeek V4.1 Flash (refuseless) — agente; revisión humana pendiente.
+
+## 8. Repetir con las 3 semillas pre-registradas
+
+Repetir §3–§5 cambiando `--seed 42` por `--seed 43` y `--seed 44` (mismos datos,
+mismos hiperparámetros, misma conversión y mismo comando de evaluación, con
+`--json-out .../L2-base-vs-v10-seed43.json` y `...seed44.json`). Después:
+
+```bash
+python3 scripts/seed_variance.py \
+  experiments/agentic_ab/runs/L2-base-vs-v10-seed42.json \
+  experiments/agentic_ab/runs/L2-base-vs-v10-seed43.json \
+  experiments/agentic_ab/runs/L2-base-vs-v10-seed44.json
+# esperado: +15,6 / +15,6 / +10,4 pp; 3/3 con McNemar p<0,05;
+# media +13,9 pp, sd 3,0 pp
+```
+
+Control ID (familias vistas, no OOD):
+
+```bash
+python3 scripts/agentic_ab.py --tasks experiments/agentic_ab/tasks_v1.json \
+  --base-url-adapted http://127.0.0.1:18082/v1 --model-adapted v10-0.5b \
+  --preflight 4 --parallel-pairs 2 \
+  --json-out experiments/agentic_ab/runs/ID-tasks_v1-base-vs-v10-seed42.json
+# esperado: base 3/32 vs v10 11/32, McNemar p=0,0078
+```
