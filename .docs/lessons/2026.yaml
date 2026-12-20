@@ -2617,3 +2617,22 @@
     nuevo pre-registrado.
   estado: implementada
   fecha: 2026-12-20
+
+- id: L-2026-147
+  proyecto: lai
+  fase: medicion
+  categoria: especializacion
+  problema: >-
+    Al comparar tamanos se observo que agentic_ab.mde_paired reportaba un MDE de
+    50 pp con n=96 y 30 discordancias. El calculo dividia el desplazamiento entre
+    las discordancias en vez de entre los pares totales, inflando el MDE por el
+    factor n_pairs/n_discordant. El efecto observado en 1,5B fue +2,1 pp con
+    p=0,86 (no concluyente) y MDE real 15,6 pp.
+  recomendacion: >-
+    El MDE de un diseno pareado es d/n_pairs, nunca d/n_discordant. Validar toda
+    funcion de potencia contra una implementacion independiente: aqui
+    mde_paired debe coincidir con paired_power.mde para los mismos casos. Se
+    anadieron 2 tests de regresion. Ese bug no afecto al analisis de v10 porque
+    uso paired_power.py, no la funcion del arnes.
+  estado: implementada
+  fecha: 2026-12-20

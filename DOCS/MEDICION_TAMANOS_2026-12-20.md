@@ -1,0 +1,63 @@
+# Medición: comparación de tamaños 0,5B / 1,5B / 3B (2026-12-20)
+
+**Pre-registro:** `DOCS/PREREGISTRO_TAMANOS_2026-12-20.md` (congelado antes de
+medir). **Reglas:** 12, 15, 18, 19, 22, 24, 26, 28. **Categoría 13.**
+**Crudos:** `experiments/agentic_ab/runs/L2-base15-vs-v10_15.json` (y el 3B
+cuando cierre).
+
+---
+
+## 0. Desviación de infraestructura declarada
+
+El `llama-server` de esta máquina está compilado **sin CUDA** (`--list-devices`
+→ none) y recompilarlo falla con CUDA 12.9 por incompatibilidad glibc/nvcc.
+En CPU, 96 tareas tardaban ~1 min cada una (>90 min por brazo, inviable para
+tres tamaños). Para usar la GPU, los modelos de 1,5B/3B se sirven con **Ollama**
+(GGUF q4_k_m + LoRA convertido), y cada tamaño se compara **contra su propia
+base en el mismo backend**. La comparación 0,5B de v10 se hizo con
+`llama-server`; se declara como diferencia de backend entre filas, no dentro de
+una fila.
+
+Los brazos de cada tamaño se ejecutan **en pasadas separadas**
+(`--only-arm` + `scripts/merge_ab_arms.py`) porque Ollama en 8 GB expulsa el
+modelo al alternar: una carga por brazo evita swaps y mide lo mismo.
+
+## 1. Resultado 1,5B (completo)
+
+La corrida CPU inicial se **abortó** y se conserva marcada
+(`L2-15b-CPU-ABORTADO.log`); no entra en ningún cálculo.
+
+| Set | Base 1,5B | v10 1,5B | Δ | McNemar | IC95 bootstrap (familia) |
+|---|---:|---:|---:|---:|---|
+| `canary_L2` (96) | **22/96 · 22,9 %** | **24/96 · 25,0 %** | **+2,1 pp** | **p=0,86** | [−11,5, +15,6] |
+
+Lectura según la regla pre-registrada, **antes** de ver el resultado:
+
+- Desenlace **5 («no concluyente»)**: p ≥ 0,05 e IC95 incluye 0 y +10 pp.
+- La discordancia **no** era baja: 30 de 96 pares (q=31 %), 14 a favor de la base
+  y 16 del adaptado. Con 30 discordancias el **MDE es 15,6 pp**, así que un
+  efecto de +2 pp es varias veces menor que lo detectable con n=96: falta
+  potencia, pero además el efecto observado es pequeño.
+- **No** se declara «la especialización no escala»: sería sobreinterpretar un
+  test sin potencia. Tampoco se declara que escala.
+- La base de 1,5B ya resuelve 22,9 % (frente a 0–2 % de la 0,5B): el margen del
+  banco se reduce, coherente con `H1` (rendimientos decrecientes por techo del
+  banco, no del modelo). El banco **no** está saturado (22,9 % < 80 %).
+- 0 falsos positivos; mutaciones válidas 234/329 (71 %) en el adaptado.
+
+## 1b. Bug corregido en el arnés durante esta medición
+
+`agentic_ab.mde_paired` dividía el desplazamiento entre las **discordancias**
+en vez de entre los **pares totales**, inflando el MDE por el factor
+`n_pairs/n_discordant` (en 1,5B: 50 pp en vez de 15,6 pp). Corregido; ahora
+coincide exactamente con `scripts/paired_power.py` (vía independiente) para
+(96,30), (96,15), (192,12) y (32,10), con 2 tests de regresión. Los MDE
+publicados antes de esta fecha que salieron de esta función deben leerse con la
+corrección; el análisis de v10 usó `paired_power.py`, no esta función, así que
+**no** cambia.
+
+## 2. Qué implica para la nota 13
+
+Se mantiene en **60**. El comparativo de tamaños no la sube (no hay Δ grande) ni
+la baja (no hay evidencia de que la técnica deje de funcionar; solo falta
+potencia a 1,5B con este n).

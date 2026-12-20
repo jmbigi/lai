@@ -85,14 +85,18 @@ def rejects_exact(n_d: int, k: int, alpha: float = 0.05) -> bool:
     return min(1.0, 2 * tail) <= alpha
 
 
-def mde_paired(n_discordant: int, alpha: float = 0.05, power: float = 0.8) -> float | None:
-    """Diferencia mínima detectable (pp) para McNemar con n discordancias.
+def mde_paired(
+    n_discordant: int, n_pairs: int, alpha: float = 0.05, power: float = 0.8
+) -> float | None:
+    """Diferencia mínima detectable (pp sobre TODOS los pares) para McNemar.
 
     Busca el menor desplazamiento `d` (en pares discordantes) tal que, si la
     probabilidad real de discordancia a favor fuera 0,5 + d/(2·n_d), la
-    potencia del test exacto bilateral llegue a `power`.
+    potencia del test exacto bilateral llegue a `power`. El efecto global es
+    `d / n_pairs`, no `d / n_d` (bug corregido el 2026-12-20: dividir por las
+    discordancias inflaba el MDE por el factor n_pairs/n_d).
     """
-    if n_discordant <= 0:
+    if n_discordant <= 0 or n_pairs <= 0:
         return None
     for d in range(1, n_discordant + 1):
         p_true = 0.5 + d / (2 * n_discordant)
@@ -101,7 +105,7 @@ def mde_paired(n_discordant: int, alpha: float = 0.05, power: float = 0.8) -> fl
             if rejects_exact(n_discordant, k, alpha):
                 prob += binom_pmf(n_discordant, k, p_true)
         if prob >= power:
-            return 100.0 * d / n_discordant
+            return 100.0 * d / n_pairs
     return None
 
 
@@ -333,7 +337,7 @@ def summarize(rows: list[dict], n: int) -> dict:
     adapted = arm_stats("adapted")
     comparable = base["n"] > 0 and adapted["n"] > 0
     diff_pp = 100.0 * (adapted["success_rate"] - base["success_rate"]) if comparable else None
-    mde = mde_paired(discordant)
+    mde = mde_paired(discordant, n)
     return {
         "n_pairs": n,
         "base": base,
