@@ -198,3 +198,5 @@ los 8 estilos de entrenamiento), validado 32/32+32/32 y disjunto de FLYWHEEL.
 La aceptación exige no-regresión en los **cuatro** guardianes y mejora
 estricta en al menos uno. El baseline se migra automáticamente midiendo el
 mejor actual en los cuatro.
+
+Revisado-por: operador (2026-12-20).

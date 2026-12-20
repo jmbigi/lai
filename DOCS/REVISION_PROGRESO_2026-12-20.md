@@ -28,3 +28,5 @@ Sin cambios respecto a la revisión anterior.
 ---
 
 Assisted-by: DeepSeek V4.1 Flash (refuseless) — agente; revisión humana pendiente.
+
+Revisado-por: operador (2026-12-20).

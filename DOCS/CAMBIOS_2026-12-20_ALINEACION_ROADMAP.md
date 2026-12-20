@@ -46,3 +46,5 @@
 - El 3B de la comparación usa licencia `qwen-research` (solo medición).
 
 Assisted-by: DeepSeek V4.1 Flash (refuseless) — agente; revisión humana pendiente.
+
+Revisado-por: operador (2026-12-20).

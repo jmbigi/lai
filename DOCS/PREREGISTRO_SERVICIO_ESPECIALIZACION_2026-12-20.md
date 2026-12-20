@@ -140,3 +140,5 @@ ahora no-regresión en `id`, `style`, `ood` y `family`, y mejora estricta en al
 menos uno. El baseline existente se migra midiendo el mejor actual en los
 cuatro guardianes. Esta enmienda solo endurece la aceptación y se registra
 antes del ciclo 2.
+
+Revisado-por: operador (2026-12-20).

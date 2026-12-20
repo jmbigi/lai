@@ -58,3 +58,5 @@ Latinoamérica sobre servicios de especialización incremental; se declara.
 - Sin arranque al reiniciar sin permiso del operador (P0.5).
 
 Assisted-by: DeepSeek V4.1 Flash (refuseless) — agente; revisión humana pendiente.
+
+Revisado-por: operador (2026-12-20).

@@ -82,6 +82,14 @@ better-project).
       íntegramente generado).
 - [ ] La contribución vale más que su tiempo de revisión.
 
+### Revisión humana registrada (2026-12-20)
+
+- Alcance: Reglas 30/31/32, servicio de especialización, minería/anti-excusas,
+  alineación del Roadmap y caso LAI `suma(a,b)`.
+- Evidencia: `DOCS/REVISION_HUMANA_2026-12-20.md` (código verificado `OK`,
+  `make progress-review` CUMPLE, tests/ruff/metarules OK).
+- Firma: `Revisado-por: operador (2026-12-20)`.
+
 ## 7. Dependencias, imports y errores (P1.18/P1.19/P1.26)
 
 - [ ] Cada import existe, se usa y tiene procedencia/licencia compatible.
