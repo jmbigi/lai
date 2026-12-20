@@ -169,3 +169,22 @@ semilla de entrenamiento: las tres superan el umbral de significación y todas
 tienen 0 falsos positivos. Esto **completa el plan de 3 semillas** del
 pre-registro y refuerza la nota 60, que no se sube más sin un experimento nuevo
 pre-registrado (transferencia a SWE o comparación de tamaños).
+
+## 11. Control ID: la diversidad de estilos no degrada el dominio visto
+
+Para descartar que los 8 estilos de entrenamiento hubieran sacrificado el ajuste
+in-distribution, se evaluó `tasks_v1` (32 tareas, familias vistas) con el
+adaptador primario (semilla 42):
+
+| Set | Base | v10 | Diferencia | McNemar |
+|---|---:|---:|---:|---:|
+| `tasks_v1` (32, ID) | 3/32 · 9,4 % | **11/32 · 34,4 %** | +25,0 pp | **p=0,0078** |
+
+- 0 timeouts, **0 falsos positivos**; 8 tareas solo-v10, 0 solo-base.
+- Iguala el mejor resultado ID previo del proyecto (v7: 11/32) **y además**
+  transfiere OOD (secciones 3–10). No hay intercambio ID↔OOD: ambos mejoran.
+
+Con esto la secuencia queda cerrada: el mismo alumno mejora en familias
+entrenadas (ID) y en familias **y** estilos no vistos (OOD), con 3 semillas y sin
+falsos positivos. La nota 13 se mantiene en 60; superarla exige un experimento
+nuevo pre-registrado (transferencia a SWE o comparación de tamaños).
