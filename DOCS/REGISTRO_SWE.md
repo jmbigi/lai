@@ -3,7 +3,7 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **26**. Modelos: **7** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`).
+Corridas registradas: **27**. Modelos: **8** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`, `v10-0.5b`).
 
 ## Tabla histórica
 
@@ -35,6 +35,7 @@ Corridas registradas: **26**. Modelos: **7** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:
 | 2026-12-18 | `qwen3:1.7b` | ctx 16384, full | 35 | 0 | 0.0 % | [0.0 % – 9.9 %] | ✔ reportable |
 | 2026-12-18 | `qwen3:1.7b` | ctx 16384, full | 8 | 0 | 0.0 % | [0.0 % – 32.4 %] | ⚠ preliminar |
 | 2026-12-19 | `qwen3:1.7b` | ctx 16384, full | 8 | 0 | 0.0 % | [0.0 % – 32.4 %] | ⚠ preliminar |
+| 2026-12-20 | `v10-0.5b` | ctx 8192, ngl 0, atomic, q4_k_m + LoRA f16 (v10 seed42) | 5 | 0 | 0.0 % | [0.0 % – 43.4 %] | ⚠ preliminar |
 
 ## Progreso — `Qwen2.5-0.5B-Instruct`
 
@@ -125,16 +126,26 @@ Progreso de `qwen3:1.7b` (6 corrida(s) registrada(s))
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```
 
+## Progreso — `v10-0.5b`
+
+```
+Progreso de `v10-0.5b` (1 corrida(s) registrada(s))
+
+  2026-12-20  piloto-v10-20261220              0/5 = 0.0 % [0.0 % – 43.4 %]  ctx 8192, ngl 0, atomic, q4_k_m + LoRA f16 (v10 seed42)
+
+Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
+```
+
 ## Motivos de parche vacío (acumulado)
 
 | Motivo | Casos |
 |---|---:|
-| `finished_without_edit` | 13 |
+| `finished_without_edit` | 15 |
 | `tool_edit_not_found` | 11 |
 | `tool_repeat_identical` | 10 |
 | `tool_path_missing` | 10 |
+| `truncated_output` | 9 |
 | `tool_already_applied` | 9 |
-| `truncated_output` | 6 |
 | `tool_patch_rejected` | 5 |
 | `loop_stopped` | 5 |
 | `no_tool_calls` | 4 |

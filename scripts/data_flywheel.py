@@ -387,6 +387,10 @@ def main() -> int:
     parser.add_argument("--out", default=str(ROOT / "experiments" / "especializacion" / "data" / "flywheel_v7.jsonl"))
     parser.add_argument("--bank", action="store_true", help="Usar las 50 micro-familias del banco")
     parser.add_argument("--per-family", type=int, default=3)
+    parser.add_argument(
+        "--bank-limit", type=int, default=0,
+        help="Máximo de tareas del banco tras mezclar (0 = todas las familias x per-family)",
+    )
     args = parser.parse_args()
 
     rng = random.Random(args.seed)
@@ -402,6 +406,8 @@ def main() -> int:
             for _ in range(args.per_family):
                 spec_list.append(make_bank_task(rng, family))
         rng.shuffle(spec_list)
+        if args.bank_limit > 0:
+            spec_list = spec_list[: args.bank_limit]
         args.n = len(spec_list)
     else:
         spec_list = [None] * args.n

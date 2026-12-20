@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Construye el conjunto guardián del servicio de especialización (frozen).
+
+Dos sets de 32 tareas cada uno, con familias del **banco de entrenamiento**
+(FLYWHEEL), nunca de L1/L2:
+
+- `guard_id.json`: estilos de entrenamiento (ID léxico).
+- `guard_style.json`: los 5 estilos de L1 (OOD de estilo) sobre las mismas
+  familias. No se usa para afirmar transferencia; es un control de no-regresión
+  del servicio.
+
+Cada tarea se valida dos veces: la solución de referencia pasa (`HIDDEN_OK`) y
+la versión rota (`return None`) falla. Se escribe un manifiesto SHA-256.
+
+Uso: python3 scripts/build_service_guard.py
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import random
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from agentic_family_bank import CANARY, CANARY2, FLYWHEEL  # noqa: E402
+from data_flywheel import make_bank_task  # noqa: E402
+
+OUT_DIR = ROOT / "experiments" / "especializacion" / "service"
+SEED_ID = 20261221
+SEED_STYLE = 20261222
+N = 32
+STYLES = [
+    "En {file}.py define {op} que, dado x, entregue {desc}",
+    "Necesito una función {op}(x) en {file}.py; debe retornar {desc}",
+    "Añade {op} a {file}.py: recibe x y su resultado es {desc}",
+    "En el archivo {file}.py, escribe una función {op} cuya salida sea {desc}",
+    "Función requerida en {file}.py: {op}(x) -> {desc}",
+]
+
+
+def build_tasks(seed: int, style_ood: bool, prefix: str) -> list[dict]:
+    rng = random.Random(seed)
+    tasks: list[dict] = []
+    for index in range(N):
+        family = FLYWHEEL[index % len(FLYWHEEL)]
+        spec = make_bank_task(rng, family)
+        file_name = next(iter(spec["files"]))
+        task = {
+            "id": f"{prefix}{index:02d}",
+            "kind": spec["kind"],
+            "family": spec["family"],
+            "task": spec["task"],
+            "files": spec["files"],
+            "check": spec["check"],
+        }
+        if style_ood:
+            style = STYLES[index % len(STYLES)]
+            task["task"] = style.format(
+                file=file_name, op=family[0], desc=family[1]
+            )
+        tasks.append(task)
+    return tasks
+
+
+def validate(tasks: list[dict]) -> None:
+    for task in tasks:
+        op = task["kind"]
+        family = next(item for item in FLYWHEEL if item[0] == op)
+        expr = family[2]
+        file_name = next(iter(task["files"]))
+        for body, should_pass in ((f"def {op}(x):\n    return {expr}\n", True),
+                                  (f"def {op}(x):\n    return None\n", False)):
+            with tempfile.TemporaryDirectory(prefix="guard_") as tmp:
+                workspace = Path(tmp)
+                (workspace / file_name).write_text(body, encoding="utf-8")
+                check = workspace / "check.py"
+                check.write_text(task["check"], encoding="utf-8")
+                proc = subprocess.run(
+                    [sys.executable, str(check)],
+                    cwd=workspace,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                passed = proc.returncode == 0 and "HIDDEN_OK" in proc.stdout
+                if passed != should_pass:
+                    raise SystemExit(
+                        f"validación fallida en {task['id']} ({op}): "
+                        f"esperaba pasar={should_pass}, obtuvo {passed}"
+                    )
+
+
+def write_set(path: Path, tasks: list[dict], role: str) -> str:
+    body = json.dumps(
+        {
+            "schema": "lai.agentic_ab_tasks.v1",
+            "created_at": "2026-12-20",
+            "role": role,
+            "preregistration": "DOCS/PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md",
+            "count": len(tasks),
+            "tasks": tasks,
+        },
+        indent=2,
+        ensure_ascii=False,
+    ) + "\n"
+    path.write_text(body, encoding="utf-8")
+    return hashlib.sha256(body.encode()).hexdigest()
+
+
+def main() -> int:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    families = {item[0] for item in FLYWHEEL}
+    test_families = {item[0] for item in CANARY} | {item[0] for item in CANARY2}
+    overlap = families & test_families
+    if overlap:
+        raise SystemExit(f"familias del guardián se solapan con L1/L2: {sorted(overlap)}")
+
+    id_tasks = build_tasks(SEED_ID, style_ood=False, prefix="gID")
+    style_tasks = build_tasks(SEED_STYLE, style_ood=True, prefix="gST")
+    validate(id_tasks)
+    validate(style_tasks)
+
+    sha_id = write_set(OUT_DIR / "guard_id.json", id_tasks, "service_guard_id")
+    sha_style = write_set(OUT_DIR / "guard_style.json", style_tasks, "service_guard_style")
+    manifest = {
+        "created_at": "2026-12-20",
+        "n_id": len(id_tasks),
+        "n_style": len(style_tasks),
+        "sha256_id": sha_id,
+        "sha256_style": sha_style,
+        "families": sorted({task["family"] for task in id_tasks}),
+        "validated": "32/32 referencia pasa; 32/32 roto falla (por set)",
+    }
+    (OUT_DIR / "guard_manifest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    print(json.dumps(manifest, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

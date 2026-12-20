@@ -1,0 +1,82 @@
+"""Tests del servicio de especialización (Regla 30, Reglas 15 y 18)."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "training_service.py"
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("training_service", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_decide_accepts_strict_improvement_without_regression():
+    ts = _load()
+    accepted, _ = ts.decide({"id": 10, "style": 8}, {"id": 11, "style": 8})
+    assert accepted is True
+    accepted, _ = ts.decide({"id": 10, "style": 8}, {"id": 10, "style": 9})
+    assert accepted is True
+
+
+def test_decide_rejects_ties_and_regressions():
+    ts = _load()
+    for cand in ({"id": 10, "style": 8}, {"id": 9, "style": 9}, {"id": 12, "style": 7}):
+        accepted, reason = ts.decide({"id": 10, "style": 8}, cand)
+        assert accepted is False
+        assert "rechazado" in reason
+
+
+def test_dedup_key_is_stable_and_separates_fields():
+    ts = _load()
+    row = {"prompt": "a", "completion": "b"}
+    assert ts.dedup_key(row) == ts.dedup_key(dict(row))
+    assert ts.dedup_key(row) != ts.dedup_key({"prompt": "ab", "completion": ""})
+
+
+def test_atomic_write_json_roundtrip(tmp_path):
+    ts = _load()
+    path = tmp_path / "state.json"
+    ts.atomic_write_json(path, {"a": 1})
+    assert json.loads(path.read_text(encoding="utf-8")) == {"a": 1}
+    assert not path.with_suffix(".json.tmp").exists()
+
+
+def test_guard_is_frozen_disjoint_and_valid():
+    ts = _load()
+    manifest = json.loads((ROOT / "experiments" / "especializacion" / "service"
+                           / "guard_manifest.json").read_text(encoding="utf-8"))
+    assert manifest["n_id"] == 32 and manifest["n_style"] == 32
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from agentic_family_bank import CANARY, CANARY2, FLYWHEEL
+
+    fly = {item[0] for item in FLYWHEEL}
+    tests = {item[0] for item in CANARY} | {item[0] for item in CANARY2}
+    guard = set(manifest["families"])
+    assert guard <= fly
+    assert not (guard & tests)
+
+
+def test_ensure_dataset_dedups_and_keeps_sources(tmp_path, monkeypatch):
+    ts = _load()
+    a = tmp_path / "a.jsonl"
+    b = tmp_path / "b.jsonl"
+    row = {"prompt": "p", "completion": "c"}
+    a.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    b.write_text(json.dumps(row) + "\n" + json.dumps({"prompt": "q", "completion": "d"}) + "\n",
+                 encoding="utf-8")
+    monkeypatch.setattr(ts, "DATASET", tmp_path / "dataset.jsonl")
+    monkeypatch.setattr(ts, "INITIAL_DATA", [a, b])
+    monkeypatch.setattr(ts, "RECOVERY_DATA", tmp_path / "missing.jsonl")
+    rows = ts.ensure_dataset()
+    assert rows == 2
+    again = ts.ensure_dataset()
+    assert again == 2

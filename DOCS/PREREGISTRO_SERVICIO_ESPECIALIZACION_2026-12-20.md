@@ -1,0 +1,105 @@
+# Pre-registro: servicio de especialización por entrenamiento (2026-12-20)
+
+**Estado:** congelado antes de arrancar el servicio.
+**Regla nueva:** 30 (`DOCUMENTACION_REGLAS.md`). **Reglas aplicadas:** 0, 12,
+15, 16, 17, 18, 19, 22, 23, 24, 25, 26, 27, 28, 29.
+
+---
+
+## 1. Propósito
+
+Si hay GPU local, el proyecto mantiene un **servicio de especialización por
+entrenamiento** para desarrollo, activo y local, que avanza de forma
+**incremental y gradual**: acumula datos verificados, entrena candidatos
+pequeños, los evalúa contra el mejor actual y **solo promueve si no hay
+regresión**. Da prioridad a inteligencia (datos y verificación, no tamaño),
+investigación (pre-registro y fuentes) y especialización (LoRA + flywheel +
+recuperación de fallos reales).
+
+No es un generador de claims: el servicio **no** edita el tablero de notas ni
+declara capacidades. Solo produce evidencia reproducible y un mejor adaptador
+local, o lo rechaza.
+
+## 2. Conjunto guardián (congelado)
+
+| Set | Tareas | Familias | Estilos | SHA-256 |
+|---|---:|---|---|---|
+| `guard_id.json` | 32 | FLYWHEEL (vistas) | 8 de entrenamiento | en `guard_manifest.json` |
+| `guard_style.json` | 32 | FLYWHEEL (vistas) | 5 de L1 (estilo OOD) | en `guard_manifest.json` |
+
+- Validación: 32/32 solución de referencia pasa y 32/32 rota falla, por set.
+- Las familias del guardián **no** se solapan con L1 ni L2 (comprobado en el
+  generador con `assert`).
+- **L1 y L2 no se usan** para aceptar candidatos: siguen siendo tests
+  confirmatorios externos. El guardián mide no-regresión, no transferencia.
+
+## 3. Ciclo (cada ~1 hora, acotado)
+
+1. **Espera de recursos**: GPU libre (≥ 4,5 GB) y sin otro entrenamiento/eval
+   local en curso (`train_lora.py`, `recovery_flywheel.py`, `data_flywheel.py`,
+   `agentic_ab.py`). Si no, escribe heartbeat y espera.
+2. **Datos** (máximo 40 filas nuevas por ciclo):
+   - hasta 24 ejemplos verificados del flywheel con semilla del ciclo;
+   - hasta 16 ejemplos de recuperación real (fallo del mejor actual → corrección
+     verificada del profesor local), sobre familias de entrenamiento.
+   - Deduplicación por SHA-256 de `prompt+completion` contra todo el dataset.
+3. **Entrenamiento** acotado: LoRA r16, 2 épocas, seed del ciclo, GPU, timeout
+   máximo 45 min. Dataset acumulado (nunca se borra; solo crece con dedup).
+4. **Conversión** del adaptador a GGUF.
+5. **Evaluación pareada** del candidato contra el mejor actual en
+   `guard_id` (32) y `guard_style` (32), con el mismo arnés y backend GPU.
+6. **Decisión (congelada)**:
+   - **Aceptar** si `cand_id ≥ best_id` **y** `cand_style ≥ best_style` **y**
+     (`cand_id > best_id` **o** `cand_style > best_style`).
+   - **Rechazar** en cualquier otro caso (incluidos empates): se conserva el
+     mejor actual y el candidato queda archivado con su informe.
+   - El McNemar se reporta como información; con n=32 no decide.
+7. **Promoción atómica** del adaptador aceptado (copia + manifiesto SHA-256 +
+   puntero `current_best.json`); el anterior queda en `history/`.
+8. **Informe** en `reports/<hora>.md` y fila en `registry.jsonl`. Si un ciclo
+   dura más de una hora, se escribe un heartbeat con la fase y el progreso.
+
+## 4. Límites y seguridad
+
+- **Local-only** (Regla 0): profesor Ollama local, entrenamiento e inferencia
+  locales; ninguna llamada cloud.
+- **Consumo acotado** (P0.19): 2 épocas, 40 filas nuevas, 45 min de
+  entrenamiento, 90 min por ciclo; el servicio se detiene solo con `--stop`.
+- **No destructivo**: no borra datasets ni modelos aceptados; los candidatos
+  rechazados se archivan.
+- **Fallo cerrado**: si falta GPU, el dataset o el guardián, no entrena; escribe
+  el error y espera. Si el entrenamiento o la evaluación fallan, rechaza el
+  candidato y conserva el mejor.
+- **Sin systemd/cron sin permiso** (P0.5): se arranca como proceso de usuario
+  (`make training-service-start`); el arranque al reiniciar requiere decisión
+  explícita del operador.
+- **Revisión humana**: ninguna afirmación de capacidad se publica sin revisión;
+  la nota 13/14 no la cambia el servicio.
+
+## 5. Investigación que lo sustenta (Reglas 17 y 25)
+
+- Hu et al., *LoRA: Low-Rank Adaptation of Large Language Models*,
+  arXiv:2106.09685 — adaptación de bajo rango con pesos congelados.
+- Singh et al., *Reinventing Chain-of-Thought… / rejection sampling con
+  verificador*, arXiv:2305.02301 — solo trayectorias verificadas entran al
+  entrenamiento.
+- Kirkpatrick et al., *Overcoming catastrophic forgetting in neural networks*,
+  PNAS 2017 — necesidad de control de olvido; el guardián es ese control.
+- Qwen2.5 Technical Report, arXiv:2412.15115 (Asia) — familia base local.
+- Hoffmann et al., arXiv:2203.15556 — rendimientos decrecientes: no se espera
+  que más ciclos den mejoras ilimitadas; por eso el servicio es gradual y
+  puede declarar estancamiento.
+
+**Limitación declarada:** no se encontró literatura primaria específica de
+África/Latinoamérica sobre servicios de especialización incremental; se declara
+en vez de inventar citas.
+
+## 6. Criterio de estancamiento
+
+Si tras **12 ciclos** no se acepta ningún candidato, el servicio escribe un
+informe de estancamiento y pasa a modo de solo recolección de datos (sin
+entrenar) hasta revisión humana. No se fuerza la promoción de un candidato peor.
+
+---
+
+Assisted-by: DeepSeek V4.1 Flash (refuseless) — agente; revisión humana pendiente.

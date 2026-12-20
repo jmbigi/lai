@@ -1,0 +1,687 @@
+#!/usr/bin/env python3
+"""Servicio local de especialización por entrenamiento (Regla 30).
+
+Bucle incremental para desarrollo: acumula datos verificados, entrena un
+candidato LoRA en GPU, lo evalúa contra el mejor actual en un guardián congelado
+y **solo promueve si no hay regresión**. Escribe un informe por ciclo y un
+heartbeat por hora. Todo local; sin cloud, sin systemd.
+
+Uso:
+    python3 scripts/training_service.py --once        # un ciclo
+    python3 scripts/training_service.py --dry-run     # plan sin GPU
+    python3 scripts/training_service.py --status
+    python3 scripts/training_service.py --stop
+    python3 scripts/training_service.py               # bucle continuo
+
+El estado vive en experiments/especializacion/service/.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import unblocker  # noqa: E402
+
+SERVICE_DIR = ROOT / "experiments" / "especializacion" / "service"
+STATE_FILE = SERVICE_DIR / "state.json"
+LOCK_FILE = SERVICE_DIR / "service.lock"
+PID_FILE = SERVICE_DIR / "service.pid"
+REGISTRY = SERVICE_DIR / "registry.jsonl"
+REPORTS = SERVICE_DIR / "reports"
+CANDIDATES = SERVICE_DIR / "candidates"
+BEST_DIR = SERVICE_DIR / "best"
+DATASET = SERVICE_DIR / "dataset.jsonl"
+
+BASE_MODEL = Path("/home/kubuntu/models/hf/Qwen2.5-0.5B-Instruct")
+BASE_GGUF = Path("/home/kubuntu/models/gguf/qwen2.5-0.5b-instruct-q4_k_m.gguf")
+OLLAMA_URL = "http://127.0.0.1:11434/v1"
+LAI = ROOT / "lai_rust" / "target" / "release" / "lai"
+TRAIN_SCRIPT = ROOT / "experiments" / "especializacion" / "train_lora.py"
+CONVERT_SCRIPT = Path("/home/kubuntu/llama.cpp/convert_lora_to_gguf.py")
+DATA_FLYWHEEL = ROOT / "scripts" / "data_flywheel.py"
+RECOVERY = ROOT / "scripts" / "recovery_flywheel.py"
+AGENTIC_AB = ROOT / "scripts" / "agentic_ab.py"
+MERGE = ROOT / "scripts" / "merge_ab_arms.py"
+GUARD_ID = SERVICE_DIR / "guard_id.json"
+GUARD_STYLE = SERVICE_DIR / "guard_style.json"
+
+INITIAL_DATA = [
+    ROOT / "experiments" / "especializacion" / "data" / "toolcall_curated_v7.jsonl",
+    ROOT / "experiments" / "especializacion" / "data" / "transcripts_v4_train.jsonl",
+    ROOT / "experiments" / "especializacion" / "data" / "create_transcripts_v6.jsonl",
+    ROOT / "experiments" / "especializacion" / "data" / "flywheel_v10_train.jsonl",
+]
+RECOVERY_DATA = ROOT / "experiments" / "especializacion" / "data" / "recovery_v11.jsonl"
+
+STOP = False
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def log(message: str) -> None:
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    line = f"{stamp} {message}"
+    print(line, flush=True)
+    SERVICE_DIR.mkdir(parents=True, exist_ok=True)
+    with (SERVICE_DIR / "service.log").open("a", encoding="utf-8") as handle:
+        handle.write(line + "\n")
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def dedup_key(row: dict) -> str:
+    return hashlib.sha256(
+        (row.get("prompt", "") + "\0" + row.get("completion", "")).encode("utf-8")
+    ).hexdigest()
+
+
+def atomic_write_json(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def load_state() -> dict:
+    if STATE_FILE.exists():
+        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    return {
+        "schema": "lai.training_service.v1",
+        "phase": "idle",
+        "cycle": 0,
+        "best": None,
+        "accepted": 0,
+        "rejected": 0,
+        "stagnant_cycles": 0,
+        "mode": "train",
+        "updated_at": now(),
+        "last_report_hour": None,
+    }
+
+
+def save_state(state: dict) -> None:
+    state["updated_at"] = now()
+    atomic_write_json(STATE_FILE, state)
+
+
+def run(cmd: list[str], timeout: int, log_path: Path, env: dict | None = None) -> int:
+    base_env = os.environ.copy()
+    if env:
+        base_env.update(env)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("w", encoding="utf-8") as handle:
+        proc = subprocess.run(
+            cmd,
+            cwd=ROOT,
+            env=base_env,
+            stdout=handle,
+            stderr=subprocess.STDOUT,
+            timeout=timeout,
+        )
+    return proc.returncode
+
+
+def gpu_free_mb() -> int | None:
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        values = [int(line.strip()) for line in out.stdout.splitlines() if line.strip().isdigit()]
+        return max(values) if values else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def active_pipelines() -> list[str]:
+    """Procesos de entrenamiento/evaluación ajenos a este servicio."""
+    me = os.getpid()
+    names = ("train_lora.py", "recovery_flywheel.py", "data_flywheel.py", "agentic_ab.py")
+    found: list[str] = []
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit() or int(pid) == me:
+            continue
+        try:
+            raw = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode(
+                "utf-8", "replace"
+            )
+        except OSError:
+            continue
+        if "training_service.py" in raw:
+            continue
+        if any(name in raw for name in names):
+            found.append(raw[:120])
+    return found
+
+
+def wait_for_resources(state: dict, gpu_min_mb: int) -> bool:
+    while not STOP:
+        free = gpu_free_mb()
+        busy = active_pipelines()
+        if free is not None and free >= gpu_min_mb and not busy:
+            return True
+        state["phase"] = "waiting_resources"
+        state["wait_reason"] = {
+            "gpu_free_mb": free,
+            "needed_mb": gpu_min_mb,
+            "busy": busy[:3],
+        }
+        save_state(state)
+        log(f"esperando recursos: gpu_libre={free} MB (necesita {gpu_min_mb}), ocupados={busy[:2]}")
+        for _ in range(60):
+            if STOP:
+                return False
+            time.sleep(10)
+    return False
+
+
+def ensure_dataset() -> int:
+    if DATASET.exists():
+        rows = [json.loads(line) for line in DATASET.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return len(rows)
+    rows: list[dict] = []
+    seen: set[str] = set()
+    for path in INITIAL_DATA:
+        if not path.exists():
+            raise SystemExit(f"falta el dataset inicial: {path}")
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            key = dedup_key(row)
+            if key not in seen:
+                seen.add(key)
+                rows.append(row)
+    if RECOVERY_DATA.exists():
+        for line in RECOVERY_DATA.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            key = dedup_key(row)
+            if key not in seen:
+                seen.add(key)
+                rows.append(row)
+    DATASET.parent.mkdir(parents=True, exist_ok=True)
+    DATASET.write_text(
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    return len(rows)
+
+
+def append_new_rows(new_rows: list[dict]) -> tuple[int, int]:
+    existing = [json.loads(line) for line in DATASET.read_text(encoding="utf-8").splitlines() if line.strip()]
+    seen = {dedup_key(row) for row in existing}
+    added = 0
+    for row in new_rows:
+        key = dedup_key(row)
+        if key in seen:
+            continue
+        seen.add(key)
+        existing.append(row)
+        added += 1
+    DATASET.write_text(
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in existing),
+        encoding="utf-8",
+    )
+    return added, len(existing)
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def serve_best_cpu(best_gguf: Path, port: int) -> subprocess.Popen:
+    cmd = [
+        "/home/kubuntu/llama.cpp/build/bin/llama-server",
+        "-m", str(BASE_GGUF),
+        "--lora", str(best_gguf),
+        "--port", str(port),
+        "--ctx-size", "8192",
+        "--jinja",
+        "--alias", "svc-best",
+    ]
+    log_path = SERVICE_DIR / "best_server.log"
+    handle = log_path.open("w", encoding="utf-8")
+    proc = subprocess.Popen(cmd, cwd=ROOT, stdout=handle, stderr=subprocess.STDOUT)
+    for _ in range(60):
+        if proc.poll() is not None:
+            raise RuntimeError("el servidor del mejor modelo terminó al arrancar")
+        try:
+            out = subprocess.run(
+                ["curl", "-s", f"http://127.0.0.1:{port}/v1/models"],
+                capture_output=True, text=True, timeout=3,
+            )
+            if "svc-best" in out.stdout:
+                return proc
+        except subprocess.SubprocessError:
+            pass
+        time.sleep(2)
+    proc.terminate()
+    raise RuntimeError("timeout esperando al servidor del mejor modelo")
+
+
+def stop_process(proc: subprocess.Popen | None) -> None:
+    if proc is None or proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+
+def make_ollama_model(name: str, adapter: Path | None) -> None:
+    lines = [f"FROM {BASE_GGUF}", "PARAMETER num_ctx 8192"]
+    if adapter is not None:
+        lines.insert(1, f"ADAPTER {adapter}")
+    modelfile = SERVICE_DIR / f"Modelfile-{name.replace(':', '_')}"
+    modelfile.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    code = run(["ollama", "create", name, "-f", str(modelfile)], 300, SERVICE_DIR / "ollama_create.log")
+    if code != 0:
+        raise RuntimeError(f"ollama create {name} falló (rc={code})")
+
+
+def evaluate_pair(best_model: str, cand_model: str, guard: Path, tag: str) -> dict:
+    base_json = SERVICE_DIR / f"eval_{tag}_base.json"
+    cand_json = SERVICE_DIR / f"eval_{tag}_cand.json"
+    merged = SERVICE_DIR / f"eval_{tag}.json"
+    common = ["--tasks", str(guard), "--preflight", "4", "--parallel-pairs", "2"]
+    code = run(
+        [sys.executable, str(AGENTIC_AB), *common, "--only-arm", "base",
+         "--base-url-base", OLLAMA_URL, "--model-base", best_model,
+         "--json-out", str(base_json), "--logs-dir", str(SERVICE_DIR / "logs")],
+        1800, SERVICE_DIR / f"eval_{tag}_base.log",
+    )
+    if code != 0:
+        raise RuntimeError(f"evaluación base {tag} falló (rc={code})")
+    code = run(
+        [sys.executable, str(AGENTIC_AB), *common, "--only-arm", "adapted",
+         "--base-url-adapted", OLLAMA_URL, "--model-adapted", cand_model,
+         "--json-out", str(cand_json), "--logs-dir", str(SERVICE_DIR / "logs")],
+        1800, SERVICE_DIR / f"eval_{tag}_cand.log",
+    )
+    if code != 0:
+        raise RuntimeError(f"evaluación candidato {tag} falló (rc={code})")
+    code = run(
+        [sys.executable, str(MERGE), str(base_json), str(cand_json), "--out", str(merged)],
+        120, SERVICE_DIR / f"eval_{tag}_merge.log",
+    )
+    if code != 0:
+        raise RuntimeError(f"fusión {tag} falló (rc={code})")
+    return json.loads(merged.read_text(encoding="utf-8"))["summary"]
+
+
+def decide(best: dict, cand: dict) -> tuple[bool, str]:
+    if cand["id"] >= best["id"] and cand["style"] >= best["style"] and (
+        cand["id"] > best["id"] or cand["style"] > best["style"]
+    ):
+        return True, "mejora estricta sin regresión en guard_id y guard_style"
+    return False, (
+        f"rechazado: best id={best['id']}/style={best['style']} "
+        f"vs cand id={cand['id']}/style={cand['style']}"
+    )
+
+
+def measure_model(model: str, tag: str) -> dict:
+    out = {}
+    for name, guard in (("id", GUARD_ID), ("style", GUARD_STYLE)):
+        code = run(
+            [sys.executable, str(AGENTIC_AB), "--tasks", str(guard), "--only-arm", "adapted",
+             "--base-url-adapted", OLLAMA_URL, "--model-adapted", model,
+             "--preflight", "4", "--parallel-pairs", "2",
+             "--json-out", str(SERVICE_DIR / f"measure_{tag}_{name}.json"),
+             "--logs-dir", str(SERVICE_DIR / "logs")],
+            1800, SERVICE_DIR / f"measure_{tag}_{name}.log",
+        )
+        if code != 0:
+            raise RuntimeError(f"medición {tag}/{name} falló (rc={code})")
+        payload = json.loads((SERVICE_DIR / f"measure_{tag}_{name}.json").read_text(encoding="utf-8"))
+        out[name] = payload["summary"]["adapted"]["success"]
+    return out
+
+
+def write_report(state: dict, payload: dict) -> None:
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H")
+    path = REPORTS / f"{stamp}.md"
+    text = payload.get("markdown", "")
+    if path.exists():
+        path.write_text(path.read_text(encoding="utf-8") + "\n" + text, encoding="utf-8")
+    else:
+        path.write_text(f"# Servicio de especialización — {stamp}:00 UTC\n\n" + text, encoding="utf-8")
+    (REPORTS / "latest.md").write_text(text, encoding="utf-8")
+    with REGISTRY.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    atomic_write_json(SERVICE_DIR / "kpis.json", unblocker.kpi_snapshot(SERVICE_DIR))
+
+
+def promote(adapter_dir: Path, adapter_gguf: Path, metrics: dict, cycle: int, dataset_rows: int) -> dict:
+    BEST_DIR.mkdir(parents=True, exist_ok=True)
+    target = BEST_DIR / f"cycle_{cycle}"
+    if target.exists():
+        target = BEST_DIR / f"cycle_{cycle}_{int(time.time())}"
+    target.mkdir(parents=True)
+    shutil.copy2(adapter_dir / "adapter_model.safetensors", target / "adapter_model.safetensors")
+    shutil.copy2(adapter_gguf, target / "adapter.gguf")
+    record = {
+        "cycle": cycle,
+        "adapter_dir": str(target),
+        "adapter_gguf": str(target / "adapter.gguf"),
+        "sha256_safetensors": sha256_file(target / "adapter_model.safetensors"),
+        "sha256_gguf": sha256_file(target / "adapter.gguf"),
+        "guard": metrics,
+        "dataset_rows": dataset_rows,
+        "promoted_at": now(),
+    }
+    atomic_write_json(BEST_DIR / "current_best.json", record)
+    return record
+
+
+def baseline_best(state: dict) -> dict:
+    best = state.get("best")
+    if best and Path(best["adapter_gguf"]).exists():
+        return best
+    # Primer arranque: parte del adaptador v10 seed42 ya medido.
+    source_dir = ROOT / "experiments" / "especializacion" / "out" / "toolcall_agentic_v10"
+    source_gguf = Path("/tmp/user/1000/opencode/adapter_v10/v10_seed42.gguf")
+    if not source_dir.exists() or not source_gguf.exists():
+        raise SystemExit(
+            "no hay mejor inicial: faltan el adaptador v10 seed42 o su GGUF; "
+            "colócalos o pasa un estado inicial válido"
+        )
+    make_ollama_model("lai-svc-best:latest", source_gguf)
+    metrics = measure_model("lai-svc-best:latest", "baseline")
+    best = promote(source_dir, source_gguf, metrics, 0, ensure_dataset())
+    best["baseline"] = True
+    state["best"] = best
+    save_state(state)
+    log(f"baseline medido: id={metrics['id']} style={metrics['style']}")
+    return best
+
+
+def run_cycle(state: dict, args: argparse.Namespace) -> None:
+    cycle = int(state.get("cycle", 0)) + 1
+    state["cycle"] = cycle
+    state["phase"] = "collect"
+    save_state(state)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    work = SERVICE_DIR / "work" / f"cycle_{cycle:04d}"
+    work.mkdir(parents=True, exist_ok=True)
+    rows_before = ensure_dataset()
+    best = baseline_best(state)
+
+    # 1) datos nuevos verificados
+    fly_out = work / "flywheel.jsonl"
+    code = run(
+        [sys.executable, str(DATA_FLYWHEEL), "--bank", "--bank-limit", str(args.max_new),
+         "--seed", str(20261220 + cycle), "--out", str(fly_out)],
+        3600, work / "flywheel.log",
+    )
+    new_rows = read_jsonl(fly_out) if code == 0 and fly_out.exists() else []
+
+    rec_out = work / "recovery.jsonl"
+    server = serve_best_cpu(Path(best["adapter_gguf"]), 18083)
+    try:
+        code = run(
+            [sys.executable, str(RECOVERY), "--n", str(args.max_recovery),
+             "--seed", str(20261220 + cycle), "--student-url", "http://127.0.0.1:18083/v1",
+             "--student-model", "svc-best", "--out", str(rec_out)],
+            3600, work / "recovery.log",
+        )
+    finally:
+        stop_process(server)
+    if code == 0 and rec_out.exists():
+        new_rows.extend(read_jsonl(rec_out))
+    added, rows_after = append_new_rows(new_rows)
+
+    if state.get("mode") in ("collect_only", "blocked"):
+        log(f"ciclo {cycle}: modo {state.get('mode')}; datos +{added}, sin entrenar")
+        payload = {
+            "cycle": cycle,
+            "decision": state.get("mode"),
+            "dataset_rows_before": rows_before,
+            "dataset_rows_after": rows_after,
+            "new_rows_added": added,
+            "markdown": (
+                f"- Ciclo {cycle}: modo **{state.get('mode')}**; +{added} filas verificadas, "
+                "entrenamiento pausado hasta revisión.\n"
+            ),
+        }
+        write_report(state, payload)
+        state["phase"] = "idle"
+        save_state(state)
+        return
+
+    state["phase"] = "train"
+    save_state(state)
+    out_dir = CANDIDATES / f"cycle_{cycle:04d}"
+    train_cmd = [
+        sys.executable, str(TRAIN_SCRIPT), "--model", str(BASE_MODEL),
+        "--train", str(DATASET), "--val",
+        str(ROOT / "experiments" / "especializacion" / "data" / "flywheel_v10_val.jsonl"),
+        "--out", str(out_dir), "--epochs", str(args.epochs), "--lr", "5e-5",
+        "--rank", "16", "--alpha", "32", "--max-seq-len", "256", "--grad-accum", "8",
+        "--seed", str(cycle), "--device", "cuda",
+    ]
+    code = run(train_cmd, 45 * 60, work / "train.log")
+    if code != 0:
+        tail = (work / "train.log").read_text(encoding="utf-8", errors="replace")[-4000:]
+        diag = unblocker.diagnose(tail, {"phase": "train", "cycle": cycle})
+        state["last_diagnosis"] = diag.__dict__
+        log(f"entrenamiento rc={code}: diagnóstico {diag.code} -> {diag.action}")
+        if diag.action == "retry_qlora":
+            code = run(train_cmd + ["--load-in-4bit"], 45 * 60, work / "train_qlora.log")
+        if code != 0:
+            raise RuntimeError(f"entrenamiento falló (rc={code}); {diag.detail}")
+
+    gguf = work / "adapter.gguf"
+    code = run(
+        [sys.executable, str(CONVERT_SCRIPT), str(out_dir), "--base", str(BASE_MODEL),
+         "--outfile", str(gguf), "--outtype", "f16"],
+        15 * 60, work / "convert.log",
+    )
+    if code != 0:
+        raise RuntimeError(f"conversión falló (rc={code}); candidato rechazado")
+
+    state["phase"] = "evaluate"
+    save_state(state)
+    best_model = "lai-svc-best:latest"
+    make_ollama_model(best_model, Path(best["adapter_gguf"]))
+    cand_model = f"lai-svc-cand-{cycle}:latest"
+    make_ollama_model(cand_model, gguf)
+    basic = evaluate_pair(best_model, cand_model, GUARD_ID, f"cycle{cycle}_id")
+    style = evaluate_pair(best_model, cand_model, GUARD_STYLE, f"cycle{cycle}_style")
+    cand_metrics = {"id": basic["adapted"]["success"], "style": style["adapted"]["success"]}
+    best_metrics = best["guard"]
+
+    accepted, reason = decide(best_metrics, cand_metrics)
+    if accepted:
+        record = promote(out_dir, gguf, cand_metrics, cycle, rows_after)
+        state["best"] = record
+        state["accepted"] = int(state.get("accepted", 0)) + 1
+        state["stagnant_cycles"] = 0
+    else:
+        state["rejected"] = int(state.get("rejected", 0)) + 1
+        state["stagnant_cycles"] = int(state.get("stagnant_cycles", 0)) + 1
+        if state["stagnant_cycles"] >= 12:
+            state["mode"] = "collect_only"
+            reason += "; 12 ciclos sin aceptar: modo recolección hasta revisión humana"
+
+    payload = {
+        "cycle": cycle,
+        "dataset_rows_before": rows_before,
+        "dataset_rows_after": rows_after,
+        "new_rows_added": added,
+        "best": best_metrics,
+        "candidate": cand_metrics,
+        "accepted": accepted,
+        "reason": reason,
+        "mcnemar_p_id": basic.get("mcnemar_p"),
+        "mcnemar_p_style": style.get("mcnemar_p"),
+        "at": now(),
+        "markdown": (
+            f"## Ciclo {cycle}\n\n"
+            f"- Dataset: {rows_before} → {rows_after} (+{added} verificadas)\n"
+            f"- Mejor: id={best_metrics['id']}/32, style={best_metrics['style']}/32\n"
+            f"- Candidato: id={cand_metrics['id']}/32, style={cand_metrics['style']}/32\n"
+            f"- Decisión: **{'ACEPTADO' if accepted else 'RECHAZADO'}** — {reason}\n"
+            f"- McNemar id p={basic.get('mcnemar_p')}, style p={style.get('mcnemar_p')}\n"
+        ),
+    }
+    write_report(state, payload)
+    state["phase"] = "idle"
+    save_state(state)
+    log(f"ciclo {cycle}: {'ACEPTADO' if accepted else 'RECHAZADO'} ({reason})")
+
+
+def heartbeat(state: dict) -> None:
+    hour = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H")
+    if state.get("last_report_hour") == hour:
+        return
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "type": "heartbeat",
+        "hour": hour,
+        "phase": state.get("phase"),
+        "cycle": state.get("cycle"),
+        "best": state.get("best", {}).get("guard") if state.get("best") else None,
+        "at": now(),
+        "markdown": (
+            f"## Heartbeat {hour}:00 UTC\n\n"
+            f"- Fase: {state.get('phase')}\n- Ciclo: {state.get('cycle')}\n"
+            f"- Mejor: {state.get('best', {}).get('guard') if state.get('best') else None}\n"
+        ),
+    }
+    write_report(state, payload)
+    state["last_report_hour"] = hour
+    save_state(state)
+
+
+def handle_signal(signum, frame) -> None:  # noqa: ARG001
+    global STOP
+    STOP = True
+    log(f"señal {signum}: parada solicitada")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--once", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--status", action="store_true")
+    parser.add_argument("--stop", action="store_true")
+    parser.add_argument("--max-cycles", type=int, default=0)
+    parser.add_argument("--cycle-minutes", type=int, default=60)
+    parser.add_argument("--epochs", type=float, default=2.0)
+    parser.add_argument("--max-new", type=int, default=24)
+    parser.add_argument("--max-recovery", type=int, default=16)
+    parser.add_argument("--gpu-min-mb", type=int, default=4500)
+    args = parser.parse_args(argv)
+
+    SERVICE_DIR.mkdir(parents=True, exist_ok=True)
+    state = load_state()
+
+    if args.status:
+        print(json.dumps(state, indent=2, ensure_ascii=False))
+        return 0
+    if args.stop:
+        if PID_FILE.exists():
+            pid = int(PID_FILE.read_text(encoding="utf-8").strip())
+            try:
+                os.kill(pid, signal.SIGTERM)
+                print(f"parada solicitada a pid {pid}")
+            except ProcessLookupError:
+                print("el proceso no existe")
+        else:
+            print("no hay servicio en marcha")
+        return 0
+    if args.dry_run:
+        rows = ensure_dataset()
+        print(json.dumps({
+            "dataset_rows": rows,
+            "best": state.get("best"),
+            "guard_id": str(GUARD_ID),
+            "guard_style": str(GUARD_STYLE),
+            "gpu_free_mb": gpu_free_mb(),
+            "busy": active_pipelines(),
+        }, indent=2, ensure_ascii=False))
+        return 0
+
+    lock_handle = LOCK_FILE.open("w")
+    try:
+        fcntl.flock(lock_handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("ya hay un servicio de entrenamiento en marcha", file=sys.stderr)
+        return 2
+    PID_FILE.write_text(str(os.getpid()), encoding="utf-8")
+    signal.signal(signal.SIGTERM, handle_signal)
+    signal.signal(signal.SIGINT, handle_signal)
+    log(f"servicio iniciado pid={os.getpid()} once={args.once}")
+
+    cycles = 0
+    try:
+        while not STOP:
+            heartbeat(state)
+            if not wait_for_resources(state, args.gpu_min_mb):
+                break
+            try:
+                run_cycle(state, args)
+            except Exception as exc:  # noqa: BLE001 - el servicio no debe morir por un ciclo
+                state["phase"] = "error"
+                state["last_error"] = str(exc)
+                save_state(state)
+                log(f"ciclo falló: {exc}")
+                payload = {
+                    "type": "error",
+                    "cycle": state.get("cycle"),
+                    "error": str(exc),
+                    "at": now(),
+                    "markdown": f"## Error en ciclo {state.get('cycle')}\n\n`{exc}`\n",
+                }
+                write_report(state, payload)
+            cycles += 1
+            if args.once or (args.max_cycles and cycles >= args.max_cycles):
+                break
+            for _ in range(args.cycle_minutes * 6):
+                if STOP:
+                    break
+                time.sleep(10)
+    finally:
+        state["phase"] = "stopped"
+        save_state(state)
+        log("servicio detenido")
+        try:
+            PID_FILE.unlink()
+        except FileNotFoundError:
+            pass
+        fcntl.flock(lock_handle, fcntl.LOCK_UN)
+        lock_handle.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
