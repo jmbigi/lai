@@ -123,3 +123,37 @@ capacidad (Reglas 21 y 24).
 ---
 
 Assisted-by: DeepSeek V4.1 Flash (refuseless) — agente; revisión humana pendiente.
+## 9. Ciclo de investigación e innovación (Regla 31 integrada)
+
+Cada ciclo del servicio incorpora minería de conocimiento e innovación
+(`scripts/research_miner.py`), no solo entrenamiento:
+
+1. **Mina** las fuentes locales: `.docs/lessons/2026.yaml` (149 lecciones),
+   `DOCS/MEDICION_*`, ADRs y el registro del servicio.
+2. **Elige una hipótesis** pendiente con **una sola variable** a cambiar
+   (proporción de recuperación, lr, estilos o épocas), con predicción y
+   falsación explícitas y fuente citada.
+3. **Pre-registra** antes de medir en
+   `service/knowledge_preregistry/<hipótesis>.md` (con SHA-256), y lo anota en
+   `state.json`.
+4. Aplica el cambio en el ciclo del servicio y **evalúa** en el guardián
+   congelado con el mismo criterio de aceptación.
+5. **Registra el resultado** en `service/knowledge.jsonl`: `a_favor` o
+   `en_contra`, con las métricas y el McNemar. Una hipótesis sin resultado
+   queda como pendiente; nunca como validada.
+
+Así el servicio aprende de lo que el proyecto ya sabe (lecciones y mediciones),
+prueba una variante nueva por ciclo y deja un libro de conocimiento auditable.
+Los resultados negativos se publican igual (Regla 18) y no se tocan las notas
+del tablero (Regla 21).
+
+```bash
+python3 scripts/research_miner.py --mine      # qué se ha minado y qué queda
+python3 scripts/research_miner.py --propose   # siguiente hipótesis
+python3 scripts/research_miner.py --ledger    # resultados a favor/en contra
+```
+
+Limitación: las hipótesis son recetas locales y acotadas, no una búsqueda
+exhaustiva; si el guardián no discrimina (n=32), un resultado «en contra» no
+prueba que la idea sea mala, solo que no superó la no-regresión con esta
+potencia. Se declara.

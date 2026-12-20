@@ -34,6 +34,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import research_miner  # noqa: E402
 import unblocker  # noqa: E402
 
 SERVICE_DIR = ROOT / "experiments" / "especializacion" / "service"
@@ -435,6 +436,26 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
     rows_before = ensure_dataset()
     best = baseline_best(state)
 
+    hypothesis = None
+    if not getattr(args, "no_research", False):
+        hypothesis = research_miner.next_hypothesis(SERVICE_DIR)
+        if hypothesis is not None:
+            prereg = research_miner.pre_register(SERVICE_DIR, hypothesis, cycle)
+            state["research"] = {"hypothesis": hypothesis["hypothesis_id"], **prereg}
+            save_state(state)
+            log(f"ciclo {cycle}: hipótesis {hypothesis['hypothesis_id']} "
+                f"(pre-registro {prereg['sha256'][:12]})")
+            knob = hypothesis.get("knob", {})
+            if "max_recovery" in knob:
+                args.max_recovery = int(knob["max_recovery"])
+            if "max_new" in knob:
+                args.max_new = int(knob["max_new"])
+            if "epochs" in knob:
+                args.epochs = float(knob["epochs"])
+            if "lr" in knob:
+                args.lr = str(knob["lr"])
+    lr = getattr(args, "lr", "5e-5")
+
     # 1) datos nuevos verificados
     fly_out = work / "flywheel.jsonl"
     code = run(
@@ -486,7 +507,7 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
         str(ROOT / "experiments" / "especializacion" / "data" / "flywheel_v10_val.jsonl"),
         "--out", str(out_dir), "--epochs", str(args.epochs), "--lr", "5e-5",
         "--rank", "16", "--alpha", "32", "--max-seq-len", "256", "--grad-accum", "8",
-        "--seed", str(cycle), "--device", "cuda",
+        "--seed", str(cycle), "--device", "cuda", "--lr", lr,
     ]
     code = run(train_cmd, 45 * 60, work / "train.log")
     if code != 0:
@@ -553,6 +574,30 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
             f"- McNemar id p={basic.get('mcnemar_p')}, style p={style.get('mcnemar_p')}\n"
         ),
     }
+    if hypothesis is not None:
+        research_miner.record_result(SERVICE_DIR, {
+            "hypothesis_id": hypothesis["hypothesis_id"],
+            "cycle": cycle,
+            "variable": hypothesis["variable"],
+            "knob": hypothesis.get("knob", {}),
+            "prediction": hypothesis["prediction"],
+            "falsation": hypothesis["falsation"],
+            "source": hypothesis["source"],
+            "best": best_metrics,
+            "candidate": cand_metrics,
+            "outcome": "a_favor" if accepted else "en_contra",
+            "mcnemar_p_id": basic.get("mcnemar_p"),
+            "mcnemar_p_style": style.get("mcnemar_p"),
+            "at": now(),
+        })
+        payload["research"] = {
+            "hypothesis_id": hypothesis["hypothesis_id"],
+            "variable": hypothesis["variable"],
+            "outcome": "a_favor" if accepted else "en_contra",
+        }
+        log(f"ciclo {cycle}: hipótesis {hypothesis['hypothesis_id']} "
+            f"{'a favor' if accepted else 'en contra'}")
+
     write_report(state, payload)
     state["phase"] = "idle"
     save_state(state)
@@ -600,6 +645,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-new", type=int, default=24)
     parser.add_argument("--max-recovery", type=int, default=16)
     parser.add_argument("--gpu-min-mb", type=int, default=4500)
+    parser.add_argument("--no-research", action="store_true",
+                        help="Desactiva el ciclo de investigación (solo entrenamiento")
     args = parser.parse_args(argv)
 
     SERVICE_DIR.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,66 @@
+"""Tests de minería de conocimiento integrada en el servicio (Reglas 15, 31)."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "research_miner.py"
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("research_miner", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_lessons_are_mined_from_real_sources():
+    rm = _load()
+    lessons = rm.mine_lessons()
+    assert len(lessons) > 100
+    assert all("id" in lesson for lesson in lessons)
+    assert any(lesson["id"] == "L-2026-149" for lesson in lessons)
+
+
+def test_hypotheses_have_single_variable_and_falsation():
+    rm = _load()
+    for key, spec in rm.RECIPES.items():
+        assert key
+        assert spec["variable"] and spec["prediction"] and spec["falsation"]
+        assert isinstance(spec["knob"], dict) and spec["knob"]
+
+
+def test_open_questions_exclude_recorded_ones(tmp_path):
+    rm = _load()
+    first = rm.next_hypothesis(tmp_path)
+    assert first is not None
+    rm.record_result(tmp_path, {"hypothesis_id": first["hypothesis_id"], "outcome": "a_favor"})
+    second = rm.next_hypothesis(tmp_path)
+    assert second is not None
+    assert second["hypothesis_id"] != first["hypothesis_id"]
+
+
+def test_pre_register_writes_hypothesis_file(tmp_path):
+    rm = _load()
+    hypothesis = rm.next_hypothesis(tmp_path)
+    info = rm.pre_register(tmp_path, hypothesis, cycle=1)
+    path = Path(info["path"])
+    assert path.exists()
+    body = path.read_text(encoding="utf-8")
+    assert hypothesis["variable"] in body
+    assert hypothesis["falsation"] in body
+    assert "L1/L2 no se usan" in body
+
+
+def test_ledger_summary_counts_outcomes(tmp_path):
+    rm = _load()
+    rm.record_result(tmp_path, {"hypothesis_id": "a", "outcome": "a_favor"})
+    rm.record_result(tmp_path, {"hypothesis_id": "b", "outcome": "en_contra"})
+    summary = rm.ledger_summary(tmp_path)
+    assert summary["entries"] == 2
+    assert summary["by_outcome"] == {"a_favor": 1, "en_contra": 1}
