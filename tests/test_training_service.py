@@ -79,3 +79,19 @@ def test_ensure_dataset_dedups_and_keeps_sources(tmp_path, monkeypatch):
     assert rows == 2
     again = ts.ensure_dataset()
     assert again == 2
+
+
+def test_knowledge_pack_combines_plan_and_local_mining(tmp_path):
+    ts = _load()
+    pack = ts.knowledge_pack(
+        tmp_path,
+        "fallo de entrenamiento LoRA",
+        {"phase": "train", "cycle": 3, "diagnosis": "oom"},
+    )
+    assert pack["plan"]["steps"]
+    assert len(pack["plan"]["steps"]) >= 4
+    assert pack["mining"]["open_questions"]
+    assert isinstance(pack["mining"]["lessons_found"], int)
+    assert isinstance(pack["mining"]["recent_measurements"], list)
+    assert pack["mining"]["ledger"]["entries"] == 0
+    assert pack["context"]["cycle"] == 3

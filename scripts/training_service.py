@@ -366,6 +366,28 @@ def measure_model(model: str, tag: str) -> dict:
     return out
 
 
+def knowledge_pack(service_dir: Path, topic: str, context: dict) -> dict:
+    """Evidencia local + plan de minería para un fallo o bloqueo del ciclo."""
+    plan = unblocker.knowledge_mining_plan(topic, context)
+    lessons = research_miner.mine_lessons()
+    measurements = research_miner.mine_measurements()
+    return {
+        "topic": topic,
+        "context": context,
+        "plan": plan,
+        "mining": {
+            "lessons_found": len(lessons),
+            "last_lesson_id": lessons[-1].get("id") if lessons else None,
+            "recent_measurements": measurements[-5:],
+            "open_questions": [
+                item["hypothesis_id"]
+                for item in research_miner.open_questions(service_dir)
+            ],
+            "ledger": research_miner.ledger_summary(service_dir),
+        },
+    }
+
+
 def write_report(state: dict, payload: dict) -> None:
     REPORTS.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H")
@@ -518,7 +540,27 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
         if diag.action == "retry_qlora":
             code = run(train_cmd + ["--load-in-4bit"], 45 * 60, work / "train_qlora.log")
         if code != 0:
-            raise RuntimeError(f"entrenamiento falló (rc={code}); {diag.detail}")
+            pack = knowledge_pack(
+                SERVICE_DIR,
+                f"entrenamiento LoRA rc={code}",
+                {
+                    "phase": "train",
+                    "cycle": cycle,
+                    "diagnosis": diag.code,
+                    "action": diag.action,
+                },
+            )
+            state["last_diagnosis"] = diag.__dict__
+            state["last_knowledge_pack"] = pack
+            save_state(state)
+            log(
+                "entrenamiento falló; plan de minería: "
+                + json.dumps(pack["mining"], ensure_ascii=False)[:700]
+            )
+            raise RuntimeError(
+                f"entrenamiento falló (rc={code}); {diag.detail}; "
+                f"plan={pack['plan']['steps']}"
+            )
 
     gguf = work / "adapter.gguf"
     code = run(

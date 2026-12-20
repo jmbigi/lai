@@ -546,4 +546,13 @@ Assisted-by: Command Code (commandcode.ai)
 - El lote n=30 con `--visible-tests --max-iterations 8 --timeout 300` llevaba 17 casos al corte: **7 accepted** según el log; 5 timeouts de proceso de 300 s (`edit_11`, `edit_13`, `edit_14`, `edit_15`, `edit_16`), uno de ellos con oráculo oculto `HIDDEN_OK` pero `timed_out=true`, por lo que no se acepta; los demás fallos fueron `exit=1` sin aceptación.
 - Quedaban 13 casos por ejecutar; el máximo teórico de accepted al cierre es 20/30. Por tanto, el umbral pre-registrado **H9a ≥24/30 es inalcanzable**. La corrida continúa para obtener el JSON n=30, timeouts y filas completas; **#6 permanece 80** y no se reajustan umbrales. El resultado final definitivo se documentará desde el JSON cuando el runner termine; este corte parcial no reemplaza esa medición.
 
+---
+
+## Addendum 2026-12-20 (30) — Minería de conocimiento conectada al servicio de especialización
+
+**Regla 10/15/18/22/30/31.** El servicio ya importaba `research_miner` y `unblocker`, pero el ciclo de entrenamiento no adjuntaba el plan de minería ni la evidencia local cuando el entrenamiento fallaba. Se añade `training_service.knowledge_pack(service_dir, topic, context)`: combina `unblocker.knowledge_mining_plan`, lecciones locales, mediciones recientes, hipótesis abiertas del libro de conocimiento y resumen del ledger. En el fallo final de entrenamiento LoRA —tras diagnóstico y reintento QLoRA cuando aplica— el servicio guarda `last_knowledge_pack` en el estado, registra un resumen en el log y eleva el error con los pasos del plan; no cambia la decisión de promoción, no edita el tablero ni declara capacidades.
+
+- **Verificación offline**: `python3 -m py_compile` OK; `pytest tests/test_training_service.py -q` → **7 passed** (incluye `test_knowledge_pack_combines_plan_and_local_mining`); `ruff check .` → All checks passed.
+- **Alcance**: no se ejecutó el servicio de entrenamiento ni carga LLM nueva; la corrida H9 de edición sigue en su propio lane/scratch. El cambio conecta minería/anti-excusa con el camino de error del servicio y deja evidencia para revisión humana.
+
 Assisted-by: Command Code (commandcode.ai)
