@@ -76,6 +76,13 @@ repos:
         entry: python scripts/check_tests.py
         language: system
         pass_filenames: false
+      # Autoría humana (P1.13): rechaza Co-authored-by de un modelo/IA.
+      - id: check-commit-trailers
+        name: check commit trailers (P1.13)
+        entry: python scripts/check_commit_trailers.py --range HEAD~1..HEAD
+        language: system
+        pass_filenames: false
+        stages: [commit-msg]
       - id: check-metarules
         name: check metarules
         entry: python scripts/check_metarules.py

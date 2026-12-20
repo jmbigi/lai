@@ -205,6 +205,10 @@ training-service-once:
 training-service-kpis:
 	python3 scripts/unblocker.py --kpis experiments/especializacion/service
 
+# Autoria humana (P1.13): rechaza Co-authored-by de IA en los ultimos commits
+authorship-check:
+	python3 scripts/check_commit_trailers.py --range HEAD~20..HEAD
+
 # Anti-excusas (Regla 31): un "no se puede" sin evidencia se rechaza
 unblocker-check:
 	@python3 scripts/unblocker.py --claim "no se puede" --attempts "reintenté" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['verdict']=='excusa_rechazada', d; print('unblocker OK: excusa sin evidencia rechazada')"
