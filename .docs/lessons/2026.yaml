@@ -2691,3 +2691,21 @@
     momento para no perder trabajo.
   estado: implementada
   fecha: 2026-12-20
+
+- id: L-2026-151
+  proyecto: lai
+  fase: medicion
+  categoria: especializacion
+  problema: >-
+    La comparacion de tamanos con la misma receta (LoRA fp16 en 0,5B/1,5B, QLoRA
+    4-bit en 3B) da un efecto grande y significativo solo en 0,5B (+10,9 pp,
+    p=2e-05). En 1,5B (+2,1 pp, p=0,86) y 3B (+7,3 pp, p=0,34, 0 familias
+    solo-adaptado) no hay potencia con n=96 y las bases ya estan al 23-57 %.
+  recomendacion: >-
+    Reportar la curva completa y no extrapolar: la mejora absoluta de
+    especializacion es mayor donde la base es debil; con bases capaces hace
+    falta un banco mas dificil o un subset de tareas que la base falla para
+    ganar potencia. La cuantizacion del 3B (QLoRA) confunde la comparacion y se
+    declara. No se declara techo ni ausencia de techo.
+  estado: implementada
+  fecha: 2026-12-20

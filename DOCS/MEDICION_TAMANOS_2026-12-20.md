@@ -70,3 +70,33 @@ desviación: el 3B se entrena con **QLoRA 4-bit NF4** (mismo dataset, mismos
 hiperparámetros, misma seed). La comparación de Δ entre 0,5B/1,5B (LoRA fp16) y
 3B (QLoRA) queda confundida por la cuantización; se interpretará con esa
 limitación y no se usará para declarar un techo de capacidad.
+
+## 4. Resultado 3B (QLoRA 4-bit)
+
+Base 3B servido en Ollama (q4_k_m) y adaptado 3B (QLoRA, mejor checkpoint
+epoch 1, eval_loss 0,0739) en el mismo backend, brazos en pasadas separadas.
+
+| Set | Base 3B | Adaptado 3B | Δ | McNemar | IC95 bootstrap (familia) |
+|---|---:|---:|---:|---:|---|
+| `canary_L2` (96) | **55/96 · 57,3 %** | **62/96 · 64,6 %** | **+7,3 pp** | p=0,34 | [−6,3, +20,8] |
+
+- Desenlace **5 («no concluyente»)** otra vez: p ≥ 0,05 e IC95 incluye 0.
+- **0 familias solo-adaptado** (27/32 resueltas por ambos brazos): el 3B base
+  ya resuelve la mayoría, sin margen para una diferencia grande.
+- 0 falsos positivos; mutaciones válidas 138/152 (91 %) en el adaptado.
+- La base sube 57,3 % y el guardián del banco sintético empieza a quedarse sin
+  margen (aunque < 80 %, no es «techo del banco» según la regla 3).
+
+## 5. Curva de tamaños (misma receta, mismo test)
+
+| Tamaño | Base | Adaptado | Δ | p | Método |
+|---|---:|---:|---:|---:|---|
+| 0,5B | 3/192 (L1+L2) · 1,6 % | 24/192 · 12,5 % | **+10,9 pp** | **2,0e-05** | LoRA fp16 |
+| 1,5B | 22/96 · 22,9 % | 24/96 · 25,0 % | +2,1 pp | 0,86 | LoRA fp16 |
+| 3B | 55/96 · 57,3 % | 62/96 · 64,6 % | +7,3 pp | 0,34 | **QLoRA 4-bit** |
+
+Lectura honesta: la mejora **absoluta** es mayor en 0,5B (donde la base es
+débil y hay margen), y en 1,5B/3B **no se puede concluir con n=96** (efecto
+menor que el MDE y bases ya altas). No hay evidencia de que la especialización
+deje de funcionar; tampoco de que escale. Falta n mayor con más margen
+(banco más difícil o subset de tareas que la base falla).
