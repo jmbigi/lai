@@ -2597,3 +2597,23 @@
     subestimaba la potencia y habria hecho declarar "sin potencia" falsamente).
   estado: implementada
   fecha: 2026-12-19
+
+- id: L-2026-146
+  proyecto: lai
+  fase: medicion
+  categoria: especializacion
+  problema: >-
+    Faltaba comprobar la estabilidad de v10 entre semillas de entrenamiento. Se
+    reentreno con --seed 43 y 44 (mismo dataset e hiperparametros) y se evaluo
+    en canary_L2: 42 +15,6 pp (p=6,1e-05), 43 +15,6 pp (p=2,7e-04), 44 +10,4 pp
+    (p=1,3e-02). 3/3 significativas, media +13,9 pp, sd 3,0 pp, 0 falsos
+    positivos en las tres.
+  recomendacion: >-
+    Un efecto de especializacion debe reportarse con varianza entre semillas, no
+    con una sola corrida. seed_variance.py suma discordancias por semilla en un
+    McNemar estratificado y avisa de que las tareas se comparten (mide efecto
+    comun, no generalizacion a tareas nuevas). La nota 13 se mantiene en 60: mas
+    semillas refuerzan la evidencia, no justifican subirla sin un experimento
+    nuevo pre-registrado.
+  estado: implementada
+  fecha: 2026-12-20

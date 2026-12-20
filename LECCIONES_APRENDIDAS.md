@@ -709,3 +709,12 @@ p=2,0e-05; bootstrap por familia +10,9 pp, IC95 [5,7–16,7]; 18 familias con
 
 De paso se encontró un bug en `paired_power.reject_threshold` que subestimaba la
 potencia; corregido con tests de regresión. Registrada como `L-2026-145`.
+
+## 2026-12-20 — El efecto v10 es estable entre semillas
+
+Reentrenado con `--seed 43` y `--seed 44` (mismo dataset e hiperparámetros) y
+evaluado en `canary_L2`: +15,6 / +15,6 / +10,4 pp, las tres significativas
+(McNemar p≤0,013), media +13,9 pp con sd 3,0 pp y 0 falsos positivos. Combinado
+estratificado p≈0. Queda completo el plan de 3 semillas del pre-registro; la
+nota 13 se mantiene en 60 porque más réplicas refuerzan, pero no sustituyen un
+experimento nuevo. Registrada como `L-2026-146`.

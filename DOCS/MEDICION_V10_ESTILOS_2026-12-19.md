@@ -141,3 +141,31 @@ exactamente el mismo dataset y hiperparámetros, cambiando **solo** `--seed`.
 Los tres ficheros crudos (`L2-base-vs-v10-seed4{2,3,4}.json`) alimentan
 `scripts/seed_variance.py`, que reporta la varianza entre semillas y un
 McNemar estratificado, sin mezclar pares de semillas distintas.
+
+## 10. Semilla 44 y resumen de 3 semillas (2026-12-20)
+
+La semilla 44, con el mismo dataset e hiperparámetros, también se evaluó en L2:
+
+| Set | Base | v10 semilla 44 | Diferencia | McNemar |
+|---|---:|---:|---:|---:|
+| L2 (96) | 2/96 · 2,1 % | 12/96 · 12,5 % | +10,4 pp | **p=0,0129** |
+
+- **Bootstrap por familia** (32 conglomerados): IC95 [+3,1, +18,8], excluye 0.
+- 4 timeouts base / 0 adaptado, **0 falsos positivos** en ambos brazos.
+- Mutaciones válidas: base 57/202 (28,2 %) → v10 163/264 (61,7 %).
+
+**Resumen de las 3 semillas pre-registradas en L2** (`scripts/seed_variance.py`):
+
+| Semilla | Base | v10 | Diferencia | McNemar | Familias |
+|---|---:|---:|---:|---:|---:|
+| 42 | 0/96 | 15/96 | +15,6 pp | 6,1e-05 | 10/32 |
+| 43 | 2/96 | 17/96 | +15,6 pp | 2,7e-04 | 11/32 |
+| 44 | 2/96 | 12/96 | +10,4 pp | 1,3e-02 | 10/32 |
+| **Media** | — | — | **+13,9 pp** | 3/3 significativas | sd 3,0 pp |
+
+El McNemar estratificado (discordancias sumadas entre semillas) da
+base_only=3, adapted_only=43, p≈0. La mejora es estable y no depende de la
+semilla de entrenamiento: las tres superan el umbral de significación y todas
+tienen 0 falsos positivos. Esto **completa el plan de 3 semillas** del
+pre-registro y refuerza la nota 60, que no se sube más sin un experimento nuevo
+pre-registrado (transferencia a SWE o comparación de tamaños).
