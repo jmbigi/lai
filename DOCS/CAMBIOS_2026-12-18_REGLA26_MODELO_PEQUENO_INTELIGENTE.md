@@ -519,4 +519,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Decisión**: H6a–H6f cumplidos; sube **#11 75→83 (+8)**. Límites: multiarchivo pequeño, un modelo 7b, una corrida temp 0, OFF falla por diseño de valores solo en memoria; no mide recuperación abierta ni invalidación a largo plazo.
 - **Cambios del commit**: `DOCS/MEDICION_MEMORIA_MULTIFILE_H6_2026-12-19.md` (nuevo, indexado), `DOCS/README.md`, `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` (tabla, historial y nota baja). No se toca el WIP del productor ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (28) — Piloto exploratorio de edición multiarchivo (#6 sigue 80)
+
+**Regla 10/12/15/18/22/24.** Para separar la edición coordinada multiarchivo de la memoria episódica H6, se ejecutó un piloto exploratorio auto-contenido (sin memorias, `LAI_MEMORY_INJECT=0`) con `qwen2.5-coder:7b`, 30 tareas independientes de 2 archivos (`pkg/config.py`, `pkg/service.py`), `--max-iterations 4`, timeout 300 s y oráculo oculto con recarga dinámica. **No fue un gate H9 pre-registrado de subida**; se publica como evidencia exploratoria y no se cambia la nota.
+
+- **Resultado**: 30/30 exit_code=0 y 0 timeouts, pero solo **11/30 accepted/oracle_ok**; `config.py` se editó con el valor exacto en 30/30 y `service.py` dinámico solo en 11/30. En los fallos inspeccionados el oráculo termina en `assert service.value() == <producto>, 0`; el modelo no completó el segundo cambio.
+- **Lectura**: la batería determinista de rollback (30/30) sigue siendo evidencia de harness, pero la generación autónoma de parches coordinados con modelo local y presupuesto corto es débil. El contraste con H6 ON 30/30 sugiere que el andamiaje de memoria/localizador y la directiva inyectada ayudan a completar ambos archivos; no es una comparación controlada de una sola variable.
+- **Estado**: **#6 permanece 80**. Una campaña confirmatoria futura debe pre-registrar H9, definir un régimen justo de iteraciones/feedback de tests visibles y separar el efecto memoria del efecto edición.
+- **Cambios del commit**: `scripts/edit_multifile_real_campaign.py`, `tests/test_edit_multifile_campaign.py`, `DOCS/MEDICION_EDICION_MULTIARCHIVO_EXPLORATORIA_2026-12-19.md`, índice e historial. No se toca el WIP del productor ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)
