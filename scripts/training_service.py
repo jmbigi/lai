@@ -74,6 +74,10 @@ STOP = False
 CURRENT_PROC: subprocess.Popen | None = None
 
 
+def stop_requested() -> bool:
+    return STOP
+
+
 def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -581,6 +585,9 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     work = SERVICE_DIR / "work" / f"cycle_{cycle:04d}"
     work.mkdir(parents=True, exist_ok=True)
+    if stop_requested():
+        log(f"ciclo {cycle}: parada solicitada antes de recolectar")
+        return
     rows_before = ensure_dataset()
     best = baseline_best(state)
 
@@ -634,6 +641,12 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
     if code == 0 and rec_out.exists():
         new_rows.extend(read_jsonl(rec_out))
     added, rows_after = append_new_rows(new_rows)
+
+    if stop_requested():
+        log(f"ciclo {cycle}: parada solicitada tras recolectar; no se entrena")
+        state["phase"] = "idle"
+        save_state(state)
+        return
 
     if state.get("mode") in ("collect_only", "blocked"):
         log(f"ciclo {cycle}: modo {state.get('mode')}; datos +{added}, sin entrenar")
@@ -728,6 +741,11 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
     if code != 0:
         raise RuntimeError(f"conversión falló (rc={code}); candidato rechazado")
 
+    if stop_requested():
+        log(f"ciclo {cycle}: parada solicitada tras entrenar; no se evalúa")
+        state["phase"] = "idle"
+        save_state(state)
+        return
     state["phase"] = "evaluate"
     save_state(state)
     best_model = "lai-svc-best:latest"
