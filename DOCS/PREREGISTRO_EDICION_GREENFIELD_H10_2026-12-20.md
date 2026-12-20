@@ -76,6 +76,16 @@ Criterio de decisión congelado:
 - `DOCS/PREREGISTRO_EDICION_MULTIARCHIVO_H9_2026-12-20.md`.
 - Reglas 12, 15, 17, 18, 22, 24, 26, 27, 29, 31.
 
+### Fuentes primarias externas (contexto, no resultados LAI)
+
+La búsqueda/fetch hospedado falló con `400 insufficient credits`; las fuentes se obtuvieron por GET directo de documentos públicos el 2026-12-20. Ninguna cifra externa se presenta como medición de lai.
+
+- Ollama API: `tools` es la lista de herramientas para el modelo, `message.tool_calls` son las llamadas JSON solicitadas y `format` admite `json` o un JSON schema. Fuente: <https://raw.githubusercontent.com/ollama/ollama/main/docs/api.md>.
+- llama.cpp server: soporta function calling/tool use y respuesta JSON restringida por esquema; `parallel_tool_calls` depende de la plantilla Jinja del modelo. Fuente: <https://raw.githubusercontent.com/ggml-org/llama.cpp/master/tools/server/README.md>.
+- Ficha oficial del modelo base Qwen2.5-Coder-7B-Instruct (Qwen/China): identifica la familia y tarjeta del modelo servido localmente; no sustituye la medición de Ollama/LAI. Fuente: <https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct/raw/main/README.md>.
+
+Implicación para investigación: la ruta nativa depende de plantilla/servidor; el fallback determinístico de H10 ataca el caso observado de llamadas en prosa. La decodificación restringida por gramática/JSON schema queda como hipótesis futura H11 preregistrable por separado, no como cambio post-hoc al umbral o variable de H10.
+
 ---
 
 Assisted-by: Command Code (commandcode.ai)
