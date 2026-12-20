@@ -127,6 +127,7 @@ describe what was true on their date.
 | [MEDICION_V10_ESTILOS_2026-12-19.md](MEDICION_V10_ESTILOS_2026-12-19.md) | **Diversidad de estilos**: 192 tareas OOD de 64 familias; base 3/192 vs v10 24/192 (McNemar p=2,0e-05; bootstrap +10,9 pp [5,7–16,7]; 18/64 familias) → **nota 13 50→60** |
 | [MEDICION_V9_L1_2026-12-19.md](MEDICION_V9_L1_2026-12-19.md) | **Control L1**: v9 4/96 vs base 3/96 (p=1,0) con estilos nuevos; la mejora OOD era adaptación al estilo del prompt → **nota 13 baja 55→50** |
 | [PREREGISTRO_V10_ESTILOS_2026-12-19.md](PREREGISTRO_V10_ESTILOS_2026-12-19.md) | Pre-registro v10: 8 estilos de entrenamiento disjuntos de L1, 3 semillas, regla de decisión congelada |
+| [PREREGISTRO_TAMANOS_2026-12-20.md](PREREGISTRO_TAMANOS_2026-12-20.md) | Pre-registro del comparativo 0,5B/1,5B/3B: misma receta, mismo test, regla de decisión y potencia antes de medir |
 | [PREREGISTRO_V10_L2_2026-12-19.md](PREREGISTRO_V10_L2_2026-12-19.md) | Pre-registro L2: 96 tareas de 32 familias nuevas y 5 estilos nuevos; análisis confirmatorio L1+L2 (192 pares) y regla de decisión |
 | [PREREGISTRO_REQUISITOS_REALES_2026-12-19.md](PREREGISTRO_REQUISITOS_REALES_2026-12-19.md) | Pre-registro: validar el lint de requisitos con especificaciones reales del repo (categoría 2) |
 | [MEDICION_FLYWHEEL_V8_2026-12-19.md](MEDICION_FLYWHEEL_V8_2026-12-19.md) | v8 (107 trayectorias): 13/32 (p=0,00098) y canario v2 5/16; canario v3 familias nuevas 2/16 (p=0,5, mutaciones p=0,235): sin transferencia significativa; nota 13 sigue 55 |
