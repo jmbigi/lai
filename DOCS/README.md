@@ -129,6 +129,7 @@ describe what was true on their date.
 | [PREREGISTRO_V10_ESTILOS_2026-12-19.md](PREREGISTRO_V10_ESTILOS_2026-12-19.md) | Pre-registro v10: 8 estilos de entrenamiento disjuntos de L1, 3 semillas, regla de decisión congelada |
 | [PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md](PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md) | Pre-registro del servicio: guardián congelado 32+32, ciclo acotado y criterio de aceptación sin regresión |
 | [SERVICIO_ESPECIALIZACION_2026-12-20.md](SERVICIO_ESPECIALIZACION_2026-12-20.md) | Servicio local persistente (Regla 30): arranque, guardián, aceptación, KPIs y anti-excusas |
+| [CAMBIOS_2026-12-20_ALINEACION_ROADMAP.md](CAMBIOS_2026-12-20_ALINEACION_ROADMAP.md) | Alineación del roadmap grande (25→26 temas) con Reglas 30/31, v10 y el servicio |
 | [CAMBIOS_2026-12-20_SERVICIO_ESPECIALIZACION.md](CAMBIOS_2026-12-20_SERVICIO_ESPECIALIZACION.md) | Cambio antes/después de las Reglas 30 y 31 con evidencia y fuentes |
 | [PREREGISTRO_RECUPERACION_2026-12-20.md](PREREGISTRO_RECUPERACION_2026-12-20.md) | Pre-registro de la ablación fail→fix: fallos reales del alumno corregidos por el profesor local, solo correcciones verificadas |
 | [MEDICION_SWE_PILOTO_V10_2026-12-20.md](MEDICION_SWE_PILOTO_V10_2026-12-20.md) | Piloto SWE real de v10: 0/5 parches (0 % [0–43,4 %], PRELIMINAR); el 0,5B no emite ediciones en repos grandes |
