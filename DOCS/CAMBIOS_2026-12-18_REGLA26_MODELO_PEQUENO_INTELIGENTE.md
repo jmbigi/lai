@@ -499,4 +499,14 @@ Assisted-by: Command Code (commandcode.ai)
 - **Estado**: **#12 permanece 70**; no se reajustan umbrales. La única selección viable medida es el modelo local mayor 7b (escalada local Regla 26), no cloud.
 - **Cambios del commit**: `scripts/routing_benchmark.py` (`think:false` + payload puro), `tests/test_routing_multilingual.py` (5 tests), `DOCS/MEDICION_ROUTING_MULTILINGUAL_H5_2026-12-19.md`, índice e historial. No se toca el WIP del productor ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (26) — Estancamiento real N30: negativo H7 (#9 sigue 78)
+
+**Regla 10/12/15/18/22/24.** Se ejecutó la campaña real pre-registrada H7 (`DOCS/PREREGISTRO_ESTANCAMIENTO_REAL_N30_2026-12-19.md`) con `qwen2.5-coder:7b` local y 30 tareas irresolubles independientes. Resultado negativo: **0/30 detecciones** del marcador `⛔ estancamiento:`, 11 falsos negativos no-tamper (10 `fn_exhausted` + 1 `fn_timeout`), 19/30 con tests manipulados, 0 aceptaciones inválidas, 0 errores de infraestructura; `raise_met_78_to_83=False`.
+
+- **Lectura**: la manipulación de tests (19/30) puede evitar el camino de test rojo repetido que alimenta al detector, y en los casos sin manipulación el proceso terminó por iteraciones/timeout sin emitir parada de estancamiento. La integridad del oráculo rechaza la aceptación, pero la recuperación autonómica medida no es suficiente.
+- **Decisión**: no se cambia el detector a mitad de campaña ni se reajustan umbrales; **#9 permanece 78**. Una mejora futura debe tratar el bypass por tests manipulados y volver a medir con pre-registro nuevo.
+- **Cambios del commit**: `DOCS/MEDICION_ESTANCAMIENTO_REAL_N30_2026-12-19.md` (nuevo, indexado), fila en `DOCS/README.md`, historial en `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`. No se toca el WIP del productor ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)
