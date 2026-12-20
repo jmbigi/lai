@@ -195,3 +195,32 @@ assert len(CANARY3) == 16, len(CANARY3)
 assert not (_fw & _c3), _fw & _c3
 assert not (_cy & _c3), _cy & _c3
 assert not (_c2 & _c3), _c2 & _c3
+
+# CANARY4: familias de CONFIRMACION externa (L3). Disjuntas de FLYWHEEL,
+# CANARY (L1), CANARY2 (L2) y CANARY3 (guardianes del servicio): el test no
+# guio el entrenamiento ni la seleccion.
+CANARY4 = [
+    ("ordenar_por_longitud", "la lista ordenada por longitud de cada palabra", "sorted(x, key=len)", "['bb', 'a', 'ccc']"),
+    ("unir_con_coma", "las palabras unidas por coma", "','.join(x)", "['a', 'b']"),
+    ("contar_menores", "cuántos números son negativos", "sum(1 for n in x if n < 0)", "[-1, 2, -3]"),
+    ("primero_y_ultimo", "una tupla con el primero y el último", "(x[0], x[-1])", "[1, 2, 3]"),
+    ("sin_ceros", "la lista sin ceros", "[n for n in x if n != 0]", "[0, 2, 0, 3]"),
+    ("doblar_texto", "el texto repetido dos veces", "x * 2", "'ab'"),
+    ("capitalizar_palabras", "el texto con cada palabra capitalizada", "x.title()", "'hola mundo'"),
+    ("quitar_espacios_extremos", "el texto sin espacios al inicio ni al final", "x.strip()", "'  hola  '"),
+    ("contar_digitos_texto", "cuántos dígitos hay en el texto", "sum(c.isdigit() for c in x)", "'a1b2'"),
+    ("es_entero_texto", "True si el texto son solo dígitos", "x.isdigit()", "'123'"),
+    ("valor_por_defecto", "el valor de la clave 'a' o 0 si no está", "x.get('a', 0)", "{'b': 2}"),
+    ("dict_claves_mayusculas", "el diccionario con las claves en mayúsculas", "{k.upper(): v for k, v in x.items()}", "{'a': 1}"),
+    ("longitud_dict", "cuántas claves tiene el diccionario", "len(x)", "{'a': 1, 'b': 2}"),
+    ("cuadrado_menos_uno", "el cuadrado del número menos 1", "x * x - 1", "4"),
+    ("tercio_num", "el número dividido entre 3", "x / 3", "9"),
+    ("resto_cinco", "el resto de dividir entre 5", "x % 5", "12"),
+]
+
+_c4 = {op for op, *_ in CANARY4}
+assert len(CANARY4) == 16, len(CANARY4)
+assert not (_fw & _c4), _fw & _c4
+assert not (_cy & _c4), _cy & _c4
+assert not (_c2 & _c4), _c2 & _c4
+assert not (_c3 & _c4), _c3 & _c4
