@@ -5,6 +5,8 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+
+import pytest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "research_miner.py"
@@ -95,10 +97,6 @@ def test_guard_builder_detects_leakage(tmp_path):
     data = tmp_path / "data.jsonl"
     data.write_text(json.dumps({"prompt": "Usuario: tarea filtrada"}) + "\n", encoding="utf-8")
     tasks = [{"id": "g1", "task": "tarea filtrada"}]
-    try:
+    with pytest.raises(SystemExit, match="fuga"):
         builder.assert_no_leakage(tasks, [data])
-    except SystemExit as exc:
-        assert "fuga" in str(exc)
-    else:  # pragma: no cover
-        raise AssertionError("debía detectar la fuga")
     builder.assert_no_leakage([{"id": "g2", "task": "otra tarea"}], [data])
