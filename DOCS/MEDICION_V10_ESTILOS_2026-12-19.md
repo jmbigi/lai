@@ -121,3 +121,23 @@ comparación de escalas.
 
 Assisted-by: DeepSeek V4.1 Flash (refuseless) — agente; revisión humana pendiente.
 Entrenamiento e inferencia 100 % locales. Uso cloud: ninguno.
+
+## 9. Replicación con semilla 43 (publicada el 2026-12-20)
+
+El pre-registro v10 fijó 3 semillas (42, 43, 44). La 43 se entrenó con
+exactamente el mismo dataset y hiperparámetros, cambiando **solo** `--seed`.
+
+| Set | Base | v10 semilla 43 | Diferencia | McNemar |
+|---|---:|---:|---:|---|
+| L2 (96) | 2/96 · 2,1 % | 17/96 · 17,7 % | +15,6 pp | **p=0,00027** |
+
+- **Bootstrap por familia** (32 conglomerados): IC95 excluye 0.
+- 4 timeouts base / 1 adaptado (<35 %), **0 falsos positivos** en ambos brazos.
+- Mutaciones válidas: base 62/198 (31,3 %) → v10 141/228 (61,8 %).
+- Latencia p50/p95: base 25,2/157,3 s → v10 **20,2/36,4 s**.
+- Choose el mismo efecto y la misma significación que la semilla 42 en L2:
+  la mejora **no depende de la semilla de entrenamiento**.
+
+Los tres ficheros crudos (`L2-base-vs-v10-seed4{2,3,4}.json`) alimentan
+`scripts/seed_variance.py`, que reporta la varianza entre semillas y un
+McNemar estratificado, sin mezclar pares de semillas distintas.
