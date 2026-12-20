@@ -830,6 +830,12 @@ servicio de especialización.
 calificaciones y el Roadmap reflejan la realidad medida. Una afirmación de
 progreso sin informe vigente no cumple esta regla.
 
+### Regla 33: Revisión de commits y trazabilidad de harnesses/modelos
+
+**Decisión del operador (2026-12-20).** Antes de integrar o empujar cambios, se revisan `git status`, `git log` y `git show --stat`; se separan código, tests, documentación, datos fuente versionables y runtime no versionable. No se usa `git add -A` sobre WIP de otra sesión, artefactos de servicio, locks, pids, workspaces ni salidas parciales sin revisión explícita; no se usan `--force` ni `--no-verify` para saltar guardarraíles. Toda campaña de agente, harness offline o experimento de modelo deja trazabilidad en `DOCS/GOBERNANZA_HARNESSES_MODELOS_2026-12-20.md` o su reemplazo: harness/campaña, modelo alumno/profesor, backend/endpoint, tareas/n, resultado pareado o intervalo cuando aplica, artefacto crudo, validez (confirmatorio, exploratorio o inválido por infraestructura) y decisión de puntaje. Los negativos, timeouts y corridas inválidas se documentan; no se declara un modelo o harness “mejor” sin diferencia o criterio medido. Esta regla es de gobernanza y trazabilidad: no sube puntajes por sí sola ni autoriza a editar `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` sin medición local válida, denominador/contexto y registro de cambio.
+
+**Criterio de cumplimiento:** `git diff --check` y `scripts/check_commit_trailers.py` cuando aplique; `scripts/check_docs_index.py` y `scripts/check_metarules.py` en cambios documentales; `pytest`/`ruff` offline relevantes en cambios de código. Los datos runtime de `training_service`, `recovery_flywheel`, `agentic_ab`, `service/work`, `*.pid`, `*.lock` y `dataset.jsonl` append-only no se commitearán salvo cierre, validación y confirmación de la sesión/productor responsable.
+
 ---
 
 ## 2. Definiciones para evitar ambigüedades
