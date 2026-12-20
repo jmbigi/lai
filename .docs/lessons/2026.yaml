@@ -2877,3 +2877,24 @@
     asumir que "ya esta arreglado".
   estado: implementada
   fecha: 2026-12-20
+
+- id: L-2026-161
+  proyecto: lai
+  fase: servicio
+  categoria: metodologia
+  problema: >-
+    El candidato del ciclo 2 mejoro L2 (+13,5 pp, p=0,0106) porque el guardian
+    family usaba las familias CANARY2 (las de L2). En tests independientes no
+    replico: L1 +2,1 pp (p=0,754), L3b con familias CANARY4 + estilos vistos
+    +2,1 pp (p=0,754); L3 (doble OOD) dio 0/96 en ambos brazos (suelo). El
+    guardian CANARY3 mejoro +5 pero no transfirio a CANARY4.
+  recomendacion: >-
+    Un guardian de una sola familia puede sobreajustarse: no es confirmacion.
+    La aceptacion debe exigir evidencia en mas de un banco de familias o una
+    confirmacion externa pre-registrada, y el test externo no debe compartir
+    familias con el guardian. Ante falta de confirmacion, devolver el "mejor"
+    al baseline confirmado (v10) para no encadenar candidatos no validados. Los
+    tests con efecto suelo se declaran no concluyentes y no se reintentan con
+    ajustes post-hoc.
+  estado: implementada
+  fecha: 2026-12-20

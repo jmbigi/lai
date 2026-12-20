@@ -770,3 +770,12 @@ QLoRA solo tenía 574 MB. El fix (keep_alive=0 + QLoRA proactivo) se había
 commiteado después de arrancar el proceso, que ejecutaba código viejo. Se
 reinició con el código nuevo; ciclo 4 en marcha. Lección L-2026-160: reiniciar
 tras cambiar el servicio y verificar recursos antes de entrenar.
+
+## 2026-12-20 — El guardián de una familia no era confirmación
+
+El candidato del ciclo 2 mejoró L2 (+13,5 pp) porque el guardián `family` usaba
+las familias de L2. En tests independientes no replicó: L1 +2,1 pp (p=0,754),
+L3b (CANARY4 + estilos vistos) +2,1 pp (p=0,754); L3 (doble OOD) dio 0/96 en
+ambos brazos (suelo). El guardián CANARY3 mejoró +5 pero no transfirió a
+CANARY4. Se revierte el “mejor” del servicio a v10 hasta confirmación externa.
+L-2026-161.
