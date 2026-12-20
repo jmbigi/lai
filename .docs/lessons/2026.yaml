@@ -2709,3 +2709,87 @@
     declara. No se declara techo ni ausencia de techo.
   estado: implementada
   fecha: 2026-12-20
+
+- id: L-2026-152
+  proyecto: lai
+  fase: servicio
+  categoria: especializacion
+  problema: >-
+    El guardian del servicio (guard_id/guard_style) usaba familias del banco de
+    entrenamiento y estilos vistos, y guard_style/guard_ood dieron 0/32 en el
+    baseline: no podian detectar regresiones (no se puede bajar de 0). Un
+    candidato podia degradar la generalizacion sin que el servicio lo viera.
+  recomendacion: >-
+    El guardian de no-regresion debe ser discriminativo: anadir guard_family
+    (familias CANARY2 no entrenadas + estilos de entrenamiento), medir el
+    baseline en los cuatro y exigir no-regresion en id/style/ood/family. Un
+    guardian con baseline 0 no protege; se mide y se corrige.
+  estado: implementada
+  fecha: 2026-12-20
+
+- id: L-2026-153
+  proyecto: lai
+  fase: servicio
+  categoria: datos
+  problema: >-
+    Una fila de recuperacion (prompt largo con archivo roto + salida de test)
+    excedia max_seq_len=256 y train_lora abortaba TODO el entrenamiento con
+    "la respuesta quedo completamente truncada". El ciclo 1 del servicio fallo
+    despues de horas de recoleccion.
+  recomendacion: >-
+    Una fila que no cabe no debe tumbar el entrenamiento: omitirla, contarla en
+    metrics (samples_used/skipped_truncated) y reportarla. El desbloqueador
+    clasifica truncated_row/filter_rows. Probar con una fila larga y una normal.
+  estado: implementada
+  fecha: 2026-12-20
+
+- id: L-2026-154
+  proyecto: lai
+  fase: servicio
+  categoria: agentes
+  problema: >-
+    El stop del servicio no respondia: esperaba a un subproceso largo (profesor
+    7B con timeout de 300 s) y el nuevo arranque fallaba por el lock. Un
+    servicio "siempre activo" que no se puede detener es una trampa operativa.
+  recomendacion: >-
+    Ejecutar subprocesos con Popen, guardar el handle global y terminarlo en el
+    handler de SIGTERM; ademas, limitar la fase de datos con --deadline-s y
+    conservar las filas ya verificadas (escritura incremental). Probar stop en
+    mitad de una fase.
+  estado: implementada
+  fecha: 2026-12-20
+
+- id: L-2026-155
+  proyecto: lai
+  fase: gobernanza
+  categoria: revision
+  problema: >-
+    La revision de progreso no existia como rutina. Al crearla, el validador
+    encontro defectos reales que nadie habia visto: la tabla detallada tenia un
+    encabezado de 7 columnas con 6 separadores, el tema 9 rompia la tabla con
+    pipes matematicos y la Regla 31 quedo huerfana en AGENTS.md tras una
+    edicion. Ademas, una subida de nota sin evidencia reciente podia pasar.
+  recomendacion: >-
+    Mantener una revision determinista (Regla 32) que cruce tablero, roadmap y
+    KPIs: toda subida exige evidencia de <=7 dias; el estado solo se actualiza
+    con veredicto CUMPLE; la cobertura de las 20 categorias debe ser trazable y
+    la comparacion normaliza acentos. Integrarla en make check y pre-commit.
+  estado: implementada
+  fecha: 2026-12-20
+
+- id: L-2026-156
+  proyecto: lai
+  fase: servicio
+  categoria: medicion
+  problema: >-
+    Los KPIs se leian de un kpis.json cacheado (dataset 910 cuando ya habia 938
+    filas; errores historicos contados como actuales; ciclos fallidos contados
+    como ciclos). Una evaluacion con >20 % de timeouts por contencion de GPU
+    podia registrarse como "candidato malo".
+  recomendacion: >-
+    Recomputar los KPIs bajo demanda desde el registry; separar errores
+    historicos de los de las ultimas 24 h; contar como ciclo solo los que
+    completaron decision; y rechazar evaluaciones con >20 % de timeouts por
+    brazo para no confundir contencion con calidad del modelo.
+  estado: implementada
+  fecha: 2026-12-20

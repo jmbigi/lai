@@ -718,3 +718,19 @@ evaluado en `canary_L2`: +15,6 / +15,6 / +10,4 pp, las tres significativas
 estratificado p≈0. Queda completo el plan de 3 semillas del pre-registro; la
 nota 13 se mantiene en 60 porque más réplicas refuerzan, pero no sustituyen un
 experimento nuevo. Registrada como `L-2026-146`.
+
+## 2026-12-20 — El servicio aprendió a no romperse (L-2026-152 a L-2026-156)
+
+- **Guardián no discriminativo (L-2026-152):** `guard_style`/`guard_ood` daban
+  0/32; se añadió `guard_family` (CANARY2 + estilos vistos) y el baseline se
+  mide en los cuatro.
+- **Una fila larga tumbaba el entrenamiento (L-2026-153):** ahora se omite, se
+  cuenta (`skipped_truncated`) y el desbloqueador la clasifica.
+- **Stop no cancelable (L-2026-154):** los subprocesos se lanzan con `Popen` y
+  se terminan en SIGTERM; la recolección tiene deadline de 30 min y conserva
+  las filas ya verificadas.
+- **La revisión no existía (L-2026-155):** la Regla 32 la hace determinista y
+  obligatoria; su primer informe encontró la tabla mal formada, el tema 9 con
+  pipes y la Regla 31 huérfana.
+- **KPIs y timeouts engañosos (L-2026-156):** se recomputan, separan errores
+  recientes y se rechazan evaluaciones con >20 % de timeouts por contención.

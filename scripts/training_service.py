@@ -71,6 +71,7 @@ INITIAL_DATA = [
 RECOVERY_DATA = ROOT / "experiments" / "especializacion" / "data" / "recovery_v11.jsonl"
 
 STOP = False
+CURRENT_PROC: subprocess.Popen | None = None
 
 
 def now() -> str:
@@ -133,16 +134,28 @@ def run(cmd: list[str], timeout: int, log_path: Path, env: dict | None = None) -
     base_env = os.environ.copy()
     if env:
         base_env.update(env)
+    global CURRENT_PROC
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("w", encoding="utf-8") as handle:
-        proc = subprocess.run(
+        proc = subprocess.Popen(
             cmd,
             cwd=ROOT,
             env=base_env,
             stdout=handle,
             stderr=subprocess.STDOUT,
-            timeout=timeout,
         )
+        CURRENT_PROC = proc
+        try:
+            proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+            raise
+        finally:
+            CURRENT_PROC = None
     return proc.returncode
 
 
@@ -773,6 +786,8 @@ def heartbeat(state: dict) -> None:
 def handle_signal(signum, frame) -> None:  # noqa: ARG001
     global STOP
     STOP = True
+    if CURRENT_PROC is not None and CURRENT_PROC.poll() is None:
+        CURRENT_PROC.terminate()
     log(f"señal {signum}: parada solicitada")
 
 
