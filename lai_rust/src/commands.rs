@@ -6629,6 +6629,9 @@ pub(crate) fn extract_tool_calls(msg: &Message) -> Vec<Value> {
     if calls.is_empty() {
         calls = parse_cli_tool_calls(&msg.content);
     }
+    if calls.is_empty() {
+        calls = parse_python_call_tool_calls(&msg.content);
+    }
     calls
 }
 
@@ -6828,6 +6831,382 @@ fn parse_cli_tool_calls(response: &str) -> Vec<Value> {
     calls
 }
 
+const PYTHON_CALL_TOOLS: &[&str] = &["write_file", "replace_lines", "run_command", "bash"];
+
+/// Fallback para llamadas literales con sintaxis de función Python dentro de
+/// texto o vallas de código, p. ej. `write_file("a.py", """...""")`.
+///
+/// No evalúa código del modelo: solo acepta argumentos literales (cadenas,
+/// números, booleanos o `None`) y herramientas con esquema cerrado. Las
+/// llamadas pasan después por el mismo dispatch, política y sandbox que las
+/// nativas. Se activa al final de la cadena de fallbacks, cuando no hubo
+/// llamadas nativas, simuladas, XML, JSON ni CLI posicional.
+fn parse_python_call_tool_calls(response: &str) -> Vec<Value> {
+    let mut calls = Vec::new();
+    let mut skip_until = 0usize;
+    let mut line_start = 0usize;
+
+    for line in response.split('\n') {
+        let next_start = line_start + line.len() + 1;
+        if line_start >= skip_until {
+            let trimmed = line.trim_start();
+            let leading = line.len() - trimmed.len();
+
+            for tool in PYTHON_CALL_TOOLS.iter().copied() {
+                let after_name = tool.len();
+                let boundary = trimmed.as_bytes().get(after_name).copied();
+                if !trimmed.starts_with(tool)
+                    || !matches!(boundary, Some(b) if b.is_ascii_whitespace() || b == b'(')
+                {
+                    continue;
+                }
+
+                let call_start = line_start + leading;
+                let mut open_paren = call_start + after_name;
+                while open_paren < response.len()
+                    && matches!(response.as_bytes()[open_paren], b' ' | b'\t' | b'\r')
+                {
+                    open_paren += 1;
+                }
+
+                if response.as_bytes().get(open_paren) == Some(&b'(') {
+                    if let Some((close_paren, inner)) = scan_python_call_span(response, open_paren)
+                    {
+                        if let Some(call) = build_python_call(tool, inner) {
+                            calls.push(call);
+                        }
+                        skip_until = close_paren + 1;
+                    }
+                }
+                break;
+            }
+        }
+        line_start = next_start;
+    }
+
+    calls
+}
+
+fn scan_python_call_span(s: &str, open_paren: usize) -> Option<(usize, &str)> {
+    let bytes = s.as_bytes();
+    if bytes.get(open_paren) != Some(&b'(') {
+        return None;
+    }
+
+    let mut depth = 1i32;
+    let mut i = open_paren + 1;
+    while i < s.len() {
+        let b = bytes[i];
+        if b == b'"' || b == b'\'' {
+            i = skip_python_string(s, i)?;
+            continue;
+        }
+        match b {
+            b'#' => {
+                while i < s.len() && bytes[i] != b'\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            b'(' => depth += 1,
+            b')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some((i, &s[open_paren + 1..i]));
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+fn skip_python_string(s: &str, quote_pos: usize) -> Option<usize> {
+    let bytes = s.as_bytes();
+    let quote = *bytes.get(quote_pos)?;
+    if quote != b'"' && quote != b'\'' {
+        return None;
+    }
+
+    let triple =
+        bytes.get(quote_pos + 1) == Some(&quote) && bytes.get(quote_pos + 2) == Some(&quote);
+    let mut j = quote_pos + if triple { 3 } else { 1 };
+
+    while j < s.len() {
+        if bytes[j] == b'\\' && j + 1 < s.len() {
+            j += 2;
+            continue;
+        }
+        if bytes[j] == quote {
+            if triple {
+                if bytes[j..].starts_with(&[quote, quote, quote]) {
+                    return Some(j + 3);
+                }
+                j += 1;
+                continue;
+            }
+            return Some(j + 1);
+        }
+        j += 1;
+    }
+    None
+}
+
+fn split_top_level_args(s: &str) -> Vec<&str> {
+    let bytes = s.as_bytes();
+    let mut parts = Vec::new();
+    let mut depth = 0i32;
+    let mut start = 0usize;
+    let mut i = 0usize;
+
+    while i < s.len() {
+        let b = bytes[i];
+        if b == b'"' || b == b'\'' {
+            if let Some(end) = skip_python_string(s, i) {
+                i = end;
+                continue;
+            }
+            break;
+        }
+        match b {
+            b'#' => {
+                while i < s.len() && bytes[i] != b'\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth -= 1,
+            b',' if depth == 0 => {
+                let part = s[start..i].trim();
+                if !part.is_empty() {
+                    parts.push(part);
+                }
+                start = i + 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+
+    let last = s[start..].trim();
+    if !last.is_empty() {
+        parts.push(last);
+    }
+    parts
+}
+
+fn split_python_keyword(arg: &str) -> Option<(&str, &str)> {
+    let bytes = arg.as_bytes();
+    let mut depth = 0i32;
+    let mut i = 0usize;
+
+    while i < arg.len() {
+        let b = bytes[i];
+        if b == b'"' || b == b'\'' {
+            i = skip_python_string(arg, i)?;
+            continue;
+        }
+        match b {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth -= 1,
+            b'=' if depth == 0 => {
+                let prev = arg[..i].trim_end().chars().last();
+                let next = arg[i + 1..].trim_start().chars().next();
+                if prev.map_or(false, |c| c.is_alphanumeric() || c == '_')
+                    && next.map_or(false, |c| c != '=')
+                    && prev != Some('=')
+                {
+                    let left = arg[..i].trim();
+                    let right = arg[i + 1..].trim();
+                    if is_python_identifier(left) && parse_python_value(right).is_some() {
+                        return Some((left, right));
+                    }
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    None
+}
+
+fn is_python_identifier(s: &str) -> bool {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(c) if (c.is_ascii_alphabetic() || c == '_') && !c.is_ascii_digit() => {}
+        _ => return false,
+    }
+    s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn parse_python_value(expr: &str) -> Option<Value> {
+    let s = expr.trim();
+    if s.is_empty() {
+        return None;
+    }
+    if let Some(string) = parse_python_string_literal(s) {
+        return Some(Value::String(string));
+    }
+    match s {
+        "True" => return Some(serde_json::json!(true)),
+        "False" => return Some(serde_json::json!(false)),
+        "None" => return Some(Value::Null),
+        _ => {}
+    }
+    if let Ok(n) = s.parse::<i64>() {
+        return Some(serde_json::json!(n));
+    }
+    if let Ok(f) = s.parse::<f64>() {
+        if let Some(n) = serde_json::Number::from_f64(f) {
+            return Some(Value::Number(n));
+        }
+    }
+    None
+}
+
+fn parse_python_string_literal(expr: &str) -> Option<String> {
+    let s = expr.trim();
+    let bytes = s.as_bytes();
+    let mut prefix_end = 0usize;
+    while prefix_end < bytes.len() && bytes[prefix_end].is_ascii_alphabetic() {
+        prefix_end += 1;
+    }
+
+    let quote = *bytes.get(prefix_end)?;
+    if quote != b'"' && quote != b'\'' {
+        return None;
+    }
+
+    let triple =
+        bytes.get(prefix_end + 1) == Some(&quote) && bytes.get(prefix_end + 2) == Some(&quote);
+    let content_start = prefix_end + if triple { 3 } else { 1 };
+    let content_end = if triple {
+        if s.len() < content_start + 3 || !bytes[s.len() - 3..].starts_with(&[quote, quote, quote])
+        {
+            return None;
+        }
+        s.len() - 3
+    } else {
+        if bytes.last() != Some(&quote) || s.len() <= content_start {
+            return None;
+        }
+        s.len() - 1
+    };
+
+    let prefix = &s[..prefix_end];
+    let raw = prefix.contains('r') || prefix.contains('R');
+    let content = &s[content_start..content_end];
+    if raw {
+        return Some(content.to_string());
+    }
+    decode_python_escapes(content)
+}
+
+fn decode_python_escapes(content: &str) -> Option<String> {
+    let mut out = String::new();
+    let mut chars = content.chars();
+
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        let Some(escaped) = chars.next() else {
+            out.push('\\');
+            break;
+        };
+        match escaped {
+            'n' => out.push('\n'),
+            'r' => out.push('\r'),
+            't' => out.push('\t'),
+            '\\' => out.push('\\'),
+            '"' => out.push('"'),
+            '\'' => out.push('\''),
+            '0' => out.push('\0'),
+            'a' => out.push('\u{7}'),
+            'b' => out.push('\u{8}'),
+            'f' => out.push('\u{c}'),
+            'v' => out.push('\u{b}'),
+            '\n' => {}
+            other => {
+                out.push('\\');
+                out.push(other);
+            }
+        }
+    }
+    Some(out)
+}
+
+fn build_python_call(tool: &str, inner: &str) -> Option<Value> {
+    let mut kwargs = serde_json::Map::new();
+    let mut positional: Vec<Value> = Vec::new();
+
+    for part in split_top_level_args(inner) {
+        if let Some((key, value_expr)) = split_python_keyword(part) {
+            let value = parse_python_value(value_expr)?;
+            kwargs.insert(key.to_string(), value);
+        } else {
+            let value = parse_python_value(part)?;
+            positional.push(value);
+        }
+    }
+
+    let string_from = |keys: &[&str], positional_index: usize| -> Option<String> {
+        keys.iter()
+            .find_map(|key| kwargs.get(*key).and_then(Value::as_str).map(str::to_string))
+            .or_else(|| {
+                positional
+                    .get(positional_index)
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+            })
+    };
+    let u64_from = |key: &str, positional_index: usize| -> Option<u64> {
+        kwargs
+            .get(key)
+            .and_then(Value::as_u64)
+            .or_else(|| positional.get(positional_index).and_then(Value::as_u64))
+    };
+
+    let arguments = match tool {
+        "write_file" => {
+            let path = string_from(&["path", "file", "filename"], 0)?;
+            let content = string_from(&["content", "new_content"], 1)?;
+            if path.is_empty() {
+                return None;
+            }
+            serde_json::json!({ "path": path, "content": content })
+        }
+        "replace_lines" => {
+            let path = string_from(&["path", "file", "filename"], 0)?;
+            let start_line = u64_from("start_line", 1)?;
+            let end_line = u64_from("end_line", 2)?;
+            let new_content = string_from(&["new_content", "new_string", "content"], 3)?;
+            if path.is_empty() || start_line == 0 || end_line < start_line {
+                return None;
+            }
+            serde_json::json!({
+                "path": path,
+                "start_line": start_line,
+                "end_line": end_line,
+                "new_content": new_content,
+            })
+        }
+        "run_command" | "bash" => {
+            let command = string_from(&["command", "cmd"], 0)?;
+            if command.is_empty() {
+                return None;
+            }
+            serde_json::json!({ "command": command })
+        }
+        _ => return None,
+    };
+
+    Some(serde_json::json!({ "tool": tool, "arguments": arguments }))
+}
+
 /// Extrae tool calls del texto con los mismos parsers que usa `auto`.
 ///
 /// Ordena los fallbacks igual que el bucle real: bloque simulado, XML, JSON
@@ -6844,6 +7223,9 @@ pub fn parse_tool_calls_from_text(content: &str) -> Vec<serde_json::Value> {
     }
     if calls.is_empty() {
         calls = parse_cli_tool_calls(content);
+    }
+    if calls.is_empty() {
+        calls = parse_python_call_tool_calls(content);
     }
     calls
 }
@@ -9839,6 +10221,75 @@ run_command pytest -q
         assert_eq!(calls.len(), 1);
         assert_eq!(calls[0]["tool"], "bash");
         assert_eq!(calls[0]["arguments"]["command"], "touch saludo.py");
+    }
+
+    #[test]
+    fn parses_python_style_write_file_triple_quoted() {
+        let text = r#"Voy a crear el archivo:
+```python
+write_file("src/a.py", """
+def f():
+    return 1
+""")
+```
+"#;
+        let calls = parse_tool_calls_from_text(text);
+        assert_eq!(calls.len(), 1, "debe rescatar la llamada Python: {calls:?}");
+        assert_eq!(calls[0]["tool"], "write_file");
+        assert_eq!(calls[0]["arguments"]["path"], "src/a.py");
+        let content = calls[0]["arguments"]["content"]
+            .as_str()
+            .expect("content string");
+        assert!(content.contains("def f():"));
+        assert!(content.contains("return 1"));
+        assert!(content.contains('\n'));
+    }
+
+    #[test]
+    fn parses_python_keyword_replace_lines_and_positional_command() {
+        let replace =
+            r#"replace_lines(path="x.py", start_line=1, end_line=2, new_content="return 1")"#;
+        let calls = parse_python_call_tool_calls(replace);
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert_eq!(calls[0]["tool"], "replace_lines");
+        assert_eq!(calls[0]["arguments"]["path"], "x.py");
+        assert_eq!(calls[0]["arguments"]["start_line"], 1);
+        assert_eq!(calls[0]["arguments"]["end_line"], 2);
+        assert_eq!(calls[0]["arguments"]["new_content"], "return 1");
+
+        let run = r#"run_command("pytest -q")"#;
+        let calls = parse_python_call_tool_calls(run);
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert_eq!(calls[0]["tool"], "run_command");
+        assert_eq!(calls[0]["arguments"]["command"], "pytest -q");
+    }
+
+    #[test]
+    fn ignores_python_calls_with_variable_args_and_inline_prose() {
+        let variable_args = r#"replace_lines(app.py, 1, 1, content)"#;
+        assert!(parse_python_call_tool_calls(variable_args).is_empty());
+
+        let prose = "Puedes usar write_file(path, content) para crear archivos";
+        assert!(parse_python_call_tool_calls(prose).is_empty());
+    }
+
+    #[test]
+    fn extract_detects_python_style_from_message() {
+        let msg = Message {
+            role: "assistant".into(),
+            content: r#"```python
+write_file("a.txt", "hola")
+```"#
+                .into(),
+            tool_calls: None,
+            tool_call_id: None,
+            name: None,
+        };
+        let calls = extract_tool_calls(&msg);
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert_eq!(calls[0]["tool"], "write_file");
+        assert_eq!(calls[0]["arguments"]["path"], "a.txt");
+        assert_eq!(calls[0]["arguments"]["content"], "hola");
     }
 }
 

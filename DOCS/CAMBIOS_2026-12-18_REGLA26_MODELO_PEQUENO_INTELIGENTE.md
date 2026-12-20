@@ -595,4 +595,15 @@ Assisted-by: Command Code (commandcode.ai)
 - **Verificación**: documentación y registro derivados de commits/mediciones locales; no se ejecutó modelo nuevo. `check_docs_index.py` y `check_metarules.py` se ejecutan en el cierre del cambio; si el checker exige resumen en `AGENTS.md`, se ajusta en el mismo commit.
 - **Alcance**: gobernanza/trazabilidad; no modifica puntajes de `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` ni afirma capacidad SWE.
 
+---
+
+## Addendum 2026-12-20 (35) — Parser de llamadas Python en prosa para `auto` greenfield
+
+**Regla 10/15/17/18/22/24/26/31.** Los logs de usuario `406bfced` y `c36737fa` mostraron que `qwen2.5-coder:7b` en proyecto vacío emitía `write_file(...)`, `replace_lines(...)` y `run_command(...)` como texto dentro de vallas Python, sin tool calls nativas. Los fallbacks existentes cubrían JSON/XML/CLI posicional, pero `parse_cli_tool_calls` rechazaba el estilo con paréntesis. Se añade `parse_python_call_tool_calls` y se conecta en `extract_tool_calls`/`parse_tool_calls_from_text`: reconoce solo llamadas literales de herramientas cerradas (`write_file`, `replace_lines`, `run_command`, `bash`), no evalúa código del modelo y conserva dispatch, política y sandbox.
+
+- **Antes**: `auto` podía cerrar sin editar con `No tool call emitted` / `Task completed (no tool calls requested)` aunque el modelo hubiera escrito la llamada en prosa. El workaround manual del proyecto usuario verificó 5 tests pasados, pero no es evidencia de `lai auto`.
+- **Después**: el texto con llamadas literales Python se decodifica a tool calls y pasa por el mismo camino verificado; los argumentos variables o la prosa sin llamada no se inventan.
+- **Verificación offline**: `rustfmt --edition 2021 --check src/commands.rs` OK; `cargo test --lib python` → 21 passed, 1 ignored preexistente; `cargo test --lib commands::` → 97 passed, 0 failed, 1 ignored. No se ejecutó modelo ni campaña H10 n=30; #6 sigue 80 y el preregistro H10 queda para medición futura con lane limpio.
+- **Alcance**: no se edita ni commitea el WIP de `routing.rs` ni el runtime/datos del productor (`dataset.jsonl`, `recovery_v11.*`, runs L1/L2/L3, `plan.md`, locks/pids); la publicación usa rutas explícitas.
+
 Assisted-by: Command Code (commandcode.ai)
