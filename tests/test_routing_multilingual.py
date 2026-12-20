@@ -68,3 +68,17 @@ class TestMultilingualExtraction:
         assert len(rb.EXTRACTION) == 30
         assert len(rb.EXTRACTION_H3) == 30
         assert len(rb.EXTRACTION_H4) == 30
+
+
+class TestOllamaPayload:
+    def test_thinking_disabled_for_reasoning_models(self):
+        payload = rb.ollama_generate_payload("qwen3:1.7b", "hola")
+        assert payload["think"] is False
+        assert payload["stream"] is False
+        assert payload["model"] == "qwen3:1.7b"
+        assert payload["prompt"] == "hola"
+        assert payload["options"] == {
+            "temperature": 0,
+            "seed": 42,
+            "num_predict": 24,
+        }

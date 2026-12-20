@@ -333,17 +333,20 @@ def build_prompt(cls: str, text: str) -> str:
     )
 
 
+def ollama_generate_payload(model: str, prompt: str) -> dict:
+    return {
+        "model": model,
+        "prompt": prompt,
+        "stream": False,
+        "think": False,
+        "options": {"temperature": 0, "seed": 42, "num_predict": 24},
+    }
+
+
 def call_ollama(
     base_url: str, model: str, prompt: str, timeout: int
 ) -> tuple[str, float, dict]:
-    payload = json.dumps(
-        {
-            "model": model,
-            "prompt": prompt,
-            "stream": False,
-            "options": {"temperature": 0, "seed": 42, "num_predict": 24},
-        }
-    ).encode("utf-8")
+    payload = json.dumps(ollama_generate_payload(model, prompt)).encode("utf-8")
     request = urllib.request.Request(
         f"{base_url}/api/generate",
         data=payload,

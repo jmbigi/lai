@@ -489,4 +489,14 @@ Assisted-by: Command Code (commandcode.ai)
 - **Alcance**: el smoke mock previo validó arnés y carga del árbol (`success=true ... completed=1/1`), pero la corrida real no reprodujo ese camino; no se reajustan umbrales ni se reintenta la misma tarea sobre el mismo set.
 - **Cambios del commit**: `DOCS/MEDICION_JERARQUICO_1HOJA_REAL_2026-12-19.md` (nuevo, indexado), fila en `DOCS/README.md`, historial en `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`. No se toca el WIP del productor ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (25) — Routing multilingüe H5: harness think:false y resultado negativo (#12 sigue 70)
+
+**Regla 10/12/15/17/18/22/24/26.** Se ejecutó la campaña real H5 pre-registrada (`DOCS/PREREGISTRO_ROUTING_MULTILINGUAL_2026-12-19.md`) con `qwen3:1.7b` vs `qwen2.5-coder:7b` locales. El primer intento válido de conexión mostró 30/30 respuestas vacías de `qwen3:1.7b`: el benchmark fijaba `num_predict=24` y el modelo de razonamiento gastaba todo el presupuesto en `thinking`. Se corrigió el harness sin tocar umbrales ni prompts: payload `/api/generate` con `"think": false` (mecanismo documentado en AGENTS.md), función pura `ollama_generate_payload` y test de regresión; la evidencia del run pensante se conservó en scratchpad.
+
+- **Resultado final**: 7b clasificación 29/30=0,967 [0,833–0,994], extracción 30/30=1,000 [0,886–1,000] (H5a sí); 1.7b clasificación 15/30=0,500 [0,332–0,668], extracción 1/30=0,033 [0,006–0,167] (H5b no); latencia pequeño/mayor ≈0,79 y 0,85 (>0,65; H5c no); `routed_by_class` = `always_large` 59/60 y 0,474 s, sin ahorro (H5e no).
+- **Estado**: **#12 permanece 70**; no se reajustan umbrales. La única selección viable medida es el modelo local mayor 7b (escalada local Regla 26), no cloud.
+- **Cambios del commit**: `scripts/routing_benchmark.py` (`think:false` + payload puro), `tests/test_routing_multilingual.py` (5 tests), `DOCS/MEDICION_ROUTING_MULTILINGUAL_H5_2026-12-19.md`, índice e historial. No se toca el WIP del productor ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)
