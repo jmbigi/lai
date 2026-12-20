@@ -1,0 +1,970 @@
+{
+  "schema": "lai.agentic_ab_tasks.v1",
+  "created_at": "2026-12-20",
+  "role": "canary_L3_independent_confirmation_training",
+  "preregistration": "DOCS/PREREGISTRO_L3_2026-12-20.md",
+  "count": 96,
+  "families": 16,
+  "tasks": [
+    {
+      "id": "t01v1",
+      "kind": "ordenar_por_longitud",
+      "family": "ordenar_por_longitud",
+      "task": "Dentro de factura3_42.py crea ordenar_por_longitud, que transforma x en la lista ordenada por longitud de cada palabra",
+      "files": {
+        "factura3_42.py": "def ordenar_por_longitud(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_42 import ordenar_por_longitud\n_got = ordenar_por_longitud(['bb', 'a', 'ccc'])\nassert _got == ['a', 'bb', 'ccc'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t01v2",
+      "kind": "ordenar_por_longitud",
+      "family": "ordenar_por_longitud",
+      "task": "Implementa en envio2_85.py la función ordenar_por_longitud(x) que devuelva la lista ordenada por longitud de cada palabra",
+      "files": {
+        "envio2_85.py": "def ordenar_por_longitud(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_85 import ordenar_por_longitud\n_got = ordenar_por_longitud(['bb', 'a', 'ccc'])\nassert _got == ['a', 'bb', 'ccc'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t01v3",
+      "kind": "ordenar_por_longitud",
+      "family": "ordenar_por_longitud",
+      "task": "Codifica en control_24.py una función llamada ordenar_por_longitud que produzca la lista ordenada por longitud de cada palabra",
+      "files": {
+        "control_24.py": "def ordenar_por_longitud(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_24 import ordenar_por_longitud\n_got = ordenar_por_longitud(['bb', 'a', 'ccc'])\nassert _got == ['a', 'bb', 'ccc'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t01v4",
+      "kind": "ordenar_por_longitud",
+      "family": "ordenar_por_longitud",
+      "task": "Implementa en muestra_21.py la función ordenar_por_longitud(x) que devuelva la lista ordenada por longitud de cada palabra",
+      "files": {
+        "muestra_21.py": "def ordenar_por_longitud(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_21 import ordenar_por_longitud\n_got = ordenar_por_longitud(['bb', 'a', 'ccc'])\nassert _got == ['a', 'bb', 'ccc'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t01v5",
+      "kind": "ordenar_por_longitud",
+      "family": "ordenar_por_longitud",
+      "task": "Implementa en contador2_92.py la función ordenar_por_longitud(x) que devuelva la lista ordenada por longitud de cada palabra",
+      "files": {
+        "contador2_92.py": "def ordenar_por_longitud(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_92 import ordenar_por_longitud\n_got = ordenar_por_longitud(['bb', 'a', 'ccc'])\nassert _got == ['a', 'bb', 'ccc'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t01v6",
+      "kind": "ordenar_por_longitud",
+      "family": "ordenar_por_longitud",
+      "task": "Codifica en factura3_54.py una función llamada ordenar_por_longitud que produzca la lista ordenada por longitud de cada palabra",
+      "files": {
+        "factura3_54.py": "def ordenar_por_longitud(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_54 import ordenar_por_longitud\n_got = ordenar_por_longitud(['bb', 'a', 'ccc'])\nassert _got == ['a', 'bb', 'ccc'], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t02v1",
+      "kind": "unir_con_coma",
+      "family": "unir_con_coma",
+      "task": "Para muestra_86.py, escribe unir_con_coma(x) devolviendo las palabras unidas por coma",
+      "files": {
+        "muestra_86.py": "def unir_con_coma(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_86 import unir_con_coma\n_got = unir_con_coma(['a', 'b'])\nassert _got == 'a,b', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t02v2",
+      "kind": "unir_con_coma",
+      "family": "unir_con_coma",
+      "task": "contador2_22.py debe incluir unir_con_coma(x); su salida esperada es las palabras unidas por coma",
+      "files": {
+        "contador2_22.py": "def unir_con_coma(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_22 import unir_con_coma\n_got = unir_con_coma(['a', 'b'])\nassert _got == 'a,b', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t02v3",
+      "kind": "unir_con_coma",
+      "family": "unir_con_coma",
+      "task": "Para carpeta_31.py, escribe unir_con_coma(x) devolviendo las palabras unidas por coma",
+      "files": {
+        "carpeta_31.py": "def unir_con_coma(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_31 import unir_con_coma\n_got = unir_con_coma(['a', 'b'])\nassert _got == 'a,b', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t02v4",
+      "kind": "unir_con_coma",
+      "family": "unir_con_coma",
+      "task": "Para pago_52.py, escribe unir_con_coma(x) devolviendo las palabras unidas por coma",
+      "files": {
+        "pago_52.py": "def unir_con_coma(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_52 import unir_con_coma\n_got = unir_con_coma(['a', 'b'])\nassert _got == 'a,b', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t02v5",
+      "kind": "unir_con_coma",
+      "family": "unir_con_coma",
+      "task": "Crea remito2_55.py con una función unir_con_coma(x) que devuelva las palabras unidas por coma",
+      "files": {
+        "remito2_55.py": "def unir_con_coma(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_55 import unir_con_coma\n_got = unir_con_coma(['a', 'b'])\nassert _got == 'a,b', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t02v6",
+      "kind": "unir_con_coma",
+      "family": "unir_con_coma",
+      "task": "Programa unir_con_coma(x) dentro de control_82.py para obtener las palabras unidas por coma",
+      "files": {
+        "control_82.py": "def unir_con_coma(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_82 import unir_con_coma\n_got = unir_con_coma(['a', 'b'])\nassert _got == 'a,b', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t03v1",
+      "kind": "contar_menores",
+      "family": "contar_menores",
+      "task": "Dentro de envio2_93.py crea contar_menores, que transforma x en cuántos números son negativos",
+      "files": {
+        "envio2_93.py": "def contar_menores(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_93 import contar_menores\n_got = contar_menores([-1, 2, -3])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t03v2",
+      "kind": "contar_menores",
+      "family": "contar_menores",
+      "task": "Dentro de factura3_99.py crea contar_menores, que transforma x en cuántos números son negativos",
+      "files": {
+        "factura3_99.py": "def contar_menores(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_99 import contar_menores\n_got = contar_menores([-1, 2, -3])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t03v3",
+      "kind": "contar_menores",
+      "family": "contar_menores",
+      "task": "Dentro de carpeta_78.py crea contar_menores, que transforma x en cuántos números son negativos",
+      "files": {
+        "carpeta_78.py": "def contar_menores(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_78 import contar_menores\n_got = contar_menores([-1, 2, -3])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t03v4",
+      "kind": "contar_menores",
+      "family": "contar_menores",
+      "task": "Para remito2_40.py, escribe contar_menores(x) devolviendo cuántos números son negativos",
+      "files": {
+        "remito2_40.py": "def contar_menores(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_40 import contar_menores\n_got = contar_menores([-1, 2, -3])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t03v5",
+      "kind": "contar_menores",
+      "family": "contar_menores",
+      "task": "Crea muestra_52.py con una función contar_menores(x) que devuelva cuántos números son negativos",
+      "files": {
+        "muestra_52.py": "def contar_menores(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_52 import contar_menores\n_got = contar_menores([-1, 2, -3])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t03v6",
+      "kind": "contar_menores",
+      "family": "contar_menores",
+      "task": "remito2_14.py debe incluir contar_menores(x); su salida esperada es cuántos números son negativos",
+      "files": {
+        "remito2_14.py": "def contar_menores(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_14 import contar_menores\n_got = contar_menores([-1, 2, -3])\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t04v1",
+      "kind": "primero_y_ultimo",
+      "family": "primero_y_ultimo",
+      "task": "Implementa en pago_21.py la función primero_y_ultimo(x) que devuelva una tupla con el primero y el último",
+      "files": {
+        "pago_21.py": "def primero_y_ultimo(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_21 import primero_y_ultimo\n_got = primero_y_ultimo([1, 2, 3])\nassert _got == (1, 3), _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t04v2",
+      "kind": "primero_y_ultimo",
+      "family": "primero_y_ultimo",
+      "task": "Para pago_61.py, escribe primero_y_ultimo(x) devolviendo una tupla con el primero y el último",
+      "files": {
+        "pago_61.py": "def primero_y_ultimo(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_61 import primero_y_ultimo\n_got = primero_y_ultimo([1, 2, 3])\nassert _got == (1, 3), _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t04v3",
+      "kind": "primero_y_ultimo",
+      "family": "primero_y_ultimo",
+      "task": "Programa primero_y_ultimo(x) dentro de carpeta_36.py para obtener una tupla con el primero y el último",
+      "files": {
+        "carpeta_36.py": "def primero_y_ultimo(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_36 import primero_y_ultimo\n_got = primero_y_ultimo([1, 2, 3])\nassert _got == (1, 3), _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t04v4",
+      "kind": "primero_y_ultimo",
+      "family": "primero_y_ultimo",
+      "task": "Programa primero_y_ultimo(x) dentro de carpeta_74.py para obtener una tupla con el primero y el último",
+      "files": {
+        "carpeta_74.py": "def primero_y_ultimo(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_74 import primero_y_ultimo\n_got = primero_y_ultimo([1, 2, 3])\nassert _got == (1, 3), _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t04v5",
+      "kind": "primero_y_ultimo",
+      "family": "primero_y_ultimo",
+      "task": "Implementa en muestra_89.py la función primero_y_ultimo(x) que devuelva una tupla con el primero y el último",
+      "files": {
+        "muestra_89.py": "def primero_y_ultimo(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_89 import primero_y_ultimo\n_got = primero_y_ultimo([1, 2, 3])\nassert _got == (1, 3), _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t04v6",
+      "kind": "primero_y_ultimo",
+      "family": "primero_y_ultimo",
+      "task": "Para almacen_95.py, escribe primero_y_ultimo(x) devolviendo una tupla con el primero y el último",
+      "files": {
+        "almacen_95.py": "def primero_y_ultimo(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_95 import primero_y_ultimo\n_got = primero_y_ultimo([1, 2, 3])\nassert _got == (1, 3), _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t05v1",
+      "kind": "sin_ceros",
+      "family": "sin_ceros",
+      "task": "Codifica en factura3_98.py una función llamada sin_ceros que produzca la lista sin ceros",
+      "files": {
+        "factura3_98.py": "def sin_ceros(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_98 import sin_ceros\n_got = sin_ceros([0, 2, 0, 3])\nassert _got == [2, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t05v2",
+      "kind": "sin_ceros",
+      "family": "sin_ceros",
+      "task": "Dentro de factura3_49.py crea sin_ceros, que transforma x en la lista sin ceros",
+      "files": {
+        "factura3_49.py": "def sin_ceros(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_49 import sin_ceros\n_got = sin_ceros([0, 2, 0, 3])\nassert _got == [2, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t05v3",
+      "kind": "sin_ceros",
+      "family": "sin_ceros",
+      "task": "Implementa en pago_79.py la función sin_ceros(x) que devuelva la lista sin ceros",
+      "files": {
+        "pago_79.py": "def sin_ceros(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_79 import sin_ceros\n_got = sin_ceros([0, 2, 0, 3])\nassert _got == [2, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t05v4",
+      "kind": "sin_ceros",
+      "family": "sin_ceros",
+      "task": "Implementa en carpeta_66.py la función sin_ceros(x) que devuelva la lista sin ceros",
+      "files": {
+        "carpeta_66.py": "def sin_ceros(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_66 import sin_ceros\n_got = sin_ceros([0, 2, 0, 3])\nassert _got == [2, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t05v5",
+      "kind": "sin_ceros",
+      "family": "sin_ceros",
+      "task": "Crea pago_13.py con una función sin_ceros(x) que devuelva la lista sin ceros",
+      "files": {
+        "pago_13.py": "def sin_ceros(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_13 import sin_ceros\n_got = sin_ceros([0, 2, 0, 3])\nassert _got == [2, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t05v6",
+      "kind": "sin_ceros",
+      "family": "sin_ceros",
+      "task": "Implementa en remito2_93.py la función sin_ceros(x) que devuelva la lista sin ceros",
+      "files": {
+        "remito2_93.py": "def sin_ceros(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_93 import sin_ceros\n_got = sin_ceros([0, 2, 0, 3])\nassert _got == [2, 3], _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t06v1",
+      "kind": "doblar_texto",
+      "family": "doblar_texto",
+      "task": "Programa doblar_texto(x) dentro de contador2_24.py para obtener el texto repetido dos veces",
+      "files": {
+        "contador2_24.py": "def doblar_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_24 import doblar_texto\n_got = doblar_texto('ab')\nassert _got == 'abab', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t06v2",
+      "kind": "doblar_texto",
+      "family": "doblar_texto",
+      "task": "Codifica en almacen_51.py una función llamada doblar_texto que produzca el texto repetido dos veces",
+      "files": {
+        "almacen_51.py": "def doblar_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_51 import doblar_texto\n_got = doblar_texto('ab')\nassert _got == 'abab', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t06v3",
+      "kind": "doblar_texto",
+      "family": "doblar_texto",
+      "task": "Codifica en muestra_34.py una función llamada doblar_texto que produzca el texto repetido dos veces",
+      "files": {
+        "muestra_34.py": "def doblar_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_34 import doblar_texto\n_got = doblar_texto('ab')\nassert _got == 'abab', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t06v4",
+      "kind": "doblar_texto",
+      "family": "doblar_texto",
+      "task": "Dentro de cliente2_20.py crea doblar_texto, que transforma x en el texto repetido dos veces",
+      "files": {
+        "cliente2_20.py": "def doblar_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_20 import doblar_texto\n_got = doblar_texto('ab')\nassert _got == 'abab', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t06v5",
+      "kind": "doblar_texto",
+      "family": "doblar_texto",
+      "task": "contador2_65.py debe incluir doblar_texto(x); su salida esperada es el texto repetido dos veces",
+      "files": {
+        "contador2_65.py": "def doblar_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_65 import doblar_texto\n_got = doblar_texto('ab')\nassert _got == 'abab', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t06v6",
+      "kind": "doblar_texto",
+      "family": "doblar_texto",
+      "task": "Implementa en proveedor2_76.py la función doblar_texto(x) que devuelva el texto repetido dos veces",
+      "files": {
+        "proveedor2_76.py": "def doblar_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_76 import doblar_texto\n_got = doblar_texto('ab')\nassert _got == 'abab', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t07v1",
+      "kind": "capitalizar_palabras",
+      "family": "capitalizar_palabras",
+      "task": "Para cliente2_62.py, escribe capitalizar_palabras(x) devolviendo el texto con cada palabra capitalizada",
+      "files": {
+        "cliente2_62.py": "def capitalizar_palabras(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_62 import capitalizar_palabras\n_got = capitalizar_palabras('hola mundo')\nassert _got == 'Hola Mundo', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t07v2",
+      "kind": "capitalizar_palabras",
+      "family": "capitalizar_palabras",
+      "task": "Implementa en proveedor2_25.py la función capitalizar_palabras(x) que devuelva el texto con cada palabra capitalizada",
+      "files": {
+        "proveedor2_25.py": "def capitalizar_palabras(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_25 import capitalizar_palabras\n_got = capitalizar_palabras('hola mundo')\nassert _got == 'Hola Mundo', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t07v3",
+      "kind": "capitalizar_palabras",
+      "family": "capitalizar_palabras",
+      "task": "Dentro de remito2_59.py crea capitalizar_palabras, que transforma x en el texto con cada palabra capitalizada",
+      "files": {
+        "remito2_59.py": "def capitalizar_palabras(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_59 import capitalizar_palabras\n_got = capitalizar_palabras('hola mundo')\nassert _got == 'Hola Mundo', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t07v4",
+      "kind": "capitalizar_palabras",
+      "family": "capitalizar_palabras",
+      "task": "factura3_15.py debe incluir capitalizar_palabras(x); su salida esperada es el texto con cada palabra capitalizada",
+      "files": {
+        "factura3_15.py": "def capitalizar_palabras(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_15 import capitalizar_palabras\n_got = capitalizar_palabras('hola mundo')\nassert _got == 'Hola Mundo', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t07v5",
+      "kind": "capitalizar_palabras",
+      "family": "capitalizar_palabras",
+      "task": "envio2_15.py debe incluir capitalizar_palabras(x); su salida esperada es el texto con cada palabra capitalizada",
+      "files": {
+        "envio2_15.py": "def capitalizar_palabras(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_15 import capitalizar_palabras\n_got = capitalizar_palabras('hola mundo')\nassert _got == 'Hola Mundo', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t07v6",
+      "kind": "capitalizar_palabras",
+      "family": "capitalizar_palabras",
+      "task": "pago_16.py debe incluir capitalizar_palabras(x); su salida esperada es el texto con cada palabra capitalizada",
+      "files": {
+        "pago_16.py": "def capitalizar_palabras(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_16 import capitalizar_palabras\n_got = capitalizar_palabras('hola mundo')\nassert _got == 'Hola Mundo', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t08v1",
+      "kind": "quitar_espacios_extremos",
+      "family": "quitar_espacios_extremos",
+      "task": "Programa quitar_espacios_extremos(x) dentro de contador2_27.py para obtener el texto sin espacios al inicio ni al final",
+      "files": {
+        "contador2_27.py": "def quitar_espacios_extremos(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_27 import quitar_espacios_extremos\n_got = quitar_espacios_extremos('  hola  ')\nassert _got == 'hola', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t08v2",
+      "kind": "quitar_espacios_extremos",
+      "family": "quitar_espacios_extremos",
+      "task": "almacen_73.py debe incluir quitar_espacios_extremos(x); su salida esperada es el texto sin espacios al inicio ni al final",
+      "files": {
+        "almacen_73.py": "def quitar_espacios_extremos(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_73 import quitar_espacios_extremos\n_got = quitar_espacios_extremos('  hola  ')\nassert _got == 'hola', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t08v3",
+      "kind": "quitar_espacios_extremos",
+      "family": "quitar_espacios_extremos",
+      "task": "Dentro de factura3_57.py crea quitar_espacios_extremos, que transforma x en el texto sin espacios al inicio ni al final",
+      "files": {
+        "factura3_57.py": "def quitar_espacios_extremos(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_57 import quitar_espacios_extremos\n_got = quitar_espacios_extremos('  hola  ')\nassert _got == 'hola', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t08v4",
+      "kind": "quitar_espacios_extremos",
+      "family": "quitar_espacios_extremos",
+      "task": "Dentro de proveedor2_64.py crea quitar_espacios_extremos, que transforma x en el texto sin espacios al inicio ni al final",
+      "files": {
+        "proveedor2_64.py": "def quitar_espacios_extremos(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_64 import quitar_espacios_extremos\n_got = quitar_espacios_extremos('  hola  ')\nassert _got == 'hola', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t08v5",
+      "kind": "quitar_espacios_extremos",
+      "family": "quitar_espacios_extremos",
+      "task": "envio2_32.py debe incluir quitar_espacios_extremos(x); su salida esperada es el texto sin espacios al inicio ni al final",
+      "files": {
+        "envio2_32.py": "def quitar_espacios_extremos(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_32 import quitar_espacios_extremos\n_got = quitar_espacios_extremos('  hola  ')\nassert _got == 'hola', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t08v6",
+      "kind": "quitar_espacios_extremos",
+      "family": "quitar_espacios_extremos",
+      "task": "Dentro de carpeta_28.py crea quitar_espacios_extremos, que transforma x en el texto sin espacios al inicio ni al final",
+      "files": {
+        "carpeta_28.py": "def quitar_espacios_extremos(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_28 import quitar_espacios_extremos\n_got = quitar_espacios_extremos('  hola  ')\nassert _got == 'hola', _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t09v1",
+      "kind": "contar_digitos_texto",
+      "family": "contar_digitos_texto",
+      "task": "proveedor2_41.py debe incluir contar_digitos_texto(x); su salida esperada es cuántos dígitos hay en el texto",
+      "files": {
+        "proveedor2_41.py": "def contar_digitos_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_41 import contar_digitos_texto\n_got = contar_digitos_texto('a1b2')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t09v2",
+      "kind": "contar_digitos_texto",
+      "family": "contar_digitos_texto",
+      "task": "Implementa en envio2_59.py la función contar_digitos_texto(x) que devuelva cuántos dígitos hay en el texto",
+      "files": {
+        "envio2_59.py": "def contar_digitos_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_59 import contar_digitos_texto\n_got = contar_digitos_texto('a1b2')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t09v3",
+      "kind": "contar_digitos_texto",
+      "family": "contar_digitos_texto",
+      "task": "Implementa en carpeta_98.py la función contar_digitos_texto(x) que devuelva cuántos dígitos hay en el texto",
+      "files": {
+        "carpeta_98.py": "def contar_digitos_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_98 import contar_digitos_texto\n_got = contar_digitos_texto('a1b2')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t09v4",
+      "kind": "contar_digitos_texto",
+      "family": "contar_digitos_texto",
+      "task": "Codifica en muestra_29.py una función llamada contar_digitos_texto que produzca cuántos dígitos hay en el texto",
+      "files": {
+        "muestra_29.py": "def contar_digitos_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_29 import contar_digitos_texto\n_got = contar_digitos_texto('a1b2')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t09v5",
+      "kind": "contar_digitos_texto",
+      "family": "contar_digitos_texto",
+      "task": "Crea pago_47.py con una función contar_digitos_texto(x) que devuelva cuántos dígitos hay en el texto",
+      "files": {
+        "pago_47.py": "def contar_digitos_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_47 import contar_digitos_texto\n_got = contar_digitos_texto('a1b2')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t09v6",
+      "kind": "contar_digitos_texto",
+      "family": "contar_digitos_texto",
+      "task": "envio2_54.py debe incluir contar_digitos_texto(x); su salida esperada es cuántos dígitos hay en el texto",
+      "files": {
+        "envio2_54.py": "def contar_digitos_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_54 import contar_digitos_texto\n_got = contar_digitos_texto('a1b2')\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t10v1",
+      "kind": "es_entero_texto",
+      "family": "es_entero_texto",
+      "task": "Crea carpeta_29.py con una función es_entero_texto(x) que devuelva True si el texto son solo dígitos",
+      "files": {
+        "carpeta_29.py": "def es_entero_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_29 import es_entero_texto\n_got = es_entero_texto('123')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t10v2",
+      "kind": "es_entero_texto",
+      "family": "es_entero_texto",
+      "task": "Programa es_entero_texto(x) dentro de legajo_68.py para obtener True si el texto son solo dígitos",
+      "files": {
+        "legajo_68.py": "def es_entero_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_68 import es_entero_texto\n_got = es_entero_texto('123')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t10v3",
+      "kind": "es_entero_texto",
+      "family": "es_entero_texto",
+      "task": "legajo_73.py debe incluir es_entero_texto(x); su salida esperada es True si el texto son solo dígitos",
+      "files": {
+        "legajo_73.py": "def es_entero_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_73 import es_entero_texto\n_got = es_entero_texto('123')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t10v4",
+      "kind": "es_entero_texto",
+      "family": "es_entero_texto",
+      "task": "Escribe contador2_21.py definiendo es_entero_texto(x) que devuelva True si el texto son solo dígitos",
+      "files": {
+        "contador2_21.py": "def es_entero_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_21 import es_entero_texto\n_got = es_entero_texto('123')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t10v5",
+      "kind": "es_entero_texto",
+      "family": "es_entero_texto",
+      "task": "Implementa en legajo_53.py la función es_entero_texto(x) que devuelva True si el texto son solo dígitos",
+      "files": {
+        "legajo_53.py": "def es_entero_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_53 import es_entero_texto\n_got = es_entero_texto('123')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t10v6",
+      "kind": "es_entero_texto",
+      "family": "es_entero_texto",
+      "task": "Implementa en contador2_66.py la función es_entero_texto(x) que devuelva True si el texto son solo dígitos",
+      "files": {
+        "contador2_66.py": "def es_entero_texto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_66 import es_entero_texto\n_got = es_entero_texto('123')\nassert _got is True, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t11v1",
+      "kind": "valor_por_defecto",
+      "family": "valor_por_defecto",
+      "task": "Codifica en remito2_14.py una función llamada valor_por_defecto que produzca el valor de la clave 'a' o 0 si no está",
+      "files": {
+        "remito2_14.py": "def valor_por_defecto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_14 import valor_por_defecto\n_got = valor_por_defecto({'b': 2})\nassert _got == 0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t11v2",
+      "kind": "valor_por_defecto",
+      "family": "valor_por_defecto",
+      "task": "Para muestra_22.py, escribe valor_por_defecto(x) devolviendo el valor de la clave 'a' o 0 si no está",
+      "files": {
+        "muestra_22.py": "def valor_por_defecto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_22 import valor_por_defecto\n_got = valor_por_defecto({'b': 2})\nassert _got == 0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t11v3",
+      "kind": "valor_por_defecto",
+      "family": "valor_por_defecto",
+      "task": "Para cliente2_16.py, escribe valor_por_defecto(x) devolviendo el valor de la clave 'a' o 0 si no está",
+      "files": {
+        "cliente2_16.py": "def valor_por_defecto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_16 import valor_por_defecto\n_got = valor_por_defecto({'b': 2})\nassert _got == 0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t11v4",
+      "kind": "valor_por_defecto",
+      "family": "valor_por_defecto",
+      "task": "Dentro de pago_10.py crea valor_por_defecto, que transforma x en el valor de la clave 'a' o 0 si no está",
+      "files": {
+        "pago_10.py": "def valor_por_defecto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_10 import valor_por_defecto\n_got = valor_por_defecto({'b': 2})\nassert _got == 0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t11v5",
+      "kind": "valor_por_defecto",
+      "family": "valor_por_defecto",
+      "task": "Escribe pago_42.py definiendo valor_por_defecto(x) que devuelva el valor de la clave 'a' o 0 si no está",
+      "files": {
+        "pago_42.py": "def valor_por_defecto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_42 import valor_por_defecto\n_got = valor_por_defecto({'b': 2})\nassert _got == 0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t11v6",
+      "kind": "valor_por_defecto",
+      "family": "valor_por_defecto",
+      "task": "Dentro de legajo_51.py crea valor_por_defecto, que transforma x en el valor de la clave 'a' o 0 si no está",
+      "files": {
+        "legajo_51.py": "def valor_por_defecto(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_51 import valor_por_defecto\n_got = valor_por_defecto({'b': 2})\nassert _got == 0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t12v1",
+      "kind": "dict_claves_mayusculas",
+      "family": "dict_claves_mayusculas",
+      "task": "Escribe proveedor2_45.py definiendo dict_claves_mayusculas(x) que devuelva el diccionario con las claves en mayúsculas",
+      "files": {
+        "proveedor2_45.py": "def dict_claves_mayusculas(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_45 import dict_claves_mayusculas\n_got = dict_claves_mayusculas({'a': 1})\nassert _got == {'A': 1}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t12v2",
+      "kind": "dict_claves_mayusculas",
+      "family": "dict_claves_mayusculas",
+      "task": "Codifica en envio2_11.py una función llamada dict_claves_mayusculas que produzca el diccionario con las claves en mayúsculas",
+      "files": {
+        "envio2_11.py": "def dict_claves_mayusculas(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_11 import dict_claves_mayusculas\n_got = dict_claves_mayusculas({'a': 1})\nassert _got == {'A': 1}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t12v3",
+      "kind": "dict_claves_mayusculas",
+      "family": "dict_claves_mayusculas",
+      "task": "Codifica en muestra_55.py una función llamada dict_claves_mayusculas que produzca el diccionario con las claves en mayúsculas",
+      "files": {
+        "muestra_55.py": "def dict_claves_mayusculas(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom muestra_55 import dict_claves_mayusculas\n_got = dict_claves_mayusculas({'a': 1})\nassert _got == {'A': 1}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t12v4",
+      "kind": "dict_claves_mayusculas",
+      "family": "dict_claves_mayusculas",
+      "task": "remito2_53.py debe incluir dict_claves_mayusculas(x); su salida esperada es el diccionario con las claves en mayúsculas",
+      "files": {
+        "remito2_53.py": "def dict_claves_mayusculas(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_53 import dict_claves_mayusculas\n_got = dict_claves_mayusculas({'a': 1})\nassert _got == {'A': 1}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t12v5",
+      "kind": "dict_claves_mayusculas",
+      "family": "dict_claves_mayusculas",
+      "task": "Crea carpeta_72.py con una función dict_claves_mayusculas(x) que devuelva el diccionario con las claves en mayúsculas",
+      "files": {
+        "carpeta_72.py": "def dict_claves_mayusculas(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_72 import dict_claves_mayusculas\n_got = dict_claves_mayusculas({'a': 1})\nassert _got == {'A': 1}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t12v6",
+      "kind": "dict_claves_mayusculas",
+      "family": "dict_claves_mayusculas",
+      "task": "Dentro de contador2_82.py crea dict_claves_mayusculas, que transforma x en el diccionario con las claves en mayúsculas",
+      "files": {
+        "contador2_82.py": "def dict_claves_mayusculas(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_82 import dict_claves_mayusculas\n_got = dict_claves_mayusculas({'a': 1})\nassert _got == {'A': 1}, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t13v1",
+      "kind": "longitud_dict",
+      "family": "longitud_dict",
+      "task": "Codifica en proveedor2_38.py una función llamada longitud_dict que produzca cuántas claves tiene el diccionario",
+      "files": {
+        "proveedor2_38.py": "def longitud_dict(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_38 import longitud_dict\n_got = longitud_dict({'a': 1, 'b': 2})\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t13v2",
+      "kind": "longitud_dict",
+      "family": "longitud_dict",
+      "task": "legajo_60.py debe incluir longitud_dict(x); su salida esperada es cuántas claves tiene el diccionario",
+      "files": {
+        "legajo_60.py": "def longitud_dict(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom legajo_60 import longitud_dict\n_got = longitud_dict({'a': 1, 'b': 2})\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t13v3",
+      "kind": "longitud_dict",
+      "family": "longitud_dict",
+      "task": "Codifica en envio2_88.py una función llamada longitud_dict que produzca cuántas claves tiene el diccionario",
+      "files": {
+        "envio2_88.py": "def longitud_dict(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_88 import longitud_dict\n_got = longitud_dict({'a': 1, 'b': 2})\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t13v4",
+      "kind": "longitud_dict",
+      "family": "longitud_dict",
+      "task": "Dentro de carpeta_96.py crea longitud_dict, que transforma x en cuántas claves tiene el diccionario",
+      "files": {
+        "carpeta_96.py": "def longitud_dict(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_96 import longitud_dict\n_got = longitud_dict({'a': 1, 'b': 2})\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t13v5",
+      "kind": "longitud_dict",
+      "family": "longitud_dict",
+      "task": "Programa longitud_dict(x) dentro de cliente2_76.py para obtener cuántas claves tiene el diccionario",
+      "files": {
+        "cliente2_76.py": "def longitud_dict(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_76 import longitud_dict\n_got = longitud_dict({'a': 1, 'b': 2})\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t13v6",
+      "kind": "longitud_dict",
+      "family": "longitud_dict",
+      "task": "Escribe proveedor2_31.py definiendo longitud_dict(x) que devuelva cuántas claves tiene el diccionario",
+      "files": {
+        "proveedor2_31.py": "def longitud_dict(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_31 import longitud_dict\n_got = longitud_dict({'a': 1, 'b': 2})\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t14v1",
+      "kind": "cuadrado_menos_uno",
+      "family": "cuadrado_menos_uno",
+      "task": "Para cliente2_65.py, escribe cuadrado_menos_uno(x) devolviendo el cuadrado del número menos 1",
+      "files": {
+        "cliente2_65.py": "def cuadrado_menos_uno(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom cliente2_65 import cuadrado_menos_uno\n_got = cuadrado_menos_uno(4)\nassert _got == 15, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t14v2",
+      "kind": "cuadrado_menos_uno",
+      "family": "cuadrado_menos_uno",
+      "task": "Implementa en remito2_68.py la función cuadrado_menos_uno(x) que devuelva el cuadrado del número menos 1",
+      "files": {
+        "remito2_68.py": "def cuadrado_menos_uno(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_68 import cuadrado_menos_uno\n_got = cuadrado_menos_uno(4)\nassert _got == 15, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t14v3",
+      "kind": "cuadrado_menos_uno",
+      "family": "cuadrado_menos_uno",
+      "task": "Para pago_76.py, escribe cuadrado_menos_uno(x) devolviendo el cuadrado del número menos 1",
+      "files": {
+        "pago_76.py": "def cuadrado_menos_uno(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_76 import cuadrado_menos_uno\n_got = cuadrado_menos_uno(4)\nassert _got == 15, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t14v4",
+      "kind": "cuadrado_menos_uno",
+      "family": "cuadrado_menos_uno",
+      "task": "Programa cuadrado_menos_uno(x) dentro de contador2_55.py para obtener el cuadrado del número menos 1",
+      "files": {
+        "contador2_55.py": "def cuadrado_menos_uno(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom contador2_55 import cuadrado_menos_uno\n_got = cuadrado_menos_uno(4)\nassert _got == 15, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t14v5",
+      "kind": "cuadrado_menos_uno",
+      "family": "cuadrado_menos_uno",
+      "task": "Dentro de pago_65.py crea cuadrado_menos_uno, que transforma x en el cuadrado del número menos 1",
+      "files": {
+        "pago_65.py": "def cuadrado_menos_uno(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom pago_65 import cuadrado_menos_uno\n_got = cuadrado_menos_uno(4)\nassert _got == 15, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t14v6",
+      "kind": "cuadrado_menos_uno",
+      "family": "cuadrado_menos_uno",
+      "task": "Codifica en control_94.py una función llamada cuadrado_menos_uno que produzca el cuadrado del número menos 1",
+      "files": {
+        "control_94.py": "def cuadrado_menos_uno(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_94 import cuadrado_menos_uno\n_got = cuadrado_menos_uno(4)\nassert _got == 15, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t15v1",
+      "kind": "tercio_num",
+      "family": "tercio_num",
+      "task": "Codifica en proveedor2_89.py una función llamada tercio_num que produzca el número dividido entre 3",
+      "files": {
+        "proveedor2_89.py": "def tercio_num(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom proveedor2_89 import tercio_num\n_got = tercio_num(9)\nassert _got == 3.0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t15v2",
+      "kind": "tercio_num",
+      "family": "tercio_num",
+      "task": "Para carpeta_68.py, escribe tercio_num(x) devolviendo el número dividido entre 3",
+      "files": {
+        "carpeta_68.py": "def tercio_num(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom carpeta_68 import tercio_num\n_got = tercio_num(9)\nassert _got == 3.0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t15v3",
+      "kind": "tercio_num",
+      "family": "tercio_num",
+      "task": "Dentro de remito2_83.py crea tercio_num, que transforma x en el número dividido entre 3",
+      "files": {
+        "remito2_83.py": "def tercio_num(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom remito2_83 import tercio_num\n_got = tercio_num(9)\nassert _got == 3.0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t15v4",
+      "kind": "tercio_num",
+      "family": "tercio_num",
+      "task": "Para almacen_18.py, escribe tercio_num(x) devolviendo el número dividido entre 3",
+      "files": {
+        "almacen_18.py": "def tercio_num(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_18 import tercio_num\n_got = tercio_num(9)\nassert _got == 3.0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t15v5",
+      "kind": "tercio_num",
+      "family": "tercio_num",
+      "task": "control_25.py debe incluir tercio_num(x); su salida esperada es el número dividido entre 3",
+      "files": {
+        "control_25.py": "def tercio_num(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_25 import tercio_num\n_got = tercio_num(9)\nassert _got == 3.0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t15v6",
+      "kind": "tercio_num",
+      "family": "tercio_num",
+      "task": "Dentro de factura3_83.py crea tercio_num, que transforma x en el número dividido entre 3",
+      "files": {
+        "factura3_83.py": "def tercio_num(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_83 import tercio_num\n_got = tercio_num(9)\nassert _got == 3.0, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t16v1",
+      "kind": "resto_cinco",
+      "family": "resto_cinco",
+      "task": "Programa resto_cinco(x) dentro de control_84.py para obtener el resto de dividir entre 5",
+      "files": {
+        "control_84.py": "def resto_cinco(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_84 import resto_cinco\n_got = resto_cinco(12)\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t16v2",
+      "kind": "resto_cinco",
+      "family": "resto_cinco",
+      "task": "Escribe envio2_63.py definiendo resto_cinco(x) que devuelva el resto de dividir entre 5",
+      "files": {
+        "envio2_63.py": "def resto_cinco(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_63 import resto_cinco\n_got = resto_cinco(12)\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t16v3",
+      "kind": "resto_cinco",
+      "family": "resto_cinco",
+      "task": "Codifica en envio2_99.py una función llamada resto_cinco que produzca el resto de dividir entre 5",
+      "files": {
+        "envio2_99.py": "def resto_cinco(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom envio2_99 import resto_cinco\n_got = resto_cinco(12)\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t16v4",
+      "kind": "resto_cinco",
+      "family": "resto_cinco",
+      "task": "Para control_49.py, escribe resto_cinco(x) devolviendo el resto de dividir entre 5",
+      "files": {
+        "control_49.py": "def resto_cinco(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom control_49 import resto_cinco\n_got = resto_cinco(12)\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t16v5",
+      "kind": "resto_cinco",
+      "family": "resto_cinco",
+      "task": "Implementa en almacen_53.py la función resto_cinco(x) que devuelva el resto de dividir entre 5",
+      "files": {
+        "almacen_53.py": "def resto_cinco(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom almacen_53 import resto_cinco\n_got = resto_cinco(12)\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "t16v6",
+      "kind": "resto_cinco",
+      "family": "resto_cinco",
+      "task": "Codifica en factura3_62.py una función llamada resto_cinco que produzca el resto de dividir entre 5",
+      "files": {
+        "factura3_62.py": "def resto_cinco(x):\n    return None\n"
+      },
+      "check": "import sys\nsys.path.insert(0, '.')\nfrom factura3_62 import resto_cinco\n_got = resto_cinco(12)\nassert _got == 2, _got\nprint('HIDDEN_OK')\n"
+    }
+  ]
+}

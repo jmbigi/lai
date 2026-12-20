@@ -10,6 +10,7 @@ Uso: python3 scripts/build_agentic_canary_l3.py
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import random
@@ -36,7 +37,7 @@ STYLES = [
 ]
 
 
-def build_tasks() -> list[dict]:
+def build_tasks(style_set: str = "l1", prefix: str = "n") -> list[dict]:
     tasks: list[dict] = []
     for family_index, family in enumerate(CANARY4):
         op, desc, _expr, _sample = family
@@ -44,13 +45,17 @@ def build_tasks() -> list[dict]:
             rng = random.Random(SEED + family_index * 100 + variant)
             spec = make_bank_task(rng, family)
             file_name = next(iter(spec["files"]))
-            style = STYLES[(family_index + variant) % len(STYLES)]
+            if style_set == "l1":
+                style = STYLES[(family_index + variant) % len(STYLES)]
+                task_text = style.format(file=file_name, op=op, desc=desc)
+            else:
+                task_text = spec["task"]
             tasks.append(
                 {
-                    "id": f"n{family_index + 1:02d}v{variant + 1}",
+                    "id": f"{prefix}{family_index + 1:02d}v{variant + 1}",
                     "kind": spec["kind"],
                     "family": spec["family"],
-                    "task": style.format(file=file_name, op=op, desc=desc),
+                    "task": task_text,
                     "files": spec["files"],
                     "check": spec["check"],
                 }
@@ -85,19 +90,25 @@ def validate(tasks: list[dict]) -> None:
                     )
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--style-set", choices=["l1", "training"], default="l1")
+    parser.add_argument("--prefix", default="n")
+    parser.add_argument("--out", default=str(OUT))
+    args = parser.parse_args(argv)
+    out = Path(args.out)
     families = {item[0] for item in CANARY4}
     for name, bank in (("L1", CANARY), ("L2", CANARY2), ("guard", CANARY3), ("train", FLYWHEEL)):
         overlap = families & {item[0] for item in bank}
         if overlap:
             raise SystemExit(f"CANARY4 se solapa con {name}: {sorted(overlap)}")
-    tasks = build_tasks()
+    tasks = build_tasks(args.style_set, args.prefix)
     validate(tasks)
     body = json.dumps(
         {
             "schema": "lai.agentic_ab_tasks.v1",
             "created_at": "2026-12-20",
-            "role": "canary_L3_independent_confirmation",
+            "role": f"canary_L3_independent_confirmation_{args.style_set}",
             "preregistration": "DOCS/PREREGISTRO_L3_2026-12-20.md",
             "count": len(tasks),
             "families": len(CANARY4),
@@ -106,9 +117,9 @@ def main() -> int:
         indent=2,
         ensure_ascii=False,
     ) + "\n"
-    OUT.write_text(body, encoding="utf-8")
+    out.write_text(body, encoding="utf-8")
     digest = hashlib.sha256(body.encode()).hexdigest()
-    (OUT.parent / "canary_L3_manifest.json").write_text(
+    (out.parent / f"{out.stem}_manifest.json").write_text(
         json.dumps(
             {
                 "created_at": "2026-12-20",
@@ -123,7 +134,7 @@ def main() -> int:
         ) + "\n",
         encoding="utf-8",
     )
-    print(f"{OUT} tasks={len(tasks)} sha256={digest}")
+    print(f"{out} tasks={len(tasks)} sha256={digest}")
     return 0
 
 

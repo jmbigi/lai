@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-12-20",
+  "tasks": 96,
+  "families": 16,
+  "variants_per_family": 6,
+  "sha256": "ce3e50caa9a6973697663680f55a11eada72a5447e2aafad05d2d77ff33e4dc2",
+  "validated": "96/96 referencia pasa; 96/96 roto falla"
+}
