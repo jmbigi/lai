@@ -157,3 +157,22 @@ Limitación: las hipótesis son recetas locales y acotadas, no una búsqueda
 exhaustiva; si el guardián no discrimina (n=32), un resultado «en contra» no
 prueba que la idea sea mala, solo que no superó la no-regresión con esta
 potencia. Se declara.
+
+## 10. Investigación sostenida y robustez (2026-12-20, segunda iteración)
+
+- **Olas de hipótesis.** El libro de recetas tiene 8 hipótesis base y 2 olas de
+  ajuste (14 en total). Al agotarse una ola, la siguiente cambia el régimen de
+  los mismos ejes; cuando se agotan todas, `next_hypothesis` devuelve `None` y
+  el servicio no inventa: pide revisión humana.
+- **Knobs aplicables de verdad.** `max_recovery`, `max_new`, `lr`, `epochs`,
+  `rank`, `max_seq_len` y `dropout` se aplican al candidato; una hipótesis sin
+  knob aplicable no se ofrece.
+- **Base persistente.** El adaptador inicial (v10 seed42) se copia a
+  `service/baseline/` con SHA-256; el servicio ya no depende de `/tmp` para
+  sobrevivir a reinicios.
+- **Recuperación incremental.** `recovery_flywheel.py` escribe cada fila
+  verificada al JSONL con `flush` y dedup por SHA-256; una interrupción ya no
+  pierde las filas anteriores.
+- **Evidencia minada.** `research_miner.mine_evidence()` extrae líneas con
+  `p=`, `McNemar` o `IC95` de las mediciones recientes y las incluye en la
+  minería del ciclo.

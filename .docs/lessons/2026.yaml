@@ -2673,3 +2673,21 @@
     recoleccion y pide revision humana.
   estado: implementada
   fecha: 2026-12-20
+
+- id: L-2026-150
+  proyecto: lai
+  fase: servicio
+  categoria: especializacion
+  problema: >-
+    El primer diseno del servicio tenia cuatro hipotesis y se agotaba; ademas
+    dependia de /tmp para el adaptador inicial y una recuperacion larga perdia
+    las filas si se interrumpia. Se anadieron olas de hipotesis (14 en 3 olas)
+    con knobs aplicables (lr/rank/epocas/datos), copia persistente del baseline
+    con SHA-256 y escritura incremental con flush y dedup en recovery_flywheel.
+  recomendacion: >-
+    Un servicio de largo plazo debe tener investigacion sostenida y estado
+    persistente. Si las hipotesis se agotan, se declara y se pide revision; no
+    se repiten experimentos disfrazados. Las filas verificadas se escriben al
+    momento para no perder trabajo.
+  estado: implementada
+  fecha: 2026-12-20

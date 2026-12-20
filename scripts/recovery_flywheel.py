@@ -22,6 +22,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -39,6 +40,25 @@ from agentic_family_bank import FLYWHEEL  # noqa: E402
 from data_flywheel import LAI, make_bank_task, tool_calls_from_log  # noqa: E402
 
 MUTATION_TOOLS = ("write_file", "edit", "replace_lines")
+
+
+def row_key(row: dict) -> str:
+    return hashlib.sha256(
+        (row.get("prompt", "") + "\0" + row.get("completion", "")).encode("utf-8")
+    ).hexdigest()
+
+
+def append_unique(path: Path, row: dict, seen: set[str]) -> bool:
+    """Añade la fila al JSONL solo si no estaba; flush inmediato."""
+    key = row_key(row)
+    if key in seen:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+        handle.flush()
+    seen.add(key)
+    return True
 
 
 def lai_env(check: Path) -> dict[str, str]:
@@ -152,6 +172,15 @@ def main() -> int:
         print(f"dry-run OK: {len(specs)} tareas, {len({s['family'] for s in specs})} familias")
         return 0
 
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    existing: list[dict] = []
+    if out.exists():
+        existing = [
+            json.loads(line) for line in out.read_text(encoding="utf-8").splitlines() if line.strip()
+        ]
+    seen = {row_key(row) for row in existing}
+
     rows: list[dict] = []
     stats = {
         "tasks": len(specs),
@@ -219,21 +248,20 @@ def main() -> int:
             target = str(mutation_args.get("path") or next(iter(spec["files"])))
             broken_path = ws / target
             broken = broken_path.read_text(encoding="utf-8", errors="replace") if broken_path.is_file() else ""
-            rows.append(
-                {
-                    "prompt": build_recovery_prompt(spec["task"], target, broken, failure),
-                    "completion": json.dumps({"tool": name, "args": mutation_args}, ensure_ascii=False),
-                    "kind": spec["kind"],
-                    "family": spec["family"],
-                    "source": "recovery_student_fail_teacher_fix",
-                }
-            )
-            stats["recovery_rows"] += 1
-            print(f"{index}/{len(specs)} recuperación {stats['recovery_rows']}", flush=True)
+            row = {
+                "prompt": build_recovery_prompt(spec["task"], target, broken, failure),
+                "completion": json.dumps({"tool": name, "args": mutation_args}, ensure_ascii=False),
+                "kind": spec["kind"],
+                "family": spec["family"],
+                "source": "recovery_student_fail_teacher_fix",
+            }
+            if append_unique(out, row, seen):
+                rows.append(row)
+                stats["recovery_rows"] += 1
+                print(f"{index}/{len(specs)} recuperación {stats['recovery_rows']}", flush=True)
+            else:
+                print(f"{index}/{len(specs)} duplicada, omitida", flush=True)
 
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
     stats_path = Path(args.stats_out)
     stats_path.write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
     print(f"filas de recuperación: {len(rows)} -> {out}")

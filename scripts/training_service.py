@@ -439,17 +439,25 @@ def baseline_best(state: dict) -> dict:
     best = state.get("best")
     if best and Path(best["adapter_gguf"]).exists():
         return best
-    # Primer arranque: parte del adaptador v10 seed42 ya medido.
-    source_dir = ROOT / "experiments" / "especializacion" / "out" / "toolcall_agentic_v10"
-    source_gguf = Path("/tmp/user/1000/opencode/adapter_v10/v10_seed42.gguf")
-    if not source_dir.exists() or not source_gguf.exists():
-        raise SystemExit(
-            "no hay mejor inicial: faltan el adaptador v10 seed42 o su GGUF; "
-            "colócalos o pasa un estado inicial válido"
-        )
-    make_ollama_model("lai-svc-best:latest", source_gguf)
+    # Primer arranque: parte del adaptador v10 seed42 y lo PERSISTE en el
+    # servicio para sobrevivir a reinicios y a la limpieza de /tmp.
+    baseline_dir = SERVICE_DIR / "baseline"
+    baseline_gguf = baseline_dir / "adapter.gguf"
+    baseline_st = baseline_dir / "adapter_model.safetensors"
+    if not baseline_gguf.exists() or not baseline_st.exists():
+        source_dir = ROOT / "experiments" / "especializacion" / "out" / "toolcall_agentic_v10"
+        source_gguf = Path("/tmp/user/1000/opencode/adapter_v10/v10_seed42.gguf")
+        if not source_dir.exists() or not source_gguf.exists():
+            raise SystemExit(
+                "no hay mejor inicial: faltan el adaptador v10 seed42 o su GGUF; "
+                "colócalos o pasa un estado inicial válido"
+            )
+        baseline_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_dir / "adapter_model.safetensors", baseline_st)
+        shutil.copy2(source_gguf, baseline_gguf)
+    make_ollama_model("lai-svc-best:latest", baseline_gguf)
     metrics = measure_model("lai-svc-best:latest", "baseline")
-    best = promote(source_dir, source_gguf, metrics, 0, ensure_dataset())
+    best = promote(baseline_dir, baseline_gguf, metrics, 0, ensure_dataset())
     best["baseline"] = True
     state["best"] = best
     save_state(state)
@@ -486,6 +494,12 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
                 args.epochs = float(knob["epochs"])
             if "lr" in knob:
                 args.lr = str(knob["lr"])
+            if "rank" in knob:
+                args.rank = int(knob["rank"])
+            if "max_seq_len" in knob:
+                args.max_seq_len = int(knob["max_seq_len"])
+            if "dropout" in knob:
+                args.dropout = float(knob["dropout"])
     lr = getattr(args, "lr", "5e-5")
 
     # 1) datos nuevos verificados
@@ -538,8 +552,9 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
         "--train", str(DATASET), "--val",
         str(ROOT / "experiments" / "especializacion" / "data" / "flywheel_v10_val.jsonl"),
         "--out", str(out_dir), "--epochs", str(args.epochs), "--lr", "5e-5",
-        "--rank", "16", "--alpha", "32", "--max-seq-len", "256", "--grad-accum", "8",
-        "--seed", str(cycle), "--device", "cuda", "--lr", lr,
+        "--rank", str(args.rank), "--alpha", str(args.rank * 2),
+        "--max-seq-len", str(args.max_seq_len), "--dropout", str(args.dropout),
+        "--grad-accum", "8", "--seed", str(cycle), "--device", "cuda", "--lr", lr,
     ]
     code = run(train_cmd, 45 * 60, work / "train.log")
     if code != 0:
@@ -696,6 +711,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--epochs", type=float, default=2.0)
     parser.add_argument("--max-new", type=int, default=24)
     parser.add_argument("--max-recovery", type=int, default=16)
+    parser.add_argument("--rank", type=int, default=16)
+    parser.add_argument("--max-seq-len", type=int, default=256)
+    parser.add_argument("--dropout", type=float, default=0.05)
     parser.add_argument("--gpu-min-mb", type=int, default=4500)
     parser.add_argument("--no-research", action="store_true",
                         help="Desactiva el ciclo de investigación (solo entrenamiento")

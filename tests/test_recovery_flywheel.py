@@ -56,3 +56,21 @@ def test_first_mutation_parses_log(tmp_path):
     assert mutation is not None
     assert mutation[0] == "write_file"
     assert json.loads(json.dumps(mutation[1]))["path"] == "a.py"
+
+
+def test_append_unique_writes_once_and_flushes(tmp_path):
+    rf = _load()
+    out = tmp_path / "rec.jsonl"
+    seen: set[str] = set()
+    row = {"prompt": "p", "completion": "c"}
+    assert rf.append_unique(out, row, seen) is True
+    assert rf.append_unique(out, row, seen) is False
+    assert len(out.read_text(encoding="utf-8").splitlines()) == 1
+
+
+def test_row_key_is_stable_and_distinct():
+    rf = _load()
+    a = {"prompt": "p", "completion": "c"}
+    b = {"prompt": "p", "completion": "d"}
+    assert rf.row_key(a) == rf.row_key(dict(a))
+    assert rf.row_key(a) != rf.row_key(b)
