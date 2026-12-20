@@ -87,3 +87,14 @@ def test_has_recent_evidence_detects_dates_and_avances():
     assert pr.has_recent_evidence(row, [], today) is True
     old = {"n": 14, "name": "SWE", "evidence": "medición 2026-01-01"}
     assert pr.has_recent_evidence(old, [], today) is False
+
+def test_every_category_has_traceable_roadmap_area():
+    pr = _load()
+    coverage = pr.coverage_report()
+    assert coverage["missing"] == [], coverage["missing"]
+    assert len(coverage["covered"]) == 20
+
+
+def test_coverage_folds_accents():
+    pr = _load()
+    assert pr._fold("Planificación") == "planificacion"

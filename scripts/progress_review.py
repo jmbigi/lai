@@ -32,6 +32,7 @@ import importlib.util
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -48,6 +49,32 @@ MAX_EVIDENCE_AGE_DAYS = 7
 EXPECTED_THEMES = 26
 
 DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})")
+
+# Cobertura metodológica: cada categoría del tablero se corresponde con un área
+# del Roadmap grande (harness, agente, modelos, metodología). Si una categoría no
+# tiene área, no se puede revisar su progreso de forma trazable.
+CATEGORY_AREAS = {
+    1: ("comprension", "contexto", "localizacion", "repomap"),
+    2: ("requisitos", "especificacion", "contrato"),
+    3: ("planificacion", "descomposicion", "jerarquia"),
+    4: ("bucle autonomo", "parada", "estancamiento"),
+    5: ("tool calling", "herramientas", "tools"),
+    6: ("edicion", "parche", "diff"),
+    7: ("verificacion determinista", "oraculo", "acceptance"),
+    8: ("reparacion", "rollback"),
+    9: ("estancamiento", "recuperacion"),
+    10: ("contexto", "tokens", "presupuesto"),
+    11: ("memoria", "aprendizaje"),
+    12: ("routing", "seleccion de modelo"),
+    13: ("especializacion", "lora", "qlora"),
+    14: ("swe", "resolucion"),
+    15: ("inferencia activa", "eig"),
+    16: ("jerarquia", "subagente"),
+    17: ("sandbox", "aislamiento", "landlock"),
+    18: ("verificacion formal", "dafny", "tlc", "z3"),
+    19: ("observabilidad", "telemetria"),
+    20: ("interoperabilidad", "salud", "trazabilidad", "mcp", "acp"),
+}
 
 
 def load_checker():
@@ -224,6 +251,35 @@ def audit_deltas(
     return violations, warnings
 
 
+def _fold(text: str) -> str:
+    return "".join(
+        char for char in unicodedata.normalize("NFD", text.lower())
+        if unicodedata.category(char) != "Mn"
+    )
+
+
+def coverage_report() -> dict:
+    """Cada categoría debe tener un área del Roadmap con evidencia trazable."""
+    roadmap_text = _fold(" ".join(
+        path.read_text(encoding="utf-8")
+        for path in (STATUS_TABLE, DETAILED_TABLE, ROADMAP)
+        if path.exists()
+    ))
+    covered: dict[int, list[str]] = {}
+    missing: list[int] = []
+    for n, keys in CATEGORY_AREAS.items():
+        hits = [key for key in keys if _fold(key) in roadmap_text]
+        if hits:
+            covered[n] = hits
+        else:
+            missing.append(n)
+    violations = [
+        f"categoría {n} sin área trazable en el Roadmap (claves {CATEGORY_AREAS[n]})"
+        for n in missing
+    ]
+    return {"covered": covered, "missing": missing, "violations": violations}
+
+
 def review(today: dt.date, state: dict) -> dict:
     violations: list[str] = []
     warnings: list[str] = []
@@ -240,6 +296,9 @@ def review(today: dt.date, state: dict) -> dict:
     delta_problems, delta_warnings = audit_deltas(deltas, scores, avances, today)
     violations.extend(delta_problems)
     warnings.extend(delta_warnings)
+
+    coverage = coverage_report()
+    violations.extend(coverage["violations"])
 
     status = parse_status_table()
     if len(status["themes"]) != EXPECTED_THEMES:
@@ -312,6 +371,7 @@ def review(today: dt.date, state: dict) -> dict:
         },
         "kpis": kpis,
         "evidence_recent": len(avances),
+        "coverage": coverage, "covered_categories": len(coverage["covered"]),
     }
 
 
@@ -337,6 +397,7 @@ def render(result: dict) -> str:
         "",
         "## Roadmap",
         "",
+        f"- Categorías con área trazable: {result['covered_categories']} / 20",
         f"- Temas: {result['roadmap']['themes']} / 26 (detallado: {result['roadmap']['detailed']})",
         f"- Recuento real: {result['roadmap']['counts']}",
         f"- Recuento declarado: {result['roadmap']['declared']}",

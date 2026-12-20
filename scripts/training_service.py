@@ -727,6 +727,7 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
 
     write_report(state, payload)
     state["phase"] = "idle"
+    state.pop("last_error", None)
     save_state(state)
     log(f"ciclo {cycle}: {'ACEPTADO' if accepted else 'RECHAZADO'} ({reason})")
 

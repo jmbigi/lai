@@ -811,6 +811,13 @@ servicio de especialización.
 - **Metodología y servicio**: las Reglas 30/31/32 deben estar en el corpus y en
   `AGENTS.md`; los KPIs del servicio (aceptación sin regresión, estancamiento,
   hipótesis, errores) se incluyen en el informe.
+- **Cobertura metodológica**: las **20 categorías** deben estar enlazadas a un
+  área trazable del Roadmap (harness, agente, modelos, metodología). Una
+  categoría sin área es una violación: no se puede revisar su progreso sin
+  trazabilidad, y el chequeo compara sin acentos.
+- **Integración**: `make progress-review` (informe) y `make progress-check`
+  (dentro de `make check`, falla cerrado); hook de pre-commit cuando cambian
+  tablero, Roadmap o `AVANCES.md`.
 - **Salida**: `DOCS/REVISION_PROGRESO_<fecha>.md` con deltas, estado del Roadmap,
   KPIs, avisos y violaciones. El estado de comparación solo se actualiza si el
   veredicto es **CUMPLE**; si no, se mantiene para que la violación no

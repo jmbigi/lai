@@ -34,7 +34,7 @@ help:
 	@echo "  clean        Remove build artifacts and caches"
 
 # Quality checks
-check: compile lint test rust-check active-inference-check docs-check tests-check metarules autonomy-scores vuln-check
+check: compile lint test rust-check active-inference-check docs-check tests-check metarules autonomy-scores vuln-check progress-check
 
 # Vulnerability check (RustSec advisories for high-profile crates)
 vuln-check:
@@ -43,6 +43,10 @@ vuln-check:
 # OSV.dev cross-check (network; opcional, fuera de make check)
 osv-audit:
 	python3 scripts/osv_audit.py --json-out osv-findings.json
+
+# Revision de progreso (Regla 32): tablero + roadmap + KPIs (bloquea make check)
+progress-check:
+	python3 scripts/progress_review.py --check
 
 # Metarules: ruleset, guardrails, traceability, lessons and secrets.
 metarules:

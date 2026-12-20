@@ -83,6 +83,13 @@ repos:
         language: system
         pass_filenames: false
         stages: [commit-msg]
+      # Regla 32: revision de progreso del tablero/Roadmap (solo cuando cambian).
+      - id: progress-review
+        name: progress review (Regla 32)
+        entry: python scripts/progress_review.py --check
+        language: system
+        pass_filenames: false
+        files: ^(DOCS/PUNTAJES_PROGRAMACION_AUTONOMA\.md|ROADMAP.*\.md|DOCS/AVANCES\.md|DOCS/REVISION_PROGRESO_.*\.md)$
       - id: check-metarules
         name: check metarules
         entry: python scripts/check_metarules.py
