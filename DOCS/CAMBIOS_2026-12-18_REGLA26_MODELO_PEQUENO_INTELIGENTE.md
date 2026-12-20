@@ -479,4 +479,14 @@ Assisted-by: Command Code (commandcode.ai)
 - **Conclusión**: la campaña con este modelo/entorno no satisface los umbrales; no se reajusta el pre-registro ni se publica como mejora.
 - **Cambios del commit**: `DOCS/MEDICION_BUCLE_REAL_N30_2026-12-19.md` (nuevo, indexado), fila en `DOCS/README.md`, historial en `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`. No se toca el WIP del productor ni la caché RustSec.
 
+---
+
+## Addendum 2026-12-19 (24) — Jerárquico real de 1 hoja H8: negativo (#16 sigue 75)
+
+**Regla 10/12/15/18/22/24 (antes/después).** Se ejecutó la corrida real pre-registrada H8 (`DOCS/PREREGISTRO_JERARQUICO_1HOJA_2026-12-19.md`) con `qwen2.5-coder:7b` local y árbol podado `root → phase-1 → step-1`; el resultado fue negativo y **#16 permanece 75**.
+
+- **Resultado**: `exit=0`, sin timeout ni tamper, pero `Plan execute (con descomposición): success=false state=Failed completed=0/1`; la hoja falló con `Límite de tool calls alcanzado (8)` sin editar `app.py`; oráculo y host pytest rojos; `raise_met_75_to_83=False`.
+- **Alcance**: el smoke mock previo validó arnés y carga del árbol (`success=true ... completed=1/1`), pero la corrida real no reprodujo ese camino; no se reajustan umbrales ni se reintenta la misma tarea sobre el mismo set.
+- **Cambios del commit**: `DOCS/MEDICION_JERARQUICO_1HOJA_REAL_2026-12-19.md` (nuevo, indexado), fila en `DOCS/README.md`, historial en `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`. No se toca el WIP del productor ni la caché RustSec.
+
 Assisted-by: Command Code (commandcode.ai)
