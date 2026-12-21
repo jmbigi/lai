@@ -3069,3 +3069,37 @@
     actualizar nada. La variable es el checkpoint, no el transporte.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-171
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    Una medicion de parse_failure contaba como fallo del parser las respuestas
+    en prosa/ vacias del modelo. Son no_tool_call, no parse_failure: no hay
+    llamada que parsear. Mezclarlas inflaba la tasa (28,6 % aparente) y atribuia
+    al parser un fallo del modelo.
+  recomendacion: >-
+    Clasificar siempre en tres cajas antes de medir: parseado, parse_failure
+    (parece llamada y se rechaza) y no_tool_call (prosa/vacio). La tasa de
+    parse_failure se calcula sobre parseado+parse_failure, nunca sobre el total.
+    Y reportar cota de regla de tres, no tasa, con n pequeno.
+  estado: implementada
+  fecha: 2026-12-21
+
+- id: L-2026-172
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    Se discutio durante varias rondas si logprobs cubria la serializacion de
+    tool_calls o solo texto. Medido: si la cubre. Concatenando bytes de logprobs
+    se obtiene el texto crudo, incluida <tool_call>...</tool_call> cuando el
+    modelo la emite (qwen2.5:1.5b, qwen3:8b), y su ausencia cuando no
+    (qwen2.5-coder:7b). La cobertura no es 100 %: ~94-96 % (falta el ultimo token).
+  recomendacion: >-
+    Para atribuir emision de forma, mirar el token elegido en logprobs (no solo
+    el top-20 de alternativas): es mas robusto y no depende de la fiabilidad de
+    las alternativas rechazadas. Declarar siempre la cobertura observada.
+  estado: implementada
+  fecha: 2026-12-21

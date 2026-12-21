@@ -235,3 +235,70 @@ Queda como regla del arnés, no como anécdota:
 3. Se comprueba que el texto del registro no contiene contenido que no esté en
    la respuesta cruda; si lo hay, se reporta como intento de inyección (P0.13)
    y el registro se descarta.
+
+## 5.9 `logprobs` cubre la serialización de `tool_calls` (y revela la forma cruda)
+
+Se afirmó que `logprobs` solo se había validado sobre `content` y no sobre
+respuestas con `tool_calls`. Medido con `top_logprobs=5`, misma petición de tool
+call, `stream:false`:
+
+| modelo | eval_count | entradas logprobs | cobertura | `<tool_call>` en el raw | `tool_calls` |
+|---|---|---|---|---|---|
+| `qwen2.5-coder:7b` | 18 | 17 | 94,4 % | **NO** | NO |
+| `qwen2.5:1.5b` | 23 | 22 | 95,7 % | **SÍ** | SÍ |
+| `qwen3:8b` | 91 | 86 | 94,5 % | **SÍ** | SÍ |
+
+Concatenando los `bytes` se obtiene el texto crudo generado, incluida la
+serialización de la tool call:
+
+- coder: `{"name": "read_file", "arguments": {"path": "config.py"}}`
+  (sin etiquetas → el server no puede extraer `tool_calls`).
+- 1.5b: `<tool_call>\n{"name": "read_file", ...}\n</tool_call>`
+  (con etiquetas → el server **sí** extrae `tool_calls`).
+
+Esto cierra dos cosas a la vez:
+
+1. **`logprobs` sí cubre el caso que importa** (emisión de la forma). No es
+   solo texto: el campo incluye la etiqueta cuando el modelo la emite.
+2. **La atribución al checkpoint deja de depender del top-20.** No hace falta
+   razonar sobre alternativas: el token **elegido** del coder no contiene la
+   etiqueta en ninguna posición, y su `tool_calls` es `null`. El del 1.5b la
+   contiene y su `tool_calls` está poblado. Mismo endpoint, misma versión.
+
+Y una corrección de cobertura: **no es 100 %**. Es ~94–96 % en las tres pruebas;
+falta aproximadamente el último token (probablemente el de fin de secuencia). La
+cobertura se declara, no se asume.
+
+## 5.10 `parse_failure` en salidas reales de greenfield
+
+Fixture `lai_rust/tests/fixtures/greenfield_2026-12-21.jsonl` (3 modelos × 10
+tareas, `tools` incluidas, capturado el 2026-12-21). Clasificación separada —
+el test anterior la confundía:
+
+| categoría | n |
+|---|---|
+| texto parseado como llamada | 10 |
+| `parse_failure` (parece llamada y el parser la rechaza) | **0** |
+| `no_tool_call` (prosa o vacío; no hay llamada que parsear) | 4 |
+| `tool_calls` nativas (no pasan por el parser de texto) | 16 |
+
+`parse_failure`: 0/10. **Cota superior por regla de tres: 30 %** (3/10). Es una
+cota, no una tasa: no permite afirmar «el parser no es el cuello». Los 4 casos
+`no_tool_call` son del `qwen2.5:1.5b` respondiendo en prosa, no rechazos del
+parser.
+
+## 5.11 Las rutas de streaming no pueden enviar salida restringida (verificado en el cable)
+
+`lai_rust/tests/streaming_no_structured_output.rs` arranca un servidor local,
+llama a `chat_with_native_tools_streaming` con un `LlmClient` que **sí** tiene
+`with_json_schema(...)` configurado, y captura el **cuerpo HTTP real**:
+
+- `response_format`: ausente
+- `json_schema`: ausente
+- `grammar`: ausente
+- `tools`: presente
+
+Es decir: `chat_request` no lee `self.json_schema` (solo construye URL y auth), y
+el `None` del payload se respeta. El test falla si alguien introduce esa lectura.
+El defecto real que queda es el inverso: **el esquema pedido se ignora en
+streaming** (fallback P1.19), no una supresión de tool calls.
