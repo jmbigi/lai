@@ -458,3 +458,67 @@ Es decir: una ruta futura **no puede** construir la combinación ilegal ni
 siquiera con un literal; el compilador la rechaza. El falso verde que encontré
 antes (§5.16) ya no puede repetirse por esta vía, porque no hay payload que
 validar: no se puede crear.
+
+## 5.21 Hold-back parcial de stop-string: el gap existe, el texto sigue cubierto
+
+Se objetó que el caso del PR #20051 es el **prefijo de stop abandonado** (el
+detokenizador retiene el texto con sus logprobs y puede reportar «none»), no el
+stop completado. Medido con el prefijo realmente abandonado:
+
+| caso | `eval_count` | entradas `logprobs` | gap | `concat == content` |
+|---|---|---|---|---|
+| prefijo `ST` abandonado | 5 | 3 | **2** | **sí** |
+| prefijo `STO` abandonado | 6 | 3 | **3** | **sí** |
+| stop `STOP` completado | 2 | 2 | 0 | sí |
+| sin stop (control) | 5 | 4 | 1 | sí |
+| prefijo `ZZZ` abandonado | — | — | **3** | **sí** |
+
+Dos hechos distintos que antes se confundían:
+
+1. **El gap `eval_count - len(logprobs)` crece con el prefijo retenido** (2 con
+   `ST`, 3 con `STO`). Es real y se corresponde con el hold-back.
+2. **Ese gap no es texto sin dato.** En todos los casos
+   `concat(logprobs.bytes) == content` **exactamente**: el prefijo retenido se
+   emite **dentro de un mismo token** junto con el resto (`' ST X'`,
+   `' ZZZ beta'`), no como una posición aparte. No hay ninguna posición de
+   **texto** sin `logprobs`.
+
+Por tanto la formulación correcta es: **no hay posiciones de texto sin dato; el
+`eval_count` incluye tokens que no llegan a `logprobs` por el hold-back.** Lo
+primero es lo que necesita la atribución; lo segundo es un detalle de conteo.
+El límite que sí queda: si el hold-back partiera el prefijo en un token propio
+(no observado en estas pruebas), esa posición no tendría entrada.
+
+## 5.22 `NativeChatRequest` no implementa `Deserialize`: el invariante cubre todas las vías
+
+Se objetó que `E0451` solo cubre literales y que `serde_json::from_str` podría
+saltarse `new`. Verificado:
+
+- El derive es `#[derive(Debug, Clone, Serialize)]` — **sin `Deserialize`**.
+- Sonda fuera del módulo: `serde_json::from_str::<NativeChatRequest>("{}")` no
+  compila:
+
+```
+error[E0277]: the trait bound `NativeChatRequest: serde::Deserialize<'de>` is not satisfied
+```
+
+Las vías de construcción posibles son: literal (bloqueado por campos privados,
+E0451), `Deserialize` (no implementado, E0277), y `new` (valida). No hay
+`Default` ni `Clone` que produzcan una instancia nueva (Clone copia una ya
+válida). **El invariante cubre todas las vías.**
+
+## 5.23 Superficie del parser: ampliada a 7 modos, y lo que sigue sin medir
+
+Añadidos los modos que faltaban:
+
+| modo | test | resultado |
+|---|---|---|
+| marcador `</tool_call>` **trunca** el argumento (#18659) | `marker_does_not_truncate_argument` | no trunca; `parte_a` y `parte_b` íntegras |
+| marcador interno con etiquetas exteriores | idem | el interno es contenido, el exterior delimita |
+| índice paralelo reutilizado / concatenación (#3468) | `parallel_calls_are_not_concatenated_or_merged` | 2 y 4 llamadas, nombres y args separados |
+| marcador partido entre deltas SSE | `streaming_assembles_marker_split_across_deltas` | `</tool_` + `call>` reconstruido |
+
+Total probado: **7 modos** (los 3 previos + estos 4). Sigue sin medirse la
+**tasa** de fallo sobre la superficie documentada (~34 bugs en 5 motores): lo que
+se afirma es «estos 7 modos no fallan en LAI», no «el parser está fuera del
+cuello».

@@ -183,3 +183,65 @@ fn parser_handles_marker_inside_json_argument() {
     let nested = r#"{"name": "write_file", "arguments": {"path": "b.md", "content": "usa <tool_call> así"}}"#;
     assert_eq!(parse_tool_calls_from_text(nested).len(), 1);
 }
+
+/// Modo de fallo de #18659: el marcador **termina** la llamada antes de tiempo y
+/// el resto del argumento se filtra a `content`. En LAI el marcador dentro de
+/// un string es contenido, así que el argumento NO debe truncarse.
+#[test]
+fn marker_does_not_truncate_argument() {
+    // Argumento con `</tool_call>` EN MEDIO; si el parser lo tratase como
+    // terminador, `parte_b` se perdería.
+    let payload = "{\"name\": \"write_file\", \"arguments\": {\"path\": \"a.py\", \"content\": \"parte_a </tool_call> parte_b\"}}";
+    let calls = parse_tool_calls_from_text(payload);
+    assert_eq!(calls.len(), 1, "debe haber una llamada: {calls:?}");
+    let content = calls[0]["arguments"]["content"].as_str().unwrap();
+    assert!(
+        content.contains("parte_a") && content.contains("parte_b"),
+        "el marcador no debe truncar el argumento: {content:?}"
+    );
+
+    // Caso con etiquetas reales alrededor y marcador dentro del argumento:
+    // el bloque exterior sí delimita, pero el interno es contenido.
+    let tagged = "<tool_call>\n{\"name\": \"write_file\", \"arguments\": {\"path\": \"b.py\", \"content\": \"x</tool_call>y\"}}\n</tool_call>";
+    let calls = parse_tool_calls_from_text(tagged);
+    assert!(
+        !calls.is_empty(),
+        "debe parsear la llamada exterior: {calls:?}"
+    );
+    let c = calls[0]["arguments"]["content"].as_str().unwrap_or("");
+    assert!(
+        c.contains("x") && c.contains("y"),
+        "el marcador interno no debe cortar el contenido: {c:?}"
+    );
+}
+
+/// Múltiples llamadas en paralelo en el mismo texto: no debe concatenarse ni
+/// perderse ninguna (modo de fallo documentado: índices reutilizados hacen que
+/// los nombres se concatenen y el dispatch falle con "Unknown tool").
+#[test]
+fn parallel_calls_are_not_concatenated_or_merged() {
+    let two = "{\"name\": \"read_file\", \"arguments\": {\"path\": \"a.py\"}}\n\
+               {\"name\": \"bash\", \"arguments\": {\"command\": \"ls\"}}";
+    let calls = parse_tool_calls_from_text(two);
+    assert_eq!(
+        calls.len(),
+        2,
+        "dos llamadas deben seguir siendo dos: {calls:?}"
+    );
+    assert_eq!(calls[0]["tool"], "read_file");
+    assert_eq!(calls[1]["tool"], "bash");
+    assert_eq!(calls[0]["arguments"]["path"], "a.py");
+    assert_eq!(calls[1]["arguments"]["command"], "ls");
+
+    // Cuatro llamadas: ninguna debe fusionarse.
+    let four = (0..4)
+        .map(|i| format!("{{\"name\": \"t{}\", \"arguments\": {{\"i\": {i}}}}}", i))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let calls = parse_tool_calls_from_text(&four);
+    assert_eq!(calls.len(), 4, "cuatro llamadas: {calls:?}");
+    for (i, call) in calls.iter().enumerate() {
+        assert_eq!(call["tool"], format!("t{i}"), "nombre no debe concatenarse");
+        assert_eq!(call["arguments"]["i"], i);
+    }
+}

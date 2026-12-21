@@ -3176,3 +3176,40 @@
     escenarios se probaron y que la superficie documentada es mayor.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-177
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    El gap eval_count - len(logprobs) con stop-string se interpreto como texto
+    sin dato. Medido con prefijo de stop abandonado (ST, STO, ZZZ): el gap crece
+    (2, 3) pero concat(bytes) == content exactamente en todos los casos; el
+    prefijo retenido se emite dentro del mismo token que el resto. eval_count
+    incluye tokens que no llegan a logprobs por hold-back, pero no hay ninguna
+    posicion de TEXTO sin logprobs.
+  recomendacion: >-
+    Distinguir "tokens de evaluacion" de "posiciones de texto": la atribucion
+    necesita las segundas. Verificar con concat(bytes)==content, no con la
+    igualdad de conteos. Si el hold-back partiera el prefijo en token propio
+    (no observado), esa posicion si faltaria.
+  estado: implementada
+  fecha: 2026-12-21
+
+- id: L-2026-178
+  proyecto: lai
+  fase: implementacion
+  categoria: tool-calling
+  problema: >-
+    Un invariante por campos privados solo cubre literales si el tipo tambien
+    implementa Deserialize. NativeChatRequest deriva solo Serialize: verificado
+    con sonda (E0277, Deserialize no implementado), asi que las vias de
+    construccion son literal (E0451), Deserialize (E0277) y new (valida).
+    Cubre todas.
+  recomendacion: >-
+    Al declarar un invariante de tipo, enumerar TODAS las vias de construccion
+    (literal, Deserialize, Default, Clone, transmute) y probar las negativas con
+    sonda. Campos privados + constructor validado no basta si se deriva
+    Deserialize.
+  estado: implementada
+  fecha: 2026-12-21

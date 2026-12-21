@@ -336,3 +336,62 @@ fn native_request_constructor_is_the_only_way_in() {
         "sin tools, la salida restringida es válida"
     );
 }
+
+/// El marcador `</tool_call>` puede llegar partido entre dos deltas SSE. Antes
+/// se cubrió el caso de argumento con marcador entero; aquí el marcador se
+/// parte a la mitad, que es lo que el chunking produce en la realidad.
+#[tokio::test]
+async fn streaming_assembles_marker_split_across_deltas() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut buf = [0u8; 8192];
+        let _ = stream.read(&mut buf);
+
+        // El marcador `</tool_call>` va partido: "parte_a </tool_" + "call> parte_b".
+        let parts = [
+            r#"{"path": "a.py", "content": "parte_a </tool_"#,
+            r#"call> parte_b"}"#,
+        ];
+        let mut sse = String::new();
+        sse.push_str("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n");
+        for p in parts {
+            let chunk = serde_json::json!({
+                "choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": p}}]}, "finish_reason": null}]
+            });
+            sse.push_str(&format!("data: {chunk}\n\n"));
+        }
+        sse.push_str("data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n");
+        let resp = format!(
+            "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+            sse.len(), sse
+        );
+        let _ = stream.write_all(resp.as_bytes());
+        let _ = stream.flush();
+    });
+
+    let client = LlmClient::new(format!("http://127.0.0.1:{port}/v1"), "m".into());
+    let outcome = client
+        .chat_with_native_tools_streaming(user_msg(), Some(tools()), Some(ToolChoice::Auto), |_| {})
+        .await
+        .expect("debe completarse");
+
+    let calls = outcome.message.tool_calls.expect("una llamada");
+    assert_eq!(calls.len(), 1);
+    let args: serde_json::Value =
+        serde_json::from_str(&calls[0].function.arguments).expect("JSON válido");
+    let content = args["content"].as_str().unwrap();
+    assert!(
+        content.contains("parte_a") && content.contains("parte_b"),
+        "el marcador partido no debe truncar el contenido: {content:?}"
+    );
+    assert!(
+        content.contains("</tool_call>"),
+        "el marcador reconstruido debe conservarse: {content:?}"
+    );
+}
