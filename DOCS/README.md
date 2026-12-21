@@ -139,6 +139,7 @@ describe what was true on their date.
 | [CAMBIOS_2026-12-20_ALINEACION_ROADMAP.md](CAMBIOS_2026-12-20_ALINEACION_ROADMAP.md) | Alineación del roadmap grande (25→26 temas) con Reglas 30/31, v10 y el servicio |
 | [CAMBIOS_2026-12-20_SERVICIO_ESPECIALIZACION.md](CAMBIOS_2026-12-20_SERVICIO_ESPECIALIZACION.md) | Cambio antes/después de las Reglas 30 y 31 con evidencia y fuentes |
 | [PREREGISTRO_RECUPERACION_2026-12-20.md](PREREGISTRO_RECUPERACION_2026-12-20.md) | Pre-registro de la ablación fail→fix: fallos reales del alumno corregidos por el profesor local, solo correcciones verificadas |
+| [PREREGISTRO_SWE_PILOTO_7B_2026-12-21.md](PREREGISTRO_SWE_PILOTO_7B_2026-12-21.md) | Piloto SWE con el 7B local: ¿el fallo de edición es de tamaño o de andamiaje? |
 | [PREREGISTRO_SWE_SCAFFOLD_V2_2026-12-21.md](PREREGISTRO_SWE_SCAFFOLD_V2_2026-12-21.md) | Andamiaje v2 (`--edit-hint` + 15 iteraciones) para el fallo `edit_not_found` del 3B |
 | [MEDICION_SWE_PILOTO_3B_2026-12-21.md](MEDICION_SWE_PILOTO_3B_2026-12-21.md) | Piloto SWE 3B: 0/5 parches; el 3B sí emite tool calls, falla en edición (`tool_edit_not_found`, `repeat_identical`) |
 | [MEDICION_SWE_PILOTO_V10_2026-12-20.md](MEDICION_SWE_PILOTO_V10_2026-12-20.md) | Piloto SWE real de v10: 0/5 parches (0 % [0–43,4 %], PRELIMINAR); el 0,5B no emite ediciones en repos grandes |
