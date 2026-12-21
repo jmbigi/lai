@@ -13,7 +13,6 @@ solo orienta la búsqueda; el agente sigue leyendo y decidiendo.
 from __future__ import annotations
 
 import os
-import re
 from pathlib import Path
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "build", "dist", ".tox"}
