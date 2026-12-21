@@ -136,6 +136,7 @@ describe what was true on their date.
 | [MEDICION_L3_L3B_2026-12-20.md](MEDICION_L3_L3B_2026-12-20.md) | L3/L3b independientes: L3 con suelo 0/0; L3b +2,1 pp (p=0,754) → candidato del servicio **no confirmado** |
 | [MEDICION_SERVICIO_CICLO2_2026-12-20.md](MEDICION_SERVICIO_CICLO2_2026-12-20.md) | Ciclo 2 del servicio: aceptado v1 y confirmado en L2 (+13,5 pp, McNemar p=0,0106; L1 en curso) |
 | [REVISION_HUMANA_2026-12-20.md](REVISION_HUMANA_2026-12-20.md) | Revisión humana del alcance Reglas 30/31/32, servicio y caso LAI `suma(a,b)` |
+| [REVISION_PROGRESO_2026-12-21.md](REVISION_PROGRESO_2026-12-21.md) | Revisión de progreso 2026-12-21: CUMPLE; sin cambios de nota |
 | [REVISION_PROGRESO_2026-12-20.md](REVISION_PROGRESO_2026-12-20.md) | Revisión de progreso (Regla 32): calificaciones, Roadmap 26 temas y KPIs del servicio |
 | [CAMBIOS_2026-12-20_ALINEACION_ROADMAP.md](CAMBIOS_2026-12-20_ALINEACION_ROADMAP.md) | Alineación del roadmap grande (25→26 temas) con Reglas 30/31, v10 y el servicio |
 | [CAMBIOS_2026-12-20_SERVICIO_ESPECIALIZACION.md](CAMBIOS_2026-12-20_SERVICIO_ESPECIALIZACION.md) | Cambio antes/después de las Reglas 30 y 31 con evidencia y fuentes |
