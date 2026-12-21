@@ -191,3 +191,17 @@ def test_policy_v3_requires_two_guard_banks():
     assert ts.decide(best, two, {"id": 0.9, "family_b": 0.9}, "v3")[0] is True
     significant = {"id": 11, "style": 0, "ood": 0, "family": 8, "family_b": 9}
     assert ts.decide(best, significant, {"id": 0.04, "family": 0.04}, "v3")[0] is True
+
+
+def test_promote_copies_adapter_config_for_resume(tmp_path, monkeypatch):
+    ts = _load()
+    adapter_dir = tmp_path / "candidate"
+    adapter_dir.mkdir()
+    (adapter_dir / "adapter_model.safetensors").write_bytes(b"weights")
+    (adapter_dir / "adapter_config.json").write_text("{}", encoding="utf-8")
+    gguf = tmp_path / "adapter.gguf"
+    gguf.write_bytes(b"gguf")
+    monkeypatch.setattr(ts, "BEST_DIR", tmp_path / "best")
+    record = ts.promote(adapter_dir, gguf, {"id": 1, "style": 0, "ood": 0,
+                                             "family": 2, "family_b": 3}, 1, 10)
+    assert (Path(record["adapter_dir"]) / "adapter_config.json").exists()
