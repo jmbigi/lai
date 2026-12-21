@@ -294,6 +294,21 @@ fn keyword_tool_rag_recall() {
     );
 }
 
+/// Herramientas que el propio catálogo declara equivalentes. `bash` está
+/// descrita como "Run one shell command (same as run_command)", y
+/// `git_undo`/`git_rollback` son la misma operación con distinto nombre. Contar
+/// estas como fallo mide el vocabulario del dataset, no la capacidad del modelo.
+fn equivalent_tools(a: &str, b: &str) -> bool {
+    fn key(n: &str) -> String {
+        match n {
+            "bash" | "run_command" => "shell".to_string(),
+            "git_rollback" | "git_undo" => "git_revert".to_string(),
+            other => other.to_string(),
+        }
+    }
+    key(a) == key(b)
+}
+
 #[tokio::test]
 #[ignore = "requiere Ollama con qwen2.5-coder:7b: cargo test --test tool_call_accuracy -- --ignored --nocapture"]
 async fn tool_call_accuracy_full_profile() {
@@ -337,6 +352,7 @@ async fn tool_call_accuracy_full_profile() {
     let mut valid_args = 0usize;
     let mut valid_on_hits = 0usize;
     let mut no_calls = 0usize;
+    let mut native_equivalent_hits = 0usize;
 
     for (prompt, expected) in &data {
         let messages = vec![
@@ -395,6 +411,12 @@ async fn tool_call_accuracy_full_profile() {
         if native_name.as_deref() == Some(expected) {
             native_hits += 1;
         }
+        if native_name
+            .as_deref()
+            .is_some_and(|name| equivalent_tools(name, expected))
+        {
+            native_equivalent_hits += 1;
+        }
         let args_ok = match (&effective_name, &effective_args) {
             (Some(name), Some(args)) => schema_by_name
                 .get(name.as_str())
@@ -405,7 +427,7 @@ async fn tool_call_accuracy_full_profile() {
             valid_args += 1;
         }
         match effective_name.as_deref() {
-            Some(name) if name == *expected => {
+            Some(name) if name == *expected || equivalent_tools(name, expected) => {
                 effective_hits += 1;
                 if args_ok {
                     valid_on_hits += 1;
@@ -436,6 +458,14 @@ async fn tool_call_accuracy_full_profile() {
         effective_p * 100.0,
         low * 100.0,
         high * 100.0
+    );
+    println!(
+        "tool-call nativo con equivalencias ({model}, full, n={n}): \
+         {native_equivalent_hits}/{n} = {:.1}% [IC95 {:.1}%, {:.1}%] \
+         (bash==run_command, git_undo==git_rollback)",
+        native_equivalent_hits as f64 / n as f64 * 100.0,
+        wilson(native_equivalent_hits, n).0 * 100.0,
+        wilson(native_equivalent_hits, n).1 * 100.0
     );
     let (arg_low, arg_high) = wilson(valid_args, n);
     println!(
