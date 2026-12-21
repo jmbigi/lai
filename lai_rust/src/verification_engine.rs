@@ -1196,26 +1196,31 @@ impl VerificationEngine {
         let mut paths = Vec::new();
         for (model_path, verifier) in &artifacts {
             paths.push(model_path.display().to_string());
-            match crate::external_verifiers::run_external_verification(verifier, model_path, 120, true)
-                .await
-                {
-                    Ok(VerificationVerdict::Success)
-                    | Ok(VerificationVerdict::SuccessWithDeclaredGaps) => verified += 1,
-                    Ok(other) => failures.push(format!(
-                        "{verifier} devolvió {other:?} para {}",
-                        model_path.display()
-                    )),
-                    Err(error) => failures.push(format!(
-                        "{verifier} no pudo verificar {}: {error}",
-                        model_path.display()
-                    )),
-                }
+            match crate::external_verifiers::run_external_verification(
+                verifier, model_path, 120, true,
+            )
+            .await
+            {
+                Ok(VerificationVerdict::Success)
+                | Ok(VerificationVerdict::SuccessWithDeclaredGaps) => verified += 1,
+                Ok(other) => failures.push(format!(
+                    "{verifier} devolvió {other:?} para {}",
+                    model_path.display()
+                )),
+                Err(error) => failures.push(format!(
+                    "{verifier} no pudo verificar {}: {error}",
+                    model_path.display()
+                )),
+            }
         }
         if failures.is_empty() {
             (
                 true,
                 100.0,
-                format!("{verified}/{} model-kind artifact(s) verified", artifacts.len()),
+                format!(
+                    "{verified}/{} model-kind artifact(s) verified",
+                    artifacts.len()
+                ),
                 paths,
             )
         } else {
