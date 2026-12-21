@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Pista determinista de localización para el arnés SWE (estilo Agentless).
 
+Compatible con Python 3.6 (imágenes SWE-bench usan 3.6): sin anotaciones
+modernas ni `from __future__`.
+
 Uso dentro del contenedor:
     python3 /tmp/lai_locate.py /testbed /tmp/lai_keywords.txt
 
@@ -10,9 +13,8 @@ repositorio por coincidencia en ruta y contenido y escribe una pista corta
 solo orienta la búsqueda; el agente sigue leyendo y decidiendo.
 """
 
-from __future__ import annotations
-
 import os
+import sys
 from pathlib import Path
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "build", "dist", ".tox"}
@@ -21,23 +23,23 @@ MAX_SNIPPETS = 2
 SNIPPET_CHARS = 140
 
 
-def load_keywords(path: Path) -> list[str]:
+def load_keywords(path):
     if not path.exists():
         return []
     words = [line.strip().lower() for line in path.read_text(encoding="utf-8").splitlines()]
     return [word for word in words if len(word) >= 4][:14]
 
 
-def iter_source_files(root: Path, limit: int = 6000):
+def iter_source_files(root, limit=6000):
     count = 0
-    for dirpath, dirnames, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in os.walk(str(root)):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
         for name in sorted(filenames):
             if not name.endswith((".py", ".rst", ".md", ".txt")):
                 continue
             path = Path(dirpath) / name
             try:
-                if path.stat().st_size > 400_000:
+                if path.stat().st_size > 400000:
                     continue
             except OSError:
                 continue
@@ -47,18 +49,18 @@ def iter_source_files(root: Path, limit: int = 6000):
                 return
 
 
-def rank(root: Path, keywords: list[str]) -> list[tuple[int, Path, list[str]]]:
-    scored: list[tuple[int, str, Path, list[str]]] = []
+def rank(root, keywords):
+    scored = []
     for path in iter_source_files(root):
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
-        rel = path.relative_to(root).as_posix()
+        rel = os.path.relpath(str(path), str(root)).replace(os.sep, "/")
         lowered = text.lower()
         rel_lower = rel.lower()
         score = 0
-        snippets: list[str] = []
+        snippets = []
         for keyword in keywords:
             if keyword in rel_lower:
                 score += 4
@@ -73,14 +75,12 @@ def rank(root: Path, keywords: list[str]) -> list[tuple[int, Path, list[str]]]:
                                 snippets.append(snippet)
                             break
         if score > 0:
-            scored.append((score, rel, path, snippets))
+            scored.append((score, rel, snippets))
     scored.sort(key=lambda item: (-item[0], item[1]))
-    return [(score, path, snippets) for score, _rel, path, snippets in scored[:MAX_FILES]]
+    return scored[:MAX_FILES]
 
 
-def main() -> int:
-    import sys
-
+def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else "/testbed")
     keywords_path = Path(sys.argv[2] if len(sys.argv) > 2 else "/tmp/lai_keywords.txt")
     keywords = load_keywords(keywords_path)
@@ -89,13 +89,13 @@ def main() -> int:
     ranked = rank(root, keywords)
     if not ranked:
         return 0
-    print()
+    print("")
     print("LIKELY FILES (deterministic keyword localization; verify by reading):")
-    for score, path, snippets in ranked:
-        print(f"- {path.relative_to(root).as_posix()} (score {score})")
+    for score, rel, snippets in ranked:
+        print(f"- {rel} (score {score})")
         for snippet in snippets:
             print(snippet)
-    print()
+    print("")
     return 0
 
 

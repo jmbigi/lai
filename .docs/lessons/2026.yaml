@@ -2976,3 +2976,22 @@
     categoria 14 sigue 45.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-166
+  proyecto: lai
+  fase: medicion
+  categoria: swe
+  problema: >-
+    Se probaron cinco andamiajes SWE (base, edit-hint, locate-hint, agentless de
+    bloque completo y locate+edit) con 0,5B/3B/7B en django. El 7B localiza el
+    archivo pero no reproduce el old_string exacto (76 % de similitud) y repite
+    el error; agentless genera bloques que no compilan; locate+edit termina sin
+    editar. 0/5 en los tres tamanos.
+  recomendacion: >-
+    La interfaz agente-computadora importa (SWE-agent), pero no basta: el cuello
+    es producir un parche localizado y correcto. El siguiente paso es entrenar
+    un especialista de edicion con fallos reales (Regla 30) o un modelo local
+    mayor medido; no otro prompt. Mantener la categoria 14 en 45 hasta tener
+    parches y n>=30.
+  estado: implementada
+  fecha: 2026-12-21

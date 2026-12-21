@@ -585,6 +585,7 @@ def run_instance(
     extra_env: list[str] | None = None,
     edit_hint: bool = False,
     locate_hint: bool = False,
+    agentless: bool = False,
 ) -> dict:
     iid = instance["instance_id"]
     image = image_name(instance)
@@ -596,33 +597,41 @@ def run_instance(
     problem_file = problem_dir / f"{slug(model)}__{slug(iid)}__{uuid.uuid4().hex[:8]}.txt"
     problem_file.write_text(problem, encoding="utf-8", newline="\n")
     keywords_file = problem_dir / f"{slug(model)}__{slug(iid)}__{uuid.uuid4().hex[:8]}.kw.txt"
-    if locate_hint:
+    if locate_hint or agentless:
         keywords_file.write_text(
             "\n".join(extract_keywords(instance.get("problem_statement", ""))) + "\n",
             encoding="utf-8",
         )
 
+    if agentless:
+        runner = (
+            "python3 /tmp/lai_agentless.py /testbed /tmp/lai_problem.txt "
+            f"/tmp/lai_keywords.txt {shlex.quote(model)} "
+            f"{shlex.quote(container_base_url(base_url, network))} 2>&1; "
+        )
+    else:
+        prompt_path = "/tmp/lai_prompt.txt" if locate_hint else "/tmp/lai_problem.txt"
+        runner = (
+            f"lai --model {shlex.quote(model)} "
+            f"--base-url {shlex.quote(container_base_url(base_url, network))} "
+            f'auto "$(cat {prompt_path})" --max-iterations {int(max_iter)} '
+            f"--profile {shlex.quote(profile)} "
+            f"{'--tool-rag' if tool_rag else ''} 2>&1; "
+        )
     inner = (
         "set -uo pipefail; "
-        # El binario llega por bind mount; en Windows el bit de ejecución no
-        # viaja con el archivo, así que se copia y se marca explícitamente.
         "cp /tmp/lai_bin/lai /usr/local/bin/lai && chmod +x /usr/local/bin/lai || exit 91; "
         "cd /testbed || exit 90; "
         "git checkout -- . 2>/dev/null || true; git clean -fdq 2>/dev/null || true; "
         + (
             "cp /tmp/lai_problem.txt /tmp/lai_prompt.txt; "
-            "python3 /tmp/lai_locate.py /testbed /tmp/lai_keywords.txt >> /tmp/lai_prompt.txt "
+            "python3 /tmp/locate_hint.py /testbed /tmp/lai_keywords.txt >> /tmp/lai_prompt.txt "
             "2>/dev/null || true; "
             if locate_hint
             else ""
         )
-        + f"lai --model {shlex.quote(model)} --base-url {shlex.quote(container_base_url(base_url, network))} "
-        + f'auto "$(cat {"/tmp/lai_prompt.txt" if locate_hint else "/tmp/lai_problem.txt"})" '
-        f"--max-iterations {int(max_iter)} --profile {shlex.quote(profile)} "
-        f"{'--tool-rag' if tool_rag else ''} 2>&1; "
-        "LAI_RC=$?; "
-        # lai guarda sesiones en <cwd>/.lai; no son parte del arreglo y no
-        # deben viajar en el parche del modelo. Se excluyen del índice.
+        + runner
+        + "LAI_RC=$?; "
         "mkdir -p .git/info 2>/dev/null || true; "
         "grep -qxF '.lai/' .git/info/exclude 2>/dev/null || echo '.lai/' >> .git/info/exclude; "
         "echo LAI_GIT_STATUS_BEGIN; git status --short 2>&1 | head -20; echo LAI_GIT_STATUS_END; "
@@ -630,7 +639,6 @@ def run_instance(
         f"echo {DIFF_BEGIN}; git diff --cached; echo {DIFF_END}; "
         f'echo "{AGENT_RC}=$LAI_RC"; exit 0'
     )
-
     container = f"lai-run-{slug(model)[:20]}-{slug(iid)[:28]}-{uuid.uuid4().hex[:6]}"
     cmd = ["docker", "run", "--rm", "--name", container]
     if platform:
@@ -670,12 +678,15 @@ def run_instance(
             [
                 "--mount",
                 f"type=bind,source={(Path(__file__).resolve().parent / 'locate_hint.py').as_posix()},"
-                "target=/tmp/lai_locate.py,readonly",
+                "target=/tmp/locate_hint.py,readonly",
+                "--mount",
+                f"type=bind,source={(Path(__file__).resolve().parent / 'agentless_repair.py').as_posix()},"
+                "target=/tmp/lai_agentless.py,readonly",
                 "--mount",
                 f"type=bind,source={keywords_file.resolve().as_posix()},"
                 "target=/tmp/lai_keywords.txt,readonly",
             ]
-            if locate_hint
+            if (locate_hint or agentless)
             else []
         ),
         image,
@@ -818,6 +829,8 @@ def main() -> int:
                         help="Scaffold v2: guía para recuperarse de edit_not_found (replace_lines/write_file)")
     parser.add_argument("--locate-hint", action="store_true",
                         help="Pista determinista de localización (archivos candidatos por palabras clave del issue)")
+    parser.add_argument("--agentless", action="store_true",
+                        help="Modo Agentless: localizar bloque y pedir bloque corregido completo (sin tool calls)")
     parser.add_argument(
         "--context-window",
         type=int,
@@ -948,6 +961,7 @@ def main() -> int:
             args.env,
             edit_hint=args.edit_hint,
             locate_hint=args.locate_hint,
+            agentless=args.agentless,
         )
         ran += 1
 

@@ -812,3 +812,13 @@ El piloto con el 7B local dio 0/5 parches (3 `finished_without_edit`, 1
 pero por modos distintos: prosa sin editar, tool calls con edición fallida,
 exploración sin edición. El siguiente paso es soporte determinista de edición,
 no otro modelo. L-2026-165.
+
+## 2026-12-21 — SWE: cinco andamiajes, mismo cuello
+
+Probados base, `--edit-hint`, `--locate-hint`, `--agentless` (bloque completo) y
+`--locate-hint --edit-hint` con 0,5B/3B/7B: 0 parches. El 7B localiza el
+archivo pero no copia el `old_string` exacto (76 %); agentless genera bloques
+que no compilan; la combinación termina sin editar. El cuello es producir un
+parche correcto, no el tamaño ni solo la interfaz. Próximo: especialista de
+edición entrenado con fallos reales (Regla 30) o modelo local mayor medido.
+Categoría 14 sigue 45. L-2026-166.
