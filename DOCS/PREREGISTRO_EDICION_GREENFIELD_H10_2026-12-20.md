@@ -86,6 +86,10 @@ La búsqueda/fetch hospedado falló con `400 insufficient credits`; las fuentes 
 
 Implicación para investigación: la ruta nativa depende de plantilla/servidor; el fallback determinístico de H10 ataca el caso observado de llamadas en prosa. La decodificación restringida por gramática/JSON schema queda como hipótesis futura H11 preregistrable por separado, no como cambio post-hoc al umbral o variable de H10.
 
+### Validación offline del driver (2026-12-20, sin modelo)
+
+`python3 scripts/greenfield_toolcall_campaign.py --dry-run` seleccionó **30/30** tareas con `rc=0`; no invocó `lai`, Ollama ni red, y no creó workspaces ni archivo `--out`. `pytest tests/test_greenfield_toolcall_campaign.py -q` → **16 passed**; `ruff check` y `py_compile` de los dos archivos nuevos → OK. Esto valida banco determinístico, CLI, rutas, argv y entorno congelado; no mide eficacia con `qwen2.5-coder:7b`. La corrida real H10 n=30 sigue pendiente de lane GPU limpio y binario trazable; **#6 permanece 80**.
+
 ---
 
 Assisted-by: Command Code (commandcode.ai)
