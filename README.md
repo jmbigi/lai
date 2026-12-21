@@ -44,6 +44,7 @@ operational adaptation lives in:
 - `.opencode/agents/` — read-only `security-auditor` and `code-reviewer`.
 - `.docs/requirements/`, `.docs/knowledge/`, `.docs/lessons/` and
   `DOCS/decisions/` — traceability, versioned knowledge, lessons and ADRs.
+- [plan.md](plan.md) — borrador de planificación de paradigmas de inferencia local; no es un ADR oficial.
 - `scripts/check_metarules.py` — verifier run by `make metarules`, included in
   `make check` and pre-commit.
 - `scripts/check_autonomy_scores.py` — verifier for the 20-category autonomy
