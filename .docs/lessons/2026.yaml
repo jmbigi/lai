@@ -3230,3 +3230,37 @@
     validacion temprana en cmd_auto con --streaming.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-180
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    Se asumia que emitir tool_calls nativas mejoraria la seleccion de
+    herramienta. Medido con el mismo dataset n=105: qwen2.5-coder:7b (texto,
+    95,2 %) supera a qwen3:8b (nativo, 68,6 % [59,2-76,7]), y este deja 22/105
+    sin llamada. El formato y la calidad de seleccion son ejes distintos; el
+    modelo domina la seleccion.
+  recomendacion: >-
+    No confundir "emite la forma correcta" con "elige bien". Al medir tool
+    calling, reportar formato y seleccion por separado, y comparar siempre con
+    un modelo especializado en el dominio. La metrica estricta penaliza
+    herramientas que el catalogo declara equivalentes (bash==run_command);
+    reportar tambien la version con equivalencias.
+  estado: implementada
+  fecha: 2026-12-21
+
+- id: L-2026-181
+  proyecto: lai
+  fase: medicion
+  categoria: metodologia
+  problema: >-
+    Una corrida de 68 minutos se perdio al truncar la salida con `tail -30` y al
+    fijar timeout 3000 s: el resumen se imprimio despues del corte. Coste: 50
+    min tirados y una repeticion completa.
+  recomendacion: >-
+    En corridas largas, redirigir la salida completa a fichero (`> log 2>&1`),
+    no canalizarla por `tail`, y dimensionar el timeout por encima de la
+    duracion esperada. Comprobar el fichero de log, no la salida de la consola.
+  estado: implementada
+  fecha: 2026-12-21
