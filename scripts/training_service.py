@@ -568,7 +568,7 @@ def baseline_best(state: dict) -> dict:
             best["guard"] = {**best.get("guard", {}), **measured}
             state["best"] = best
             save_state(state)
-            log(f"baseline migrado a 4 guardianes: {best['guard']}")
+            log(f"baseline migrado a {len(best['guard'])} guardianes: {best['guard']}")
         return best
     # Primer arranque: parte del adaptador v10 seed42 y lo PERSISTE en el
     # servicio para sobrevivir a reinicios y a la limpieza de /tmp.
