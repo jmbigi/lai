@@ -57,3 +57,35 @@ def test_visible_test_content_and_prompt_contract():
     assert "test_contract.py" in prompt
     assert "no lo modifiques" in prompt.lower()
     assert "memoria" not in prompt.lower()
+
+
+def test_classify_tool_errors_counts_lines_not_occurrences():
+    """El arnes antes solo guardaba stdout_tail (1400 chars) y no clasificaba
+    errores: no se podia distinguir edit_not_found de un ✗ Error. Ahora se
+    clasifica sobre el log integro y se cuentan lineas, no ocurrencias."""
+    log = "\n".join(
+        [
+            "⏺ edit a.py",
+            "✗ Error: edit_not_found: old_string no coincide",
+            "⏺ repeat_identical: llamada idéntica (repeat_identical)",
+            "⏺ read_file",
+            "Unknown tool: inventada",
+            "TIMEOUT",
+        ]
+    )
+    result = em.classify_tool_errors(log)
+    assert result["tool_errors"]["edit_not_found"] == 1
+    # La linea menciona repeat_identical dos veces; es UN error, no dos.
+    assert result["tool_errors"]["repeat_identical"] == 1
+    assert result["tool_errors"]["tool_not_found"] == 1
+    assert result["tool_errors"]["execution_error"] == 1
+    assert result["tool_errors"]["timeout"] == 1
+    assert result["tool_errors_total"] == 5
+    assert result["log_lines"] == 6
+    assert result["log_chars"] == len(log)
+
+
+def test_classify_tool_errors_clean_log_is_zero():
+    result = em.classify_tool_errors("todo bien\n✅ Aceptación de `auto`\n")
+    assert result["tool_errors_total"] == 0
+    assert result["tool_errors"] == {}

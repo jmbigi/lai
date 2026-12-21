@@ -12,6 +12,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -90,6 +91,42 @@ def clean_env() -> dict[str, str]:
     return env
 
 
+
+def classify_tool_errors(full_log: str) -> dict:
+    """Cuenta errores de herramienta sobre el LOG ÍNTEGRO.
+
+    Antes este arnés solo guardaba `stdout_tail` (1400 chars) y no clasificaba
+    errores: no se podía distinguir un `edit_not_found` de un `✗ Error` ni
+    reconstruir la trayectoria. Contar sobre el tail medía el artefacto de
+    captura, no el modelo.
+    """
+    patterns = {
+        "edit_not_found": r"edit_not_found|old_string.*not found|no coinciden",
+        "repeat_identical": r"repeat_identical|llamada id[eé]ntica",
+        "tool_not_found": r"Unknown tool|herramienta desconocida",
+        "execution_error": r"^\s*✗ Error|EXECUTION_ERROR",
+        "parse_error": r"parse_error|no se pudo parsear",
+        "timeout": r"TIMEOUT|timed out",
+    }
+    counts: dict[str, int] = {}
+    for name, pattern in patterns.items():
+        # Contar LINEAS que coinciden, no ocurrencias: un mismo error puede
+        # nombrarse dos veces en una linea y no son dos errores.
+        hits = sum(
+            1
+            for line in full_log.splitlines()
+            if re.search(pattern, line, flags=re.IGNORECASE)
+        )
+        if hits:
+            counts[name] = hits
+    lines = [ln for ln in full_log.splitlines() if ln.strip()]
+    return {
+        "tool_errors": counts,
+        "tool_errors_total": sum(counts.values()),
+        "log_lines": len(lines),
+        "log_chars": len(full_log),
+    }
+
 def run_case(
     lai: Path,
     base_url: str,
@@ -162,6 +199,13 @@ def run_case(
         ) + "\nTIMEOUT"
     elapsed = round(time.perf_counter() - started, 1)
 
+    # Log integro por caso: stdout+stderr completos. La atribucion se calcula
+    # sobre esto, no sobre `stdout_tail` (que trunca a 1400 chars).
+    log_path = case / "lai_full.log"
+    full_log = out + "\n--- STDERR ---\n" + err
+    log_path.write_text(full_log, encoding="utf-8", errors="replace")
+    diagnostics = classify_tool_errors(full_log)
+
     try:
         oracle = subprocess.run(
             [sys.executable, str(check)],
@@ -213,6 +257,8 @@ def run_case(
         "memory_inject": False,
         "stdout_tail": out[-1400:],
         "stderr_tail": err[-600:],
+        "full_log_path": str(log_path),
+        **diagnostics,
         "oracle_stderr": oracle_err,
         "config_py": read("pkg/config.py"),
         "service_py": read("pkg/service.py"),
