@@ -542,6 +542,9 @@ def promote(adapter_dir: Path, adapter_gguf: Path, metrics: dict, cycle: int, da
         target = BEST_DIR / f"cycle_{cycle}_{int(time.time())}"
     target.mkdir(parents=True)
     shutil.copy2(adapter_dir / "adapter_model.safetensors", target / "adapter_model.safetensors")
+    config = adapter_dir / "adapter_config.json"
+    if config.exists():
+        shutil.copy2(config, target / "adapter_config.json")
     shutil.copy2(adapter_gguf, target / "adapter.gguf")
     record = {
         "cycle": cycle,
