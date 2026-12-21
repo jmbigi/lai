@@ -804,3 +804,11 @@ IC95 [+5,2,+16,7]. L1 dio +6,2 pp (p=0,18); combinado L1+L3b +8,3 pp
 (p=0,0037). El criterio primario pre-registrado (L1) no se cumplió; L3b sí.
 La nota 13 sigue en 60 porque el combinado no llega a Δ≥10; subir exige
 pre-registrar el criterio y repetir con otro candidato. L-2026-164.
+
+## 2026-12-21 — En SWE el tamaño no era el cuello (0,5B/3B/7B = 0/5)
+
+El piloto con el 7B local dio 0/5 parches (3 `finished_without_edit`, 1
+`edit_not_found`, 1 sin clasificar). Con el mismo arnés, 0,5B, 3B y 7B dan 0/5,
+pero por modos distintos: prosa sin editar, tool calls con edición fallida,
+exploración sin edición. El siguiente paso es soporte determinista de edición,
+no otro modelo. L-2026-165.

@@ -2957,3 +2957,22 @@
     medir y repetirlo con un candidato nuevo.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-165
+  proyecto: lai
+  fase: medicion
+  categoria: swe
+  problema: >-
+    Piloto SWE con el 7B local: 0/5 parches (3 finished_without_edit, 1
+    tool_edit_not_found, 1 unclassified). La comparacion 0,5B/3B/7B con el
+    mismo arnes da 0/5 en los tres: el 0,5B no edita (prosa), el 3B emite tool
+    calls pero falla edit_not_found/repeat_identical, el 7B explora y termina
+    sin editar. El tamano no resuelve el problema en este arnes.
+  recomendacion: >-
+    No escalar de modelo a ciegas: el cuello es el andamiaje de edicion
+    (inyectar archivos candidatos y su contenido, resolver rutas, forzar
+    write_file completo en archivos pequenos, dar feedback de test). Probar una
+    de esas palancas con un pre-registro y registrar; sin n>=30 y parches, la
+    categoria 14 sigue 45.
+  estado: implementada
+  fecha: 2026-12-21

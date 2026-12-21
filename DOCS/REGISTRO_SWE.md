@@ -3,7 +3,7 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **28**. Modelos: **9** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `lai-v10-3b:latest`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`, `v10-0.5b`).
+Corridas registradas: **29**. Modelos: **9** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `lai-v10-3b:latest`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`, `v10-0.5b`).
 
 ## Tabla histórica
 
@@ -37,6 +37,7 @@ Corridas registradas: **28**. Modelos: **9** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:
 | 2026-12-19 | `qwen3:1.7b` | ctx 16384, full | 8 | 0 | 0.0 % | [0.0 % – 32.4 %] | ⚠ preliminar |
 | 2026-12-20 | `v10-0.5b` | ctx 8192, ngl 0, atomic, q4_k_m + LoRA f16 (v10 seed42) | 5 | 0 | 0.0 % | [0.0 % – 43.4 %] | ⚠ preliminar |
 | 2026-12-21 | `lai-v10-3b:latest` | ctx 8192, ngl 0, atomic, q4_k_m + LoRA QLoRA 4-bit (v10 3B) | 5 | 0 | 0.0 % | [0.0 % – 43.4 %] | ⚠ preliminar |
+| 2026-12-21 | `qwen2.5-coder:7b` | ctx 8192, ngl 0, atomic, q4_k_m (Qwen2.5-Coder-7B-Instruct) | 5 | 0 | 0.0 % | [0.0 % – 43.4 %] | ⚠ preliminar |
 
 ## Progreso — `Qwen2.5-0.5B-Instruct`
 
@@ -92,13 +93,14 @@ Los deltas solo son interpretables si las corridas comparten muestra y harness (
 ## Progreso — `qwen2.5-coder:7b`
 
 ```
-Progreso de `qwen2.5-coder:7b` (5 corrida(s) registrada(s))
+Progreso de `qwen2.5-coder:7b` (6 corrida(s) registrada(s))
 
   2026-12-14  piloto-20261214-postfix          0/8 = 0.0 % [0.0 % – 32.4 %]  full
   2026-12-18  retry8-localizacion-20261218     0/8 = 0.0 % [0.0 % – 32.4 %]  (+0.0 pp)  ctx 16384, full
   2026-12-18  retry8-readbefore-20261218       0/8 = 0.0 % [0.0 % – 32.4 %]  (+0.0 pp)  ctx 16384, full
   2026-12-18  retry8-numctx-20261218           0/8 = 0.0 % [0.0 % – 32.4 %]  (+0.0 pp)  ctx 16384, full
   2026-12-18  retry8-ctx16k-20261218           0/8 = 0.0 % [0.0 % – 32.4 %]  (+0.0 pp)  ctx 16384, full
+  2026-12-21  piloto-7b-20261221               0/5 = 0.0 % [0.0 % – 43.4 %]  (+0.0 pp)  ctx 8192, ngl 0, atomic, q4_k_m (Qwen2.5-Coder-7B-Instruct)
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```
