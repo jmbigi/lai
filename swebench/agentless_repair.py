@@ -18,6 +18,7 @@ Uso (dentro del contenedor):
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -134,6 +135,76 @@ def attempt(root, problem, keywords, model, base_url, previous_error=None):
     return True, ""
 
 
+DIFF_START = "DIFF_START"
+DIFF_END = "DIFF_END"
+
+
+def extract_diff(answer):
+    start = answer.find(DIFF_START)
+    end = answer.find(DIFF_END)
+    if start != -1 and end > start:
+        return answer[start + len(DIFF_START):end].strip("\n")
+    fenced = re.search(r"```(?:diff|patch)?\n(.*?)```", answer, re.S)
+    if fenced:
+        return fenced.group(1).rstrip("\n")
+    return answer.strip("\n")
+
+
+def try_apply_diff(root, diff_text):
+    if not diff_text.strip():
+        return False, "diff vacío"
+    patch_file = Path("/tmp/lai_candidate.patch")
+    patch_file.write_text(diff_text + "\n", encoding="utf-8")
+    check = subprocess.run(
+        ["git", "apply", "--recount", "--check", str(patch_file)],
+        cwd=str(root), capture_output=True, text=True,
+    )
+    if check.returncode != 0:
+        return False, (check.stderr or check.stdout).strip()[:600]
+    apply = subprocess.run(
+        ["git", "apply", "--recount", "--whitespace=nowarn", str(patch_file)],
+        cwd=str(root), capture_output=True, text=True,
+    )
+    if apply.returncode != 0:
+        return False, (apply.stderr or apply.stdout).strip()[:600]
+    return True, ""
+
+
+def attempt_diff(root, problem, keywords, model, base_url, previous_error=None):
+    target, score = pick_target(root, keywords)
+    if target is None or not target.is_file():
+        print("AGENTLESS_DIFF_NO_TARGET")
+        return False, "sin objetivo"
+    rel = os.path.relpath(str(target), str(root))
+    try:
+        content = target.read_text(encoding="utf-8", errors="ignore")
+    except OSError as exc:
+        print(f"AGENTLESS_DIFF_READ_ERROR {exc}")
+        return False, str(exc)
+    if len(content) > MAX_FILE_BYTES:
+        print("AGENTLESS_DIFF_TOO_LARGE")
+        return False, "archivo grande"
+    system = (
+        "You are an expert software engineer. Return ONLY a unified diff that "
+        f"fixes the issue, between {DIFF_START} and {DIFF_END}. Use paths "
+        f"relative to the repository root (a/{rel}, b/{rel}) and enough context "
+        "lines. Do not use markdown fences. Do not explain."
+    )
+    user = (
+        f"ISSUE:\n{problem}\n\nFILE: {rel}\n\nCURRENT CONTENT:\n{content}\n"
+    )
+    if previous_error:
+        user += f"\nYour previous diff did not apply: {previous_error}\nFix it.\n"
+    answer = chat(base_url, model, system, user, max_tokens=2048)
+    diff_text = extract_diff(answer)
+    ok, error = try_apply_diff(root, diff_text)
+    if ok:
+        print(f"AGENTLESS_DIFF_APPLIED {rel} (score {score})")
+        return True, ""
+    print(f"AGENTLESS_DIFF_FAILED {error}")
+    return False, error
+
+
 def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else "/testbed")
     problem = Path(sys.argv[2] if len(sys.argv) > 2 else "/tmp/lai_problem.txt").read_text(
@@ -143,12 +214,18 @@ def main():
     keywords = locate_hint.load_keywords(keywords_path)
     model = sys.argv[4] if len(sys.argv) > 4 else "qwen2.5-coder:7b"
     base_url = sys.argv[5] if len(sys.argv) > 5 else "http://127.0.0.1:11434/v1"
+    mode = sys.argv[6] if len(sys.argv) > 6 else "block"
     if not keywords:
         print("AGENTLESS_NO_KEYWORDS")
         return 0
-    result = attempt(root, problem, keywords, model, base_url)
-    if isinstance(result, tuple) and not result[0]:
-        attempt(root, problem, keywords, model, base_url, previous_error=result[1])
+    if mode == "diff":
+        result = attempt_diff(root, problem, keywords, model, base_url)
+        if not result[0]:
+            attempt_diff(root, problem, keywords, model, base_url, previous_error=result[1])
+    else:
+        result = attempt(root, problem, keywords, model, base_url)
+        if isinstance(result, tuple) and not result[0]:
+            attempt(root, problem, keywords, model, base_url, previous_error=result[1])
     return 0
 
 

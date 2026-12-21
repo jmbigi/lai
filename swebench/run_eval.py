@@ -586,6 +586,7 @@ def run_instance(
     edit_hint: bool = False,
     locate_hint: bool = False,
     agentless: bool = False,
+    agentless_mode: str = "block",
 ) -> dict:
     iid = instance["instance_id"]
     image = image_name(instance)
@@ -607,7 +608,8 @@ def run_instance(
         runner = (
             "python3 /tmp/lai_agentless.py /testbed /tmp/lai_problem.txt "
             f"/tmp/lai_keywords.txt {shlex.quote(model)} "
-            f"{shlex.quote(container_base_url(base_url, network))} 2>&1; "
+            f"{shlex.quote(container_base_url(base_url, network))} "
+            f"{shlex.quote(agentless_mode)} 2>&1; "
         )
     else:
         prompt_path = "/tmp/lai_prompt.txt" if locate_hint else "/tmp/lai_problem.txt"
@@ -831,6 +833,8 @@ def main() -> int:
                         help="Pista determinista de localización (archivos candidatos por palabras clave del issue)")
     parser.add_argument("--agentless", action="store_true",
                         help="Modo Agentless: localizar bloque y pedir bloque corregido completo (sin tool calls)")
+    parser.add_argument("--agentless-mode", choices=["block", "diff"], default="block",
+                        help="Agentless: bloque completo o diff unificado")
     parser.add_argument(
         "--context-window",
         type=int,
@@ -962,6 +966,7 @@ def main() -> int:
             edit_hint=args.edit_hint,
             locate_hint=args.locate_hint,
             agentless=args.agentless,
+            agentless_mode=args.agentless_mode,
         )
         ran += 1
 
