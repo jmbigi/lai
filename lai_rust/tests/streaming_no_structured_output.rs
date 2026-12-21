@@ -378,3 +378,75 @@ async fn streaming_assembles_marker_split_across_deltas() {
         "el marcador reconstruido debe conservarse: {content:?}"
     );
 }
+
+/// Con `think` sin fijar, las rutas de tool calling deben enviar `false`.
+/// Medido: con `qwen3:8b` y el `think` por defecto, 22/105 prompts terminan sin
+/// tool call (o tardan >900 s) porque el razonamiento consume el presupuesto.
+#[tokio::test]
+async fn tool_call_routes_disable_thinking_by_default() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (tx, rx) = std::sync::mpsc::channel();
+
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut buf = Vec::new();
+        let mut tmp = [0u8; 4096];
+        loop {
+            match stream.read(&mut tmp) {
+                Ok(0) => break,
+                Ok(n) => {
+                    buf.extend_from_slice(&tmp[..n]);
+                    let text = String::from_utf8_lossy(&buf).to_string();
+                    if let Some(pos) = text.find("\r\n\r\n") {
+                        let head = &text[..pos];
+                        let len = head
+                            .lines()
+                            .find_map(|l| {
+                                l.to_ascii_lowercase()
+                                    .strip_prefix("content-length:")
+                                    .map(|v| v.trim().parse::<usize>().unwrap_or(0))
+                            })
+                            .unwrap_or(0);
+                        if buf.len() >= pos + 4 + len {
+                            break;
+                        }
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+        let text = String::from_utf8_lossy(&buf).to_string();
+        let body = text
+            .split_once("\r\n\r\n")
+            .map(|(_, b)| b.to_string())
+            .unwrap_or_default();
+        let _ = tx.send(body);
+        let sse =
+            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+        let resp = format!(
+            "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+            sse.len(), sse
+        );
+        let _ = stream.write_all(resp.as_bytes());
+        let _ = stream.flush();
+    });
+
+    let client = LlmClient::new(format!("http://127.0.0.1:{port}/v1"), "m".into());
+    let _ = client
+        .chat_with_native_tools_streaming(user_msg(), Some(tools()), Some(ToolChoice::Auto), |_| {})
+        .await;
+
+    let body = rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("cuerpo capturado");
+    let json: serde_json::Value = serde_json::from_str(&body).expect("JSON");
+    assert_eq!(
+        json["think"],
+        serde_json::Value::Bool(false),
+        "las rutas de tool calling deben enviar think=false por defecto: {body}"
+    );
+}

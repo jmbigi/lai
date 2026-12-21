@@ -83,13 +83,79 @@ Los 5 restantes los rescata la equivalencia (`bash`==`run_command`,
 
 ## 6. Consecuencia para el tablero
 
-La nota 5 pasa de **84 a 86**: el hueco declarado («el endpoint no emite tool
-calls nativas» / «repetir con un modelo que emita nativas») está cerrado con
-medición, y se añade una métrica que no penaliza herramientas equivalentes. No
-sube más porque el resultado es **negativo en capacidad** (68,6 % < 95,2 %): la
-evidencia nueva mejora el conocimiento, no el rendimiento.
+**La nota 5 se mantiene en 84.** Se evaluó subirla y se descartó: la evidencia
+nueva es **negativa en capacidad** (68,6 % < 95,2 %) y además está **confundida
+en atribución**. Subir por «haber medido» sería subir por completitud de la
+instrumentación, no por mejora del producto, y el tablero declara lo contrario
+(«negativo permanece»).
 
-Siguiente mejora: inspeccionar los 22 «sin tool call» y separar «responde en
-prosa» de «fallo de formato»; repetir con escritura/shell real.
+### 6.1 Corrección de la interpretación
+
+La comparación 95,2 % vs 68,6 % **no aísla el efecto del formato**: compara dos
+**pipelines completos** —el parser de texto de LAI contra el parser nativo de
+Ollama—. Los 22 casos «sin llamada» pueden ser:
+
+- `no_tool_call`: el modelo respondió en prosa;
+- `parse_failure`: el servidor descartó una llamada que el modelo generó
+  (ollama #19187, #19524: `content: ""` con `eval_count` alto);
+- `thinking_starvation`: `qwen3:8b` gastó el presupuesto en razonamiento.
+
+**El harness no envía `think`** (`LlmClient::resolve_think` solo lee
+`LAI_OLLAMA_THINK`; el test no la fija), así que el razonamiento quedó por
+defecto. Esa variable no estaba declarada en la tabla anterior.
+
+La clasificación de los 22 casos está en curso con
+`scripts/classify_no_tool_calls.py` (registra `eval_count`, `content` crudo y
+`think` en ambos modos).
+
+Siguiente mejora: repetir con `think: false` declarado y con escritura/shell
+real.
 
 **Assisted-by:** DeepSeek V4.1 Flash Fast (refuseless)
+
+## 7. Clasificación de los 22 «sin llamada» y causa raíz
+
+**Instrumento:** `scripts/classify_no_tool_calls.py` replica los prompts exactos
+con las 21 herramientas y registra `eval_count`, `content` crudo y `think`.
+
+### Resultado (think=false explícito, 22/22 casos)
+
+```
+[think=False] expected=write_file    -> tool_call (eval=28)
+[think=False] expected=replace_lines -> tool_call (eval=39)
+[think=False] expected=apply_patch   -> tool_call (eval=61)
+[think=False] expected=git_add       -> tool_call (eval=19)
+[think=False] expected=git_blame     -> tool_call (eval=22)
+[think=False] expected=todo          -> tool_call (eval=27)
+```
+
+**22/22 emiten `tool_calls`.** Ninguno es `no_tool_call`, ninguno es
+`parse_failure`: el modelo sí sabe elegir esas 6 herramientas.
+
+### Causa: `think` no declarado (thinking starvation)
+
+El harness no fijaba `think` (`LlmClient::resolve_think` solo lee
+`LAI_OLLAMA_THINK`; el test no la fija), así que `qwen3:8b` razonaba por defecto.
+Medido en el control con el payload exacto del harness:
+
+| prompt | payload del harness (think sin fijar) | `think:false` |
+|---|---|---|
+| «Muéstrame el git diff» | 1 call, **182 tokens** | 1 call, **16 tokens** |
+| «Prepara los archivos modificados para commit» | **>900 s sin respuesta** | 1 call, 19 tokens |
+
+No es «elige peor»: es que el razonamiento consume el presupuesto (o cuelga la
+petición) antes de emitir la llamada. La variable que faltaba era `think`, y era
+la que la crítica señalaba.
+
+### Corrección aplicada
+
+`LlmClient::tool_call_think()`: en las rutas de tool calling, si el usuario no
+fijó `think`, se envía `false`. `LAI_OLLAMA_THINK=1` sigue permitiendo forzarlo.
+Test: `tool_call_routes_disable_thinking_by_default`.
+
+### Consecuencia para la comparación 95,2 % vs 68,6 %
+
+La comparación anterior **no era interpretable**: mezclaba el pipeline de texto
+con un pipeline nativo donde el razonamiento no estaba desactivado. La
+re-medición con `think:false` está en curso; **hasta tenerla, no se afirma que el
+formato nativo sea peor ni mejor**.

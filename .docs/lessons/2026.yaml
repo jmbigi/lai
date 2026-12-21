@@ -3264,3 +3264,37 @@
     duracion esperada. Comprobar el fichero de log, no la salida de la consola.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-182
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    22/105 prompts de qwen3:8b terminaban sin tool call y se atribuyeron a "el
+    modelo elige peor". Clasificados con eval_count y content crudo: 22/22 SI
+    emiten tool_calls con think=false explicito. La causa era think no
+    declarado (thinking starvation): con el think por defecto, uno de los
+    prompts no respondio en mas de 900 s y otro gasto 182 tokens frente a 16.
+  recomendacion: >-
+    Antes de atribuir un fallo de tool calling al modelo, declarar y fijar
+    `think`. Filtrar siempre por eval_count + content crudo, no solo por
+    tool_calls. En rutas de herramientas, enviar think=false por defecto salvo
+    que el usuario lo fuerce.
+  estado: implementada
+  fecha: 2026-12-21
+
+- id: L-2026-183
+  proyecto: lai
+  fase: medicion
+  categoria: metodologia
+  problema: >-
+    Una comparacion "texto 95,2 % vs nativo 68,6 %" se presento como efecto del
+    formato cuando comparaba dos pipelines completos y ademas el brazo nativo
+    tenia think sin declarar. La conclusion "formato y seleccion son
+    independientes" no estaba sostenida por el instrumento.
+  recomendacion: >-
+    No comparar pipelines distintos y atribuir la diferencia a una variable. Ni
+    subir una nota del tablero por completitud de instrumentacion cuando la
+    evidencia es negativa: el tablero exige mejora de capacidad medida.
+  estado: implementada
+  fecha: 2026-12-21

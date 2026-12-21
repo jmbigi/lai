@@ -1021,6 +1021,18 @@ impl LlmClient {
         Ok(())
     }
 
+    /// `think` efectivo para las rutas de tool calling.
+    ///
+    /// Si el usuario no lo fijó (`None`), se envía `false`: con `qwen3:8b` y el
+    /// `think` por defecto, el modelo gasta el presupuesto de tokens en
+    /// razonamiento y termina sin emitir la tool call (`content: ""`,
+    /// `tool_calls: null`), o tarda >900 s en 22/105 prompts medidos
+    /// (`DOCS/MEDICION_TOOLCALL_NATIVO_N105_2026-12-21.md`). El usuario puede
+    /// forzar `think=true` con `LAI_OLLAMA_THINK=1`.
+    fn tool_call_think(&self) -> Option<bool> {
+        Some(self.think.unwrap_or(false))
+    }
+
     /// Las rutas de streaming no transportan salida restringida. Si el cliente
     /// la tiene configurada, fallan en vez de ignorarla (P1.19): devolver texto
     /// libre cuando se pidió un esquema es peor que un error accionable.
@@ -1416,7 +1428,7 @@ impl LlmClient {
             response_format: None,
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: ollama_num_ctx(),
-            think: self.think,
+            think: self.tool_call_think(),
         };
 
         let started = std::time::Instant::now();
@@ -1601,7 +1613,7 @@ impl LlmClient {
             response_format: None,
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: ollama_num_ctx(),
-            think: self.think,
+            think: self.tool_call_think(),
         };
 
         let started = std::time::Instant::now();
@@ -1928,7 +1940,7 @@ impl LlmClient {
             response_format: None,
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: ollama_num_ctx(),
-            think: self.think,
+            think: self.tool_call_think(),
         };
 
         payload.validate()?;
