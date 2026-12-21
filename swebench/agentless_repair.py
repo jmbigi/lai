@@ -157,13 +157,15 @@ def try_apply_diff(root, diff_text):
     patch_file.write_text(diff_text + "\n", encoding="utf-8")
     check = subprocess.run(
         ["git", "apply", "--recount", "--check", str(patch_file)],
-        cwd=str(root), capture_output=True, text=True,
+        cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        universal_newlines=True,
     )
     if check.returncode != 0:
         return False, (check.stderr or check.stdout).strip()[:600]
     apply = subprocess.run(
         ["git", "apply", "--recount", "--whitespace=nowarn", str(patch_file)],
-        cwd=str(root), capture_output=True, text=True,
+        cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        universal_newlines=True,
     )
     if apply.returncode != 0:
         return False, (apply.stderr or apply.stdout).strip()[:600]

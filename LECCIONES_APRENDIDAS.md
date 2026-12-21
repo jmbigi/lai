@@ -822,3 +822,11 @@ que no compilan; la combinación termina sin editar. El cuello es producir un
 parche correcto, no el tamaño ni solo la interfaz. Próximo: especialista de
 edición entrenado con fallos reales (Regla 30) o modelo local mayor medido.
 Categoría 14 sigue 45. L-2026-166.
+
+## 2026-12-21 — El diff unificado tampoco basta
+
+El 7B generó un diff con el andamiaje Agentless, pero el primero era inválido y
+el segundo apuntaba a `query.py` (el bug está en `base.py`); `git apply` lo
+rechazó. 0 parches. El formato ayuda, pero el modelo debe elegir archivo y
+contexto correctos. Siguiente: especialista entrenado con fallos reales o
+modelo mayor. Categoría 14 sigue 45. L-2026-167.

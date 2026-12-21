@@ -2995,3 +2995,20 @@
     parches y n>=30.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-167
+  proyecto: lai
+  fase: medicion
+  categoria: swe
+  problema: >-
+    El modo diff unificado (Agentless) hizo que el 7B generara un diff, pero
+    con formato invalido en el primer intento y, en el segundo, apuntando a
+    django/db/models/query.py con contexto que no aplica (el bug esta en
+    base.py); git apply lo rechazo. 0 parches.
+  recomendacion: >-
+    El diff es un formato mejor que copiar old_string, pero no corrige que el
+    modelo elija archivo/contexto incorrectos. Para subir la categoria 14 hace
+    falta entrenar edicion/parcheo con fallos reales (especialista) o un modelo
+    local mayor medido; no otro prompt. Mantener 14 en 45.
+  estado: implementada
+  fecha: 2026-12-21

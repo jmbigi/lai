@@ -19,6 +19,7 @@ importa); Agentless (arXiv:2407.01489: localización → reparación → validac
 | `--locate-hint` | 7B | 10 | 0 (django) | repite `old_string` erróneo (76 % similitud) |
 | `--agentless` (bloque completo) | 7B | 1+reintento | 0 (django) | bloque generado no compila (2×) |
 | `--locate-hint --edit-hint` | 7B | 15 | 0 (django) | `loop_stopped` sin edición |
+| `--agentless-mode diff` | 7B | 1+reintento | 0 (django) | produce diff, pero apunta a `query.py` y `git apply` falla |
 
 ## 2. Diagnóstico con evidencia
 
@@ -55,3 +56,13 @@ importa); Agentless (arXiv:2407.01489: localización → reparación → validac
 ---
 
 Assisted-by: DeepSeek V4.1 Flash (refuseless) — agente; revisión humana operador (2026-12-20).
+## 5. Diff unificado: más cerca, pero insuficiente
+
+El modo `--agentless-mode diff` pidió un diff y lo aplicó con
+`git apply --recount`. El 7B **sí generó un diff**, pero:
+- primer intento: `error: unrecognized input` (formato inválido);
+- segundo: `patch failed: django/db/models/query.py:100` (archivo/contexto
+  equivocado; el bug está en `base.py`).
+
+Resultado: 0 parches. El cuello se confirma: **el modelo no produce el parche
+correcto en el archivo correcto**, aunque el andamiaje sea determinista.
