@@ -123,3 +123,36 @@ fn measure_text_parser_on_real_shapes() {
         "el parser inventa llamadas donde no las hay: {false_positives:?}"
     );
 }
+
+/// Modos de fallo documentados en el parser de Ollama (#19426, #18467, #19854):
+/// nombre no registrado, múltiples llamadas, y llamada con forma válida pero
+/// herramienta desconocida. El parser de LAI debe devolver **todas** las
+/// llamadas, no cero, y no debe descartar el texto.
+#[test]
+fn parser_survives_unknown_tool_and_multiple_calls() {
+    // #19426: nombre no registrado no debe hacer que las llamadas siguientes
+    // se pierdan (el bug de Ollama las colapsa a cero).
+    let multi = "{\"name\": \"unknown_tool\", \"arguments\": {\"a\": 1}}\n\
+                 {\"name\": \"read_file\", \"arguments\": {\"path\": \"x.py\"}}\n\
+                 {\"name\": \"bash\", \"arguments\": {\"command\": \"ls\"}}";
+    let calls = parse_tool_calls_from_text(multi);
+    assert_eq!(
+        calls.len(),
+        3,
+        "deben sobrevivir las 3 llamadas aunque la primera sea desconocida: {calls:?}"
+    );
+
+    // #18467: llamada con nombre desconocido no debe devolver vacío.
+    let one = "{\"name\": \"totally_invented\", \"arguments\": {\"x\": 1}}";
+    let calls = parse_tool_calls_from_text(one);
+    assert_eq!(
+        calls.len(),
+        1,
+        "una llamada desconocida debe parsearse: {calls:?}"
+    );
+
+    // #19854: texto con forma de llamada no debe perderse en silencio.
+    let tagged =
+        "<tool_call>\n{\"name\": \"read_file\", \"arguments\": {\"path\": \"a.py\"}}\n</tool_call>";
+    assert_eq!(parse_tool_calls_from_text(tagged).len(), 1);
+}

@@ -302,3 +302,84 @@ Es decir: `chat_request` no lee `self.json_schema` (solo construye URL y auth), 
 el `None` del payload se respeta. El test falla si alguien introduce esa lectura.
 El defecto real que queda es el inverso: **el esquema pedido se ignora en
 streaming** (fallback P1.19), no una supresión de tool calls.
+
+## 5.12 La posición «sin `logprobs`» es el token EOS, no texto
+
+Se objetó que la cobertura 94–96 % deja posiciones sin dato y que «sin
+evidencia» no es «sin etiqueta». Verificado qué posición falta:
+
+| modelo | eval_count | entradas | faltan | contenido cubierto |
+|---|---|---|---|---|
+| `qwen2.5-coder:7b` | 18 | 17 | 1 | 100 % del texto |
+| `qwen2.5:1.5b` | 23 | 22 | 1 | 100 % del texto |
+| sin tools (`Di hola`) | 17 | 16 | 1 | 100 % del texto |
+
+`concat(bytes)` reproduce el texto generado **exactamente** en los tres casos.
+La única posición sin entrada es la de terminación (`done_reason: stop`), que no
+produce texto. Por tanto:
+
+- La afirmación correcta es: **el 100 % del texto generado está cubierto**, y su
+  token elegido no contiene `<tool_call>` en el coder.
+- No hay texto generado sin evidencia; no se confunde ausencia de dato con
+  ausencia de etiqueta, porque no hay posiciones de texto sin dato.
+
+Sigue en pie el límite de `top_logprobs`: no se puede preguntar por el logprob
+exacto de un token fuera del top-K (ollama #18579). Eso afecta a las
+**alternativas rechazadas**, y por eso la atribución se hace sobre el token
+elegido, que sí está siempre presente.
+
+## 5.13 Pedir `logprobs` altera la salida en generaciones largas
+
+Verificado en 0.32.14, `temperature: 0`, `seed: 42`, misma petición con y sin
+`logprobs`:
+
+| prompt | tokens | idénticas |
+|---|---|---|
+| «Di hola.» | 17 | **sí** |
+| «Cuenta del 1 al 10…» | 25 | **sí** |
+| «Explica en 4 frases qué es un KV cache» | 93 | **NO** |
+
+Se confirma en local lo reportado (#18163): con logging activado, las
+generaciones largas divergen. Consecuencia declarada: **la atribución vale bajo
+la condición «`logprobs` activado»**, no se extrapola a producción sin logging.
+Para generaciones cortas (las del caso tool call, 17–23 tokens) coinciden.
+
+## 5.14 `stream:true` + el modelo decide llamar: la llamada llega en ambos endpoints
+
+Prueba del caso exacto del bug de drop (no la de «el modelo puede emitir»):
+
+| modelo | `/v1/chat/completions` | `/api/chat` (NDJSON) |
+|---|---|---|
+| `qwen2.5:1.5b` | 1 call, `finish=tool_calls` | 1 call, `done_reason=stop` |
+| `qwen3:8b` | 1 call, `finish=tool_calls`, 82 chunks | 1 call, 79 chunks |
+
+La llamada se entrega completa en streaming en 0.32.14, incluso troceada en 79–82
+chunks. No se reproduce el drop. (Nota metodológica: el primer intento dio 0 en
+`/api/chat` porque es NDJSON sin prefijo `data:`; corregido, no era un cero real.)
+
+## 5.15 Modos de fallo del parser de Ollama: el de LAI no los reproduce
+
+Probados los escenarios de #19426 (nombre no registrado colapsa las siguientes
+llamadas a cero), #18467 (nombre desconocido devuelve vacío) y #19854 (texto con
+forma de llamada descartado):
+
+```
+parser_survives_unknown_tool_and_multiple_calls ... ok
+```
+
+El parser de LAI devuelve las 3 llamadas aunque la primera sea desconocida, y
+parsea una llamada con herramienta inventada. Son fallos del parser de Ollama,
+no del de LAI.
+
+## 5.16 Guard movido al punto de envío (propiedad del camino)
+
+Se objetó —con razón— que el guard vivía en un método y era «defensa por
+convención». Ahora `LlmClient::check_tools_vs_structured(tools)` se ejecuta en
+**cada** ruta que envía herramientas, y mira el **cliente** (donde vive el
+esquema), no el payload (que fija `json_schema: None`).
+
+Un primer intento validando solo el payload **falló el test** precisamente por
+eso: el esquema no está en el payload de las rutas de herramientas. El test
+`non_streaming_route_rejects_tools_plus_schema` lo detectó antes del commit.
+Sigue siendo cierto que no es un invariante del tipo `NativeChatRequest` (el
+esquema no vive ahí); es una propiedad del punto de envío, con test.

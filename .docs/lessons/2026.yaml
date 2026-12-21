@@ -3103,3 +3103,39 @@
     las alternativas rechazadas. Declarar siempre la cobertura observada.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-173
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    Se creia que la cobertura 94-96 % de logprobs dejaba texto sin evidencia.
+    Medido: la unica posicion sin entrada es el token de terminacion (EOS), que
+    no produce texto; concat(bytes) reproduce el 100 % del texto generado. El
+    limite real es otro: top_logprobs no permite consultar el logprob de un
+    token fuera del top-K (ollama #18579), lo que afecta a las alternativas
+    rechazadas, no al token elegido.
+  recomendacion: >-
+    Atribuir sobre el token elegido (siempre presente), no sobre el top-K.
+    Declarar la cobertura como "texto generado cubierto", no como "posiciones
+    cubiertas". Y verificar con y sin logprobs: en generaciones largas la salida
+    diverge (medido a 93 tokens), asi que la atribucion vale bajo logging activo.
+  estado: implementada
+  fecha: 2026-12-21
+
+- id: L-2026-174
+  proyecto: lai
+  fase: implementacion
+  categoria: tool-calling
+  problema: >-
+    El guard tools vs salida restringida vivia en un metodo y no veia el
+    esquema, porque las rutas de herramientas fijan json_schema None en el
+    payload y el esquema solo existe en el cliente. Un primer intento de
+    validar el payload paso el build pero fallo el test de la ruta.
+  recomendacion: >-
+    Validar en el punto de envio mirando el cliente (check_tools_vs_structured)
+    y llamarlo en cada ruta con herramientas. El test debe ejercitar la ruta
+    real, no solo el helper: valida el payload a solas habria dado un falso
+    verde.
+  estado: implementada
+  fecha: 2026-12-21

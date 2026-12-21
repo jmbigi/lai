@@ -143,3 +143,43 @@ async fn non_streaming_route_rejects_tools_plus_schema() {
         .expect_err("tools + esquema debe fallar antes de enviar");
     assert!(err.to_string().contains("tool calling"), "{err}");
 }
+
+/// El invariante vive en el cliente (`check_tools_vs_structured`), que es
+/// donde reside el esquema, y se comprueba antes de cada envío con
+/// herramientas. Validar solo el payload no bastaría: las rutas de
+/// herramientas fijan `json_schema: None`.
+#[test]
+fn client_guard_rejects_tools_plus_structured_output() {
+    let with_schema = LlmClient::new("http://127.0.0.1:11434/v1".into(), "m".into())
+        .with_json_schema(serde_json::json!({"type": "object"}));
+
+    assert!(
+        with_schema
+            .check_tools_vs_structured(Some(&tools()))
+            .is_err(),
+        "tools + json_schema en el cliente debe fallar"
+    );
+    assert!(
+        with_schema.check_tools_vs_structured(None).is_ok(),
+        "sin tools, la restricción es válida"
+    );
+    assert!(
+        with_schema.check_tools_vs_structured(Some(&[])).is_ok(),
+        "tools vacío no debe disparar el guard"
+    );
+
+    let with_grammar = LlmClient::new("http://127.0.0.1:11434/v1".into(), "m".into())
+        .with_grammar("root ::= \"a\"".into());
+    assert!(
+        with_grammar
+            .check_tools_vs_structured(Some(&tools()))
+            .is_err(),
+        "tools + grammar en el cliente debe fallar"
+    );
+
+    let clean = LlmClient::new("http://127.0.0.1:11434/v1".into(), "m".into());
+    assert!(
+        clean.check_tools_vs_structured(Some(&tools())).is_ok(),
+        "sin restricción, tools es válido"
+    );
+}

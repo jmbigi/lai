@@ -346,6 +346,34 @@ pub struct ChatRequest {
     pub context_window: Option<i32>,
 }
 
+impl NativeChatRequest {
+    /// Invariante de tipo: una petición no puede llevar `tools` y salida
+    /// restringida a la vez.
+    ///
+    /// En Ollama, `response_format` + `tools` suprime todas las tool calls y
+    /// devuelve JSON inventado (ollama #20531, #13750); en llama.cpp la
+    /// combinación es un error (`Cannot use custom grammar constraints with
+    /// tools`, llama.cpp #12034). Antes esto dependía de que cada método
+    /// pusiera `None` por su cuenta, y las rutas de streaming no lo hacían.
+    ///
+    /// Se valida en un único punto (`validate`) que **todas** las rutas llaman
+    /// antes de enviar, para que sea una propiedad del camino y no una
+    /// convención repetida en cinco sitios.
+    pub fn validate(&self) -> anyhow::Result<()> {
+        let has_tools = self.tools.as_ref().is_some_and(|tools| !tools.is_empty());
+        let has_structured =
+            self.grammar.is_some() || self.json_schema.is_some() || self.response_format.is_some();
+        if has_tools && has_structured {
+            anyhow::bail!(
+                "invariante violado: la petición lleva `tools` y salida restringida \
+                 (`grammar`/`json_schema`/`response_format`) a la vez. En Ollama eso \
+                 suprime las tool calls y en llama.cpp es un error. Quita una de las dos"
+            );
+        }
+        Ok(())
+    }
+}
+
 impl ChatRequest {
     /// Payload de un único turno de usuario con la restricción de salida ya
     /// resuelta para el backend. Centraliza el mapeo `StructuredOutput` →
@@ -933,6 +961,28 @@ impl LlmClient {
         self
     }
 
+    /// Invariante en el punto de envío: no se puede pedir tool calling y salida
+    /// restringida a la vez. Mira el **cliente** (lo que el usuario configuró)
+    /// y las herramientas de la petición, porque las rutas de herramientas
+    /// fijan `json_schema: None` en el payload y el esquema solo vive en el
+    /// cliente: validar el payload a solas no lo vería.
+    ///
+    /// En Ollama, `response_format` + `tools` suprime todas las tool calls y
+    /// devuelve JSON inventado (#20531, #13750); en llama.cpp es error
+    /// (#12034). Debe usarse antes de cada envío con herramientas.
+    pub fn check_tools_vs_structured(&self, tools: Option<&[ToolSchema]>) -> anyhow::Result<()> {
+        let has_tools = tools.is_some_and(|t| !t.is_empty());
+        let has_structured = self.grammar.is_some() || self.json_schema.is_some();
+        if has_tools && has_structured {
+            anyhow::bail!(
+                "no se puede combinar tool calling con salida restringida \
+                 (`--grammar`/`--json-schema`): en Ollama suprime las tool calls y \
+                 en llama.cpp es un error. Quita una de las dos opciones"
+            );
+        }
+        Ok(())
+    }
+
     /// Chat con gramática GBNF (para salida JSON estructurada).
     ///
     /// Falla si el backend es Ollama: no aplica gramáticas GBNF por API
@@ -1044,6 +1094,7 @@ impl LlmClient {
         };
 
         let started = std::time::Instant::now();
+        payload.validate()?;
         let resp = self.chat_request()?.json(&payload).send().await?;
 
         if !resp.status().is_success() {
@@ -1278,20 +1329,10 @@ impl LlmClient {
         tool_choice: Option<ToolChoice>,
         max_tokens: u32,
     ) -> Result<ChatOutcome> {
-        // Invariante `tools` ⊥ salida restringida. En llama.cpp la combinación
-        // lanza "Cannot use custom grammar constraints with tools"
-        // (llama.cpp #12034); en Ollama, `response_format` + `tools` suprime las
-        // tool calls (ollama #18944, #20531). Antes esto se cumplía por
-        // coincidencia (dos funciones distintas, ambas con None); ahora falla
-        // explícito para que nadie lo rompa sin enterarse (P1.19/P1.26).
-        if tools.as_ref().is_some_and(|t| !t.is_empty())
-            && (self.grammar.is_some() || self.json_schema.is_some())
-        {
-            anyhow::bail!(
-                "no se puede combinar tool calling con salida restringida \
-                 (`--grammar`/`--json-schema`): en Ollama suprime las tool calls \
-                 y en llama.cpp es un error. Quita una de las dos opciones"
-            );
+        // Invariante en el punto de entrada: mira el cliente, no el payload
+        // (el payload de herramientas fija `json_schema: None`).
+        if self.supports_native_tools {
+            self.check_tools_vs_structured(tools.as_deref())?;
         }
         let payload = NativeChatRequest {
             model: self.model.clone(),
@@ -1327,6 +1368,7 @@ impl LlmClient {
         };
 
         let started = std::time::Instant::now();
+        payload.validate()?;
         let resp = self.chat_request()?.json(&payload).send().await?;
 
         if !resp.status().is_success() {
@@ -1510,6 +1552,7 @@ impl LlmClient {
         };
 
         let started = std::time::Instant::now();
+        payload.validate()?;
         let resp = match self.chat_request()?.json(&payload).send().await {
             Ok(resp) => resp,
             Err(error) => {
@@ -1834,6 +1877,7 @@ impl LlmClient {
             think: self.think,
         };
 
+        payload.validate()?;
         let resp = self.chat_request()?.json(&payload).send().await?;
 
         if !resp.status().is_success() {
