@@ -161,6 +161,11 @@ fn classify_level(level: VerificationLevel) -> (&'static str, &'static str, Repa
             "Critical",
             RepairStrategy::RegenerateFromSpec,
         ),
+        VerificationLevel::ModelKind => (
+            "ModelKindUnsupported",
+            "High",
+            RepairStrategy::RegenerateFromSpec,
+        ),
     }
 }
 
@@ -253,6 +258,7 @@ fn categorize_error(level: VerificationLevel, detail: &str) -> ErrorCategory {
         VerificationLevel::SecurityScan => ErrorCategory::SecurityVulnerability,
         VerificationLevel::Performance => ErrorCategory::PerformanceIssue,
         VerificationLevel::Formal => ErrorCategory::LogicError,
+        VerificationLevel::ModelKind => ErrorCategory::DependencyError,
         // Para tests y validación semántica, analizar el mensaje de error
         VerificationLevel::UnitTests
         | VerificationLevel::IntegrationTests

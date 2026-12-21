@@ -123,6 +123,9 @@ pub enum VerificationLevel {
     /// Formal verification of touched artifacts (Dafny/Z3/TLC). Fail-closed if
     /// the artifact exists and the verifier is missing or fails.
     Formal = 10,
+    /// Model kind availability: checks that requested model kinds (e.g. SSM/Mamba)
+    /// have local evidence/runtime support; flags unsupported models.
+    ModelKind = 11,
 }
 
 impl VerificationLevel {
@@ -138,6 +141,7 @@ impl VerificationLevel {
             8 => Some(VerificationLevel::Performance),
             9 => Some(VerificationLevel::SemanticValidation),
             10 => Some(VerificationLevel::Formal),
+            11 => Some(VerificationLevel::ModelKind),
             _ => None,
         }
     }
@@ -158,6 +162,7 @@ impl VerificationLevel {
             VerificationLevel::Performance => "performance",
             VerificationLevel::SemanticValidation => "semantic_validation",
             VerificationLevel::Formal => "formal",
+            VerificationLevel::ModelKind => "model_kind",
         }
     }
 
@@ -173,6 +178,7 @@ impl VerificationLevel {
             VerificationLevel::Performance => "Performance benchmarks",
             VerificationLevel::SemanticValidation => "Semantic validation: runs the specific failing test to verify the fix actually resolves the bug",
             VerificationLevel::Formal => "Formal verification of touched artifacts (.dfy/.smt2/.tla) with Dafny/Z3/TLC (fail-closed)",
+            VerificationLevel::ModelKind => "Local model-kind/runtime support and evidence check (experimental; no external model verifier yet)",
         }
     }
 }

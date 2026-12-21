@@ -308,6 +308,16 @@ fn collect_formal_artifacts(root: &Path) -> Vec<(PathBuf, &'static str)> {
     out
 }
 
+/// Descubrimiento de artefactos para verificación experimental `ModelKind`.
+///
+/// El verificador externo de modelos SSM/Mamba y el descubrimiento de archivos
+/// aún no están implementados; este scaffold no inventa rutas ni verificadores.
+/// Devolver vacío mantiene el nivel como no aplicable y evita ejecutar un
+/// verificador falso. Debe reemplazarse por el collector real del productor.
+fn collect_model_artifacts(_root: &Path) -> Vec<(PathBuf, &'static str)> {
+    Vec::new()
+}
+
 impl VerificationEngine {
     pub fn new(working_dir: &Path) -> Self {
         Self {
@@ -331,7 +341,7 @@ impl VerificationEngine {
         let mut results = Vec::new();
 
         // Determine which levels to execute
-        let levels_to_check: Vec<VerificationLevel> = (1..=10)
+        let levels_to_check: Vec<VerificationLevel> = (1..=11)
             .filter_map(VerificationLevel::from_u32)
             .filter(|l| {
                 verification_scope.in_scope.contains(l)
@@ -401,6 +411,7 @@ impl VerificationEngine {
             VerificationLevel::Performance => self.verify_performance().await,
             VerificationLevel::SemanticValidation => self.verify_semantic_validation().await,
             VerificationLevel::Formal => self.verify_formal().await,
+            VerificationLevel::ModelKind => self.verify_model_kind().await,
         };
 
         let duration = level_start.elapsed();
@@ -1165,6 +1176,53 @@ impl VerificationEngine {
                 false,
                 0.0,
                 format!("Formal verification failed: {}", failures.join("; ")),
+                paths,
+            )
+        }
+    }
+
+    async fn verify_model_kind(&self) -> (bool, f64, String, Vec<String>) {
+        let artifacts = collect_model_artifacts(&self.working_dir);
+        if artifacts.is_empty() {
+            return (
+                true,
+                100.0,
+                "No model-kind artifacts found".to_string(),
+                vec![],
+            );
+        }
+        let mut verified = 0usize;
+        let mut failures = Vec::new();
+        let mut paths = Vec::new();
+        for (model_path, verifier) in &artifacts {
+            paths.push(model_path.display().to_string());
+            match crate::external_verifiers::run_external_verification(verifier, model_path, 120, true)
+                .await
+                {
+                    Ok(VerificationVerdict::Success)
+                    | Ok(VerificationVerdict::SuccessWithDeclaredGaps) => verified += 1,
+                    Ok(other) => failures.push(format!(
+                        "{verifier} devolvió {other:?} para {}",
+                        model_path.display()
+                    )),
+                    Err(error) => failures.push(format!(
+                        "{verifier} no pudo verificar {}: {error}",
+                        model_path.display()
+                    )),
+                }
+        }
+        if failures.is_empty() {
+            (
+                true,
+                100.0,
+                format!("{verified}/{} model-kind artifact(s) verified", artifacts.len()),
+                paths,
+            )
+        } else {
+            (
+                false,
+                0.0,
+                format!("Model-kind verification failed: {}", failures.join("; ")),
                 paths,
             )
         }

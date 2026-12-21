@@ -130,12 +130,89 @@ impl fmt::Display for BudgetStatus {
     }
 }
 
+/// Paradigma arquitectónico del modelo, usado para decidir en qué perfil de
+/// enrutamiento encaja y qué comportamiento de inferencia se espera de él.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ModelKind {
+    #[default]
+    General,
+    /// Transformer denso (atención completa): buen ajuste fino y calidad en
+    /// tareas de edición de código, pero coste O(n²) en secuencias largas.
+    Dense,
+    /// Mezcla de expertos: activa un subconjunto de parámetros por token,
+    /// útil para descomposición y planificación con presupuesto ajustado.
+    Moe,
+    /// Modelos de espacios de estados (SSM) — por ejemplo Mamba. Adecuados
+    /// para contextos largos y razonamiento secuencial con menor coste de
+    /// memoria que un Transformer denso equivalente.
+    Ssm,
+}
+
+impl ModelKind {
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::General => "general",
+            Self::Dense => "dense",
+            Self::Moe => "moe",
+            Self::Ssm => "ssm",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "general" => Some(Self::General),
+            "dense" => Some(Self::Dense),
+            "moe" => Some(Self::Moe),
+            "ssm" | "mamba" => Some(Self::Ssm),
+            _ => None,
+        }
+    }
+
+    /// Criterio de enrutamiento por tipo de tarea: qué `TaskClass` este
+    /// paradigma sirve de forma preferente (`None` = sin preferencia).
+    pub fn preferred_for(&self) -> Option<TaskClass> {
+        match self {
+            Self::Dense => Some(TaskClass::CodeEdit),
+            Self::Moe => Some(TaskClass::Decomposition),
+            // Contextos largos con coste de memoria sublineal: resumen y
+            // extracción sobre bases de código extensas.
+            Self::Ssm => Some(TaskClass::Summarization),
+            Self::General => None,
+        }
+    }
+
+    /// Criterio de enrutamiento por longitud de secuencia: umbral de tokens
+    /// a partir del cual el paradigma deja de ser preferente por su coste
+    /// de atención; `None` = sin umbral conocido.
+    pub fn attention_penalty_threshold_tokens(&self) -> Option<u32> {
+        match self {
+            Self::Dense => Some(16_384),
+            _ => None,
+        }
+    }
+
+    /// `true` si el paradigma aún no cuenta con evidencia local medida
+    /// (Regla 11/12) y solo se usa de forma experimental.
+    pub fn is_experimental(&self) -> bool {
+        matches!(self, Self::Ssm)
+    }
+}
+
+impl fmt::Display for ModelKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
 /// Perfil declarado de un modelo local o remoto autorizado.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ModelProfile {
     pub id: String,
     pub endpoint: String,
     pub model: String,
+    #[serde(default)]
+    pub model_kind: ModelKind,
     #[serde(default)]
     pub parameter_count_b: Option<f64>,
     #[serde(default)]
@@ -187,6 +264,7 @@ impl ModelProfile {
             id: id.to_string(),
             endpoint: endpoint.to_string(),
             model: model.to_string(),
+            model_kind: ModelKind::General,
             parameter_count_b: None,
             quantization: None,
             context_window: default_context_window(),
@@ -214,6 +292,11 @@ impl ModelProfile {
 
     pub fn with_quantization(mut self, quantization: &str) -> Self {
         self.quantization = Some(quantization.to_string());
+        self
+    }
+
+    pub fn with_model_kind(mut self, model_kind: ModelKind) -> Self {
+        self.model_kind = model_kind;
         self
     }
 
