@@ -3213,3 +3213,20 @@
     Deserialize.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-179
+  proyecto: lai
+  fase: implementacion
+  categoria: tool-calling
+  problema: >-
+    Tras cerrar el fallback silencioso de grammar/json_schema en la ruta
+    no-streaming, quedaba el mismo patron en las dos rutas de streaming: fijaban
+    los campos a None y devolvian texto libre aunque el usuario hubiera pedido un
+    esquema. Un fix en una ruta no cierra el patron en las demas.
+  recomendacion: >-
+    Al cerrar un fallback silencioso, buscar el mismo patron en todas las rutas
+    que construyen el payload (grep de los campos a None) y cubrirlas. Aqui:
+    check_streaming_supports_structured en las dos rutas de streaming, mas
+    validacion temprana en cmd_auto con --streaming.
+  estado: implementada
+  fecha: 2026-12-21

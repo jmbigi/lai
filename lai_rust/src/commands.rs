@@ -2428,6 +2428,16 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
                 std::process::exit(2);
             }
             Ok(crate::llm::StructuredOutput::None) => {}
+            // Con --streaming la ruta de streaming rechaza la restriccion por
+            // su cuenta (`check_streaming_supports_structured`); avisamos aqui
+            // antes de gastar presupuesto con el mismo criterio.
+            Ok(_) if streaming => {
+                eprintln!(
+                    "⛔ `--streaming` no aplica salida restringida \
+                     (`--grammar`/`--json-schema`). Quita `--streaming` o la restricción."
+                );
+                std::process::exit(2);
+            }
             Ok(_) => {
                 eprintln!(
                     "⛔ `auto` envía herramientas en cada turno y la salida restringida \

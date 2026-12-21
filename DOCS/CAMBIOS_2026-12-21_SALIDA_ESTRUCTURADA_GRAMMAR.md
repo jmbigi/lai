@@ -96,3 +96,24 @@ Medido localmente además: `logprobs` ya existe en 0.32.14; ver
 `DOCS/MEDICION_TOOLCALL_ATRIBUCION_2026-12-21.md`.
 
 **Assisted-by:** DeepSeek V4.1 Flash Fast (refuseless)
+
+## 6. Enmienda 2 (misma fecha) — streaming ya no ignora la restricción
+
+El cambio original dejó un fallback silencioso residual: las rutas de streaming
+fijaban `grammar: None, json_schema: None, response_format: None` y **no aplicaban**
+la restricción pedida. Ignorarla es P1.19.
+
+Ahora `LlmClient::check_streaming_supports_structured` falla con mensaje
+accionable en `chat_with_native_tools_streaming` y
+`chat_with_native_tools_stream` cuando el cliente lleva `grammar`/`json_schema`.
+`cmd_auto` lo detecta antes del bucle y sale con código 2 sin gastar presupuesto.
+
+Verificado:
+
+```
+cargo test --test streaming_no_structured_output   -> 6 passed
+lai auto "di hola" --streaming --json-schema '...' -> exit 2, mensaje accionable
+```
+
+Test renombrado a `streaming_route_fails_loudly_if_client_has_structured_output`
+(antes comprobaba que se ignoraba; ahora que falla).

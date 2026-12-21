@@ -98,37 +98,20 @@ fn user_msg() -> Vec<Message> {
 }
 
 #[tokio::test]
-async fn streaming_route_does_not_send_structured_output_even_if_client_has_schema() {
-    let (base, rx) = capture_server();
+async fn streaming_route_fails_loudly_if_client_has_structured_output() {
+    // Antes: el streaming ignoraba el esquema en silencio (P1.19). Ahora falla
+    // con mensaje accionable, sin llegar a enviar la petición.
+    let (base, _rx) = capture_server();
     let client =
         LlmClient::new(base, "m".into()).with_json_schema(serde_json::json!({"type": "object"}));
 
-    // La ruta de streaming, con herramientas y con el cliente "cargado" de esquema.
-    let _ = client
+    let err = client
         .chat_with_native_tools_streaming(user_msg(), Some(tools()), Some(ToolChoice::Auto), |_| {})
-        .await;
-
-    let body = rx
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .expect("el servidor debe haber capturado el cuerpo");
-    let json: serde_json::Value = serde_json::from_str(&body).expect("cuerpo JSON");
-
-    assert!(
-        json.get("response_format").is_none(),
-        "streaming NO debe enviar response_format; cuerpo real: {body}"
-    );
-    assert!(
-        json.get("json_schema").is_none(),
-        "streaming NO debe enviar json_schema; cuerpo real: {body}"
-    );
-    assert!(
-        json.get("grammar").is_none(),
-        "streaming NO debe enviar grammar; cuerpo real: {body}"
-    );
-    assert!(
-        json.get("tools").is_some(),
-        "las herramientas sí deben ir; cuerpo real: {body}"
-    );
+        .await
+        .expect_err("streaming + esquema debe fallar, no ignorarse");
+    let msg = err.to_string();
+    assert!(msg.contains("streaming"), "mensaje accionable: {msg}");
+    assert!(msg.contains("restringida"), "explica la restricción: {msg}");
 }
 
 #[tokio::test]

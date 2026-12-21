@@ -1021,6 +1021,20 @@ impl LlmClient {
         Ok(())
     }
 
+    /// Las rutas de streaming no transportan salida restringida. Si el cliente
+    /// la tiene configurada, fallan en vez de ignorarla (P1.19): devolver texto
+    /// libre cuando se pidió un esquema es peor que un error accionable.
+    pub fn check_streaming_supports_structured(&self) -> anyhow::Result<()> {
+        if self.grammar.is_some() || self.json_schema.is_some() {
+            anyhow::bail!(
+                "las rutas de streaming no aplican salida restringida \
+                 (`--grammar`/`--json-schema`); usa `--streaming` desactivado o \
+                 quita la restricción. Antes se ignoraba en silencio"
+            );
+        }
+        Ok(())
+    }
+
     /// Chat con gramática GBNF (para salida JSON estructurada).
     ///
     /// Falla si el backend es Ollama: no aplica gramáticas GBNF por API
@@ -1556,6 +1570,7 @@ impl LlmClient {
     where
         F: FnMut(&str),
     {
+        self.check_streaming_supports_structured()?;
         let payload = NativeChatRequest {
             model: self.model.clone(),
             messages,
@@ -1890,6 +1905,7 @@ impl LlmClient {
         tools: Option<Vec<ToolSchema>>,
         tool_choice: Option<ToolChoice>,
     ) -> Result<reqwest::Response> {
+        self.check_streaming_supports_structured()?;
         let payload = NativeChatRequest {
             model: self.model.clone(),
             messages,
