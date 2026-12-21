@@ -390,6 +390,7 @@ impl NativeChatRequest {
             kv_cache_type: None,
             context_window: None,
             think: None,
+            reasoning_effort: None,
         };
         request.validate()?;
         Ok(request)
@@ -681,6 +682,11 @@ pub struct NativeChatRequest {
     /// lo desactiva, evitando que el thinking consuma el presupuesto de tokens.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub think: Option<bool>,
+    /// `reasoning_effort` estilo OpenAI. En el shim `/v1` de Ollama es la
+    /// palanca que de verdad apaga el razonamiento (`"none"`); `think:false`
+    /// solo lo reduce (medido: 179 -> 129 -> 19 tokens).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning_effort: Option<String>,
 }
 
 /// `LAI_OLLAMA_THINK`: `1/true/on` envía `think: true`; `0/false/off` lo
@@ -1030,7 +1036,34 @@ impl LlmClient {
     /// (`DOCS/MEDICION_TOOLCALL_NATIVO_N105_2026-12-21.md`). El usuario puede
     /// forzar `think=true` con `LAI_OLLAMA_THINK=1`.
     fn tool_call_think(&self) -> Option<bool> {
-        Some(self.think.unwrap_or(false))
+        // En el shim `/v1` `think` no se honra (medido: 179 -> 129 tokens, sin
+        // recuperar tool calls); la palanca que sí lo apaga es
+        // `reasoning_effort: "none"` (129 -> 19). En `/api/chat` se sigue
+        // enviando `think`, que ahí sí funciona (22/22 recuperados).
+        if self.base_url.contains("/v1") {
+            // El shim OpenAI-compat no honra `think` (medido). En el endpoint
+            // nativo sí; pero LAI usa el shim, así que aquí no se envía.
+            None
+        } else {
+            Some(self.think.unwrap_or(false))
+        }
+    }
+
+    /// `reasoning_effort` efectivo para las rutas de tool calling.
+    ///
+    /// En el shim `/v1` de Ollama, `think:false` **no** apaga el razonamiento
+    /// (medido 2026-12-21 con `qwen3:8b`: 179 -> 129 tokens, sin recuperar las
+    /// tool calls); `reasoning_effort: "none"` sí (129 -> 19). Si el usuario no
+    /// configuró nada, se envía `"none"` en el shim para que el razonamiento no
+    /// consuma el presupuesto antes de emitir la llamada.
+    fn tool_call_reasoning_effort(&self) -> Option<String> {
+        if let Some(explicit) = &self.reasoning_effort {
+            return Some(explicit.clone());
+        }
+        if self.base_url.contains("/v1") {
+            return Some("none".to_string());
+        }
+        None
     }
 
     /// Las rutas de streaming no transportan salida restringida. Si el cliente
@@ -1155,6 +1188,7 @@ impl LlmClient {
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: ollama_num_ctx(),
             think: self.think,
+            reasoning_effort: self.tool_call_reasoning_effort(),
         };
 
         let started = std::time::Instant::now();
@@ -1298,7 +1332,7 @@ impl LlmClient {
             json_schema: None,
             response_format: None,
             kv_cache_type: self.kv_cache_type.clone(),
-            reasoning_effort: self.reasoning_effort.clone(),
+            reasoning_effort: self.tool_call_reasoning_effort(),
             context_window: ollama_num_ctx(),
         };
 
@@ -1348,7 +1382,7 @@ impl LlmClient {
             json_schema: None,
             response_format: None,
             kv_cache_type: self.kv_cache_type.clone(),
-            reasoning_effort: self.reasoning_effort.clone(),
+            reasoning_effort: self.tool_call_reasoning_effort(),
             context_window: ollama_num_ctx(),
         };
 
@@ -1429,6 +1463,7 @@ impl LlmClient {
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: ollama_num_ctx(),
             think: self.tool_call_think(),
+            reasoning_effort: self.tool_call_reasoning_effort(),
         };
 
         let started = std::time::Instant::now();
@@ -1614,6 +1649,7 @@ impl LlmClient {
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: ollama_num_ctx(),
             think: self.tool_call_think(),
+            reasoning_effort: self.tool_call_reasoning_effort(),
         };
 
         let started = std::time::Instant::now();
@@ -1941,6 +1977,7 @@ impl LlmClient {
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: ollama_num_ctx(),
             think: self.tool_call_think(),
+            reasoning_effort: self.tool_call_reasoning_effort(),
         };
 
         payload.validate()?;
@@ -2466,6 +2503,7 @@ mod tests {
             kv_cache_type: None,
             context_window: None,
             think: None,
+            reasoning_effort: None,
         };
         let json = serde_json::to_value(&payload).unwrap();
         assert_eq!(json["cache_prompt"], true);
@@ -2491,6 +2529,7 @@ mod tests {
             kv_cache_type: None,
             context_window: None,
             think: None,
+            reasoning_effort: None,
         };
         let json = serde_json::to_value(&without).unwrap();
         assert!(

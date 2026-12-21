@@ -112,10 +112,14 @@ def classify(case: dict) -> str:
     if eval_count > 0 and think:
         return "thinking_starvation"
     if eval_count > 0 and raw:
-        return "server_dropped"
+        # Hay texto crudo pero NO contiene una llamada: no hay evidencia de que
+        # se descartara una llamada. Declarar `server_dropped` aquí sería
+        # inferir sin evidencia positiva.
+        return "thinking_starvation" if think else "no_tool_call"
     if eval_count > 0:
-        # Generó tokens y no hay ni content ni tool_calls ni texto crudo.
-        return "server_dropped"
+        # Sin texto crudo disponible: puede ser descarte del servidor o
+        # cobertura incompleta de logprobs. No hay evidencia positiva.
+        return "unknown"
     return "empty"  # sin tokens: no generó nada
 
 

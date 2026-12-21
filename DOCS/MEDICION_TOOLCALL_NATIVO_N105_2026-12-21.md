@@ -251,3 +251,35 @@ Por tanto «el `think` era la causa» es cierto **en el endpoint nativo**, y
 **falso como explicación del harness**, que corre por el shim. El `server_dropped`
 (§8) y el thinking en el shim son dos causas distintas, y la métrica actual no
 las separa sin `logprobs`.
+
+## 10. `reasoning_effort:"none"` en el shim: medido por caso, no por tasa
+
+Se objetó que el sondeo medía tokens y no `tool_calls`, y que 19 tokens podían
+ser prosa. Medido con `tool_calls` y `content` por caso en `/v1`:
+
+| prompt | nada | `reasoning_effort:"none"` |
+|---|---|---|
+| «Muéstrame el git diff» | 1 call `git_diff`, 129 tok | 1 call `git_diff`, **19 tok** |
+| «Prepara los archivos… para commit» | 1 call `git_diff`, 160 tok | 1 call `git_diff`, 41 tok |
+| «Crea una lista de tareas» | **0 calls**, prosa 134 tok | **0 calls**, `content` con JSON de llamada, 41 tok |
+
+Conclusiones:
+
+1. **`reasoning_effort:"none"` sí reduce el razonamiento** (129→19, 160→41) y
+   **mantiene la tool call** en los dos primeros casos. No era prosa.
+2. **No arregla la selección**: en el segundo caso sigue eligiendo `git_diff`
+   donde se esperaba `git_add`; en el tercero no llama y emite el JSON en
+   `content` (que es `parse_failure`, no `tool_call`).
+3. Por tanto **no es una palanca de recuperación**: es una palanca de coste.
+
+### Corrección al clasificador
+
+`server_dropped` se declara **solo con evidencia positiva** (el texto crudo de
+`logprobs` contiene la llamada). Sin texto crudo, el caso es **`unknown`**, no
+`server_dropped`: la ausencia de `logprobs` en la posición de la etiqueta no es
+evidencia de ausencia (cobertura 94–96 % y hold-back de stop-strings).
+
+### Tercera corrida
+
+Lanzada con `reasoning_effort:"none"` en `/v1` (el cliente ahora lo envía por
+defecto en el shim; `think` ya no se envía ahí). Resultado pendiente.

@@ -74,3 +74,26 @@ def test_call_in_content_is_parse_failure():
         "raw_generated": '{"name": "read_file", "arguments": {"path": "x"}}',
     }
     assert module.classify(case) == "parse_failure"
+
+
+def test_no_raw_evidence_is_unknown_not_server_dropped():
+    """Sin texto crudo no hay evidencia positiva de descarte: `unknown`."""
+    case = {
+        "content": "",
+        "tool_calls": None,
+        "eval_count": 21,
+        "think": False,
+        "raw_generated": "",
+    }
+    assert module.classify(case) == "unknown"
+
+
+def test_raw_without_call_is_not_server_dropped():
+    case = {
+        "content": "",
+        "tool_calls": None,
+        "eval_count": 21,
+        "think": False,
+        "raw_generated": "texto sin ninguna llamada",
+    }
+    assert module.classify(case) != "server_dropped"
