@@ -132,6 +132,7 @@ describe what was true on their date.
 | [PREREGISTRO_CONFIRMACION_SERVICIO_L1_2026-12-20.md](PREREGISTRO_CONFIRMACION_SERVICIO_L1_2026-12-20.md) | Confirmación externa en L1 de candidatos aceptados: p<0,05 y Δ≥+5 pp; L2 no se reutiliza |
 | [PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md](PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md) | Pre-registro del servicio: guardián congelado 32+32, ciclo acotado y criterio de aceptación sin regresión |
 | [SERVICIO_ESPECIALIZACION_2026-12-20.md](SERVICIO_ESPECIALIZACION_2026-12-20.md) | Servicio local persistente (Regla 30): arranque, guardián, aceptación, KPIs y anti-excusas |
+| [MEDICION_SERVICIO_CICLO9_2026-12-21.md](MEDICION_SERVICIO_CICLO9_2026-12-21.md) | Ciclo 9 aceptado v3 (id y family_b) y confirmado en L3b (+10,4 pp, p=0,0129); L1 +6,2 pp p=0,18; combinado +8,3 pp p=0,0037 |
 | [MEDICION_L3_L3B_2026-12-20.md](MEDICION_L3_L3B_2026-12-20.md) | L3/L3b independientes: L3 con suelo 0/0; L3b +2,1 pp (p=0,754) → candidato del servicio **no confirmado** |
 | [MEDICION_SERVICIO_CICLO2_2026-12-20.md](MEDICION_SERVICIO_CICLO2_2026-12-20.md) | Ciclo 2 del servicio: aceptado v1 y confirmado en L2 (+13,5 pp, McNemar p=0,0106; L1 en curso) |
 | [REVISION_HUMANA_2026-12-20.md](REVISION_HUMANA_2026-12-20.md) | Revisión humana del alcance Reglas 30/31/32, servicio y caso LAI `suma(a,b)` |

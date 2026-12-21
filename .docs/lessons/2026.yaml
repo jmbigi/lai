@@ -2934,3 +2934,26 @@
     categoria 14 sigue 45.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-164
+  proyecto: lai
+  fase: servicio
+  categoria: especializacion
+  problema: >-
+    El primer candidato aceptado por la politica v3 multi-banco (ciclo 9:
+    evidencia en id p=0,0156 y family_b p=0,0312) se confirmo en L3b
+    (CANARY4 + estilos vistos): 13/96 -> 23/96, +10,4 pp, McNemar p=0,0129,
+    bootstrap [+5,2,+16,7]. L1 dio +6,2 pp (p=0,18); combinado L1+L3b +8,3 pp
+    (p=0,0037). El criterio primario pre-registrado para el ciclo (L1) no se
+    cumplio; L3b si. El combinado no llega a Delta>=10, asi que la nota 13 no
+    sube.
+  recomendacion: >-
+    Un guardian multi-banco (dos familias disjuntas) puede predecir mejora
+    externa real; aun asi, confirmar en un test independiente pre-registrado y
+    no reutilizar el conjunto que guio la seleccion. Publicar la diferencia
+    entre el criterio primario (L1 no significativo) y el secundario (L3b
+    significativo) sin llamarlo confirmacion limpia. Para subir la nota, fijar
+    el criterio (p. ej. Delta>=10 en 192 o dos tests independientes) antes de
+    medir y repetirlo con un candidato nuevo.
+  estado: implementada
+  fecha: 2026-12-21

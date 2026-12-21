@@ -795,3 +795,12 @@ El andamiaje v2 (`--edit-hint` + 15 iteraciones) tampoco produjo parche en
 django (`tool_edit_not_found`, 73,6 s). La etapa 2 (5 instancias) no se ejecutó:
 la etapa 1 no dio parche. El siguiente paso es soporte determinista
 (localizador/contenido/rutas), no más prompt. L-2026-163.
+
+## 2026-12-21 — Primer candidato del servicio confirmado en L3b
+
+El ciclo 9 (v3 multi-banco: id +7 p=0,0156, family_b +6 p=0,0312) se confirmó
+en L3b (CANARY4 + estilos vistos): 13/96 → 23/96, +10,4 pp, p=0,0129,
+IC95 [+5,2,+16,7]. L1 dio +6,2 pp (p=0,18); combinado L1+L3b +8,3 pp
+(p=0,0037). El criterio primario pre-registrado (L1) no se cumplió; L3b sí.
+La nota 13 sigue en 60 porque el combinado no llega a Δ≥10; subir exige
+pre-registrar el criterio y repetir con otro candidato. L-2026-164.
