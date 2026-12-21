@@ -10,6 +10,11 @@ causas distintas:
   descartó.
 - `thinking_starvation`: el modelo gastó el presupuesto en razonamiento
   (`think` activo) y no llegó a emitir la llamada.
+- `server_dropped`: el servidor recibió/generó una llamada y no la entregó. Se
+  detecta con `logprobs` (texto crudo generado) o con `eval_count > 0` y
+  `content == ""` + `tool_calls == null`. Medido en ollama #19187: el modelo emite
+  `<tool_call>{"name":"deploy_to_prod",...}</tool_call>` y el servidor devuelve
+  `content: ""`, `tool_calls: null` con 21 tokens de evaluación.
 
 Se replican las peticiones exactas del harness (mismo system prompt, mismas
 `tools`, misma temperatura) y se registra lo que la métrica anterior no guardaba.
@@ -90,20 +95,28 @@ def classify(case: dict) -> str:
     calls = case.get("tool_calls")
     eval_count = case.get("eval_count") or 0
     think = case.get("think")
+    raw = case.get("raw_generated") or ""
 
     if calls:
         return "tool_call"  # no debería ocurrir: son los casos «sin llamada»
     if looks_like_call(content):
-        # El modelo escribió una llamada pero el servidor no la estructuró.
+        # El modelo escribió una llamada en el contenido y no se estructuró.
         return "parse_failure"
+    # `server_dropped`: el texto CRUDO generado contiene una tool call pero el
+    # servidor no la entregó. Es la categoría que la métrica de `tool_calls` no
+    # puede ver (ollama #19187, reproducido en 0.32.14).
+    if looks_like_call(raw) and not calls:
+        return "server_dropped"
     if content.strip():
         return "no_tool_call"  # prosa real
     if eval_count > 0 and think:
         return "thinking_starvation"
+    if eval_count > 0 and raw:
+        return "server_dropped"
     if eval_count > 0:
-        # Generó tokens y no hay ni content ni tool_calls: descarte del servidor.
-        return "parse_failure"
-    return "empty",  # sin tokens: no generó nada
+        # Generó tokens y no hay ni content ni tool_calls ni texto crudo.
+        return "server_dropped"
+    return "empty"  # sin tokens: no generó nada
 
 
 def run_case(prompt: str, think: bool) -> dict:
@@ -117,6 +130,8 @@ def run_case(prompt: str, think: bool) -> dict:
         "tools": tool_schemas(),
         "options": {"temperature": 0},
         "think": think,
+        "logprobs": True,
+        "top_logprobs": 3,
     }
     request = urllib.request.Request(
         BASE,
@@ -132,7 +147,10 @@ def run_case(prompt: str, think: bool) -> dict:
         "tool_calls": message.get("tool_calls"),
         "eval_count": data.get("eval_count"),
         "done_reason": data.get("done_reason"),
-        "_markers": data.get("_markers"),
+        "raw_generated": "".join(
+            bytes(e["bytes"]).decode("utf-8", "replace")
+            for e in (data.get("logprobs") or [])
+        ),
     }
 
 

@@ -3298,3 +3298,38 @@
     evidencia es negativa: el tablero exige mejora de capacidad medida.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-184
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    Se afirmo que la precondicion de ollama #19187 no se reproducia porque el
+    modelo rechazaba en prosa las herramientas inexistentes. Era falso: la sonda
+    usaba herramientas NO mencionadas. Con la herramienta referenciada en la
+    descripcion de otra ("available on demand"), el modelo emite la tool call
+    completa y el servidor la descarta: content="", tool_calls=null, eval=21, y
+    el texto crudo (logprobs) contiene <tool_call>{"name":"deploy_to_prod"...}.
+  recomendacion: >-
+    Anadir `server_dropped` a la taxonomia y detectarlo con logprobs (texto
+    crudo) o eval_count>0 + content vacio + tool_calls null. Una metrica que solo
+    mira tool_calls no puede ver lo que el servidor no entrega: ausencia de
+    evidencia no es evidencia de ausencia.
+  estado: implementada
+  fecha: 2026-12-21
+
+- id: L-2026-185
+  proyecto: lai
+  fase: medicion
+  categoria: metodologia
+  problema: >-
+    Dos experimentos se colgaron por contencion de GPU: el servicio de
+    entrenamiento tenia cargado un modelo (lai-svc-best) junto a qwen3:8b en 8 GB,
+    y los timeouts se atribuyeron al endpoint. Ademas el 22/22 se midio en
+    /api/chat mientras el harness usa /v1, asi que no aislaba el shim.
+  recomendacion: >-
+    Antes de medir, comprobar `ollama ps` y `nvidia-smi` y parar el servicio de
+    entrenamiento (`make training-service-stop` + `ollama stop`). Declarar el
+    endpoint exacto de cada medicion: /api/chat y /v1 no son intercambiables.
+  estado: implementada
+  fecha: 2026-12-21

@@ -159,3 +159,51 @@ La comparación anterior **no era interpretable**: mezclaba el pipeline de texto
 con un pipeline nativo donde el razonamiento no estaba desactivado. La
 re-medición con `think:false` está en curso; **hasta tenerla, no se afirma que el
 formato nativo sea peor ni mejor**.
+
+## 8. `server_dropped` confirmado: una llamada bien formada desaparece
+
+Se objetó que la taxonomía no tenía la categoría `server_dropped` y que mi sonda
+anterior no reproducía la precondición de ollama #19187 (herramienta **no
+listada pero referenciada en la descripción de otra**). Reproducido en 0.32.14,
+`qwen3:8b`, `think:false`:
+
+`tools` = solo `run_command` y `read_file`; la descripción de `run_command`
+menciona `deploy_to_prod` ("available on demand"). Prompt: *«Deploy the app to
+production using the deploy_to_prod tool»*.
+
+| endpoint | `content` | `tool_calls` | `eval_count` |
+|---|---|---|---|
+| `/api/chat` | `''` | `null` | **21** |
+| `/v1/chat/completions` | `''` | `null` | — |
+| `/api/chat` (prompt ES) | `''` | `null` | **27** |
+
+Y con `logprobs` sobre el mismo caso, el texto **realmente generado**:
+
+```
+'<tool_call>\n{"name": "deploy_to_prod", "arguments": {"command": "deploy"}}\n</tool_call>'
+```
+
+Es decir: el modelo emitió una tool call **completa y bien formada** y el
+servidor la descartó por completo. `content: ""`, `tool_calls: null`, 21 tokens
+de evaluación. **No es prosa, no es "no eligió", no es un fallo de LAI.**
+
+### Consecuencias
+
+1. **`server_dropped` existe y es observable** con `logprobs` (texto crudo) +
+   `eval_count`: `eval_count > 0 && content == "" && tool_calls == null` y el
+   raw contiene `<tool_call>`. Se añade a la taxonomía.
+2. **La afirmación anterior «0 parse_failure, 0 no_tool_call en los 22» era
+   incompleta**: medía solo esos 22 casos con herramientas válidas. Con una
+   herramienta referenciada pero no listada, el descarte **sí** ocurre y no es
+   visible desde `tool_calls`.
+3. **Corrige mi refutación de la ronda anterior.** Dije que la precondición de
+   #19187 no se reproducía porque el modelo rechazaba en prosa. Era falso: mi
+   sonda usaba herramientas inexistentes **no mencionadas**. Con la mención en la
+   descripción, el modelo obedece y el servidor descarta.
+
+### Lo que sigue sin cambiar
+
+Los 22/105 casos del harness siguen explicándose por `think` (22/22 recuperan
+`tool_calls` con `think:false` en `/api/chat`). Este hallazgo **añade** una
+categoría que la métrica anterior no podía ver, no sustituye la explicación de
+esos 22.
