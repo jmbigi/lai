@@ -1105,37 +1105,51 @@ def run_case(
     if row["error"] is None:
         started = time.perf_counter()
         try:
-            # check=False: rc != 0 es un resultado medido y se clasifica, no una excepción.
-            proc = subprocess.run(
-                argv,
-                cwd=str(ws),
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=max_seconds + timeout_grace,
-                check=False,
-            )
-            row["rc"] = proc.returncode
-            out = proc.stdout or ""
-            err = proc.stderr or ""
-        except subprocess.TimeoutExpired as exc:
-            row["timed_out"] = True
-            row["timeouts"] = 1
-            row["rc"] = None
-            out = _decode(exc.stdout)
-            err = _decode(exc.stderr) + "\n[harness] TIMEOUT"
-        except (FileNotFoundError, OSError) as exc:
-            row["error"] = f"lai_invoke_failed: {exc}"
-            err = str(exc)
-        row["elapsed_s"] = round(time.perf_counter() - started, 1)
-
-        # Logs crudos fuera del ws, después de la corrida.
-        try:
             case_dir.mkdir(parents=True, exist_ok=True)
-            stdout_log.write_text(out, encoding="utf-8")
-            stderr_log.write_text(err, encoding="utf-8")
-        except OSError:
-            pass
+        except OSError as exc:
+            row["error"] = f"log_dir_failed: {exc}"
+            err = str(exc)
+
+        if row["error"] is None:
+            try:
+                with stdout_log.open("w", encoding="utf-8") as out_fh, stderr_log.open(
+                    "w", encoding="utf-8"
+                ) as err_fh:
+                    try:
+                        # check=False: rc != 0 es un resultado medido y se clasifica, no una excepción.
+                        proc = subprocess.run(
+                            argv,
+                            cwd=str(ws),
+                            env=env,
+                            stdout=out_fh,
+                            stderr=err_fh,
+                            text=True,
+                            timeout=max_seconds + timeout_grace,
+                            check=False,
+                        )
+                        row["rc"] = proc.returncode
+                    except subprocess.TimeoutExpired:
+                        row["timed_out"] = True
+                        row["timeouts"] = 1
+                        row["rc"] = None
+                        err_fh.write("\n[harness] TIMEOUT\n")
+                    except (FileNotFoundError, OSError) as exc:
+                        row["error"] = f"lai_invoke_failed: {exc}"
+                        err_fh.write(f"\n[harness] INVOKE_ERROR: {exc}\n")
+            except OSError as exc:
+                row["error"] = f"log_write_failed: {exc}"
+                err = str(exc)
+
+            row["elapsed_s"] = round(time.perf_counter() - started, 1)
+
+            # Los logs se transmiten directamente a ficheros fuera del ws. En
+            # timeout no dependemos de buffers capturados por subprocess.
+            try:
+                out = stdout_log.read_text(encoding="utf-8", errors="replace")
+                err = stderr_log.read_text(encoding="utf-8", errors="replace")
+            except OSError as exc:
+                out = ""
+                err = f"log_read_failed: {exc}"
 
         signals = detect_tool_signals(out + "\n" + err)
         row.update(signals)
