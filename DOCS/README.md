@@ -141,6 +141,7 @@ describe what was true on their date.
 | [CAMBIOS_2026-12-20_SERVICIO_ESPECIALIZACION.md](CAMBIOS_2026-12-20_SERVICIO_ESPECIALIZACION.md) | Cambio antes/después de las Reglas 30 y 31 con evidencia y fuentes |
 | [PREREGISTRO_RECUPERACION_2026-12-20.md](PREREGISTRO_RECUPERACION_2026-12-20.md) | Pre-registro de la ablación fail→fix: fallos reales del alumno corregidos por el profesor local, solo correcciones verificadas |
 | [MEDICION_SWE_PILOTO_7B_2026-12-21.md](MEDICION_SWE_PILOTO_7B_2026-12-21.md) | Piloto 7B: 0/5; comparación 0,5B/3B/7B = 0/5 → el tamaño no es el cuello, lo es el andamiaje de edición |
+| [PREREGISTRO_CONTINUACION_2026-12-21.md](PREREGISTRO_CONTINUACION_2026-12-21.md) | Continuar desde el adaptador del ciclo 9 (incremental) y confirmar con la regla 65 |
 | [PREREGISTRO_NOTA13_65_2026-12-21.md](PREREGISTRO_NOTA13_65_2026-12-21.md) | Regla para 13→65: candidato nuevo con Δ≥10 pp en 192 (L1+L3b), p<0,05, IC95 inferior ≥+5, dirección positiva en ambos y p<0,05 en uno |
 | [PREREGISTRO_SWE_DIFF_2026-12-21.md](PREREGISTRO_SWE_DIFF_2026-12-21.md) | SWE con diff unificado: `git apply --recount` en vez de copiar `old_string` |
 | [MEDICION_SWE_SCAFFOLDS_2026-12-21.md](MEDICION_SWE_SCAFFOLDS_2026-12-21.md) | Cinco andamiajes SWE (base/edit/locate/agentless/locate+edit) = 0 parches; el cuello es el parche, no el tamaño |
