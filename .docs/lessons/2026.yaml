@@ -2916,3 +2916,21 @@
     registra (Regla 13). No se declara capacidad SWE: 0/5 es PRELIMINAR.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-163
+  proyecto: lai
+  fase: medicion
+  categoria: swe
+  problema: >-
+    El andamiaje v2 (--edit-hint: si edit no encuentra el fragmento, leer y usar
+    replace_lines o write_file; 15 iteraciones) tampoco produjo parche en
+    django: no_patch, tool_edit_not_found, 73,6 s. La guia de prompt no basta
+    para que el 3B edite correctamente en SWE.
+  recomendacion: >-
+    No gastar el lote de 5 si la etapa 1 falla; publicar el negativo. El
+    siguiente paso no es "mas prompt": es soporte determinista (localizador que
+    inyecte archivos candidatos y su contenido, resolucion de rutas, write_file
+    con contenido completo) o un modelo mayor medido. Sin n>=30 y parches, la
+    categoria 14 sigue 45.
+  estado: implementada
+  fecha: 2026-12-21

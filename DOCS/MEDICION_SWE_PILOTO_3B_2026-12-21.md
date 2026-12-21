@@ -49,3 +49,16 @@ PRELIMINAR (n=5). **No se declara capacidad SWE.**
 ---
 
 Assisted-by: DeepSeek V4.1 Flash (refuseless) — agente; revisión humana operador (2026-12-20).
+
+## 5. Andamiaje v2: `--edit-hint` + 15 iteraciones (etapa 1, 2026-12-21)
+
+Pre-registro: `DOCS/PREREGISTRO_SWE_SCAFFOLD_V2_2026-12-21.md`.
+
+- 1 instancia (django), `--edit-hint`, 15 iteraciones, 1.800 s.
+- Resultado: **no_patch**, `tool_edit_not_found`, 73,6 s.
+- **Falsación:** la guía de recuperación (leer y usar `replace_lines`/`write_file`)
+  **no basta**; el modelo sigue fallando en editar. No se ejecuta la etapa 2
+  (5 instancias) porque la etapa 1 no produjo parche.
+- Conclusión: el cuello no se arregla solo con prompt/iteraciones; hace falta
+  soporte determinista (inyectar archivos candidatos/contenido, resolver rutas)
+  o un modelo mayor. Se publica el negativo; no se sube la nota 14.

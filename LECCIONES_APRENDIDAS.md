@@ -788,3 +788,10 @@ sin editar; el 3B sí emite tool calls, pero falla en `tool_edit_not_found` (2),
 edición/contenido y el bucle de reparación, no el tamaño ni el tool calling.
 Próximo paso: scaffold de edición más fuerte; n≥30 solo si aparece un parche.
 L-2026-162.
+
+## 2026-12-21 — La guía de edición no arregla al 3B en SWE
+
+El andamiaje v2 (`--edit-hint` + 15 iteraciones) tampoco produjo parche en
+django (`tool_edit_not_found`, 73,6 s). La etapa 2 (5 instancias) no se ejecutó:
+la etapa 1 no dio parche. El siguiente paso es soporte determinista
+(localizador/contenido/rutas), no más prompt. L-2026-163.
