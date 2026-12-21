@@ -47,3 +47,9 @@
 3. Los negativos se registran; no se borran ni se reemplazan por umbrales post-hoc.
 4. El mejor harness no es el que tiene más claims, sino el que produce éxito verificado con oráculo/congelado, menor tasa de timeouts/tamper y reproducibilidad local. Hoy: memoria episódica H6 y el pipeline v10/L2 tienen la evidencia positiva más fuerte; edición multiarchivo, bucle N30, estancamiento, routing 1.7b y jerárquico H8 tienen negativos o límites claros.
 5. Este registro no edita puntajes por sí solo; `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` solo cambia con medición nueva válida.
+
+## 5. Revisión de las últimas 24 h (2026-12-20 22:25)
+
+Pase de solo lectura sobre `git log --since='24 hours ago'`: **77 commits**; `git diff --check` sin errores; pickaxe de patrones de secreto sin coincidencias en historial ni diffs trackeados. Áreas principales: parser/auto greenfield H10 y harness offline; H9 negativo de edición multiarchivo; servicio de especialización, ciclos y guardianes CANARY3–CANARY5; pilotos SWE 3B/7B negativos y andamiaje v2; gobernanza Reglas 30–33, revisión de progreso y lecciones; memoria H6 con `#11 75→83`. El autor git está compartido como `YourName`; la trazabilidad fina depende de mensajes, docs, harnesses y artefactos, no del nombre de autor.
+
+WIP no commiteado al revisar: `lai_rust/src/routing.rs` (+83), `experiments/especializacion/data/recovery_v11_stats.json`, `.commandcode/taste/taste.md`, `plan.md` y `scripts/infra_check.sh`. Los dos últimos son untracked y no entran en `git diff` ni en el pickaxe de secreto; `routing.rs` y el runtime son trabajo de otra sesión y no se integraron en este pase. Los crudos/artefactos del productor commiteados en `738a684`, `d2028d4` y `0fcffb4` no fueron auditados línea por línea aquí: esta revisión es de historial y estado, no sustituye una auditoría de contenido de esos datos. No se ejecutó GPU ni se modificó código ajeno en esta revisión.
