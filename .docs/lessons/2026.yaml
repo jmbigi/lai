@@ -2898,3 +2898,21 @@
     ajustes post-hoc.
   estado: implementada
   fecha: 2026-12-20
+
+- id: L-2026-162
+  proyecto: lai
+  fase: medicion
+  categoria: swe
+  problema: >-
+    Piloto SWE de 5 instancias con el 3B adaptado: 0 parches. A diferencia del
+    0,5B (que escribe prosa y no edita), el 3B SI emite tool calls pero falla
+    al editar: 2 tool_repeat_identical, 2 tool_edit_not_found y 1
+    explored_without_edit. El cuello no es el tamano ni el tool calling, sino
+    la edicion/contenido y el bucle de reparacion.
+  recomendacion: >-
+    Mejorar el scaffold de edicion (resolver ruta/alias, preferir write_file
+    con contenido completo, mas iteraciones con feedback del test) antes de
+    escalar de modelo. Solo si aparece algun parche se repite n>=30 y se
+    registra (Regla 13). No se declara capacidad SWE: 0/5 es PRELIMINAR.
+  estado: implementada
+  fecha: 2026-12-21

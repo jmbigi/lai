@@ -779,3 +779,12 @@ L3b (CANARY4 + estilos vistos) +2,1 pp (p=0,754); L3 (doble OOD) dio 0/96 en
 ambos brazos (suelo). El guardián CANARY3 mejoró +5 pero no transfirió a
 CANARY4. Se revierte el “mejor” del servicio a v10 hasta confirmación externa.
 L-2026-161.
+
+## 2026-12-21 — El 3B ya emite tool calls, pero no edita bien en SWE
+
+Piloto SWE 5 instancias con el 3B adaptado: 0/5 parches. El 0,5B escribía prosa
+sin editar; el 3B sí emite tool calls, pero falla en `tool_edit_not_found` (2),
+`tool_repeat_identical` (2) y `explored_without_edit` (1). El cuello es la
+edición/contenido y el bucle de reparación, no el tamaño ni el tool calling.
+Próximo paso: scaffold de edición más fuerte; n≥30 solo si aparece un parche.
+L-2026-162.
