@@ -3012,3 +3012,21 @@
     local mayor medido; no otro prompt. Mantener 14 en 45.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-168
+  proyecto: lai
+  fase: medicion
+  categoria: swe
+  problema: >-
+    El modo JSON por lineas fallo de dos formas medibles: el 7B devolvio JSON
+    anidado (new_content contenia otro objeto con otro rango) y el archivo
+    quedo con un bloque de documentacion .txt (syntax error en linea 1); en el
+    reintento el JSON quedo truncado. Ademas el localizador eligio un .txt de
+    docs porque el issue menciona QuerySet.
+  recomendacion: >-
+    Instrumentar el prompt (preview de la respuesta) antes de concluir; limitar
+    la localizacion a archivos de codigo y excluir docs; aceptar/parsear JSON
+    anidado o exigir un formato mas simple; acotar new_content. El cuello sigue
+    siendo producir el parche correcto; 14 sigue 45.
+  estado: implementada
+  fecha: 2026-12-21

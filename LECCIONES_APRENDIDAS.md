@@ -830,3 +830,10 @@ el segundo apuntaba a `query.py` (el bug está en `base.py`); `git apply` lo
 rechazó. 0 parches. El formato ayuda, pero el modelo debe elegir archivo y
 contexto correctos. Siguiente: especialista entrenado con fallos reales o
 modelo mayor. Categoría 14 sigue 45. L-2026-167.
+
+## 2026-12-21 — JSON anidado y docs: por qué falló el modo líneas
+
+Con instrumentación se vio que el 7B devolvió JSON anidado (`new_content` con
+otro objeto y otro rango), el archivo terminó con un bloque de docs `.txt`
+(syntax error), y el reintento truncó el JSON. Además el localizador eligió un
+`.txt` de documentación. Es formato/selección, no razonamiento. L-2026-168.

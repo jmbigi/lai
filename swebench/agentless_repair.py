@@ -256,7 +256,8 @@ def attempt_lines(root, problem, keywords, model, base_url, previous_error=None)
     answer = chat(base_url, model, system, user, max_tokens=2048)
     data = extract_json_object(answer)
     if not data:
-        print("AGENTLESS_LINES_INVALID_JSON")
+        preview = " ".join(answer.split())[:400]
+        print(f"AGENTLESS_LINES_INVALID_JSON preview={preview!r}")
         return False, "JSON inválido"
     try:
         start = int(data["start_line"])
@@ -273,7 +274,8 @@ def attempt_lines(root, problem, keywords, model, base_url, previous_error=None)
     candidate = "\n".join(rebuilt) + "\n"
     ok, error = valid_python(candidate)
     if not ok:
-        print(f"AGENTLESS_LINES_SYNTAX_ERROR {error}")
+        head = "\\n".join(candidate.splitlines()[:3])[:300]
+        print(f"AGENTLESS_LINES_SYNTAX_ERROR {error} first_lines={head!r}")
         return False, error
     target.write_text(candidate, encoding="utf-8")
     print(f"AGENTLESS_LINES_APPLIED {rel} lines {start}-{end} (score {score})")

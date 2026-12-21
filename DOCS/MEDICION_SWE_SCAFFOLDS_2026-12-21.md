@@ -66,3 +66,19 @@ El modo `--agentless-mode diff` pidió un diff y lo aplicó con
 
 Resultado: 0 parches. El cuello se confirma: **el modelo no produce el parche
 correcto en el archivo correcto**, aunque el andamiaje sea determinista.
+
+## 6. Modo líneas (JSON): diagnóstico instrumentado
+
+`--agentless-mode lines` pide `{start_line, end_line, new_content}` sobre una
+ventana numerada. Con instrumentación (preview de la respuesta):
+
+- Intento 1: el modelo devolvió **JSON anidado** (`new_content` contenía otro
+  objeto JSON con otro rango) y, al aplicarlo, el archivo quedó con un bloque
+  de documentación `.txt` → `invalid syntax (line 1)`.
+- Intento 2: `INVALID_JSON` (el objeto quedó truncado por longitud).
+- El localizador eligió un `.txt` de documentación (el issue menciona
+  `QuerySet`), no `django/db/models/query.py`.
+
+Resultado: **0 parches**. Dos causas concretas y accionables: (a) restringir
+la localización a archivos de código y excluir docs; (b) parsear de forma
+robusta el JSON anidado o exigir un formato más simple.
