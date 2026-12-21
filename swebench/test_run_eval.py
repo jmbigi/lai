@@ -462,3 +462,38 @@ def test_edit_hint_adds_recovery_rules():
     assert "Never repeat" not in base
     assert "Never repeat" in hinted
     assert "replace_lines" in hinted
+
+
+def test_extract_keywords_prefers_identifiers():
+    from run_eval import extract_keywords
+
+    kws = extract_keywords(
+        "django.db.models.base.Model.save fails when pk_set and force_insert are set"
+    )
+    assert "pk_set" in kws
+    assert "force_insert" in kws
+    assert "the" not in kws
+
+
+def test_locate_hint_script_ranks_files(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parent / "locate_hint.py"
+    repo = tmp_path / "repo"
+    (repo / "pkg").mkdir(parents=True)
+    (repo / "pkg" / "base.py").write_text(
+        "def save(self):\n    if pk_set and not force_insert:\n        return 1\n", encoding="utf-8"
+    )
+    (repo / "pkg" / "other.py").write_text("def unrelated():\n    return 0\n", encoding="utf-8")
+    kw = tmp_path / "kw.txt"
+    kw.write_text("pk_set\nforce_insert\n", encoding="utf-8")
+    out = subprocess.run(
+        [sys.executable, str(script), str(repo), str(kw)],
+        capture_output=True, text=True, timeout=30,
+    ).stdout
+    assert "LIKELY FILES" in out
+    assert "pkg/base.py" in out
+    assert "pkg/other.py" not in out
+    assert "L2:" in out

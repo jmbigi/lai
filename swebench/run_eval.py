@@ -547,6 +547,30 @@ def validate_env_item(item: str) -> str:
     return item
 
 
+STOPWORDS = {
+    "this", "that", "with", "from", "when", "what", "which", "should", "issue",
+    "error", "using", "there", "their", "would", "could", "because", "instead",
+    "after", "before", "https", "would", "about", "into", "than", "then",
+}
+
+
+def extract_keywords(problem_statement: str, limit: int = 14) -> list[str]:
+    """Términos clave deterministas del issue para la pista de localización."""
+    text = problem_statement or ""
+    tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]{3,}", text)
+    counts: dict[str, int] = {}
+    for raw in tokens:
+        word = raw.lower()
+        if word in STOPWORDS or word.isdigit():
+            continue
+        if "_" in raw or any(c.isupper() for c in raw[1:]):
+            counts[word] = counts.get(word, 0) + 3
+        else:
+            counts[word] = counts.get(word, 0) + 1
+    ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    return [word for word, _ in ranked[:limit]]
+
+
 def run_instance(
     instance: dict,
     model: str,
@@ -560,6 +584,7 @@ def run_instance(
     tool_rag: bool = False,
     extra_env: list[str] | None = None,
     edit_hint: bool = False,
+    locate_hint: bool = False,
 ) -> dict:
     iid = instance["instance_id"]
     image = image_name(instance)
@@ -570,6 +595,12 @@ def run_instance(
     problem_dir.mkdir(parents=True, exist_ok=True)
     problem_file = problem_dir / f"{slug(model)}__{slug(iid)}__{uuid.uuid4().hex[:8]}.txt"
     problem_file.write_text(problem, encoding="utf-8", newline="\n")
+    keywords_file = problem_dir / f"{slug(model)}__{slug(iid)}__{uuid.uuid4().hex[:8]}.kw.txt"
+    if locate_hint:
+        keywords_file.write_text(
+            "\n".join(extract_keywords(instance.get("problem_statement", ""))) + "\n",
+            encoding="utf-8",
+        )
 
     inner = (
         "set -uo pipefail; "
@@ -578,8 +609,15 @@ def run_instance(
         "cp /tmp/lai_bin/lai /usr/local/bin/lai && chmod +x /usr/local/bin/lai || exit 91; "
         "cd /testbed || exit 90; "
         "git checkout -- . 2>/dev/null || true; git clean -fdq 2>/dev/null || true; "
-        f"lai --model {shlex.quote(model)} --base-url {shlex.quote(container_base_url(base_url, network))} "
-        'auto "$(cat /tmp/lai_problem.txt)" '
+        + (
+            "cp /tmp/lai_problem.txt /tmp/lai_prompt.txt; "
+            "python3 /tmp/lai_locate.py /testbed /tmp/lai_keywords.txt >> /tmp/lai_prompt.txt "
+            "2>/dev/null || true; "
+            if locate_hint
+            else ""
+        )
+        + f"lai --model {shlex.quote(model)} --base-url {shlex.quote(container_base_url(base_url, network))} "
+        + f'auto "$(cat {"/tmp/lai_prompt.txt" if locate_hint else "/tmp/lai_problem.txt"})" '
         f"--max-iterations {int(max_iter)} --profile {shlex.quote(profile)} "
         f"{'--tool-rag' if tool_rag else ''} 2>&1; "
         "LAI_RC=$?; "
@@ -587,6 +625,7 @@ def run_instance(
         # deben viajar en el parche del modelo. Se excluyen del índice.
         "mkdir -p .git/info 2>/dev/null || true; "
         "grep -qxF '.lai/' .git/info/exclude 2>/dev/null || echo '.lai/' >> .git/info/exclude; "
+        "echo LAI_GIT_STATUS_BEGIN; git status --short 2>&1 | head -20; echo LAI_GIT_STATUS_END; "
         "git add -A 2>/dev/null || true; "
         f"echo {DIFF_BEGIN}; git diff --cached; echo {DIFF_END}; "
         f'echo "{AGENT_RC}=$LAI_RC"; exit 0'
@@ -627,6 +666,18 @@ def run_instance(
         f"type=bind,source={LAI_BIN.resolve().as_posix()},target=/tmp/lai_bin/lai,readonly",
         "--mount",
         f"type=bind,source={problem_file.resolve().as_posix()},target=/tmp/lai_problem.txt,readonly",
+        *(
+            [
+                "--mount",
+                f"type=bind,source={(Path(__file__).resolve().parent / 'locate_hint.py').as_posix()},"
+                "target=/tmp/lai_locate.py,readonly",
+                "--mount",
+                f"type=bind,source={keywords_file.resolve().as_posix()},"
+                "target=/tmp/lai_keywords.txt,readonly",
+            ]
+            if locate_hint
+            else []
+        ),
         image,
         "bash",
         "-lc",
@@ -765,6 +816,8 @@ def main() -> int:
     parser.add_argument("--scaffolding-version", help="Versión del andamiaje del agente (ej: 'lai-auto-v1.2')")
     parser.add_argument("--edit-hint", action="store_true",
                         help="Scaffold v2: guía para recuperarse de edit_not_found (replace_lines/write_file)")
+    parser.add_argument("--locate-hint", action="store_true",
+                        help="Pista determinista de localización (archivos candidatos por palabras clave del issue)")
     parser.add_argument(
         "--context-window",
         type=int,
@@ -894,6 +947,7 @@ def main() -> int:
             args.tool_rag,
             args.env,
             edit_hint=args.edit_hint,
+            locate_hint=args.locate_hint,
         )
         ran += 1
 
