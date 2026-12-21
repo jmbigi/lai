@@ -121,3 +121,6 @@ experiments/especializacion/service/eval_*.json
 experiments/especializacion/service/eval_*.log
 experiments/especializacion/service/ollama_create.log
 experiments/especializacion/service/best_server.log
+experiments/especializacion/service/dataset.jsonl
+experiments/especializacion/service/calibration.jsonl
+experiments/especializacion/service/knowledge.jsonl

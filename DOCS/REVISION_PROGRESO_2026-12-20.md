@@ -18,15 +18,13 @@ Sin cambios respecto a la revisión anterior.
 
 ## Servicio de especialización
 
-- Ciclos: 0 · aceptados: 0 · rechazados: 0 · errores: 1
-- Dataset: 969 filas · hipótesis pendientes: 16 · pre-registros: 1
+- Ciclos: 5 · aceptados: 1 · rechazados: 4 · errores: 2
+- Dataset: 1134 filas · hipótesis pendientes: 11 · pre-registros: 6
 
 ## Avisos
 
-- el servicio registró 1 error(es) en las últimas 24 h
+- el servicio registró 2 error(es) en las últimas 24 h
 
 ---
 
 Assisted-by: DeepSeek V4.1 Flash (refuseless) — agente; revisión humana pendiente.
-
-Revisado-por: operador (2026-12-20).

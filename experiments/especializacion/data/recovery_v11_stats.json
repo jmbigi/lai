@@ -1,8 +1,8 @@
 {
-  "tasks": 24,
-  "student_passed": 5,
+  "tasks": 16,
+  "student_passed": 8,
   "student_timeout": 0,
-  "teacher_failed": 4,
+  "teacher_failed": 3,
   "no_mutation": 0,
-  "recovery_rows": 15
+  "recovery_rows": 5
 }
