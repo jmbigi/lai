@@ -207,3 +207,47 @@ Los 22/105 casos del harness siguen explicándose por `think` (22/22 recuperan
 `tool_calls` con `think:false` en `/api/chat`). Este hallazgo **añade** una
 categoría que la métrica anterior no podía ver, no sustituye la explicación de
 esos 22.
+
+## 9. `think:false` en el shim `/v1`: no recupera las llamadas
+
+Segunda corrida n=105, mismo harness, `think:false` (el fix de
+`tool_call_think`), por el **shim**:
+
+| corrida | condición | nativa | sin tool call |
+|---|---|---|---|
+| 1 | `think` sin fijar | 72/105 = 68,6 % | 22 |
+| 2 | **`think:false`** | **71/105 = 67,6 % [58,2–75,8]** | **23** |
+
+`efectivo` 76/105 = 72,4 % [63,2–80,0] con equivalencias; argumentos válidos
+81/105 = 77,1 %.
+
+**No hay mejora.** El fix de `think` funciona en `/api/chat` (22/22 recuperados,
+§7) pero **no en el shim `/v1`**, que es el que usa el harness. Coincide con lo
+que la crítica señalaba y con la evidencia externa (PR #19260: el shim puede no
+honrar `think`).
+
+### Sondeo de opciones en `/v1` (una petición, `git_diff`)
+
+| opción | tool_calls | tokens de completion |
+|---|---|---|
+| nada | 1 | **179** |
+| `think:false` | 1 | 129 |
+| `chat_template_kwargs.enable_thinking=false` | 1 | 129 |
+| ambos | 1 | 129 |
+| **`reasoning_effort:"none"`** | 1 | **19** |
+
+`think:false` reduce el razonamiento (179→129) pero no lo elimina;
+`reasoning_effort:"none"` es la palanca fuerte en el shim (19 tokens). Es el
+candidato para una tercera corrida n=105, **pendiente de medir**.
+
+### Corrección de atribución
+
+La explicación de los 22 casos es **dependiente del endpoint**:
+
+- `/api/chat`: `think:false` los recupera (22/22).
+- `/v1`: `think:false` **no** los recupera (23 sin llamada, igual que antes).
+
+Por tanto «el `think` era la causa» es cierto **en el endpoint nativo**, y
+**falso como explicación del harness**, que corre por el shim. El `server_dropped`
+(§8) y el thinking en el shim son dos causas distintas, y la métrica actual no
+las separa sin `logprobs`.
