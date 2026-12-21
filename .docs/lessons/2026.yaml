@@ -3139,3 +3139,40 @@
     verde.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-175
+  proyecto: lai
+  fase: implementacion
+  categoria: tool-calling
+  problema: >-
+    Un guard validado en el punto de envio se puede reintroducir en falso verde:
+    se validaba el payload, pero el esquema vive en el cliente y las rutas de
+    herramientas fijan json_schema None, asi que el guard no guardaba nada y el
+    test de la ruta lo descubrio. Un check repetido en cada ruta siempre puede
+    olvidarse en una ruta nueva.
+  recomendacion: >-
+    Hacer el invariante del tipo: campos sensibles privados y constructor
+    validado. Fuera del modulo el literal no compila (E0451), asi que ninguna
+    ruta futura puede construir la combinacion ilegal. Verificar el invariante
+    con una sonda negativa documentada, no solo con tests verdes.
+  estado: implementada
+  fecha: 2026-12-21
+
+- id: L-2026-176
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    Se afirmo "100 % del texto cubierto por logprobs" sin declarar condiciones.
+    Medido: con stop-string activo la cobertura tambien es completa (0
+    faltantes); en generaciones largas bajo logging la salida diverge (93
+    tokens), asi que la secuencia medida deja de ser la de produccion. Los
+    modos de fallo del parser documentados (marcador en argumento, delta
+    multi-token) no se reproducen en LAI, pero son 5 escenarios de una
+    superficie de decenas.
+  recomendacion: >-
+    Declarar la cobertura con sus condiciones (logging activo, longitud, stop)
+    y no como propiedad general. Al decir "no reproduce", decir cuantos
+    escenarios se probaron y que la superficie documentada es mayor.
+  estado: implementada
+  fecha: 2026-12-21

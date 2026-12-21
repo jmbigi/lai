@@ -383,3 +383,78 @@ eso: el esquema no está en el payload de las rutas de herramientas. El test
 `non_streaming_route_rejects_tools_plus_schema` lo detectó antes del commit.
 Sigue siendo cierto que no es un invariante del tipo `NativeChatRequest` (el
 esquema no vive ahí); es una propiedad del punto de envío, con test.
+
+## 5.17 Cobertura de `logprobs` bajo stop-string: también completa
+
+Se objetó que con stop-string el detokenizador retiene texto con sus logprobs y
+podría haber posiciones de texto sin dato (#20051). Medido en 0.32.14 con
+`options.stop` **aplicado** (el `content` se corta antes del stop):
+
+| stop | eval_count | entradas | faltan | concat == content |
+|---|---|---|---|---|
+| `["STOP"]` | 3 | 3 | **0** | sí |
+| `["STOP","tres"]` | 3 | 3 | **0** | sí |
+
+Con stop-string activo la cobertura es **completa** (0 posiciones faltantes), no
+94 %. La condición, por tanto, es:
+
+- **Cubierto**: texto generado en las condiciones medidas (logging activo,
+  longitudes 3–91 tokens, con y sin stop-string).
+- **No cubierto**: generaciones largas bajo logging, donde la salida **diverge**
+  (§5.13, medido a 93 tokens). Ahí no se puede afirmar nada sobre la secuencia
+  «de producción», porque la secuencia medida ya no es la de producción.
+
+## 5.18 Deltas multi-token: el ensamblador reconstruye la llamada partida
+
+Se objetó el modo de fallo «multi-token streaming deltas silently drop tool
+calls or their arguments». En 0.32.14 Ollama entrega la llamada en 1 delta
+incluso con 541 caracteres de argumentos, así que el fallo no se reproduce en
+el servidor. Para probar **el ensamblador de LAI** se partió el JSON en 5 deltas
+a propósito (incluido un trozo con `</tool_call>` dentro del argumento):
+
+```
+streaming_assembles_tool_call_split_across_deltas ... ok
+```
+
+La llamada se reconstruye íntegra, los argumentos son JSON válido y el marcador
+dentro del string se conserva. Es el caso que el motor podría producir; el
+cliente lo maneja.
+
+## 5.19 Marcador dentro de un argumento JSON: el parser de LAI no rompe
+
+Se objetó «marker text such as `</tool_call>` inside a valid JSON argument breaks
+parsing in every engine». Probado contra el parser de LAI:
+
+```
+parser_handles_marker_inside_json_argument ... ok
+```
+
+Un `</tool_call>` o `<tool_call>` como **contenido** de un argumento no rompe el
+parseo y el argumento se conserva íntegro.
+
+**Alcance declarado:** esto cubre 5 escenarios probados (nombre desconocido +
+3 llamadas, nombre desconocido, texto con etiquetas, marcador en argumento,
+delta partido). No cierra la superficie documentada de bugs de parser (~34 en 5
+motores según `canitoolcall`). La formulación correcta es: «LAI no reproduce
+estos cinco modos concretos», no «el parser está fuera del cuello».
+
+## 5.20 Invariante movido al tipo (`E0451`)
+
+Se objetó —con razón— que un guard en el punto de envío seguía siendo
+convención. Ahora:
+
+- Los campos sensibles de `NativeChatRequest` (`model`, `messages`, `tools`,
+  `grammar`, `json_schema`, `response_format`) son **privados**.
+- La única vía externa es `NativeChatRequest::new`, que valida.
+
+Verificado con una sonda fuera de `llm.rs`:
+
+```
+error[E0451]: fields `model`, `messages`, `tools`, `grammar`, `json_schema`
+and `response_format` of struct `NativeChatRequest` are private
+```
+
+Es decir: una ruta futura **no puede** construir la combinación ilegal ni
+siquiera con un literal; el compilador la rechaza. El falso verde que encontré
+antes (§5.16) ya no puede repetirse por esta vía, porque no hay payload que
+validar: no se puede crear.

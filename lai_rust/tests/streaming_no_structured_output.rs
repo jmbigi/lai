@@ -183,3 +183,156 @@ fn client_guard_rejects_tools_plus_structured_output() {
         "sin restricción, tools es válido"
     );
 }
+
+/// El wire puede partir una tool call en varios deltas (modo de fallo
+/// documentado: "multi-token streaming deltas silently drop tool calls or their
+/// arguments"). Este test parte el JSON de argumentos en 5 trozos y comprueba
+/// que el ensamblador de LAI lo reconstruye íntegro.
+#[tokio::test]
+async fn streaming_assembles_tool_call_split_across_deltas() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut buf = [0u8; 8192];
+        let _ = stream.read(&mut buf);
+
+        // La llamada se parte en 5 deltas: nombre en el primero, argumentos en
+        // los siguientes, con el JSON cortado a mitad de un string.
+        let parts = [
+            r#"{"path": "out.py", "content": "def f():\n    return 1\n"#,
+            r#"# comentario con </tool_call> dentro\n"#,
+            r#"x = 2\n"#,
+            r#""}"#,
+        ];
+        let mut sse = String::new();
+        sse.push_str("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n");
+        for p in parts {
+            let chunk = serde_json::json!({
+                "choices": [{
+                    "delta": {"tool_calls": [{"index": 0, "function": {"arguments": p}}]},
+                    "finish_reason": null
+                }]
+            });
+            sse.push_str(&format!("data: {chunk}\n\n"));
+        }
+        sse.push_str("data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n");
+        sse.push_str("data: [DONE]\n\n");
+
+        let resp = format!(
+            "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+            sse.len(),
+            sse
+        );
+        let _ = stream.write_all(resp.as_bytes());
+        let _ = stream.flush();
+    });
+
+    let client = LlmClient::new(format!("http://127.0.0.1:{port}/v1"), "m".into());
+    let outcome = client
+        .chat_with_native_tools_streaming(user_msg(), Some(tools()), Some(ToolChoice::Auto), |_| {})
+        .await
+        .expect("la llamada debe completarse");
+
+    let calls = outcome
+        .message
+        .tool_calls
+        .expect("debe haber una tool call");
+    assert_eq!(calls.len(), 1, "una llamada partida no debe perderse");
+    assert_eq!(calls[0].function.name, "write_file");
+    let args: serde_json::Value =
+        serde_json::from_str(&calls[0].function.arguments).expect("argumentos JSON válidos");
+    assert_eq!(args["path"], "out.py");
+    let content = args["content"].as_str().unwrap();
+    assert!(
+        content.contains("</tool_call>"),
+        "el marcador dentro del argumento debe conservarse: {content:?}"
+    );
+    assert!(
+        content.contains("x = 2"),
+        "el contenido partido debe unirse"
+    );
+}
+
+/// El invariante es del **tipo**: los campos sensibles de `NativeChatRequest`
+/// son privados, así que desde fuera del módulo no se puede construir una
+/// petición con `tools` + salida restringida ni siquiera con un literal (no
+/// compila). La única vía es `NativeChatRequest::new`, que valida.
+#[test]
+fn native_request_constructor_is_the_only_way_in() {
+    use lai::llm::NativeChatRequest;
+
+    // Vía válida: solo herramientas.
+    assert!(
+        NativeChatRequest::new(
+            "m".into(),
+            vec![],
+            Some(tools()),
+            None,
+            false,
+            None,
+            None,
+            None,
+            None,
+            None
+        )
+        .is_ok(),
+        "solo tool calling debe construirse"
+    );
+
+    // Vía inválida: herramientas + response_format -> el constructor rechaza.
+    let err = NativeChatRequest::new(
+        "m".into(),
+        vec![],
+        Some(tools()),
+        None,
+        false,
+        None,
+        None,
+        None,
+        None,
+        Some(serde_json::json!({"type": "json_schema"})),
+    )
+    .expect_err("constructor debe rechazar tools + response_format");
+    assert!(err.to_string().contains("invariante"), "{err}");
+
+    // Vía inválida: herramientas + grammar.
+    assert!(
+        NativeChatRequest::new(
+            "m".into(),
+            vec![],
+            Some(tools()),
+            None,
+            false,
+            None,
+            None,
+            Some("root ::= \"a\"".into()),
+            None,
+            None
+        )
+        .is_err(),
+        "constructor debe rechazar tools + grammar"
+    );
+
+    // Sin herramientas, la restricción es válida.
+    assert!(
+        NativeChatRequest::new(
+            "m".into(),
+            vec![],
+            None,
+            None,
+            false,
+            None,
+            None,
+            None,
+            Some(serde_json::json!({"type": "object"})),
+            None
+        )
+        .is_ok(),
+        "sin tools, la salida restringida es válida"
+    );
+}

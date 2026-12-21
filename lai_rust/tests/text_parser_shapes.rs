@@ -156,3 +156,30 @@ fn parser_survives_unknown_tool_and_multiple_calls() {
         "<tool_call>\n{\"name\": \"read_file\", \"arguments\": {\"path\": \"a.py\"}}\n</tool_call>";
     assert_eq!(parse_tool_calls_from_text(tagged).len(), 1);
 }
+
+/// Superficie de fallos del parser documentada más allá de los tres escenarios
+/// anteriores: marcador dentro de un argumento JSON válido, y llamadas
+/// paralelas con índice. El marcador dentro de un string NO debe romper el
+/// parseo del JSON (es contenido, no sintaxis).
+#[test]
+fn parser_handles_marker_inside_json_argument() {
+    // El texto `</tool_call>` es parte del argumento (contenido de un fichero).
+    let with_marker =
+        r#"{"name": "write_file", "arguments": {"path": "a.html", "content": "</tool_call>"}}"#;
+    let calls = parse_tool_calls_from_text(with_marker);
+    assert_eq!(
+        calls.len(),
+        1,
+        "un marcador dentro del argumento no debe romper el parseo: {calls:?}"
+    );
+    let args = calls[0].get("arguments").cloned().unwrap_or_default();
+    assert_eq!(
+        args.get("content").and_then(|v| v.as_str()),
+        Some("</tool_call>"),
+        "el argumento debe conservarse íntegro"
+    );
+
+    // También con la etiqueta de apertura y un JSON anidado.
+    let nested = r#"{"name": "write_file", "arguments": {"path": "b.md", "content": "usa <tool_call> así"}}"#;
+    assert_eq!(parse_tool_calls_from_text(nested).len(), 1);
+}

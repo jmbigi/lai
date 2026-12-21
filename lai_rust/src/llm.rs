@@ -347,18 +347,56 @@ pub struct ChatRequest {
 }
 
 impl NativeChatRequest {
-    /// Invariante de tipo: una petición no puede llevar `tools` y salida
-    /// restringida a la vez.
+    /// Constructor validado: **única** vía para crear una petición fuera de
+    /// este módulo (los campos sensibles son privados, así que un literal con
+    /// `tools` + salida restringida no compila desde otro fichero).
     ///
-    /// En Ollama, `response_format` + `tools` suprime todas las tool calls y
-    /// devuelve JSON inventado (ollama #20531, #13750); en llama.cpp la
-    /// combinación es un error (`Cannot use custom grammar constraints with
-    /// tools`, llama.cpp #12034). Antes esto dependía de que cada método
-    /// pusiera `None` por su cuenta, y las rutas de streaming no lo hacían.
+    /// Falla si se piden herramientas y salida restringida a la vez. En Ollama
+    /// esa combinación suprime las tool calls y devuelve JSON inventado
+    /// (#20531, #13750); en llama.cpp es error (#12034).
     ///
-    /// Se valida en un único punto (`validate`) que **todas** las rutas llaman
-    /// antes de enviar, para que sea una propiedad del camino y no una
-    /// convención repetida en cinco sitios.
+    /// Dentro del módulo los tests pueden usar el literal, pero todas las rutas
+    /// de producción pasan por aquí.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        model: String,
+        messages: Vec<Message>,
+        tools: Option<Vec<ToolSchema>>,
+        tool_choice: Option<ToolChoice>,
+        stream: bool,
+        temperature: Option<f64>,
+        max_tokens: Option<i32>,
+        grammar: Option<String>,
+        json_schema: Option<serde_json::Value>,
+        response_format: Option<serde_json::Value>,
+    ) -> anyhow::Result<Self> {
+        let request = Self {
+            model,
+            messages,
+            tools,
+            tool_choice,
+            stream: Some(stream),
+            temperature,
+            max_tokens,
+            top_p: Some(0.95),
+            top_k: Some(20),
+            chat_template_kwargs: None,
+            cache_prompt: None,
+            draft_model: None,
+            lora_adapter: None,
+            grammar,
+            json_schema,
+            response_format,
+            kv_cache_type: None,
+            context_window: None,
+            think: None,
+        };
+        request.validate()?;
+        Ok(request)
+    }
+
+    /// Invariante: una petición no puede llevar `tools` y salida restringida a
+    /// la vez.
     pub fn validate(&self) -> anyhow::Result<()> {
         let has_tools = self.tools.as_ref().is_some_and(|tools| !tools.is_empty());
         let has_structured =
@@ -569,10 +607,10 @@ impl<'de> Deserialize<'de> for ToolChoice {
 /// Native chat request with OpenAI-compatible function calling
 #[derive(Debug, Clone, Serialize)]
 pub struct NativeChatRequest {
-    pub model: String,
-    pub messages: Vec<Message>,
+    model: String,
+    messages: Vec<Message>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tools: Option<Vec<ToolSchema>>,
+    tools: Option<Vec<ToolSchema>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_choice: Option<ToolChoice>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -605,17 +643,17 @@ pub struct NativeChatRequest {
     /// Útil para forzar JSON válido, llamadas a herramientas estructuradas,
     /// o formatos de salida específicos (ej. diff unificado).
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub grammar: Option<String>,
+    grammar: Option<String>,
     /// Esquema JSON para decodificación restringida (llama.cpp/Ollama).
     ///
     /// Alternativa a `grammar` usando JSON Schema. El servidor compila
     /// la gramática internamente. Mutuamente excluyente con `grammar`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub json_schema: Option<serde_json::Value>,
+    json_schema: Option<serde_json::Value>,
     /// Restricción de salida estilo OpenAI; es la que aplica Ollama.
     /// Ver `plan_structured_output`.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub response_format: Option<serde_json::Value>,
+    response_format: Option<serde_json::Value>,
     /// Tipo de cuantización del KV cache (llama.cpp).
     ///
     /// Reduce memoria del KV cache: `q8_0` (8-bit), `q4_0` (4-bit), `fp16`, `fp8`, `fp32`.
