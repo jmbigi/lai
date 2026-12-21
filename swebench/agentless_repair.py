@@ -135,6 +135,8 @@ def attempt(root, problem, keywords, model, base_url, previous_error=None):
     return True, ""
 
 
+# La imagen SWE-bench usa Python 3.6: `text=`/`capture_output=` no existen.
+# subprocess con PIPE + universal_newlines es correcto aquí (noqa UP022/UP021).
 DIFF_START = "DIFF_START"
 DIFF_END = "DIFF_END"
 
@@ -155,17 +157,17 @@ def try_apply_diff(root, diff_text):
         return False, "diff vacío"
     patch_file = Path("/tmp/lai_candidate.patch")
     patch_file.write_text(diff_text + "\n", encoding="utf-8")
-    check = subprocess.run(
+    check = subprocess.run(  # noqa: UP022
         ["git", "apply", "--recount", "--check", str(patch_file)],
-        cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        universal_newlines=True,
+        cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.PIPE,  # noqa: UP022
+        universal_newlines=True,  # noqa: UP021
     )
     if check.returncode != 0:
         return False, (check.stderr or check.stdout).strip()[:600]
-    apply = subprocess.run(
+    apply = subprocess.run(  # noqa: UP022
         ["git", "apply", "--recount", "--whitespace=nowarn", str(patch_file)],
-        cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        universal_newlines=True,
+        cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.PIPE,  # noqa: UP022
+        universal_newlines=True,  # noqa: UP021
     )
     if apply.returncode != 0:
         return False, (apply.stderr or apply.stdout).strip()[:600]

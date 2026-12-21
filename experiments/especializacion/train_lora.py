@@ -25,7 +25,7 @@ from pathlib import Path
 import psutil
 import torch
 from datasets import Dataset
-from peft import LoraConfig, TaskType, get_peft_model
+from peft import LoraConfig, PeftModel, TaskType, get_peft_model
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
@@ -188,6 +188,11 @@ def parse_args() -> argparse.Namespace:
         help="cpu (defecto histórico) o cuda si hay GPU local disponible",
     )
     parser.add_argument(
+        "--resume-adapter",
+        default=None,
+        help="Continuar entrenando desde un adaptador LoRA existente (incremental)",
+    )
+    parser.add_argument(
         "--load-in-4bit",
         action="store_true",
         help="QLoRA: carga el modelo base en 4-bit NF4 (para 3B en GPUs de 8 GB)",
@@ -275,7 +280,13 @@ def main() -> int:
             "down_proj",
         ],
     )
-    model = get_peft_model(model, lora)
+    if args.resume_adapter:
+        resume_path = Path(args.resume_adapter).resolve()
+        if not resume_path.exists():
+            raise SystemExit(f"adaptador a reanudar no encontrado: {resume_path}")
+        model = PeftModel.from_pretrained(model, str(resume_path), is_trainable=True)
+    else:
+        model = get_peft_model(model, lora)
     model.enable_input_require_grads()
     model.print_trainable_parameters()
 
@@ -350,6 +361,7 @@ def main() -> int:
         "samples_used": len(dataset),
         "skipped_truncated": dataset.skipped_truncated,
         "config": {
+            "resume_adapter": args.resume_adapter,
             "rank": args.rank,
             "alpha": args.alpha,
             "dropout": args.dropout,

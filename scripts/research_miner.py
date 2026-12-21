@@ -85,6 +85,13 @@ RECIPES = {
         "falsation": "cand_style <= best_style sin ganancia en guard_id",
         "source": "Hu et al., LoRA (arXiv:2106.09685)",
     },
+    "resume_best": {
+        "variable": "inicialización: continuar desde el mejor adaptador vs partir del base",
+        "knob": {"resume_best": True},
+        "prediction": "continuar desde el mejor adaptador conserva lo aprendido y mejora id/family_b con menos épocas",
+        "falsation": "cand_id < best_id o cand_family_b < best_family_b",
+        "source": "entrenamiento incremental (continual learning, L-2026-148; Kirkpatrick PNAS 2017)",
+    },
     "rank8": {
         "variable": "rango LoRA",
         "knob": {"rank": 8},

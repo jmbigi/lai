@@ -632,6 +632,8 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
                 args.rank = int(knob["rank"])
             if "max_seq_len" in knob:
                 args.max_seq_len = int(knob["max_seq_len"])
+            if knob.get("resume_best"):
+                args._resume_best = True
             if "dropout" in knob:
                 args.dropout = float(knob["dropout"])
     lr = getattr(args, "lr", "5e-5")
@@ -705,6 +707,14 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
         "--max-seq-len", str(args.max_seq_len), "--dropout", str(args.dropout),
         "--grad-accum", "8", "--seed", str(cycle), "--device", "cuda", "--lr", lr,
     ]
+    resume_best = bool(getattr(args, "_resume_best", False))
+    if resume_best:
+        best_dir = Path((best or {}).get("adapter_dir", ""))
+        if best_dir.exists() and (best_dir / "adapter_config.json").exists():
+            train_cmd = train_cmd + ["--resume-adapter", str(best_dir)]
+            log(f"ciclo {cycle}: continúa desde el adaptador del mejor (ciclo {best.get('cycle')})")
+        else:
+            log(f"ciclo {cycle}: sin adapter_config del mejor; se entrena desde el base")
     if should_use_4bit(free_now):
         train_cmd = train_cmd + ["--load-in-4bit"]
         log(f"ciclo {cycle}: GPU libre {free_now} MB; QLoRA 4-bit desde el inicio")
