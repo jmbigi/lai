@@ -606,4 +606,14 @@ Assisted-by: Command Code (commandcode.ai)
 - **Verificación offline**: `rustfmt --edition 2021 --check src/commands.rs` OK; `cargo test --lib python` → 21 passed, 1 ignored preexistente; `cargo test --lib commands::` → 97 passed, 0 failed, 1 ignored. No se ejecutó modelo ni campaña H10 n=30; #6 sigue 80 y el preregistro H10 queda para medición futura con lane limpio.
 - **Alcance**: no se edita ni commitea el WIP de `routing.rs` ni el runtime/datos del productor (`dataset.jsonl`, `recovery_v11.*`, runs L1/L2/L3, `plan.md`, locks/pids); la publicación usa rutas explícitas.
 
+---
+
+## Addendum 2026-12-20 (36) — Harness offline H10 greenfield n=30
+
+**Regla 10/15/18/22/26/31/33.** El código y tests del driver H10 se publicaron en `fec5e9a`; este addendum completa la trazabilidad Regla 10. `scripts/greenfield_toolcall_campaign.py` y `tests/test_greenfield_toolcall_campaign.py` preparan la campaña preregistrada sin ejecutar modelo: banco determinístico de 30 tareas mínimas (5 familias × 6 variantes), workspace inicial vacío, oráculo oculto materializado fuera de `ws/` y solo después de `lai auto`, argv/env congelados para qwen2.5-coder:7b/Ollama local, perfil atomic/planner deterministic/sandbox, y clasificación que rechaza timeouts, errores de infraestructura, archivos ausentes/vacíos y oráculo fallido. `--dry-run` no invoca `lai`, Ollama ni red.
+
+- **Verificación offline**: `py_compile` OK; `pytest tests/test_greenfield_toolcall_campaign.py -q` → **16 passed**; `ruff check` de los dos archivos → All checks passed; `--dry-run --limit 3` → `DRY RUN OK` con argv, env y rutas esperadas.
+- **Trazabilidad**: fuentes primarias de tool calling local en el preregistro H10 (`4cddd65`); parser y smoke real greenfield previos en `df46a59`, `3e5257c`, `6ee6113`.
+- **Alcance**: no se ejecutó la campaña real n=30 ni se movió #6. En la última revisión el productor tenía `agentic_ab.py`/`lai-svc-cand-6:latest` y procesos `target/release/lai auto` activos; lanzar GPU en paralelo habría introducido contención/timeouts y invalidado mediciones. No se agregó `routing.rs` WIP, `dataset.jsonl`, `recovery_v11_stats.json`, runs L1/L2/L3/L3b, knowledge, `plan.md`, `scripts/infra_check.sh` ni `.commandcode/taste/taste.md`: son trabajo/runtime de otra sesión o archivos gestionados por el sistema; una autorización amplia no sustituye revisión explícita ni cierre del productor para datos compartidos.
+
 Assisted-by: Command Code (commandcode.ai)
