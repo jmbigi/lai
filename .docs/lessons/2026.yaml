@@ -3030,3 +3030,42 @@
     siendo producir el parche correcto; 14 sigue 45.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-169
+  proyecto: lai
+  fase: implementacion
+  categoria: tool-calling
+  problema: >-
+    `lai auto` aceptaba `--grammar` y `--json-schema` y no los aplicaba: se
+    guardaban como marcadores en `draft_model` (`__GRAMMAR__...`) y ninguna ruta
+    del bucle leia `self.grammar`/`self.json_schema` (todas fijaban None). En
+    Ollama ademas el campo suelto `json_schema` se ignora. Falsado en local: con
+    el campo suelto el modelo respondio "Banana" pese al esquema; con
+    `response_format` respondio `{"ok": true}`.
+  recomendacion: >-
+    Un flag de CLI debe tener un campo real y una ruta que lo consuma, o fallar
+    con mensaje accionable. Centralizar el mapeo opcion->payload en una funcion
+    pura (`plan_structured_output`) y cubrirla con tests que puedan fallar. No
+    usar `draft_model` como canal oculto de otras opciones.
+  estado: implementada
+  fecha: 2026-12-21
+
+- id: L-2026-170
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    Se atribuyo el 0/105 nativo a tres causas distintas (modelo, shim, parser)
+    sin medir. Medido en Ollama 0.32.14: qwen2.5-coder:7b devuelve el JSON en
+    `content` en /v1 y en /api/chat (no emite la forma), qwen3:8b devuelve
+    `tool_calls` en ambos con la misma peticion, y logprobs muestra el 99,95% de
+    la masa del primer token en el top-20 sin ninguna alternativa `<tool_call>`.
+    El bug de drop de tool_calls de la shim es de streaming y nuestras rutas de
+    herramientas son stream:false.
+  recomendacion: >-
+    Antes de atribuir un fallo a infraestructura, capturar content crudo +
+    tool_calls + logprobs y comparar endpoints con un control positivo del mismo
+    backend. `logprobs` ya existe en Ollama 0.32.14: usarlo no requiere
+    actualizar nada. La variable es el checkpoint, no el transporte.
+  estado: implementada
+  fecha: 2026-12-21

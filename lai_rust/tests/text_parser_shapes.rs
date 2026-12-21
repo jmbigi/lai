@@ -1,0 +1,125 @@
+//! Tasa de `parse_failure` del parser de texto de LAI sobre lo que emiten
+//! modelos reales en forma greenfield (Regla 24: medido, no supuesto).
+//!
+//! Hipótesis a falsar (H4 de `DOCS/MEDICION_TOOLCALL_ATRIBUCION_2026-12-21.md`):
+//! «el fallback de texto no es el cuello porque el parser acepta lo que el
+//! modelo emite». El 95,2 %/99,0 % de H9 se midió sobre un formato concreto;
+//! esto mide el parser directamente sobre salidas reales, sin agente.
+//!
+//! `n` pequeño: PRELIMINAR. No se extrapola a categorías del tablero.
+
+use lai::commands::parse_tool_calls_from_text;
+
+/// Formas observadas en salidas reales de `qwen2.5-coder:7b` / `qwen2.5:1.5b`
+/// (capturadas el 2026-12-21 en Ollama 0.32.14) más variantes greenfield
+/// plausibles que un agente puede producir.
+fn corpus() -> Vec<(&'static str, &'static str, bool)> {
+    vec![
+        // (descripcion, salida real, debe_parsear)
+        (
+            "coder: JSON desnudo compacto (lo que emite hoy)",
+            r#"{"name": "read_file", "arguments": {"path": "config.py"}}"#,
+            true,
+        ),
+        (
+            "clave `tool` en vez de `name`",
+            r#"{"tool": "read_file", "arguments": {"path": "config.py"}}"#,
+            true,
+        ),
+        (
+            "arguments como string JSON anidado",
+            r#"{"name": "read_file", "arguments": "{\"path\": \"config.py\"}"}"#,
+            true,
+        ),
+        (
+            "etiquetas <tool_call> de Qwen",
+            "<tool_call>\n{\"name\": \"read_file\", \"arguments\": {\"path\": \"config.py\"}}\n</tool_call>",
+            true,
+        ),
+        (
+            "JSON multilinea con pretty-print",
+            "{\n  \"name\": \"read_file\",\n  \"arguments\": {\n    \"path\": \"config.py\"\n  }\n}",
+            true,
+        ),
+        (
+            "arguments anidados greenfield: files {path: content}",
+            r#"{"name": "write_file", "arguments": {"files": {"a.py": "x=1\n", "b.py": "y=2\n"}}}"#,
+            true,
+        ),
+        (
+            "nombre de herramienta inventado (debe parsear y fallar en dispatch)",
+            r#"{"name": "apply_patch_v2", "arguments": {"patch": "..."}}"#,
+            true,
+        ),
+        (
+            "prosa alrededor del JSON (greenfield tipico)",
+            "Voy a leer el fichero.\n{\"name\": \"read_file\", \"arguments\": {\"path\": \"config.py\"}}\nEso es todo.",
+            true,
+        ),
+        (
+            "tipos incorrectos: arguments como lista",
+            r#"{"name": "read_file", "arguments": ["config.py"]}"#,
+            false,
+        ),
+        (
+            "JSON truncado (finish_reason=length)",
+            r#"{"name": "read_file", "arguments": {"path": "conf"#,
+            false,
+        ),
+        (
+            "prosa sin ninguna llamada",
+            "No puedo ayudarte con eso.",
+            false,
+        ),
+    ]
+}
+
+#[test]
+fn measure_text_parser_on_real_shapes() {
+    let mut ok_expected = 0;
+    let mut ok_parsed = 0;
+    let mut failures: Vec<String> = Vec::new();
+    let mut false_positives: Vec<String> = Vec::new();
+
+    for (desc, output, should_parse) in corpus() {
+        let calls = parse_tool_calls_from_text(output);
+        let parsed = !calls.is_empty();
+
+        if should_parse {
+            ok_expected += 1;
+            if parsed {
+                ok_parsed += 1;
+            } else {
+                failures.push(format!("{desc}: NO parseado (se esperaba llamada)"));
+            }
+        } else if parsed {
+            false_positives.push(format!(
+                "{desc}: parseado {calls:?} (no debía producirse llamada)"
+            ));
+        }
+    }
+
+    let rate = ok_parsed as f64 / ok_expected as f64 * 100.0;
+    println!(
+        "parse_failure del parser de texto: {ok_parsed}/{ok_expected} = {rate:.1}% \
+         | falsos positivos: {}",
+        false_positives.len()
+    );
+    for f in &failures {
+        println!("  FALLO ESPERADO: {f}");
+    }
+    for f in &false_positives {
+        println!("  FALSO POSITIVO: {f}");
+    }
+
+    // Regla 15: el test debe poder fallar. Exigimos parseo de las formas que
+    // deben parsear y ausencia de llamada cuando no la hay.
+    assert!(
+        failures.is_empty(),
+        "el parser no acepta formas que el modelo emite: {failures:?}"
+    );
+    assert!(
+        false_positives.is_empty(),
+        "el parser inventa llamadas donde no las hay: {false_positives:?}"
+    );
+}

@@ -2406,6 +2406,39 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
             }
         }
     }
+    // Validación temprana antes de entrar en el bucle: `auto` siempre manda
+    // herramientas en modo nativo, así que la combinación con salida
+    // restringida es inválida. Fallar aquí da un mensaje claro y no gasta
+    // presupuesto; antes el campo se guardaba en una variable que el cliente
+    // ignoraba (`grammar`/`json_schema` eran un fallback silencioso).
+    if !no_native_tools {
+        let backend = crate::llm::infer_serving_backend(base_url);
+        let plan = crate::llm::plan_structured_output(
+            backend,
+            &opts.grammar.clone().filter(|g| !g.is_empty()),
+            &opts
+                .json_schema
+                .as_ref()
+                .filter(|s| !s.is_empty())
+                .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()),
+        );
+        match plan {
+            Err(e) => {
+                eprintln!("⛔ {e}");
+                std::process::exit(2);
+            }
+            Ok(crate::llm::StructuredOutput::None) => {}
+            Ok(_) => {
+                eprintln!(
+                    "⛔ `auto` envía herramientas en cada turno y la salida restringida \
+                     (`--grammar`/`--json-schema`) no se puede combinar con ellas: \
+                     en Ollama suprime las tool calls y en llama.cpp es un error. \
+                     Quita una de las dos opciones."
+                );
+                std::process::exit(2);
+            }
+        }
+    }
     if let Some(kv_cache) = &opts.kv_cache_type {
         if !kv_cache.is_empty() {
             // Pass KV cache type via the draft_model hack for now

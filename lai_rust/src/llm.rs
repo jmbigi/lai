@@ -101,6 +101,66 @@ pub(crate) fn infer_serving_backend(base_url: &str) -> &'static str {
     }
 }
 
+/// Cómo enviar la salida restringida a un backend concreto.
+///
+/// Medido el 2026-12-21 en Ollama 0.32.14 con `qwen2.5:1.5b`:
+/// - campo suelto `json_schema`  -> **ignorado** (devuelve "Banana" aunque el
+///   esquema exija `{"ok": true}`);
+/// - `response_format: {type: json_schema, ...}` -> **aplicado**
+///   (devuelve `{ "ok": true }`);
+/// - campo `grammar` (GBNF) -> **ignorado** (no hay API de gramáticas).
+///
+/// Por eso el payload no puede ser uno solo: depende del backend, y lo que no
+/// se puede aplicar debe fallar en vez de ignorarse en silencio (P1.19/P1.26).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum StructuredOutput {
+    /// No se restringe la salida.
+    None,
+    /// llama.cpp: campos nativos `grammar` (GBNF) y/o `json_schema`.
+    LlamaCpp {
+        grammar: Option<String>,
+        json_schema: Option<serde_json::Value>,
+    },
+    /// Ollama / OpenAI-compat: `response_format` con `json_schema`.
+    ResponseFormat { json_schema: serde_json::Value },
+}
+
+/// Decide cómo transmitir la restricción de salida según el backend.
+///
+/// Falla explícitamente cuando la combinación no se puede honrar:
+/// - `grammar` + `json_schema` a la vez (son alternativas excluyentes);
+/// - `grammar` (GBNF) en Ollama, que no expone gramáticas por API.
+pub(crate) fn plan_structured_output(
+    backend: &str,
+    grammar: &Option<String>,
+    json_schema: &Option<serde_json::Value>,
+) -> anyhow::Result<StructuredOutput> {
+    if grammar.is_some() && json_schema.is_some() {
+        anyhow::bail!("`grammar` y `json_schema` son mutuamente excluyentes; usa solo uno");
+    }
+    match (grammar, json_schema) {
+        (None, None) => Ok(StructuredOutput::None),
+        (Some(_), None) if backend == "ollama" => anyhow::bail!(
+            "Ollama no aplica gramáticas GBNF por API (medido en 0.32.14: el campo \
+             `grammar` se ignora). Usa `--json-schema` o sirve con llama.cpp \
+             (`--base-url http://127.0.0.1:8080/v1`)"
+        ),
+        (Some(gbnf), None) => Ok(StructuredOutput::LlamaCpp {
+            grammar: Some(gbnf.clone()),
+            json_schema: None,
+        }),
+        (None, Some(schema)) if backend == "ollama" => Ok(StructuredOutput::ResponseFormat {
+            json_schema: schema.clone(),
+        }),
+        (None, Some(schema)) => Ok(StructuredOutput::LlamaCpp {
+            grammar: None,
+            json_schema: Some(schema.clone()),
+        }),
+        // Inalcanzable: el caso (Some, Some) falla arriba con el bail.
+        (Some(_), Some(_)) => unreachable!("validado antes con bail"),
+    }
+}
+
 /// Formato observado de la llamada a herramientas en la respuesta del modelo.
 /// `text_candidate` es heurístico: el parser de texto decide después.
 pub(crate) fn classify_tool_call_format(message: &Message) -> &'static str {
@@ -240,8 +300,18 @@ pub struct ChatRequest {
     ///
     /// Alternativa a `grammar` usando JSON Schema. El servidor compila
     /// la gramática internamente. Mutuamente excluyente con `grammar`.
+    ///
+    /// Solo lo entiende llama.cpp: Ollama ignora este campo suelto y exige
+    /// `response_format` (medido 2026-12-21 en 0.32.14). `StructuredOutput`
+    /// decide cuál usar.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub json_schema: Option<serde_json::Value>,
+    /// Restricción de salida estilo OpenAI (`response_format`).
+    ///
+    /// Es el mecanismo que **sí** aplica Ollama. Se rellena a partir del
+    /// esquema pedido por el usuario; ver `plan_structured_output`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub response_format: Option<serde_json::Value>,
     /// Tipo de cuantización del KV cache (llama.cpp).
     ///
     /// Reduce memoria del KV cache: `q8_0` (8-bit), `q4_0` (4-bit), `fp16`, `fp8`, `fp32`.
@@ -274,6 +344,68 @@ pub struct ChatRequest {
     /// Ver Aider benchmark: qwen2.5-coder:32b 51.9% (2k) → 71.4% (8k).
     #[serde(skip_serializing_if = "Option::is_none", rename = "num_ctx")]
     pub context_window: Option<i32>,
+}
+
+impl ChatRequest {
+    /// Payload de un único turno de usuario con la restricción de salida ya
+    /// resuelta para el backend. Centraliza el mapeo `StructuredOutput` →
+    /// campos del payload para que no vuelva a haber un campo "decorativo".
+    fn single_prompt(
+        client: &LlmClient,
+        prompt: &str,
+        max_tokens: u32,
+        plan: StructuredOutput,
+    ) -> Self {
+        let (grammar, json_schema, response_format) = match plan {
+            StructuredOutput::None => (None, None, None),
+            StructuredOutput::LlamaCpp {
+                grammar,
+                json_schema,
+            } => (grammar, json_schema, None),
+            StructuredOutput::ResponseFormat { json_schema } => (
+                None,
+                None,
+                Some(serde_json::json!({
+                    "type": "json_schema",
+                    "json_schema": {
+                        "name": "lai_output",
+                        "strict": true,
+                        "schema": json_schema,
+                    }
+                })),
+            ),
+        };
+        Self {
+            model: client.model.clone(),
+            messages: vec![Message {
+                role: "user".to_string(),
+                content: prompt.to_string(),
+                tool_calls: None,
+                tool_call_id: None,
+                name: None,
+            }],
+            tools: None,
+            tool_choice: Some("none".to_string()),
+            stream: Some(false),
+            temperature: Some(client.temperature),
+            max_tokens: Some(max_tokens as i32),
+            top_p: Some(0.95),
+            top_k: Some(20),
+            chat_template_kwargs: Some(HashMap::from([(
+                "enable_thinking".into(),
+                serde_json::Value::Bool(false),
+            )])),
+            cache_prompt: Some(client.cache_prompt()),
+            draft_model: client.draft_model.clone(),
+            lora_adapter: client.lora_adapter.clone(),
+            grammar,
+            json_schema,
+            response_format,
+            kv_cache_type: client.kv_cache_type.clone(),
+            reasoning_effort: client.reasoning_effort.clone(),
+            context_window: ollama_num_ctx(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -452,6 +584,10 @@ pub struct NativeChatRequest {
     /// la gramática internamente. Mutuamente excluyente con `grammar`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub json_schema: Option<serde_json::Value>,
+    /// Restricción de salida estilo OpenAI; es la que aplica Ollama.
+    /// Ver `plan_structured_output`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub response_format: Option<serde_json::Value>,
     /// Tipo de cuantización del KV cache (llama.cpp).
     ///
     /// Reduce memoria del KV cache: `q8_0` (8-bit), `q4_0` (4-bit), `fp16`, `fp8`, `fp32`.
@@ -572,6 +708,11 @@ pub struct LlmClient {
     /// archivo .gguf o .safetensors compatible con llama.cpp --lora.
     /// Requiere llama.cpp con soporte de LoRA (--lora flag).
     lora_adapter: Option<String>,
+    /// Gramática GBNF pedida por el usuario. Solo la aplica llama.cpp.
+    grammar: Option<String>,
+    /// Esquema JSON pedido por el usuario. El mecanismo de transporte depende
+    /// del backend (`plan_structured_output`).
+    json_schema: Option<serde_json::Value>,
     /// Tipo de cuantización del KV cache (llama.cpp): q8_0, q4_0, fp16, fp8, fp32.
     kv_cache_type: Option<String>,
     /// Esfuerzo de razonamiento enviado al servidor (opt-in). `None` = no se
@@ -631,6 +772,8 @@ impl LlmClient {
             temperature: 0.7,
             draft_model: None,
             lora_adapter: None,
+            grammar: None,
+            json_schema: None,
             kv_cache_type: None,
             reasoning_effort: resolve_reasoning_effort(),
             supports_native_tools: std::env::var("LAI_NATIVE_TOOLS")
@@ -773,65 +916,39 @@ impl LlmClient {
     /// Útil para forzar JSON válido, llamadas a herramientas estructuradas,
     /// o formatos de salida específicos (ej. diff unificado).
     ///
-    /// Requiere llama.cpp con soporte de gramáticas (b4097+).
+    /// Solo llama.cpp aplica gramáticas; Ollama no las expone por API y
+    /// `plan_structured_output` lo rechaza en lugar de ignorarlo (P1.19).
     pub fn with_grammar(mut self, grammar: String) -> Self {
-        // Store in a way that can be used in requests
-        // For now we'll pass it per-request via a new method
-        self.draft_model = Some(format!("__GRAMMAR__{}", grammar)); // Hack to pass grammar
+        self.grammar = Some(grammar);
         self
     }
 
     /// Configura un esquema JSON para decodificación restringida.
     ///
-    /// Alternativa a GBNF usando JSON Schema. El servidor compila
-    /// la gramática internamente. Mutuamente excluyente con `grammar`.
-    ///
-    /// Requiere llama.cpp/Ollama con soporte de json_schema.
+    /// Alternativa a GBNF usando JSON Schema. El cliente elige el mecanismo
+    /// según el backend: `json_schema` en llama.cpp, `response_format` en
+    /// Ollama (que ignora el campo suelto; medido 2026-12-21 en 0.32.14).
     pub fn with_json_schema(mut self, schema: serde_json::Value) -> Self {
-        // Store as a special marker in draft_model
-        self.draft_model = Some(format!("__JSON_SCHEMA__{}", schema));
+        self.json_schema = Some(schema);
         self
     }
 
     /// Chat con gramática GBNF (para salida JSON estructurada).
     ///
-    /// Envía la gramática en el request a llama.cpp para forzar
-    /// que la salida siga la gramática especificada.
+    /// Falla si el backend es Ollama: no aplica gramáticas GBNF por API
+    /// (medido 2026-12-21 en 0.32.14). Mejor error accionable que silencio.
     pub async fn chat_with_grammar(
         &self,
         prompt: &str,
         grammar: &str,
         max_tokens: u32,
     ) -> Result<String> {
-        let payload = ChatRequest {
-            model: self.model.clone(),
-            messages: vec![Message {
-                role: "user".to_string(),
-                content: prompt.to_string(),
-                tool_calls: None,
-                tool_call_id: None,
-                name: None,
-            }],
-            tools: None,
-            tool_choice: Some("none".to_string()),
-            stream: Some(false),
-            temperature: Some(self.temperature),
-            max_tokens: Some(max_tokens as i32),
-            top_p: Some(0.95),
-            top_k: Some(20),
-            chat_template_kwargs: Some(HashMap::from([(
-                "enable_thinking".into(),
-                serde_json::Value::Bool(false),
-            )])),
-            cache_prompt: Some(self.cache_prompt()),
-            draft_model: self.draft_model.clone(),
-            lora_adapter: self.lora_adapter.clone(),
-            grammar: Some(grammar.to_string()),
-            json_schema: None,
-            kv_cache_type: self.kv_cache_type.clone(),
-            reasoning_effort: self.reasoning_effort.clone(),
-            context_window: ollama_num_ctx(),
-        };
+        let plan = plan_structured_output(
+            infer_serving_backend(&self.base_url),
+            &Some(grammar.to_string()),
+            &None,
+        )?;
+        let payload = ChatRequest::single_prompt(self, prompt, max_tokens, plan);
 
         let resp = self.chat_request()?.json(&payload).send().await?;
 
@@ -853,43 +970,20 @@ impl LlmClient {
 
     /// Chat con esquema JSON (para salida JSON estructurada).
     ///
-    /// Envía el esquema JSON en el request para forzar
-    /// que la salida sea JSON válido según el esquema.
+    /// Envía el esquema por el mecanismo que el backend realmente aplica:
+    /// `response_format` en Ollama, `json_schema` en llama.cpp.
     pub async fn chat_with_json_schema(
         &self,
         prompt: &str,
         schema: &serde_json::Value,
         max_tokens: u32,
     ) -> Result<String> {
-        let payload = ChatRequest {
-            model: self.model.clone(),
-            messages: vec![Message {
-                role: "user".to_string(),
-                content: prompt.to_string(),
-                tool_calls: None,
-                tool_call_id: None,
-                name: None,
-            }],
-            tools: None,
-            tool_choice: Some("none".to_string()),
-            stream: Some(false),
-            temperature: Some(self.temperature),
-            max_tokens: Some(max_tokens as i32),
-            top_p: Some(0.95),
-            top_k: Some(20),
-            chat_template_kwargs: Some(HashMap::from([(
-                "enable_thinking".into(),
-                serde_json::Value::Bool(false),
-            )])),
-            cache_prompt: Some(self.cache_prompt()),
-            draft_model: self.draft_model.clone(),
-            lora_adapter: self.lora_adapter.clone(),
-            grammar: None,
-            json_schema: Some(schema.clone()),
-            kv_cache_type: self.kv_cache_type.clone(),
-            reasoning_effort: self.reasoning_effort.clone(),
-            context_window: ollama_num_ctx(),
-        };
+        let plan = plan_structured_output(
+            infer_serving_backend(&self.base_url),
+            &None,
+            &Some(schema.clone()),
+        )?;
+        let payload = ChatRequest::single_prompt(self, prompt, max_tokens, plan);
 
         let resp = self.chat_request()?.json(&payload).send().await?;
 
@@ -918,6 +1012,12 @@ impl LlmClient {
         grammar: &str,
         max_tokens: u32,
     ) -> Result<ChatOutcome> {
+        // Mismo criterio que `chat_with_grammar`: Ollama no aplica GBNF.
+        plan_structured_output(
+            infer_serving_backend(&self.base_url),
+            &Some(grammar.to_string()),
+            &None,
+        )?;
         let payload = NativeChatRequest {
             model: self.model.clone(),
             messages,
@@ -937,6 +1037,7 @@ impl LlmClient {
             lora_adapter: self.lora_adapter.clone(),
             grammar: Some(grammar.to_string()),
             json_schema: None,
+            response_format: None,
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: ollama_num_ctx(),
             think: self.think,
@@ -1080,6 +1181,7 @@ impl LlmClient {
             lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: None,
+            response_format: None,
             kv_cache_type: self.kv_cache_type.clone(),
             reasoning_effort: self.reasoning_effort.clone(),
             context_window: ollama_num_ctx(),
@@ -1129,6 +1231,7 @@ impl LlmClient {
             lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: None,
+            response_format: None,
             kv_cache_type: self.kv_cache_type.clone(),
             reasoning_effort: self.reasoning_effort.clone(),
             context_window: ollama_num_ctx(),
@@ -1175,6 +1278,21 @@ impl LlmClient {
         tool_choice: Option<ToolChoice>,
         max_tokens: u32,
     ) -> Result<ChatOutcome> {
+        // Invariante `tools` ⊥ salida restringida. En llama.cpp la combinación
+        // lanza "Cannot use custom grammar constraints with tools"
+        // (llama.cpp #12034); en Ollama, `response_format` + `tools` suprime las
+        // tool calls (ollama #18944, #20531). Antes esto se cumplía por
+        // coincidencia (dos funciones distintas, ambas con None); ahora falla
+        // explícito para que nadie lo rompa sin enterarse (P1.19/P1.26).
+        if tools.as_ref().is_some_and(|t| !t.is_empty())
+            && (self.grammar.is_some() || self.json_schema.is_some())
+        {
+            anyhow::bail!(
+                "no se puede combinar tool calling con salida restringida \
+                 (`--grammar`/`--json-schema`): en Ollama suprime las tool calls \
+                 y en llama.cpp es un error. Quita una de las dos opciones"
+            );
+        }
         let payload = NativeChatRequest {
             model: self.model.clone(),
             messages,
@@ -1202,6 +1320,7 @@ impl LlmClient {
             lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: None,
+            response_format: None,
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: ollama_num_ctx(),
             think: self.think,
@@ -1384,6 +1503,7 @@ impl LlmClient {
             lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: None,
+            response_format: None,
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: ollama_num_ctx(),
             think: self.think,
@@ -1708,6 +1828,7 @@ impl LlmClient {
             lora_adapter: self.lora_adapter.clone(),
             grammar: None,
             json_schema: None,
+            response_format: None,
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: ollama_num_ctx(),
             think: self.think,
@@ -1765,6 +1886,97 @@ fn parse_tokenize_response(body: &serde_json::Value) -> Result<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// El invariante no puede depender de que dos funciones distintas pongan
+    /// `None` por casualidad: si alguien activa salida restringida en el
+    /// cliente y el bucle sigue mandando herramientas, debe fallar antes de
+    /// enviar la petición. En llama.cpp la combinación es error
+    /// (llama.cpp #12034) y en Ollama suprime las tool calls (#18944, #20531).
+    #[tokio::test]
+    async fn native_tools_and_structured_output_cannot_be_combined() {
+        let client = LlmClient::new("http://127.0.0.1:11434/v1".into(), "m".into())
+            .with_json_schema(serde_json::json!({"type": "object"}));
+        let err = client
+            .chat_with_native_tools(
+                vec![Message {
+                    role: "user".into(),
+                    content: "hola".into(),
+                    tool_calls: None,
+                    tool_call_id: None,
+                    name: None,
+                }],
+                Some(vec![ToolSchema {
+                    schema_type: "function".into(),
+                    function: FunctionSchema {
+                        name: "read_file".into(),
+                        description: "lee".into(),
+                        parameters: serde_json::json!({"type": "object"}),
+                    },
+                }]),
+                Some(ToolChoice::Auto),
+            )
+            .await
+            .expect_err("tools + json_schema debe fallar, no enviarse");
+        let msg = err.to_string();
+        assert!(msg.contains("tool calling"), "mensaje claro: {msg}");
+
+        // Sin herramientas la misma configuración es válida (no debe fallar
+        // por el guard: falla por red, que aquí no importa).
+        let client2 = LlmClient::new("http://127.0.0.1:1/v1".into(), "m".into())
+            .with_json_schema(serde_json::json!({"type": "object"}));
+        let err = client2
+            .chat_with_native_tools(vec![], None, None)
+            .await
+            .expect_err("endpoint inalcanzable");
+        assert!(
+            !err.to_string().contains("no se puede combinar"),
+            "sin tools el guard no debe dispararse: {err}"
+        );
+    }
+
+    /// Regresión 2026-12-21: `--grammar` y `--json-schema` se guardaban en
+    /// `draft_model` con marcadores `__GRAMMAR__`/`__JSON_SCHEMA__` y ese
+    /// marcador viajaba como modelo borrador. Ollama lo ignoraba en silencio
+    /// (medido: `draft_model"__GRAMMAR__..."` no cambia la salida), así que la
+    /// opción no hacía nada. Ahora son campos reales.
+    #[test]
+    fn grammar_and_schema_are_not_smuggled_through_draft_model() {
+        let client = LlmClient::new("http://127.0.0.1:8080/v1".into(), "m".into())
+            .with_grammar("root ::= \"a\"".into());
+        assert_eq!(
+            client.draft_model, None,
+            "grammar no debe tocar draft_model"
+        );
+        assert_eq!(client.grammar.as_deref(), Some("root ::= \"a\""));
+
+        let client = LlmClient::new("http://127.0.0.1:8080/v1".into(), "m".into())
+            .with_json_schema(serde_json::json!({"type": "object"}));
+        assert_eq!(client.draft_model, None, "schema no debe tocar draft_model");
+        assert!(client.json_schema.is_some());
+    }
+
+    /// El payload de Ollama debe llevar `response_format` y no el campo suelto
+    /// `json_schema`, que Ollama ignora (falsado 2026-12-21: con el campo suelto
+    /// el modelo respondió "Banana" pese al esquema; con `response_format`
+    /// respondió `{"ok": true}`).
+    #[test]
+    fn ollama_payload_uses_response_format_and_omits_loose_schema() {
+        let client = LlmClient::new("http://127.0.0.1:11434/v1".into(), "m".into());
+        let plan = plan_structured_output(
+            infer_serving_backend(&client.base_url),
+            &None,
+            &Some(serde_json::json!({"type": "object"})),
+        )
+        .unwrap();
+        let payload = ChatRequest::single_prompt(&client, "p", 64, plan);
+        let json = serde_json::to_value(&payload).unwrap();
+        assert!(json.get("json_schema").is_none(), "campo suelto ignorado");
+        assert_eq!(json["response_format"]["type"], "json_schema");
+        assert_eq!(
+            json["response_format"]["json_schema"]["schema"]["type"],
+            "object"
+        );
+    }
 
     /// Regresión 2026-12-18: el presupuesto de `lai` (LAI_CONTEXT_WINDOW) y el
     /// `num_ctx` enviado al servidor deben coincidir. Antes se enviaba 8192 fijo
@@ -2058,6 +2270,71 @@ mod tests {
     }
 
     #[test]
+    fn structured_output_uses_response_format_on_ollama() {
+        let schema = serde_json::json!({"type": "object"});
+        let plan = plan_structured_output("ollama", &None, &Some(schema.clone())).unwrap();
+        assert_eq!(
+            plan,
+            StructuredOutput::ResponseFormat {
+                json_schema: schema
+            },
+            "Ollama ignora el campo suelto `json_schema`; debe ir por response_format"
+        );
+    }
+
+    #[test]
+    fn structured_output_keeps_native_fields_on_llamacpp() {
+        let schema = serde_json::json!({"type": "object"});
+        let plan = plan_structured_output("llama.cpp", &None, &Some(schema.clone())).unwrap();
+        assert_eq!(
+            plan,
+            StructuredOutput::LlamaCpp {
+                grammar: None,
+                json_schema: Some(schema)
+            }
+        );
+        let plan =
+            plan_structured_output("llama.cpp", &Some("root ::= \"a\"".into()), &None).unwrap();
+        assert_eq!(
+            plan,
+            StructuredOutput::LlamaCpp {
+                grammar: Some("root ::= \"a\"".into()),
+                json_schema: None
+            }
+        );
+    }
+
+    #[test]
+    fn structured_output_rejects_grammar_on_ollama() {
+        // Medido: Ollama 0.32.14 ignora `grammar`. Fingir que se aplica es un
+        // fallback silencioso (P1.19); debe fallar con la alternativa.
+        let err = plan_structured_output("ollama", &Some("root ::= \"a\"".into()), &None)
+            .expect_err("grammar en Ollama debe fallar, no ignorarse");
+        let msg = err.to_string();
+        assert!(msg.contains("Ollama"), "mensaje accionable: {msg}");
+        assert!(msg.contains("json-schema"), "sugiere alternativa: {msg}");
+    }
+
+    #[test]
+    fn structured_output_rejects_grammar_and_schema_together() {
+        let err = plan_structured_output(
+            "llama.cpp",
+            &Some("root ::= \"a\"".into()),
+            &Some(serde_json::json!({"type": "object"})),
+        )
+        .expect_err("grammar+json_schema deben ser excluyentes");
+        assert!(err.to_string().contains("excluyentes"));
+    }
+
+    #[test]
+    fn structured_output_none_when_nothing_requested() {
+        assert_eq!(
+            plan_structured_output("ollama", &None, &None).unwrap(),
+            StructuredOutput::None
+        );
+    }
+
+    #[test]
     fn native_request_serializes_cache_prompt() {
         let payload = NativeChatRequest {
             model: "m".into(),
@@ -2075,6 +2352,7 @@ mod tests {
             lora_adapter: None,
             grammar: None,
             json_schema: None,
+            response_format: None,
             kv_cache_type: None,
             context_window: None,
             think: None,
@@ -2099,6 +2377,7 @@ mod tests {
             lora_adapter: None,
             grammar: None,
             json_schema: None,
+            response_format: None,
             kv_cache_type: None,
             context_window: None,
             think: None,
