@@ -227,3 +227,12 @@ bancos) junto a `guard_family` (CANARY3). La aceptación v3 exige no-regresión 
 los cinco guardianes y evidencia (p<0,05 o +6) en **al menos dos** de ellos.
 Motivo: el ciclo 2 mejoró CANARY3 pero no CANARY4 en L3b; un guardián de una
 sola familia no basta. El coste es una evaluación más por ciclo.
+
+## 16. Entrenamiento incremental desde el mejor (2026-12-21)
+
+`train_lora.py --resume-adapter` carga un `PeftModel` existente y sigue
+entrenando (LoRA standalone, misma base). Verificado con 1 paso real desde el
+candidato del ciclo 9. El servicio lo expone como hipótesis `resume_best` con
+predicción/falsación, y al promover copia `adapter_config.json` para que el
+mejor pueda reanudarse. Sirve para el objetivo de mejora gradual sin partir de
+cero en cada ciclo.
