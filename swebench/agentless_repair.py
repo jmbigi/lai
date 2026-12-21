@@ -209,6 +209,77 @@ def attempt_diff(root, problem, keywords, model, base_url, previous_error=None):
     return False, error
 
 
+def extract_json_object(answer):
+    text = answer.strip()
+    fenced = re.search(r"```(?:json)?\n(.*?)```", text, re.S)
+    if fenced:
+        text = fenced.group(1)
+    start = text.find("{")
+    end = text.rfind("}")
+    if start == -1 or end <= start:
+        return None
+    try:
+        return json.loads(text[start:end + 1])
+    except ValueError:
+        return None
+
+
+def attempt_lines(root, problem, keywords, model, base_url, previous_error=None):
+    target, score = pick_target(root, keywords)
+    if target is None or not target.is_file():
+        print("AGENTLESS_LINES_NO_TARGET")
+        return False, "sin objetivo"
+    try:
+        original = target.read_text(encoding="utf-8", errors="ignore")
+    except OSError as exc:
+        print(f"AGENTLESS_LINES_READ_ERROR {exc}")
+        return False, str(exc)
+    lines = original.splitlines()
+    line_no = best_line(original, keywords)
+    window_start = max(1, line_no - 40)
+    window_end = min(len(lines), line_no + 40)
+    window = "\n".join(
+        f"{number}: {lines[number - 1]}" for number in range(window_start, window_end + 1)
+    )
+    rel = os.path.relpath(str(target), str(root))
+    system = (
+        "You are an expert software engineer. Return ONLY a JSON object with keys "
+        "start_line, end_line and new_content. The lines are 1-based and refer to "
+        "the numbered window you receive. new_content is the complete corrected "
+        "text for that inclusive range. Do not use markdown or explanations."
+    )
+    user = (
+        f"ISSUE:\n{problem}\n\nFILE: {rel}\n\nNUMBERED WINDOW:\n{window}\n"
+    )
+    if previous_error:
+        user += f"\nYour previous JSON did not compile: {previous_error}\nFix it.\n"
+    answer = chat(base_url, model, system, user, max_tokens=2048)
+    data = extract_json_object(answer)
+    if not data:
+        print("AGENTLESS_LINES_INVALID_JSON")
+        return False, "JSON inválido"
+    try:
+        start = int(data["start_line"])
+        end = int(data["end_line"])
+        new_content = str(data["new_content"])
+    except (KeyError, TypeError, ValueError) as exc:
+        print(f"AGENTLESS_LINES_BAD_FIELDS {exc}")
+        return False, str(exc)
+    if not (1 <= start <= end <= len(lines)):
+        error = f"rango fuera de límites: {start}-{end} de {len(lines)}"
+        print(f"AGENTLESS_LINES_BAD_RANGE {error}")
+        return False, error
+    rebuilt = lines[:start - 1] + new_content.splitlines() + lines[end:]
+    candidate = "\n".join(rebuilt) + "\n"
+    ok, error = valid_python(candidate)
+    if not ok:
+        print(f"AGENTLESS_LINES_SYNTAX_ERROR {error}")
+        return False, error
+    target.write_text(candidate, encoding="utf-8")
+    print(f"AGENTLESS_LINES_APPLIED {rel} lines {start}-{end} (score {score})")
+    return True, ""
+
+
 def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else "/testbed")
     problem = Path(sys.argv[2] if len(sys.argv) > 2 else "/tmp/lai_problem.txt").read_text(
@@ -222,7 +293,11 @@ def main():
     if not keywords:
         print("AGENTLESS_NO_KEYWORDS")
         return 0
-    if mode == "diff":
+    if mode == "lines":
+        result = attempt_lines(root, problem, keywords, model, base_url)
+        if not result[0]:
+            attempt_lines(root, problem, keywords, model, base_url, previous_error=result[1])
+    elif mode == "diff":
         result = attempt_diff(root, problem, keywords, model, base_url)
         if not result[0]:
             attempt_diff(root, problem, keywords, model, base_url, previous_error=result[1])

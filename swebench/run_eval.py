@@ -833,7 +833,7 @@ def main() -> int:
                         help="Pista determinista de localización (archivos candidatos por palabras clave del issue)")
     parser.add_argument("--agentless", action="store_true",
                         help="Modo Agentless: localizar bloque y pedir bloque corregido completo (sin tool calls)")
-    parser.add_argument("--agentless-mode", choices=["block", "diff"], default="block",
+    parser.add_argument("--agentless-mode", choices=["block", "diff", "lines"], default="block",
                         help="Agentless: bloque completo o diff unificado")
     parser.add_argument(
         "--context-window",

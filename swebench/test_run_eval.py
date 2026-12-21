@@ -497,3 +497,19 @@ def test_locate_hint_script_ranks_files(tmp_path):
     assert "pkg/base.py" in out
     assert "pkg/other.py" not in out
     assert "L2:" in out
+
+
+def test_agentless_extract_json_object():
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent / "agentless_repair.py"
+    sys.path.insert(0, str(path.parent))
+    spec = importlib.util.spec_from_file_location("agentless_mod", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    data = module.extract_json_object('```json\n{"start_line": 2, "end_line": 3, "new_content": "x"}\n```')
+    assert data["start_line"] == 2 and data["new_content"] == "x"
+    assert module.extract_json_object("sin json") is None
