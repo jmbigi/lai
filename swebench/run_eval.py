@@ -550,7 +550,7 @@ def validate_env_item(item: str) -> str:
 STOPWORDS = {
     "this", "that", "with", "from", "when", "what", "which", "should", "issue",
     "error", "using", "there", "their", "would", "could", "because", "instead",
-    "after", "before", "https", "would", "about", "into", "than", "then",
+    "after", "before", "https", "about", "into", "than", "then",
 }
 
 
