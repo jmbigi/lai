@@ -6831,7 +6831,14 @@ fn parse_cli_tool_calls(response: &str) -> Vec<Value> {
     calls
 }
 
-const PYTHON_CALL_TOOLS: &[&str] = &["write_file", "replace_lines", "run_command", "bash"];
+const PYTHON_CALL_TOOLS: &[&str] = &[
+    "write_file",
+    "replace_lines",
+    "run_command",
+    "bash",
+    "read_file",
+    "list_dir",
+];
 
 /// Fallback para llamadas literales con sintaxis de función Python dentro de
 /// texto o vallas de código, p. ej. `write_file("a.py", """...""")`.
@@ -7200,6 +7207,18 @@ fn build_python_call(tool: &str, inner: &str) -> Option<Value> {
                 return None;
             }
             serde_json::json!({ "command": command })
+        }
+        "read_file" => {
+            let path = string_from(&["path", "file", "filename"], 0)?;
+            if path.is_empty() {
+                return None;
+            }
+            serde_json::json!({ "path": path })
+        }
+        "list_dir" => {
+            let path =
+                string_from(&["path", "dir", "directory"], 0).unwrap_or_else(|| ".".to_string());
+            serde_json::json!({ "path": path })
         }
         _ => return None,
     };
@@ -10290,6 +10309,27 @@ write_file("a.txt", "hola")
         assert_eq!(calls[0]["tool"], "write_file");
         assert_eq!(calls[0]["arguments"]["path"], "a.txt");
         assert_eq!(calls[0]["arguments"]["content"], "hola");
+    }
+
+    #[test]
+    fn parses_python_style_read_only_tool_calls() {
+        let calls = parse_python_call_tool_calls(r#"list_dir(".")"#);
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert_eq!(calls[0]["tool"], "list_dir");
+        assert_eq!(calls[0]["arguments"]["path"], ".");
+
+        let text = r#"```python
+read_file("saludo.py")
+```"#;
+        let calls = parse_tool_calls_from_text(text);
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert_eq!(calls[0]["tool"], "read_file");
+        assert_eq!(calls[0]["arguments"]["path"], "saludo.py");
+
+        let calls = parse_python_call_tool_calls(r#"read_file(path="x.py")"#);
+        assert_eq!(calls.len(), 1, "{calls:?}");
+        assert_eq!(calls[0]["tool"], "read_file");
+        assert_eq!(calls[0]["arguments"]["path"], "x.py");
     }
 }
 

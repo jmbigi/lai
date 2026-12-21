@@ -616,4 +616,13 @@ Assisted-by: Command Code (commandcode.ai)
 - **Trazabilidad**: fuentes primarias de tool calling local en el preregistro H10 (`4cddd65`); parser y smoke real greenfield previos en `df46a59`, `3e5257c`, `6ee6113`.
 - **Alcance**: no se ejecutó la campaña real n=30 ni se movió #6. En la última revisión el productor tenía `agentic_ab.py`/`lai-svc-cand-6:latest` y procesos `target/release/lai auto` activos; lanzar GPU en paralelo habría introducido contención/timeouts y invalidado mediciones. No se agregó `routing.rs` WIP, `dataset.jsonl`, `recovery_v11_stats.json`, runs L1/L2/L3/L3b, knowledge, `plan.md`, `scripts/infra_check.sh` ni `.commandcode/taste/taste.md`: son trabajo/runtime de otra sesión o archivos gestionados por el sistema; una autorización amplia no sustituye revisión explícita ni cierre del productor para datos compartidos.
 
+---
+
+## Addendum 2026-12-20 (37) — Cobertura read-only del fallback Python-prosa
+
+**Regla 10/15/22/26/31.** El fallback de llamadas literales Python en texto se amplía de `write_file`/`replace_lines`/`run_command`/`bash` a `read_file`/`list_dir`, cubriendo la misma clase de emisión en prosa observada en greenfield para herramientas de solo lectura. Solo se mapean argumentos mínimos de ruta; no se parsean ni heredan banderas sensibles (`allow_sensitive_read`, `sandbox`, `allow_*`), y la llamada pasa por el dispatch, la política y el registro de herramientas existentes.
+
+- **Verificación offline**: `rustfmt --edition 2021 src/commands.rs` OK; `cargo test --lib python` → **22 passed**, 0 failed, 1 ignored, incluida `parses_python_style_read_only_tool_calls`. No se ejecutó modelo ni campaña GPU.
+- **Alcance**: robustez del parser, no medición H10 n=30; `#6` sigue 80. No se toca runtime ni WIP del productor.
+
 Assisted-by: Command Code (commandcode.ai)
