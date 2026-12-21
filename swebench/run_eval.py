@@ -117,7 +117,7 @@ def slug(model: str) -> str:
     return value.strip("._-") or "model"
 
 
-def build_task(instance: dict, profile: str = "full") -> str:
+def build_task(instance: dict, profile: str = "full", edit_hint: bool = False) -> str:
     """Enmarca el issue como tarea de ingeniería, igual que hacen los agentes SWE-bench.
 
     Sin este encuadre los modelos pequeños responden con un análisis en prosa en
@@ -141,6 +141,14 @@ def build_task(instance: dict, profile: str = "full") -> str:
             "- For large repositories, use grep to locate the relevant symbols and "
             "read_file with start_line/end_line instead of reading whole files.\n"
         )
+        if edit_hint:
+            edit_rules += (
+                "- If `edit` fails because the fragment is not found, read_file the "
+                "target and then use `replace_lines` with a line range or `write_file` "
+                "with the complete corrected content. Never repeat the same failing edit.\n"
+                "- For files under ~120 lines, prefer `write_file` with the full "
+                "corrected content after reading them.\n"
+            )
     return (
         "You are an expert software engineer working inside the repository at /testbed "
         "(your current working directory).\n\n"
@@ -551,10 +559,11 @@ def run_instance(
     context_window: int | None = None,
     tool_rag: bool = False,
     extra_env: list[str] | None = None,
+    edit_hint: bool = False,
 ) -> dict:
     iid = instance["instance_id"]
     image = image_name(instance)
-    problem = build_task(instance, profile)
+    problem = build_task(instance, profile, edit_hint)
 
     # Archivo único por ejecución: evita colisiones entre corridas paralelas.
     problem_dir = LOGS / "problems"
@@ -754,6 +763,8 @@ def main() -> int:
         help="Perfil de herramientas del agente (bash = una sola herramienta)",
     )
     parser.add_argument("--scaffolding-version", help="Versión del andamiaje del agente (ej: 'lai-auto-v1.2')")
+    parser.add_argument("--edit-hint", action="store_true",
+                        help="Scaffold v2: guía para recuperarse de edit_not_found (replace_lines/write_file)")
     parser.add_argument(
         "--context-window",
         type=int,
@@ -882,6 +893,7 @@ def main() -> int:
             args.context_window or None,
             args.tool_rag,
             args.env,
+            edit_hint=args.edit_hint,
         )
         ran += 1
 

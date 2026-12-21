@@ -451,3 +451,14 @@ def test_summary_counts_only_this_run():
     # El bucle de conteo debe acotarse a `pending`, no a todo `meta`.
     assert 'run_ids = {inst["instance_id"] for inst in pending}' in source
     assert "for iid in run_ids:" in source
+
+
+def test_edit_hint_adds_recovery_rules():
+    from run_eval import build_task
+
+    instance = {"instance_id": "x", "problem_statement": "p", "FAIL_TO_PASS": "[]"}
+    base = build_task(instance, "full", False)
+    hinted = build_task(instance, "full", True)
+    assert "Never repeat" not in base
+    assert "Never repeat" in hinted
+    assert "replace_lines" in hinted
