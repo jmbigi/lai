@@ -11,7 +11,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use uuid::Uuid;
 
 /// Helper macro for creating HashMaps with serde_json::Value
@@ -2962,6 +2962,15 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
             }
         }
 
+        // El guard de sesión se comprueba antes de la llamada, pero una
+        // inferencia ya enviada podía seguir viva y superar `--max-seconds`.
+        // Se aplica el tiempo restante como timeout HTTP (mínimo 1 s para no
+        // convertir una reserva casi agotada en un fallo instantáneo).
+        let remaining = session_budget
+            .remaining_duration()
+            .max(std::time::Duration::from_secs(1));
+        llm = llm.with_request_timeout(Some(remaining));
+
         let used_streaming = streaming && llm.supports_native_tools();
         let result = if llm.supports_native_tools() {
             if streaming {
@@ -5297,30 +5306,47 @@ fn missing_path_hint_with(message: &str, cwd: Option<&Path>) -> Option<String> {
 /// exista y lista hasta 8 archivos cuyo nombre comparte prefijo o sufijo con el
 /// inventado; si no hay parecido, lista los primeros 8 del directorio. Todo
 /// sale del sistema de archivos: no se inventa ninguna ruta.
-fn nearby_files_hint(message: &str, root: &Path) -> Option<String> {
-    let tail = message
-        .split_once(':')
+fn error_path_from_message(message: &str) -> Option<&str> {
+    // El encabezado de estos errores es "<herramienta> <ruta>: <detalle>".
+    // Separar por ": " y no por ':' evita cortar la unidad de Windows (`C:`).
+    let header = message
+        .split_once(": ")
         .map(|(head, _)| head)
         .unwrap_or(message);
-    let raw = tail.split_whitespace().last()?.trim_matches('"');
-    if raw.is_empty() {
+    let (tool, raw) = header.split_once(' ')?;
+    if tool.is_empty() {
         return None;
     }
-    let cleaned = raw.trim_start_matches('/');
-    // Si la ruta es absoluta y cae dentro del workspace, se hace relativa.
-    let rel = match cleaned.strip_prefix(root.to_string_lossy().trim_start_matches('/')) {
-        Some(rest) => rest.trim_start_matches('/').to_string(),
-        None => cleaned.to_string(),
+    let raw = raw.trim().trim_matches('"');
+    (!raw.is_empty()).then_some(raw)
+}
+
+fn nearby_files_hint(message: &str, root: &Path) -> Option<String> {
+    let raw = error_path_from_message(message)?;
+    let raw_path = Path::new(raw);
+    // Solo se buscan candidatos dentro del workspace. Las rutas absolutas se
+    // comparan por componentes (Path::strip_prefix), no por texto: así funciona
+    // con `C:\...` y con separadores mezclados.
+    let rel = if raw_path.is_absolute() {
+        raw_path.strip_prefix(root).ok()?.to_path_buf()
+    } else {
+        raw_path.to_path_buf()
     };
-    let wanted = Path::new(&rel);
-    let wanted_name = wanted.file_name()?.to_string_lossy().to_ascii_lowercase();
+    let wanted_name = rel.file_name()?.to_string_lossy().to_ascii_lowercase();
     let mut dir = root.to_path_buf();
-    for component in wanted.parent()?.components() {
-        let next = dir.join(component);
-        if next.is_dir() {
-            dir = next;
-        } else {
-            break;
+    for component in rel.parent()?.components() {
+        match component {
+            Component::Normal(part) => {
+                let next = dir.join(part);
+                if next.is_dir() {
+                    dir = next;
+                } else {
+                    break;
+                }
+            }
+            Component::CurDir => {}
+            // No se sale del workspace ni se aceptan rutas con prefijo/raíz.
+            Component::Prefix(_) | Component::RootDir | Component::ParentDir => return None,
         }
     }
     let mut files: Vec<(u8, u8, String)> = Vec::new();
@@ -5359,10 +5385,19 @@ fn nearby_files_hint(message: &str, root: &Path) -> Option<String> {
         .take(8)
         .map(|(_, _, name)| name.clone())
         .collect();
+    // Se unen componentes con `/` en vez de sustituir `\\` en el texto: una
+    // barra invertida puede ser parte legítima de un nombre en Unix.
     let dir_rel = dir
         .strip_prefix(root)
+        .ok()
         .map(|p| {
-            p.display().to_string().replace('\\', "/") // ruta portable en la pista (sin separadores de SO)
+            p.components()
+                .filter_map(|component| match component {
+                    Component::Normal(part) => Some(part.to_string_lossy().into_owned()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join("/")
         })
         .unwrap_or_default();
     let where_ = if dir_rel.is_empty() {
@@ -5408,15 +5443,8 @@ fn tool_name_path(message: &str) -> Option<String> {
     if !(lower.contains("no such file or directory") || lower.contains("os error 2")) {
         return None;
     }
-    let tail = message
-        .split_once(':')
-        .map(|(head, _)| head)
-        .unwrap_or(message);
-    let path = tail.split_whitespace().last()?.trim_matches('"');
-    if path.is_empty() {
-        return None;
-    }
-    let base = path.rsplit('/').next().unwrap_or(path);
+    let path = error_path_from_message(message)?;
+    let base = path.rsplit(['/', '\\']).next().unwrap_or(path);
     let stem = base.split('.').next().unwrap_or(base).to_ascii_lowercase();
     if TOOL_NAME_STEMS.contains(&stem.as_str()) {
         Some(path.to_string())
@@ -5481,7 +5509,10 @@ fn tool_name_as_path_hint_with(message: &str, cwd: &Path, enabled: bool) -> Opti
 /// crear un archivo nuevo o leer/editar uno existente.
 fn directory_as_file_hint(message: &str, cwd: &Path) -> Option<String> {
     let lower = message.to_ascii_lowercase();
-    if !(lower.contains("is a directory") || lower.contains("os error 21")) {
+    if !(lower.contains("is a directory")
+        || lower.contains("os error 21")
+        || lower.contains("es un directorio"))
+    {
         return None;
     }
     let mut entries: Vec<String> = std::fs::read_dir(cwd)
@@ -13012,6 +13043,51 @@ mod project_verification_tests {
         assert!(!plain.contains("separable.py"));
     }
 
+    /// Regresión 2026-12-22: el encabezado se separaba por `:`, así que una
+    /// ruta absoluta de Windows (`C:\...`) quedaba truncada en `C`; además el
+    /// strip por texto dejaba un `\` inicial. La ruta debe interpretarse por
+    /// componentes y listar el directorio real.
+    #[test]
+    fn missing_path_hint_handles_absolute_paths() {
+        let dir = tempfile::tempdir().unwrap();
+        let modeling = dir.path().join("astropy").join("modeling");
+        std::fs::create_dir_all(&modeling).unwrap();
+        std::fs::write(modeling.join("separable.py"), "# real\n").unwrap();
+
+        let missing = modeling.join("compound.py");
+        let msg = format!(
+            "edit {}: No such file or directory (os error 2)",
+            missing.display()
+        );
+        let hint = missing_path_hint_with(&msg, Some(dir.path())).expect("pista");
+        assert!(hint.contains("separable.py"), "{hint}");
+        assert!(hint.contains("astropy/modeling"), "{hint}");
+
+        // La ruta puede contener espacios: no debe quedarse solo con el
+        // último token del encabezado.
+        let spaced = dir.path().join("astropy").join("my project");
+        std::fs::create_dir_all(&spaced).unwrap();
+        std::fs::write(spaced.join("separable.py"), "# con espacios\n").unwrap();
+        let spaced_msg = format!(
+            "edit {}: No such file or directory (os error 2)",
+            spaced.join("compound.py").display()
+        );
+        let spaced_hint = missing_path_hint_with(&spaced_msg, Some(dir.path())).expect("pista");
+        assert!(spaced_hint.contains("astropy/my project"), "{spaced_hint}");
+        assert!(spaced_hint.contains("separable.py"), "{spaced_hint}");
+
+        // Una ruta absoluta fuera del workspace no lista nada ajeno.
+        let outside = tempfile::tempdir().unwrap();
+        let outside_file = outside.path().join("secreto.py");
+        std::fs::write(&outside_file, "# ajeno\n").unwrap();
+        let outside_msg = format!(
+            "edit {}: No such file or directory (os error 2)",
+            outside_file.display()
+        );
+        let outside_hint = missing_path_hint_with(&outside_msg, Some(dir.path())).expect("pista");
+        assert!(!outside_hint.contains("secreto.py"), "{outside_hint}");
+    }
+
     /// Regresión 2026-12-18: el modelo pequeño usaba el directorio del proyecto
     /// como `path` de read_file/edit (`Is a directory`). La pista lista el
     /// contenido real del directorio y pide una ruta de archivo.
@@ -13028,6 +13104,16 @@ mod project_verification_tests {
         assert!(hint.contains("nota.txt"));
         assert!(hint.contains("src/"));
         assert!(hint.contains("write_file"));
+
+        // Los guards propios de read_file/write_file emiten el mensaje en
+        // español; la pista debe activarse igual que con el error del SO.
+        let spanish = directory_as_file_hint(
+            "read_file /tmp/x: la ruta es un directorio, no un archivo. Usa list_dir.",
+            dir.path(),
+        )
+        .expect("el mensaje español también debe activar la pista");
+        assert!(spanish.contains("nota.txt"), "{spanish}");
+        assert!(spanish.contains("src/"), "{spanish}");
 
         assert!(directory_as_file_hint("otra cosa", dir.path()).is_none());
     }
@@ -13740,6 +13826,13 @@ mod repair_and_verify_tests {
 
         let md = "read_file todo.md: No such file or directory (os error 2)";
         assert!(tool_name_as_path_hint_with(md, dir.path(), true).is_some());
+
+        // Ruta absoluta: en Windows el nombre base se separa con `\`, no `/`.
+        let absolute = format!(
+            "edit {}: No such file or directory (os error 2)",
+            dir.path().join("todo.md").display()
+        );
+        assert!(tool_name_as_path_hint_with(&absolute, dir.path(), true).is_some());
 
         // `time.py` cuando la tarea pide `tiempo.py` NO es confusión de
         // herramienta sino traducción del nombre: fuera del alcance de esta

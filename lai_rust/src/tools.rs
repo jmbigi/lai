@@ -3215,6 +3215,29 @@ mod tests {
     }
 
     #[test]
+    fn read_file_rejects_directories_with_an_actionable_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let subdir = dir.path().join("src");
+        fs::create_dir(&subdir).unwrap();
+        fs::write(subdir.join("main.rs"), "fn main() {}\n").unwrap();
+
+        let err = read_file_tool(&args(json!({"path": subdir.to_string_lossy()})))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("es un directorio"), "{err}");
+        assert!(err.contains("list_dir"), "{err}");
+        assert!(subdir.is_dir());
+
+        // La misma guarda debe aplicar cuando la ruta relativa se resuelve
+        // contra el working_dir del contexto.
+        let working_dir = dir.path().to_string_lossy().to_string();
+        let err = read_file_tool_in(&args(json!({"path": "src"})), Some(&working_dir))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("es un directorio"), "{err}");
+    }
+
+    #[test]
     fn grep_supports_regex_case_and_glob_and_skips_noise() {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir_all(dir.path().join("src")).unwrap();
@@ -3403,6 +3426,28 @@ mod tests {
         })))
         .unwrap();
         assert_eq!(fs::read_to_string(&new_file).unwrap(), "new content\n");
+    }
+
+    #[test]
+    fn write_file_rejects_a_directory_target_without_touching_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("carpeta");
+        fs::create_dir(&target).unwrap();
+        fs::write(target.join("keep.txt"), "intacto\n").unwrap();
+
+        let err = write_file_tool(&args(json!({
+            "path": target.to_string_lossy(),
+            "content": "no debe escribirse\n"
+        })))
+        .unwrap_err()
+        .to_string();
+
+        assert!(err.contains("es un directorio"), "{err}");
+        assert!(target.is_dir(), "el directorio debe seguir existiendo");
+        assert_eq!(
+            fs::read_to_string(target.join("keep.txt")).unwrap(),
+            "intacto\n"
+        );
     }
 
     /// Regresión: una reescritura whole-file que corrige el cuerpo de una

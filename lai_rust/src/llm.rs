@@ -794,6 +794,11 @@ pub struct LlmClient {
     /// también es una petición saliente y debe respetar la Regla 4.
     allow_remote_redirects: Arc<AtomicBool>,
     client: reqwest::Client,
+    /// Timeout opcional para cada petición HTTP. `None` conserva el
+    /// comportamiento previo (sin límite explícito); `auto` lo fija desde el
+    /// presupuesto restante para que `--max-seconds` también acote una
+    /// inferencia en vuelo.
+    request_timeout: Option<std::time::Duration>,
     /// Algunos modelos (ej. deepseek-coder-v2:16b) no soportan tool calling
     /// nativo. Cuando es false, lai no envía el campo `tools` en la petición
     /// HTTP y en su lugar inyecta las descripciones de herramientas en el
@@ -858,9 +863,20 @@ impl LlmClient {
                 .unwrap_or(true),
             allow_remote_redirects,
             client,
+            request_timeout: None,
             task_id: "unknown_task".to_string(),
             think: resolve_think(),
         }
+    }
+
+    /// Acota cada petición HTTP con un timeout explícito.
+    ///
+    /// Sin él, una inferencia colgada podía superar `--max-seconds`: el
+    /// presupuesto se comprueba antes de la llamada, pero no puede interrumpir
+    /// una petición ya enviada. `None` mantiene el comportamiento anterior.
+    pub fn with_request_timeout(mut self, timeout: Option<std::time::Duration>) -> Self {
+        self.request_timeout = timeout;
+        self
     }
 
     /// Asocia las llamadas del cliente a una tarea concreta para que la
@@ -1267,10 +1283,13 @@ impl LlmClient {
     /// si usa la estimación por caracteres.
     pub async fn count_tokens(&self, content: &str) -> Result<usize> {
         self.check_endpoint()?;
-        let request = self
+        let mut request = self
             .client
             .post(format!("{}/tokenize", self.base_url))
             .json(&serde_json::json!({ "content": content }));
+        if let Some(timeout) = self.request_timeout {
+            request = request.timeout(timeout);
+        }
         let request = match &self.api_key {
             Some(key) => request.bearer_auth(key),
             None => request,
@@ -1286,9 +1305,12 @@ impl LlmClient {
 
     fn chat_request(&self) -> Result<reqwest::RequestBuilder> {
         self.check_endpoint()?;
-        let request = self
+        let mut request = self
             .client
             .post(format!("{}/chat/completions", self.base_url));
+        if let Some(timeout) = self.request_timeout {
+            request = request.timeout(timeout);
+        }
         Ok(match &self.api_key {
             Some(key) => request.bearer_auth(key),
             None => request,
@@ -2079,6 +2101,41 @@ mod tests {
             !err.to_string().contains("no se puede combinar"),
             "sin tools el guard no debe dispararse: {err}"
         );
+    }
+
+    /// Un servidor que acepta la conexión pero no responde no debe bloquear
+    /// `auto` más allá de `--max-seconds`. Antes `reqwest` no tenía timeout y
+    /// una inferencia colgada podía quedar viva indefinidamente.
+    #[tokio::test]
+    async fn request_timeout_aborts_a_stalled_inference() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            if let Ok((_stream, _)) = listener.accept() {
+                std::thread::sleep(std::time::Duration::from_millis(700));
+            }
+        });
+
+        let client = LlmClient::new(format!("http://{addr}/v1"), "m".into())
+            .with_request_timeout(Some(std::time::Duration::from_millis(100)));
+        let started = std::time::Instant::now();
+        let err = client
+            .chat("hola")
+            .await
+            .expect_err("la petición debe abortar por timeout");
+        assert!(
+            started.elapsed() < std::time::Duration::from_millis(700),
+            "el timeout debe cortar antes de que el servidor responda: {:?}",
+            started.elapsed()
+        );
+        let request_error = err
+            .downcast_ref::<reqwest::Error>()
+            .expect("el error debe venir de reqwest");
+        assert!(
+            request_error.is_timeout(),
+            "se esperaba un timeout de reqwest: {err:?}"
+        );
+        server.join().unwrap();
     }
 
     /// Regresión 2026-12-21: `--grammar` y `--json-schema` se guardaban en
