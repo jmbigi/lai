@@ -3451,3 +3451,21 @@
     siempre bajo que condicion (logging activo o no) se clasifico.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-193
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    Se propuso `suspected_dropped` para eval>0 + content vacio + tool_calls null
+    sin raw, pero esa firma es compatible con descarte del parser, thinking
+    residual y hold-back de stop-strings. Atribuirla a descarte reintroduce el
+    error de rondas anteriores (era thinking starvation). Ademas se dudaba de si
+    /v1 honra logprobs; medido: en 0.32.14 lo devuelve poblado (16 entradas).
+  recomendacion: >-
+    Una firma ambigua no se convierte en etiqueta: dejar la categoria en
+    `unknown` y registrar la coincidencia en un campo aparte (`signature_match`)
+    que no afirme la causa. Verificar en el cable si el endpoint honra el campo
+    antes de descartar el instrumento por documentacion de otra version.
+  estado: implementada
+  fecha: 2026-12-21

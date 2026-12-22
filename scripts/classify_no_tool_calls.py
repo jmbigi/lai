@@ -10,10 +10,10 @@ causas distintas:
   descartó.
 - `thinking_starvation`: el modelo gastó el presupuesto en razonamiento
   (`think` activo) y no llegó a emitir la llamada.
-- `suspected_dropped`: `eval_count > 0` con `content` vacío, sin `tool_calls`
-  y **sin raw disponible**. Es la firma exacta de ollama #19187 (medido: sin
-  `logprobs` el descarte ocurre igual, `eval 193`, sin raw). No es evidencia
-  positiva, pero no es «el modelo no dijo nada».
+- `unknown`: `eval_count > 0` con `content` vacío, sin `tool_calls` y sin raw.
+  La firma coincide con #19187 **y** con thinking residual **y** con hold-back
+  de stop-strings; sin evidencia positiva no se atribuye a ninguna. El campo
+  `signature_match` registra la coincidencia sin afirmarla.
 - `server_dropped`: el servidor recibió/generó una llamada y no la entregó. Se
   detecta con `logprobs` (texto crudo generado) o con `eval_count > 0` y
   `content == ""` + `tool_calls == null`. Medido en ollama #19187: el modelo emite
@@ -121,11 +121,11 @@ def classify(case: dict) -> str:
         # inferir sin evidencia positiva.
         return "thinking_starvation" if think else "no_tool_call"
     if eval_count > 0:
-        # Sin texto crudo: la firma `eval>0 + content vacio + sin tool_calls` es
-        # exactamente la de ollama #19187 (medido: sin `logprobs` el descarte
-        # ocurre igual, con eval 193 y sin raw). No hay evidencia POSITIVA, pero
-        # tampoco es "el modelo no dijo nada": se marca como sospecha.
-        return "suspected_dropped"
+        # Sin texto crudo: la firma `eval>0 + content vacio + sin tool_calls`
+        # coincide con #19187, PERO tambien con thinking residual y con
+        # hold-back de stop-strings. Sin evidencia positiva no se afirma nada:
+        # `unknown` (la firma queda en `signature_match`, no en la etiqueta).
+        return "unknown"
     return "empty"  # sin tokens: no generó nada
 
 
@@ -199,6 +199,12 @@ def main(argv: list[str] | None = None) -> int:
                     }
                 case["expected"] = expected
                 case["classification"] = classify(case)
+                case["signature_match"] = bool(
+                    case["classification"] == "unknown"
+                    and (case.get("eval_count") or 0) > 0
+                    and not (case.get("content") or "").strip()
+                    and not case.get("tool_calls")
+                )
                 rows.append(case)
                 print(
                     f"[think={think}] expected={expected} -> {case['classification']} "

@@ -160,3 +160,39 @@ señal: `eval > 0` + `content` vacío + `tool_calls: null` **es** la firma de
 - La cobertura de `logprobs` en estas pruebas fue 489/494 entradas (gap = 5, de
   terminación). No es 100 %, pero el texto generado está cubierto; el riesgo de
   perder la etiqueta en una posición sin entrada no se ha observado.
+
+## 6. ¿Honra `/v1` el campo `logprobs`? Sí, medido en el cable
+
+Se objetó que la documentación de Ollama lista `logprobs` como no soportado en
+`/v1/chat/completions`, y que por tanto la clasificación por raw no sería válida
+en esa ruta. Verificado en 0.32.14 con la misma petición en los dos endpoints:
+
+| endpoint | `logprobs` devuelto | entradas | primer token | claves de la elección |
+|---|---|---|---|---|
+| `/v1/chat/completions` | **sí** | 16 | `'¡'` | `logprobs`, `finish_reason`, `index`, `message` |
+| `/api/chat` | **sí** | 8 | `'Hola'` | `logprobs`, `done_reason`, `eval_count`, … |
+
+**El shim devuelve `logprobs` poblado en 0.32.14.** La documentación que se cita
+describe versiones/estados anteriores; en esta instalación el campo se honra y
+la detección por raw es válida también en `/v1`.
+
+Conclusión operativa: la clasificación 103/1/1 **sí** es válida para la ruta que
+se usó. Se mantiene el límite de declarar la condición, pero no por «el shim lo
+ignora»: por cobertura parcial (94–96 %).
+
+## 7. `suspected_dropped` retirada: la firma es ambigua
+
+Se objetó —con razón— que `eval > 0` + `content` vacío + `tool_calls: null` sin
+raw es compatible con **tres** causas: descarte del parser (#19187, #19854),
+thinking residual y hold-back de stop-strings (PR #20051). Atribuirla a descarte
+reintroduce el error de las rondas anteriores.
+
+**Cambio:** la categoría vuelve a `unknown`, y la coincidencia se registra en un
+campo aparte `signature_match` (booleano) que **no afirma** la causa.
+
+| categoría | condición | afirma |
+|---|---|---|
+| `server_dropped` | raw contiene `<tool_call>` y no hay `tool_calls` | descarte, con evidencia |
+| `unknown` + `signature_match=true` | `eval>0`, `content` vacío, sin `tool_calls`, sin raw | nada; solo registra la coincidencia |
+| `unknown` | sin tokens y sin raw | nada |
+| `thinking_starvation` | `think` activo, `eval>0`, sin raw | razonamiento consumió el presupuesto |

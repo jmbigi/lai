@@ -76,12 +76,13 @@ def test_call_in_content_is_parse_failure():
     assert module.classify(case) == "parse_failure"
 
 
-def test_no_raw_evidence_is_suspected_dropped():
-    """Sin raw pero con tokens: la firma de #19187 es una SOSPECHA, no `unknown`.
+def test_no_raw_evidence_is_unknown_not_attributed():
+    """Sin raw no se atribuye el descarte: la firma es ambigua.
 
-    Medido 2026-12-21: sin `logprobs` el descarte ocurre igual (content "",
-    tool_calls null, eval 193) y el cliente no recibe raw. Llamarlo `unknown`
-    perdía la señal; `suspected_dropped` la conserva sin afirmar el descarte.
+    `eval>0 + content vacio + tool_calls null` coincide con #19187, pero tambien
+    con thinking residual y con hold-back de stop-strings. Sin evidencia
+    positiva la categoria es `unknown`; la coincidencia queda en
+    `signature_match`, no en la etiqueta.
     """
     case = {
         "content": "",
@@ -90,7 +91,7 @@ def test_no_raw_evidence_is_suspected_dropped():
         "think": False,
         "raw_generated": "",
     }
-    assert module.classify(case) == "suspected_dropped"
+    assert module.classify(case) == "unknown"
 
 
 def test_raw_without_call_is_not_server_dropped():
