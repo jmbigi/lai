@@ -1444,8 +1444,14 @@ fn verify_rewrite_structure(
     }
 }
 
+#[cfg(test)]
 fn write_file_tool(args: &HashMap<String, Value>) -> Result<String> {
-    let path = arg_str(args, "path", "");
+    write_file_tool_in(args, None)
+}
+
+fn write_file_tool_in(args: &HashMap<String, Value>, working_dir: Option<&str>) -> Result<String> {
+    let path = resolve_tool_path(arg_str(args, "path", ""), working_dir);
+    let path = path.as_str();
     if path.is_empty() {
         return Err(anyhow::anyhow!("write_file requiere 'path'"));
     }
@@ -1540,8 +1546,17 @@ fn write_file_tool(args: &HashMap<String, Value>) -> Result<String> {
 /// - `end_line` puede ser igual a `start_line - 1` para **insertar** sin borrar.
 /// - Un rango fuera del archivo es un error explícito, nunca un ajuste silencioso.
 /// - Devuelve el fragmento resultante para que el modelo verifique.
+#[cfg(test)]
 fn replace_lines_tool(args: &HashMap<String, Value>) -> Result<String> {
-    let path = arg_str(args, "path", "");
+    replace_lines_tool_in(args, None)
+}
+
+fn replace_lines_tool_in(
+    args: &HashMap<String, Value>,
+    working_dir: Option<&str>,
+) -> Result<String> {
+    let path = resolve_tool_path(arg_str(args, "path", ""), working_dir);
+    let path = path.as_str();
     if path.is_empty() {
         return Err(anyhow::anyhow!("replace_lines requiere 'path'"));
     }
@@ -1676,8 +1691,14 @@ fn replace_lines_tool(args: &HashMap<String, Value>) -> Result<String> {
 /// archivo completo (`write_file`) ni generar un diff con números de línea
 /// (`apply_patch`), solo copiar el texto que acaban de leer. Si el fragmento no
 /// existe o es ambiguo, falla en voz alta y no escribe nada.
+#[cfg(test)]
 fn edit_file_tool(args: &HashMap<String, Value>) -> Result<String> {
-    let path = arg_str(args, "path", "");
+    edit_file_tool_in(args, None)
+}
+
+fn edit_file_tool_in(args: &HashMap<String, Value>, working_dir: Option<&str>) -> Result<String> {
+    let path = resolve_tool_path(arg_str(args, "path", ""), working_dir);
+    let path = path.as_str();
     if path.is_empty() {
         return Err(anyhow::anyhow!("edit requiere 'path'"));
     }
@@ -2515,22 +2536,27 @@ impl ToolRegistry {
                 metadata: None,
             })
         });
-        self.register_tool("write_file", |args, _ctx| async move {
-            write_file_tool(&args).map(|s| ToolResponseType::Text {
+        self.register_tool("write_file", |args, ctx| async move {
+            // `working_dir` debe aplicarse: con path relativo y cwd distinto del
+            // workspace, el archivo se escribía fuera del proyecto (medido en el
+            // piloto SWE 2026-12-21: `edit` reportaba éxito y `git status` vacío).
+            write_file_tool_in(&args, ctx.working_dir.as_deref()).map(|s| ToolResponseType::Text {
                 content: s,
                 metadata: None,
             })
         });
-        self.register_tool("edit", |args, _ctx| async move {
-            edit_file_tool(&args).map(|s| ToolResponseType::Text {
+        self.register_tool("edit", |args, ctx| async move {
+            edit_file_tool_in(&args, ctx.working_dir.as_deref()).map(|s| ToolResponseType::Text {
                 content: s,
                 metadata: None,
             })
         });
-        self.register_tool("replace_lines", |args, _ctx| async move {
-            replace_lines_tool(&args).map(|s| ToolResponseType::Text {
-                content: s,
-                metadata: None,
+        self.register_tool("replace_lines", |args, ctx| async move {
+            replace_lines_tool_in(&args, ctx.working_dir.as_deref()).map(|s| {
+                ToolResponseType::Text {
+                    content: s,
+                    metadata: None,
+                }
             })
         });
         self.register_tool("list_dir", |args, ctx| async move {
@@ -5006,5 +5032,67 @@ async def go():\n\
         tracker.update_after_write(&path).unwrap();
 
         tracker.verify_not_stale(&path, true).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod working_dir_tests {
+    use super::*;
+
+    /// Regresión 2026-12-21 (piloto SWE): `edit`, `write_file` y `replace_lines`
+    /// ignoraban `ctx.working_dir` y resolvían el `path` relativo contra el cwd
+    /// del proceso. Resultado: el `edit` reportaba éxito, `git status` salía
+    /// vacío y el parche se perdía. Aquí se fija que escriben en el workspace.
+    #[test]
+    fn write_edit_and_replace_resolve_relative_to_working_dir() {
+        let dir = std::env::temp_dir().join(format!(
+            "lai_wd_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ws = dir.to_string_lossy().to_string();
+
+        // write_file relativo -> dentro del workspace
+        let mut args = HashMap::new();
+        args.insert("path".to_string(), serde_json::json!("pkg/a.py"));
+        args.insert("content".to_string(), serde_json::json!("x = 1\n"));
+        std::fs::create_dir_all(dir.join("pkg")).unwrap();
+        write_file_tool_in(&args, Some(&ws)).expect("write_file debe escribir");
+        assert!(
+            dir.join("pkg/a.py").is_file(),
+            "no escribió en el workspace"
+        );
+
+        // edit relativo -> en el mismo archivo
+        let mut args = HashMap::new();
+        args.insert("path".to_string(), serde_json::json!("pkg/a.py"));
+        args.insert("old_string".to_string(), serde_json::json!("x = 1"));
+        args.insert("new_string".to_string(), serde_json::json!("x = 2"));
+        edit_file_tool_in(&args, Some(&ws)).expect("edit debe aplicar");
+        let after = std::fs::read_to_string(dir.join("pkg/a.py")).unwrap();
+        assert_eq!(after, "x = 2\n", "edit no aplicó en el workspace");
+
+        // replace_lines relativo -> en el mismo archivo
+        let mut args = HashMap::new();
+        args.insert("path".to_string(), serde_json::json!("pkg/a.py"));
+        args.insert("start_line".to_string(), serde_json::json!(1));
+        args.insert("end_line".to_string(), serde_json::json!(1));
+        args.insert("new_content".to_string(), serde_json::json!("x = 3"));
+        replace_lines_tool_in(&args, Some(&ws)).expect("replace_lines debe aplicar");
+        let after = std::fs::read_to_string(dir.join("pkg/a.py")).unwrap();
+        assert_eq!(after, "x = 3\n", "replace_lines no aplicó en el workspace");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Sin `working_dir` el comportamiento previo se conserva (path tal cual).
+    #[test]
+    fn no_working_dir_keeps_previous_behaviour() {
+        assert_eq!(resolve_tool_path("a/b.py", None), "a/b.py");
+        assert_eq!(resolve_tool_path("/abs/b.py", Some("/ws")), "/abs/b.py");
     }
 }

@@ -3604,3 +3604,38 @@
     del contenedor. Un 0/5 con binario obsoleto no es evidencia sobre el modelo.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-202
+  proyecto: lai
+  fase: implementacion
+  categoria: herramientas
+  problema: >-
+    write_file, edit y replace_lines ignoraban ctx.working_dir (firmaban con
+    |args, _ctx|) y resolvian el path relativo contra el cwd del proceso, mientras
+    read_file si usaba working_dir. Con path relativo y cwd distinto del
+    workspace, el edit reportaba "Done", el archivo no cambiaba y git status
+    salia vacio. Invalidaba los pilotos SWE 0/5 como medicion del modelo.
+  recomendacion: >-
+    Toda herramienta que toque el sistema de ficheros debe resolver el path con
+    resolve_tool_path(path, working_dir), igual que read_file. Test que escriba,
+    edite y reemplace con path relativo y compruebe el contenido en el workspace:
+    un "Done" sin comprobar el archivo no es evidencia.
+  estado: implementada
+  fecha: 2026-12-22
+
+- id: L-2026-203
+  proyecto: lai
+  fase: medicion
+  categoria: swe
+  problema: >-
+    El arnes SWE monta swebench/bin/lai hardcodeado y esa copia era de un dia
+    antes. Ademas el binario del host no corre en el contenedor (GLIBC_2.39 vs
+    2.35) y las imagenes SWE no traen bubblewrap, asi que el agente fallaba al
+    pedir sandbox.
+  recomendacion: >-
+    Medir siempre con un binario compilado dentro del contenedor
+    (build_lai_for_swebench.sh) y permitir LAI_SWEBENCH_BIN para builds concretos.
+    Instalar bubblewrap al arrancar el contenedor (LAI_SWEBENCH_INSTALL_BWRAP).
+    Verificar fecha y contenido del binario antes de atribuir resultados al modelo.
+  estado: implementada
+  fecha: 2026-12-22

@@ -113,3 +113,44 @@ build concreto sin tocar el binario de root.
 
 **Consecuencia:** el 0/5 anterior **no es evidencia sobre el modelo** hasta
 repetirlo con un binario compatible. La nota 14 sigue en 45 y no se mueve.
+
+## Causa raíz del 0/5: las herramientas de escritura ignoraban `working_dir`
+
+Con el binario correcto (glibc 2.35) y `bubblewrap` instalado en el contenedor,
+el agente **sí** trabajaba (80 s, sin errores de sandbox, 3 `edit`), pero
+`git status` seguía vacío.
+
+Log del contenedor:
+
+```
+→ edit ({"path":"astropy/modeling/separable.py", ...})
+  ✓ Done
+...
+⛔ La misma edición ya se aplicó y verificó; se detiene el bucle
+LAI_GIT_STATUS_BEGIN
+LAI_GIT_STATUS_END
+```
+
+`edit` reportaba éxito y el archivo **no cambiaba**. Causa: en
+`ToolRegistry`, `read_file` recibía `ctx.working_dir`, pero **`write_file`,
+`edit` y `replace_lines` lo ignoraban** (`|args, _ctx|`) y resolvían el `path`
+relativo contra el **cwd del proceso**. Con path relativo (`pkg/a.py`) y cwd
+distinto del workspace, la escritura no llegaba al proyecto.
+
+### Arreglo
+
+- `write_file_tool_in`, `edit_file_tool_in`, `replace_lines_tool_in`: resuelven
+  el path con `resolve_tool_path(path, working_dir)`, igual que `read_file`.
+- Los `register_tool` pasan `ctx.working_dir`.
+- Tests: `working_dir_tests` (2) — escriben, editan y reemplazan líneas con
+  path relativo y comprueban el contenido en el workspace; y conservan el
+  comportamiento previo cuando no hay `working_dir`.
+
+```
+cargo test --lib working_dir_tests   -> 2 passed
+cargo test                            -> 831 passed, 0 failed
+```
+
+**Consecuencia:** el 0/5 de los pilotos anteriores queda **invalidado como
+medición del modelo**: el agente no podía escribir. La nota 14 sigue en 45
+hasta repetir la campaña con este arreglo.

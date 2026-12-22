@@ -626,9 +626,27 @@ def run_instance(
             f"--profile {shlex.quote(profile)} "
             f"{'--tool-rag' if tool_rag else ''} 2>&1; "
         )
+    # `bubblewrap` no viene en las imagenes oficiales de SWE-bench. Sin el, el
+    # agente que pide `sandbox: true` en run_command recibe un error y pierde
+    # iteraciones (medido 2026-12-21: "sandbox solicitado pero no disponible").
+    # Se instala al arrancar si el usuario lo pide; requiere red.
+    install_bwrap = os.environ.get("LAI_SWEBENCH_INSTALL_BWRAP", "1") not in (
+        "0",
+        "false",
+        "no",
+        "off",
+    )
+    bwrap_step = (
+        "command -v bwrap >/dev/null 2>&1 || "
+        "(apt-get update -qq >/dev/null 2>&1 && "
+        "apt-get install -y -qq bubblewrap >/dev/null 2>&1) || true; "
+        if install_bwrap
+        else ""
+    )
     inner = (
         "set -uo pipefail; "
-        "cp /tmp/lai_bin/lai /usr/local/bin/lai && chmod +x /usr/local/bin/lai || exit 91; "
+        + bwrap_step
+        + "cp /tmp/lai_bin/lai /usr/local/bin/lai && chmod +x /usr/local/bin/lai || exit 91; "
         "cd /testbed || exit 90; "
         "git checkout -- . 2>/dev/null || true; git clean -fdq 2>/dev/null || true; "
         + (
