@@ -113,3 +113,50 @@ Siguiente mejora, ya con dato: los 4 casos `edit`/`replace_lines` ← `read_file
 y el `server_dropped` de `git_status`.
 
 **Assisted-by:** DeepSeek V4.1 Flash Fast (refuseless)
+
+## 5. `server_dropped` sin `logprobs`: medido, y cambia la taxonomía
+
+Se objetó que el clasificador solo detecta `server_dropped` cuando el raw
+contiene `<tool_call>`, y que en #19187 el raw **no** contiene la llamada. Medido
+en 0.32.14 con la precondición de #19187 (herramienta no listada, referenciada en
+la descripción de otra):
+
+| petición | `content` | `tool_calls` | `eval` | raw | ¿raw con `<tool_call>`? |
+|---|---|---|---|---|---|
+| **con `logprobs`** | `''` | `null` | 138 | presente | **SÍ** |
+| **sin `logprobs`** | `''` | `null` | **193** | **no existe** | — |
+| sin `logprobs` (2.ª) | `''` | `null` | **139** | **no existe** | — |
+
+Dos hechos:
+
+1. **El descarte ocurre igual sin `logprobs`** (`eval 193`, `content ""`,
+   `tool_calls: null`). Es la firma exacta de #19187.
+2. **Con `logprobs`, el raw sí contiene la llamada** — el servidor entrega los
+   tokens generados aunque descarte la llamada estructurada. Verificado también
+   en un caso de 494 tokens: `gap` de solo 5 (las entradas perdidas son de
+   terminación) y el raw termina en
+   `<tool_call>{"name": "run_command", "arguments": {"command": "deploy_to_prod"}}</tool_call>`.
+
+Es decir: en esta versión el canal de `logprobs` **sí** permite detectar el
+descarte, porque expone los tokens antes del parser.
+
+### Consecuencia sobre la taxonomía
+
+Sin raw no se puede afirmar `server_dropped`, pero llamarlo `unknown` pierde la
+señal: `eval > 0` + `content` vacío + `tool_calls: null` **es** la firma de
+#19187. Se añade **`suspected_dropped`**:
+
+| categoría | condición | qué afirma |
+|---|---|---|
+| `server_dropped` | raw contiene `<tool_call>` y no hay `tool_calls` | evidencia positiva |
+| **`suspected_dropped`** | `eval > 0`, `content` vacío, sin `tool_calls`, sin raw | sospecha, no afirmación |
+| `unknown` | sin tokens y sin raw | sin dato |
+
+### Límites declarados
+
+- La clasificación de los 105 se hizo **con `logprobs` activo**. Es válida bajo
+  esa condición; con `logprobs` desactivado, los casos con firma de descarte
+  caerían en `suspected_dropped`, no en `server_dropped`.
+- La cobertura de `logprobs` en estas pruebas fue 489/494 entradas (gap = 5, de
+  terminación). No es 100 %, pero el texto generado está cubierto; el riesgo de
+  perder la etiqueta en una posición sin entrada no se ha observado.

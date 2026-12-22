@@ -3433,3 +3433,21 @@
     Declarar el n real de la corrida y verificarlo contra el dataset volcado.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-192
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    Se asumio que en #19187 el raw de logprobs no contiene la llamada descartada.
+    Medido en 0.32.14: el descarte ocurre igual SIN logprobs (content vacio,
+    tool_calls null, eval 193) y CON logprobs el raw SI contiene
+    '<tool_call>{"name": "run_command", ...}</tool_call>' (494 tokens, gap 5).
+    El canal de logprobs expone los tokens antes del parser.
+  recomendacion: >-
+    Sin logprobs no se puede afirmar server_dropped; pero eval>0 + content vacio
+    + tool_calls null es la firma exacta de #19187 y merece categoria propia
+    `suspected_dropped` en vez de `unknown`, para no perder la senal. Declarar
+    siempre bajo que condicion (logging activo o no) se clasifico.
+  estado: implementada
+  fecha: 2026-12-21

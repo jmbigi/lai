@@ -10,6 +10,10 @@ causas distintas:
   descartó.
 - `thinking_starvation`: el modelo gastó el presupuesto en razonamiento
   (`think` activo) y no llegó a emitir la llamada.
+- `suspected_dropped`: `eval_count > 0` con `content` vacío, sin `tool_calls`
+  y **sin raw disponible**. Es la firma exacta de ollama #19187 (medido: sin
+  `logprobs` el descarte ocurre igual, `eval 193`, sin raw). No es evidencia
+  positiva, pero no es «el modelo no dijo nada».
 - `server_dropped`: el servidor recibió/generó una llamada y no la entregó. Se
   detecta con `logprobs` (texto crudo generado) o con `eval_count > 0` y
   `content == ""` + `tool_calls == null`. Medido en ollama #19187: el modelo emite
@@ -117,9 +121,11 @@ def classify(case: dict) -> str:
         # inferir sin evidencia positiva.
         return "thinking_starvation" if think else "no_tool_call"
     if eval_count > 0:
-        # Sin texto crudo disponible: puede ser descarte del servidor o
-        # cobertura incompleta de logprobs. No hay evidencia positiva.
-        return "unknown"
+        # Sin texto crudo: la firma `eval>0 + content vacio + sin tool_calls` es
+        # exactamente la de ollama #19187 (medido: sin `logprobs` el descarte
+        # ocurre igual, con eval 193 y sin raw). No hay evidencia POSITIVA, pero
+        # tampoco es "el modelo no dijo nada": se marca como sospecha.
+        return "suspected_dropped"
     return "empty"  # sin tokens: no generó nada
 
 
