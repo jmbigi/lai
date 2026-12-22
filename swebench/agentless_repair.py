@@ -209,19 +209,85 @@ def attempt_diff(root, problem, keywords, model, base_url, previous_error=None):
     return False, error
 
 
+def _balanced_object(text, start):
+    """Devuelve el objeto JSON balanceado que empieza en `start`, o None.
+
+    Antes se cortaba del primer `{` al ultimo `}`: con dos objetos en la
+    respuesta (o JSON anidado con llaves en un string) eso no era JSON valido y
+    el reintento se gastaba en vano.
+    """
+    depth = 0
+    in_string = False
+    escape = False
+    for index in range(start, len(text)):
+        char = text[index]
+        if in_string:
+            if escape:
+                escape = False
+            elif char == "\\":
+                escape = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start:index + 1]
+    return None
+
+
 def extract_json_object(answer):
     text = answer.strip()
     fenced = re.search(r"```(?:json)?\n(.*?)```", text, re.S)
     if fenced:
         text = fenced.group(1)
-    start = text.find("{")
-    end = text.rfind("}")
-    if start == -1 or end <= start:
+    # Recoger todos los objetos balanceados que parseen y preferir el que tiene
+    # las claves que se piden. Antes se devolvia el primero valido, que puede
+    # ser un objeto auxiliar del modelo y no la respuesta.
+    found = []
+    index = text.find("{")
+    while index != -1:
+        block = _balanced_object(text, index)
+        if block is not None:
+            try:
+                found.append(json.loads(block))
+            except ValueError:
+                pass
+        index = text.find("{", index + 1)
+    for wanted in (("start_line", "end_line", "new_content"),):
+        for item in found:
+            if isinstance(item, dict) and all(key in item for key in wanted):
+                return item
+    return found[0] if found else None
+
+
+MAX_NEW_CONTENT_LINES = 400
+
+
+def _as_source_text(value):
+    """Normaliza `new_content` a texto de codigo, o None si no lo es.
+
+    Medido el 2026-12-21: el 7B devolvio JSON anidado (new_content era otro
+    objeto con otro rango). `str(dict)` lo convertia en su repr Python, que no
+    es codigo valido, y el error parecia del modelo. Aqui se rechaza con un
+    mensaje accionable para que el reintento corrija la forma.
+    """
+    if isinstance(value, str):
+        text = value
+    elif isinstance(value, list) and all(isinstance(item, str) for item in value):
+        # Algunos modelos devuelven la lista de lineas.
+        text = "\n".join(value)
+    else:
         return None
-    try:
-        return json.loads(text[start:end + 1])
-    except ValueError:
+    if not text.strip():
         return None
+    if len(text.splitlines()) > MAX_NEW_CONTENT_LINES:
+        return None
+    return text
 
 
 def attempt_lines(root, problem, keywords, model, base_url, previous_error=None):
@@ -262,10 +328,16 @@ def attempt_lines(root, problem, keywords, model, base_url, previous_error=None)
     try:
         start = int(data["start_line"])
         end = int(data["end_line"])
-        new_content = str(data["new_content"])
+        new_content = _as_source_text(data["new_content"])
     except (KeyError, TypeError, ValueError) as exc:
         print(f"AGENTLESS_LINES_BAD_FIELDS {exc}")
         return False, str(exc)
+    if new_content is None:
+        print("AGENTLESS_LINES_NESTED_CONTENT")
+        return False, (
+            "new_content debe ser el TEXTO del bloque, no un objeto; "
+            "devuelve una cadena con el codigo"
+        )
     if not (1 <= start <= end <= len(lines)):
         error = f"rango fuera de límites: {start}-{end} de {len(lines)}"
         print(f"AGENTLESS_LINES_BAD_RANGE {error}")

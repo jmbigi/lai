@@ -149,6 +149,7 @@ describe what was true on their date.
 | [MEDICION_SWE_SCAFFOLDS_2026-12-21.md](MEDICION_SWE_SCAFFOLDS_2026-12-21.md) | Cinco andamiajes SWE (base/edit/locate/agentless/locate+edit) = 0 parches; el cuello es el parche, no el tamaño |
 | [MEDICION_TOOLCALL_ATRIBUCION_2026-12-21.md](MEDICION_TOOLCALL_ATRIBUCION_2026-12-21.md) | Atribución medida del 0/105 nativo: es el checkpoint (qwen2.5-coder), no la shim ni el parser; logprobs locales y control con qwen3:8b |
 | [MEDICION_TOOLCALL_NATIVO_N105_2026-12-21.md](MEDICION_TOOLCALL_NATIVO_N105_2026-12-21.md) | n=105 con `qwen3:8b` (nativo): 72/105 = 68,6 % [59,2–76,7]; el formato nativo no mejora la selección, el modelo la domina |
+| [MEDICION_LOCALIZADOR_DOCS_2026-12-21.md](MEDICION_LOCALIZADOR_DOCS_2026-12-21.md) | A/B pareado n=58 en contenedores reales: excluir docs del ranking sube hit@1 10,3→20,7 % (p=0,031) y hit@8 48,3→60,3 % (p=0,016), 0 regresiones |
 | [CAMBIOS_2026-12-21_SALIDA_ESTRUCTURADA_GRAMMAR.md](CAMBIOS_2026-12-21_SALIDA_ESTRUCTURADA_GRAMMAR.md) | `--grammar`/`--json-schema` no se aplicaban (marcador en `draft_model`); ahora `response_format` en Ollama y error accionable para GBNF |
 | [PLAN_MEJORA_2026-12-21_CONTINUACION.md](PLAN_MEJORA_2026-12-21_CONTINUACION.md) | Huecos accionables del plan maestro: streaming sin fallback silencioso, arnés H9 con log íntegro y tool_errors, n=105 nativo en curso |
 | [PREREGISTRO_SWE_LOCATE_HINT_2026-12-21.md](PREREGISTRO_SWE_LOCATE_HINT_2026-12-21.md) | SWE v3: pista determinista de localización (estilo Agentless) |

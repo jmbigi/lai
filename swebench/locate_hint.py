@@ -22,6 +22,19 @@ MAX_FILES = 8
 MAX_SNIPPETS = 2
 SNIPPET_CHARS = 140
 
+# Extensiones de codigo frente a documentacion. Medido 2026-12-21: incluir
+# .md/.rst/.txt hacia que el localizador eligiera un .txt de docs cuando el
+# issue mencionaba un termino que solo aparecia alli, y el arreglo se aplicaba
+# al fichero equivocado. La documentacion no es parcheable: el agente debe
+# editar codigo.
+CODE_EXTS = (".py",)
+DOC_EXTS = (".md", ".rst", ".txt")
+# Penalizacion por documentacion: se siguen listando (pueden dar contexto) pero
+# solo si no hay codigo que puntue.
+DOC_PENALTY = 0.35
+# Bonus por extension de codigo, para que un .py con la misma puntuacion gane.
+CODE_BONUS = 1.0
+
 
 def load_keywords(path):
     if not path.exists():
@@ -35,7 +48,7 @@ def iter_source_files(root, limit=6000):
     for dirpath, dirnames, filenames in os.walk(str(root)):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
         for name in sorted(filenames):
-            if not name.endswith((".py", ".rst", ".md", ".txt")):
+            if not name.endswith(CODE_EXTS + DOC_EXTS):
                 continue
             path = Path(dirpath) / name
             try:
@@ -75,6 +88,12 @@ def rank(root, keywords):
                                 snippets.append(snippet)
                             break
         if score > 0:
+            # La documentacion no se parchea: se penaliza para que el agente
+            # no aplique el arreglo a un .txt/.md por coincidencia lexica.
+            if rel.lower().endswith(DOC_EXTS):
+                score = score * DOC_PENALTY
+            elif rel.lower().endswith(CODE_EXTS):
+                score = score + CODE_BONUS
             scored.append((score, rel, snippets))
     scored.sort(key=lambda item: (-item[0], item[1]))
     return scored[:MAX_FILES]

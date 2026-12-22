@@ -3349,3 +3349,35 @@
     caso (tool_calls + content), no solo tokens: 19 tokens pueden ser una call.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-187
+  proyecto: lai
+  fase: implementacion
+  categoria: localizacion
+  problema: >-
+    locate_hint.py incluia .md/.rst/.txt sin penalizacion junto a .py. Cuando el
+    issue mencionaba un termino que solo aparecia en documentacion, el localizador
+    elegia un .txt de docs y el parche se aplicaba al fichero equivocado. A/B
+    pareado en contenedores reales n=58: hit@1 10,3 % -> 20,7 % (p=0,031),
+    hit@8 48,3 % -> 60,3 % (p=0,016), 0 regresiones.
+  recomendacion: >-
+    Penalizar documentacion y premiar codigo en el ranking de localizacion; la
+    documentacion no es parcheable. Medir localizacion sobre las imagenes reales
+    del benchmark (swebench/measure_localizer_hit.py), no sobre fixtures.
+  estado: implementada
+  fecha: 2026-12-21
+
+- id: L-2026-188
+  proyecto: lai
+  fase: implementacion
+  categoria: swe-scaffold
+  problema: >-
+    agentless_repair cortaba el JSON del primer '{' al ultimo '}', que no es un
+    objeto valido si la respuesta trae varios, y str(dict) convertia un
+    new_content anidado en repr Python. El error parecia del modelo.
+  recomendacion: >-
+    Extraer objetos JSON balanceados (respetando strings y escapes) y preferir el
+    que tiene las claves esperadas; rechazar new_content no textual con mensaje
+    accionable en vez de stringificarlo.
+  estado: implementada
+  fecha: 2026-12-21
