@@ -6580,7 +6580,7 @@ The API provides the function tool schemas natively. Call them directly; never p
 
 Core rules:
 - Act directly. For a simple create/edit task call write_file/edit immediately; use `todo` only for 3+ step tasks (at most 6 items).
-- Read before editing: call read_file to see the real content. For targeted edits prefer `edit` or `replace_lines`; use `write_file` for whole-file creation/rewrites. For a tiny file (few lines) or when you have not read line numbers, use `write_file` with the complete corrected content; never call `replace_lines` without reading the real line numbers first. Never paste example code from the task into source files.
+- Read before editing, but do not stop there: after read_file you MUST call the editing tool in the next step. If the user asks to change, fix, correct or edit text, having read the file is NOT completion. For targeted edits prefer `edit` or `replace_lines`; use `write_file` for whole-file creation/rewrites. For a tiny file (few lines) or when you have not read line numbers, use `write_file` with the complete corrected content; never call `replace_lines` without reading the real line numbers first. Never paste example code from the task into source files.
 - Always include every required argument and use the exact names: `write_file` -> path, content; `edit` -> path, old_string, new_string; `replace_lines` -> path, start_line, end_line, new_content; `read_file` -> path. Never omit `path`.
 - Verify your work with run_command/tests (e.g. pytest -q, cargo test). Only claim a test passed if you actually ran it.
 - If a tool fails, read the error and change approach; do not repeat the same failing call.{bug_workflow}

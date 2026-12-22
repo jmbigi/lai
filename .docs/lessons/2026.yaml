@@ -3587,3 +3587,20 @@
     sostenida.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-201
+  proyecto: lai
+  fase: medicion
+  categoria: swe
+  problema: >-
+    El piloto SWE n=5 (0/5) se ejecuto contra swebench/bin/lai, un binario de un
+    dia antes que no contenia los arreglos del dia. El arnes monta ese fichero
+    hardcodeado y nadie comprobo su fecha. Ademas el binario del host no sirve:
+    requiere GLIBC_2.39 y el contenedor SWE-bench tiene una anterior.
+  recomendacion: >-
+    Antes de medir SWE, verificar fecha y contenido del binario que monta el
+    arnes (strings | grep de una cadena del cambio). Usar LAI_SWEBENCH_BIN para
+    builds concretos y build_lai_for_swebench.sh para compilar contra la glibc
+    del contenedor. Un 0/5 con binario obsoleto no es evidencia sobre el modelo.
+  estado: implementada
+  fecha: 2026-12-21

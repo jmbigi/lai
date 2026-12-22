@@ -82,3 +82,34 @@ ventana numerada. Con instrumentación (preview de la respuesta):
 Resultado: **0 parches**. Dos causas concretas y accionables: (a) restringir
 la localización a archivos de código y excluir docs; (b) parsear de forma
 robusta el JSON anidado o exigir un formato más simple.
+
+## Medición 2026-12-21 (cierre) — el piloto 0/5 medía un binario obsoleto
+
+**Hallazgo:** `swebench/run_eval.py` monta `swebench/bin/lai` (hardcodeado). Ese
+binario era del **2026-12-20 12:22** y no contenía los arreglos del 2026-12-21
+(descripciones del catálogo, localizador sin docs). El piloto SWE n=5 se ejecutó
+contra él, así que atribuía al modelo fallos ya corregidos.
+
+Evidencia:
+
+```
+swebench/bin/lai            -> 12-20 12:22, sin "Stage files so they are included"
+lai_rust/target/release/lai -> 12-21 23:42, con el fix
+```
+
+Al intentar medir con el binario nuevo aparecieron dos bloqueos encadenados:
+
+1. **Permisos**: `swebench/bin/lai` pertenece a `root`; sobrescribirlo requiere
+   `sudo`, prohibido (P0.5).
+2. **glibc**: el binario del host requiere `GLIBC_2.39` y el contenedor de
+   SWE-bench tiene una glibc anterior:
+   `lai: /lib/x86_64-linux-gnu/libc.so.6: version 'GLIBC_2.39' not found`.
+
+**Arreglo 1 (aplicado):** `run_eval.py` acepta `LAI_SWEBENCH_BIN` para medir un
+build concreto sin tocar el binario de root.
+
+**Arreglo 2 (en curso):** `swebench/build_lai_for_swebench.sh`, que compila
+**dentro** del contenedor contra su glibc. Es el único camino válido para SWE.
+
+**Consecuencia:** el 0/5 anterior **no es evidencia sobre el modelo** hasta
+repetirlo con un binario compatible. La nota 14 sigue en 45 y no se mueve.

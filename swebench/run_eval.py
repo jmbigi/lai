@@ -47,7 +47,13 @@ INSTANCES = DATA_DIR / "instances.jsonl"
 STATE = DATA_DIR / "state.json"
 LOGS = DATA_DIR / "logs"
 PREDICTIONS = DATA_DIR / "predictions"
-LAI_BIN = ROOT / "bin" / "lai"
+# Binario que se ejecuta dentro del contenedor. `LAI_SWEBENCH_BIN` permite medir
+# un build concreto sin sobrescribir `swebench/bin/lai` (que puede pertenecer a
+# otro usuario). Medido 2026-12-21: el piloto estaba midiendo un binario de un día
+# antes y atribuyendo al modelo fallos ya corregidos.
+LAI_BIN = Path(
+    os.environ.get("LAI_SWEBENCH_BIN") or (ROOT / "bin" / "lai")
+)
 
 # Cuando la salida va a un archivo (job en segundo plano) Python la bufferiza por
 # bloques y el proceso parece colgado hasta que termina. Medido el 2026-11-26:
