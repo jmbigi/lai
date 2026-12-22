@@ -281,6 +281,18 @@ HierarchyPolicy {
 }
 ```
 
+Los valores por defecto de `max_depth`, `max_children` y `max_nodes` se pueden sobrescribir con variables de entorno antes de iniciar `lai`:
+
+- `LAI_MAX_DEPTH` — profundidad máxima del árbol (default `4`).
+- `LAI_MAX_CHILDREN` — hijos máximos por nodo (default `8`).
+- `LAI_MAX_NODES` — número total máximo de nodos (default `128`).
+
+Ejemplo:
+
+```bash
+LAI_MAX_DEPTH=8 LAI_MAX_NODES=512 cargo run -- plan generate "tarea"
+```
+
 Construcción:
 
 1. Validar la política.

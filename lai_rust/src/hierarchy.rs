@@ -36,11 +36,17 @@ pub struct HierarchyPolicy {
 }
 
 fn default_max_depth() -> u32 {
-    4
+    std::env::var("LAI_MAX_DEPTH")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(4)
 }
 
 fn default_max_children() -> u32 {
-    8
+    std::env::var("LAI_MAX_CHILDREN")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(8)
 }
 
 fn default_split_utilization() -> f64 {
@@ -52,7 +58,10 @@ fn default_min_leaf_tokens() -> u32 {
 }
 
 fn default_max_nodes() -> u32 {
-    128
+    std::env::var("LAI_MAX_NODES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(128)
 }
 
 impl Default for HierarchyPolicy {
