@@ -106,9 +106,15 @@ def classify(case: dict) -> str:
     if looks_like_call(content):
         # El modelo escribió una llamada en el contenido y no se estructuró.
         return "parse_failure"
-    # `server_dropped`: el texto CRUDO generado contiene una tool call pero el
-    # servidor no la entregó. Es la categoría que la métrica de `tool_calls` no
-    # puede ver (ollama #19187, reproducido en 0.32.14).
+    # `server_dropped`: el texto crudo contiene una tool call como TOKEN ELEGIDO
+    # pero el servidor no la entregó. Es la categoría que la métrica de
+    # `tool_calls` no puede ver (ollama #19187, reproducido en 0.32.14).
+    #
+    # LIMITE DECLARADO: `raw` concatena solo los tokens ELEGIDOS (logprobs), no
+    # las alternativas rechazadas de `top_logprobs` (ollama #18579: no se puede
+    # consultar el logprob de un token fuera del top-K). Si el modelo dudo y
+    # `<tool_call>` era una alternativa rechazada, esta rama no lo ve; esos
+    # casos caen en `no_tool_call`/`unknown` y no se reclaman como descarte.
     if looks_like_call(raw) and not calls:
         return "server_dropped"
     if content.strip():

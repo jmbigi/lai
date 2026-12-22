@@ -3469,3 +3469,22 @@
     antes de descartar el instrumento por documentacion de otra version.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-194
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    Se afirmo cobertura "~99 % del texto" para logprobs sin distinguir tokens
+    elegidos de alternativas rechazadas. Medido: el raw concatena solo los
+    ELEGIDOS (85 chars, identico al content) y las alternativas de top_logprobs
+    (460 en una respuesta) no entran. El gap es solo terminacion (raw==content
+    exacto en 3 pruebas). Pero si <tool_call> era una alternativa rechazada, esa
+    via no la ve (ollama #18579: no hay consulta fuera del top-K).
+  recomendacion: >-
+    Declarar la cobertura como "100 % de los tokens ELEGIDOS", no del espacio de
+    alternativas. server_dropped solo cuando la etiqueta es token elegido; los
+    casos donde solo podria estar en alternativas son no_tool_call/unknown, no
+    descarte. Escribir el limite en el codigo, no solo en el doc.
+  estado: implementada
+  fecha: 2026-12-21

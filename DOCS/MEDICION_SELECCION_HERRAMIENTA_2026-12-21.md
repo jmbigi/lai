@@ -196,3 +196,31 @@ campo aparte `signature_match` (booleano) que **no afirma** la causa.
 | `unknown` + `signature_match=true` | `eval>0`, `content` vacío, sin `tool_calls`, sin raw | nada; solo registra la coincidencia |
 | `unknown` | sin tokens y sin raw | nada |
 | `thinking_starvation` | `think` activo, `eval>0`, sin raw | razonamiento consumió el presupuesto |
+
+## 8. Alcance exacto de `logprobs`: tokens elegidos, no alternativas
+
+Se objetó que la cobertura «~99 %» no cubre tokens fuera del top-K (#18579). Es
+correcto y se precisa la afirmación:
+
+| dato medido | valor |
+|---|---|
+| entradas de `logprobs` | 23 (de `eval_count` 24) |
+| caracteres del raw concatenado | 85 |
+| `raw == content` | **True** (exacto) |
+| alternativas en `top_logprobs` | **460, no incluidas en el raw** |
+
+Y el `gap` es **solo terminación**: en 3 pruebas (`Di hola`, `Cuenta del 1 al 5`,
+caso de tool call de 494 tokens) el `raw` concatenado coincide **exactamente** con
+el texto generado; las entradas que faltan son el token de parada.
+
+### Formulación corregida
+
+- **Cubierto**: el 100 % de los tokens **elegidos** del texto generado.
+- **No cubierto**: las **alternativas rechazadas** de `top_logprobs` (460
+  observadas en una sola respuesta). Si `<tool_call>` era una alternativa
+  rechazada y no el token elegido, esta vía no la ve.
+
+Consecuencia: `server_dropped` se declara **solo** cuando `<tool_call>` aparece
+como token **elegido** en el raw. Los casos donde solo podría estar en
+alternativas rechazadas son `no_tool_call`/`unknown`, **no** `server_dropped`.
+Eso es lo que hace el clasificador, y ahora está escrito en el código.
