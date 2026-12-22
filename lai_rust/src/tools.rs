@@ -844,6 +844,12 @@ fn read_file_tool_in(args: &HashMap<String, Value>, working_dir: Option<&str>) -
     }
     let (path, path_note) = resolve_input_path(path);
     let path = path.as_str();
+    if Path::new(path).is_dir() {
+        return Err(anyhow::anyhow!(
+            "read_file {path}: la ruta es un directorio, no un archivo. \
+             Usa list_dir para ver su contenido o find_files para buscar archivos."
+        ));
+    }
     let bytes = fs::read(path).map_err(|e| anyhow::anyhow!("read_file {path}: {e}"))?;
     if bytes.iter().take(8192).any(|b| *b == 0) {
         return Err(anyhow::anyhow!(
@@ -1462,6 +1468,12 @@ fn write_file_tool_in(args: &HashMap<String, Value>, working_dir: Option<&str>) 
         .and_then(|v| v.as_str())
         .ok_or_else(|| anyhow::anyhow!("write_file requiere 'content'"))?;
     let target = Path::new(path);
+    if target.is_dir() {
+        return Err(anyhow::anyhow!(
+            "write_file {path}: la ruta es un directorio, no un archivo. \
+             Usa una ruta de archivo concreta (p. ej. \"nota.txt\") para escribir."
+        ));
+    }
     if let Some(parent) = target.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent)?;

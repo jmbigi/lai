@@ -5361,7 +5361,9 @@ fn nearby_files_hint(message: &str, root: &Path) -> Option<String> {
         .collect();
     let dir_rel = dir
         .strip_prefix(root)
-        .map(|p| p.display().to_string())
+        .map(|p| {
+            p.display().to_string().replace('\\', "/") // ruta portable en la pista (sin separadores de SO)
+        })
         .unwrap_or_default();
     let where_ = if dir_rel.is_empty() {
         "la raíz del proyecto".to_string()
