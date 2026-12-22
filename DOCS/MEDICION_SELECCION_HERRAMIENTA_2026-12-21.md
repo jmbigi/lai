@@ -224,3 +224,46 @@ Consecuencia: `server_dropped` se declara **solo** cuando `<tool_call>` aparece
 como token **elegido** en el raw. Los casos donde solo podría estar en
 alternativas rechazadas son `no_tool_call`/`unknown`, **no** `server_dropped`.
 Eso es lo que hace el clasificador, y ahora está escrito en el código.
+
+## 9. Contabilidad completa de los 105: no quedan casos ambiguos
+
+Se objetó que «0 `server_dropped`» es compatible con un número mayor de descartes
+no observables, y que la firma ambigua (`eval>0` + `content` vacío + sin
+`tool_calls`) podría esconderlos. Verificado caso por caso sobre los 105:
+
+| señal | n |
+|---|---|
+| con `tool_calls` | **103** |
+| con `content` no vacío | **1** |
+| raw con `<tool_call>` (sin `tool_calls`) | **1** |
+| **sin ninguna de las tres señales** | **0** |
+
+**103 + 1 + 1 = 105. Cero casos ambiguos, cero `unknown`.**
+
+Es decir: en esta corrida **no existe** el caso «`eval>0` con `content` vacío y
+sin llamada en el raw» que alimentaría la categoría `unknown`. La firma ambigua
+que discutíamos **no ocurrió ni una vez** en los 105 casos.
+
+### Por qué esto importa para la objeción
+
+La objeción era: «los `unknown` podrían contener descartes reales». Respuesta
+medida: **no hay `unknown` en esta corrida**, así que la afirmación «descartes ≥ 1
+y posiblemente más, escondidos en `unknown`» no tiene soporte en estos datos: no
+hay bolsa donde esconderse. El límite sigue siendo cierto en general (si
+apareciera un `unknown`, no se podría atribuir), pero **en esta muestra el
+desglose es exhaustivo y cerrado**.
+
+## 10. `tools` ausentes/vacías: el modelo emite el JSON en `content`, no se descarta
+
+Se citó #19854 (parser consume la llamada cuando no hay `tools` declaradas).
+Probado en 0.32.14 con `qwen3:8b`, pidiendo una llamada a una herramienta no
+listada, con `tools` ausente y con `tools: []`:
+
+| `tools` | `content` | `tool_calls` | `eval` | raw con `<tool_call>` |
+|---|---|---|---|---|
+| ausente | `{"name": "deploy_to_prod", …}` | `null` | 118 | no |
+| `[]` | `{"name": "deploy_to_prod", …}` | `null` | 111 | no |
+
+**El texto no se pierde**: queda en `content` (clasificable como
+`parse_failure`), no desaparece. No se reproduce el «content lost» de #19854 en
+esta versión.

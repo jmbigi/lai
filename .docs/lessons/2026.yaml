@@ -3488,3 +3488,21 @@
     descarte. Escribir el limite en el codigo, no solo en el doc.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-195
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    Se discutio que los `unknown` podian esconder descartes del servidor no
+    observables. Medido sobre los 105: 103 con tool_calls + 1 con content no
+    vacio + 1 con <tool_call> en raw = 105; cero casos sin ninguna senal y cero
+    unknown. La bolsa ciega que se temia no existe en esta muestra (sigue siendo
+    limite general si apareciera). Ademas, con tools ausentes o [] el modelo deja
+    el JSON en content (eval 118/111), no lo pierde: #19854 no se reproduce.
+  recomendacion: >-
+    Cerrar la contabilidad por senales (tool_calls / content / raw) y exigir que
+    sumen n. Un test que falle si aparece un caso sin senal convierte el limite
+    en algo observable en vez de una discusion.
+  estado: implementada
+  fecha: 2026-12-21
