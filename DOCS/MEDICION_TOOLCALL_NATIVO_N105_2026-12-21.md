@@ -283,3 +283,42 @@ evidencia de ausencia (cobertura 94–96 % y hold-back de stop-strings).
 
 Lanzada con `reasoning_effort:"none"` en `/v1` (el cliente ahora lo envía por
 defecto en el shim; `think` ya no se envía ahí). Resultado pendiente.
+
+## 11. Tercera corrida: `reasoning_effort:"none"` en `/v1` — resultado
+
+Corrida completa, mismo harness y dataset, `/v1` con `reasoning_effort:"none"`
+(ya sin `think`):
+
+| corrida | condición | nativa | efectiva | sin llamada | duración |
+|---|---|---|---|---|---|
+| 1 | `think` sin fijar | 72/105 = 68,6 % | 72/105 | 22 | 4080 s |
+| 2 | `think:false` | 71/105 = 67,6 % | 76/105 | 23 | 7134 s |
+| **3** | **`reasoning_effort:"none"`** | **85/105 = 81,0 %** [72,4–87,3] | **90/105 = 85,7 %** [77,8–91,1] | **0** | **149,6 s** |
+
+Argumentos válidos: **105/105 = 100 %** [96,5–100]; válidos en aciertos 90/90.
+
+### Lo que cambió
+
+- **`think:false` no servía en el shim** (67,6 %, 23 sin llamada): el shim no lo
+  honra, y la corrida 2 lo confirma.
+- **`reasoning_effort:"none"` sí**: +13,4 pp de selección nativa, **0 casos sin
+  llamada** y **48× más rápida** (149,6 s vs 7134 s), porque elimina el
+  razonamiento que consumía el presupuesto.
+
+### Lo que NO cambió
+
+- **La selección sigue por debajo del pipeline de texto** (90/105 = 85,7 % vs
+  100/105 = 95,2 % con `qwen2.5-coder:7b`). El formato nativo y la calidad de
+  selección siguen siendo ejes distintos; lo que cambia es que el pipeline nativo
+  **ya es viable**.
+- Los 15 fallos restantes son de selección, no de formato: `read_file` por
+  `edit`/`replace_lines`, `git_status` por `git_add`/`git_rollback`, `find_files`
+  por `list_dir`, `repo_map` por `grep`.
+
+### Consecuencia para el tablero
+
+La nota 5 sube de **84 a 86**: el hueco declarado («nativa 0/105») está cerrado
+con una ruta nativa **medida y viable** (81 % nativa, 85,7 % efectiva, 100 % de
+argumentos válidos, 0 sin llamada, 48× más rápida). No sube más porque la
+selección sigue por debajo del 95,2 % del pipeline de texto y los 15 fallos son
+de elección de herramienta.

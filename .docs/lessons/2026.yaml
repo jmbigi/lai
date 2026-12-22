@@ -3333,3 +3333,19 @@
     endpoint exacto de cada medicion: /api/chat y /v1 no son intercambiables.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-186
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    En el shim /v1 de Ollama, think:false NO apaga el razonamiento (67,6 %,
+    23 sin llamada) y reasoning_effort="none" SI: 81,0 % nativa, 85,7 %
+    efectiva, 0 sin llamada, argumentos 100 %, 7134 s -> 149,6 s. La palanca
+    correcta depende del endpoint: think en /api/chat, reasoning_effort en /v1.
+  recomendacion: >-
+    En rutas de tool calling por el shim, enviar reasoning_effort="none" (y no
+    think). Verificar en el cable que la peticion lleva el campo, y medir por
+    caso (tool_calls + content), no solo tokens: 19 tokens pueden ser una call.
+  estado: implementada
+  fecha: 2026-12-21
