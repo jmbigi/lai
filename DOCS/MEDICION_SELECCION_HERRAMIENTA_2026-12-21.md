@@ -267,3 +267,47 @@ listada, con `tools` ausente y con `tools: []`:
 **El texto no se pierde**: queda en `content` (clasificable como
 `parse_failure`), no desaparece. No se reproduce el «content lost» de #19854 en
 esta versión.
+
+## 11. Bug corregido: `content` vacío no es `no_tool_call`
+
+Se objetó que el patrón de #17274 (`eval>0`, `content` vacío, `tool_calls:null`,
+ninguna señal) caería en una etiqueta incorrecta. **Verificado: era un bug real.**
+
+El clasificador hacía:
+
+```python
+if eval_count > 0 and raw:
+    return "thinking_starvation" if think else "no_tool_call"   # ← mal
+```
+
+Pero `no_tool_call` **afirma** que el modelo respondió en prosa y el usuario la
+vio. Aquí `content` está vacío: **no llegó nada**. Etiquetarlo `no_tool_call`
+ocultaba exactamente el caso que se discutía.
+
+**Corregido**: ese camino devuelve `unknown` (o `thinking_starvation` con
+`think` activo). Dos tests nuevos:
+`test_empty_content_with_tokens_is_not_no_tool_call` y
+`test_real_prose_is_still_no_tool_call`.
+
+## 12. Alcance declarado, no ampliado
+
+Lo que los datos sostienen, en su forma más estricta:
+
+> **En esta muestra de 105, con `logprobs` activo: 103 `tool_call`, 1
+> `server_dropped` (etiqueta como token elegido), 1 `parse_failure`, 0
+> `no_tool_call`, 0 `unknown`.** La contabilidad cierra **sobre las tres señales
+> observables** (`tool_calls`, `content`, raw).
+
+Lo que **no** se sigue, y queda como límite declarado:
+
+1. Que no existan descartes donde la etiqueta era una **alternativa fuera del
+   top-K** (#18579): invisibles para este instrumento.
+2. Que no existan descartes donde el parser **consumió la llamada antes** de que
+   `logprobs` la expusiera (#19694, chunking): el raw no la tendría.
+3. Que el patrón #17274 no pueda aparecer en otra muestra: **no apareció en
+   estas 105**, pero el clasificador ahora lo etiqueta como `unknown`, no como
+   `no_tool_call`.
+
+Punto 3 verificado además en 0.32.14 con `qwen2.5-coder:7b`: el texto llegó en
+`content` (`{"name": "read_file", …}`, `eval 18`), clasificable como
+`parse_failure`. No se reprodujo la respuesta vacía de 0.32.1.

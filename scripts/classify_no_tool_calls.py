@@ -122,10 +122,12 @@ def classify(case: dict) -> str:
     if eval_count > 0 and think:
         return "thinking_starvation"
     if eval_count > 0 and raw:
-        # Hay texto crudo pero NO contiene una llamada: no hay evidencia de que
-        # se descartara una llamada. Declarar `server_dropped` aquí sería
-        # inferir sin evidencia positiva.
-        return "thinking_starvation" if think else "no_tool_call"
+        # Hay texto crudo pero NO contiene una llamada. OJO: `content` está
+        # vacío, así que NO es `no_tool_call` (esa etiqueta afirma que el modelo
+        # respondió en prosa y el usuario la vio). Es el patrón de ollama #17274:
+        # el servidor generó tokens y no entregó ninguno. Tampoco se afirma
+        # descarte: la firma es ambigua (parser, thinking, hold-back).
+        return "thinking_starvation" if think else "unknown"
     if eval_count > 0:
         # Sin texto crudo: la firma `eval>0 + content vacio + sin tool_calls`
         # coincide con #19187, PERO tambien con thinking residual y con

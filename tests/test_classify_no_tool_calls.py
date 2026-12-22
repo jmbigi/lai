@@ -103,3 +103,31 @@ def test_raw_without_call_is_not_server_dropped():
         "raw_generated": "texto sin ninguna llamada",
     }
     assert module.classify(case) != "server_dropped"
+
+
+def test_empty_content_with_tokens_is_not_no_tool_call():
+    """Patrón de ollama #17274: `eval>0`, `content` vacío y raw sin llamada.
+
+    `no_tool_call` afirmaría que el modelo respondió en prosa y el usuario la
+    vio. Aquí no llegó nada: la firma es ambigua y la etiqueta correcta es
+    `unknown`, no `no_tool_call`.
+    """
+    case = {
+        "content": "",
+        "tool_calls": None,
+        "eval_count": 40,
+        "think": False,
+        "raw_generated": "Okay, the user wants me to read the file.",
+    }
+    assert module.classify(case) == "unknown"
+
+
+def test_real_prose_is_still_no_tool_call():
+    case = {
+        "content": "No puedo hacer eso.",
+        "tool_calls": None,
+        "eval_count": 12,
+        "think": False,
+        "raw_generated": "No puedo hacer eso.",
+    }
+    assert module.classify(case) == "no_tool_call"

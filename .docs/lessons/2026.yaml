@@ -3506,3 +3506,36 @@
     en algo observable en vez de una discusion.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-196
+  proyecto: lai
+  fase: implementacion
+  categoria: tool-calling
+  problema: >-
+    El clasificador etiquetaba `no_tool_call` los casos con eval>0, content VACIO
+    y raw sin <tool_call> (patron de ollama #17274: el servidor genero tokens y no
+    entrego ninguno). `no_tool_call` afirma que el modelo respondio en prosa y el
+    usuario la vio, asi que la etiqueta ocultaba exactamente el caso ambiguo.
+  recomendacion: >-
+    `no_tool_call` exige content NO vacio. Con content vacio y eval>0 la etiqueta
+    correcta es `unknown` (o thinking_starvation si think esta activo). Un test
+    por cada etiqueta evita que una afirmacion fuerte se cuele donde no hay dato.
+  estado: implementada
+  fecha: 2026-12-21
+
+- id: L-2026-197
+  proyecto: lai
+  fase: medicion
+  categoria: metodologia
+  problema: >-
+    "0 unknown en los 105" se presento como prueba de que no hay descartes
+    ocultos. No lo es: la contabilidad es exhaustiva sobre las TRES senales que el
+    instrumento ve (tool_calls, content, raw), no sobre el espacio de causas. Hay
+    causas invisibles (etiqueta en alternativa fuera del top-K, parser que consume
+    antes de logprobs) que producirian exactamente un caso sin senal.
+  recomendacion: >-
+    Distinguir "exhaustivo en la muestra" de "exhaustivo sobre el mecanismo".
+    Declarar el limite (que causas no son observables) en vez de inferir
+    ausencia. La contabilidad cierra la muestra, no el espacio de causas.
+  estado: implementada
+  fecha: 2026-12-21
