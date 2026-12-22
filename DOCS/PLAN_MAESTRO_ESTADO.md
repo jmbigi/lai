@@ -1,4 +1,4 @@
-# Plan maestro — estado de ejecución (2026-12-07)
+# Plan maestro — estado de ejecución (2026-12-07, actualizado 2026-12-22)
 
 **Hipótesis central del proyecto.** En hardware de gama baja la capacidad
 efectiva **no** la da el número de parámetros. La da la combinación de:
@@ -10,7 +10,28 @@ efectiva **no** la da el número de parámetros. La da la combinación de:
 3. **Orquestación determinista** — el LLM propone, Rust decide, ejecuta y
    verifica; presupuesto de recursos y fail-closed.
 
-## Estado medido de la hipótesis (2026-12-07)
+## Actualización 2026-12-22 (estado vigente)
+
+La hipótesis sigue siendo la misma, pero el estado real cambió desde el registro
+histórico de abajo:
+
+- **Niveles/capas:** Fases 0–2 implementadas; `decomposition.rs` y
+  `subagent_executor.rs` existen con presupuesto, verificación y rollback. La
+  contribución e2e frente a un plan plano **no está demostrada** (A/B n=5
+  inconcluso).
+- **Especialización:** backend LoRA/QLoRA real (PEFT) y v10 con 3/192 → 24/192
+  OOD (p=2,0e-05). Siguen pendientes la auditoría de olvido a escala (REQ-048) y
+  SWE n≥30 (piloto v10 0/5, PRELIMINAR).
+- **Active Inference:** núcleo implementado. H1 falsada; H2 confirmada en
+  holdout n=80; H3 con EIG activo 27/27 herramientas y 108/108. Falta integrar
+  REQ-056/057/058/059 en el loop real de tool calling/reparación/telemetría.
+- **Nuevo plan transversal:** `DOCS/PLAN_INTELIGENCIA_POR_COMPUTO_2026-12-22.md`
+  propone medir **éxito verificado por unidad de cómputo** y ejecutar tres
+  experimentos pre-registrados: cascada con gate, base compartida + LoRA por rol
+  y test-time compute condicionado al verificador. No cambia notas ni declara
+  mejoras hasta medirlas.
+
+## Estado medido de la hipótesis (2026-12-07, registro histórico)
 
 | Pilar | Qué existe | Evidencia medida | Estado |
 |---|---|---|---|
@@ -22,8 +43,9 @@ efectiva **no** la da el número de parámetros. La da la combinación de:
 
 | Falta | Por qué | Herramienta ya lista |
 |---|---|---|
-| Experimento **especializado 0.5B vs 8B generalista** sobre la misma muestra | **Bloqueado por herramienta, no por datos** (ADR-0011): el backend `llama-finetune` hace fine-tune **completo**, no LoRA, y cualquier corrida pierde 10–11,5 pp de capacidad general. Antes del A/B hay que elegir un entrenador que haga LoRA real | `experiments/especializacion/` · `DOCS/PREREGISTRO_ESPECIALIZACION_2026-12-08.md` · `DOCS/decisions/ADR-0011-finetune-completo-no-lora.md` |
-| Un adaptador que **pase** la auditoría de olvido | Dos corridas fallaron (lr 2e-4 y 1e-5): no es el LR. Con `llama-finetune` se reescriben todos los pesos, así que **no hay hiperparámetro** que lo arregle: hace falta un backend LoRA | `DOCS/MEDICION_OLVIDO_ADAPTADOR_2026-12-09.md` · `DOCS/MEDICION_OLVIDO_LR_BAJO_2026-12-09.md` · ADR-0011 |
+| ~~Experimento especializado 0.5B vs 8B generalista~~ **Desbloqueado (2026-12-20)** | El backend ya es LoRA/QLoRA real (PEFT), no `llama-finetune`; v10 se midió en OOD (3/192 → 24/192, p=2,0e-05). Queda la comparación de tamaños con n suficiente | `experiments/especializacion/` · `DOCS/CAMBIOS_2026-12-20_*` |
+| **Auditoría de olvido a escala** | El control actual (400 ítems) tiene MDE≈4 pp; para detectar 2,5 pp hacen falta ≈3.136 ítems (REQ-048). Sin eso no se puede afirmar «sin olvido» con potencia | `forgetting_audit.rs` · `forgetting_control.rs` · `DOCS/PREREGISTRO_AUDITORIA_OLVIDO_PEFT_2026-12-14.md` |
+| **SWE n≥30 por configuración** | El piloto v10 dio 0/5 (Wilson 0 % [0–43,4 %], PRELIMINAR). Regla 13 prohíbe registrar parciales; hace falta cómputo | `swebench/registry.jsonl` · `lai swe-estimate` |
 | ~~**Medir la varianza del arnés**~~ **HECHO (2026-12-08)** | Dos A/B idénticos dieron 4/5 vs 2/5 y 2/5 vs 3/5. Medida: sd entre repeticiones de **11,5 pp** (clásico) y **23,1 pp** (jerárquico) | `experiments/varianza/` · `DOCS/VARIANZA_ARNES_2026-12-08.md` |
 | A/B con **n = 11 por brazo** (no 30 genérico) | Derivado de la sd medida: n = ((z_α+z_β)·sd/mde)² con sd = 23,1 pp y mde = 20 pp (α=0.05, potencia 0.8) → 11. Medición del jerárquico en curso (2026-12-08) con binario congelado; el A/B completo queda pendiente | `experiments/varianza/measure_variance.py` + `analyze_ab.py` |
 | Registrar el resultado del A/B en el ledger | Regla 13: cada corrida con su contexto | `swebench/registry.jsonl` |
@@ -139,11 +161,13 @@ Lo que falta: ejecutarla con tiempo de CPU suficiente (5 tareas × 2 variantes �
 
 | Bloqueo | Detalle verificado |
 |---|---|
-| Entrenamiento | **Resuelto** el 2026-12-07: `llama-finetune` (build 12578) entrena con `--optimizer sgd` y `n_ctx=256`; con `adamw` o `n_ctx=512` aborta por memoria/límite del binario |
+| Entrenamiento | **Resuelto y actualizado (2026-12-20):** backend LoRA/QLoRA real con PEFT; ya no se usa `llama-finetune`. v10 medido en OOD (3/192 → 24/192, p=2,0e-05) |
 | RAPL real | **Resuelto** el 2026-12-07: `chmod 0444` + regla udev `99-rapl-readable.rules`; el test `real_rapl_energy` mide energía real. El bug que lo hacía fallar era del propio test (bucle plegado a constante, 25 µs) |
 | Autoridad separada | requiere root/namespace (P0.5 prohíbe `sudo`) |
-| Verificación formal | **Resuelto** el 2026-12-07: Dafny 4.11 ejecuta y discrimina correctamente (`good.dfy` SAFE, `bad.dfy` BLOCKED). TLA+/CROWN/Marabou no instalados |
-| SWE n=62 | horas de cómputo; no se registran corridas parciales (Regla 13) |
+| Verificación formal | **Resuelto parcialmente:** Dafny 4.11 ejecuta y discrimina (`good.dfy` SAFE, `bad.dfy` BLOCKED). TLA+/CROWN/Marabou no instalados |
+| Auditoría de olvido a escala | control de 400 ítems → MDE≈4 pp; para 2,5 pp hacen falta ≈3.136 ítems. Sin eso no se afirma «sin olvido» (REQ-048) |
+| SWE n≥30 | horas de cómputo; no se registran corridas parciales (Regla 13). Piloto v10 0/5 PRELIMINAR |
+| Jerarquía e2e | A/B n=5 inconcluso; falta n≥30 o n derivado de la varianza medida |
 
 ---
 

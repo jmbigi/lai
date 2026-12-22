@@ -41,6 +41,7 @@ describe what was true on their date.
 | [ROADMAP_GAMA_BAJA_2026-12-09.md](ROADMAP_GAMA_BAJA_2026-12-09.md) | Low-end hardware roadmap: frugal inference plus 4–8 GB training, phases mapped to real code, backlog REQ-048…052 |
 | [PLAN_2026-12-03_SLM_JERARQUICO.md](PLAN_2026-12-03_SLM_JERARQUICO.md) | Phased plan for SLM routing and hierarchy |
 | [PLAN_MAESTRO_ESTADO.md](PLAN_MAESTRO_ESTADO.md) | Master plan execution status with evidence per item |
+| [PLAN_INTELIGENCIA_POR_COMPUTO_2026-12-22.md](PLAN_INTELIGENCIA_POR_COMPUTO_2026-12-22.md) | Transversal plan: verified success per unit of compute; cascade, shared base + LoRA and verifier-gated test-time compute (proposal, not measured) |
 | [PLAN_MEJORAS_2026-11-28.md](PLAN_MEJORAS_2026-11-28.md) | Improvement plan after the sandbox work |
 | [PLAN_MEJORAS_2026-12-11_EXTERNAS.md](PLAN_MEJORAS_2026-12-11_EXTERNAS.md) | Improvement plan from verified external evidence (2026-12-11) |
 | [PLAN_MEJORAS_2026-12-16_AGENTES_LOCALES.md](PLAN_MEJORAS_2026-12-16_AGENTES_LOCALES.md) | Priorized plan for local agents/small models (PA-Tool, QLoRA, memory, OTel, drafting) |
@@ -154,6 +155,7 @@ describe what was true on their date.
 | [CAMBIOS_2026-12-21_SALIDA_ESTRUCTURADA_GRAMMAR.md](CAMBIOS_2026-12-21_SALIDA_ESTRUCTURADA_GRAMMAR.md) | `--grammar`/`--json-schema` no se aplicaban (marcador en `draft_model`); ahora `response_format` en Ollama y error accionable para GBNF |
 | [CAMBIOS_2026-12-22_REVISION_RUTAS_DIRECTORIOS.md](CAMBIOS_2026-12-22_REVISION_RUTAS_DIRECTORIOS.md) | Rutas absolutas Windows, directorios como archivo y recuperación accionable en `read_file`/`write_file` |
 | [CAMBIOS_2026-12-22_TIMEOUT_AUTO.md](CAMBIOS_2026-12-22_TIMEOUT_AUTO.md) | `--max-seconds` ahora acota también una inferencia en vuelo; timeout HTTP ligado al presupuesto restante |
+| [CAMBIOS_2026-12-22_PLANES_INTELIGENCIA_COMPUTO.md](CAMBIOS_2026-12-22_PLANES_INTELIGENCIA_COMPUTO.md) | Plan transversal de inteligencia por cómputo y corrección de estados obsoletos del Roadmap (Temas 1, 2 y 9) |
 | [PLAN_MEJORA_2026-12-21_CONTINUACION.md](PLAN_MEJORA_2026-12-21_CONTINUACION.md) | Huecos accionables del plan maestro: streaming sin fallback silencioso, arnés H9 con log íntegro y tool_errors, n=105 nativo en curso |
 | [PREREGISTRO_SWE_LOCATE_HINT_2026-12-21.md](PREREGISTRO_SWE_LOCATE_HINT_2026-12-21.md) | SWE v3: pista determinista de localización (estilo Agentless) |
 | [PREREGISTRO_SWE_PILOTO_7B_2026-12-21.md](PREREGISTRO_SWE_PILOTO_7B_2026-12-21.md) | Piloto SWE con el 7B local: ¿el fallo de edición es de tamaño o de andamiaje? |

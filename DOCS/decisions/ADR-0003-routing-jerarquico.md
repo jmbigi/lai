@@ -81,8 +81,14 @@ Se adopta:
 
 ### Límites
 
-- No hay descomposición semántica automática.
-- No hay ejecución de subagentes LLM por nodo.
+> **Actualización 2026-12-22:** los dos primeros límites describen el estado en
+> el momento de la decisión (2026-12-03). La Fase 2 se implementó después
+> (`decomposition.rs`, `subagent_executor.rs`); se conservan aquí como registro
+> histórico, no como estado actual. La deuda vigente es de medición e2e,
+> auditoría de olvido y SWE, no de módulos ausentes.
+
+- No había descomposición semántica automática en la decisión original.
+- No había ejecución de subagentes LLM por nodo en la decisión original.
 - No hay medición energética real.
 - No hay una flota de modelos medida.
 - El routing remoto no está habilitado por defecto.

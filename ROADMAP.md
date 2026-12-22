@@ -29,9 +29,36 @@
 
 **Alineación 2026-12-20 (Reglas 30/31).** El servicio de especialización y el desbloqueador anti-excusas se integran en esta estrategia: investigar → pre-registrar → entrenar → medir en guardián → promover solo sin regresión. No sustituyen la auditoría de olvido (REQ-048) ni la transferencia a SWE (categoría 14 sigue 45), y L1/L2 siguen siendo tests confirmatorios externos, no criterios de aceptación del servicio.
 
+## 🧠 Plan transversal: inteligencia por cómputo (2026-12-22)
+
+**No es un tema 27 ni una promesa de capacidad.** Es la regla de decisión para
+las palancas anteriores: maximizar el **éxito verificado por unidad de cómputo**
+(tokens, latencia, energía cuando se mide e intervención humana), no el número
+de parámetros ni el número de agentes.
+
+- **Cascada con compuerta:** 0.5B → 1.7B/3B → 7B local solo cuando el
+  verificador no acepta; medir falsos aceptados y coste por éxito.
+- **Base compartida + LoRA:** una base pequeña y adaptadores por rol, no un
+  modelo por nodo; auditoría de olvido antes de promover.
+- **Test-time compute con verificador:** best-of-N solo cuando la incertidumbre
+  lo justifica; nunca siempre activo.
+- **Contratos por arista y checkpoint por subgrafo:** validar la unión entre
+  nodos, no solo cada nodo; recuperación acotada.
+- **Contexto mínimo y determinista primero:** localizador, RRF, memoria y tests
+  antes de gastar tokens.
+
+El plan completo, con hipótesis, n, métricas, falsación y fuentes, está en
+`DOCS/PLAN_INTELIGENCIA_POR_COMPUTO_2026-12-22.md`. Es una propuesta: no cambia
+notas del tablero (Regla 21) ni declara mejoras hasta medirlas (Reglas 12/18/22).
+
 ---
 
-## Estado Actual: ✅ COMPLETADO (Core)
+## Estado Actual: ✅ COMPLETADO (Core) — registro histórico del commit 0a649b6
+
+> Esta sección describe el estado del commit `0a649b6` y se conserva como
+> registro. No es el estado actual del proyecto; para el estado vigente ver
+> `ROADMAP_STATUS_TABLE.md`, `ROADMAP_DETAILED_TABLE.md` y
+> `DOCS/PLAN_MAESTRO_ESTADO.md`.
 
 ### Implementado (Commit 0a649b6)
 - **10 Herramientas Estratégicas** como módulos Rust

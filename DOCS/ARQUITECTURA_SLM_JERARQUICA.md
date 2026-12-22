@@ -1,7 +1,9 @@
 # Arquitectura SLM jerárquica de lai
 
 **Fecha:** 2026-12-03
-**Estado:** Fase 1 implementada; Fase 2 declarada como pendiente.
+**Estado:** Fases 0–5 implementadas; la contribución e2e, la auditoría de olvido
+a escala y SWE n≥30 siguen siendo mediciones parciales. Este documento se
+actualizó el 2026-12-22 para no declarar como pendiente lo que ya existe.
 **Requisitos:** `REQ-007`, `REQ-008`.
 **Decisión:** [`decisions/ADR-0003-routing-jerarquico.md`](decisions/ADR-0003-routing-jerarquico.md).
 
@@ -343,11 +345,14 @@ lai plan execute <id> [--max-iterations N] [--verify]
 
 - **No hay una flota de SLMs medida.** El registro acepta perfiles declarados;
   solo Qwen3-8B tiene una corrida SWE registrada (8/62, PRELIMINAR).
-- **No hay descomposición semántica automática.** `Required` es una señal, no
-  una expansión. La Fase 2 debe implementar la expansión con validación.
-- **No hay ejecución de subagentes LLM por nodo.** Los pasos sin herramienta se
-  omiten con un aviso. La Fase 2 debe definir prompts, validadores y
-  presupuesto por nodo.
+- **La descomposición semántica existe, pero su contribución e2e no está
+  demostrada.** `decomposition.rs` expande nodos con validación y límites de
+  profundidad/nodos; falta una corrida n≥30 que compare el árbol frente a un
+  plan plano y mida el coste de coordinación.
+- **La ejecución de subagentes por nodo existe.** `subagent_executor.rs` define
+  prompt, routing, verificador, presupuesto y rollback por hijo; los pasos sin
+  herramienta se omiten con aviso. Falta medir la tasa de éxito y el coste
+  oculto frente a la ejecución plana.
 - **No hay medición energética real.** Solo estimación declarativa.
 - **No hay routing remoto por defecto.** `allow_remote` es una excepción
   explícita y no elimina la Regla 4.
@@ -362,11 +367,15 @@ lai plan execute <id> [--max-iterations N] [--verify]
 | Fase | Contenido | Estado |
 |---|---|---|
 | 0 | Documentación, evidencia y límites | Completada |
-| 1 | `routing.rs`, `hierarchy.rs`, `PLAN_TREE.json`, `plan generate/show/execute` | Implementada en esta entrega |
-| 2 | Descomposición semántica con LLM, nodos hijos validados, ejecución de subagentes por nodo | Pendiente |
-| 3 | Medición real de energía/tiempo por modelo y por tarea; calibración del routing | Pendiente |
-| 4 | Fine-tuning/LoRA de especialistas locales y evaluación por clase de tarea | Pendiente |
-| 5 | Routing adaptativo basado en fallos observados y verificación por nodo | Pendiente |
+| 1 | `routing.rs`, `hierarchy.rs`, `PLAN_TREE.json`, `plan generate/show/execute` | Implementada |
+| 2 | Descomposición semántica con LLM, nodos hijos validados, ejecución de subagentes por nodo | Implementada (`decomposition.rs`, `subagent_executor.rs`); e2e n≥30 pendiente |
+| 3 | Medición real de energía/tiempo por modelo y por tarea; calibración del routing | Implementada (`measurement.rs`, `lai measure`/`calibrate`); energía real sujeta a RAPL |
+| 4 | Fine-tuning/LoRA de especialistas locales y evaluación por clase de tarea | Implementada (PEFT LoRA/QLoRA, v10 OOD p=2,0e-05); olvido a escala y SWE pendientes |
+| 5 | Routing adaptativo basado en fallos observados y verificación por nodo | Implementada (`adaptive_routing.rs`, `adaptation.rs`) |
+
+> **Lectura correcta (2026-12-22):** «implementada» significa que el mecanismo y
+> sus tests existen, no que su contribución esté demostrada. La deuda real es de
+> medición e2e, auditoría de olvido y SWE, no de módulos ausentes.
 
 ## 8. Referencias
 
@@ -392,4 +401,4 @@ lai plan execute <id> [--max-iterations N] [--verify]
 - Sharma, R. & Mehta, A. (2025). *Small Language Models for Agentic Systems...*
   arXiv:2510.03847. <https://arxiv.org/abs/2510.03847>
 
-**Fecha de consulta:** 2026-12-03.
+**Fecha de consulta:** 2026-12-03; estado del código actualizado 2026-12-22.
