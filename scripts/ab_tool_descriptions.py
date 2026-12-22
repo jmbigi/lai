@@ -32,7 +32,11 @@ OLD = {
     "git_diff": "Git diff",
 }
 
-# Casos reales del log n=105 (prompt -> herramienta esperada).
+# Casos por defecto: los 35 del dataset n=105 cuya herramienta esperada es una
+# de las afectadas por el cambio de descripción (5 enunciados x 7 herramientas).
+# Se usa el dataset volcado por `dump_dataset` si existe.
+CASES_FILE = Path("/tmp/user/1000/opencode/ab_cases.json")
+
 CASES = [
     ("Prepara los archivos modificados para commit", "git_add"),
     ("Marca src/main.rs para el próximo commit", "git_add"),
@@ -111,6 +115,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json-out", required=True)
     args = parser.parse_args(argv)
+
+    global CASES
+    if CASES_FILE.is_file():
+        CASES = [tuple(pair) for pair in json.loads(CASES_FILE.read_text())]
 
     catalog = parse_catalog()
     print(f"catálogo: {len(catalog)} herramientas", flush=True)

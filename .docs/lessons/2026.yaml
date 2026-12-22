@@ -3417,3 +3417,19 @@
     Ampliar n antes de declarar la mejora.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-191
+  proyecto: lai
+  fase: medicion
+  categoria: metodologia
+  problema: >-
+    Una clasificacion de los 105 casos del harness se hizo extrayendo prompts del
+    fuente Rust con regex: 8 prompts con comillas escapadas se perdieron y se
+    declaro "105" cuando eran 97. Riesgo de cifra falsa por herramienta de
+    extraccion.
+  recomendacion: >-
+    Cuando la fuente de verdad es codigo compilado, volcarla desde el propio
+    codigo (test dump_dataset que imprime JSON), no reconstruirla con regex.
+    Declarar el n real de la corrida y verificarlo contra el dataset volcado.
+  estado: implementada
+  fecha: 2026-12-21

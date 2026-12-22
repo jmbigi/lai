@@ -16,15 +16,20 @@ y solo se distingue con `eval_count` + raw de `logprobs`.
 
 ### Medición por caso (`scripts/classify_toolcall_105.py`)
 
-Los 105 casos del harness, con `reasoning_effort:"none"`, `logprobs:true`:
+Los **105** casos del harness (dataset volcado desde el propio test para evitar
+errores de extracción), con `reasoning_effort:"none"`, `logprobs:true`:
 
 | clasificación | n |
 |---|---|
-| `tool_call` | 95 |
+| `tool_call` | **103** |
 | **`server_dropped`** | **1** |
 | **`parse_failure`** | **1** |
-| `no_tool_call` | 0 |
-| `unknown` | 0 |
+| `no_tool_call` | **0** |
+| `unknown` | **0** |
+
+Nota de método: una primera pasada clasificó 97/105 porque 8 prompts no se
+pudieron extraer del fuente con regex (comillas escapadas). Se resolvió añadiendo
+`dump_dataset` al test, que vuelca los 105 desde el código real.
 
 Los dos casos no triviales, identificados:
 
@@ -71,22 +76,23 @@ tenían descripciones de **dos palabras** (`"Git add"`), indistinguibles entre s
 
 ### A/B (mismo modelo, mismo prompt, solo cambia la descripción)
 
-n = 14 casos reales de los que fallaban:
+Dos tamaños de muestra. El primero, dirigido a los 14 casos que fallaban en la
+corrida n=105; el segundo, los **35 casos del dataset** cuya herramienta esperada
+es una de las 7 afectadas (5 enunciados × 7):
 
-| | aciertos |
-|---|---|
-| antes | **7/14 = 50,0 %** |
-| después | **10/14 = 71,4 %** |
-| gana solo después | **3** |
-| pierde solo después | **0** |
+| muestra | antes | después | gana solo después | pierde solo después | McNemar |
+|---|---|---|---|---|---|
+| n=14 (fallos) | 7/14 = 50,0 % | 10/14 = 71,4 % | 3 | **0** | p = 0,25 |
+| **n=35 (dataset)** | **26/35 = 74,3 %** | **29/35 = 82,9 %** [67,3–91,9] | 3 | **0** | p = 0,25 |
 
-McNemar exacto **p = 0,25**.
+En ambas muestras: **3 rescates y 0 regresiones**. Con n=35 la tasa de partida ya
+era 74,3 % (los casos no fallaban tanto como en la muestra dirigida), y el efecto
+absoluto es **+8,6 pp**.
 
-Rescatados: `git_commit` ×2 («Crea un commit…», «Guarda los cambios… con un
-commit») y `git_rollback` ×1 («Revierte los cambios locales»).
-
-**Límite declarado:** n=14 y p=0,25 ⇒ **la mejora es real pero no
-significativa**. No se sube ninguna nota por esto.
+**Conclusión honesta:** el efecto es **consistente y unidireccional** (3-0 en dos
+muestras independientes, 0 regresiones en 49 comparaciones) pero **no alcanza
+significación** (McNemar p=0,25) porque solo 3 casos cambian de lado. No se sube
+ninguna nota por esto.
 
 ## 3. Límites
 

@@ -487,3 +487,17 @@ async fn tool_call_accuracy_full_profile() {
         valid_args as f64 / n as f64 * 100.0
     );
 }
+
+/// Vuelca el dataset n=105 a JSON para medirlo desde fuera de Rust.
+/// `cargo test --test tool_call_accuracy dump_dataset -- --ignored --nocapture`
+#[test]
+#[ignore = "utilidad: vuelca el dataset para mediciones externas"]
+fn dump_dataset() {
+    let data = dataset();
+    let rows: Vec<serde_json::Value> = data
+        .iter()
+        .map(|(prompt, expected)| serde_json::json!([prompt, expected]))
+        .collect();
+    println!("DATASET_JSON={}", serde_json::to_string(&rows).unwrap());
+    assert_eq!(data.len(), 105);
+}
