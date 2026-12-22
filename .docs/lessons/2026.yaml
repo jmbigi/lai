@@ -3555,3 +3555,35 @@
     que la categoria que senala no esta vacia en la muestra.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-199
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    Se afirmo que la etiqueta <tool_call> no aparecia en alternativas rechazadas
+    (0 de 10659). Al medir con el catalogo real de 21 herramientas: 1 de 298 y 3
+    de 2995 alternativas SI la contienen. La afirmacion anterior era valida solo
+    para ese prompt concreto.
+  recomendacion: >-
+    No generalizar "0 ocurrencias en una respuesta" a "no ocurre". Medir con el
+    catalogo y el prompt reales antes de afirmar invisibilidad o ausencia. La
+    etiqueta puede estar en la cola (top-20) en ~0,1 % de las alternativas.
+  estado: implementada
+  fecha: 2026-12-21
+
+- id: L-2026-200
+  proyecto: lai
+  fase: medicion
+  categoria: metodologia
+  problema: >-
+    "Contabilidad cerrada" se uso para decir que ningun caso tenia causa no
+    atribuida. Lo que los datos sostienen es mas debil: ningun caso carece de al
+    menos una de las tres senales observables. Confundir ambas afirmaciones
+    convierte una medida de la muestra en una afirmacion sobre el mecanismo.
+  recomendacion: >-
+    Distinguir siempre "exhaustivo sobre las senales observadas" de "exhaustivo
+    sobre el espacio de causas". Retirar la expresion fuerte cuando no esta
+    sostenida.
+  estado: implementada
+  fecha: 2026-12-21

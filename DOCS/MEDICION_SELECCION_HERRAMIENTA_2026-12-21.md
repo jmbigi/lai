@@ -246,12 +246,11 @@ que discutíamos **no ocurrió ni una vez** en los 105 casos.
 
 ### Por qué esto importa para la objeción
 
-La objeción era: «los `unknown` podrían contener descartes reales». Respuesta
-medida: **no hay `unknown` en esta corrida**, así que la afirmación «descartes ≥ 1
-y posiblemente más, escondidos en `unknown`» no tiene soporte en estos datos: no
-hay bolsa donde esconderse. El límite sigue siendo cierto en general (si
-apareciera un `unknown`, no se podría atribuir), pero **en esta muestra el
-desglose es exhaustivo y cerrado**.
+La objeción era: «los `unknown` podrían contener descartes reales». Dato: **no
+hay `unknown` en esta corrida**. Eso **no** demuestra que no existan descartes
+ocultos; demuestra que en esta muestra ningún caso cayó en la firma sin señal.
+Ver §17: la formulación correcta es «exhaustiva sobre las señales», no
+«contabilidad cerrada».
 
 ## 10. `tools` ausentes/vacías: el modelo emite el JSON en `content`, no se descarta
 
@@ -358,3 +357,64 @@ etiqueta en la cola de la distribución. Pero medido: en una petición con
   chunking** (#19694): no aplicable a esta medición (`stream:false`).
 - Patrones #19187/#18467 en **otra muestra** con herramientas no listadas
   referenciadas: no ejercitados en los 105.
+
+## 14. La etiqueta **sí** aparece en alternativas rechazadas: medido
+
+Se objetó que `top_logprobs` no cubre la cola y que la etiqueta podría estar en
+una alternativa rechazada. Medido con `top_logprobs: 20`:
+
+| caso | alternativas observadas | con `<tool_call>` |
+|---|---|---|
+| respuesta en prosa (catálogo de 2) | **10 659** | **0** |
+| «Marca como completada la tarea» (catálogo de 21) | **298** | **1** |
+| mismo prompt, catálogo de 4 | **2 995** | **3** |
+
+**Conclusión: la etiqueta como alternativa rechazada existe y es observable en
+el top-20.** No es un caso hipotético: aparece 1–3 veces por respuesta en
+~300–3 000 alternativas (≈0,1 %). Por tanto:
+
+- La clasificación **solo ve** la etiqueta cuando es **token elegido**.
+- Cuando está en la cola, el caso se etiqueta `parse_failure` (si hay JSON en
+  `content`) o `unknown`, **no** `server_dropped`.
+- Eso **subestima** descartes; nunca los inventa.
+
+## 15. El caso `parse_failure` es JSON desnudo, no un descarte disfrazado
+
+Reproducido con el catálogo real de 21 herramientas:
+
+```
+content: '{"name": "todo", "arguments": {"tasks": "tests"}}'
+tool_calls: []          raw con <tool_call>: False
+alternativas: 298       con <tool_call>: 1
+```
+
+El modelo emitió **JSON desnudo** (que LAI sí sabe parsear con
+`parse_bare_json_tool_calls`, pero el harness mide `tool_calls` nativos y el
+parser de texto solo se aplica como fallback en la métrica `effective`). No es
+un descarte con preámbulo en prosa: es el patrón conocido de
+`qwen2.5-coder`/`qwen3` escribiendo JSON en `content`.
+
+## 16. `#19854` en `stream:false`: probado con los modelos que el issue nombra
+
+| modelo | `tools` | `content` | `tool_calls` | `eval` | raw con etiqueta |
+|---|---|---|---|---|---|
+| `qwen3-coder:latest` | ausente | **41 chars** | no | 12 | no |
+| `qwen3-coder:latest` | presente | 0 | **sí** | 22 | sí |
+| `qwen2.5-coder:7b` | ausente | **36 chars** | no | 11 | no |
+| `qwen2.5-coder:7b` | presente | 57 chars | no | 18 | no |
+
+Con `qwen3-coder` (uno de los parsers que el issue nombra) y `stream:false`:
+**el texto llega** en `content` cuando no hay `tools`, y la llamada se estructura
+cuando las hay. **No se reproduce la pérdida de #19854 en 0.32.14** con estos dos
+modelos. Sigue siendo un mecanismo documentado que otras combinaciones podrían
+disparar; no se declara refutado en general.
+
+## 17. Reformulación: «exhaustiva sobre las señales», no «contabilidad cerrada»
+
+Se objetó —con razón— que «contabilidad cerrada» implica que ninguna causa queda
+sin atribuir, y los datos solo sostienen lo segundo. Formulación adoptada:
+
+> **Clasificación exhaustiva sobre las tres señales observables** (`tool_calls`,
+> `content`, raw). No es una afirmación sobre el espacio de causas.
+
+Y se retira del documento la expresión «la bolsa no existe».
