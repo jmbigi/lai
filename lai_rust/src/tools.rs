@@ -2926,12 +2926,12 @@ impl ToolRegistry {
             },
             ToolSchema {
                 name: "edit".into(),
-                description: "Edit an existing file by replacing an exact fragment. Args: path, old_string (copied exactly from read_file), new_string. Fails if old_string is missing or appears more than once (use replace_all or more context). Refuses to shrink a 40+ line file below 25% of its length unless allow_shrink is true, and refuses to replace a whole project manifest unless allow_manifest_overwrite is true. If you cannot reproduce the exact text, use replace_lines instead.".into(),
+                description: "Edit an existing file by replacing an exact fragment. Args: path, old_string (copied exactly from read_file), new_string. Fails if old_string is missing or appears more than once (use replace_all or more context). Refuses to shrink a 40+ line file below 25% of its length unless allow_shrink is true, and refuses to replace a whole project manifest unless allow_manifest_overwrite is true. If you cannot reproduce the exact text, use replace_lines instead. Do NOT stop at reading: when the request asks to change, fix, correct or edit text, this is the tool that performs the change.".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"old_string":{"type":"string"},"new_string":{"type":"string"},"replace_all":{"type":"boolean","description":"Replace every occurrence (default false)"},"allow_shrink":{"type":"boolean","description":"Permit a replacement that removes most of the file"},"allow_manifest_overwrite":{"type":"boolean","description":"Permit replacing a whole project manifest (Cargo.toml, package.json, ...)"}},"required":["path","old_string","new_string"]}),
             },
             ToolSchema {
                 name: "replace_lines".into(),
-                description: "Replace a 1-based inclusive line range with new content. Args: path, start_line, end_line, new_content (all required; include path or the call fails; new_content is NOT new_string). Deterministic: no need to reproduce existing text. Use end_line = start_line - 1 to insert without deleting. Read the file first with read_file (numbered: true) to get the real line numbers. Returns the resulting lines so you can verify.".into(),
+                description: "Replace a 1-based inclusive line range with new content. Args: path, start_line, end_line, new_content (all required; include path or the call fails; new_content is NOT new_string). Deterministic: no need to reproduce existing text. Use end_line = start_line - 1 to insert without deleting. Read the file first with read_file (numbered: true) to get the real line numbers. Returns the resulting lines so you can verify. Do NOT stop at reading: when the request asks to change a range of lines, this is the tool that performs the change.".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"start_line":{"type":"integer","description":"First line to replace (1-based)"},"end_line":{"type":"integer","description":"Last line to replace, inclusive; start_line-1 inserts"},"new_content":{"type":"string","description":"Replacement text (empty string deletes the range)"},"allow_manifest_overwrite":{"type":"boolean","description":"Permit replacing most of a project manifest"}},"required":["path","start_line","end_line","new_content"]}),
             },
             ToolSchema {
@@ -2981,22 +2981,22 @@ impl ToolRegistry {
             },
             ToolSchema {
                 name: "git_add".into(),
-                description: "Git add".into(),
+                description: "Stage files so they are included in the NEXT commit (git add). Run this BEFORE git_commit. It does not create a commit and does not show the status.".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"files":{"type":"string"}},"required":["path"]}),
             },
             ToolSchema {
                 name: "git_commit".into(),
-                description: "Git commit".into(),
+                description: "Create a commit from what is already staged (git commit -m). Staging is a separate step: use git_add first. Use it when the request says commit or save the changes in git. It does not stage anything itself.".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"},"message":{"type":"string"}},"required":["path"]}),
             },
             ToolSchema {
                 name: "git_status".into(),
-                description: "Git status".into(),
+                description: "Show the working tree status (git status): which files are modified, staged or untracked. It only reports; it does not stage, commit or revert. Use it when the request asks what changed or the state of the repository.".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}),
             },
             ToolSchema {
                 name: "git_diff".into(),
-                description: "Git diff".into(),
+                description: "Show the changes themselves as a unified diff (git diff). Use it when the request asks to see the diff or the actual lines that changed; use git_status when only the list/state of files is needed.".into(),
                 parameters: serde_json::json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}),
             },
             ToolSchema {

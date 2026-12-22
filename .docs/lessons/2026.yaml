@@ -3381,3 +3381,39 @@
     accionable en vez de stringificarlo.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-189
+  proyecto: lai
+  fase: medicion
+  categoria: tool-calling
+  problema: >-
+    Se afirmo "NO-CALL = 0 implica 0 server_dropped y 0 parse_failure". Falso: el
+    descarte del servidor (#19187) se ve desde el cliente exactamente como
+    content vacio + tool_calls null, y solo se distingue con eval_count + raw de
+    logprobs. Clasificados los 105 casos uno a uno: 95 tool_call, 1
+    server_dropped ("Hay cambios sin commitear?", eval 16, raw con tool_call) y
+    1 parse_failure ("Marca como completada la tarea", eval 16, content 49).
+  recomendacion: >-
+    No inferir una categoria desde una etiqueta mas amplia. Clasificar por caso
+    con eval_count y texto crudo antes de declarar cero en cualquier categoria.
+    Ausencia de evidencia no es evidencia de ausencia.
+  estado: implementada
+  fecha: 2026-12-21
+
+- id: L-2026-190
+  proyecto: lai
+  fase: implementacion
+  categoria: tool-calling
+  problema: >-
+    Cuatro herramientas git tenian descripciones de dos palabras ("Git add"), y
+    el modelo elegia la equivocada (git_commit <- git_add x2, git_rollback <-
+    git_status x3, edit/replace_lines <- read_file x4). A/B dirigido n=14:
+    antes 7/14 (50 %) -> despues 10/14 (71,4 %), 3 rescatados, 0 regresiones,
+    McNemar p=0,25 (no significativo por falta de potencia).
+  recomendacion: >-
+    Las descripciones deben decir cuando usar la herramienta y que NO hace la
+    vecina (git_add: "stage ... BEFORE git_commit"; git_commit: "already staged;
+    use git_add first"). Mantener un test que falle si vuelven a ser genericas.
+    Ampliar n antes de declarar la mejora.
+  estado: implementada
+  fecha: 2026-12-21
