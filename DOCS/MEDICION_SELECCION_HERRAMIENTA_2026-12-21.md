@@ -311,3 +311,50 @@ Lo que **no** se sigue, y queda como límite declarado:
 Punto 3 verificado además en 0.32.14 con `qwen2.5-coder:7b`: el texto llegó en
 `content` (`{"name": "read_file", …}`, `eval 18`), clasificable como
 `parse_failure`. No se reprodujo la respuesta vacía de 0.32.1.
+
+## 13. Condiciones de serving declaradas (y dos correcciones de la crítica)
+
+### Condiciones exactas de la medición
+
+| condición | valor |
+|---|---|
+| modelo | `qwen3:8b` |
+| endpoint | `/v1/chat/completions` |
+| `stream` | **`false`** (`chat_with_native_tools_max_tokens` envía `stream: Some(false)`) |
+| `reasoning_effort` | `"none"` |
+| `logprobs` | `true`, `top_logprobs: 3` |
+| chunking | **no aplica: no hay streaming** |
+
+Eso hace que **#19694** (parser que consume la llamada en *chunking de 4/9 bytes*
+de streaming) **no sea aplicable a esta medición**: no hay chunks. El mecanismo
+existe en el espacio de causas, pero no en esta configuración.
+
+### Corrección 1: `no_tool_call` es **0**, no 1
+
+La crítica dice «el `no_tool_call` (1 caso con `content` no vacío) podría ser en
+realidad un `server_dropped`». El desglose real es:
+
+```
+tool_call 103 | server_dropped 1 | parse_failure 1 | no_tool_call 0 | unknown 0
+```
+
+El único caso con `content` no vacío es `parse_failure` («Marca como completada
+la tarea de tests»), no `no_tool_call`. **No hay ningún `no_tool_call` en la
+muestra**, así que la categoría que la crítica señala como contaminada está vacía.
+
+### Corrección 2: «cada etiqueta puede ser la causa equivocada» aplica al `parse_failure`, no al `no_tool_call`
+
+Sustituido el sujeto, el argumento sigue siendo válido: un `content` con forma de
+llamada que el parser no reconoció podría, en principio, ser un descarte con la
+etiqueta en la cola de la distribución. Pero medido: en una petición con
+`top_logprobs: 20` y respuesta en prosa, de **10 659 alternativas** observadas,
+**0 contenían `<tool_call>`**. No se ha observado la etiqueta en la cola.
+
+### Lo que sigue siendo límite declarado
+
+- Etiqueta como **alternativa fuera del top-K**: invisible (#18579). No observada
+  en 10 659 alternativas, pero no descartable.
+- Parser que consume la llamada **antes** de `logprobs` en **streaming con
+  chunking** (#19694): no aplicable a esta medición (`stream:false`).
+- Patrones #19187/#18467 en **otra muestra** con herramientas no listadas
+  referenciadas: no ejercitados en los 105.

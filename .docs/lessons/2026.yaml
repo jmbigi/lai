@@ -3539,3 +3539,19 @@
     ausencia. La contabilidad cierra la muestra, no el espacio de causas.
   estado: implementada
   fecha: 2026-12-21
+
+- id: L-2026-198
+  proyecto: lai
+  fase: medicion
+  categoria: metodologia
+  problema: >-
+    Al debatir el alcance de una medicion se cito #19694 (chunking de 4/9 bytes en
+    streaming) contra una muestra medida con stream:false, donde el mecanismo no
+    aplica.
+  recomendacion: >-
+    Declarar las condiciones de serving (modelo, endpoint, stream, chunking,
+    reasoning_effort, logprobs) junto a la cifra. Un mecanismo de streaming no
+    aplica a una medicion no-streaming. Antes de aceptar una objecion, comprobar
+    que la categoria que senala no esta vacia en la muestra.
+  estado: implementada
+  fecha: 2026-12-21
