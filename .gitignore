@@ -102,6 +102,11 @@ experiments/**/*.gguf
 scratch_r3/
 experiments/especializacion/out/
 
+# Scripts de instalación local de WSL2/Bubblewrap (no versionar)
+Install-Debian.ps1
+Install-WSL2.ps1
+Setup-Bubblewrap.ps1
+
 # Servicio de especialización (Regla 30): estado y artefactos de runtime
 experiments/especializacion/service/state.json
 experiments/especializacion/service/kpis.json
