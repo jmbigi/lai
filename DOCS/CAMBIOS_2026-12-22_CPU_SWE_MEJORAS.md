@@ -96,6 +96,14 @@ OK
 El primer `clippy` detectó un `needless_borrow` en `llm_timeout_hint(&e, &llm.model(), ...)`;
 se corrigió a `llm.model()` y ambas comprobaciones quedaron verdes.
 
+```text
+python -m pytest swebench/test_locate_hint.py experiments/especializacion/test_cpu_readiness.py -q
+9 passed, 2 warnings in 2.13s
+```
+
+Los dos avisos son de configuración de `pytest-asyncio` (`asyncio_mode` y
+`asyncio_default_fixture_loop_scope`), ya presentes antes de este cambio.
+
 ## 5. Lo que NO se ejecutó y por qué
 
 - **Entrenamiento LoRA real:** falta `peft` y `datasets`; el sistema usa Python
