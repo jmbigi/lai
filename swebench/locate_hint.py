@@ -19,8 +19,11 @@ from pathlib import Path
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "build", "dist", ".tox"}
 MAX_FILES = 8
-MAX_SNIPPETS = 2
+# Cuatro lineas por fichero: el modelo pequeno necesita ver la definicion y el
+# punto de uso, no solo la primera coincidencia lexica.
+MAX_SNIPPETS = 4
 SNIPPET_CHARS = 140
+DEFINITION_PREFIXES = ("def ", "class ", "async def ")
 
 # Extensiones de codigo frente a documentacion. Medido 2026-12-21: incluir
 # .md/.rst/.txt hacia que el localizador eligiera un .txt de docs cuando el
@@ -62,6 +65,48 @@ def iter_source_files(root, limit=6000):
                 return
 
 
+def line_score(line, keywords):
+    """Puntua una linea por relevancia para el issue.
+
+    Una definicion (`def`/`class`) que contiene una palabra clave vale mas que
+    una mencion en un comentario: el agente debe editar el simbolo, no el texto
+    que lo describe. No usa modelos ni red; es determinista.
+    """
+    stripped = line.strip()
+    if not stripped:
+        return 0
+    lowered = stripped.lower()
+    hits = sum(1 for keyword in keywords if keyword in lowered)
+    if hits == 0:
+        return 0
+    score = hits * 2
+    if lowered.startswith(DEFINITION_PREFIXES):
+        score += 3
+    elif lowered.startswith(("#", '"""', "'''")):
+        score -= 1
+    return score
+
+
+def best_snippets(text, keywords, limit=MAX_SNIPPETS):
+    """Devuelve las lineas con mayor puntuacion, sin repetir texto."""
+    scored = []
+    for line_no, line in enumerate(text.splitlines(), 1):
+        score = line_score(line, keywords)
+        if score > 0:
+            scored.append((score, line_no, line.strip()))
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    snippets = []
+    seen = set()
+    for _score, line_no, line in scored:
+        if line in seen:
+            continue
+        seen.add(line)
+        snippets.append("  L{}: {}".format(line_no, line[:SNIPPET_CHARS]))
+        if len(snippets) >= limit:
+            break
+    return snippets
+
+
 def rank(root, keywords):
     scored = []
     for path in iter_source_files(root):
@@ -73,20 +118,13 @@ def rank(root, keywords):
         lowered = text.lower()
         rel_lower = rel.lower()
         score = 0
-        snippets = []
         for keyword in keywords:
             if keyword in rel_lower:
                 score += 4
             hits = lowered.count(keyword)
             if hits:
                 score += min(hits, 3)
-                if len(snippets) < MAX_SNIPPETS:
-                    for line_no, line in enumerate(text.splitlines(), 1):
-                        if keyword in line.lower():
-                            snippet = f"  L{line_no}: {line.strip()[:SNIPPET_CHARS]}"
-                            if snippet not in snippets:
-                                snippets.append(snippet)
-                            break
+        snippets = best_snippets(text, keywords) if score > 0 else []
         if score > 0:
             # La documentacion no se parchea: se penaliza para que el agente
             # no aplique el arreglo a un .txt/.md por coincidencia lexica.

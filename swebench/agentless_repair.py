@@ -40,13 +40,20 @@ def pick_target(root, keywords):
 
 
 def best_line(text, keywords):
-    best = (0, 1)
+    """Línea candidata con el mismo ranking que `locate_hint`.
+
+    Antes solo contaba keywords: una mención en un comentario podía ganar a la
+    definición real. Ahora se reutiliza `line_score`, que premia definiciones
+    y clases y penaliza comentarios. El desempate conserva la primera línea.
+    """
+    best_score = None
+    best_number = 1
     for number, line in enumerate(text.splitlines(), 1):
-        lowered = line.lower()
-        hits = sum(1 for keyword in keywords if keyword in lowered)
-        if hits > best[0]:
-            best = (hits, number)
-    return best[1]
+        score = locate_hint.line_score(line, keywords)
+        if best_score is None or score > best_score:
+            best_score = score
+            best_number = number
+    return best_number
 
 
 def chat(base_url, model, system, user, max_tokens=2048):

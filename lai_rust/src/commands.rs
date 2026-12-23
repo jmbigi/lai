@@ -3140,6 +3140,9 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
                     continue;
                 }
                 eprintln!("Error: {}", e);
+                if let Some(hint) = llm_timeout_hint(&e, llm.model(), max_seconds) {
+                    eprintln!("{hint}");
+                }
                 break;
             }
         }
@@ -6100,6 +6103,40 @@ fn is_tool_call_parse_error(message: &str) -> bool {
         && (lower.contains("error parsing tool call")
             || lower.contains("failed to parse tool call")
             || lower.contains("invalid tool call"))
+}
+
+/// Mensaje accionable cuando la inferencia agota el timeout de la petición.
+///
+/// El error crudo de `reqwest` ("error sending request for url ...") no dice
+/// qué ajustar. En CPU el fallo típico es un `--max-seconds` demasiado corto
+/// para el modelo elegido; el mensaje debe nombrar el modelo, el límite y una
+/// alternativa local, sin ocultar el error original.
+fn llm_timeout_message(model: &str, max_seconds: Option<u64>) -> String {
+    let limit = max_seconds
+        .map(|seconds| format!("{seconds}s"))
+        .unwrap_or_else(|| "el límite de sesión".to_string());
+    format!(
+        "⏱ timeout de inferencia ({limit}): el modelo '{model}' no respondió dentro del presupuesto.\n\
+         Esto no es un fallo del test ni de lai: en CPU, 30 s suelen ser insuficientes para 1.5B.\n\
+         Prueba con --max-seconds 120 (o más) para qwen2.5-coder:1.5b, o con \
+         --model qwen2.5-coder:0.5b y --max-seconds 90.\n\
+         Para una respuesta conversacional sin editar código usa: lai chat \"...\"."
+    )
+}
+
+/// Devuelve la pista solo si el error contiene un timeout real de `reqwest`.
+fn llm_timeout_hint(
+    error: &anyhow::Error,
+    model: &str,
+    max_seconds: Option<u64>,
+) -> Option<String> {
+    let timed_out = error.chain().any(|cause| {
+        cause
+            .downcast_ref::<reqwest::Error>()
+            .map(|err| err.is_timeout())
+            .unwrap_or(false)
+    });
+    timed_out.then(|| llm_timeout_message(model, max_seconds))
 }
 
 /// Detecta el comando de tests del proyecto de forma determinista.
@@ -10576,6 +10613,22 @@ mod auto_harness_tests {
         assert!(is_tool_call_parse_error(msg));
         assert!(!is_tool_call_parse_error("HTTP 400 bad request"));
         assert!(!is_tool_call_parse_error("connection refused"));
+    }
+
+    #[test]
+    fn timeout_message_names_model_limit_and_local_alternatives() {
+        let message = llm_timeout_message("qwen2.5-coder:1.5b", Some(30));
+        assert!(message.contains("30s"));
+        assert!(message.contains("qwen2.5-coder:1.5b"));
+        assert!(message.contains("--max-seconds 120"));
+        assert!(message.contains("qwen2.5-coder:0.5b"));
+        assert!(message.contains("lai chat"));
+    }
+
+    #[test]
+    fn timeout_hint_ignores_non_timeout_errors() {
+        let error = anyhow::anyhow!("connection refused");
+        assert!(llm_timeout_hint(&error, "qwen2.5-coder:0.5b", Some(90)).is_none());
     }
 
     #[test]

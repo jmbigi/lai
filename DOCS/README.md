@@ -156,6 +156,7 @@ describe what was true on their date.
 | [CAMBIOS_2026-12-22_REVISION_RUTAS_DIRECTORIOS.md](CAMBIOS_2026-12-22_REVISION_RUTAS_DIRECTORIOS.md) | Rutas absolutas Windows, directorios como archivo y recuperación accionable en `read_file`/`write_file` |
 | [CAMBIOS_2026-12-22_TIMEOUT_AUTO.md](CAMBIOS_2026-12-22_TIMEOUT_AUTO.md) | `--max-seconds` ahora acota también una inferencia en vuelo; timeout HTTP ligado al presupuesto restante |
 | [CAMBIOS_2026-12-22_PLANES_INTELIGENCIA_COMPUTO.md](CAMBIOS_2026-12-22_PLANES_INTELIGENCIA_COMPUTO.md) | Plan transversal de inteligencia por cómputo y corrección de estados obsoletos del Roadmap (Temas 1, 2 y 9) |
+| [CAMBIOS_2026-12-22_CPU_SWE_MEJORAS.md](CAMBIOS_2026-12-22_CPU_SWE_MEJORAS.md) | Mejoras CPU: diagnóstico de timeout, ranking de líneas SWE, `best_line` y comprobación de entrenamiento sin GPU |
 | [PLAN_MEJORA_2026-12-21_CONTINUACION.md](PLAN_MEJORA_2026-12-21_CONTINUACION.md) | Huecos accionables del plan maestro: streaming sin fallback silencioso, arnés H9 con log íntegro y tool_errors, n=105 nativo en curso |
 | [PREREGISTRO_SWE_LOCATE_HINT_2026-12-21.md](PREREGISTRO_SWE_LOCATE_HINT_2026-12-21.md) | SWE v3: pista determinista de localización (estilo Agentless) |
 | [PREREGISTRO_SWE_PILOTO_7B_2026-12-21.md](PREREGISTRO_SWE_PILOTO_7B_2026-12-21.md) | Piloto SWE con el 7B local: ¿el fallo de edición es de tamaño o de andamiaje? |
