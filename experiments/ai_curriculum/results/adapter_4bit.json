@@ -1,0 +1,307 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": "experiments/ai_curriculum/adapter",
+  "n": 40,
+  "passed": 40,
+  "pass_rate": 1.0,
+  "by_family": {
+    "linear_forward": {
+      "n": 10,
+      "pass": 10
+    },
+    "relu_backward": {
+      "n": 10,
+      "pass": 10
+    },
+    "sgd_step": {
+      "n": 10,
+      "pass": 10
+    },
+    "mlp_forward": {
+      "n": 10,
+      "pass": 10
+    }
+  },
+  "rows": [
+    {
+      "id": "linear_forward-test-0",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-test-1",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-test-2",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-test-3",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-test-4",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-test-5",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-test-6",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-test-7",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-test-8",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-test-9",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-0",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-1",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-2",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-3",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-4",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-5",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-6",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-7",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-8",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-9",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-0",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-1",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-2",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-3",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-4",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-5",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-6",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-7",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-8",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-9",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-0",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-1",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-2",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-3",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-4",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-5",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-6",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-7",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-8",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-9",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    }
+  ]
+}

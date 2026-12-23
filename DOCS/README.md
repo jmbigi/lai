@@ -28,6 +28,10 @@ describe what was true on their date.
 | [EVIDENCIA_ESTADOS.md](EVIDENCIA_ESTADOS.md) | Matriz canónica de afirmaciones y estados verificables; fuente `EVIDENCIA_ESTADOS.json` y checker `scripts/check_claims.py` |
 | [INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md](INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md) | External studies and standards behind the 20-category scoreboard (Rules 17/21) |
 | [METODOLOGIA_INVESTIGACION_AGENTES_2026-12-17.md](METODOLOGIA_INVESTIGACION_AGENTES_2026-12-17.md) | Research methodology for score-board improvements: pre-registration, falsification, honest score ceilings and Fase B gate |
+| [INVESTIGACION_AVANZADA_AUTOMEJORA.md](INVESTIGACION_AVANZADA_AUTOMEJORA.md) | Advanced self-improvement research program: local sources, append-only registry, evidence-gated results and `make research-check` |
+| [INVESTIGACION_AUTOMEJORA_2026-12-23.md](INVESTIGACION_AUTOMEJORA_2026-12-23.md) | Informe generado: frentes priorizados, registros abiertos y resultados del programa de automejora |
+| [PREREGISTRO_IA_AVANZADA_2026-12-23.md](PREREGISTRO_IA_AVANZADA_2026-12-23.md) | Pre-registro del currículo inicial de IA avanzada (12 familias, 96 test, criterio 13→65) |
+| [CAMBIOS_2026-12-23_PROGRAMA_INVESTIGACION_AUTOMEJORA.md](CAMBIOS_2026-12-23_PROGRAMA_INVESTIGACION_AUTOMEJORA.md) | Programa de investigación avanzada: registro append-only, pre-registro, evidencia y `make research-check` |
 | [REGLA14_TOKENS.md](REGLA14_TOKENS.md) | Rule 14: measure and minimise tokens; tool profile chosen from the real context window (`lai tokens`) |
 | [REGLA15_TESTS.md](REGLA15_TESTS.md) | Rule 15: tests must be able to fail; audit of vacuous tests and the deterministic checker |
 | [decisions/README.md](decisions/README.md) | Architecture decision records (ADR) index |
@@ -180,14 +184,22 @@ describe what was true on their date.
 | [MEDICION_LAI_KNOWLEDGE_2026-12-23.md](MEDICION_LAI_KNOWLEDGE_2026-12-23.md) | Piloto Q&A LAI: base 1/8, adaptador 0/8; el fine-tuning con 20 ejemplos no instala conocimiento |
 | [PREREGISTRO_LAI_KNOWLEDGE_2026-12-23.md](PREREGISTRO_LAI_KNOWLEDGE_2026-12-23.md) | Pre-registro confirmatorio: RAG vs fine-tuning con ≥30 preguntas y rúbrica con cita |
 | [CAMBIOS_2026-12-23_REVISION_SERVICIO_ENTRENAMIENTO.md](CAMBIOS_2026-12-23_REVISION_SERVICIO_ENTRENAMIENTO.md) | Revisión humana del casi-acierto del ciclo 22 y reanudación del servicio en `mode=train` (ciclo 24) |
+| [CAMBIOS_2026-12-23_EVIDENCIA_Y_ESTADO.md](CAMBIOS_2026-12-23_EVIDENCIA_Y_ESTADO.md) | Matriz de evidencia + checker, estado vivo generado y pre-registro de multiplicidad; sin cambiar notas |
 | [CAMBIOS_2026-12-23_RIGOR_ESTADISTICO_Y_ESTADO.md](CAMBIOS_2026-12-23_RIGOR_ESTADISTICO_Y_ESTADO.md) | Rigor estadístico (H4 McNemar/IC, H2/H3/H6, multiplicidad), estado vivo del servicio en error y etiquetas del Roadmap; sin cambiar notas |
 | [CAMBIOS_2026-12-23_ETIQUETAS_DE_ESTADO.md](CAMBIOS_2026-12-23_ETIQUETAS_DE_ESTADO.md) | Cierre de etiquetas sobreafirmadas en tablero, Roadmap, índices y planes: H4 criterio puntual, H2 marginal sin b/c, pilotos SWE 0/5 invalidados, ciclo 9 nominal con multiplicidad; sin cambiar notas |
-| [CAMBIOS_2026-12-23_EVIDENCIA_Y_ESTADO.md](CAMBIOS_2026-12-23_EVIDENCIA_Y_ESTADO.md) | Matriz de evidencia + checker, estado vivo generado y pre-registro de multiplicidad; sin cambiar notas |
 | [PREREGISTRO_MOE_VS_DENSO_2026-12-23.md](PREREGISTRO_MOE_VS_DENSO_2026-12-23.md) | Hipótesis: MoE pequeño optimizado/entrenado vs denso 3B sin optimizar; brazos, métricas y falsación |
 | [PREREGISTRO_ESPECIALIZACION_RECETA_2026-12-23.md](PREREGISTRO_ESPECIALIZACION_RECETA_2026-12-23.md) | Receta de especialización ajustada (datos, lr, rank, validación) y falsación |
 | [MEDICION_ESPECIALIZACION_RECETA_2026-12-23.md](MEDICION_ESPECIALIZACION_RECETA_2026-12-23.md) | Resultado: 4/21 en base, especializado, enfocado y 3B; 0 discordancias, sin mejora |
 | [PREREGISTRO_CURRICULUM_IA_2026-12-23.md](PREREGISTRO_CURRICULUM_IA_2026-12-23.md) | Currículo sintético por familia: 160 train / 40 test, hipótesis y falsación |
-| [MEDICION_CURRICULUM_IA_2026-12-23.md](MEDICION_CURRICULUM_IA_2026-12-23.md) | **Mejora real**: base 15/40 → adaptado 31/40 (McNemar p=0,0015); regresión mlp |
+| [PREREGISTRO_CURRICULUM_OOD_2026-12-23.md](PREREGISTRO_CURRICULUM_OOD_2026-12-23.md) | Test OOD de 40 tareas y transferencia exploratoria a 2 familias nuevas; hipótesis, falsación y regla de no ajuste |
+| [MEDICION_CURRICULUM_IA_2026-12-23.md](MEDICION_CURRICULUM_IA_2026-12-23.md) | **Mejora real**: base 14/40 → adaptado 40/40 en 4-bit (McNemar p=2,98e-8); el 31/40 fp16 era artefacto de precisión |
+| [MEDICION_CURRICULUM_OOD_2026-12-23.md](MEDICION_CURRICULUM_OOD_2026-12-23.md) | OOD familias entrenadas 16/40 → 40/40 (p=1,19e-7); transferencia a familias nuevas 8/20 → 0/20 (negativo publicado) |
+| [PREREGISTRO_CURRICULUM_V2_2026-12-23.md](PREREGISTRO_CURRICULUM_V2_2026-12-23.md) | Currículo v2 de 6 familias, enmienda de ventana a 512 y OOD-B con semilla nueva |
+| [MEDICION_CURRICULUM_V2_2026-12-23.md](MEDICION_CURRICULUM_V2_2026-12-23.md) | **v2 corrige el olvido**: OOD-B base 24/60 → v1 40/60 → v2 60/60 (p=1,91e-6); sin regresión y softmax/layernorm 10/10 |
+| [MEDICION_IA_AVANZADA_2026-12-23.md](MEDICION_IA_AVANZADA_2026-12-23.md) | **Conocimiento avanzado de IA**: base 30/96 → adaptador 96/96 (+68,8 pp, p=2,71e-20); nota 13 60→65 |
+| [CAMBIOS_2026-12-23_IA_AVANZADA.md](CAMBIOS_2026-12-23_IA_AVANZADA.md) | Cambio: currículo inicial de IA avanzada, resultado 96/96, nota 13 60→65 y fix de eval batch |
+| [ESTRATEGIA_SWE_2026-12-23.md](ESTRATEGIA_SWE_2026-12-23.md) | Estrategia categoría 14: validez S0 → baseline n=30 → localización/edición → reparación verificada → held-out; nota 45 sin cambio |
+| [PREREGISTRO_SWE_2026-12-23.md](PREREGISTRO_SWE_2026-12-23.md) | Pre-registro SWE: muestra n=30, `--locate-hint` code-only, Δ≥10 pp y McNemar p<0,05 |
 | [EXITOS_VERIFICADOS_2026-12-23.md](EXITOS_VERIFICADOS_2026-12-23.md) | Registro de éxitos con alcance, empates y negativos; estado real del entrenamiento |
 | [PLAN_MEJORA_2026-12-21_CONTINUACION.md](PLAN_MEJORA_2026-12-21_CONTINUACION.md) | Huecos accionables del plan maestro: streaming sin fallback silencioso, arnés H9 con log íntegro y tool_errors, n=105 nativo en curso |
 | [PREREGISTRO_SWE_LOCATE_HINT_2026-12-21.md](PREREGISTRO_SWE_LOCATE_HINT_2026-12-21.md) | SWE v3: pista determinista de localización (estilo Agentless) |

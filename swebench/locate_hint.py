@@ -101,7 +101,7 @@ def best_snippets(text, keywords, limit=MAX_SNIPPETS):
         if line in seen:
             continue
         seen.add(line)
-        snippets.append("  L{}: {}".format(line_no, line[:SNIPPET_CHARS]))
+        snippets.append(f"  L{line_no}: {line[:SNIPPET_CHARS]}")
         if len(snippets) >= limit:
             break
     return snippets

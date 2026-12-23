@@ -134,6 +134,10 @@ def check_for(name: str, rng: random.Random) -> str:
         expected = case[-1]
         lines.append(f"got = f({args})")
         lines.append(
+            f"assert isinstance(got, list) and len(got) == len({expected!r}), "
+            f"(got, {expected!r})"
+        )
+        lines.append(
             f"assert all(abs(a - b) < 1e-9 for a, b in zip(got, {expected!r})), (got, {expected!r})"
         )
     lines.append("print('HIDDEN_OK')")

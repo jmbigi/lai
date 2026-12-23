@@ -1,0 +1,229 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": null,
+  "tasks": "/home/kubuntu/lai/experiments/ai_advanced/dev_tasks.json",
+  "load_in_4bit": true,
+  "n": 24,
+  "passed": 5,
+  "pass_rate": 0.20833333333333334,
+  "by_family": {
+    "cross_entropy": {
+      "n": 2,
+      "pass": 0
+    },
+    "max_pool2d": {
+      "n": 2,
+      "pass": 0
+    },
+    "positional_encoding": {
+      "n": 2,
+      "pass": 0
+    },
+    "softmax": {
+      "n": 2,
+      "pass": 2
+    },
+    "sgd_step": {
+      "n": 2,
+      "pass": 2
+    },
+    "precision_recall_f1": {
+      "n": 2,
+      "pass": 0
+    },
+    "layernorm_forward": {
+      "n": 2,
+      "pass": 1
+    },
+    "mlp_forward": {
+      "n": 2,
+      "pass": 0
+    },
+    "conv2d_valid": {
+      "n": 2,
+      "pass": 0
+    },
+    "linear_forward": {
+      "n": 2,
+      "pass": 0
+    },
+    "relu_backward": {
+      "n": 2,
+      "pass": 0
+    },
+    "attention_scores": {
+      "n": 2,
+      "pass": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "cross_entropy-d00",
+      "family": "cross_entropy",
+      "pass": false,
+      "code": "import math\n\ndef cross_entropy(y_pred, y_true):\n    n = len(y_pred)\n    log_sum_exp = -math.log(n)\n    \n    for i in range(n):\n        if y_true[i] == 1:\n            log_sum_exp += math.log(y_pred[i])\n        else:\n            log_sum_exp -= math.log(y_pred[i])\n    \n    return log_sum_exp\n",
+      "check_output": "oss_entropy-d00_d7u82835/_check.py\", line 12, in <module>\n    got = f([2, 2, -2, -1, 3], 2)\n          ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_cross_entropy-d00_d7u82835/loss.py\", line 8, in cross_entropy\n    if y_true[i] == 1:\n       ~~~~~~^^^\nTypeError: 'int' object is not subscriptable\n"
+    },
+    {
+      "id": "max_pool2d-d00",
+      "family": "max_pool2d",
+      "pass": false,
+      "code": "def max_pool2d(input):\n    # Verificar si la longitud de la lista es par\n    if len(input[0]) % 2 != 0:\n        raise ValueError(\"Input dimensions must be even\")\n\n    # Calcular el número de filas y columnas después de la operación\n    num_rows = len(input) // 2\n    num_cols = len(input[0]) // 2\n\n    # Crear una matriz vacía para almacenar los resultados\n    output = [[0] * num_cols for _ in range(num_rows)]\n\n    # Realizar la operación de max pooling\n    for i in range(num_rows):\n        for j in range(num_cols):\n            max_val = input[i][j]\n            for k in range(i + 1, num_rows):\n                for l in range(j + 1, num_cols):\n                    current_val = input[k][l]\n                    if current_val > max_val:\n                        max_val = current_val\n            output[i][j] = max_val\n\n    return output\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/rep_max_pool2d-d00_jb25p95i/_check.py\", line 13, in <module>\n    assert _close(got, [[1, 3]]), (got, [[1, 3]])\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([[0, -2]], [[1, 3]])\n"
+    },
+    {
+      "id": "positional_encoding-d01",
+      "family": "positional_encoding",
+      "pass": false,
+      "code": "import math\n\ndef positional_encoding(d_model, max_len=50):\n    position_enc = np.zeros((max_len, d_model))\n    \n    for pos in range(max_len):\n        tpe = 1 / (1 << (math.floor(math.log(pos + 1) / math.log(2))))\n        if pos % 2 == 0:\n            position_enc[pos] = [tpe**i * math.sin(pos * tpe) for i in range(d_model)]\n        else:\n            position_enc[pos] = [tpe**i * math.cos(pos * tpe) for i in range(d_model)]\n    \n    return position_enc.tolist()\n",
+      "check_output": "ding-d01_eneucvsr/_check.py\", line 12, in <module>\n    got = f(2, 4)\n          ^^^^^^^\n  File \"/tmp/user/1000/rep_positional_encoding-d01_eneucvsr/positional.py\", line 4, in positional_encoding\n    position_enc = np.zeros((max_len, d_model))\n                   ^^\nNameError: name 'np' is not defined\n"
+    },
+    {
+      "id": "softmax-d00",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_max) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    result = [exp_x[i] / total_sum for i in range(len(x))]\n\n    return result\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-d00",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso\nparams = [1, -10, 5, 5, -4, 2, 7]\ngrads = [3, -4, -5, 3, 4, 3, -2]\nlearning_rate = 1.0\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "precision_recall_f1-d01",
+      "family": "precision_recall_f1",
+      "pass": false,
+      "code": "from typing import List\n\ndef precision_recall_f1(y_true: List[int], y_pred: List[int]) -> List[float]:\n    if len(set(y_true)) != len(y_true):\n        raise ValueError(\"y_true must be unique\")\n    \n    tp = sum(1 for i in range(len(y_true)) if y_true[i] == 1 and y_pred[i] == 1)\n    fp = sum(1 for i in range(len(y_true)) if y_true[i] == 0 and y_pred[i] == 1)\n    fn = sum(1 for i in range(len(y_true)) if y_true[i] == 1 and y_pred[i] == 0)\n\n    precision = tp / (tp + fp) if tp + fp > 0 else 0.0\n    recall = tp / (tp + fn) if tp + fn > 0 else 0.0\n    f1 = 2 * (precision * recall) / (precision + recall) if precision + recall > 0 else 0.0\n    \n    return [precision, recall, f1]\n",
+      "check_output": "    got = f([0, 1, 1, 1, 0, 0, 1], [0, 0, 1, 1, 1, 1, 1])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_precision_recall_f1-d01_8hhqukhn/metrics.py\", line 5, in precision_recall_f1\n    raise ValueError(\"y_true must be unique\")\nValueError: y_true must be unique\n"
+    },
+    {
+      "id": "layernorm_forward-d01",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta):\n    mean = sum(x) / len(x)\n    variance = sum((xi - mean)**2 for xi in x) / len(x)\n    normalized_x = [(xi - mean) / math.sqrt(variance + 1e-5) for xi in x]\n    \n    return [gamma[i] * normalized_x[i] + beta[i] for i in range(len(gamma))]\n\n# Example usage:\nx = [-0.5, 2.5, -2.5, -1.5]\ngamma = [1.5, 1.0, 1.5, 0.5]\nbeta = [1.0, 0.0, 0.5, 0.5]\nprint(layernorm_forward(x, gamma, beta))\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-d00",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "0.5])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_layernorm_forward-d00_o3pnv2kg/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "positional_encoding-d00",
+      "family": "positional_encoding",
+      "pass": false,
+      "code": "import math\n\ndef positional_encoding(d_model, max_len=50):\n    position = torch.arange(max_len).type_as(torch.FloatTensor([math.sin(math.pi * i / d_model) for i in range(d_model)]))\n    return torch.cat((position.sin().unsqueeze(-1), position.cos().unsqueeze(-1)), dim=-1)\n\n# Example usage:\nd_model = 4\nmax_len = 3\nprint(positional_encoding(d_model, max_len))\n",
+      "check_output": "^^^^^^^^^\n  File \"/tmp/user/1000/rep_positional_encoding-d00_k1h8ww8i/positional.py\", line 4, in positional_encoding\n    position = torch.arange(max_len).type_as(torch.FloatTensor([math.sin(math.pi * i / d_model) for i in range(d_model)]))\n               ^^^^^\nNameError: name 'torch' is not defined\n"
+    },
+    {
+      "id": "mlp_forward-d01",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the network\n    \n    # Hidden layer activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Output layer activation\n    output_layer_input = np.dot(hidden_layer_output, hidden_layer_weights[1]) + hidden_layer_bias[1]\n    output_layer_output = np.dot(output_layer_input, hidden_layer_weights[2]) + hidden_layer_bias[2]\n    \n    # Apply linear transformation to get final output\n    final_output = np.dot(output_layer_output, output_layer_weights[0]) + output_layer_bias[0]\n    \n    return final_output.tolist()\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/rep_mlp_forward-d01_w23r8lxu/_check.py\", line 13, in <module>\n    assert _close(got, [20.0, 51.0]), (got, [20.0, 51.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-13, 26, -13, 52], [20.0, 51.0])\n"
+    },
+    {
+      "id": "conv2d_valid-d01",
+      "family": "conv2d_valid",
+      "pass": false,
+      "code": "import numpy as np\n\ndef conv2d_valid(input, kernel):\n    # Calculate the output shape without padding\n    h_out = input.shape[0] - kernel.shape[0] + 1\n    w_out = input.shape[1] - kernel.shape[1] + 1\n    \n    # Initialize the output array with zeros\n    output = np.zeros((h_out, w_out))\n    \n    # Perform the convolution operation\n    for i in range(h_out):\n        for j in range(w_out):\n            output[i, j] = np.sum(kernel * input[i:i+kernel.shape[0], j:j+kernel.shape[1]])\n            \n    return output\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_conv2d_valid-d01_eq1_9zlt/conv.py\", line 5, in conv2d_valid\n    h_out = input.shape[0] - kernel.shape[0] + 1\n            ^^^^^^^^^^^\nAttributeError: 'list' object has no attribute 'shape'\n"
+    },
+    {
+      "id": "linear_forward-d00",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(input_weights, bias):\n    # Initialize the output array with zeros\n    output = []\n    \n    for i in range(len(bias)):\n        total_weighted_sum = sum([input_weights[j][i] * input_weights[j][i] for j in range(len(input_weights))])\n        output.append(total_weighted_sum + bias[i])\n    \n    return output\n\n# Example usage:\ninput_weights = [\n    [7, 1, -3, -6, -2, 6, 1],\n    [-6, 4, 5, 8, 5, -8, -2],\n    [-9, -5, -1, -9, 8, -2, -2],\n    [5, 1, 3, 7, 9, -4, -8],\n    [6, 6, 3, 0, -3, 3, 9]\n]\n\nbias = [-1, -3, 3, 0, -4]\n\nprint(linear_forward(input_weights, bias))\n",
+      "check_output": ", 5, 1, -5], [8, 3, -6, 9, 2, -5]], [5, -4, 2, 0, -1])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: linear_forward() takes 2 positional arguments but 3 were given\n"
+    },
+    {
+      "id": "max_pool2d-d01",
+      "family": "max_pool2d",
+      "pass": false,
+      "code": "```python\ndef max_pool2d(input):\n    # Verificar si la longitud de las entradas es par\n    if len(input[0]) % 2 != 0:\n        raise ValueError(\"Entrada no válida\")\n\n    # Calcular los índices para la subcelda máxima\n    indices = [(i // 2, j // 2) for i in range(0, len(input), 2) for j in range(0, len(input[i]), 2)]\n\n    # Crear una copia de la matriz original para evitar cambios\n    output = [[input[i][j] for j in range(len(input[i]))] for i in range(len(input))]\n\n    # Realizar la operación de max pooling\n    for index in indices:\n        max_value = float('-inf')\n        for i in range(index[0], min(index[0] + 2, len(output))):\n            for j in range(index[1], min(index[1] + 2, len(output[i]))):\n                if output[i][j] > max_value:\n                    max_value = output[i][j]\n        for i in range(index[0], min(index[0] + 2, len(output))):\n            for j in range(index[1], min(index[1] + 2, len(output[i]))):\n                if output[i][j] == max_value:\n                    output[i][j] = None\n\n    return output\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/rep_max_pool2d-d01_5v5g2lb3/_check.py\", line 11, in <module>\n    from pool import max_pool2d as f\n  File \"/tmp/user/1000/rep_max_pool2d-d01_5v5g2lb3/pool.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "cross_entropy-d01",
+      "family": "cross_entropy",
+      "pass": false,
+      "code": "import math\n\ndef cross_entropy(y_pred, y_true):\n    if len(y_true) != len(y_pred[0]):\n        raise ValueError(\"y_true and y_pred must have the same length\")\n\n    # Softmax function to convert logits to probabilities\n    def softmax(x):\n        return [math.exp(i) / sum(math.exp(j) for j in x)\n\n    # Calculate the negative log of the predicted probability for the correct class\n    def nll_loss(probs, target):\n        return -math.log(probs[target])\n\n    # Apply softmax to each row in y_pred\n    y_pred_softmax = [softmax(row) for row in y_pred]\n\n    # Compute the loss for each sample\n    losses = [nll_loss(prob, i) for prob, i in zip(y_pred_softmax, y_true)]\n\n    # Sum up all losses\n    total_loss = sum(losses)\n    \n    return total_loss\n",
+      "check_output": "\n  File \"/tmp/user/1000/rep_cross_entropy-d01_tyop7ghr/_check.py\", line 11, in <module>\n    from loss import cross_entropy as f\n  File \"/tmp/user/1000/rep_cross_entropy-d01_tyop7ghr/loss.py\", line 9\n    return [math.exp(i) / sum(math.exp(j) for j in x)\n           ^\nSyntaxError: '[' was never closed\n"
+    },
+    {
+      "id": "linear_forward-d01",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(input_data, weights):\n    # Initialize the output array with zeros\n    output_array = [0 for _ in range(len(weights[0]))]\n    \n    # Iterate over each column of the input data\n    for i in range(len(weights[0])):\n        # Calculate the sum of products between columns and rows\n        row_sum = sum([input_data[j] * weights[row][i] for j in range(len(input_data))])\n        \n        # Add the bias term to the current row sum\n        row_sum += weights[0][i]\n        \n        # Store the result in the corresponding position in the output array\n        output_array[i] = row_sum\n    \n    return output_array\n\n# Example usage\nweights = [\n    [7, 5, 9, -3, 8, -1],\n    [-9, -3, -1, -9, -3, -4],\n    [1, 7, -3, -2, 8, -6],\n    [2, 1, -3, 8, -6, -2],\n    [3, -3, 5, 8, 3, 7]\n]\n\ninput_data = [3, 0, -8, -5, 4, 3]\nprint(linear_forward(input_data, weights))\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_linear_forward-d01_2wja1joc/linear.py\", line 8, in <listcomp>\n    row_sum = sum([input_data[j] * weights[row][i] for j in range(len(input_data))])\n                                           ^^^\nNameError: name 'row' is not defined. Did you mean: 'pow'?\n"
+    },
+    {
+      "id": "mlp_forward-d00",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the network\n    \n    # Hidden layer activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Output layer activation\n    output_layer_input = np.dot(hidden_layer_output, hidden_layer_weights[1]) + hidden_layer_bias[1]\n    output_layer_output = np.dot(output_layer_input, hidden_layer_weights[2]) + hidden_layer_bias[2]\n    \n    return output_layer_output\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/rep_mlp_forward-d00_ahh87c3n/_check.py\", line 13, in <module>\n    assert _close(got, [-22.0]), (got, [-22.0])\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (np.int64(-12), [-22.0])\n"
+    },
+    {
+      "id": "relu_backward-d00",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Example usage\ndout = [9, -5, 5, 7, 4, -7, -1, -6]\ndx = relu_backward(dout)\nprint(dx)\n",
+      "check_output": "\"/tmp/user/1000/rep_relu_backward-d00_8p0395dv/_check.py\", line 12, in <module>\n    got = f([-8, -6, -4, 5, -1, -3, -4, -4], [4, 2, 6, -2, 8, -7, 3, -8])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "attention_scores-d00",
+      "family": "attention_scores",
+      "pass": false,
+      "code": "import math\n\ndef attention_scores(q, k, d):\n    scores = []\n    for i in range(len(q)):\n        score = sum([q[i][j] * k[j][i] for j in range(len(k))]) / math.sqrt(d)\n        scores.append(score)\n    return scores\n\n# Example usage:\nq = [[2, -1, 0], [2, 0, -2]]\nk = [[-1, 2, 2], [-2, 1, 1], [-1, -1, 1]]\nprint(attention_scores(q, k, 3))\n",
+      "check_output": ".0, 3.464101615137755]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/rep_attention_scores-d00_kwmz3ngd/_check.py\", line 12, in <module>\n    got = f([[2, 0, 2]], [[0, -1, 1]])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: attention_scores() missing 1 required positional argument: 'd'\n"
+    },
+    {
+      "id": "conv2d_valid-d00",
+      "family": "conv2d_valid",
+      "pass": false,
+      "code": "import math\n\ndef conv2d_valid(input, kernel):\n    # Calculate the output dimensions without padding\n    h_out = ((len(input) - 1) * 2 + len(kernel[0]) - 1)\n    w_out = ((len(input[0]) - 1) * 2 + len(kernel[0][0]) - 1)\n\n    # Initialize the output array with zeros\n    output = [[0 for _ in range(w_out)] for _ in range(h_out)]\n\n    # Perform convolution\n    for i in range(1, h_out):\n        for j in range(1, w_out):\n            sum = 0\n            for k in range(len(kernel)):\n                for l in range(len(kernel[k])):\n                    if i >= kernel[k][l] and j >= kernel[k][l]:\n                        sum += input[i - kernel[k][l]][j - kernel[k][l]]\n            output[i][j] = sum / (kernel[0][0] * kernel[0][1])\n\n    return output\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_conv2d_valid-d00_kyol63_s/conv.py\", line 6, in conv2d_valid\n    w_out = ((len(input[0]) - 1) * 2 + len(kernel[0][0]) - 1)\n                                       ^^^^^^^^^^^^^^^^^\nTypeError: object of type 'int' has no len()\n"
+    },
+    {
+      "id": "softmax-d01",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_min) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    result = [exp_x[i] / total_sum for i in range(len(x))]\n\n    return result\n",
+      "check_output": ""
+    },
+    {
+      "id": "attention_scores-d01",
+      "family": "attention_scores",
+      "pass": false,
+      "code": "import math\n\ndef attention_scores(q, k):\n    scores = []\n    for i in range(len(q)):\n        score = sum(q[i] * k[j] for j in range(len(k))) / math.sqrt(len(k))\n        scores.append(score)\n    return scores\n\n# Example usage:\nq = [[-1, -2, -1], [1, 1, -1]]\nk = [[-2, -2, 2], [-2, 1, -1]]\n\nprint(attention_scores(q, k))  # Output should be approximately [2.3094010767585034, 0.5773502691896258]\n",
+      "check_output": "      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_attention_scores-d01_zv82unf9/attention.py\", line 6, in <genexpr>\n    score = sum(q[i] * k[j] for j in range(len(k))) / math.sqrt(len(k))\n                ~~~~~^~~~~~\nTypeError: can't multiply sequence by non-int of type 'list'\n"
+    },
+    {
+      "id": "relu_backward-d01",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Example usage\ndout = [3, -3, 6, 2, 3, 6, -3, -2, -6, -8]\ndx = relu_backward(dout)\nprint(dx)\n",
+      "check_output": "bi/_check.py\", line 12, in <module>\n    got = f([7, 0, -6, -7, 1, -9, 7, 9, 6, 3, 6, 7], [9, 1, 5, -1, -1, -7, 5, 8, -6, 5, 3, -2])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "precision_recall_f1-d00",
+      "family": "precision_recall_f1",
+      "pass": false,
+      "code": "from typing import List\n\ndef precision_recall_f1(y_true: List[int], y_pred: List[int]) -> List[float]:\n    tp = fp = fn = tn = 0\n    \n    for i in range(len(y_true)):\n        if y_true[i] == 1 and y_pred[i] == 1:\n            tp += 1\n        elif y_true[i] == 0 and y_pred[i] == 0:\n            fn += 1\n        else:\n            fp += 1\n            \n    precision = tp / (tp + fp)\n    recall = tp / (tp + fn)\n    \n    if precision + recall > 0:\n        f1 = 2 * (precision * recall) / (precision + recall)\n    else:\n        f1 = 0.0\n    \n    return [precision, recall, f1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/rep_precision_recall_f1-d00_eyqpu4v2/_check.py\", line 13, in <module>\n    assert _close(got, [1.0, 1.0, 1.0]), (got, [1.0, 1.0, 1.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([1.0, 0.4, 0.5714285714285715], [1.0, 1.0, 1.0])\n"
+    },
+    {
+      "id": "sgd_step-d01",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [-1, -5, 5, 9, -7, 6, 3, -9, 9, -1]\ngrads = [2, 5, 1, 2, -1, 2, 4, 5, -2, -1]\nlearning_rate = 0.0\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    }
+  ]
+}

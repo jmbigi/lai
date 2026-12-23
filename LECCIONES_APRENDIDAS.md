@@ -996,6 +996,49 @@ no-inferioridad formal o `b/c`, marcar los pilotos invalidados como «sin
 medición válida» y separar resultado nominal, resultado primario y
 multiplicidad. Las notas no se cambian. L-2026-218.
 
+## 2026-12-23 — Precisión de evaluación y checks: corregir antes de concluir
+
+El adaptador QLoRA se entrenó sobre base 4-bit NF4 pero se evaluó con base
+fp16: dio 15/40 → 31/40 con una falsa regresión de `mlp_forward` (5→1). Al
+evaluar en 4-bit emparejado dio **14/40 → 40/40** (McNemar p=2,98e-8). Además
+los checks usaban `zip(got, expected)` sin comprobar longitud; se reforzaron
+(`isinstance(list)` + longitud exacta) y se re-midió con el mismo resultado.
+L-2026-219.
+
+## 2026-12-23 — Capacidad dentro de familias ≠ transferencia
+
+En un test OOD nuevo (60 tareas), el adaptador pasó de 16/40 a **40/40** en las
+4 familias entrenadas, incluso MLP con formas 3–5/3–5/1–3 nunca vistas; pero en
+2 familias nuevas la base ganó **8/20 a 0/20** (`softmax` 8→0). La
+especialización estrecha crea algoritmo dentro de lo entrenado y degrada
+funciones no entrenadas; hay que ampliar el currículo y confirmar en OOD-B.
+L-2026-220.
+
+## 2026-12-23 — Ampliar el currículo corrige el olvido
+
+El adaptador v1 (4 familias) olvidó `softmax` (8/10 → 0/10) y no aprendió
+`layernorm` en OOD-A. Se amplió el currículo a 6 familias (240 train + 12 val,
+formas amplias). Con `max_seq_len=384` se truncaban filas de `layernorm`; antes
+de evaluar se subió a 512 (240/240, 0 truncadas). En OOD-B nuevo (60 tareas):
+
+- base **24/60**, v1 **40/60**, v2 **60/60**;
+- v2 vs v1 McNemar **p=1,91e-6**, v2 vs base **p=2,91e-11**;
+- sin regresión en las 4 familias y `softmax`/`layernorm` 10/10.
+
+Para conservar una función, incluirla en el currículo; confirmar en un test
+nuevo (OOD-B), no en el que reveló el fallo. OOD-B saturado: siguiente OOD-C
+más difícil y 3 semillas. L-2026-221.
+
+## 2026-12-23 — La investigación de automejora necesita un registro, no buenas intenciones
+
+Las hipótesis del servicio se agotaron y los experimentos vivían en documentos
+sueltos. Se añadió `scripts/research_program.py`: prioriza brechas del tablero,
+exige pre-registro antes de medir, mantiene un registro append-only y rechaza
+resultados sin evidencia existente o cambios de nota sin estado `confirmed`.
+`make research-check` entra en `make check`; 6 tests y 128 metarreglas en verde.
+L-2026-223.
+
+
 ## 2026-12-23 — Etiquetas con fuente, estado vivo y multiplicidad pre-registrada
 
 La misma evidencia aparecía con distinto estatus en varios documentos, los
@@ -1005,4 +1048,41 @@ de afirmaciones con estado cerrado y un checker que falla de verdad, un bloque
 de estado vivo generado con control de deriva y un pre-registro de
 multiplicidad para el bloque 31–42. Lección: si una etiqueta no tiene fuente,
 `n`, criterio y estado verificable, no debe presentarse como confirmación. Las
-notas no se cambian. L-2026-223.
+notas no se cambian. L-2026-222.
+
+## 2026-12-23 — La GPU no es exclusiva: Ollama puede romper el entrenamiento
+
+Dos intentos de QLoRA 1.5B a 512 tokens fallaron por OOM porque Ollama cargó
+`qwen2.5-coder:7b` (~5,1 GiB) durante el entrenamiento y dejó la GPU de 7,66 GiB
+sin margen. El adaptador no se guardó y la evaluación quedó colgada; el `echo`
+final devolvía exit 0 y ocultaba el fallo. Antes de entrenar: comprobar
+`nvidia-smi`, parar `ollama serve` si no hay peticiones, usar
+`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` y revisar `TRAIN_EXIT`/log.
+No se evalúa un adaptador inexistente. L-2026-224.
+
+## 2026-12-23 — El batch de evaluación también consume GPU
+
+El QLoRA 1.5B a 512 tokens moría por OOM exactamente al final de la época 1:
+el batch de entrenamiento era 1, pero `eval_strategy=epoch` usaba el batch de
+evaluación por defecto (8), que necesitaba ~2,2 GiB extra. Se añadió
+`--eval-batch-size` con default 1 y tests de parseo; se reintentó el
+entrenamiento. No se confunde el batch de train con el de eval. L-2026-225.
+
+## 2026-12-23 — Entrenamiento inicial en IA avanzada: 30/96 → 96/96
+
+El entrenamiento inicial se movió de reparación genérica a un currículo de 12
+familias de IA/Deep Learning (atención, cross-entropy, conv2d, pooling,
+métricas, positional encoding y primitivas), con 480 train/48 val/96 test y
+checks ocultos. El adaptador QLoRA 1.5B pasó de **30/96 a 96/96** (Δ+68,8 pp,
+McNemar p=2,71e-20), sin regresión; la nota 13 subió **60→65**. El test quedó
+saturado: el siguiente paso es OOD-C más difícil, 3 semillas y n≥30/familia, no
+extrapolar a SWE. L-2026-226.
+
+## 2026-12-23 — SWE: primero validez, después capacidad
+
+La categoría 14 no sube por “haber probado andamiajes”: los pilotos 0/5 estaban
+invalidados por binario obsoleto, glibc y `working_dir`. La estrategia congela
+una puerta S0 (oráculo 1/1 + escritura real), un baseline pareado n=30 y una
+intervención de localización code-only; solo con Δ≥10 pp y McNemar p<0,05 se
+sube de 45 a 50. RP-2026-002. Un 0/30 válido mejora la validez, no la nota.
+L-2026-227.

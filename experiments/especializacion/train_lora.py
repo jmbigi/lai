@@ -192,6 +192,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--warmup-steps", type=int, default=1)
     parser.add_argument("--max-seq-len", type=int, default=512)
     parser.add_argument("--grad-accum", type=int, default=8)
+    parser.add_argument(
+        "--eval-batch-size",
+        type=int,
+        default=1,
+        help=(
+            "Batch de evaluación; 1 evita OOM en GPUs de 8 GB al evaluar "
+            "secuencias largas (el batch de train ya es 1)"
+        ),
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument(
@@ -362,6 +371,7 @@ def main() -> int:
         num_train_epochs=args.epochs,
         max_steps=args.max_steps,
         per_device_train_batch_size=1,
+        per_device_eval_batch_size=max(1, args.eval_batch_size),
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
         warmup_steps=args.warmup_steps,
@@ -439,6 +449,7 @@ def main() -> int:
             "max_steps": args.max_steps,
             "max_seq_len": args.max_seq_len,
             "gradient_accumulation_steps": args.grad_accum,
+            "eval_batch_size": max(1, args.eval_batch_size),
             "effective_batch_size": args.grad_accum,
             "seed": args.seed,
             "threads": torch.get_num_threads(),

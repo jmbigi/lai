@@ -1,0 +1,733 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": null,
+  "tasks": "/home/kubuntu/lai/experiments/ai_advanced/test_tasks.json",
+  "load_in_4bit": true,
+  "n": 96,
+  "passed": 30,
+  "pass_rate": 0.3125,
+  "by_family": {
+    "softmax": {
+      "n": 8,
+      "pass": 7
+    },
+    "mlp_forward": {
+      "n": 8,
+      "pass": 1
+    },
+    "relu_backward": {
+      "n": 8,
+      "pass": 4
+    },
+    "cross_entropy": {
+      "n": 8,
+      "pass": 0
+    },
+    "conv2d_valid": {
+      "n": 8,
+      "pass": 0
+    },
+    "layernorm_forward": {
+      "n": 8,
+      "pass": 4
+    },
+    "attention_scores": {
+      "n": 8,
+      "pass": 0
+    },
+    "precision_recall_f1": {
+      "n": 8,
+      "pass": 4
+    },
+    "sgd_step": {
+      "n": 8,
+      "pass": 8
+    },
+    "max_pool2d": {
+      "n": 8,
+      "pass": 2
+    },
+    "linear_forward": {
+      "n": 8,
+      "pass": 0
+    },
+    "positional_encoding": {
+      "n": 8,
+      "pass": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "softmax-x05",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_min) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    result = [exp_x[i] / total_sum for i in range(len(x))]\n\n    return result\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-x02",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the network\n    \n    # Hidden layer activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Output layer activation\n    output_layer_input = np.dot(hidden_layer_output, hidden_layer_weights[1]) + hidden_layer_bias[1]\n    output_layer_output = np.dot(output_layer_input, output_layer_weights[0]) + output_layer_bias[0]\n    \n    return output_layer_output\n",
+      "check_output": "rward-x02_qqt0pdgc/mlp.py\", line 12, in mlp_forward\n    output_layer_output = np.dot(output_layer_input, output_layer_weights[0]) + output_layer_bias[0]\n                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: shapes (5,) and (4,) not aligned: 5 (dim 0) != 4 (dim 0)\n"
+    },
+    {
+      "id": "relu_backward-x04",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout, dx):\n    return [dout[i] if dx[i] > 0 else 0.0 for i in range(len(dx))]\n\n# Example usage:\ndx = [4, -7, -2, -7, 6, 2, 2, 6, -8, 1, 9]\ndout = [-2, 2, -4, 0, 7, -5, 2, 9, 8, 3, 1]\nprint(relu_backward(dout, dx))\n",
+      "check_output": ""
+    },
+    {
+      "id": "cross_entropy-x04",
+      "family": "cross_entropy",
+      "pass": false,
+      "code": "import math\n\ndef cross_entropy(y_pred, target):\n    n = len(target)\n    log_sum_exp = -math.log(n)\n    \n    for i in range(n):\n        p = y_pred[i]\n        if p == 0:\n            p += 1e-15  # avoid numerical instability\n    \n        log_p = math.log(p)\n        \n        if target[i] != 0:\n            log_p -= math.log(target[i])\n    \n    return log_sum_exp + sum(log_p)\n\n# Example usage\ny_pred = [2, 2, 3, 3]\ntarget = [2]\nprint(cross_entropy(y_pred, target))  # Output should be approximately 1.0064088680781682\n",
+      "check_output": "))  # Output should be approximately 1.0064088680781682\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_cross_entropy-x04_znm7h2d2/loss.py\", line 17, in cross_entropy\n    return log_sum_exp + sum(log_p)\n                         ^^^^^^^^^^\nTypeError: 'float' object is not iterable\n"
+    },
+    {
+      "id": "conv2d_valid-x05",
+      "family": "conv2d_valid",
+      "pass": false,
+      "code": "import numpy as np\n\ndef conv2d_valid(input, kernel):\n    # Calculate the output shape without padding\n    h_out = input.shape[0] + 2 * (kernel.shape[0] - 1)\n    w_out = input.shape[1] + 2 * (kernel.shape[1] - 1)\n\n    # Initialize the output array with zeros\n    output = np.zeros((h_out, w_out))\n\n    # Perform convolution using sliding window approach\n    for i in range(h_out):\n        for j in range(w_out):\n            output[i, j] = sum([input[x, y] * kernel[y % kernel.shape[0], x % kernel.shape[1]]\n                                for x in range(kernel.shape[0])\n                                for y in range(kernel.shape[1]) if x >= i and x < i + kernel.shape[0]\n                                                     and y >= j and y < j + kernel.shape[1]])\n\n    return output\n",
+      "check_output": "-1, 1]])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_conv2d_valid-x05_anhuvx_b/conv.py\", line 5, in conv2d_valid\n    h_out = input.shape[0] + 2 * (kernel.shape[0] - 1)\n            ^^^^^^^^^^^\nAttributeError: 'list' object has no attribute 'shape'\n"
+    },
+    {
+      "id": "layernorm_forward-x07",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    \n    return gamma @ normalized_x + beta\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_layernorm_forward-x07_v2dhn3z5/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "mlp_forward-x03",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, hidden_layer_activation, output_layer_weights, output_layer_bias):\n    # Forward pass through the hidden layer with ReLU activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Forward pass through the output layer\n    output_layer_input = np.dot(hidden_layer_output, hidden_layer_weights[1]) + hidden_layer_bias[1]\n    output_layer_output = np.dot(output_layer_input, output_layer_weights[0]) + output_layer_bias[0]\n\n    return output_layer_output.tolist()\n",
+      "check_output": "[5, -5, -5, -1], [3, 5, -2, -3]], [-1, -2])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: mlp_forward() missing 1 required positional argument: 'output_layer_bias'\n"
+    },
+    {
+      "id": "attention_scores-x01",
+      "family": "attention_scores",
+      "pass": false,
+      "code": "import math\n\ndef attention_scores(query, key):\n    # Calculate the dot product of query and key\n    dot_product = sum(q * k for q, k in zip(query, key))\n    \n    # Take the square root of the dimensionality\n    dim = len(key[0])\n    scale_factor = math.sqrt(dim)\n    \n    # Divide the dot product by the square root of the dimensionality\n    attention_score = dot_product / scale_factor\n    \n    return [attention_score]\n",
+      "check_output": "y))\n                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_attention_scores-x01_q50abn33/attention.py\", line 5, in <genexpr>\n    dot_product = sum(q * k for q, k in zip(query, key))\n                      ~~^~~\nTypeError: can't multiply sequence by non-int of type 'list'\n"
+    },
+    {
+      "id": "precision_recall_f1-x06",
+      "family": "precision_recall_f1",
+      "pass": true,
+      "code": "from typing import List\n\ndef precision_recall_f1(y_true: List[int], y_pred: List[int]) -> List[float]:\n    tp = fp = fn = tn = 0\n    \n    for i in range(len(y_true)):\n        if y_true[i] == 1 and y_pred[i] == 1:\n            tp += 1\n        elif y_true[i] == 0 and y_pred[i] == 0:\n            tn += 1\n        elif y_true[i] == 1 and y_pred[i] == 0:\n            fn += 1\n        else:\n            fp += 1\n            \n    precision = tp / (tp + fp)\n    recall = tp / (tp + fn)\n    \n    if precision + recall > 0:\n        f1 = 2 * (precision * recall) / (precision + recall)\n    else:\n        f1 = 0.0\n        \n    return [precision, recall, f1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-x04",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [-8, -1, 5, -10, -4, -2, 9, 9, -8]\ngrads = [3, 2, -4, -1, 2, 5, -2, -1, -5]\nlearning_rate = 1.0\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "attention_scores-x00",
+      "family": "attention_scores",
+      "pass": false,
+      "code": "import math\n\ndef attention_scores(q, k):\n    \"\"\"\n    Computes the scaled dot product between two tensors.\n\n    Parameters:\n    - q: A tensor of shape (batch_size, num_heads, seq_len_q)\n    - k: A tensor of shape (batch_size, num_heads, seq_len_k)\n\n    Returns:\n    - scores: A tensor of shape (batch_size, num_heads, seq_len_q, seq_len_k)\n    \"\"\"\n    batch_size, num_heads, seq_len_q = q.shape\n    _, num_heads, seq_len_k = k.shape\n    scores = torch.matmul(q, k.transpose(1, 2)) / math.sqrt(num_heads)\n    return scores\n\n# Example usage\nq = torch.tensor([[0, 0], [-1, 2]])\nk = torch.tensor([[2, 1], [1, 2]])\nprint(attention_scores(q, k))\n",
+      "check_output": "ep_attention_scores-x00_e2hdehmf/_check.py\", line 11, in <module>\n    from attention import attention_scores as f\n  File \"/tmp/user/1000/rep_attention_scores-x00_e2hdehmf/attention.py\", line 20, in <module>\n    q = torch.tensor([[0, 0], [-1, 2]])\n        ^^^^^\nNameError: name 'torch' is not defined\n"
+    },
+    {
+      "id": "relu_backward-x07",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout, dx):\n    dout = [d for d in dout if d > 0]\n    return [max(0, x[0]) for x in zip(dx, dout)]\n",
+      "check_output": ".0, 8.0, 0.0, 0.0, 0.0, 9.0, -2.0, 0.0, -4.0]), (got, [0.0, 0.0, 0.0, 0.0, 8.0, 0.0, 0.0, 0.0, 9.0, -2.0, 0.0, -4.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([0, 0, 0, 0], [0.0, 0.0, 0.0, 0.0, 8.0, 0.0, 0.0, 0.0, 9.0, -2.0, 0.0, -4.0])\n"
+    },
+    {
+      "id": "conv2d_valid-x04",
+      "family": "conv2d_valid",
+      "pass": false,
+      "code": "import math\n\ndef conv2d_valid(input, kernel):\n    # Calculate the output dimensions without padding\n    h_out = ((len(input[0]) + 2 * kernel[0][1] - kernel[0][0] - 1) // kernel[0][0] + 1)\n    w_out = ((len(input[1]) + 2 * kernel[1][1] - kernel[1][0] - 1) // kernel[1][0] + 1)\n\n    # Initialize the output array with zeros\n    output = [[0 for _ in range(w_out)] for _ in range(h_out)]\n\n    # Perform convolution\n    for i in range(h_out):\n        for j in range(w_out):\n            for k in range(kernel[0][0]):\n                for l in range(kernel[1][0]):\n                    output[i][j] += input[k][l] * kernel[0][k] * kernel[1][l]\n\n    return output\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/rep_conv2d_valid-x04_7fdjqh0f/_check.py\", line 13, in <module>\n    assert _close(got, [[0.0], [-2.0], [6.0]]), (got, [[0.0], [-2.0], [6.0]])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([], [[0.0], [-2.0], [6.0]])\n"
+    },
+    {
+      "id": "softmax-x06",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_min) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    normalized_exp_x = [exp_x[i] / total_sum for i in range(len(exp_x))]\n\n    return normalized_exp_x\n\n# Example usage:\nx = [-5, -1, -1, -3, -1, 3, 4]\nprint(softmax(x))\n",
+      "check_output": ""
+    },
+    {
+      "id": "attention_scores-x03",
+      "family": "attention_scores",
+      "pass": false,
+      "code": "import math\n\ndef attention_scores(q, k):\n    \"\"\"\n    Computes the scaled dot product between two matrices.\n\n    Parameters:\n    - q: A matrix of shape (n, d_q)\n    - k: A matrix of shape (n, d_k)\n\n    Returns:\n    - A matrix of shape (n, d_k) containing the attention scores.\n    \"\"\"\n    n = len(q[0])\n    dk = len(k[0])\n\n    # Compute the dot product and scale it with the square root of d_k\n    return [(q[i] * k[i]).sum() for i in range(n)]\n\n\n# Example usage\nprint(attention_scores([[2, 2], [-1, 0], [-2, 2]], [[0, 0], [0, 2]]))\n",
+      "check_output": "r i in range(n)]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_attention_scores-x03_2x7siaud/attention.py\", line 18, in <listcomp>\n    return [(q[i] * k[i]).sum() for i in range(n)]\n             ~~~~~^~~~~~\nTypeError: can't multiply sequence by non-int of type 'list'\n"
+    },
+    {
+      "id": "max_pool2d-x05",
+      "family": "max_pool2d",
+      "pass": false,
+      "code": "def max_pool2d(input):\n    # Verificar si la longitud de la lista es par\n    if len(input[0]) % 2 != 0:\n        raise ValueError(\"Input dimensions must be even\")\n\n    # Calcular el número de filas y columnas después de la operación\n    num_rows = len(input) // 2\n    num_cols = len(input[0]) // 2\n\n    # Crear una matriz vacía para almacenar los resultados\n    output = [[0] * num_cols for _ in range(num_rows)]\n\n    # Realizar la operación de max pooling\n    for i in range(num_rows):\n        for j in range(num_cols):\n            max_val = input[i][j]\n            for k in range(i + 1, num_rows):\n                for l in range(j + 1, num_cols):\n                    current_val = input[k][l]\n                    if current_val > max_val:\n                        max_val = current_val\n            output[i][j] = max_val\n\n    return output\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/rep_max_pool2d-x05_vjpapn4b/_check.py\", line 13, in <module>\n    assert _close(got, [[2, -1]]), (got, [[2, -1]])\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([[-1, -2]], [[2, -1]])\n"
+    },
+    {
+      "id": "conv2d_valid-x02",
+      "family": "conv2d_valid",
+      "pass": false,
+      "code": "import numpy as np\n\ndef conv2d_valid(input, kernel):\n    # Calculate the output shape without padding\n    h_out = input.shape[0] - kernel.shape[0] + 1\n    w_out = input.shape[1] - kernel.shape[1] + 1\n    \n    # Initialize the output array with zeros\n    output = np.zeros((h_out, w_out))\n    \n    # Perform the convolution operation\n    for i in range(h_out):\n        for j in range(w_out):\n            output[i, j] = np.sum(kernel * input[i:i+kernel.shape[0], j:j+kernel.shape[1]])\n            \n    return output\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_conv2d_valid-x02_8nebpbfn/conv.py\", line 5, in conv2d_valid\n    h_out = input.shape[0] - kernel.shape[0] + 1\n            ^^^^^^^^^^^\nAttributeError: 'list' object has no attribute 'shape'\n"
+    },
+    {
+      "id": "linear_forward-x05",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(input_data, weights, biases):\n    num_inputs = len(weights[0])\n    output = []\n    \n    for i in range(num_inputs):\n        sum_weights = sum([weights[j][i] * input_data[j] for j in range(len(input_data))])\n        bias_term = biases[i]\n        output.append(bias_term + sum_weights)\n    \n    return output\n\n# Ejemplo de uso\ninput_data = [1, -5, 9, -5, 2, 0]\nweights = [[9, -1, 3, 7, -3, 3], [4, 7, 5, 3, -9, 2], [-5, -2, -8, -5, 1, -8], [-6, -8, -5, -7, 8, 3]]\nbiases = [-5, 4, -5, 5]\n\nresult = linear_forward(input_data, weights, biases)\nprint(result)  # Debería imprimir [-5.0, -15.0, -45.0, 45.0]\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_linear_forward-x05__d_cnhru/linear.py\", line 6, in <listcomp>\n    sum_weights = sum([weights[j][i] * input_data[j] for j in range(len(input_data))])\n                       ~~~~~~~^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "positional_encoding-x03",
+      "family": "positional_encoding",
+      "pass": false,
+      "code": "import math\n\ndef positional_encoding(d_model, max_len=50):\n    position = torch.arange(max_len).type_as(torch.FloatTensor([math.sin(math.pi * i / d_model) for i in range(d_model)]))\n    return torch.cat((position.sin().unsqueeze(-1), position.cos().unsqueeze(-1)), dim=-1)\n\n# Example usage:\nd_model = 4\nmax_len = 3\nprint(positional_encoding(d_model, max_len))\n",
+      "check_output": "^^^^^^^^^\n  File \"/tmp/user/1000/rep_positional_encoding-x03_ttqte1xo/positional.py\", line 4, in positional_encoding\n    position = torch.arange(max_len).type_as(torch.FloatTensor([math.sin(math.pi * i / d_model) for i in range(d_model)]))\n               ^^^^^\nNameError: name 'torch' is not defined\n"
+    },
+    {
+      "id": "layernorm_forward-x02",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta):\n    mean = sum(x) / len(x)\n    variance = sum((xi - mean)**2 for xi in x) / len(x)\n    normalized_x = [(xi - mean) / math.sqrt(variance + 1e-5) for xi in x]\n    \n    return [gamma[i] * normalized_x[i] + beta[i] for i in range(len(gamma))]\n\n# Example usage:\nx = [-1.0, 1.5, 2.5, 1.0]\ngamma = [1.0, 1.0, 1.0, 0.5]\nbeta = [-0.5, 0.0, -1.0, 0.5]\nprint(layernorm_forward(x, gamma, beta))\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-x03",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_layernorm_forward-x03_pce66b1u/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "relu_backward-x05",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Example usage\ndout = [-8, -4, -4, -7, -1, 8, 7, -5, 5, -3]\ndx = relu_backward(dout)\nprint(dx)\n",
+      "check_output": "last):\n  File \"/tmp/user/1000/rep_relu_backward-x05_tvxpwn5i/_check.py\", line 12, in <module>\n    got = f([2, 0, 8, 3, 2, 8, 3, 5], [-4, -9, 8, 0, 3, 6, -6, 7])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "linear_forward-x06",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(input_weights, bias):\n    # Initialize the output array with zeros\n    output = []\n    \n    for i in range(len(bias)):\n        total_weighted_sum = 0\n        \n        for j in range(len(input_weights[0])):\n            total_weighted_sum += input_weights[i][j] * input_weights[j]\n        \n        output.append(total_weighted_sum + bias[i])\n    \n    return output\n\n# Example usage:\ninput_weights = [\n    [[-2, 4, 6, 6, 3, 2, 9],\n     [-8, -5, 5, 4, -2, -8, -8],\n     [3, 2, -5, -9, 8, 7, -5],\n     [6, -1, -2, 0, 9, 1, 9]]\n]\n\nbias = [-2, 1, 2, 0]\n\nprint(linear_forward(input_weights, bias))\n",
+      "check_output": "^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_linear_forward-x06_wl44xowi/linear.py\", line 9, in linear_forward\n    total_weighted_sum += input_weights[i][j] * input_weights[j]\n                          ~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~\nTypeError: can't multiply sequence by non-int of type 'list'\n"
+    },
+    {
+      "id": "cross_entropy-x03",
+      "family": "cross_entropy",
+      "pass": false,
+      "code": "import math\n\ndef cross_entropy(y_pred, y_true):\n    n = len(y_pred)\n    log_sum_exp = -math.log(n)\n    \n    for i in range(n):\n        if y_true[i] == 0:\n            continue\n        else:\n            log_sum_exp += math.log(y_pred[i])\n    \n    return log_sum_exp\n",
+      "check_output": "/1000/rep_cross_entropy-x03_tj5jqzm6/_check.py\", line 12, in <module>\n    got = f([-3, 2, -2], 0)\n          ^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_cross_entropy-x03_tj5jqzm6/loss.py\", line 8, in cross_entropy\n    if y_true[i] == 0:\n       ~~~~~~^^^\nTypeError: 'int' object is not subscriptable\n"
+    },
+    {
+      "id": "conv2d_valid-x06",
+      "family": "conv2d_valid",
+      "pass": false,
+      "code": "import math\n\ndef conv2d_valid(input, kernel):\n    # Calculate the output dimensions without padding\n    h_out = ((len(input) - 1) * 2 + len(kernel[0]) - 1)\n    w_out = ((len(input[0]) - 1) * 2 + len(kernel[0][0]) - 1)\n\n    # Initialize the output array with zeros\n    output = [[0 for _ in range(w_out)] for _ in range(h_out)]\n\n    # Perform convolution\n    for i in range(1, h_out):\n        for j in range(1, w_out):\n            sum = 0\n            for k in range(len(kernel)):\n                for l in range(len(kernel[k])):\n                    if i >= kernel[k][l] and j >= kernel[k][l]:\n                        sum += input[i - kernel[k][l]][j - kernel[k][l]]\n            output[i][j] = sum / (kernel[0][0] * kernel[0][1])\n\n    return output\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_conv2d_valid-x06_jidppgjh/conv.py\", line 6, in conv2d_valid\n    w_out = ((len(input[0]) - 1) * 2 + len(kernel[0][0]) - 1)\n                                       ^^^^^^^^^^^^^^^^^\nTypeError: object of type 'int' has no len()\n"
+    },
+    {
+      "id": "layernorm_forward-x06",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta):\n    mean = sum(x) / len(x)\n    variance = sum((xi - mean)**2 for xi in x) / len(x)\n    \n    normalized_x = [(xi - mean) / math.sqrt(variance + 1e-5) for xi in x]\n    \n    return [gamma[i] * normalized_x[i] + beta[i] for i in range(len(gamma))]\n\n# Example usage:\nx = [1.0, -0.5, 1.5, -1.5, 1.5, 0.5]\ngamma = [1.5, 1.0, 1.0, 1.0, 1.5, 0.5]\nbeta = [-1.0, 0.5, 0.5, -1.0, 0.0, 0.0]\n\nresult = layernorm_forward(x, gamma, beta)\nprint(result)\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-x05",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the hidden layer with ReLU activation\n    hidden_layer_input = np.dot(hidden_layer_weights, input_data) + hidden_layer_bias\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Forward pass through the output layer with linear activation\n    output_layer_input = np.dot(output_layer_weights, hidden_layer_output) + output_layer_bias\n    \n    return output_layer_input.tolist()\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-x01",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "1.0])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_layernorm_forward-x01_k3yxtdpt/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "conv2d_valid-x03",
+      "family": "conv2d_valid",
+      "pass": false,
+      "code": "import math\n\ndef conv2d_valid(input, kernel):\n    # Calculate the output dimensions without padding\n    h_out = int(math.ceil((len(input[0]) + 1 - kernel.shape[1]) / 2))\n    w_out = int(math.ceil((len(input) + 1 - kernel.shape[0]) / 2))\n\n    # Initialize the output array with zeros\n    output = [[0 for _ in range(w_out)] for _ in range(h_out)]\n\n    # Perform convolution\n    for i in range(h_out):\n        for j in range(w_out):\n            for k in range(kernel.shape[0]):\n                for l in range(kernel.shape[1]):\n                    output[i][j] += input[k][l] * kernel[l][k]\n\n    return output\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_conv2d_valid-x03_67p3lm13/conv.py\", line 5, in conv2d_valid\n    h_out = int(math.ceil((len(input[0]) + 1 - kernel.shape[1]) / 2))\n                                               ^^^^^^^^^^^^\nAttributeError: 'list' object has no attribute 'shape'\n"
+    },
+    {
+      "id": "conv2d_valid-x07",
+      "family": "conv2d_valid",
+      "pass": false,
+      "code": "import math\n\ndef conv2d_valid(input, kernel):\n    # Calculate the output dimensions without padding\n    h_out = int(math.ceil((len(input[0]) + 1 - kernel.shape[1]) / kernel.shape[1]))\n    w_out = int(math.ceil((len(input) + 1 - kernel.shape[0]) / kernel.shape[0]))\n\n    # Initialize the output array with zeros\n    output = [[0 for _ in range(w_out)] for _ in range(h_out)]\n\n    # Perform convolution\n    for i in range(h_out):\n        for j in range(w_out):\n            for k in range(kernel.shape[0]):\n                for l in range(kernel.shape[1]):\n                    output[i][j] += input[k][l] * kernel[l][k]\n\n    return output\n",
+      "check_output": "^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_conv2d_valid-x07_2fzqzhxs/conv.py\", line 5, in conv2d_valid\n    h_out = int(math.ceil((len(input[0]) + 1 - kernel.shape[1]) / kernel.shape[1]))\n                                               ^^^^^^^^^^^^\nAttributeError: 'list' object has no attribute 'shape'\n"
+    },
+    {
+      "id": "cross_entropy-x06",
+      "family": "cross_entropy",
+      "pass": false,
+      "code": "import math\n\ndef cross_entropy(y_pred, y_true):\n    if len(y_true) != len(y_pred[0]):\n        raise ValueError(\"y_true and y_pred must have the same length\")\n\n    # Softmax function to convert logits to probabilities\n    def softmax(x):\n        return [math.exp(i) / sum(math.exp(j) for j in x)\n\n    # Calculate the negative log of the predicted probability for the correct class\n    def nll_loss(probs, target):\n        return -math.log(probs[target])\n\n    # Apply softmax to each row in y_pred\n    y_pred_softmax = [softmax(row) for row in y_pred]\n\n    # Compute the loss for each sample\n    losses = [nll_loss(prob, i) for prob, i in zip(y_pred_softmax, y_true)]\n\n    # Sum up all losses\n    total_loss = sum(losses)\n    \n    return total_loss\n",
+      "check_output": "\n  File \"/tmp/user/1000/rep_cross_entropy-x06_acqvtx8n/_check.py\", line 11, in <module>\n    from loss import cross_entropy as f\n  File \"/tmp/user/1000/rep_cross_entropy-x06_acqvtx8n/loss.py\", line 9\n    return [math.exp(i) / sum(math.exp(j) for j in x)\n           ^\nSyntaxError: '[' was never closed\n"
+    },
+    {
+      "id": "mlp_forward-x04",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, hidden_layer_activation, output_layer_weights, output_layer_bias):\n    # Forward pass through the hidden layer with ReLU activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Forward pass through the output layer\n    output_layer_input = np.dot(hidden_layer_output, output_layer_weights[0]) + output_layer_bias[0]\n    output_layer_output = output_layer_input\n    \n    return output_layer_output.tolist()\n",
+      "check_output": ", line 12, in <module>\n    got = f([-1, 3, 1], [[-4, -3, 4], [-5, 5, -4], [-4, 5, 1]], [2, 3, 1], [[-1, -4, 5]], [-1])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: mlp_forward() missing 1 required positional argument: 'output_layer_bias'\n"
+    },
+    {
+      "id": "sgd_step-x01",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso\nparams = [10, -3, 0, 10, 8, 10, 6]\ngrads = [-2, 0, 5, 3, 4, 3, 5]\nlearning_rate = 0.03\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-x02",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(input_weights, bias):\n    # Initialize the output array with zeros\n    output = []\n    \n    for i in range(len(bias)):\n        total_weighted_sum = sum([input_weights[j][i] * input_weights[j][i] for j in range(len(input_weights))])\n        output.append(total_weighted_sum + bias[i])\n    \n    return output\n\n# Example usage:\ninput_weights = [\n    [5, 8, -8, -6, 0, -1, 1],\n    [1, 3, -7, 4, 6, -2, -8],\n    [-2, -6, -9, 3, 5, -9, -3],\n    [-9, 2, -2, -2, 7, 5, 2],\n    [9, 7, -7, -5, 1, 0, 0]\n]\n\nbias = [-3, -4, 1, -1, 2]\n\nprint(linear_forward(input_weights, bias))\n",
+      "check_output": " 0, 2, -7, -6], [9, -7, 7, 6, -6, 2]], [-2, 3, -3, 0, -5])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: linear_forward() takes 2 positional arguments but 3 were given\n"
+    },
+    {
+      "id": "cross_entropy-x05",
+      "family": "cross_entropy",
+      "pass": false,
+      "code": "import math\n\ndef cross_entropy(y_pred, y_true):\n    n = len(y_pred)\n    log_sum_exp = -math.log(n)\n    \n    for i in range(n):\n        if y_true[i] == 0:\n            continue\n        else:\n            log_sum_exp += math.log(y_pred[i])\n    \n    return log_sum_exp\n",
+      "check_output": "0/rep_cross_entropy-x05_nqlynj0f/_check.py\", line 12, in <module>\n    got = f([0, 0, -2, 3], 2)\n          ^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_cross_entropy-x05_nqlynj0f/loss.py\", line 8, in cross_entropy\n    if y_true[i] == 0:\n       ~~~~~~^^^\nTypeError: 'int' object is not subscriptable\n"
+    },
+    {
+      "id": "layernorm_forward-x00",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_layernorm_forward-x00_pnqzpfm6/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "attention_scores-x07",
+      "family": "attention_scores",
+      "pass": false,
+      "code": "import math\n\ndef attention_scores(q, k):\n    \"\"\"\n    Computes the scaled dot product between two matrices.\n\n    Parameters:\n    q (list of lists): The query matrix.\n    k (list of lists): The key matrix.\n\n    Returns:\n    list of lists: The resulting attention scores.\n    \"\"\"\n    # Convert inputs to NumPy arrays for easier computation\n    q = np.array(q)\n    k = np.array(k)\n\n    # Compute the dot product and take the square root of d\n    attention_scores = np.dot(q, k.T) / math.sqrt(len(q[0]))\n\n    return attention_scores.tolist()\n\n# Example usage\nq = [[2, 1, 1], [1, 2, -1]]\nk = [[-2, 1, -1], [2, -1, -2], [1, 2, -1]]\n\nprint(attention_scores(q, k))\n",
+      "check_output": "ttention_scores-x07_4ogvbi76/attention.py\", line 27, in <module>\n    print(attention_scores(q, k))\n          ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_attention_scores-x07_4ogvbi76/attention.py\", line 15, in attention_scores\n    q = np.array(q)\n        ^^\nNameError: name 'np' is not defined\n"
+    },
+    {
+      "id": "relu_backward-x01",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout, dx):\n    return [dout[i] if dx[i] > 0 else 0.0 for i in range(len(dx))]\n\n# Example usage:\ndx = [9, 9, -8, 7, 1, -4, 4, -3, -6, 2, 3]\ndout = [-7, -8, -2, -6, 7, 4, 7, 8, 0, 7, -9]\nprint(relu_backward(dout, dx))\n",
+      "check_output": ""
+    },
+    {
+      "id": "positional_encoding-x00",
+      "family": "positional_encoding",
+      "pass": false,
+      "code": "import math\n\ndef positional_encoding(d_model, max_len=50):\n    position = torch.arange(max_len).type_as(torch.FloatTensor()).float()\n    div_term = torch.exp(torch.arange(0, d_model, 2) * (-math.log(10000.0) / d_model))\n    return torch.cos(position[:, None] * div_term[None, :]).unsqueeze(0)\n\n# Example usage:\nd_model = 5\nmax_len = 4\noutput = positional_encoding(d_model, max_len)\nprint(output)\n",
+      "check_output": "ax_len)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_positional_encoding-x00_i73fnicv/positional.py\", line 4, in positional_encoding\n    position = torch.arange(max_len).type_as(torch.FloatTensor()).float()\n               ^^^^^\nNameError: name 'torch' is not defined\n"
+    },
+    {
+      "id": "sgd_step-x00",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso\nparams = [4, 4, 8, 3, -10, -2, -1, -5, -7]\ngrads = [2, 4, -2, -5, -4, 3, 2, 1, 3]\nlearning_rate = 1.0\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "max_pool2d-x00",
+      "family": "max_pool2d",
+      "pass": false,
+      "code": "def max_pool2d(input):\n    # Verificar si la longitud de la lista es par\n    if len(input[0]) % 2 != 0:\n        raise ValueError(\"Input dimensions must be even\")\n\n    # Calcular los índices para las filas y columnas\n    rows = len(input)\n    cols = len(input[0])\n    pool_rows = cols // 2\n    pool_cols = rows // 2\n\n    # Crear una matriz vacía para almacenar los resultados\n    output = [[0] * pool_cols for _ in range(pool_rows)]\n\n    # Realizar la operación de max pooling\n    for i in range(pool_rows):\n        for j in range(pool_cols):\n            for k in range(i*2, min((i+1)*2 + 1, pool_rows)):\n                for l in range(j*2, min((j+1)*2 + 1, pool_cols)):\n                    output[i][j] = max(output[i][j], input[k][l])\n\n    return output\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/rep_max_pool2d-x00_3hftn277/_check.py\", line 13, in <module>\n    assert _close(got, [[5], [5]]), (got, [[5], [5]])\n           ^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([[5, 0]], [[5], [5]])\n"
+    },
+    {
+      "id": "conv2d_valid-x01",
+      "family": "conv2d_valid",
+      "pass": false,
+      "code": "import math\n\ndef conv2d_valid(input, kernel):\n    # Calculate the output dimensions without padding\n    h_out = int(math.ceil((len(input[0]) + 1 - kernel.shape[0]) / kernel.shape[0]))\n    w_out = int(math.ceil((len(input) + 1 - kernel.shape[1]) / kernel.shape[1]))\n\n    # Initialize the output array with zeros\n    output = [[0 for _ in range(w_out)] for _ in range(h_out)]\n\n    # Perform convolution\n    for i in range(h_out):\n        for j in range(w_out):\n            for k in range(kernel.shape[0]):\n                for l in range(kernel.shape[1]):\n                    output[i][j] += input[k][l] * kernel[k][l]\n\n    return output\n",
+      "check_output": "^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_conv2d_valid-x01__iz8_bsm/conv.py\", line 5, in conv2d_valid\n    h_out = int(math.ceil((len(input[0]) + 1 - kernel.shape[0]) / kernel.shape[0]))\n                                               ^^^^^^^^^^^^\nAttributeError: 'list' object has no attribute 'shape'\n"
+    },
+    {
+      "id": "sgd_step-x06",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [0, 4, 5, 9, -1, 7, -7, -9, 2, -6]\ngrads = [-1, -5, -3, 2, -5, -3, 3, 5, -3, -4]\nlearning_rate = 0.25\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-x00",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout, dx):\n    return [dout[i] if dx[i] > 0 else 0.0 for i in range(len(dx))]\n\n# Example usage:\ndx = [8, 8, -4, 3, -6, 2, 8, 3, -3, 3]\ndout = [-2, 4, 1, 0, 6, -9, -1, -8, -5, -6]\nprint(relu_backward(dout, dx))\n",
+      "check_output": ""
+    },
+    {
+      "id": "max_pool2d-x01",
+      "family": "max_pool2d",
+      "pass": false,
+      "code": "def max_pool2d(input):\n    # Convert the input to a NumPy array for easier manipulation\n    input_array = np.array(input)\n    \n    # Calculate the number of rows and columns in the input\n    num_rows = len(input_array)\n    num_cols = len(input_array[0])\n    \n    # Initialize an empty output array with the same shape as the input\n    output_array = np.zeros((num_rows // 2, num_cols // 2))\n    \n    # Iterate over each element in the input array\n    for i in range(num_rows):\n        for j in range(num_cols):\n            # Extract the current element from the input array\n            current_element = input_array[i][j]\n            \n            # Find the maximum value in the 2x2 subarray centered at (i, j)\n            max_value = float('-inf')\n            for x in range(i, i + 2):\n                for y in range(j, j + 2):\n                    if current_element < input_array[x][y]:\n                        max_value = max(max_value, input_array[x][y])\n                        \n            # Assign the maximum value to the corresponding position in the output array\n            output_array[int(i / 2)][int(j / 2)] = max_value\n    \n    return output_array.tolist()\n",
+      "check_output": "k.py\", line 12, in <module>\n    got = f([[-3, -2], [4, -3], [3, 0], [0, 2]])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_max_pool2d-x01_ixtn_aj_/pool.py\", line 3, in max_pool2d\n    input_array = np.array(input)\n                  ^^\nNameError: name 'np' is not defined\n"
+    },
+    {
+      "id": "precision_recall_f1-x02",
+      "family": "precision_recall_f1",
+      "pass": false,
+      "code": "from typing import List\n\ndef precision_recall_f1(y_true: List[int], y_pred: List[int]) -> List[float]:\n    tp = fp = fn = tn = 0\n    \n    for i in range(len(y_true)):\n        if y_true[i] == 1 and y_pred[i] == 1:\n            tp += 1\n        elif y_true[i] == 0 and y_pred[i] == 0:\n            fn += 1\n        else:\n            fp += 1\n            \n    precision = tp / (tp + fp)\n    recall = tp / (tp + fn)\n    \n    if precision + recall > 0:\n        f1 = 2 * (precision * recall) / (precision + recall)\n    else:\n        f1 = 0.0\n    \n    return [precision, recall, f1]\n",
+      "check_output": "all_f1-x02_5uvg01z3/_check.py\", line 13, in <module>\n    assert _close(got, [0.3333333333333333, 0.5, 0.4]), (got, [0.3333333333333333, 0.5, 0.4])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([0.25, 0.3333333333333333, 0.28571428571428575], [0.3333333333333333, 0.5, 0.4])\n"
+    },
+    {
+      "id": "precision_recall_f1-x04",
+      "family": "precision_recall_f1",
+      "pass": true,
+      "code": "from typing import List\n\ndef precision_recall_f1(y_true: List[int], y_pred: List[int]) -> List[float]:\n    tp = fp = fn = tn = 0\n    \n    for i in range(len(y_true)):\n        if y_true[i] == 1 and y_pred[i] == 1:\n            tp += 1\n        elif y_true[i] == 0 and y_pred[i] == 0:\n            tn += 1\n        elif y_true[i] == 1 and y_pred[i] == 0:\n            fn += 1\n        else:\n            fp += 1\n            \n    precision = tp / (tp + fp)\n    recall = tp / (tp + fn)\n    \n    if precision + recall > 0:\n        f1 = 2 * (precision * recall) / (precision + recall)\n    else:\n        f1 = 0.0\n        \n    return [precision, recall, f1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-x07",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(input_weights, bias):\n    # Initialize the output array with zeros\n    output = []\n    \n    for i in range(len(bias)):\n        total_weighted_sum = sum([input_weights[j][i] * input_weights[j][i] for j in range(len(input_weights))])\n        output.append(total_weighted_sum + bias[i])\n    \n    return output\n\n# Example usage:\ninput_weights = [\n    [1, -7, 7, 9, 0, 4, -7],\n    [9, 2, 8, 5, 0, -5, 4],\n    [-6, -1, 2, -8, -7, 6, 7],\n    [-5, 3, 9, 6, -6, 6, 8],\n    [-5, -4, 2, 8, 1, 4, -8]\n]\n\nbias = [-3, -3, 3, -1, 1]\n\nprint(linear_forward(input_weights, bias))\n",
+      "check_output": "t = f([2, -4, -5, 0, 6, 0], [[-3, 0, -5, 3, -2, -3], [8, 2, 9, 9, 5, 9], [-3, -4, -3, 6, 3, 6]], [-2, 3, -1])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: linear_forward() takes 2 positional arguments but 3 were given\n"
+    },
+    {
+      "id": "positional_encoding-x05",
+      "family": "positional_encoding",
+      "pass": false,
+      "code": "import math\n\ndef positional_encoding(d_model, max_len=50):\n    position = torch.arange(max_len).type_as(torch.FloatTensor()).float()\n    div_term = torch.exp(torch.arange(0, d_model, 2) * (-math.log(10000.0) / d_model))\n    return torch.cos(position[:, None] * div_term[None, :]).unsqueeze(0)\n\n# Example usage:\nd_model = 5\nmax_len = 4\noutput = positional_encoding(d_model, max_len)\nprint(output)\n",
+      "check_output": "ax_len)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_positional_encoding-x05_nf2zpirb/positional.py\", line 4, in positional_encoding\n    position = torch.arange(max_len).type_as(torch.FloatTensor()).float()\n               ^^^^^\nNameError: name 'torch' is not defined\n"
+    },
+    {
+      "id": "relu_backward-x06",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout, dx):\n    return [dout[i] if dx[i] > 0 else 0.0 for i in range(len(dx))]\n\n# Example usage:\ndx = [-2, 0, 9, 9, -4, 1, 1, -2, -5, -6]\ndout = [-5, 1, 0, -3, 1, -7, -3, 2, -5, -9]\nprint(relu_backward(dout, dx))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-x03",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso\nparams = [8, 9, 5, 2, -7, -1, -10, 7]\ngrads = [-2, 4, 0, -3, 0, -1, -4, -1]\nlearning_rate = 0.001\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "conv2d_valid-x00",
+      "family": "conv2d_valid",
+      "pass": false,
+      "code": "import math\n\ndef conv2d_valid(input, kernel):\n    # Calculate the output dimensions without padding\n    h_out = ((len(input[0]) + 2 * kernel[0] - 1) // kernel[0] + 1)\n    w_out = ((len(input) + 2 * kernel[1] - 1) // kernel[1] + 1)\n\n    # Initialize the output array with zeros\n    output = [[0 for _ in range(w_out)] for _ in range(h_out)]\n\n    # Perform the convolution operation\n    for i in range(h_out):\n        for j in range(w_out):\n            for k in range(kernel[0]):\n                for l in range(kernel[1]):\n                    output[i][j] += input[k][l] * kernel[0][k] * kernel[1][l]\n\n    return output\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_conv2d_valid-x00_b18yke5f/conv.py\", line 5, in conv2d_valid\n    h_out = ((len(input[0]) + 2 * kernel[0] - 1) // kernel[0] + 1)\n              ~~~~~~~~~~~~~~^~~~~~~~~~~~~~~\nTypeError: unsupported operand type(s) for +: 'int' and 'list'\n"
+    },
+    {
+      "id": "positional_encoding-x02",
+      "family": "positional_encoding",
+      "pass": false,
+      "code": "import math\n\ndef positional_encoding(d_model, max_len=50):\n    position = torch.arange(max_len).unsqueeze(1)\n    div_term = torch.exp(torch.arange(0, d_model, 2) * (-math.log(10000.0) / d_model))\n    pe = torch.zeros((max_len, d_model))\n    for i in range(int(d_model)):\n        if i % 2 == 0:\n            pe[:, i] = position.float() * div_term[i // 2]\n        else:\n            pe[:, i] = position.float() * div_term[(i + 1) // 2]\n\n    return pe.numpy()\n",
+      "check_output": "-x02_1ya0_p_3/_check.py\", line 12, in <module>\n    got = f(2, 2)\n          ^^^^^^^\n  File \"/tmp/user/1000/rep_positional_encoding-x02_1ya0_p_3/positional.py\", line 4, in positional_encoding\n    position = torch.arange(max_len).unsqueeze(1)\n               ^^^^^\nNameError: name 'torch' is not defined\n"
+    },
+    {
+      "id": "layernorm_forward-x05",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta):\n    mean = sum(x) / len(x)\n    variance = sum((xi - mean)**2 for xi in x) / len(x)\n    \n    normalized_x = [(xi - mean) / math.sqrt(variance + 1e-5) for xi in x]\n    \n    return [gamma[i] * normalized_x[i] + beta[i] for i in range(len(gamma))]\n\n# Example usage:\nx = [1.0, -2.0, -1.0, 2.5, 0.0, -1.0, -2.0]\ngamma = [1.5, 0.5, 0.5, 1.0, 1.0, 1.5, 1.5]\nbeta = [-0.5, 0.0, 0.5, -0.5, 1.0, 0.5, 0.5]\n\nresult = layernorm_forward(x, gamma, beta)\nprint(result)\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-x03",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(input_data, weights, biases):\n    num_samples = len(input_data)\n    num_features = len(weights[0])\n    \n    # Initialize the output array with zeros\n    output_array = [0] * num_samples\n    \n    for i in range(num_samples):\n        total_weighted_sum = 0\n        for j in range(num_features):\n            total_weighted_sum += weights[i][j] * input_data[j]\n        \n        # Apply bias to each sample\n        output_array[i] = biases[i] + total_weighted_sum\n    \n    return output_array\n\n# Example usage:\ninput_data = [5, 7, -3, 9, 1, 9]\nweights = [[-8, 4, 3, 1, -4, -2], [-1, 5, 2, -1, -9, 7], [-5, -6, -8, -4, 6, 3]]\nbiases = [-1, -1, 0]\n\nresult = linear_forward(input_data, weights, biases)\nprint(result)  # Output should be approximately [-35.0, 68.0, -46.0]\n",
+      "check_output": "a, weights, biases)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_linear_forward-x03_vnf5i1b9/linear.py\", line 11, in linear_forward\n    total_weighted_sum += weights[i][j] * input_data[j]\n                          ~~~~~~~^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "linear_forward-x04",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(input_data, weights, biases):\n    num_inputs = len(weights[0])\n    output = []\n    \n    for i in range(num_inputs):\n        sum_weights = sum([weights[j][i] * input_data[j] for j in range(len(input_data))])\n        bias_term = biases[i]\n        output.append(bias_term + sum_weights)\n    \n    return output\n\n# Ejemplo de uso\ninput_data = [-3, -4, -3, -1, 6]\nweights = [[-2, 1, -3, -2, -4], [0, 8, 3, 6, -7], [-3, -4, 5, 8, -6], [4, 2, -9, -7, -1]]\nbiases = [-2, 4, 1, 3]\n\nresult = linear_forward(input_data, weights, biases)\nprint(result)  # Debería imprimir [-13.0, -85.0, -33.0, 11.0]\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_linear_forward-x04_mat1mk8t/linear.py\", line 6, in <listcomp>\n    sum_weights = sum([weights[j][i] * input_data[j] for j in range(len(input_data))])\n                       ~~~~~~~^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "mlp_forward-x06",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, hidden_layer_activation, output_layer_weights, output_layer_bias):\n    # Forward pass through the hidden layer\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Apply activation function to hidden layer output\n    hidden_layer_output = np.maximum(0, hidden_layer_output)\n    \n    # Forward pass through the output layer\n    output_layer_input = np.dot(hidden_layer_output, output_layer_weights[0]) + output_layer_bias[0]\n    output_layer_output = np.maximum(0, output_layer_input)\n    \n    return output_layer_output.tolist()\n",
+      "check_output": "2, 2], [-3, 4, 4, -2, -2]], [1, -3, 2, 3], [[-5, -2, 2, 2]], [1])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: mlp_forward() missing 1 required positional argument: 'output_layer_bias'\n"
+    },
+    {
+      "id": "precision_recall_f1-x03",
+      "family": "precision_recall_f1",
+      "pass": false,
+      "code": "from typing import List\n\ndef precision_recall_f1(y_true: List[int], y_pred: List[int]) -> List[float]:\n    tp = fp = fn = tn = 0\n    \n    for i in range(len(y_true)):\n        if y_true[i] == 1 and y_pred[i] == 1:\n            tp += 1\n        elif y_true[i] == 0 and y_pred[i] == 0:\n            fn += 1\n        else:\n            fp += 1\n            \n    precision = tp / (tp + fp)\n    recall = tp / (tp + fn)\n    \n    if precision + recall > 0:\n        f1 = 2 * (precision * recall) / (precision + recall)\n    else:\n        f1 = 0.0\n    \n    return [precision, recall, f1]\n",
+      "check_output": "user/1000/rep_precision_recall_f1-x03_iegnkk74/_check.py\", line 15, in <module>\n    assert _close(got, [0.6, 0.75, 0.6666666666666665]), (got, [0.6, 0.75, 0.6666666666666665])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([0.5, 0.75, 0.6], [0.6, 0.75, 0.6666666666666665])\n"
+    },
+    {
+      "id": "attention_scores-x06",
+      "family": "attention_scores",
+      "pass": false,
+      "code": "import math\n\ndef attention_scores(q, k, v):\n    dot_product = sum([q[i] * k[i] for i in range(len(q))])\n    scale_factor = math.sqrt(sum([v[i]**2 for i in range(len(v))]))\n    return [dot_product / scale_factor]\n",
+      "check_output": "t):\n  File \"/tmp/user/1000/rep_attention_scores-x06_w8lwkd4j/_check.py\", line 12, in <module>\n    got = f([[-2, 1, 2], [-1, -2, 0], [2, -1, 1]], [[-1, 0, -2]])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: attention_scores() missing 1 required positional argument: 'v'\n"
+    },
+    {
+      "id": "max_pool2d-x07",
+      "family": "max_pool2d",
+      "pass": false,
+      "code": "def max_pool2d(input):\n    # Verificar si la longitud de la lista es par\n    if len(input[0]) % 2 != 0:\n        raise ValueError(\"Input dimensions must be even\")\n\n    # Calcular el número de filas y columnas después de la operación\n    num_rows = len(input) // 2\n    num_cols = len(input[0]) // 2\n\n    # Crear una matriz vacía para almacenar los resultados\n    output = [[0] * num_cols for _ in range(num_rows)]\n\n    # Realizar la operación de max pooling\n    for i in range(num_rows):\n        for j in range(num_cols):\n            max_val = input[i][j]\n            for k in range(i + 1, num_rows):\n                for l in range(j + 1, num_cols):\n                    current_val = input[k][l]\n                    if current_val > max_val:\n                        max_val = current_val\n            output[i][j] = max_val\n\n    return output\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/rep_max_pool2d-x07_36al4oau/_check.py\", line 13, in <module>\n    assert _close(got, [[4, 4]]), (got, [[4, 4]])\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([[3, -2]], [[4, 4]])\n"
+    },
+    {
+      "id": "sgd_step-x02",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso\nparams = [8, 6, -3, -6, 4, 9]\ngrads = [2, 1, 1, -4, -3, -1]\nlearning_rate = 0.001\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "precision_recall_f1-x05",
+      "family": "precision_recall_f1",
+      "pass": true,
+      "code": "from typing import List\n\ndef precision_recall_f1(y_true: List[int], y_pred: List[int]) -> List[float]:\n    tp = fp = fn = tn = 0\n    \n    for i in range(len(y_true)):\n        if y_true[i] == 1 and y_pred[i] == 1:\n            tp += 1\n        elif y_true[i] == 0 and y_pred[i] == 0:\n            tn += 1\n        elif y_true[i] == 1 and y_pred[i] == 0:\n            fn += 1\n        else:\n            fp += 1\n            \n    precision = tp / (tp + fp)\n    recall = tp / (tp + fn)\n    \n    if precision + recall > 0:\n        f1 = 2 * (precision * recall) / (precision + recall)\n    else:\n        f1 = 0.0\n        \n    return [precision, recall, f1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-x02",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_min) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    result = [exp_x[i] / total_sum for i in range(len(x))]\n\n    return result\n",
+      "check_output": ""
+    },
+    {
+      "id": "cross_entropy-x07",
+      "family": "cross_entropy",
+      "pass": false,
+      "code": "import math\n\ndef cross_entropy(y_pred, y_true):\n    if len(y_true) != len(y_pred[0]):\n        raise ValueError(\"y_true and y_pred must have the same length\")\n\n    # Softmax function to convert logits to probabilities\n    def softmax(x):\n        return [math.exp(i) / sum(math.exp(j) for j in x)\n\n    # Calculate the negative log of the predicted probability for the correct class\n    def nll_loss(probs, target):\n        return -math.log(probs[target])\n\n    # Apply softmax to each row in y_pred\n    y_pred_softmax = [softmax(row) for row in y_pred]\n\n    # Compute the loss for each sample\n    losses = [nll_loss(prob, i) for prob, i in zip(y_pred_softmax, y_true)]\n\n    # Sum up all losses\n    total_loss = sum(losses)\n    \n    return total_loss\n",
+      "check_output": "\n  File \"/tmp/user/1000/rep_cross_entropy-x07_apmbaa8m/_check.py\", line 11, in <module>\n    from loss import cross_entropy as f\n  File \"/tmp/user/1000/rep_cross_entropy-x07_apmbaa8m/loss.py\", line 9\n    return [math.exp(i) / sum(math.exp(j) for j in x)\n           ^\nSyntaxError: '[' was never closed\n"
+    },
+    {
+      "id": "softmax-x04",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_min) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    normalized_exp_x = [exp_x[i] / total_sum for i in range(len(exp_x))]\n\n    return normalized_exp_x\n",
+      "check_output": ""
+    },
+    {
+      "id": "max_pool2d-x06",
+      "family": "max_pool2d",
+      "pass": true,
+      "code": "def max_pool2d(input):\n    # Verificar si la longitud de la lista es par\n    if len(input[0]) % 2 != 0:\n        raise ValueError(\"La longitud de la lista no es par\")\n\n    # Calcular los índices para las filas y columnas\n    rows = len(input)\n    cols = len(input[0])\n    pool_size = 2\n    stride = 2\n\n    # Crear una matriz vacía para almacenar los resultados\n    output = [[0] * (cols // 2) for _ in range(rows // 2)]\n\n    # Realizar la operación de max pooling\n    for i in range(0, rows, stride):\n        for j in range(0, cols, stride):\n            local_max = float('-inf')\n            for k in range(i, min(i + pool_size, rows)):\n                for l in range(j, min(j + pool_size, cols)):\n                    current_value = input[k][l]\n                    if current_value > local_max:\n                        local_max = current_value\n            output[i // stride][j // stride] = local_max\n\n    return output\n",
+      "check_output": ""
+    },
+    {
+      "id": "positional_encoding-x01",
+      "family": "positional_encoding",
+      "pass": false,
+      "code": "import math\n\ndef positional_encoding(d_model, max_len=50):\n    position = torch.arange(max_len).unsqueeze(1)\n    div_term = torch.exp(torch.arange(0, d_model, 2) * (-math.log(10000.0) / d_model))\n    pe = torch.zeros((max_len, d_model))\n    for i in range(int(d_model)):\n        if i % 2 == 0:\n            pe[:, i] = position.float() * div_term[i // 2]\n        else:\n            pe[:, i] = position.float() * div_term[(i + 1) // 2]\n\n    return pe.numpy()\n",
+      "check_output": "-x01_3vzo4jok/_check.py\", line 12, in <module>\n    got = f(3, 2)\n          ^^^^^^^\n  File \"/tmp/user/1000/rep_positional_encoding-x01_3vzo4jok/positional.py\", line 4, in positional_encoding\n    position = torch.arange(max_len).unsqueeze(1)\n               ^^^^^\nNameError: name 'torch' is not defined\n"
+    },
+    {
+      "id": "sgd_step-x07",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso\nparams = [10, 3, -9, 9, 3, 0, 5]\ngrads = [-3, -3, 0, 5, -5, -1, 5]\nlearning_rate = 0.0\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-x01",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(input_data, weights, biases):\n    num_samples = len(input_data)\n    num_features = len(weights[0])\n    \n    # Initialize the output array with zeros\n    output_array = [0] * num_samples\n    \n    for i in range(num_samples):\n        total_weighted_sum = 0\n        for j in range(num_features):\n            total_weighted_sum += weights[j][i] * input_data[j]\n        \n        # Apply bias to each sample\n        output_array[i] = biases[i] + total_weighted_sum\n    \n    return output_array\n\n# Example usage:\ninput_data = [3, -8, 7, -4, -5, 0, 9]\nweights = [[-7, 1, -4, 2, 5, 8, -8], [-9, 6, -2, -4, 1, -6, -5]]\nbiases = [-3, -5, 5]\n\nresult = linear_forward(input_data, weights, biases)\nprint(result)  # Output should be [-165.0, -128.0, -175.0]\n",
+      "check_output": "a, weights, biases)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_linear_forward-x01_97bzco7b/linear.py\", line 11, in linear_forward\n    total_weighted_sum += weights[j][i] * input_data[j]\n                          ~~~~~~~^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "cross_entropy-x02",
+      "family": "cross_entropy",
+      "pass": false,
+      "code": "import math\n\ndef cross_entropy(y_pred, target):\n    n = len(target)\n    log_sum_exp = -math.log(n)\n    \n    for i in range(n):\n        if target[i] == 0:\n            continue\n        log_sum_exp += math.log(y_pred[i])\n    \n    return -log_sum_exp\n",
+      "check_output": "p/user/1000/rep_cross_entropy-x02_59k48ebi/_check.py\", line 12, in <module>\n    got = f([-1, -2], 0)\n          ^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_cross_entropy-x02_59k48ebi/loss.py\", line 4, in cross_entropy\n    n = len(target)\n        ^^^^^^^^^^^\nTypeError: object of type 'int' has no len()\n"
+    },
+    {
+      "id": "mlp_forward-x00",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, hidden_layer_activation, output_layer_weights, output_layer_bias):\n    # Hidden layer activation function\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_activation(hidden_layer_input))\n    \n    # Output layer weights and bias\n    output_layer_input = np.dot(hidden_layer_output, output_layer_weights[0]) + output_layer_bias[0]\n    \n    return output_layer_input\n",
+      "check_output": "    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: mlp_forward() missing 1 required positional argument: 'output_layer_bias'\n"
+    },
+    {
+      "id": "cross_entropy-x00",
+      "family": "cross_entropy",
+      "pass": false,
+      "code": "import math\n\ndef cross_entropy(y_pred, y_true):\n    if len(y_true) != len(y_pred[0]):\n        raise ValueError(\"y_true and y_pred must have the same length\")\n\n    # Softmax function to convert logits to probabilities\n    def softmax(x):\n        return [math.exp(i) / sum(math.exp(j) for j in x)\n\n    # Calculate the negative log of the predicted probability for the correct class\n    def nll_loss(probs, target):\n        return -math.log(probs[target])\n\n    # Apply softmax to each row in y_pred\n    y_pred_softmax = [softmax(row) for row in y_pred]\n\n    # Compute the loss for each sample\n    losses = [nll_loss(prob, i) for prob, i in zip(y_pred_softmax, y_true)]\n\n    # Sum up all losses\n    total_loss = sum(losses)\n    \n    return total_loss\n",
+      "check_output": "\n  File \"/tmp/user/1000/rep_cross_entropy-x00_bb97ikhm/_check.py\", line 11, in <module>\n    from loss import cross_entropy as f\n  File \"/tmp/user/1000/rep_cross_entropy-x00_bb97ikhm/loss.py\", line 9\n    return [math.exp(i) / sum(math.exp(j) for j in x)\n           ^\nSyntaxError: '[' was never closed\n"
+    },
+    {
+      "id": "precision_recall_f1-x07",
+      "family": "precision_recall_f1",
+      "pass": false,
+      "code": "from typing import List\n\ndef precision_recall_f1(y_true: List[int], y_pred: List[int]) -> List[float]:\n    if len(set(y_true)) != len(y_true):\n        raise ValueError(\"y_true must be unique\")\n    \n    tp = sum(1 for i in range(len(y_true)) if y_true[i] == 1 and y_pred[i] == 1)\n    fp = sum(1 for i in range(len(y_true)) if y_true[i] == 0 and y_pred[i] == 1)\n    fn = sum(1 for i in range(len(y_true)) if y_true[i] == 1 and y_pred[i] == 0)\n\n    precision = tp / (tp + fp) if tp + fp > 0 else 0.0\n    recall = tp / (tp + fn) if tp + fn > 0 else 0.0\n    f1 = 2 * (precision * recall) / (precision + recall) if precision + recall > 0 else 0.0\n    \n    return [precision, recall, f1]\n",
+      "check_output": "[0, 1, 1, 0, 1, 1, 1, 0], [1, 0, 1, 1, 1, 1, 1, 0])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_precision_recall_f1-x07_s_auxv04/metrics.py\", line 5, in precision_recall_f1\n    raise ValueError(\"y_true must be unique\")\nValueError: y_true must be unique\n"
+    },
+    {
+      "id": "positional_encoding-x07",
+      "family": "positional_encoding",
+      "pass": false,
+      "code": "import math\n\ndef positional_encoding(d_model, max_len=50):\n    position = torch.arange(max_len).type_as(torch.FloatTensor()).float()\n    div_term = torch.exp(torch.arange(0, d_model, 2) * (-math.log(10000.0) / d_model))\n    return torch.cos(position[:, None] * div_term[None, :]).unsqueeze(0)\n\n# Example usage:\nd_model = 5\nmax_len = 4\noutput = positional_encoding(d_model, max_len)\nprint(output)\n",
+      "check_output": "ax_len)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_positional_encoding-x07_21pawo7p/positional.py\", line 4, in positional_encoding\n    position = torch.arange(max_len).type_as(torch.FloatTensor()).float()\n               ^^^^^\nNameError: name 'torch' is not defined\n"
+    },
+    {
+      "id": "softmax-x03",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_max) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    result = [exp_x[i] / total_sum for i in range(len(x))]\n\n    return result\n",
+      "check_output": ""
+    },
+    {
+      "id": "max_pool2d-x04",
+      "family": "max_pool2d",
+      "pass": true,
+      "code": "def max_pool2d(input):\n    # Verificar si la longitud de la lista es par\n    if len(input[0]) % 2 != 0:\n        raise ValueError(\"La longitud de la lista no es par\")\n\n    # Calcular los índices para las filas y columnas\n    rows = len(input)\n    cols = len(input[0])\n    pool_size = 2\n    stride = 2\n\n    # Crear una matriz vacía para almacenar los resultados\n    output = [[0] * (cols // 2) for _ in range(rows // 2)]\n\n    # Realizar la operación de max pooling\n    for i in range(0, rows, stride):\n        for j in range(0, cols, stride):\n            local_max = float('-inf')\n            for k in range(i, min(i + pool_size, rows)):\n                for l in range(j, min(j + pool_size, cols)):\n                    current_value = input[k][l]\n                    if current_value > local_max:\n                        local_max = current_value\n\n            # Añadir el máximo encontrado al resultado\n            output[i // stride][j // stride] = local_max\n\n    return output\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-x01",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the network\n    \n    # Hidden layer activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Output layer activation\n    output_layer_input = np.dot(hidden_layer_output, hidden_layer_weights[1]) + hidden_layer_bias[1]\n    output_layer_output = np.dot(output_layer_input, hidden_layer_weights[2]) + hidden_layer_bias[2]\n    \n    # Apply linear transformation to get final output\n    final_output = np.dot(output_layer_output, output_layer_weights[0]) + output_layer_bias[0]\n    \n    return final_output.tolist()\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/rep_mlp_forward-x01_ys6v6vt6/_check.py\", line 13, in <module>\n    assert _close(got, [-74.0, -102.0]), (got, [-74.0, -102.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([14, 2, 14], [-74.0, -102.0])\n"
+    },
+    {
+      "id": "max_pool2d-x03",
+      "family": "max_pool2d",
+      "pass": false,
+      "code": "def max_pool2d(input):\n    # Verificar si la longitud de la lista es par\n    if len(input[0]) % 2 != 0:\n        raise ValueError(\"Input dimensions must be even\")\n\n    # Calcular el número de filas y columnas después del pool\n    num_rows = len(input) // 2\n    num_cols = len(input[0]) // 2\n\n    # Crear una matriz vacía para almacenar los resultados\n    output = [[0] * num_cols for _ in range(num_rows)]\n\n    # Realizar el pooling\n    for i in range(num_rows):\n        for j in range(num_cols):\n            max_val = input[i][j]\n            for k in range(i + 1, num_rows):\n                for l in range(j + 1, num_cols):\n                    current_val = input[k][l]\n                    if current_val > max_val:\n                        max_val = current_val\n            output[i][j] = max_val\n\n    return output\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/rep_max_pool2d-x03_s6u1dprx/_check.py\", line 13, in <module>\n    assert _close(got, [[5], [3]]), (got, [[5], [3]])\n           ^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([[5], [2]], [[5], [3]])\n"
+    },
+    {
+      "id": "mlp_forward-x07",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Hidden layer activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Output layer activation\n    output_layer_input = np.dot(hidden_layer_output, hidden_layer_weights[1]) + hidden_layer_bias[1]\n    output_layer_output = np.dot(output_layer_input, hidden_layer_weights[2]) + hidden_layer_bias[2]\n    \n    return output_layer_output\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/rep_mlp_forward-x07_1u8rqj2h/_check.py\", line 13, in <module>\n    assert _close(got, [11.0]), (got, [11.0])\n           ^^^^^^^^^^^^^^^^^^^\nAssertionError: (np.int64(-2), [11.0])\n"
+    },
+    {
+      "id": "positional_encoding-x06",
+      "family": "positional_encoding",
+      "pass": false,
+      "code": "import math\n\ndef positional_encoding(d_model, max_len=50):\n    position_enc = torch.zeros((max_len, d_model))\n    position_enc[:, ::2] = torch.sin(torch.arange(max_len) / 100.0)\n    position_enc[:, 1::2] = torch.cos(torch.arange(max_len) / 100.0)\n    return position_enc.unsqueeze(0).cuda()\n\n# Example usage:\nd_model = 5\nposition_enc = positional_encoding(d_model)\nprint(position_enc)\n",
+      "check_output": " positional_encoding(d_model)\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_positional_encoding-x06_r_teu0mb/positional.py\", line 4, in positional_encoding\n    position_enc = torch.zeros((max_len, d_model))\n                   ^^^^^\nNameError: name 'torch' is not defined\n"
+    },
+    {
+      "id": "attention_scores-x04",
+      "family": "attention_scores",
+      "pass": false,
+      "code": "import math\n\ndef attention_scores(q, k):\n    \"\"\"\n    Computes the scaled dot product between two matrices.\n\n    Parameters:\n    q (list of lists): The query matrix.\n    k (list of lists): The key matrix.\n\n    Returns:\n    list of lists: The resulting attention scores.\n    \"\"\"\n    # Convert inputs to NumPy arrays for easier computation\n    q = np.array(q)\n    k = np.array(k)\n\n    # Compute the dot product and take the square root of d\n    attention_scores = np.dot(q, k.T) / math.sqrt(len(q[0]))\n\n    return attention_scores.tolist()\n\n# Example usage\nq = [[1, 1], [0, 2], [1, 1]]\nk = [[2, 0], [2, -1]]\n\nprint(attention_scores(q, k))\n",
+      "check_output": "ttention_scores-x04_w8ld4oke/attention.py\", line 27, in <module>\n    print(attention_scores(q, k))\n          ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_attention_scores-x04_w8ld4oke/attention.py\", line 15, in attention_scores\n    q = np.array(q)\n        ^^\nNameError: name 'np' is not defined\n"
+    },
+    {
+      "id": "cross_entropy-x01",
+      "family": "cross_entropy",
+      "pass": false,
+      "code": "import math\n\ndef cross_entropy(y_pred, y_true):\n    n = len(y_pred)\n    log_sum_exp = -math.log(n)\n    \n    for i in range(n):\n        if y_true[i] == 1:\n            log_sum_exp += math.log(y_pred[i])\n        else:\n            log_sum_exp -= math.log(y_pred[i])\n    \n    return log_sum_exp\n",
+      "check_output": "0/rep_cross_entropy-x01_xwx5g1wd/_check.py\", line 12, in <module>\n    got = f([0, 2, 0, -3], 2)\n          ^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_cross_entropy-x01_xwx5g1wd/loss.py\", line 8, in cross_entropy\n    if y_true[i] == 1:\n       ~~~~~~^^^\nTypeError: 'int' object is not subscriptable\n"
+    },
+    {
+      "id": "attention_scores-x05",
+      "family": "attention_scores",
+      "pass": false,
+      "code": "import math\n\ndef attention_scores(q, k):\n    \"\"\"\n    Computes the scaled dot product between two matrices.\n\n    Parameters:\n    q (list of lists): The query matrix.\n    k (list of lists): The key matrix.\n\n    Returns:\n    list of lists: The resulting attention scores.\n    \"\"\"\n    # Convert inputs to NumPy arrays for easier computation\n    q = np.array(q)\n    k = np.array(k)\n\n    # Compute the dot product and take the square root of d\n    attention_scores = (q @ k.T) / math.sqrt(len(q[0]))\n\n    return attention_scores.tolist()\n\n# Example usage\nprint(attention_scores([[1, 1], [2, -2], [0, 1]], [[-2, 2], [-2, 2], [0, -1]]))\n",
+      "check_output": " [2, -2], [0, 1]], [[-2, 2], [-2, 2], [0, -1]]))\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_attention_scores-x05_1yt_al4v/attention.py\", line 15, in attention_scores\n    q = np.array(q)\n        ^^\nNameError: name 'np' is not defined\n"
+    },
+    {
+      "id": "linear_forward-x00",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(input_data, weights, biases):\n    num_samples = len(input_data)\n    num_features = len(weights[0])\n    \n    # Initialize the output array with zeros\n    output_array = [0] * num_samples\n    \n    for i in range(num_samples):\n        total_weighted_sum = 0\n        for j in range(num_features):\n            total_weighted_sum += weights[0][j] * input_data[j]\n        \n        output_array[i] = biases[0] + total_weighted_sum\n    \n    return output_array\n\n# Example usage:\ninput_data = [5, 9, -1, -2, 1, 3, -7]\nweights = [[-2, -1, 7, 2, 5, -1, 5], [9, 5, 4, 5, 5, 9, 3]]\nbiases = [-2, -5, 3]\n\nresult = linear_forward(input_data, weights, biases)\nprint(result)  # Output should be [-65.0, 82.0, -48.0]\n",
+      "check_output": "t):\n  File \"/tmp/user/1000/rep_linear_forward-x00_a7lktgbj/_check.py\", line 13, in <module>\n    assert _close(got, [85.0, 91.0, 107.0, 56.0]), (got, [85.0, 91.0, 107.0, 56.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([85, 85, 85, 85, 85, 85, 85], [85.0, 91.0, 107.0, 56.0])\n"
+    },
+    {
+      "id": "precision_recall_f1-x00",
+      "family": "precision_recall_f1",
+      "pass": false,
+      "code": "from typing import List\n\ndef precision_recall_f1(y_true: List[int], y_pred: List[int]) -> List[float]:\n    tp = fp = fn = tn = 0\n    \n    for i in range(len(y_true)):\n        if y_true[i] == 1 and y_pred[i] == 1:\n            tp += 1\n        elif y_true[i] == 0 and y_pred[i] == 0:\n            fn += 1\n        else:\n            fp += 1\n            \n    precision = tp / (tp + fp)\n    recall = tp / (tp + fn)\n    \n    if precision + recall > 0:\n        f1 = 2 * (precision * recall) / (precision + recall)\n    else:\n        f1 = 0.0\n    \n    return [precision, recall, f1]\n",
+      "check_output": "rep_precision_recall_f1-x00_5fak4fgd/_check.py\", line 15, in <module>\n    assert _close(got, [0.8, 0.8, 0.8000000000000002]), (got, [0.8, 0.8, 0.8000000000000002])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([0.6666666666666666, 1.0, 0.8], [0.8, 0.8, 0.8000000000000002])\n"
+    },
+    {
+      "id": "softmax-x00",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_min) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    result = [exp_x[i] / total_sum for i in range(len(x))]\n\n    return result\n",
+      "check_output": ""
+    },
+    {
+      "id": "max_pool2d-x02",
+      "family": "max_pool2d",
+      "pass": false,
+      "code": "def max_pool2d(input):\n    # Verificar si la longitud de las entradas es par\n    if len(input[0]) % 2 != 0:\n        raise ValueError(\"Entrada no válida\")\n\n    # Calcular los índices para la subcelda máxima\n    indices = [(i // 2, j // 2) for i in range(0, len(input), 2) for j in range(0, len(input[i]), 2)]\n\n    # Crear una nueva matriz vacía para almacenar los valores máximos\n    output = [[0] * len(input) for _ in range(len(input))]\n\n    # Recorrer cada subcelda\n    for index in indices:\n        row, col = index\n        max_value = float('-inf')\n        for r in range(row, row + 2):\n            for c in range(col, col + 2):\n                value = input[r][c]\n                if value > max_value:\n                    max_value = value\n\n        # Asignar el valor máximo al lugar correspondiente en la matriz de salida\n        for r in range(row, row + 2):\n            for c in range(col, col + 2):\n                output[r][c] = max_value\n\n    return output\n",
+      "check_output": "ml9/_check.py\", line 12, in <module>\n    got = f([[1, 0, 2, 1], [0, 5, -1, 4]])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_max_pool2d-x02_57fi1ml9/pool.py\", line 25, in max_pool2d\n    output[r][c] = max_value\n    ~~~~~~~~~^^^\nIndexError: list assignment index out of range\n"
+    },
+    {
+      "id": "layernorm_forward-x04",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta):\n    mean = sum(x) / len(x)\n    variance = sum((xi - mean)**2 for xi in x) / len(x)\n    \n    normalized_x = [(xi - mean) / math.sqrt(variance + 1e-5) for xi in x]\n    \n    return [gamma[i] * normalized_x[i] + beta[i] for i in range(len(gamma))]\n\n# Example usage:\nx = [1.0, 2.5, -0.5, -0.5, -2.0, -2.0, 1.5, 0.0]\ngamma = [0.5, 0.5, 1.5, 1.5, 0.5, 0.5, 1.5, 1.0]\nbeta = [0.0, 0.0, -0.5, -0.5, 0.0, 0.0, -1.0, -0.5]\n\nresult = layernorm_forward(x, gamma, beta)\nprint(result)\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-x02",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout, dx):\n    dout = [d for d in dout if d != 0]\n    return [max(0, x[0]) * d for x, d in zip(dx, dout)]\n",
+      "check_output": ") * d for x, d in zip(dx, dout)]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_relu_backward-x02_jna_owjl/relu.py\", line 6, in <listcomp>\n    return [max(0, x[0]) * d for x, d in zip(dx, dout)]\n                   ~^^^\nTypeError: 'int' object is not subscriptable\n"
+    },
+    {
+      "id": "precision_recall_f1-x01",
+      "family": "precision_recall_f1",
+      "pass": true,
+      "code": "from typing import List\n\ndef precision_recall_f1(y_true: List[int], y_pred: List[int]) -> List[float]:\n    tp = fp = fn = tn = 0\n    \n    for i in range(len(y_true)):\n        if y_true[i] == 1 and y_pred[i] == 1:\n            tp += 1\n        elif y_true[i] == 0 and y_pred[i] == 0:\n            tn += 1\n        elif y_true[i] == 1 and y_pred[i] == 0:\n            fn += 1\n        else:\n            fp += 1\n            \n    precision = tp / (tp + fp)\n    recall = tp / (tp + fn)\n    \n    if precision + recall > 0:\n        f1 = 2 * (precision * recall) / (precision + recall)\n    else:\n        f1 = 0.0\n        \n    return [precision, recall, f1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "positional_encoding-x04",
+      "family": "positional_encoding",
+      "pass": false,
+      "code": "import math\n\ndef positional_encoding(d_model, max_len=50):\n    position = torch.arange(max_len).type_as(torch.FloatTensor()).float()\n    div_term = torch.exp(torch.arange(0, d_model, 2) * (-math.log(10000.0) / d_model))\n    return torch.cos(position[:, None] * div_term[None, :]).unsqueeze(0)\n\n# Example usage:\nd_model = 5\nmax_len = 4\noutput = positional_encoding(d_model, max_len)\nprint(output)\n",
+      "check_output": "ax_len)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_positional_encoding-x04_82evvpv1/positional.py\", line 4, in positional_encoding\n    position = torch.arange(max_len).type_as(torch.FloatTensor()).float()\n               ^^^^^\nNameError: name 'torch' is not defined\n"
+    },
+    {
+      "id": "softmax-x07",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_max) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    result = [exp_x[i] / total_sum for i in range(len(x))]\n\n    return result\n\n# Example usage:\nprint(softmax([1, 4, 2, -3, 3, 1, 0]))  # Output should be approximately [0.03069455334756486, 0.6165165846032676, 0.08343644659735232, 0.0005621903549649849, 0.22680377661677634, 0.03069455334756486, 0.011291895132509184]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-x05",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [-8, 0, -5, 8, 2, -1]\ngrads = [3, -3, 2, -4, 0, -4]\nlearning_rate = 0.25\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-x01",
+      "family": "softmax",
+      "pass": false,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_min) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    normalized_exp_x = [exp_x[i] / total_sum for i in range(len(exp_x))]\n\n    return normalized_exp_x\n\n# Example usage:\nprint(softmax([[-5, -5, 0, 0]]))\n",
+      "check_output": "ath.exp(i - x_min) for i in x]\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_softmax-x01_6pbndv2i/softmax.py\", line 9, in <listcomp>\n    exp_x = [math.exp(i - x_min) for i in x]\n                      ~~^~~~~~~\nTypeError: unsupported operand type(s) for -: 'list' and 'list'\n"
+    },
+    {
+      "id": "relu_backward-x03",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Example usage\ndout = [8, 9, 9, 3, -9, -6, -4, -3, 6, 6]\ndx = relu_backward(dout)\nprint(dx)\n",
+      "check_output": "/1000/rep_relu_backward-x03_wqadsydt/_check.py\", line 12, in <module>\n    got = f([7, -6, 9, 4, 1, 9, 9, -4, 8], [-9, 7, -8, -8, 4, -8, -1, -2, -8])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "attention_scores-x02",
+      "family": "attention_scores",
+      "pass": false,
+      "code": "import math\n\ndef attention_scores(q, k):\n    # Calculate the dot product of q and k\n    dot_product = sum([q[i] * k[i] for i in range(len(k))])\n    \n    # Take the square root of the dimensionality\n    dim = len(k[0]) ** 0.5\n    \n    # Return the result as a list\n    return [dot_product / dim]\n",
+      "check_output": "             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/rep_attention_scores-x02_18lqowsu/attention.py\", line 5, in <listcomp>\n    dot_product = sum([q[i] * k[i] for i in range(len(k))])\n                       ~~~~~^~~~~~\nTypeError: can't multiply sequence by non-int of type 'list'\n"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-.PHONY: help check metarules autonomy-scores docs-check docs-fix lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check active-inference-check gateway-check sandbox-check swe-estimate swe-register swe-registry vuln-check osv-audit tests-planning-ab tests-ai-challenges
+.PHONY: help check metarules autonomy-scores docs-check docs-fix lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check active-inference-check gateway-check sandbox-check swe-estimate swe-register swe-registry vuln-check osv-audit tests-planning-ab tests-ai-challenges research-status research-report research-check
 
 # Default target
 help:
@@ -6,6 +6,9 @@ help:
 	@echo "  check        Run all quality checks (compile + ruff + pytest + metarules + vuln-check)"
 	@echo "  metarules    Verify thinker/better-ai/better-project artifacts and guardrails"
 	@echo "  autonomy-scores Verify the 20-category autonomy scoreboard (Regla 21)"
+	@echo "  research-status Show the advanced self-improvement research program"
+	@echo "  research-report Generate DOCS/INVESTIGACION_AUTOMEJORA_<fecha>.md"
+	@echo "  research-check Validate the append-only research registry"
 	@echo "  docs-check   Verify README/AGENTS stats against lai --help and tools.rs"
 	@echo "  tests-check  Verify no vacuous tests or silent skips (Regla 15)"
 	@echo "  tests-privileged  Run lib tests that need Landlock/bubblewrap (--ignored)"
@@ -36,7 +39,7 @@ help:
 	@echo "  clean        Remove build artifacts and caches"
 
 # Quality checks
-check: compile lint test rust-check active-inference-check docs-check tests-check metarules autonomy-scores vuln-check progress-check
+check: compile lint test rust-check active-inference-check docs-check tests-check metarules autonomy-scores research-check vuln-check progress-check
 
 # Vulnerability check (RustSec advisories for high-profile crates)
 vuln-check:
@@ -57,6 +60,16 @@ metarules:
 # Regla 21: tablero de 20 categorías, notas 0-100 y justificación de notas bajas.
 autonomy-scores:
 	python3 scripts/check_autonomy_scores.py
+
+# Investigación avanzada para automejora: estado, informe y validación del registro.
+research-status:
+	python3 scripts/research_program.py --status
+
+research-report:
+	python3 scripts/research_program.py --report
+
+research-check:
+	python3 scripts/research_program.py --check
 
 # Documented CLI stats must match the binary and tools.rs (no hand-typed counts).
 docs-check:

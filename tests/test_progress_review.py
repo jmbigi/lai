@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -22,7 +23,13 @@ def test_review_passes_on_current_repo():
     pr = _load()
     import datetime as dt
 
-    result = pr.review(dt.date(2026, 12, 20), {"scores": {}})
+    match = re.search(
+        r"\*\*Última actualización:\*\*\s*(\d{4}-\d{2}-\d{2})",
+        pr.SCOREBOARD.read_text(encoding="utf-8"),
+    )
+    assert match, "el tablero debe declarar su fecha de actualización"
+    today = dt.date.fromisoformat(match.group(1))
+    result = pr.review(today, {"scores": {}})
     assert result["verdict"] == "CUMPLE", result["violations"]
     assert result["roadmap"]["themes"] == 26
     assert result["roadmap"]["detailed"] == 26

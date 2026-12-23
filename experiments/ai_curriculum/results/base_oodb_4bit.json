@@ -1,0 +1,457 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": null,
+  "tasks": "/home/kubuntu/lai/experiments/ai_curriculum/ood_b_tasks.json",
+  "load_in_4bit": true,
+  "n": 60,
+  "passed": 24,
+  "pass_rate": 0.4,
+  "by_family": {
+    "linear_forward": {
+      "n": 10,
+      "pass": 0
+    },
+    "relu_backward": {
+      "n": 10,
+      "pass": 4
+    },
+    "sgd_step": {
+      "n": 10,
+      "pass": 10
+    },
+    "mlp_forward": {
+      "n": 10,
+      "pass": 0
+    },
+    "softmax": {
+      "n": 10,
+      "pass": 10
+    },
+    "layernorm_forward": {
+      "n": 10,
+      "pass": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "linear_forward-ood-0",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(input_data, weights, biases):\n    num_samples = len(input_data)\n    num_features = len(weights[0])\n    \n    # Initialize the output array with zeros\n    output_array = [0] * num_samples\n    \n    for i in range(num_samples):\n        total_weighted_sum = 0\n        for j in range(num_features):\n            total_weighted_sum += weights[i][j] * input_data[j]\n        \n        # Apply bias to each sample\n        output_array[i] = total_weighted_sum + biases[i]\n    \n    return output_array\n\n# Example usage\ninput_data = [-6, 5, 1, -7, 1]\nweights = [[4, -7, -1, 6, 9], [-4, -5, 8, 3, -4], [8, -8, -1, 1, -4], [-7, 9, 7, 8, 8], [4, 2, 0, -4, -7]]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-ood-0_i6nh86mq/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-ood-0_i6nh86mq/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-ood-1",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(input_data, weights, biases):\n    num_samples = len(input_data)\n    num_features = len(weights[0])\n    \n    # Initialize the output array with zeros\n    output_array = [0] * num_samples\n    \n    for i in range(num_samples):\n        total_weighted_sum = 0\n        for j in range(num_features):\n            total_weighted_sum += weights[j][i] * input_data[j]\n        \n        # Apply bias to each sample\n        output_array[i] = biases[i] + total_weighted_sum\n    \n    return output_array\n\n# Example usage:\ninput_data = [-9, -6, -5, 6, -9]\nweights = [[8, -8, -5, 8, 9], [-8, 4, 6, 4, -4], [3, 6, 6, 1, 6], [-3, 5, 3, 8, 9], [9, 0, 3, 4, 2]]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-ood-1_2shy6wk9/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-ood-1_2shy6wk9/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-ood-2",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(input_data, weights, biases):\n    num_samples = len(input_data)\n    num_features = len(weights[0])\n    \n    # Initialize the output array with zeros\n    output_array = [0] * num_samples\n    \n    for i in range(num_samples):\n        total_weighted_sum = 0\n        for j in range(num_features):\n            total_weighted_sum += weights[i][j] * input_data[j]\n        \n        # Apply bias to each sample\n        output_array[i] = biases[i] + total_weighted_sum\n    \n    return output_array\n\n# Example usage:\ninput_data = [1, 0, 7, 5, -7, 8]\nweights = [[2, 6, -9, -8, -2, -9], [2, 0, 9, -5, -7, -7], [1, -1, 4, -2, 8, 7], [-7, 4, 2, 4, 6, 6]]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-ood-2_o2x_q2n0/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-ood-2_o2x_q2n0/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-ood-3",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(x, weights, biases):\n    \"\"\"\n    Computes the forward pass of the linear layer.\n\n    Args:\n        x (list): Input data.\n        weights (list[list]): Weights matrix.\n        biases (list): Biases vector.\n\n    Returns:\n        list: Output of the linear layer.\n    \"\"\"\n    output = []\n    for i in range(len(x)):\n        sum_product = 0\n        for j in range(len(weights[0])):\n            sum_product += weights[i][j] * x[j]\n        output.append(biases[i] + sum_product)\n    return output\n\n# Example usage\nweights = [[-4, 7, -5, 1, -3], [-6, 6, -9, -5, 8], [-6, 7, -9, -7, -3]]\nbiases = [-5, -5, 1]\ninput_data = [1, -4, 6, -3, -5]\n\nresult = linear_forward(input_data, weights, biases)\nprint\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-ood-3_zc7xphca/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-ood-3_zc7xphca/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-ood-4",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(x, weights, biases):\n    num_samples = len(x)\n    num_features = len(weights[0])\n    \n    # Initialize the output array with zeros\n    y = [0] * num_samples\n    \n    for i in range(num_samples):\n        total_weighted_sum = 0\n        for j in range(num_features):\n            total_weighted_sum += weights[i][j] * x[j]\n        \n        # Apply bias to each sample\n        y[i] = biases[i] + total_weighted_sum\n    \n    return y\n\n# Example usage:\nweights = [\n    [-4, -8, 3, -7, -1],\n    [3, -7, -3, 3, -4],\n    [-6, 2, -8, 8, 1],\n    [-3, 0, 7, 3, -6],\n    [-9, 5, -9, -6, -4]\n]\n\nbiases = [1, -2, 2, 1, 0\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-ood-4_fdlx7hyb/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-ood-4_fdlx7hyb/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-ood-5",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(input_data, weights, biases):\n    \"\"\"\n    Computes the forward pass of the linear layer.\n\n    Args:\n        input_data (list): A list of numbers representing the input data.\n        weights (list of lists): A list of lists where each inner list represents a row in the weight matrix.\n        biases (list): A list of numbers representing the bias values for each column.\n\n    Returns:\n        list: A list of numbers representing the output of the linear layer.\n    \"\"\"\n    # Initialize the result array with zeros\n    result = []\n    \n    # Iterate over each element in the input data and compute the corresponding output value\n    for i in range(len(input_data)):\n        total = 0\n        for j in range(len(weights[0])):\n            total += weights[i][j] * input_data[j]\n        total += biases[i]\n        result.append(total)\n    \n    return result\n\n# Example usage\ninput_data = [0, 3, 1, -9, -3, -7]\nweights = [[5, -9\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-ood-5_uu0ycrrr/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-ood-5_uu0ycrrr/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-ood-6",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(x, weights, biases):\n    num_samples = len(x)\n    num_features = len(weights[0])\n    \n    # Initialize the output array with zeros\n    y = [0] * num_samples\n    \n    for i in range(num_samples):\n        total_weighted_sum = 0\n        for j in range(num_features):\n            total_weighted_sum += weights[i][j] * x[j]\n        \n        # Apply bias to each sample\n        y[i] = biases[i] + total_weighted_sum\n    \n    return y\n\n# Example usage:\nweights = [\n    [2, 1, 6, -5, -1, -1, 4],\n    [-4, -5, 8, 4, -9, 3, -8],\n    [-5, -2, -4, 5, -8, 5, 4],\n    [2, 4, 5, -6, 5, 7, 9]\n]\n\nbiases = [-3, -5,\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-ood-6_fl_kjq8p/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-ood-6_fl_kjq8p/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-ood-7",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(x, weights, biases):\n    num_samples = len(x)\n    num_features = len(weights[0])\n    \n    # Initialize the output array with zeros\n    y = [0] * num_samples\n    \n    for i in range(num_samples):\n        total_weighted_sum = 0\n        for j in range(num_features):\n            total_weighted_sum += weights[i][j] * x[j]\n        \n        # Apply bias to each sample\n        y[i] = biases[i] + total_weighted_sum\n    \n    return y\n\n# Example usage:\n# x = [-2, -7, -2, -2, -1, 4]\n# weights = [[-9, -3, 5, 1, 2, 5], [0, -4, 3, 8, 0, -8], [-7, -3, 4, 8, -8, 8], [8, 9, 2, -1, -2, 5]]\n# biases = [\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-ood-7_2jcqva7p/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-ood-7_2jcqva7p/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-ood-8",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(x, weights, biases):\n    num_samples = len(x)\n    num_features = len(weights[0])\n    \n    # Initialize the output array with zeros\n    y = [0] * num_samples\n    \n    for i in range(num_samples):\n        total_weighted_sum = 0\n        for j in range(num_features):\n            total_weighted_sum += weights[0][j] * x[j]\n        \n        # Apply bias\n        total_weighted_sum += biases[0]\n        \n        # Store the result\n        y[i] = total_weighted_sum\n    \n    return y\n\n# Example usage:\nweights = [\n    [-1, 9, -3, 8, -1, -5, -1],\n    [-6, 6, 0, -7, 8, 5, -2],\n    [-6, -8, 9, -1, -5, 0, 0]\n]\n\nbiases = [3, 3, -2]\n\nresult = linear_forward([1, -\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-ood-8_w8ixbxo3/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-ood-8_w8ixbxo3/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-ood-9",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(x, weights, biases):\n    num_samples = len(x)\n    num_features = len(weights[0])\n    \n    # Initialize the output array with zeros\n    y = [0] * num_samples\n    \n    for i in range(num_samples):\n        total_weighted_sum = 0\n        for j in range(num_features):\n            total_weighted_sum += weights[0][j] * x[j]\n        \n        # Apply bias\n        total_weighted_sum += biases[0]\n        \n        # Store the result\n        y[i] = total_weighted_sum\n    \n    return y\n\n# Example usage:\n# x = [-4, -9, 4, 3, 9, 0, 4]\n# weights = [[6, 1, -3, -5, 8, 4, 7], [-5, -1, 2, 4, -7, -5, -1], [9, 5, 9, -9, 2, 2, -4]]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-ood-9_msi6vroq/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-ood-9_msi6vroq/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "relu_backward-ood-0",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Example usage\ndout = [-6, -9, 2, 3, 8, -5, 2, 2]\ndx = relu_backward(dout)\nprint(dx)  # Output: [-6.0, 0.0, 0.0, 0.0, 8.0, -5.0, 2.0, 2.0]\n",
+      "check_output": "1000/cur_relu_backward-ood-0_j137f0v3/_check.py\", line 5, in <module>\n    got = f([-4, 5, 3, -9, -9, -1, -4, 7, -3], [0, 4, -3, 3, -2, -8, 9, 0, 8])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "relu_backward-ood-1",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout, dx):\n    return [dout[i] if dx[i] > 0 else 0.0 for i in range(len(dx))]\n\n# Example usage:\ndx = [4, -5, 4, -6, -4, -7, 0, 0, -1]\ndout = [-9, -2, -7, -9, -5, 0, -3, 1, 3]\nprint(relu_backward(dout, dx))\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-2",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Example usage\ndout = [-8, 8, -8, 2, 4, -5, -2, 5, -7, 0, 0, 7]\ndx = relu_backward(dout)\nprint(dx)\n",
+      "check_output": "od-2_t67_jzk4/_check.py\", line 5, in <module>\n    got = f([7, -4, 8, 5, 2, -2, 2, 8, -6, -2, 8], [8, 2, -8, 8, -6, 9, -7, -8, 3, -8, 9])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "relu_backward-ood-3",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Example usage\ndout = [5, 4, -3, 4, -3, -2, 5, 1, 3, -1]\ndx = relu_backward(dout)\nprint(dx)\n",
+      "check_output": ".py\", line 5, in <module>\n    got = f([9, 5, -5, -8, -1, 7, -4, -5, 9, -7, -2, 2], [3, -9, 2, 5, 1, -9, -3, 2, -8, 6, -2, -6])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "relu_backward-ood-4",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout, dx):\n    return [dout[i] if dx[i] > 0 else 0.0 for i in range(len(dx))]\n\n# Example usage:\ndx = [-2, 3, -9, -2, -6, 9, -1, -2, 9, 6, -2, -5]\ndout = [-9, 0, 9, 8, 0, 9, 7, 7, 7, -4, 5, -3]\nprint(relu_backward(dout, dx))\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-5",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Example usage\ndout = [-2, 5, -4, 9, 4, -4, 2, -6]\ndx = relu_backward(dout)\nprint(dx)  # Output: [-2.0, 0.0, -4.0, 0.0, 0.0, -4.0, 0.0, 0.0]\n",
+      "check_output": "r/1000/cur_relu_backward-ood-5_0japqkhu/_check.py\", line 5, in <module>\n    got = f([5, -4, 5, 5, 9, 5, -2, -5, -8], [2, -8, -2, -4, 6, 7, 1, 5, -4])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "relu_backward-ood-6",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout, dx):\n    return [dout[i] if dx[i] > 0 else 0.0 for i in range(len(dx))]\n\n# Example usage:\ndx = [7, 9, -9, -3, -9, 6, -8, 5, -5, -5, 6, -1]\ndout = [-3, 0, 4, -6, 1, 0, -3, -2, -5, -9, 8, -4]\nprint(relu_backward(dout, dx))\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-7",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout, dx):\n    return [dout[i] if dx[i] > 0 else 0.0 for i in range(len(dx))]\n\n# Example usage:\ndx = [-7, 4, -4, -4, -8, -4, 3, -6, -1, -1, 7]\ndout = [-5, 3, -1, -6, -6, 5, 0, -7, 2, -2, -3]\nprint(relu_backward(dout, dx))\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-8",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Example usage\ndout = [8, -5, 7, -9, 5, 6, -3, -9, -5, -6, -9, 8]\ndx = relu_backward(dout)\nprint(dx)\n",
+      "check_output": "uztpg/_check.py\", line 5, in <module>\n    got = f([0, -2, 9, -1, -3, 0, 0, 9, 6, 5, 5, -9], [4, 4, 2, 6, 8, 8, 2, -1, -9, 4, -6, 2])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "relu_backward-ood-9",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Example usage\ndout = [7, 0, -4, -1, 8, 4, -8, -6]\ndx = relu_backward(dout)\nprint(dx)\n",
+      "check_output": "elu_backward-ood-9_bxirt767/_check.py\", line 5, in <module>\n    got = f([-4, -4, -1, 6, 3, -6, 8, 2, -3, 9], [-2, -8, 6, 3, 4, -2, 2, 3, 7, 3])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "sgd_step-ood-0",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [2, -9, 9, -3, 8, -8, -3, -2, -4, -5]\ngrads = [4, 3, 0, 1, 5, 3, -3, 4, -4, -1]\nlearning_rate = 1.0\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-1",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso\nparams = [10, 9, 8, 7, 1, 7, 10]\ngrads = [-4, 0, 5, -1, 2, -4, -3]\nlearning_rate = 0.03\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-2",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso\nparams = [2, 1, -10, 0, -4, 5]\ngrads = [0, -5, -3, 5, 0, 1]\nlearning_rate = 0.25\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-3",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso\nparams = [9, 3, 3, 6, -6, -4]\ngrads = [3, -5, 4, -4, 0, 2]\nlearning_rate = 1.0\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-4",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso\nparams = [6, 2, 8, 1, -9, 9, -8, 6, -4, 4]\ngrads = [2, 2, -2, -4, 4, -5, 3, 0, 5, -4]\nlearning_rate = 0.001\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-5",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [8, 0, -4, 1, 2, 7, -9, 2]\ngrads = [-3, -4, 5, 3, -1, 3, -5, -4]\nlearning_rate = 0.25\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-6",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso\nparams = [0, 8, -6, -9, -8, 10, -7, -10]\ngrads = [-4, -2, 4, 4, -5, 5, -3, 2]\nlearning_rate = 0.0\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-7",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso\nparams = [3, 5, 10, 7, 3, -5, 1, 6]\ngrads = [-5, -2, -4, 0, -1, -2, -1, 1]\nlearning_rate = 0.25\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-8",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso\nparams = [-6, 4, -2, 2, -10, 3, 10]\ngrads = [0, -1, 2, -2, 3, 4, 5]\nlearning_rate = 0.0\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-9",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [3, 3, 9, -2, -10, -7, 10, -2]\ngrads = [3, 2, 3, 4, -5, -5, 1, -2]\nlearning_rate = 1.0\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-ood-0",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the hidden layer with ReLU activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Forward pass through the output layer\n    output_layer_input = np.dot(hidden_layer_output, hidden_layer_weights[1]) + hidden_layer_bias[1]\n    output_layer_output = np.dot(output_layer_input, output_layer_weights) + output_layer_bias\n    \n    return output_layer_output.tolist()\n",
+      "check_output": "mlp_forward-ood-0_362nwnug/mlp.py\", line 10, in mlp_forward\n    output_layer_output = np.dot(output_layer_input, output_layer_weights) + output_layer_bias\n                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: shapes (3,) and (1,3) not aligned: 3 (dim 0) != 1 (dim 0)\n"
+    },
+    {
+      "id": "mlp_forward-ood-1",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the network\n    \n    # Hidden layer activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Output layer activation\n    output_layer_input = np.dot(hidden_layer_output, hidden_layer_weights[1]) + hidden_layer_bias[1]\n    output_layer_output = np.dot(output_layer_input, output_layer_weights[0]) + output_layer_bias[0]\n    \n    return output_layer_output\n",
+      "check_output": "t call last):\n  File \"/tmp/user/1000/cur_mlp_forward-ood-1_lpalztel/_check.py\", line 6, in <module>\n    assert isinstance(got, list) and len(got) == len([68.0, 15.0]), (got, [68.0, 15.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (np.int64(-6), [68.0, 15.0])\n"
+    },
+    {
+      "id": "mlp_forward-ood-2",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the hidden layer with ReLU activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Forward pass through the output layer\n    output_layer_input = np.dot(hidden_layer_output, hidden_layer_weights[1]) + hidden_layer_bias[1]\n    output_layer_output = np.dot(output_layer_input, output_layer_weights[0]) + output_layer_bias[0]\n\n    return output_layer_output.tolist()\n",
+      "check_output": "ecent call last):\n  File \"/tmp/user/1000/cur_mlp_forward-ood-2_8nw30tis/_check.py\", line 6, in <module>\n    assert isinstance(got, list) and len(got) == len([72.0, -85.0]), (got, [72.0, -85.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-242, [72.0, -85.0])\n"
+    },
+    {
+      "id": "mlp_forward-ood-3",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "```python\nimport numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the network\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    output_layer_input = np.dot(hidden_layer_output, hidden_layer_weights[1]) + hidden_layer_bias[1]\n    output_layer_output = np.dot(output_layer_input, hidden_layer_weights[2]) + hidden_layer_bias[2]\n    \n    return np.dot(output_layer_output, output_layer_weights[0]) + output_layer_bias[0]\n\n# Example usage\ninput_data = [3, 4, 0, -3]\nhidden_layer_weights = [[-5, -3, 4, 4], [-3, -4, 2, 0], [-3, -4, 5, 5], [-3, 4, 1, 1], [-\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_mlp_forward-ood-3_e_qamrlr/_check.py\", line 4, in <module>\n    from mlp import mlp_forward as f\n  File \"/tmp/user/1000/cur_mlp_forward-ood-3_e_qamrlr/mlp.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "mlp_forward-ood-4",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the network\n    \n    # Hidden layer activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Output layer activation\n    output_layer_input = np.dot(hidden_layer_output, hidden_layer_weights[1]) + hidden_layer_bias[1]\n    output_layer_output = np.dot(output_layer_input, hidden_layer_weights[2]) + hidden_layer_bias[2]\n    \n    return output_layer_output\n",
+      "check_output": "l last):\n  File \"/tmp/user/1000/cur_mlp_forward-ood-4_3k0zd4_7/_check.py\", line 6, in <module>\n    assert isinstance(got, list) and len(got) == len([-85.0, 19.0]), (got, [-85.0, 19.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (np.int64(-13), [-85.0, 19.0])\n"
+    },
+    {
+      "id": "mlp_forward-ood-5",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the network\n    \n    # Hidden layer activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Output layer activation\n    output_layer_input = np.dot(hidden_layer_output, hidden_layer_weights[1]) + hidden_layer_bias[1]\n    output_layer_output = np.dot(output_layer_input, hidden_layer_weights[2]) + hidden_layer_bias[2]\n    \n    # Apply linear transformation to get final output\n    final_output = np.dot(output_layer_output, output_layer_weights[0]) + output_layer_bias[0]\n    \n    return final_output.tolist()\n",
+      "check_output": "/1000/cur_mlp_forward-ood-5_12tr67z1/_check.py\", line 6, in <module>\n    assert isinstance(got, list) and len(got) == len([16.0, -16.0, -2.0]), (got, [16.0, -16.0, -2.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([15, 0, 15, 18], [16.0, -16.0, -2.0])\n"
+    },
+    {
+      "id": "mlp_forward-ood-6",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, output_weights, hidden_layer_bias, output_bias):\n    # Forward pass through the hidden layer with ReLU activation\n    hidden_layer_input = np.dot(hidden_layer_weights, input_data) + hidden_layer_bias\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Forward pass through the output layer with linear activation\n    output_layer_input = np.dot(output_weights, hidden_layer_output) + output_bias\n    return output_layer_input\n",
+      "check_output": "/tmp/user/1000/cur_mlp_forward-ood-6_7spnstoc/mlp.py\", line 9, in mlp_forward\n    output_layer_input = np.dot(output_weights, hidden_layer_output) + output_bias\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: shapes (4,) and (3,4) not aligned: 4 (dim 0) != 3 (dim 0)\n"
+    },
+    {
+      "id": "mlp_forward-ood-7",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "```python\nimport numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, hidden_layer_activation, output_layer_weights, output_layer_bias):\n    # Forward pass through the hidden layer with ReLU activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Forward pass through the output layer\n    output_layer_input = np.dot(hidden_layer_output, output_layer_weights[0]) + output_layer_bias[0]\n    return output_layer_input\n\n# Example usage\ninput_data = [0, -3, -5, -2, -4]\nhidden_layer_weights = [[3, -2, -5, -2, 2], [-2, 3, -4, -1, 1]]\nhidden_layer_bias = [[-3, -3, -4, -3], [1, -5, 3, 4]]\nhidden_layer_activation = [np.maximum(0,\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_mlp_forward-ood-7_ffj0pxps/_check.py\", line 4, in <module>\n    from mlp import mlp_forward as f\n  File \"/tmp/user/1000/cur_mlp_forward-ood-7_ffj0pxps/mlp.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "mlp_forward-ood-8",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the network\n    \n    # Hidden layer activation\n    hidden_layer_input = np.dot(hidden_layer_weights, input_data) + hidden_layer_bias\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Output layer activation\n    output_layer_input = np.dot(output_layer_weights, hidden_layer_output) + output_layer_bias\n    output_layer_activation = np.maximum(0, output_layer_input)\n    \n    return output_layer_activation.tolist()\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_mlp_forward-ood-8_2jqvtnnh/_check.py\", line 13, in <module>\n    assert all(abs(a - b) < 1e-09 for a, b in zip(got, [-3.0])), (got, [-3.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([0], [-3.0])\n"
+    },
+    {
+      "id": "mlp_forward-ood-9",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, output_weights):\n    # Forward pass through the network\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0])\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    output_layer_input = np.dot(hidden_layer_output, hidden_layer_weights[1])\n    output_layer_output = np.dot(output_layer_input, output_weights)\n    \n    return output_layer_output\n",
+      "check_output": "])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: mlp_forward() takes 3 positional arguments but 5 were given\n"
+    },
+    {
+      "id": "softmax-transfer-0",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_min) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    exp_x_divided_by_total = [i / total_sum for i in exp_x]\n\n    return exp_x_divided_by_total\n\n# Example usage:\nprint(softmax([0, -4, 1, 1, -5, -1, 4, 4]))  # Output should be as specified above\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-1",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_min) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    result = [exp_x[i] / total_sum for i in range(len(x))]\n\n    return result\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-2",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_min) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    normalized_exp_x = [exp_x[i] / total_sum for i in range(len(exp_x))]\n\n    return normalized_exp_x\n\n# Example usage:\nx = [4, -5, 2, -2]\nprint(softmax(x))\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-3",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_min) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    normalized_exp_x = [exp_x[i] / total_sum for i in range(len(exp_x))]\n\n    return normalized_exp_x\n\n# Example usage:\nx = [-4, 5, -5, 5, 1, 4]\nprint(softmax(x))\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-4",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_max) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    normalized_exp_x = [exp_x[i] / total_sum for i in range(len(exp_x))]\n\n    return normalized_exp_x\n\n# Example usage:\nx = [-2, 0, 2, 5, 0]\nprint(softmax(x))\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-5",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_max) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    result = [exp_x[i] / total_sum for i in range(len(x))]\n\n    return result\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-6",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_max) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    normalized_exp_x = [exp_x[i] / total_sum for i in range(len(exp_x))]\n\n    return normalized_exp_x\n\n# Example usage:\nx = [3, 3, -5, -1, 5]\nprint(softmax(x))\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-7",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_min) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    result = [exp_x[i] / total_sum for i in range(len(x))]\n\n    return result\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-8",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_max) for i in x]\n\n    # Divide each element by the sum of all elements\n    total_sum = sum(exp_x)\n    result = [exp_x[i] / total_sum for i in range(len(x))]\n\n    return result\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-9",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    # Subtract the maximum value in x to avoid overflow and underflow issues\n    x_max = max(x)\n    x_min = min(x)\n\n    # Apply exponentiation\n    exp_x = [math.exp(i - x_max) for i in x]\n\n    # Normalize the values\n    sum_exp_x = sum(exp_x)\n    normalized_exp_x = [exp_x[i] / sum_exp_x for i in range(len(x))]\n\n    return normalized_exp_x\n\n# Example usage:\nx = [1, 2, -5, 2, -3, 2, 1, 1]\nprint(softmax(x))\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-transfer-0",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_layernorm_forward-transfer-0_7qqxu2cl/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "layernorm_forward-transfer-1",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_layernorm_forward-transfer-1_f8rdtac2/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "layernorm_forward-transfer-2",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_layernorm_forward-transfer-2_nny0jgs7/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "layernorm_forward-transfer-3",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_layernorm_forward-transfer-3_ngphz8tv/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "layernorm_forward-transfer-4",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_layernorm_forward-transfer-4_i56rj3in/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "layernorm_forward-transfer-5",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_layernorm_forward-transfer-5_cbsf4wkg/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "layernorm_forward-transfer-6",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_layernorm_forward-transfer-6_76rfv58q/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "layernorm_forward-transfer-7",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_layernorm_forward-transfer-7_p2m54i_5/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "layernorm_forward-transfer-8",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_layernorm_forward-transfer-8_g7xz6psk/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "layernorm_forward-transfer-9",
+      "family": "layernorm_forward",
+      "pass": false,
+      "code": "import torch\n\ndef layernorm_forward(x, gamma, beta):\n    mean = x.mean(dim=1, keepdim=True)\n    std = x.std(dim=1, keepdim=True)\n    \n    normalized_x = (x - mean) / (std + 1e-5)\n    return gamma @ normalized_x + beta\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_layernorm_forward-transfer-9_i1zyryn7/layernorm.py\", line 4, in layernorm_forward\n    mean = x.mean(dim=1, keepdim=True)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    }
+  ]
+}

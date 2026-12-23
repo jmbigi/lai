@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 
 import pytest
@@ -65,3 +66,15 @@ def test_invalid_specs_fail_closed():
         tl.parse_layers("capa")
     with pytest.raises(SystemExit):
         tl.parse_layers("8,")
+
+
+def test_eval_batch_size_default_is_one(monkeypatch):
+    tl = _load()
+    monkeypatch.setattr(sys, "argv", ["train_lora.py"])
+    assert tl.parse_args().eval_batch_size == 1
+
+
+def test_eval_batch_size_can_be_set(monkeypatch):
+    tl = _load()
+    monkeypatch.setattr(sys, "argv", ["train_lora.py", "--eval-batch-size", "2"])
+    assert tl.parse_args().eval_batch_size == 2

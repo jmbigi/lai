@@ -3917,6 +3917,7 @@
     no se cambian por aclaraciones documentales.
   estado: implementada
   fecha: 2026-12-23
+
 - id: L-2026-218
   proyecto: lai
   fase: auditoria-documental
@@ -3937,6 +3938,61 @@
   estado: implementada
   fecha: 2026-12-23
 
+- id: L-2026-219
+  proyecto: lai
+  fase: curriculum-ia
+  categoria: metodologia
+  problema: >-
+    La primera medicion del adaptador QLoRA se hizo cargando la base en fp16
+    aunque el adaptador se entreno sobre base 4-bit NF4; dio 15/40 -> 31/40 con
+    una falsa regresion de mlp 5->1. Con 4-bit emparejado dio 14/40 -> 40/40.
+    Ademas los checks usaban zip(got, expected) sin verificar longitud, lo que
+    podia aceptar listas cortas.
+  recomendacion: >-
+    Evaluar adaptadores QLoRA con la misma precision de base que el
+    entrenamiento (o fusionar y verificar antes de concluir regresion); un
+    fallo localizado puede ser artefacto de carga. En checks ejecutables,
+    comprobar tipo, longitud exacta y valores, no solo zip. Re-medir tras
+    reforzar el oraculo y publicar la correccion.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-220
+  proyecto: lai
+  fase: curriculum-ia
+  categoria: transferencia
+  problema: >-
+    El adaptador de 4 familias generalizo OOD dentro de las familias entrenadas
+    (base 16/40 -> adaptador 40/40, incluido MLP con formas nuevas), pero en 2
+    familias nunca vistas la base gano 8/20 a 0/20 (softmax 8->0): la
+    especializacion estrecha olvido/estrecho funciones que la base resolvia.
+  recomendacion: >-
+    Medir siempre transferencia a familias retenidas ademas de instancias OOD;
+    incluir en el currículo las funciones que se quieren conservar y ampliar
+    familias, con un OOD-B de semilla nueva para confirmar. No presentar
+    capacidad dentro de familias como capacidad general.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-221
+  proyecto: lai
+  fase: curriculum-ia
+  categoria: estrategia
+  problema: >-
+    El adaptador v1 de 4 familias olvido softmax (8/10 -> 0/10) y no aprendio
+    layernorm en el test OOD-A. Se amplio el curriculo a 6 familias (240 train +
+    12 val, formas amplias) y se entreno v2; con max_seq_len 384 se truncaban
+    filas de layernorm, asi que antes de evaluar se amplio a 512 (240/240, 0
+    truncadas). En OOD-B nuevo v2 obtuvo 60/60 frente a v1 40/60 y base 24/60
+    (McNemar v2 vs v1 p=1,91e-6), sin regresion en las 4 familias originales.
+  recomendacion: >-
+    Para conservar funciones, incluirlas en el curriculo en vez de confiar en
+    transferencia; ampliar familias y formas, validar por familia y comprobar
+    que el prompt cabe en la ventana antes de entrenar. Confirmar siempre en un
+    test nuevo (OOD-B) y no reutilizar el test que revelo el fallo. Un test
+    saturado exige OOD-C mas dificil y 3 semillas, no conclusiones generales.
+  estado: implementada
+  fecha: 2026-12-23
 - id: L-2026-222
   proyecto: lai
   fase: gobernanza-documental
@@ -3950,5 +4006,97 @@
     estado cerrado; verificar el estado vivo contra los JSON en docs-check; y
     pre-registrar la regla de multiplicidad antes del siguiente bloque de
     ciclos. Los checkers deben fallar de verdad y no cambiar notas ni reglas.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-223
+  proyecto: lai
+  fase: investigacion-automejora
+  categoria: metodologia
+  problema: >-
+    Las hipotesis del servicio se agotaron y los experimentos vivian en
+    documentos sueltos; no habia un registro transversal que exigiera
+    pre-registro antes de medir ni evidencia existente para cerrar un
+    resultado. Esto facilita declarar mejoras sin sustento.
+  recomendacion: >-
+    Usar scripts/research_program.py: priorizar brechas del tablero, registrar
+    la hipotesis antes de medir, mantener un registro append-only y rechazar
+    resultados sin evidencia o cambios de nota sin estado confirmed. Incluir
+    research-check en make check y generar el informe diario. El programa no
+    decide notas: solo aporta evidencia y trazabilidad para la decision humana.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-224
+  proyecto: lai
+  fase: entrenamiento-local
+  categoria: infraestructura
+  problema: >-
+    Dos intentos de entrenar QLoRA 1.5B a 512 tokens fallaron por OOM: Ollama
+    cargo qwen2.5-coder:7b (~5,1 GiB) durante el entrenamiento y dejo la GPU de
+    7,66 GiB sin margen. El adaptador no se guardo y la evaluacion quedo
+    colgada; el comando devolvia exit 0 por el echo final, ocultando el fallo.
+  recomendacion: >-
+    Antes de entrenar en GPU, comprobar nvidia-smi y que no haya modelos de
+    Ollama cargados; parar ollama serve (o el runner) si es local y no hay
+    peticiones en curso, y usar PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True.
+    No evaluar un adaptador que no existe; revisar el log completo y el
+    TRAIN_EXIT, no solo el codigo del shell. Documentar el reintento y no
+    cambiar el criterio cientifico por un fallo de infraestructura.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-225
+  proyecto: lai
+  fase: entrenamiento-local
+  categoria: infraestructura
+  problema: >-
+    Con QLoRA 1.5B, max_seq_len 512 y batch de entrenamiento 1, el entrenamiento
+    moria por OOM justo al final de la epoca 1. La causa era el batch de
+    evaluacion por defecto (8) al ejecutar eval_strategy=epoch, que necesitaba
+    ~2,2 GiB extra en una GPU de 7,66 GiB.
+  recomendacion: >-
+    Exponer --eval-batch-size en train_lora.py y usar 1 en GPUs de 8 GB con
+    secuencias largas; no confundir batch de train con batch de eval. Cubrirlo
+    con tests de parseo y vigilar el OOM en el limite de epoca, no solo durante
+    los pasos de train.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-226
+  proyecto: lai
+  fase: entrenamiento-ia-avanzada
+  categoria: estrategia
+  problema: >-
+    El entrenamiento inicial era reparacion generica y la nota 13 seguia en 60
+    por falta de cierre en tareas nuevas. Se construyo un curriculo de 12
+    familias de IA/Deep Learning (480 train/48 val/96 test) con checks ocultos
+    y se entreno QLoRA 1.5B. El adaptador paso de 30/96 a 96/96 (Delta +68,8
+    pp, McNemar p=2,71e-20), sin regresion, y la nota 13 subio 60->65.
+  recomendacion: >-
+    El entrenamiento inicial debe ser conocimiento de IA avanzada y medirse en
+    tareas retenidas con checks ocultos y 4-bit emparejado. Un test saturado
+    (96/96) no autoriza capacidad general: siguiente OOD-C mas dificil, 3
+    semillas, n>=30/familia y contraste con SWE/agentico. Registrar el resultado
+    en el programa de investigacion y no extrapolar a la categoria 14.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-227
+  proyecto: lai
+  fase: swe-estrategia
+  categoria: metodologia
+  problema: >-
+    La categoria 14 (SWE) llevaba en 45 sin una medicion valida: los pilotos
+    0/5 estaban invalidados por binario obsoleto, glibc y working_dir
+    ignorado, y los andamiajes fallaban en edit_not_found, diff invalido o
+    localizacion en docs. Faltaba un plan que separara validez de capacidad.
+  recomendacion: >-
+    Congelar S0 (binario en contenedor, oraculo 1/1 y escritura real con
+    working_dir) antes de medir; S1 baseline pareado n=30; S2 localizacion
+    code-only como una variable; S3 reparacion guiada por verificador; S5
+    held-out. No subir la nota sin Delta>=10 pp, McNemar p<0,05 y oraculo
+    integro. Un 0/30 valido no sube la nota. Registrar cada corrida y publicar
+    los negativos. RP-2026-002.
   estado: implementada
   fecha: 2026-12-23

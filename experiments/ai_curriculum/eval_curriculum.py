@@ -43,22 +43,53 @@ def main() -> int:
     parser.add_argument("--model", default="/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct")
     parser.add_argument("--adapter", default=None)
     parser.add_argument("--device", default="cpu", choices=["cpu", "cuda"])
+    parser.add_argument(
+        "--load-in-4bit",
+        action="store_true",
+        help="Carga el modelo base en NF4 (igual que el entrenamiento QLoRA)",
+    )
     parser.add_argument("--max-new-tokens", type=int, default=220)
+    parser.add_argument("--tasks", default="test_tasks.json")
     parser.add_argument("--json-out", default=None)
     args = parser.parse_args()
 
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    tasks = json.loads((HERE / "test_tasks.json").read_text(encoding="utf-8"))["tasks"]
+    tasks_path = Path(args.tasks)
+    if not tasks_path.is_absolute():
+        tasks_path = HERE / tasks_path
+    tasks = json.loads(tasks_path.read_text(encoding="utf-8"))["tasks"]
     tokenizer = AutoTokenizer.from_pretrained(args.model)
-    dtype = torch.float16 if args.device == "cuda" else torch.float32
-    model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=dtype)
+    if args.load_in_4bit:
+        from transformers import BitsAndBytesConfig
+
+        quant = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.float16,
+            bnb_4bit_use_double_quant=True,
+        )
+        model = AutoModelForCausalLM.from_pretrained(
+            args.model,
+            quantization_config=quant,
+            dtype=torch.float16,
+            device_map={"": 0},
+            low_cpu_mem_usage=True,
+        )
+        if args.adapter:
+            from peft import prepare_model_for_kbit_training
+
+            model = prepare_model_for_kbit_training(model)
+    else:
+        dtype = torch.float16 if args.device == "cuda" else torch.float32
+        model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=dtype)
     if args.adapter:
         from peft import PeftModel
 
         model = PeftModel.from_pretrained(model, args.adapter)
-    model.to(args.device)
+    if not args.load_in_4bit:
+        model.to(args.device)
     model.eval()
 
     rows = []
@@ -100,6 +131,8 @@ def main() -> int:
     payload = {
         "model": args.model,
         "adapter": args.adapter,
+        "tasks": str(tasks_path),
+        "load_in_4bit": args.load_in_4bit,
         "n": len(rows),
         "passed": passed,
         "pass_rate": passed / len(rows) if rows else 0.0,
