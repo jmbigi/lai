@@ -1,6 +1,6 @@
 {
-  "tasks": 0,
-  "student_passed": 0,
+  "tasks": 8,
+  "student_passed": 8,
   "student_timeout": 0,
   "teacher_failed": 0,
   "no_mutation": 0,
