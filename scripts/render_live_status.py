@@ -42,6 +42,8 @@ def _value(value: object) -> str:
         return "—"
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False, sort_keys=True)
     return str(value)
 
 
@@ -58,14 +60,17 @@ def render_block(state: dict, kpis: dict) -> str:
         f"| `phase` | {_value(state.get('phase'))} |",
         f"| `mode` | {_value(state.get('mode'))} |",
         f"| `cycle` | {_value(state.get('cycle'))} |",
+        f"| `wait_reason` | {_value(state.get('wait_reason'))} |",
         f"| `accepted` / `rejected` | {_value(state.get('accepted'))} / {_value(state.get('rejected'))} |",
         f"| `stagnant_cycles` | {_value(state.get('stagnant_cycles'))} |",
         f"| `best` | ciclo {_value(best.get('cycle'))}; guard `{_value(best.get('guard'))}` |",
         f"| `last_error` | `{_value(state.get('last_error'))}` |",
         f"| `kpis.cycles` | {_value(kpis.get('cycles'))} |",
         f"| `kpis.accepted` / `rejected` | {_value(kpis.get('accepted'))} / {_value(kpis.get('rejected'))} |",
-        f"| `kpis.errors` | {_value(kpis.get('errors'))} |",
+        f"| `kpis.acceptance_rate` | {_value(kpis.get('acceptance_rate'))} |",
+        f"| `kpis.errors` / `errors_24h` | {_value(kpis.get('errors'))} / {_value(kpis.get('errors_24h'))} |",
         f"| `kpis.dataset_rows` | {_value(kpis.get('dataset_rows'))} |",
+        f"| `kpis.pending_hypotheses` | {_value(kpis.get('pending_hypotheses'))} |",
         f"| `kpis.last_accepted_cycle` | {_value(kpis.get('last_accepted_cycle'))} |",
         END,
     ]

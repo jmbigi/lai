@@ -70,8 +70,12 @@ def validate_ledger(data: dict, root: Path | None = None) -> list[str]:
     if not isinstance(updated, str) or not DATE_RE.match(updated):
         errors.append("updated debe ser YYYY-MM-DD")
     statuses = data.get("statuses")
-    if not isinstance(statuses, list) or set(statuses) != ALLOWED_STATUSES:
-        errors.append("statuses debe listar exactamente los estados permitidos")
+    if (
+        not isinstance(statuses, list)
+        or len(statuses) != len(ALLOWED_STATUSES)
+        or set(statuses) != ALLOWED_STATUSES
+    ):
+        errors.append("statuses debe listar exactamente los estados permitidos, sin duplicados")
     claims = data.get("claims")
     if not isinstance(claims, list) or not claims:
         errors.append("claims debe ser una lista no vacía")
@@ -86,6 +90,15 @@ def validate_ledger(data: dict, root: Path | None = None) -> list[str]:
         for key in REQUIRED:
             if not claim.get(key):
                 errors.append(f"{label}: falta {key}")
+        for key in ("claim", "scope", "source", "status"):
+            if key in claim and not isinstance(claim[key], str):
+                errors.append(f"{label}: {key} debe ser texto")
+        for key in ("prereg", "ci95", "p_value", "criterion", "estimate", "notes"):
+            if claim.get(key) is not None and not isinstance(claim[key], str):
+                errors.append(f"{label}: {key} debe ser texto o null")
+        n_value = claim.get("n")
+        if n_value is not None and (not isinstance(n_value, int) or n_value < 1):
+            errors.append(f"{label}: n debe ser entero >= 1 o null")
         claim_id = claim.get("id")
         if isinstance(claim_id, str):
             if not ID_RE.match(claim_id):

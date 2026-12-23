@@ -27,6 +27,7 @@ def _state() -> dict:
         "accepted": 2,
         "rejected": 19,
         "stagnant_cycles": 3,
+        "wait_reason": None,
         "best": {"cycle": 9, "guard": {"id": 15}},
         "last_error": "error",
     }
@@ -38,8 +39,11 @@ def _kpis() -> dict:
         "cycles": 21,
         "accepted": 2,
         "rejected": 19,
+        "acceptance_rate": 0.095,
         "errors": 7,
+        "errors_24h": 4,
         "dataset_rows": 1603,
+        "pending_hypotheses": 0,
         "last_accepted_cycle": 9,
     }
 
@@ -47,6 +51,10 @@ def _kpis() -> dict:
 def test_render_and_replace_roundtrip(tmp_path):
     mod = _load()
     block = mod.render_block(_state(), _kpis())
+    assert '"id": 15' in block
+    assert "acceptance_rate" in block
+    assert "errors_24h" in block
+    assert "pending_hypotheses" in block
     doc = tmp_path / "status.md"
     doc.write_text(f"# Estado\n\n{mod.BEGIN}\n{mod.END}\n", encoding="utf-8")
     text = doc.read_text(encoding="utf-8")

@@ -18,14 +18,17 @@ se reescribe; este documento refleja el estado local actual.
 | `phase` | stopped |
 | `mode` | train |
 | `cycle` | 30 |
+| `wait_reason` | — |
 | `accepted` / `rejected` | 2 / 19 |
 | `stagnant_cycles` | 3 |
-| `best` | ciclo 9; guard `{'id': 15, 'style': 0, 'ood': 0, 'family': 8, 'family_b': 10}` |
+| `best` | ciclo 9; guard `{"family": 8, "family_b": 10, "id": 15, "ood": 0, "style": 0}` |
 | `last_error` | `'NoneType' object has no attribute 'get'` |
 | `kpis.cycles` | 21 |
 | `kpis.accepted` / `rejected` | 2 / 19 |
-| `kpis.errors` | 7 |
+| `kpis.acceptance_rate` | 0.095 |
+| `kpis.errors` / `errors_24h` | 7 / 4 |
 | `kpis.dataset_rows` | 1603 |
+| `kpis.pending_hypotheses` | 0 |
 | `kpis.last_accepted_cycle` | 9 |
 <!-- END AUTO: service-status -->
 

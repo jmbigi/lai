@@ -83,6 +83,22 @@ def test_state_requires_n_and_criterion(tmp_path):
     assert any("exige criterion" in error for error in errors)
 
 
+def test_duplicate_statuses_fail(tmp_path):
+    checker = _load()
+    data = _base(tmp_path)
+    data["statuses"].append("refutada")
+    errors = checker.validate_ledger(data, tmp_path)
+    assert any("sin duplicados" in error for error in errors)
+
+
+def test_non_string_claim_fails(tmp_path):
+    checker = _load()
+    data = _base(tmp_path)
+    data["claims"][0]["claim"] = ["no", "es", "texto"]
+    errors = checker.validate_ledger(data, tmp_path)
+    assert any("claim debe ser texto" in error for error in errors)
+
+
 def test_invalid_state_is_rejected(tmp_path):
     checker = _load()
     data = _base(tmp_path)
