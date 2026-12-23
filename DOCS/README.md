@@ -25,6 +25,7 @@ describe what was true on their date.
 | [REGLAS_METAPROYECTOS.md](REGLAS_METAPROYECTOS.md) | Adapted P0/P1/P2 ruleset from thinker, better-ai and better-project (Rules 1–3) |
 | [PUNTAJES_PROGRAMACION_AUTONOMA.md](PUNTAJES_PROGRAMACION_AUTONOMA.md) | Rule 21: exactly 20 autonomy categories scored 0–100 with local evidence, low-score causes and next improvements |
 | [AVANCES.md](AVANCES.md) | Rule 22: dated advance ledger with roadmap before→after and research applied |
+| [EVIDENCIA_ESTADOS.md](EVIDENCIA_ESTADOS.md) | Matriz canónica de afirmaciones y estados verificables; fuente `EVIDENCIA_ESTADOS.json` y checker `scripts/check_claims.py` |
 | [INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md](INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md) | External studies and standards behind the 20-category scoreboard (Rules 17/21) |
 | [METODOLOGIA_INVESTIGACION_AGENTES_2026-12-17.md](METODOLOGIA_INVESTIGACION_AGENTES_2026-12-17.md) | Research methodology for score-board improvements: pre-registration, falsification, honest score ceilings and Fase B gate |
 | [REGLA14_TOKENS.md](REGLA14_TOKENS.md) | Rule 14: measure and minimise tokens; tool profile chosen from the real context window (`lai tokens`) |
@@ -77,7 +78,7 @@ describe what was true on their date.
 | [PREREGISTRO_MEMORIA_RETRIEVAL_2026-12-17.md](PREREGISTRO_MEMORIA_RETRIEVAL_2026-12-17.md) | Pre-registration: memory retrieval n=32 and SQL candidate-bias fix |
 | [PREREGISTRO_JERARQUICO_E2E_2026-12-17.md](PREREGISTRO_JERARQUICO_E2E_2026-12-17.md) | Pre-registration: hierarchical planning e2e battery n=10 + failed-leaf case |
 | [PREREGISTRO_PLANIFICACION_AB_2026-12-17.md](PREREGISTRO_PLANIFICACION_AB_2026-12-17.md) | Pre-registration: flat DAG vs hierarchical execution n=30 with fixed budget |
-| [PREREGISTRO_EIG_H2_2026-12-17.md](PREREGISTRO_EIG_H2_2026-12-17.md) | Pre-registration: H2 EIG top-5 utility policy confirmed on fresh n=80 holdout |
+| [PREREGISTRO_EIG_H2_2026-12-17.md](PREREGISTRO_EIG_H2_2026-12-17.md) | Pre-registration: H2 EIG top-5 utility policy on fresh n=80 holdout (marginal criterion) |
 | [PREREGISTRO_ROUTING_REAL_2026-12-17.md](PREREGISTRO_ROUTING_REAL_2026-12-17.md) | Pre-registration: real routing 0.5b vs 3b, n=30 for Classification and CodeReview |
 | [PREREGISTRO_ROUTING_EXTRACCION_2026-12-17.md](PREREGISTRO_ROUTING_EXTRACCION_2026-12-17.md) | Pre-registration: routing H2 on disjoint Extraction class, n=30 |
 | [PREREGISTRO_ROUTING_H3_2026-12-17.md](PREREGISTRO_ROUTING_H3_2026-12-17.md) | Pre-registration: routing H3 1.5b vs 3b on disjoint Extraction sample n=30 |
@@ -132,22 +133,23 @@ describe what was true on their date.
 | [PREREGISTRO_L3_2026-12-20.md](PREREGISTRO_L3_2026-12-20.md) | L3 independiente: 96 tareas de 16 familias nuevas (CANARY4) para confirmar el candidato del servicio |
 | [PREREGISTRO_CONFIRMACION_SERVICIO_L1_2026-12-20.md](PREREGISTRO_CONFIRMACION_SERVICIO_L1_2026-12-20.md) | Confirmación externa en L1 de candidatos aceptados: p<0,05 y Δ≥+5 pp; L2 no se reutiliza |
 | [PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md](PREREGISTRO_SERVICIO_ESPECIALIZACION_2026-12-20.md) | Pre-registro del servicio: guardián congelado 32+32, ciclo acotado y criterio de aceptación sin regresión |
+| [PREREGISTRO_MULTIPLICIDAD_SERVICIO_2026-12-23.md](PREREGISTRO_MULTIPLICIDAD_SERVICIO_2026-12-23.md) | Propuesta de regla de multiplicidad para el bloque 31–42: 12 pruebas, Bonferroni fijo, Holm y sin parada opcional; no activa hasta aprobación |
 | [SERVICIO_ESPECIALIZACION_2026-12-20.md](SERVICIO_ESPECIALIZACION_2026-12-20.md) | Servicio local persistente (Regla 30): arranque, guardián, aceptación, KPIs y anti-excusas |
-| [MEDICION_SERVICIO_CICLO9_2026-12-21.md](MEDICION_SERVICIO_CICLO9_2026-12-21.md) | Ciclo 9 aceptado v3 (id y family_b) y confirmado en L3b (+10,4 pp, p=0,0129); L1 +6,2 pp p=0,18; combinado +8,3 pp p=0,0037 |
+| [MEDICION_SERVICIO_CICLO9_2026-12-21.md](MEDICION_SERVICIO_CICLO9_2026-12-21.md) | Ciclo 9 aceptado v3 (id y family_b); L3b supera su test pre-registrado nominalmente (+10,4 pp, p=0,0129); L1 +6,2 pp p=0,18; combinado +8,3 pp p=0,0037; p nominales sin superar Bonferroni de 18 ciclos (α≈0,00278) |
 | [MEDICION_L3_L3B_2026-12-20.md](MEDICION_L3_L3B_2026-12-20.md) | L3/L3b independientes: L3 con suelo 0/0; L3b +2,1 pp (p=0,754) → candidato del servicio **no confirmado** |
-| [MEDICION_SERVICIO_CICLO2_2026-12-20.md](MEDICION_SERVICIO_CICLO2_2026-12-20.md) | Ciclo 2 del servicio: aceptado v1 y confirmado en L2 (+13,5 pp, McNemar p=0,0106; L1 en curso) |
+| [MEDICION_SERVICIO_CICLO2_2026-12-20.md](MEDICION_SERVICIO_CICLO2_2026-12-20.md) | Ciclo 2 del servicio: aceptado v1 y +13,5 pp en L2 (McNemar p=0,0106; L1 en curso); luego **no confirmado** en L1 ni L3b (+2,1 pp, p=0,754 cada uno) y el +13,5 de L2 era selección (guardián CANARY2) |
 | [REVISION_HUMANA_2026-12-20.md](REVISION_HUMANA_2026-12-20.md) | Revisión humana del alcance Reglas 30/31/32, servicio y caso LAI `suma(a,b)` |
 | [REVISION_PROGRESO_2026-12-21.md](REVISION_PROGRESO_2026-12-21.md) | Revisión de progreso 2026-12-21: CUMPLE; sin cambios de nota |
 | [REVISION_PROGRESO_2026-12-20.md](REVISION_PROGRESO_2026-12-20.md) | Revisión de progreso (Regla 32): calificaciones, Roadmap 26 temas y KPIs del servicio |
 | [CAMBIOS_2026-12-20_ALINEACION_ROADMAP.md](CAMBIOS_2026-12-20_ALINEACION_ROADMAP.md) | Alineación del roadmap grande (25→26 temas) con Reglas 30/31, v10 y el servicio |
 | [CAMBIOS_2026-12-20_SERVICIO_ESPECIALIZACION.md](CAMBIOS_2026-12-20_SERVICIO_ESPECIALIZACION.md) | Cambio antes/después de las Reglas 30 y 31 con evidencia y fuentes |
 | [PREREGISTRO_RECUPERACION_2026-12-20.md](PREREGISTRO_RECUPERACION_2026-12-20.md) | Pre-registro de la ablación fail→fix: fallos reales del alumno corregidos por el profesor local, solo correcciones verificadas |
-| [MEDICION_SWE_PILOTO_7B_2026-12-21.md](MEDICION_SWE_PILOTO_7B_2026-12-21.md) | Piloto 7B: 0/5; comparación 0,5B/3B/7B = 0/5 → el tamaño no es el cuello, lo es el andamiaje de edición |
+| [MEDICION_SWE_PILOTO_7B_2026-12-21.md](MEDICION_SWE_PILOTO_7B_2026-12-21.md) | Piloto 7B: 0/5; comparación 0,5B/3B/7B = 0/5; **pilotos invalidados como medición del modelo** (binario obsoleto y bug de `working_dir`, `MEDICION_SWE_SCAFFOLDS_2026-12-21.md`) |
 | [PREREGISTRO_CONTINUACION_2026-12-21.md](PREREGISTRO_CONTINUACION_2026-12-21.md) | Continuar desde el adaptador del ciclo 9 (incremental) y confirmar con la regla 65 |
 | [PREREGISTRO_NOTA13_65_2026-12-21.md](PREREGISTRO_NOTA13_65_2026-12-21.md) | Regla para 13→65: candidato nuevo con Δ≥10 pp en 192 (L1+L3b), p<0,05, IC95 inferior ≥+5, dirección positiva en ambos y p<0,05 en uno |
 | [PREREGISTRO_SWE_LINES_2026-12-21.md](PREREGISTRO_SWE_LINES_2026-12-21.md) | SWE con JSON por líneas (start/end/new_content) aplicado determinísticamente |
 | [PREREGISTRO_SWE_DIFF_2026-12-21.md](PREREGISTRO_SWE_DIFF_2026-12-21.md) | SWE con diff unificado: `git apply --recount` en vez de copiar `old_string` |
-| [MEDICION_SWE_SCAFFOLDS_2026-12-21.md](MEDICION_SWE_SCAFFOLDS_2026-12-21.md) | Cinco andamiajes SWE (base/edit/locate/agentless/locate+edit) = 0 parches; el cuello es el parche, no el tamaño |
+| [MEDICION_SWE_SCAFFOLDS_2026-12-21.md](MEDICION_SWE_SCAFFOLDS_2026-12-21.md) | Cinco andamiajes SWE (base/edit/locate/agentless/locate+edit) = 0 parches; **invalidados como medición del modelo** (binario obsoleto y bug de `working_dir`); la nota 14 sigue en 45 hasta repetir con el arreglo |
 | [MEDICION_TOOLCALL_ATRIBUCION_2026-12-21.md](MEDICION_TOOLCALL_ATRIBUCION_2026-12-21.md) | Atribución medida del 0/105 nativo: es el checkpoint (qwen2.5-coder), no la shim ni el parser; logprobs locales y control con qwen3:8b |
 | [MEDICION_TOOLCALL_NATIVO_N105_2026-12-21.md](MEDICION_TOOLCALL_NATIVO_N105_2026-12-21.md) | n=105 con `qwen3:8b` (nativo): 72/105 = 68,6 % [59,2–76,7]; el formato nativo no mejora la selección, el modelo la domina |
 | [MEDICION_LOCALIZADOR_DOCS_2026-12-21.md](MEDICION_LOCALIZADOR_DOCS_2026-12-21.md) | A/B pareado n=58 en contenedores reales: excluir docs del ranking sube hit@1 10,3→20,7 % (p=0,031) y hit@8 48,3→60,3 % (p=0,016), 0 regresiones |
@@ -179,6 +181,8 @@ describe what was true on their date.
 | [PREREGISTRO_LAI_KNOWLEDGE_2026-12-23.md](PREREGISTRO_LAI_KNOWLEDGE_2026-12-23.md) | Pre-registro confirmatorio: RAG vs fine-tuning con ≥30 preguntas y rúbrica con cita |
 | [CAMBIOS_2026-12-23_REVISION_SERVICIO_ENTRENAMIENTO.md](CAMBIOS_2026-12-23_REVISION_SERVICIO_ENTRENAMIENTO.md) | Revisión humana del casi-acierto del ciclo 22 y reanudación del servicio en `mode=train` (ciclo 24) |
 | [CAMBIOS_2026-12-23_RIGOR_ESTADISTICO_Y_ESTADO.md](CAMBIOS_2026-12-23_RIGOR_ESTADISTICO_Y_ESTADO.md) | Rigor estadístico (H4 McNemar/IC, H2/H3/H6, multiplicidad), estado vivo del servicio en error y etiquetas del Roadmap; sin cambiar notas |
+| [CAMBIOS_2026-12-23_ETIQUETAS_DE_ESTADO.md](CAMBIOS_2026-12-23_ETIQUETAS_DE_ESTADO.md) | Cierre de etiquetas sobreafirmadas en tablero, Roadmap, índices y planes: H4 criterio puntual, H2 marginal sin b/c, pilotos SWE 0/5 invalidados, ciclo 9 nominal con multiplicidad; sin cambiar notas |
+| [CAMBIOS_2026-12-23_EVIDENCIA_Y_ESTADO.md](CAMBIOS_2026-12-23_EVIDENCIA_Y_ESTADO.md) | Matriz de evidencia + checker, estado vivo generado y pre-registro de multiplicidad; sin cambiar notas |
 | [PREREGISTRO_MOE_VS_DENSO_2026-12-23.md](PREREGISTRO_MOE_VS_DENSO_2026-12-23.md) | Hipótesis: MoE pequeño optimizado/entrenado vs denso 3B sin optimizar; brazos, métricas y falsación |
 | [PREREGISTRO_ESPECIALIZACION_RECETA_2026-12-23.md](PREREGISTRO_ESPECIALIZACION_RECETA_2026-12-23.md) | Receta de especialización ajustada (datos, lr, rank, validación) y falsación |
 | [MEDICION_ESPECIALIZACION_RECETA_2026-12-23.md](MEDICION_ESPECIALIZACION_RECETA_2026-12-23.md) | Resultado: 4/21 en base, especializado, enfocado y 3B; 0 discordancias, sin mejora |
@@ -189,8 +193,8 @@ describe what was true on their date.
 | [PREREGISTRO_SWE_LOCATE_HINT_2026-12-21.md](PREREGISTRO_SWE_LOCATE_HINT_2026-12-21.md) | SWE v3: pista determinista de localización (estilo Agentless) |
 | [PREREGISTRO_SWE_PILOTO_7B_2026-12-21.md](PREREGISTRO_SWE_PILOTO_7B_2026-12-21.md) | Piloto SWE con el 7B local: ¿el fallo de edición es de tamaño o de andamiaje? |
 | [PREREGISTRO_SWE_SCAFFOLD_V2_2026-12-21.md](PREREGISTRO_SWE_SCAFFOLD_V2_2026-12-21.md) | Andamiaje v2 (`--edit-hint` + 15 iteraciones) para el fallo `edit_not_found` del 3B |
-| [MEDICION_SWE_PILOTO_3B_2026-12-21.md](MEDICION_SWE_PILOTO_3B_2026-12-21.md) | Piloto SWE 3B: 0/5 parches; el 3B sí emite tool calls, falla en edición (`tool_edit_not_found`, `repeat_identical`) |
-| [MEDICION_SWE_PILOTO_V10_2026-12-20.md](MEDICION_SWE_PILOTO_V10_2026-12-20.md) | Piloto SWE real de v10: 0/5 parches (0 % [0–43,4 %], PRELIMINAR); el 0,5B no emite ediciones en repos grandes |
+| [MEDICION_SWE_PILOTO_3B_2026-12-21.md](MEDICION_SWE_PILOTO_3B_2026-12-21.md) | Piloto SWE 3B: 0/5 parches; el 3B sí emite tool calls, falla en edición (`tool_edit_not_found`, `repeat_identical`); **invalidado como medición del modelo** (binario obsoleto y bug de `working_dir`) |
+| [MEDICION_SWE_PILOTO_V10_2026-12-20.md](MEDICION_SWE_PILOTO_V10_2026-12-20.md) | Piloto SWE real de v10: 0/5 parches (0 % [0–43,4 %], PRELIMINAR); el 0,5B no emite ediciones en repos grandes; **invalidado como medición del modelo** (binario obsoleto y bug de `working_dir`) |
 | [MEDICION_TAMANOS_2026-12-20.md](MEDICION_TAMANOS_2026-12-20.md) | Comparativo 0,5B/1,5B/3B con la misma receta; 1,5B: Δ=+2,1 pp, p=0,86 (no concluyente) |
 | [PREREGISTRO_TAMANOS_2026-12-20.md](PREREGISTRO_TAMANOS_2026-12-20.md) | Pre-registro del comparativo 0,5B/1,5B/3B: misma receta, mismo test, regla de decisión y potencia antes de medir |
 | [PREREGISTRO_V10_L2_2026-12-19.md](PREREGISTRO_V10_L2_2026-12-19.md) | Pre-registro L2: 96 tareas de 32 familias nuevas y 5 estilos nuevos; análisis confirmatorio L1+L2 (192 pares) y regla de decisión |
@@ -216,6 +220,7 @@ describe what was true on their date.
 
 | File | Description |
 |------|-------------|
+| [ESTADO_VIVO_SERVICIO.md](ESTADO_VIVO_SERVICIO.md) | Estado vivo generado desde `state.json`/`kpis.json`; `scripts/render_live_status.py --check` falla si hay deriva |
 | [ESTADO_2026-12-18.md](ESTADO_2026-12-18.md) | **Current** project state: escalera de modelos (0,5B/1.7b/7b), tres palancas de arnés falsadas, SWE 0/8 con causa aislada (`num_ctx` ignorado por Ollama) y pendientes priorizados |
 | [ESTADO_2026-12-17.md](ESTADO_2026-12-17.md) | project state: main→windows integration, Windows shell fix, localizer pilot (2026-12-17) |
 | [ESTADO_2026-12-15.md](ESTADO_2026-12-15.md) | Previous project state: session advances, honest scorecard and limits (2026-12-15) |
@@ -254,7 +259,7 @@ describe what was true on their date.
 | [MEDICION_MEMORIA_RETRIEVAL_2026-12-17.md](MEDICION_MEMORIA_RETRIEVAL_2026-12-17.md) | Memory retrieval n=32: Recall@3 0/32→32/32, MRR 0→1,000 after SQL fix |
 | [MEDICION_JERARQUICO_E2E_2026-12-17.md](MEDICION_JERARQUICO_E2E_2026-12-17.md) | Hierarchical e2e n=10 without fallback + failed-leaf case |
 | [MEDICION_PLANIFICACION_AB_2026-12-17.md](MEDICION_PLANIFICACION_AB_2026-12-17.md) | Flat DAG vs hierarchical n=30: both 30/30, 60 vs 240 requests, 0 fallbacks |
-| [MEDICION_EIG_H2_2026-12-17.md](MEDICION_EIG_H2_2026-12-17.md) | EIG H2 holdout n=80: 75/80 vs baseline 73/80, smaller mean set, mechanism active 80/80 |
+| [MEDICION_EIG_H2_2026-12-17.md](MEDICION_EIG_H2_2026-12-17.md) | EIG H2 holdout n=80: 75/80 vs baseline 73/80, smaller mean set, mechanism active 80/80; criterio marginal pre-registrado, sin b/c reportados |
 | [MEDICION_ROUTING_REAL_2026-12-17.md](MEDICION_ROUTING_REAL_2026-12-17.md) | Real routing n=30/class 0.5b vs 3b: H1 and H2 refuted, no score change (65) |
 | [MEDICION_MEMORIA_AUTO_PILOTO_2026-12-17.md](MEDICION_MEMORIA_AUTO_PILOTO_2026-12-17.md) | Memory `auto` A/B pilot n=1 per model: mechanism active, blocked by small-model tool calling |
 | [MEDICION_JERARQUICO_REAL_2026-12-17.md](MEDICION_JERARQUICO_REAL_2026-12-17.md) | Real hierarchical auto run with local 3b model: v1 harness config failure; v2 corrected |
@@ -325,7 +330,7 @@ describe the state on their date and are not rewritten.
 | [CAMBIOS_2026-12-17_EVIDENCIA_REAL_RONDA3.md](CAMBIOS_2026-12-17_EVIDENCIA_REAL_RONDA3.md) | Ronda 3 con modelos locales reales: routing n=30/clase (H1/H2 refutadas), piloto memoria bloqueado, jerárquico real sin completar; notas sin cambio |
 | [CAMBIOS_2026-12-17_OTLP_STREAMING.md](CAMBIOS_2026-12-17_OTLP_STREAMING.md) | OTLP/HTTP JSON de `gen_ai.*` (feature `otel`) y streaming SSE real en `auto --streaming` con `LlmCall`; observabilidad 80→84 |
 | [CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md](CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md) | Regla 25 (diversidad geográfica y rigor de fuentes) y catálogo verificado de fuentes globales |
-| [CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md](CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md) | Routing H4 confirmada y compuerta de calidad medida `min_measured_success_rate`; categoría 12 65→70 |
+| [CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md](CAMBIOS_2026-12-17_ROUTING_CALIDAD_MEDIDA.md) | Routing H4 cumple el criterio puntual pre-registrado (`b=1,c=0`, McNemar exacto p=1,000, IC95% pareado [-9,8;+3,1] pp; no-inferioridad formal no demostrada) y compuerta de calidad medida `min_measured_success_rate`; categoría 12 65→70 |
 | [CAMBIOS_2026-12-18_AB_AGENTICO_Y_REFINADOR_SWE.md](CAMBIOS_2026-12-18_AB_AGENTICO_Y_REFINADOR_SWE.md) | A/B agéntico n=32 y refinador SWE n=32: dos mediciones nuevas reproducibles y notas 13/14 sin cambio (inconcluso y empate de higiene) |
 | [CAMBIOS_2026-12-18_ARNES_CAUSAL_CANARIO.md](CAMBIOS_2026-12-18_ARNES_CAUSAL_CANARIO.md) | Indicadores leading (mutaciones válidas), gate de preflight con aborto barato, coste p50/p95 y canario de familias nuevas; nota 13 sigue en 45 |
 | [CAMBIOS_2026-12-18_PRESUPUESTO_ITERACIONES.md](CAMBIOS_2026-12-18_PRESUPUESTO_ITERACIONES.md) | Presupuesto 4 vs 8 iteraciones: hipótesis de test-time compute falsada; más turnos no cierran tareas y suben errores |

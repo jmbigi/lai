@@ -981,3 +981,28 @@ preflight de capacidad siguió ejecutando `hypothesis.get`, provocando
 `'NoneType' object has no attribute 'get'` cada hora y dejando el servicio en
 `phase=error`. Se añadió `capacity_knobs_of(None) == set()` y un test; el
 servicio debe declarar “sin hipótesis/revisión”, no seguir el bucle. L-2026-216.
+
+## 2026-12-23 — Propagar el rigor a todas las etiquetas de estado
+
+Tras la primera pasada de rigor quedaron etiquetas sobreafirmadas en el
+tablero, el Roadmap, el índice y los planes: H4/H2 seguían como «confirmadas»,
+los pilotos SWE 0/5 se presentaban como bloqueo pese a estar invalidados como
+medición del modelo (binario obsoleto y bug de `working_dir`) y el ciclo 9
+figuraba como «confirmado en L3b» sin distinguir que L1 falla, que el p-valor es
+nominal y que no supera la multiplicidad de 18 ciclos. Lección: una aclaración
+de rigor debe propagarse a todas las superficies de estado e índice en la misma
+ronda, usar «criterio puntual/marginal pre-registrado» cuando no hay
+no-inferioridad formal o `b/c`, marcar los pilotos invalidados como «sin
+medición válida» y separar resultado nominal, resultado primario y
+multiplicidad. Las notas no se cambian. L-2026-218.
+
+## 2026-12-23 — Etiquetas con fuente, estado vivo y multiplicidad pre-registrada
+
+La misma evidencia aparecía con distinto estatus en varios documentos, los
+snapshots del servicio se desincronizaban de `state.json`/`kpis.json` y la
+corrección de multiplicidad del ciclo 9 era post-hoc. Se añadió una matriz JSON
+de afirmaciones con estado cerrado y un checker que falla de verdad, un bloque
+de estado vivo generado con control de deriva y un pre-registro de
+multiplicidad para el bloque 31–42. Lección: si una etiqueta no tiene fuente,
+`n`, criterio y estado verificable, no debe presentarse como confirmación. Las
+notas no se cambian. L-2026-223.

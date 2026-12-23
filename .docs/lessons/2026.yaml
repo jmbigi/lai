@@ -3917,3 +3917,38 @@
     no se cambian por aclaraciones documentales.
   estado: implementada
   fecha: 2026-12-23
+- id: L-2026-218
+  proyecto: lai
+  fase: auditoria-documental
+  categoria: metodologia
+  problema: >-
+    Tras la primera pasada de rigor, documentos de estado e indices seguian
+    rotulando H4/H2 como "confirmadas", presentando los pilotos SWE 0/5 como
+    evidencia de bloqueo pese a estar invalidados por binario obsoleto y bug de
+    working_dir, y describiendo el ciclo 9 como "confirmado en L3b" sin
+    distinguir L1 fallido, nominalidad y multiplicidad.
+  recomendacion: >-
+    Propagar cada aclaracion de rigor a todas las superficies de estado e
+    indice en la misma ronda (tablero, Roadmap, README, planes); usar
+    "criterio puntual/marginal pre-registrado" en vez de "confirmada" cuando no
+    haya no-inferioridad formal o b/c; marcar los pilotos invalidados como "sin
+    medicion valida" y no como limite del modelo; distinguir test nominal de
+    multiplicidad y de resultado primario. Las notas no cambian.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-222
+  proyecto: lai
+  fase: gobernanza-documental
+  categoria: metodologia
+  problema: >-
+    Las etiquetas de estado se repetian en varios documentos sin fuente unica;
+    los snapshots del servicio se desincronizaban de state.json/kpis.json; y la
+    correccion de multiplicidad del ciclo 9 era post-hoc.
+  recomendacion: >-
+    Mantener una matriz JSON de afirmaciones con fuente, alcance, n, criterio y
+    estado cerrado; verificar el estado vivo contra los JSON en docs-check; y
+    pre-registrar la regla de multiplicidad antes del siguiente bloque de
+    ciclos. Los checkers deben fallar de verdad y no cambiar notas ni reglas.
+  estado: implementada
+  fecha: 2026-12-23

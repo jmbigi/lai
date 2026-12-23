@@ -62,6 +62,8 @@ autonomy-scores:
 docs-check:
 	python3 scripts/check_docs_stats.py
 	python3 scripts/check_docs_index.py
+	python3 scripts/check_claims.py
+	python3 scripts/render_live_status.py --check
 
 # Regla 15: ningún test vacío ni skip silencioso
 tests-check:

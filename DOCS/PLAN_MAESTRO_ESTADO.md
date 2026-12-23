@@ -21,9 +21,12 @@ histórico de abajo:
   inconcluso).
 - **Especialización:** backend LoRA/QLoRA real (PEFT) y v10 con 3/192 → 24/192
   OOD (p=2,0e-05). Siguen pendientes la auditoría de olvido a escala (REQ-048) y
-  SWE n≥30 (piloto v10 0/5, PRELIMINAR).
-- **Active Inference:** núcleo implementado. H1 falsada; H2 confirmada en
-  holdout n=80; H3 con EIG activo 27/27 herramientas y 108/108. Falta integrar
+  SWE n≥30 (pilotos 0/5 invalidados como medición del modelo por binario
+  obsoleto y bug de `working_dir`; sin medición válida).
+- **Active Inference:** núcleo implementado. H1 falsada; H2 cumple criterio
+  marginal pre-registrado en holdout n=80 (75/80 vs 73/80; sin `b/c`
+  reportados); H3 con EIG activo 27/27 herramientas y 108/108 (techo/saturación;
+  sin superioridad demostrada). Falta integrar
   REQ-056/057/058/059 en el loop real de tool calling/reparación/telemetría.
 - **Nuevo plan transversal:** `DOCS/PLAN_INTELIGENCIA_POR_COMPUTO_2026-12-22.md`
   propone medir **éxito verificado por unidad de cómputo** y ejecutar tres
@@ -45,7 +48,7 @@ histórico de abajo:
 |---|---|---|
 | ~~Experimento especializado 0.5B vs 8B generalista~~ **Desbloqueado (2026-12-20)** | El backend ya es LoRA/QLoRA real (PEFT), no `llama-finetune`; v10 se midió en OOD (3/192 → 24/192, p=2,0e-05). Queda la comparación de tamaños con n suficiente | `experiments/especializacion/` · `DOCS/CAMBIOS_2026-12-20_*` |
 | **Auditoría de olvido a escala** | El control actual (400 ítems) tiene MDE≈4 pp; para detectar 2,5 pp hacen falta ≈3.136 ítems (REQ-048). Sin eso no se puede afirmar «sin olvido» con potencia | `forgetting_audit.rs` · `forgetting_control.rs` · `DOCS/PREREGISTRO_AUDITORIA_OLVIDO_PEFT_2026-12-14.md` |
-| **SWE n≥30 por configuración** | El piloto v10 dio 0/5 (Wilson 0 % [0–43,4 %], PRELIMINAR). Regla 13 prohíbe registrar parciales; hace falta cómputo | `swebench/registry.jsonl` · `lai swe-estimate` |
+| **SWE n≥30 por configuración** | Los pilotos 0/5 (v10/3B/7B) quedaron invalidados como medición del modelo (binario obsoleto y bug de `working_dir`; `DOCS/MEDICION_SWE_SCAFFOLDS_2026-12-21.md`); sin medición válida. Regla 13 prohíbe registrar parciales; hace falta cómputo | `swebench/registry.jsonl` · `lai swe-estimate` |
 | ~~**Medir la varianza del arnés**~~ **HECHO (2026-12-08)** | Dos A/B idénticos dieron 4/5 vs 2/5 y 2/5 vs 3/5. Medida: sd entre repeticiones de **11,5 pp** (clásico) y **23,1 pp** (jerárquico) | `experiments/varianza/` · `DOCS/VARIANZA_ARNES_2026-12-08.md` |
 | A/B con **n = 11 por brazo** (no 30 genérico) | Derivado de la sd medida: n = ((z_α+z_β)·sd/mde)² con sd = 23,1 pp y mde = 20 pp (α=0.05, potencia 0.8) → 11. Medición del jerárquico en curso (2026-12-08) con binario congelado; el A/B completo queda pendiente | `experiments/varianza/measure_variance.py` + `analyze_ab.py` |
 | Registrar el resultado del A/B en el ledger | Regla 13: cada corrida con su contexto | `swebench/registry.jsonl` |
@@ -166,7 +169,7 @@ Lo que falta: ejecutarla con tiempo de CPU suficiente (5 tareas × 2 variantes �
 | Autoridad separada | requiere root/namespace (P0.5 prohíbe `sudo`) |
 | Verificación formal | **Resuelto parcialmente:** Dafny 4.11 ejecuta y discrimina (`good.dfy` SAFE, `bad.dfy` BLOCKED). TLA+/CROWN/Marabou no instalados |
 | Auditoría de olvido a escala | control de 400 ítems → MDE≈4 pp; para 2,5 pp hacen falta ≈3.136 ítems. Sin eso no se afirma «sin olvido» (REQ-048) |
-| SWE n≥30 | horas de cómputo; no se registran corridas parciales (Regla 13). Piloto v10 0/5 PRELIMINAR |
+| SWE n≥30 | horas de cómputo; no se registran corridas parciales (Regla 13). Pilotos 0/5 invalidados como medición del modelo (sin medición válida) |
 | Jerarquía e2e | A/B n=5 inconcluso; falta n≥30 o n derivado de la varianza medida |
 
 ---

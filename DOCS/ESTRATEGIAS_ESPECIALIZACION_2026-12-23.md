@@ -24,9 +24,10 @@ primarias; no declara capacidades nuevas.
 
 - Bancos id/style/ood/family/family_b (32 tareas), nunca L1/L2 para aceptar.
 - Solo se promueve si no hay regresión y hay evidencia en ≥2 bancos (v3).
-- Resultado: **2 aceptados / 15 rechazados**; el ciclo 9 fue confirmado en L3b
-  (**+10,4 pp, p=0,0129**) y el ciclo 2 (v1) **no** se confirmó en L1/L3b
-  (+2,1 pp, p=0,754). El guardián evita promociones por ruido.
+- Resultado: **2 aceptados / 15 rechazados**; el ciclo 9 superó su test
+  pre-registrado en L3b nominalmente (**+10,4 pp, p=0,0129**; sin superar
+  Bonferroni de 18 ciclos, α≈0,00278) y el ciclo 2 (v1) **no** se confirmó en
+  L1/L3b (+2,1 pp, p=0,754). El guardián evita promociones por ruido.
 - Referencia metodológica: McNemar exacto (1947) y intervalos de Wilson
   (Brown, Cai & DasGupta 2001).
 
