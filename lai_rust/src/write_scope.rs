@@ -58,6 +58,24 @@ const DEFAULT_PROTECTED_FILES: &[&str] = &[
     "pnpm-lock.yaml",
 ];
 
+/// Configuración del framework de tests: también es un oráculo. Un
+/// `conftest.py` raíz con `pytest_runtest_makereport`, o un `pytest.ini` con
+/// `addopts`, puede forzar verde sin tocar ningún test. Se tratan como tests
+/// editables solo con `allow_test_edits` explícito, igual que `tests/`, pero
+/// nunca se modifican por defecto.
+const TEST_CONFIG_FILES: &[&str] = &[
+    "conftest.py",
+    "pytest.ini",
+    "tox.ini",
+    "noxfile.py",
+    "setup.cfg",
+    ".coveragerc",
+];
+
+fn is_test_config_name(name: &str) -> bool {
+    TEST_CONFIG_FILES.contains(&name)
+}
+
 impl WriteScope {
     /// Construye una política que solo permite las rutas dadas.
     pub fn only(allowed: impl IntoIterator<Item = impl Into<String>>) -> Self {
@@ -241,7 +259,7 @@ pub fn is_default_protected(relative: &str) -> bool {
         return true;
     }
     if let Some(name) = rel.rsplit('/').next() {
-        if DEFAULT_PROTECTED_FILES.contains(&name) {
+        if DEFAULT_PROTECTED_FILES.contains(&name) || is_test_config_name(name) {
             return true;
         }
         if name.ends_with("_test.rs") || name.ends_with("_tests.rs") {
@@ -265,7 +283,8 @@ fn is_test_only(relative: &str) -> bool {
     let Some(name) = rel.rsplit('/').next() else {
         return false;
     };
-    name.ends_with("_test.rs")
+    is_test_config_name(name)
+        || name.ends_with("_test.rs")
         || name.ends_with("_tests.rs")
         || name.ends_with("_test.py")
         || (name.starts_with("test_") && name.ends_with(".py"))
@@ -392,6 +411,12 @@ mod tests {
             "src/parser_test.rs",
             "Cargo.lock",
             "swebench/evaluate.py",
+            "conftest.py",
+            "pytest.ini",
+            "tox.ini",
+            "noxfile.py",
+            "setup.cfg",
+            ".coveragerc",
         ] {
             assert!(
                 scope.check_write(dir.path(), path).is_err(),
@@ -408,8 +433,32 @@ mod tests {
             ..Default::default()
         };
         assert!(scope.check_write(dir.path(), "tests/foo_test.rs").is_ok());
+        // La configuración del framework es un oráculo, pero es editable con
+        // la misma autorización explícita que los tests.
+        assert!(scope.check_write(dir.path(), "conftest.py").is_ok());
+        assert!(scope.check_write(dir.path(), "pytest.ini").is_ok());
         // El lockfile sigue protegido aunque se permitan tests.
         assert!(scope.check_write(dir.path(), "Cargo.lock").is_err());
+    }
+
+    #[test]
+    fn oracle_config_files_are_protected_by_default() {
+        for path in [
+            "conftest.py",
+            "pytest.ini",
+            "tox.ini",
+            "noxfile.py",
+            "setup.cfg",
+            ".coveragerc",
+            "sub/conftest.py",
+        ] {
+            assert!(
+                is_default_protected(path),
+                "{path} debería ser oráculo protegido"
+            );
+        }
+        // Un archivo normal no se protege por accidente.
+        assert!(!is_default_protected("src/parser.rs"));
     }
 
     #[test]

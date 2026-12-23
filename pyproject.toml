@@ -100,6 +100,7 @@ exclude = [
     # no son código del producto (calc.py contiene C++ en un .py, por ejemplo).
     "lai_rust/calc.py",
     "lai_rust/hello.py",
+    "lai_rust/data/hello.py",
     "lai_rust/test_new.py",
     "lai_rust/test_hello.py",
     "lai_rust/test_factorial.py",

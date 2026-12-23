@@ -64,6 +64,11 @@ def image_for(instance_id: str) -> str:
     return "swebench/sweb.eval.x86_64." + instance_id.replace("__", "_1776_") + ":latest"
 
 
+def hit(k: int, ranked: list[str], targets: list[str]) -> bool:
+    """¿Está algún fichero del parche oficial en el top-k del ranking?"""
+    return any(t in ranked[:k] for t in targets)
+
+
 def measure(limit: int) -> list[dict]:
     rows = [json.loads(line) for line in INSTANCES.read_text().splitlines() if line.strip()]
     local = {line.strip() for line in subprocess.run(
@@ -120,19 +125,17 @@ def measure(limit: int) -> list[dict]:
             })
             continue
 
-        def hit(k: int) -> bool:
-            return any(t in ranked[:k] for t in targets)
-
         results.append({
             "instance_id": instance_id,
             "targets": targets,
             "ranked": ranked,
-            "hit1": hit(1),
-            "hit5": hit(5),
-            "hit8": hit(8),
+            "hit1": hit(1, ranked, targets),
+            "hit5": hit(5, ranked, targets),
+            "hit8": hit(8, ranked, targets),
         })
         print(
-            f"{instance_id}: hit1={hit(1)} hit5={hit(5)} targets={targets[:2]}",
+            f"{instance_id}: hit1={hit(1, ranked, targets)} "
+            f"hit5={hit(5, ranked, targets)} targets={targets[:2]}",
             flush=True,
         )
     return results

@@ -236,3 +236,37 @@ candidato del ciclo 9. El servicio lo expone como hipótesis `resume_best` con
 predicción/falsación, y al promover copia `adapter_config.json` para que el
 mejor pueda reanudarse. Sirve para el objetivo de mejora gradual sin partir de
 cero en cada ciclo.
+
+## 17. Rigor estadístico y estado vivo (2026-12-23)
+
+### 17.1 Multiplicidad (sin cambiar la política v3)
+
+La política de aceptación v3 y sus umbrales **no se modifican
+retroactivamente**. La confirmación externa del ciclo 9 reportó `p=0,0129`
+en L3b y `p=0,0037` en el combinado L1+L3b, ambos **nominales** (el combinado
+era exploratorio/post-hoc). Considerando 18 ciclos acumulados, una corrección
+de Bonferroni da `α = 0,05/18 ≈ 0,00278`; ninguno de los dos valores nominales
+la supera. Por tanto, la evidencia del ciclo 9 es significativa nominalmente,
+no tras esa corrección de multiplicidad; cualquier estrategia nueva
+(replicación independiente, gasto alfa jerárquico o corrección explícita)
+debe pre-registrarse antes de medir y no aplicarse hacia atrás.
+
+### 17.2 Estado vivo (snapshot local, 2026-12-23)
+
+- `experiments/especializacion/service/state.json` (actualizado
+  `2026-12-23T11:22:56Z`): `phase="error"`, `mode="train"`, `cycle=30`,
+  `accepted=2`, `rejected=19`, `stagnant_cycles=3`, `best` en ciclo 9,
+  `wait_reason=null`, `last_error="'NoneType' object has no attribute 'get'"`.
+  El estado no está entrenando ni promoviendo en este snapshot.
+- `registry.jsonl`: los ciclos 27, 28, 29 y 30 registran el mismo error
+  `'NoneType' object has no attribute 'get'` (`type="error"`).
+- `kpis.json` (generado `2026-12-23T12:00:43Z`): `cycles=21`, `accepted=2`,
+  `rejected=19`, `errors=7`, `acceptance_rate=0.095`, `dataset_rows=1603`,
+  `last_accepted_cycle=9`. Es un resumen distinto del estado vivo (21 ciclos
+  contados frente a `cycle=30`); se documenta la discrepancia sin atribuir
+  causalidad no verificada.
+- El cambio histórico `CAMBIOS_2026-12-23_REVISION_SERVICIO_ENTRENAMIENTO.md`
+  conserva el snapshot 2 aceptados/16 rechazados del ciclo 24 como registro
+  de esa fecha; no se reescribe.
+- Los KPIs son descriptivos y no demuestran capacidad (Reglas 21 y 24). El
+  servicio no edita el tablero de 20 notas.

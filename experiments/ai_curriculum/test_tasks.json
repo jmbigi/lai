@@ -1,0 +1,364 @@
+{
+  "tasks": [
+    {
+      "id": "linear_forward-test-0",
+      "family": "linear_forward",
+      "files": {
+        "linear.py": "def linear_forward(x, w, b):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `linear_forward` en `linear.py`.\nEspecificación: y_i = b[i] + suma_j w[i][j]*x[j].\nEjemplo: `linear_forward([2, 2, 2], [[2, 1, 0]], [-1])` debe devolver `[5.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom linear import linear_forward as f\ngot = f([2, 0], [[-1, 0], [3, 3]], [2, -1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 5.0])), (got, [0.0, 5.0])\ngot = f([1, -3, 0, 3], [[-2, -2, 1, -1], [-2, 3, 2, -1]], [-1, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, -13.0])), (got, [0.0, -13.0])\ngot = f([-2, 0, 2], [[2, 0, -3], [2, 2, -3], [2, 2, 0]], [-1, -1, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-11.0, -11.0, -3.0])), (got, [-11.0, -11.0, -3.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "linear_forward-test-1",
+      "family": "linear_forward",
+      "files": {
+        "linear.py": "def linear_forward(x, w, b):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `linear_forward` en `linear.py`.\nEspecificación: y_i = b[i] + suma_j w[i][j]*x[j].\nEjemplo: `linear_forward([3, -1, 1, 1], [[-1, 3, 2, -2], [-3, 2, -3, 0], [3, -2, -3, -1]], [-2, 0, -2])` debe devolver `[-8.0, -14.0, 5.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom linear import linear_forward as f\ngot = f([2, -2], [[2, 3], [3, 3], [1, 0]], [2, -2, 0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, -2.0, 2.0])), (got, [0.0, -2.0, 2.0])\ngot = f([3, -2], [[2, 1], [-2, -3], [-1, 1]], [2, 1, 2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [6.0, 1.0, -3.0])), (got, [6.0, 1.0, -3.0])\ngot = f([-1, 3], [[3, -2], [-1, -1], [1, -1]], [-1, 2, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-10.0, 0.0, -3.0])), (got, [-10.0, 0.0, -3.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "linear_forward-test-2",
+      "family": "linear_forward",
+      "files": {
+        "linear.py": "def linear_forward(x, w, b):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `linear_forward` en `linear.py`.\nEspecificación: y_i = b[i] + suma_j w[i][j]*x[j].\nEjemplo: `linear_forward([3, -3, 3, -2], [[-2, -3, -2, 2]], [-2])` debe devolver `[-9.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom linear import linear_forward as f\ngot = f([-2, 0], [[-1, 3], [3, 0]], [0, 2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [2.0, -4.0])), (got, [2.0, -4.0])\ngot = f([2, 3, 3, -3], [[-1, -3, 3, 1], [0, -1, 1, -3], [-1, -1, 3, 0]], [2, 2, 2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-3.0, 11.0, 6.0])), (got, [-3.0, 11.0, 6.0])\ngot = f([2, -1, 3, -2], [[-2, -1, 0, -1], [1, -1, -1, 0]], [1, -2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, -2.0])), (got, [0.0, -2.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "linear_forward-test-3",
+      "family": "linear_forward",
+      "files": {
+        "linear.py": "def linear_forward(x, w, b):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `linear_forward` en `linear.py`.\nEspecificación: y_i = b[i] + suma_j w[i][j]*x[j].\nEjemplo: `linear_forward([-2, -2, 1, -1], [[-1, 1, -3, -2], [-1, 1, 0, 3], [2, -1, 1, 3]], [0, 2, 2])` debe devolver `[-1.0, -1.0, -2.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom linear import linear_forward as f\ngot = f([-2, 1], [[0, 2], [-1, -1], [0, -3]], [2, 2, -2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [4.0, 3.0, -5.0])), (got, [4.0, 3.0, -5.0])\ngot = f([3, 2], [[-1, 0], [-2, -2]], [2, -1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-1.0, -11.0])), (got, [-1.0, -11.0])\ngot = f([3, 1, 0, -3], [[0, 2, 0, -2]], [-1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [7.0])), (got, [7.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "linear_forward-test-4",
+      "family": "linear_forward",
+      "files": {
+        "linear.py": "def linear_forward(x, w, b):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `linear_forward` en `linear.py`.\nEspecificación: y_i = b[i] + suma_j w[i][j]*x[j].\nEjemplo: `linear_forward([2, 2, 1], [[3, 0, 3], [-2, 0, -1]], [-1, 0])` debe devolver `[8.0, -5.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom linear import linear_forward as f\ngot = f([-2, 1, -1], [[-1, -2, -1], [-1, 1, -3]], [-2, 0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-1.0, 6.0])), (got, [-1.0, 6.0])\ngot = f([3, -2, -3], [[3, 1, -1], [3, 1, 1], [-1, 2, 0]], [-2, 2, -1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [8.0, 6.0, -8.0])), (got, [8.0, 6.0, -8.0])\ngot = f([2, 1, -3], [[-2, -2, -2], [3, 2, -2], [3, 2, 2]], [2, -1, 2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [2.0, 13.0, 4.0])), (got, [2.0, 13.0, 4.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "linear_forward-test-5",
+      "family": "linear_forward",
+      "files": {
+        "linear.py": "def linear_forward(x, w, b):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `linear_forward` en `linear.py`.\nEspecificación: y_i = b[i] + suma_j w[i][j]*x[j].\nEjemplo: `linear_forward([1, 2], [[-1, 0], [2, 3]], [1, 0])` debe devolver `[0.0, 8.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom linear import linear_forward as f\ngot = f([0, 0, -3, -1], [[-3, 0, 0, -2], [1, -1, -1, 3]], [1, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [3.0, 1.0])), (got, [3.0, 1.0])\ngot = f([2, -1], [[0, -1], [3, 1], [1, -2]], [-2, 1, -1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-1.0, 6.0, 3.0])), (got, [-1.0, 6.0, 3.0])\ngot = f([2, 3, 1], [[1, 0, 2], [3, -2, 1], [2, 3, -2]], [-2, 0, 0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [2.0, 1.0, 11.0])), (got, [2.0, 1.0, 11.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "linear_forward-test-6",
+      "family": "linear_forward",
+      "files": {
+        "linear.py": "def linear_forward(x, w, b):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `linear_forward` en `linear.py`.\nEspecificación: y_i = b[i] + suma_j w[i][j]*x[j].\nEjemplo: `linear_forward([2, 2, 0, -1], [[-2, 0, 3, 1]], [1])` debe devolver `[-4.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom linear import linear_forward as f\ngot = f([2, 1, -3, 0], [[1, -1, 2, -2]], [1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-4.0])), (got, [-4.0])\ngot = f([2, 2], [[3, -2]], [0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [2.0])), (got, [2.0])\ngot = f([-2, 2, -3], [[-2, -3, 2], [-2, 0, 0], [-2, -3, 3]], [2, -2, -1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-6.0, 2.0, -12.0])), (got, [-6.0, 2.0, -12.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "linear_forward-test-7",
+      "family": "linear_forward",
+      "files": {
+        "linear.py": "def linear_forward(x, w, b):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `linear_forward` en `linear.py`.\nEspecificación: y_i = b[i] + suma_j w[i][j]*x[j].\nEjemplo: `linear_forward([3, 1], [[0, 1], [0, -3]], [1, 0])` debe devolver `[2.0, -3.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom linear import linear_forward as f\ngot = f([-1, 1, -2, 3], [[-2, -1, 2, -3], [0, 1, 0, 0]], [-1, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-13.0, 2.0])), (got, [-13.0, 2.0])\ngot = f([-3, 3, -2, 1], [[-2, -2, 1, 1], [-3, -3, 1, 3], [3, 3, -3, 1]], [0, 1, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-1.0, 2.0, 8.0])), (got, [-1.0, 2.0, 8.0])\ngot = f([0, 3, 2], [[-3, -3, 2], [-2, 3, 0], [3, -3, -1]], [0, -1, -2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-5.0, 8.0, -13.0])), (got, [-5.0, 8.0, -13.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "linear_forward-test-8",
+      "family": "linear_forward",
+      "files": {
+        "linear.py": "def linear_forward(x, w, b):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `linear_forward` en `linear.py`.\nEspecificación: y_i = b[i] + suma_j w[i][j]*x[j].\nEjemplo: `linear_forward([-3, -2, 0], [[1, 0, -1], [-3, 3, 1]], [1, 2])` debe devolver `[-2.0, 5.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom linear import linear_forward as f\ngot = f([0, -3], [[-3, 0], [-1, -3], [-1, -1]], [-2, 1, 2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-2.0, 10.0, 5.0])), (got, [-2.0, 10.0, 5.0])\ngot = f([1, 1], [[-3, -2], [2, -3]], [2, 2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-3.0, 1.0])), (got, [-3.0, 1.0])\ngot = f([-3, 0, 2], [[3, 1, 1], [0, -3, 0]], [0, 2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-7.0, 2.0])), (got, [-7.0, 2.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "linear_forward-test-9",
+      "family": "linear_forward",
+      "files": {
+        "linear.py": "def linear_forward(x, w, b):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `linear_forward` en `linear.py`.\nEspecificación: y_i = b[i] + suma_j w[i][j]*x[j].\nEjemplo: `linear_forward([-2, -3], [[-2, 3], [3, -2]], [0, 1])` debe devolver `[-5.0, 1.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom linear import linear_forward as f\ngot = f([0, 3, -1], [[-3, 2, 2], [-3, -3, 0], [3, 1, -1]], [1, -1, -1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [5.0, -10.0, 3.0])), (got, [5.0, -10.0, 3.0])\ngot = f([-3, -1, 3, 1], [[-3, 1, 0, -1], [3, 1, 3, 3]], [1, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [8.0, 3.0])), (got, [8.0, 3.0])\ngot = f([1, -3], [[3, 1], [3, -1]], [-1, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-1.0, 7.0])), (got, [-1.0, 7.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "relu_backward-test-0",
+      "family": "relu_backward",
+      "files": {
+        "relu.py": "def relu_backward(dout, x):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `relu_backward` en `relu.py`.\nEspecificación: devuelve dout[i] si x[i] > 0, si no 0.0.\nEjemplo: `relu_backward([2, -2, 2], [1, -2, -2])` debe devolver `[2.0, 0.0, 0.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom relu import relu_backward as f\ngot = f([3, 1, -2, -2], [0, -1, 3, 3])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 0.0, -2.0, -2.0])), (got, [0.0, 0.0, -2.0, -2.0])\ngot = f([-3, -2, -3], [-1, 0, -2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 0.0, 0.0])), (got, [0.0, 0.0, 0.0])\ngot = f([-2, 0, 0], [2, 2, 0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-2.0, 0.0, 0.0])), (got, [-2.0, 0.0, 0.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "relu_backward-test-1",
+      "family": "relu_backward",
+      "files": {
+        "relu.py": "def relu_backward(dout, x):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `relu_backward` en `relu.py`.\nEspecificación: devuelve dout[i] si x[i] > 0, si no 0.0.\nEjemplo: `relu_backward([0, -1, 1], [0, -1, -3])` debe devolver `[0.0, 0.0, 0.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom relu import relu_backward as f\ngot = f([1, -2, -1, 0, 1], [1, -2, -3, 2, -1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.0, 0.0, 0.0, 0.0, 0.0])), (got, [1.0, 0.0, 0.0, 0.0, 0.0])\ngot = f([-1, 0, 2, 0], [1, 2, -3, 3])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-1.0, 0.0, 0.0, 0.0])), (got, [-1.0, 0.0, 0.0, 0.0])\ngot = f([-3, 2, 0, 0], [1, 1, 1, -2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-3.0, 2.0, 0.0, 0.0])), (got, [-3.0, 2.0, 0.0, 0.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "relu_backward-test-2",
+      "family": "relu_backward",
+      "files": {
+        "relu.py": "def relu_backward(dout, x):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `relu_backward` en `relu.py`.\nEspecificación: devuelve dout[i] si x[i] > 0, si no 0.0.\nEjemplo: `relu_backward([-1, -1, 1, -3], [-1, 2, 0, 3])` debe devolver `[0.0, -1.0, 0.0, -3.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom relu import relu_backward as f\ngot = f([1, -3, 0, 3, 3], [-1, -3, -1, 2, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 0.0, 0.0, 3.0, 3.0])), (got, [0.0, 0.0, 0.0, 3.0, 3.0])\ngot = f([2, -2, 1], [0, 2, 2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, -2.0, 1.0])), (got, [0.0, -2.0, 1.0])\ngot = f([0, 3, 2], [1, 3, 0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 3.0, 0.0])), (got, [0.0, 3.0, 0.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "relu_backward-test-3",
+      "family": "relu_backward",
+      "files": {
+        "relu.py": "def relu_backward(dout, x):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `relu_backward` en `relu.py`.\nEspecificación: devuelve dout[i] si x[i] > 0, si no 0.0.\nEjemplo: `relu_backward([2, 0, 1, -2, 3], [3, 0, 3, -3, -1])` debe devolver `[2.0, 0.0, 1.0, 0.0, 0.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom relu import relu_backward as f\ngot = f([0, -3, -2, 0, 1], [3, 0, 2, -2, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 0.0, -2.0, 0.0, 1.0])), (got, [0.0, 0.0, -2.0, 0.0, 1.0])\ngot = f([-2, 1, 1, 3, -1], [-1, -1, 2, 1, 2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 0.0, 1.0, 3.0, -1.0])), (got, [0.0, 0.0, 1.0, 3.0, -1.0])\ngot = f([2, -1, 3, 0, -3], [3, -2, -1, 3, 0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [2.0, 0.0, 0.0, 0.0, 0.0])), (got, [2.0, 0.0, 0.0, 0.0, 0.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "relu_backward-test-4",
+      "family": "relu_backward",
+      "files": {
+        "relu.py": "def relu_backward(dout, x):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `relu_backward` en `relu.py`.\nEspecificación: devuelve dout[i] si x[i] > 0, si no 0.0.\nEjemplo: `relu_backward([-3, -3, 3, 0], [0, 1, 3, -1])` debe devolver `[0.0, -3.0, 3.0, 0.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom relu import relu_backward as f\ngot = f([-2, 3, -1, 2], [0, 3, 2, -3])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 3.0, -1.0, 0.0])), (got, [0.0, 3.0, -1.0, 0.0])\ngot = f([-3, -1, 0], [2, -3, -1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-3.0, 0.0, 0.0])), (got, [-3.0, 0.0, 0.0])\ngot = f([3, 1, 3, 2], [3, 0, 0, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [3.0, 0.0, 0.0, 2.0])), (got, [3.0, 0.0, 0.0, 2.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "relu_backward-test-5",
+      "family": "relu_backward",
+      "files": {
+        "relu.py": "def relu_backward(dout, x):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `relu_backward` en `relu.py`.\nEspecificación: devuelve dout[i] si x[i] > 0, si no 0.0.\nEjemplo: `relu_backward([3, 3, -3, 3, -2], [-2, 3, 3, 1, 3])` debe devolver `[0.0, 3.0, -3.0, 3.0, -2.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom relu import relu_backward as f\ngot = f([3, 0, 3, 1, 3], [2, -3, 2, -2, 0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [3.0, 0.0, 3.0, 0.0, 0.0])), (got, [3.0, 0.0, 3.0, 0.0, 0.0])\ngot = f([1, 1, -2, 0, 1], [3, -3, 3, -3, 2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.0, 0.0, -2.0, 0.0, 1.0])), (got, [1.0, 0.0, -2.0, 0.0, 1.0])\ngot = f([-3, 3, 3, -3], [3, 2, -3, -1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-3.0, 3.0, 0.0, 0.0])), (got, [-3.0, 3.0, 0.0, 0.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "relu_backward-test-6",
+      "family": "relu_backward",
+      "files": {
+        "relu.py": "def relu_backward(dout, x):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `relu_backward` en `relu.py`.\nEspecificación: devuelve dout[i] si x[i] > 0, si no 0.0.\nEjemplo: `relu_backward([2, 1, -1, 1, 3], [3, -1, 3, -3, -2])` debe devolver `[2.0, 0.0, -1.0, 0.0, 0.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom relu import relu_backward as f\ngot = f([0, -2, -3, -3], [-1, 3, 3, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, -2.0, -3.0, -3.0])), (got, [0.0, -2.0, -3.0, -3.0])\ngot = f([-2, 3, -1], [-3, 3, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 3.0, -1.0])), (got, [0.0, 3.0, -1.0])\ngot = f([2, 2, 2], [0, 3, 3])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 2.0, 2.0])), (got, [0.0, 2.0, 2.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "relu_backward-test-7",
+      "family": "relu_backward",
+      "files": {
+        "relu.py": "def relu_backward(dout, x):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `relu_backward` en `relu.py`.\nEspecificación: devuelve dout[i] si x[i] > 0, si no 0.0.\nEjemplo: `relu_backward([-3, -3, -1, -3], [-2, 1, 1, 0])` debe devolver `[0.0, -3.0, -1.0, 0.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom relu import relu_backward as f\ngot = f([3, -2, 3], [-3, -2, -1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 0.0, 0.0])), (got, [0.0, 0.0, 0.0])\ngot = f([-3, -3, 3, 2, 1], [3, 3, 2, -1, 3])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-3.0, -3.0, 3.0, 0.0, 1.0])), (got, [-3.0, -3.0, 3.0, 0.0, 1.0])\ngot = f([-3, 2, 0, 2, 0], [-1, -2, -2, -3, -2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 0.0, 0.0, 0.0, 0.0])), (got, [0.0, 0.0, 0.0, 0.0, 0.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "relu_backward-test-8",
+      "family": "relu_backward",
+      "files": {
+        "relu.py": "def relu_backward(dout, x):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `relu_backward` en `relu.py`.\nEspecificación: devuelve dout[i] si x[i] > 0, si no 0.0.\nEjemplo: `relu_backward([-1, -3, -2, -3, 0], [3, 2, -2, 2, 3])` debe devolver `[-1.0, -3.0, 0.0, -3.0, 0.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom relu import relu_backward as f\ngot = f([-1, 3, -2, 1, 2], [1, -2, 2, 3, 0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-1.0, 0.0, -2.0, 1.0, 0.0])), (got, [-1.0, 0.0, -2.0, 1.0, 0.0])\ngot = f([3, 2, 1], [-2, -3, -2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 0.0, 0.0])), (got, [0.0, 0.0, 0.0])\ngot = f([-1, 1, -3], [0, 0, 1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 0.0, -3.0])), (got, [0.0, 0.0, -3.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "relu_backward-test-9",
+      "family": "relu_backward",
+      "files": {
+        "relu.py": "def relu_backward(dout, x):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `relu_backward` en `relu.py`.\nEspecificación: devuelve dout[i] si x[i] > 0, si no 0.0.\nEjemplo: `relu_backward([2, 1, 2], [-1, -3, 3])` debe devolver `[0.0, 0.0, 2.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom relu import relu_backward as f\ngot = f([-1, 2, -3, 0], [0, 1, -3, -2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 2.0, 0.0, 0.0])), (got, [0.0, 2.0, 0.0, 0.0])\ngot = f([-2, 3, -3], [1, 2, -2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-2.0, 3.0, 0.0])), (got, [-2.0, 3.0, 0.0])\ngot = f([2, 2, 2], [2, -2, 0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [2.0, 0.0, 0.0])), (got, [2.0, 0.0, 0.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "sgd_step-test-0",
+      "family": "sgd_step",
+      "files": {
+        "sgd.py": "def sgd_step(params, grads, lr):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `sgd_step` en `sgd.py`.\nEspecificación: devuelve params[i] - lr*grads[i].\nEjemplo: `sgd_step([-3, 3, 0], [3, 2, 2], 0.01)` debe devolver `[-3.03, 2.98, -0.02]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom sgd import sgd_step as f\ngot = f([-3, 3, 2, 1], [1, 0, 0, 0], 0.5)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-3.5, 3.0, 2.0, 1.0])), (got, [-3.5, 3.0, 2.0, 1.0])\ngot = f([4, 4, -1], [0, 2, 2], 0.1)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [4.0, 3.8, -1.2])), (got, [4.0, 3.8, -1.2])\ngot = f([2, 1, -2], [1, 2, 3], 0.5)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.5, 0.0, -3.5])), (got, [1.5, 0.0, -3.5])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "sgd_step-test-1",
+      "family": "sgd_step",
+      "files": {
+        "sgd.py": "def sgd_step(params, grads, lr):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `sgd_step` en `sgd.py`.\nEspecificación: devuelve params[i] - lr*grads[i].\nEjemplo: `sgd_step([4, -4, -2], [0, 3, 1], 0.01)` debe devolver `[4.0, -4.03, -2.01]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom sgd import sgd_step as f\ngot = f([1, -3, 1], [1, 0, 3], 0.01)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.99, -3.0, 0.97])), (got, [0.99, -3.0, 0.97])\ngot = f([4, 2], [1, 2], 0.2)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [3.8, 1.6])), (got, [3.8, 1.6])\ngot = f([-3, 2, -2], [3, 0, 0], 0.01)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-3.03, 2.0, -2.0])), (got, [-3.03, 2.0, -2.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "sgd_step-test-2",
+      "family": "sgd_step",
+      "files": {
+        "sgd.py": "def sgd_step(params, grads, lr):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `sgd_step` en `sgd.py`.\nEspecificación: devuelve params[i] - lr*grads[i].\nEjemplo: `sgd_step([4, 1, 4, 0], [1, 1, 2, 0], 0.05)` debe devolver `[3.95, 0.95, 3.9, 0.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom sgd import sgd_step as f\ngot = f([4, -3, 0], [2, 3, 1], 0.5)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [3.0, -4.5, -0.5])), (got, [3.0, -4.5, -0.5])\ngot = f([-3, -3, -2], [2, 2, 3], 0.5)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-4.0, -4.0, -3.5])), (got, [-4.0, -4.0, -3.5])\ngot = f([-2, -4, 2, 3], [1, 0, 0, 2], 0.1)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-2.1, -4.0, 2.0, 2.8])), (got, [-2.1, -4.0, 2.0, 2.8])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "sgd_step-test-3",
+      "family": "sgd_step",
+      "files": {
+        "sgd.py": "def sgd_step(params, grads, lr):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `sgd_step` en `sgd.py`.\nEspecificación: devuelve params[i] - lr*grads[i].\nEjemplo: `sgd_step([-4, -2, -2, -3], [2, 0, 1, 1], 0.1)` debe devolver `[-4.2, -2.0, -2.1, -3.1]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom sgd import sgd_step as f\ngot = f([2, 0, 0, -2], [0, 3, 0, 3], 0.05)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [2.0, -0.15000000000000002, 0.0, -2.15])), (got, [2.0, -0.15000000000000002, 0.0, -2.15])\ngot = f([4, -1], [3, 2], 0.1)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [3.7, -1.2])), (got, [3.7, -1.2])\ngot = f([-1, 1, 4], [3, 3, 3], 0.2)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-1.6, 0.3999999999999999, 3.4])), (got, [-1.6, 0.3999999999999999, 3.4])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "sgd_step-test-4",
+      "family": "sgd_step",
+      "files": {
+        "sgd.py": "def sgd_step(params, grads, lr):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `sgd_step` en `sgd.py`.\nEspecificación: devuelve params[i] - lr*grads[i].\nEjemplo: `sgd_step([3, -2, 0], [2, 3, 2], 0.01)` debe devolver `[2.98, -2.03, -0.02]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom sgd import sgd_step as f\ngot = f([4, -3], [1, 0], 0.2)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [3.8, -3.0])), (got, [3.8, -3.0])\ngot = f([4, -4, -2, 0], [1, 3, 0, 3], 0.2)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [3.8, -4.6, -2.0, -0.6000000000000001])), (got, [3.8, -4.6, -2.0, -0.6000000000000001])\ngot = f([-1, 3, 2, 3], [2, 3, 1, 3], 0.5)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-2.0, 1.5, 1.5, 1.5])), (got, [-2.0, 1.5, 1.5, 1.5])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "sgd_step-test-5",
+      "family": "sgd_step",
+      "files": {
+        "sgd.py": "def sgd_step(params, grads, lr):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `sgd_step` en `sgd.py`.\nEspecificación: devuelve params[i] - lr*grads[i].\nEjemplo: `sgd_step([-2, 3], [2, 3], 0.05)` debe devolver `[-2.1, 2.85]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom sgd import sgd_step as f\ngot = f([4, -2, -2], [0, 1, 1], 0.1)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [4.0, -2.1, -2.1])), (got, [4.0, -2.1, -2.1])\ngot = f([-1, 0, 1, 3], [3, 1, 2, 0], 0.2)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-1.6, -0.2, 0.6, 3.0])), (got, [-1.6, -0.2, 0.6, 3.0])\ngot = f([2, -2, 3, -4], [2, 2, 1, 2], 0.2)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.6, -2.4, 2.8, -4.4])), (got, [1.6, -2.4, 2.8, -4.4])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "sgd_step-test-6",
+      "family": "sgd_step",
+      "files": {
+        "sgd.py": "def sgd_step(params, grads, lr):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `sgd_step` en `sgd.py`.\nEspecificación: devuelve params[i] - lr*grads[i].\nEjemplo: `sgd_step([-1, -4, 4, -1], [0, 0, 1, 1], 0.1)` debe devolver `[-1.0, -4.0, 3.9, -1.1]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom sgd import sgd_step as f\ngot = f([-1, 1, 1, 0], [1, 1, 1, 1], 0.1)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-1.1, 0.9, 0.9, -0.1])), (got, [-1.1, 0.9, 0.9, -0.1])\ngot = f([1, 3, 2], [3, 0, 1], 0.01)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.97, 3.0, 1.99])), (got, [0.97, 3.0, 1.99])\ngot = f([2, 0, 3], [3, 2, 1], 0.5)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.5, -1.0, 2.5])), (got, [0.5, -1.0, 2.5])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "sgd_step-test-7",
+      "family": "sgd_step",
+      "files": {
+        "sgd.py": "def sgd_step(params, grads, lr):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `sgd_step` en `sgd.py`.\nEspecificación: devuelve params[i] - lr*grads[i].\nEjemplo: `sgd_step([1, -2], [1, 0], 0.1)` debe devolver `[0.9, -2.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom sgd import sgd_step as f\ngot = f([2, 2], [0, 0], 0.5)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [2.0, 2.0])), (got, [2.0, 2.0])\ngot = f([3, 4, -1, 3], [0, 0, 1, 0], 0.05)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [3.0, 4.0, -1.05, 3.0])), (got, [3.0, 4.0, -1.05, 3.0])\ngot = f([2, 1, 0, 3], [3, 0, 0, 3], 0.1)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.7, 1.0, 0.0, 2.7])), (got, [1.7, 1.0, 0.0, 2.7])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "sgd_step-test-8",
+      "family": "sgd_step",
+      "files": {
+        "sgd.py": "def sgd_step(params, grads, lr):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `sgd_step` en `sgd.py`.\nEspecificación: devuelve params[i] - lr*grads[i].\nEjemplo: `sgd_step([-3, -2, -2], [3, 0, 2], 0.5)` debe devolver `[-4.5, -2.0, -3.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom sgd import sgd_step as f\ngot = f([0, 2, 4, 3], [2, 3, 3, 3], 0.5)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-1.0, 0.5, 2.5, 1.5])), (got, [-1.0, 0.5, 2.5, 1.5])\ngot = f([1, 2], [0, 1], 0.05)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.0, 1.95])), (got, [1.0, 1.95])\ngot = f([-4, -3, 4], [2, 0, 3], 0.01)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-4.02, -3.0, 3.97])), (got, [-4.02, -3.0, 3.97])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "sgd_step-test-9",
+      "family": "sgd_step",
+      "files": {
+        "sgd.py": "def sgd_step(params, grads, lr):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `sgd_step` en `sgd.py`.\nEspecificación: devuelve params[i] - lr*grads[i].\nEjemplo: `sgd_step([2, -3], [3, 0], 0.1)` debe devolver `[1.7, -3.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom sgd import sgd_step as f\ngot = f([4, 0], [0, 2], 0.01)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [4.0, -0.02])), (got, [4.0, -0.02])\ngot = f([1, -3], [1, 1], 0.05)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.95, -3.05])), (got, [0.95, -3.05])\ngot = f([-4, 3, -1], [2, 0, 0], 0.05)\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-4.1, 3.0, -1.0])), (got, [-4.1, 3.0, -1.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "mlp_forward-test-0",
+      "family": "mlp_forward",
+      "files": {
+        "mlp.py": "def mlp_forward(x, w1, b1, w2, b2):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `mlp_forward` en `mlp.py`.\nEspecificación: 2 capas: ReLU en la oculta y salida lineal.\nEjemplo: `mlp_forward([-2, 2], [[0, -3], [0, 0]], [0, -1], [[-3, 0]], [-1])` debe devolver `[-1.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom mlp import mlp_forward as f\ngot = f([1, 1], [[3, 3], [0, 2]], [1, 0], [[0, -2]], [-1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-5.0])), (got, [-5.0])\ngot = f([0, -3], [[-2, -2], [-2, -2]], [0, 1], [[3, -3]], [-1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-4.0])), (got, [-4.0])\ngot = f([2, -1], [[0, 0], [3, 3]], [2, 1], [[3, 0]], [0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [6.0])), (got, [6.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "mlp_forward-test-1",
+      "family": "mlp_forward",
+      "files": {
+        "mlp.py": "def mlp_forward(x, w1, b1, w2, b2):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `mlp_forward` en `mlp.py`.\nEspecificación: 2 capas: ReLU en la oculta y salida lineal.\nEjemplo: `mlp_forward([-2, 1], [[0, 0], [-2, 0]], [2, -2], [[2, 1]], [-1])` debe devolver `[5.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom mlp import mlp_forward as f\ngot = f([-2, 2], [[-3, 3], [-3, 1]], [-1, 0], [[1, -2]], [-1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-6.0])), (got, [-6.0])\ngot = f([2, 1], [[0, -3], [3, 3]], [0, 0], [[-2, 1]], [-2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [7.0])), (got, [7.0])\ngot = f([1, 2], [[-3, -3], [-1, -1]], [0, 1], [[-3, -3]], [2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [2.0])), (got, [2.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "mlp_forward-test-2",
+      "family": "mlp_forward",
+      "files": {
+        "mlp.py": "def mlp_forward(x, w1, b1, w2, b2):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `mlp_forward` en `mlp.py`.\nEspecificación: 2 capas: ReLU en la oculta y salida lineal.\nEjemplo: `mlp_forward([3, 3], [[1, 2], [1, -1]], [0, -2], [[-3, 1]], [-2])` debe devolver `[-29.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom mlp import mlp_forward as f\ngot = f([2, -3], [[0, -3], [3, -1]], [0, -1], [[2, 1]], [2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [28.0])), (got, [28.0])\ngot = f([3, 3], [[-2, -1], [2, -2]], [2, -2], [[0, -2]], [1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.0])), (got, [1.0])\ngot = f([0, 0], [[3, 1], [0, 3]], [1, 2], [[-2, -3]], [1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-7.0])), (got, [-7.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "mlp_forward-test-3",
+      "family": "mlp_forward",
+      "files": {
+        "mlp.py": "def mlp_forward(x, w1, b1, w2, b2):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `mlp_forward` en `mlp.py`.\nEspecificación: 2 capas: ReLU en la oculta y salida lineal.\nEjemplo: `mlp_forward([0, 2], [[-3, -3], [-1, -1]], [0, 0], [[-3, -2]], [1])` debe devolver `[1.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom mlp import mlp_forward as f\ngot = f([-1, 1], [[1, -2], [1, 3]], [2, 1], [[0, 3]], [-1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [8.0])), (got, [8.0])\ngot = f([-1, -2], [[2, 3], [3, 1]], [0, -2], [[2, -1]], [1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.0])), (got, [1.0])\ngot = f([-3, 2], [[1, 0], [0, 0]], [-2, -2], [[-1, 2]], [1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.0])), (got, [1.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "mlp_forward-test-4",
+      "family": "mlp_forward",
+      "files": {
+        "mlp.py": "def mlp_forward(x, w1, b1, w2, b2):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `mlp_forward` en `mlp.py`.\nEspecificación: 2 capas: ReLU en la oculta y salida lineal.\nEjemplo: `mlp_forward([3, -3], [[-2, -1], [1, 0]], [-1, -2], [[0, 0]], [2])` debe devolver `[2.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom mlp import mlp_forward as f\ngot = f([-3, 2], [[2, 0], [-3, -3]], [1, 2], [[0, 2]], [0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [10.0])), (got, [10.0])\ngot = f([1, 3], [[0, -3], [-3, -2]], [2, 2], [[1, -2]], [1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.0])), (got, [1.0])\ngot = f([-2, -2], [[1, 1], [3, -2]], [1, -2], [[0, 1]], [-1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-1.0])), (got, [-1.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "mlp_forward-test-5",
+      "family": "mlp_forward",
+      "files": {
+        "mlp.py": "def mlp_forward(x, w1, b1, w2, b2):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `mlp_forward` en `mlp.py`.\nEspecificación: 2 capas: ReLU en la oculta y salida lineal.\nEjemplo: `mlp_forward([-3, -1], [[-3, -1], [-1, 3]], [1, -2], [[-1, -3]], [0])` debe devolver `[-11.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom mlp import mlp_forward as f\ngot = f([-1, -1], [[3, 3], [2, 1]], [-1, -2], [[2, -1]], [0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0])), (got, [0.0])\ngot = f([-1, 1], [[2, -2], [2, -2]], [-1, -2], [[-3, -3]], [0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0])), (got, [0.0])\ngot = f([-2, 1], [[1, -2], [1, 3]], [1, -2], [[3, 3]], [-2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-2.0])), (got, [-2.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "mlp_forward-test-6",
+      "family": "mlp_forward",
+      "files": {
+        "mlp.py": "def mlp_forward(x, w1, b1, w2, b2):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `mlp_forward` en `mlp.py`.\nEspecificación: 2 capas: ReLU en la oculta y salida lineal.\nEjemplo: `mlp_forward([-2, -2], [[-1, 3], [0, -1]], [-2, -1], [[2, -3]], [-2])` debe devolver `[-5.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom mlp import mlp_forward as f\ngot = f([2, 3], [[0, 0], [-1, -2]], [1, 1], [[2, 1]], [-1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.0])), (got, [1.0])\ngot = f([-3, -1], [[-2, 2], [2, -2]], [-2, -2], [[1, -3]], [1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [3.0])), (got, [3.0])\ngot = f([1, 3], [[-3, 3], [-2, 2]], [0, 0], [[-2, 1]], [-1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-9.0])), (got, [-9.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "mlp_forward-test-7",
+      "family": "mlp_forward",
+      "files": {
+        "mlp.py": "def mlp_forward(x, w1, b1, w2, b2):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `mlp_forward` en `mlp.py`.\nEspecificación: 2 capas: ReLU en la oculta y salida lineal.\nEjemplo: `mlp_forward([1, 1], [[-2, -1], [0, -3]], [0, -2], [[-1, 2]], [1])` debe devolver `[1.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom mlp import mlp_forward as f\ngot = f([-2, -1], [[-2, -1], [-1, -1]], [-1, 1], [[2, 3]], [1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [21.0])), (got, [21.0])\ngot = f([-3, 0], [[-2, -2], [-3, 2]], [-1, 1], [[2, -3]], [2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-18.0])), (got, [-18.0])\ngot = f([0, 2], [[-1, 0], [0, 2]], [-1, 2], [[0, -3]], [-2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-20.0])), (got, [-20.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "mlp_forward-test-8",
+      "family": "mlp_forward",
+      "files": {
+        "mlp.py": "def mlp_forward(x, w1, b1, w2, b2):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `mlp_forward` en `mlp.py`.\nEspecificación: 2 capas: ReLU en la oculta y salida lineal.\nEjemplo: `mlp_forward([1, -3], [[1, -1], [3, 0]], [2, 0], [[3, 3]], [1])` debe devolver `[28.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom mlp import mlp_forward as f\ngot = f([1, 0], [[-2, 2], [-1, -3]], [2, 0], [[-2, 1]], [-2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-2.0])), (got, [-2.0])\ngot = f([0, -1], [[3, 3], [-2, 3]], [-2, 1], [[-2, -3]], [1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.0])), (got, [1.0])\ngot = f([3, -3], [[1, 0], [-2, 1]], [-1, 1], [[1, -2]], [0])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [2.0])), (got, [2.0])\nprint('HIDDEN_OK')\n"
+    },
+    {
+      "id": "mlp_forward-test-9",
+      "family": "mlp_forward",
+      "files": {
+        "mlp.py": "def mlp_forward(x, w1, b1, w2, b2):\n    return None\n"
+      },
+      "task": "Implementa en Python estándar (sin numpy/torch) la función `mlp_forward` en `mlp.py`.\nEspecificación: 2 capas: ReLU en la oculta y salida lineal.\nEjemplo: `mlp_forward([2, 2], [[-3, 2], [2, 1]], [-2, -2], [[1, 1]], [0])` debe devolver `[4.0]`.\nLa entrada y la salida son listas de Python. Devuelve solo el código completo del archivo, sin explicaciones.",
+      "check": "import math\nimport sys\nsys.path.insert(0, '.')\nfrom mlp import mlp_forward as f\ngot = f([-3, -1], [[0, 3], [-3, 3]], [-1, 2], [[1, 0]], [1])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.0])), (got, [1.0])\ngot = f([1, -3], [[2, 0], [3, 1]], [-1, -1], [[-2, 1]], [-2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [-4.0])), (got, [-4.0])\ngot = f([2, 3], [[-1, 0], [1, 0]], [1, 0], [[-1, 1]], [-2])\nassert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0])), (got, [0.0])\nprint('HIDDEN_OK')\n"
+    }
+  ]
+}

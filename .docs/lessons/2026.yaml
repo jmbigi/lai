@@ -3639,3 +3639,281 @@
     Verificar fecha y contenido del binario antes de atribuir resultados al modelo.
   estado: implementada
   fecha: 2026-12-22
+
+- id: L-2026-204
+  proyecto: lai
+  fase: verificacion
+  categoria: calidad
+  problema: >-
+    La exclusion de Ruff apuntaba a la ruta lai_rust/hello.py mientras el
+    archivo generado que disparaba T201/W292 vivia en lai_rust/data/hello.py.
+    La entrada no coincidia con ningun archivo real, la politica de excluir
+    demos dejo de aplicarse y ruff check . quedo rojo con 6 errores sin que
+    ningun guardian lo detectara: make check lo mostraba, pero no habia
+    comprobacion de coherencia entre las rutas de exclude y el disco.
+  recomendacion: >-
+    Validar que cada entrada concreta (sin glob) de exclude coincida con un
+    archivo o directorio real, y anadir una comprobacion que falle si una
+    entrada concreta no existe. Revisar exclude al mover la salida de las demos
+    (aqui, lai auto paso de lai_rust/ a lai_rust/data/): una exclusion que ya no
+    coincide es una politica silenciosamente desactivada.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-205
+  proyecto: lai
+  fase: gobernanza-requisitos
+  categoria: verificacion
+  problema: >-
+    Al añadir REQ-056..059, make check falló porque el test pre-registrado del
+    censo de requisitos fijaba n=42 y el corpus real pasó a 46. El guardián
+    funcionó, pero actualizar el test después de ver el resultado habría sido
+    un ajuste post-hoc: el corpus y los umbrales debían pre-registrarse antes
+    de medir. Además, la revisión de seguridad descubrió que conftest.py y la
+    configuración de pytest no estaban protegidos como oráculo.
+  recomendacion: >-
+    Cuando el corpus de un test pre-registrado cambie por una decisión previa
+    (nuevos requisitos), escribir primero un addendum de pre-registro con los
+    nuevos umbrales derivados y la regla de no ajuste, y después actualizar el
+    test. Mantener una única lista de oráculos protegidos que incluya la
+    configuración del framework de tests (conftest.py, pytest.ini, tox.ini,
+    noxfile.py, setup.cfg, .coveragerc) y cubrirla con un test que falle si se
+    olvida.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-206
+  proyecto: lai
+  fase: servicio-especializacion
+  categoria: integridad
+  problema: >-
+    La rama collect_only/blocked de training_service.py construia el informe
+    con train_metrics.get(...) antes de inicializar train_metrics, que solo se
+    definia en la rama de entrenamiento. El ciclo habria fallado con NameError
+    al llegar a 12 ciclos sin aceptar. ruff check . no lo detecto porque
+    scripts/ esta excluido del lint y el codigo solo se ejecuta en una rama
+    condicional.
+  recomendacion: >-
+    Extraer las ramas de informe a funciones puras con parametros explicitos y
+    cubrirlas con tests que las ejecuten sin GPU (como collect_only_payload).
+    Para scripts criticos excluidos del lint, ejecutar py_compile y, si esta
+    disponible, pyflakes; una rama condicional que solo corre tras 12 ciclos es
+    facil de dejar sin probar. No basta con que el script compile: hay que
+    ejecutar la rama.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-207
+  proyecto: lai
+  fase: seguridad-oraculo
+  categoria: seguridad
+  problema: >-
+    La puerta de integridad del oraculo en auto solo veia ediciones de
+    write_file/edit/replace_lines/apply_patch y cambios de mtime de
+    bash/run_command. run_python no tomaba foto, y un archivo borrado no
+    aparece en changed_source_files (solo compara archivos presentes), asi que
+    reescribir o eliminar un test con run_python/shell podia dejar el suite
+    verde sin que la puerta lo detectara.
+  recomendacion: >-
+    Toda herramienta con efectos de escritura lateral (bash, run_command,
+    run_python) debe tomar una foto antes/despues, y el diff debe incluir
+    borrados y renombrados, no solo mtimes de archivos presentes. Un borrado de
+    test es una edicion del oraculo y debe entrar en session_edited. Mejor aun:
+    derivar la decision del estado real contra un manifiesto base, no de una
+    lista en memoria. Verificar con tests que fallen: run_python sin foto y
+    removed_files vacio.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-208
+  proyecto: lai
+  fase: seguridad-verificacion
+  categoria: seguridad
+  problema: >-
+    La ruta auto --verify fallaba en abierto: el parche se calculaba con git
+    diff <base> HEAD (ignoraba ediciones sin commitear), y un diff vacio, la
+    ausencia de framework o un fallo al lanzar verify-clean solo imprimian un
+    aviso mientras el proceso terminaba con exito. Una puerta fuerte que solo
+    avisa no verifica.
+  recomendacion: >-
+    Tratar la imposibilidad de verificar como rechazo (exit != 0), no como
+    warning. Generar el parche contra el working tree, no solo HEAD, y cubrir
+    la decision con un test de tabla (diff fallido, diff vacio con ediciones,
+    sin framework, camino correcto, no-op sin ediciones). Los archivos untracked
+    siguen fuera de git diff: si solo hay untracked y hubo ediciones, rechazar
+    en vez de fingir exito.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-209
+  proyecto: lai
+  fase: servicio-especializacion
+  categoria: metodologia
+  problema: >-
+    El ciclo 21 entreno LoRA solo en las capas 16-23 y fue rechazado con id
+    3/32 frente a 13/32 de la base (p=0,002). La comparacion de artefactos
+    mostro la causa: 2 932 736 parametros entrenables frente a 8 798 208 del
+    mejor (33 %) y train_loss 0,186 frente a 0,090. El servicio gasto un ciclo
+    completo de GPU en una hipotesis condenada por capacidad.
+  recomendacion: >-
+    Antes de entrenar una hipotesis que toque rank, target_modules o
+    layers_to_transform, medir los parametros entrenables con una pasada
+    --trainable-only en CPU y omitirla si baja del 50 % del mejor promovido,
+    registrandola como omitida_capacidad y continuando el ciclo con la config
+    completa. El suelo es una estrategia de eficiencia basada en un fallo
+    medido, no una afirmacion de que el 50 % sea optimo. Verificar el preflight
+    con el modelo real, no solo con tests.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-210
+  proyecto: lai
+  fase: desafios-ia
+  categoria: metodologia
+  problema: >-
+    El primer piloto de desafios de IA evaluo con prompt crudo y la base dio
+    0/3; al usar el chat template del modelo instruct, la base dio 2/3. Un
+    adaptador LoRA entrenado con 6 ejemplos, lr 1e-4 y 3 epocas degradó la base
+    a 0/3 (olvido/sobreajuste); con lr 2e-5 y 1 epoca empató en 2/3 sin mejorar.
+  recomendacion: >-
+    Evaluar modelos instruct con su chat template, no con texto crudo; un
+    resultado 0/3 puede ser de formato, no de capacidad. Con datasets de ajuste
+    muy pequenos, usar lr bajo y pocas epocas, y medir olvido contra la base.
+    No elegir hiperparametros ni checkpoints mirando el split test: separar
+    train/test y pre-registrar la campaña. n=3 es PRELIMINAR.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-211
+  proyecto: lai
+  fase: desafios-ia
+  categoria: evaluacion
+  problema: >-
+    En GPU, la evaluacion 1.5B fallaba con inputs en CPU y modelo en CUDA
+    (Expected all tensors to be on the same device). Ademas el modelo usaba
+    numpy/torch y una formula erronea de layernorm. Atribuir el 1/3 a falta de
+    capacidad habria sido incorrecto: al mover los inputs al device y aclarar
+    la especificacion (Python estandar, x es lista, formula var/eps), la base
+    1.5B paso de 1/3 a 3/3; el adaptador no aporto nada.
+  recomendacion: >-
+    Antes de atribuir un fallo a capacidad, inspeccionar la salida generada y
+    la especificacion: restricciones explicitas, tipos de entrada y formulas
+    eliminan ambiguedad. En GPU, mover todos los tensores al mismo device y
+    usar el dtype adecuado. Separar el efecto de la especificacion del efecto
+    del fine-tuning; si el adaptador empata, se publica sin mejora.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-212
+  proyecto: lai
+  fase: desafios-ia
+  categoria: metodologia
+  problema: >-
+    El adaptador 1.5B empataba con la base (3/3) y parecia "no aportar". La
+    investigacion mostro que solo hubo 3 pasos de optimizacion (6 ejemplos,
+    grad_accum 2, 1 epoca) y la norma media de lora_B era 0,0031 frente a
+    0,0282 del adaptador agresivo: el adaptador era practicamente la base.
+    Ademas el test de 3 tareas estaba saturado (base 3/3), asi que no podia
+    detectar mejora.
+  recomendacion: >-
+    Antes de concluir que un adaptador no aporta, medir pasos efectivos, loss y
+    magnitud de lora_B; con 3 pasos no hay fine-tune. Usar un test no saturado,
+    >=30 pasos o mas datos, validacion/early stopping y publicar el delta
+    frente a la base. n=3 es PRELIMINAR.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-214
+  proyecto: lai
+  fase: especializacion-receta
+  categoria: metodologia
+  problema: >-
+    Se entreno un 1.5B con una receta ajustada (24 train/5 val, r16, lr 2e-5,
+    early stop, QLoRA) y adaptadores enfocados por dominio. En 9 tareas de IA y
+    12 preguntas LAI, base, combinado, enfocado y 3B dieron exactamente 4/21,
+    con 0 discordancias. El test no estaba saturado: los cuatro fallan lo mismo.
+    Ni la especializacion ni el modelo mayor aportaron.
+  recomendacion: >-
+    Con 24 ejemplos, ajustar hiperparametros no crea capacidad; evita el olvido
+    pero no mejora. Antes de otro tuning, ampliar datos verificados y usar RAG
+    con citas para conocimiento; no elegir checkpoints mirando el test. n<30 es
+    PRELIMINAR. Publicar el empate como negativo, no como "casi".
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-215
+  proyecto: lai
+  fase: curriculum-ia
+  categoria: metodologia
+  problema: >-
+    Con 24 ejemplos mezclados de dominios, la especializacion no mejoraba
+    (4/21). Se cambio la estrategia: 160 instancias de 4 familias de funciones,
+    con especificacion+ejemplo y checks ocultos. La base paso de 15/40 a 31/40
+    con el adaptador (McNemar p=0,00154): linear 0->10, relu 0->10; sgd 10->10;
+    mlp 5->1 (regresion por familia).
+  recomendacion: >-
+    Para crear capacidad de implementacion, repetir familias con muchas
+    instancias verificadas y checks ocultos funciona mejor que mezclar pocos
+    ejemplos de dominios distintos. Validar y balancear por familia: una
+    familia puede mejorar mucho y otra regresar. Medir con McNemar sobre
+    instancias retenidas y publicar la regresion. Retener familias completas
+    para separar capacidad de generalizacion.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-216
+  proyecto: lai
+  fase: servicio-especializacion
+  categoria: integridad
+  problema: >-
+    Al agotarse las hipotesis, next_hypothesis devolvio None y el bloque de
+    preflight de capacidad siguio ejecutando hypothesis.get, provocando
+    'NoneType' object has no attribute 'get' cada hora. El servicio quedo en
+    phase=error y siguio registrando errores en vez de parar o pedir revision.
+  recomendacion: >-
+    Cuando una cola de trabajo puede vaciarse, comprobar None antes de acceder
+    a sus campos y declarar el estado (collect_only/revisión) en vez de seguir
+    el bucle. Cubrir el caso 'sin hipotesis' con un test.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-213
+  proyecto: lai
+  fase: conocimiento-lai
+  categoria: metodologia
+  problema: >-
+    Se entreno un LoRA 1.5B con 20 Q&A sobre LAI (200 pasos, loss 0,12) y se
+    evaluo con 8 preguntas retenidas: base 1/8 y adaptador 0/8. El adaptador no
+    instalo conocimiento y ademas degrado respuestas (VFE como "Very Early
+    Detection", EIG como "Eigenvector-based"). El piloto no estaba pre-registrado.
+  recomendacion: >-
+    No esperar que 20 ejemplos instalen conocimiento factual en un 1.5B. Para
+    conocimiento del proyecto, usar RAG sobre la documentacion versionada y
+    exigir cita de fuente; si se insiste en fine-tuning, usar >=200 Q&A
+    verificados, validacion/early stopping y control de olvido. Pre-registrar la
+    campaña y evaluar con rubrica, no solo keywords. Publicar el negativo.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-217
+  proyecto: lai
+  fase: auditoria-documental
+  categoria: metodologia
+  problema: >-
+    Las mediciones primarias reportaban aciertos marginales sin tabla pareada
+    b/c; H4 usaba un criterio puntual que podia leerse como no-inferioridad
+    formal; H2/H3 no permitian auditar McNemar; el servicio ocultaba la
+    multiplicidad y un snapshot 2/16 desactualizado frente a state.json en
+    phase=error; el Roadmap mezclaba estado de implementacion con banda de nota
+    y RAPL decia "resuelto" sin aclarar que el test esta #[ignore] y depende de
+    powercap legible.
+  recomendacion: >-
+    Declarar siempre si el criterio pre-registrado es puntual o de
+    no-inferioridad y reportar b/c con McNemar e IC pareado cuando se pretenda
+    inferencia; no derivar b/c de marginales ni presentar ejemplos hipoteticos
+    como datos. Documentar multiplicidad (Bonferroni y cualquier ajuste
+    prospectivo), distinguir snapshot historico de estado vivo y no vender un
+    test #[ignore] dependiente de permisos como garantia universal. Las notas
+    no se cambian por aclaraciones documentales.
+  estado: implementada
+  fecha: 2026-12-23

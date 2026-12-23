@@ -1,0 +1,34 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-0.5B-Instruct",
+  "adapter": "experiments/ai_knowledge/adapter_r8",
+  "split": "test",
+  "n": 3,
+  "passed": 0,
+  "pass_rate": 0.0,
+  "rows": [
+    {
+      "id": "ai_maxpool2d",
+      "kind": "capa",
+      "pass": false,
+      "generated_chars": 180,
+      "code": "matrix = np.array([[1, 2, 3],\n                   [4, 5, 6],\n                   [7, 8, 9]])\n\nresult = maxpool2d(matrix)\nprint(result)\n# Expected output:\n# [[1 2]\n#  [4 5]\n#  [7 8]]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/eval_ai_maxpool2d_iq300hqr/_check.py\", line 3, in <module>\n    from pool import maxpool2d as f\n  File \"/tmp/user/1000/eval_ai_maxpool2d_iq300hqr/pool.py\", line 1, in <module>\n    matrix = np.array([[1, 2, 3],\n             ^^\nNameError: name 'np' is not defined\n"
+    },
+    {
+      "id": "ai_layernorm",
+      "kind": "capa",
+      "pass": false,
+      "generated_chars": 92,
+      "code": "x = [0.3, 0.4, 0.5]\ny = layernorm(x)\n\nprint(y)\n# Output:\n[0.36987747 0.40973598 0.44969447]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/eval_ai_layernorm_lf8z46gs/_check.py\", line 3, in <module>\n    from norm import layernorm as f\n  File \"/tmp/user/1000/eval_ai_layernorm_lf8z46gs/norm.py\", line 6\n    [0.36987747 0.40973598 0.44969447]\n     ^^^^^^^^^^^^^^^^^^^^^\nSyntaxError: invalid syntax. Perhaps you forgot a comma?\n"
+    },
+    {
+      "id": "ai_attention_score",
+      "kind": "arquitectura",
+      "pass": false,
+      "generated_chars": 125,
+      "code": "import math\n\ndef attention_score(q, k):\n    # Implementación de atención score utilizando scaled dot-product\n    return None\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/eval_ai_attention_score_30ti55ym/_check.py\", line 5, in <module>\n    assert abs(got - 1.0 / math.sqrt(2.0)) < 1e-9, got\n               ~~~~^~~~~~~~~~~~~~~~~~~~~~\nTypeError: unsupported operand type(s) for -: 'NoneType' and 'float'\n"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-3B-Instruct",
+  "adapter": null,
+  "split": "test",
+  "n": 9,
+  "passed": 3,
+  "pass_rate": 0.3333333333333333,
+  "rows": [
+    {
+      "id": "ai_maxpool2d",
+      "kind": "capa",
+      "pass": true,
+      "generated_chars": 449,
+      "code": "def maxpool2d(matrix):\n    if len(matrix) % 2 != 0:\n        raise ValueError(\"La matriz debe tener un tamaño par en ambas dimensiones.\")\n    \n    pooled_matrix = []\n    for i in range(0, len(matrix), 2):\n        row = []\n        for j in range(0, len(matrix[i]), 2):\n            window = [matrix[x][y] for x in range(i, i+2) for y in range(j, j+2)]\n            row.append(max(window))\n        pooled_matrix.append(row)\n    \n    return pooled_matrix\n",
+      "check_output": ""
+    },
+    {
+      "id": "ai_layernorm",
+      "kind": "capa",
+      "pass": true,
+      "generated_chars": 229,
+      "code": "def layernorm(x, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    variance = sum((xi - mean) ** 2 for xi in x) / n\n    std_dev = variance ** 0.5 + eps\n    normalized = [(xi - mean) / std_dev for xi in x]\n    return normalized\n",
+      "check_output": ""
+    },
+    {
+      "id": "ai_attention_score",
+      "kind": "arquitectura",
+      "pass": true,
+      "generated_chars": 279,
+      "code": "def attention_score(q, k):\n    q_len = len(q)\n    k_len = len(k)\n    scale = (q_len ** 0.5)\n    \n    # Producto escalar\n    dot_product = sum(q_i * k_i for q_i, k_i in zip(q, k))\n    \n    # Escalado\n    scaled_dot_product = dot_product / scale\n    \n    return scaled_dot_product\n",
+      "check_output": ""
+    },
+    {
+      "id": "ai_linear_backward",
+      "kind": "red_neuronal",
+      "pass": false,
+      "generated_chars": 384,
+      "code": "def linear_backward(dout, x, w):\n    m, n = x.shape\n    _, p = w.shape\n    \n    dx = [0.0 for _ in range(m)]\n    dw = [[0.0 for _ in range(p)] for _ in range(n)]\n    db = [0.0 for _ in range(n)]\n    \n    for i in range(m):\n        for j in range(n):\n            dx[i] += w[j][i] * dout[i]\n            dw[j][i] += dout[i] * x[j]\n            db[j] += dout[i]\n    \n    return dx, dw, db\n",
+      "check_output": "/1000/eval_ai_linear_backward_bfo6u2nt/_check.py\", line 4, in <module>\n    dx, dw, db = f([1.0, 2.0], [3.0, 4.0], [[1.0, 0.0], [0.0, 1.0]])\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/eval_ai_linear_backward_bfo6u2nt/linear_bw.py\", line 2, in linear_backward\n    m, n = x.shape\n           ^^^^^^^\nAttributeError: 'list' object has no attribute 'shape'\n"
+    },
+    {
+      "id": "ai_attention_softmax",
+      "kind": "arquitectura",
+      "pass": false,
+      "generated_chars": 465,
+      "code": "def attention_softmax(q, keys, values):\n    scores = []\n    for i, key in enumerate(keys):\n        score_i = (q * key) / len(q)\n        scores.append(score_i)\n    \n    scores = [score / sum(scores_i) for scores_i, score in zip(scores, scores)]\n    \n    weighted_values = []\n    for weights, value in zip(scores, values):\n        weighted_value = [w * v for w, v in zip(weights, value)]\n        weighted_values.append(weighted_value)\n    \n    return weighted_values\n",
+      "check_output": "_gmyu0p6y/_check.py\", line 4, in <module>\n    got = f([1.0, 0.0], [[1.0, 0.0], [1.0, 0.0]], [[10.0], [20.0]])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/eval_ai_attention_softmax_gmyu0p6y/attn_softmax.py\", line 4, in attention_softmax\n    score_i = (q * key) / len(q)\n               ~~^~~~~\nTypeError: can't multiply sequence by non-int of type 'list'\n"
+    },
+    {
+      "id": "ai_batchnorm",
+      "kind": "capa",
+      "pass": false,
+      "generated_chars": 315,
+      "code": "def batchnorm(x, eps=1e-5):\n    N, C = len(x), len(x[0])\n    mean = [sum(col)/N for col in zip(*x)]\n    var = [[(sum((col[i] - mean[j])**2) / N + eps)**0.5 for i in range(C)] for j in range(N)]\n    \n    normed = [[(col[i] - mean[j]) / var[j][i] for i in range(C)] for j, col in enumerate(x)]\n    \n    return normed\n",
+      "check_output": "  var = [[(sum((col[i] - mean[j])**2) / N + eps)**0.5 for i in range(C)] for j in range(N)]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/eval_ai_batchnorm_nikyshsd/bn.py\", line 4, in <listcomp>\n    var = [[(sum((col[i] - mean[j])**2) / N + eps)**0.5 for i in range(C)] for j in range(N)]\n                  ^^^\nNameError: name 'col' is not defined\n"
+    },
+    {
+      "id": "ai_attention_mask",
+      "kind": "arquitectura",
+      "pass": false,
+      "generated_chars": 309,
+      "code": "def attention_masked(scores, mask):\n    scores = scores.copy()\n    for i, m in enumerate(mask):\n        if m:\n            scores[i] = 0  # Ignore masked positions\n    scores = [s if s != 0 else 0 for s in scores]  # Ensure all non-masked positions have weight 1\n    scores = softmax(scores)\n    return scores\n",
+      "check_output": "ck (most recent call last):\n  File \"/tmp/user/1000/eval_ai_attention_mask_mqsol26o/_check.py\", line 4, in <module>\n    w = f([1.0, 2.0, 3.0], [True, False, True])\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/eval_ai_attention_mask_mqsol26o/attn_mask.py\", line 7, in attention_masked\n    scores = softmax(scores)\n             ^^^^^^^\nNameError: name 'softmax' is not defined\n"
+    },
+    {
+      "id": "ai_conv2d_stride2",
+      "kind": "capa",
+      "pass": false,
+      "generated_chars": 642,
+      "code": "def conv2d_stride2(x, kernel):\n    if len(x) < 2 or len(kernel) < 2:\n        return []\n    \n    x_rows = len(x)\n    x_cols = len(x[0])\n    k_rows = len(kernel)\n    k_cols = len(kernel[0])\n\n    # Check for valid convolution conditions\n    if x_rows < k_rows or x_cols < k_cols:\n        return []\n\n    output_rows = x_rows - k_rows + 1\n    output_cols = x_cols - k_cols + 1\n    output = [[0 for _ in range(output_cols)] for _ in range(output_rows)]\n\n    for i in range(output_rows):\n        for j in range(output_cols):\n            output[i][j] = sum(x[i+k][j+l] * kernel[k][l] for k in range(k_rows) for l in range(k_cols))\n\n    return output\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/eval_ai_conv2d_stride2_3_9oy4fm/_check.py\", line 6, in <module>\n    assert f(x, k) == [[7, 11], [23, 27]], f(x, k)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: [[7, 9, 11], [15, 17, 19], [23, 25, 27]]\n"
+    },
+    {
+      "id": "ai_conv2d_valid",
+      "kind": "capa",
+      "pass": false,
+      "generated_chars": 536,
+      "code": "def conv2d_valid(x, kernel):\n    if not x or not kernel:\n        return []\n    \n    n, h, w = len(x), len(x[0]), len(x[0][0])\n    kh, kw = len(kernel), len(kernel[0])\n    \n    if w < kw or h < kh:\n        return []\n    \n    output_h = h - kh + 1\n    output_w = w - kw + 1\n    \n    output = [[[] for _ in range(output_w)] for _ in range(output_h)]\n    \n    for i in range(output_h):\n        for j in range(output_w):\n            output[i][j] = sum(x[i+k][j+l] * kernel[k][l] for k in range(kh) for l in range(kw))\n    \n    return output\n",
+      "check_output": "ack (most recent call last):\n  File \"/tmp/user/1000/eval_ai_conv2d_valid_llwt8crp/_check.py\", line 6, in <module>\n    assert f(x, k) == [[-4, -4], [-4, -4]]\n           ^^^^^^^\n  File \"/tmp/user/1000/eval_ai_conv2d_valid_llwt8crp/conv.py\", line 5, in conv2d_valid\n    n, h, w = len(x), len(x[0]), len(x[0][0])\n                                 ^^^^^^^^^^^^\nTypeError: object of type 'int' has no len()\n"
+    }
+  ]
+}

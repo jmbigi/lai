@@ -1,0 +1,34 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-0.5B-Instruct",
+  "adapter": null,
+  "split": "test",
+  "n": 3,
+  "passed": 2,
+  "pass_rate": 0.6666666666666666,
+  "rows": [
+    {
+      "id": "ai_maxpool2d",
+      "kind": "capa",
+      "pass": false,
+      "generated_chars": 764,
+      "code": "```python\nimport numpy as np\n\ndef maxpool2d(matrix):\n    \"\"\"\n    Implementa maxpool2d para matrices cuadradas de tamaño par.\n    \n    Args:\n        matrix (np.ndarray): La matriz cuadrada que desea realizar la maxpool2d.\n        \n    Returns:\n        np.ndarray: La matriz reducida después de aplicar la maxpool2d.\n    \"\"\"\n    # Obtener el tamaño de la matriz original\n    rows = matrix.shape[0]\n    cols = matrix.shape[1]\n    \n    # Calcular el tamaño de la matriz resultante\n    new_rows = rows // 2\n    new_cols = cols // 2\n    \n    # Crear una nueva matriz vacía para almacenar los resultados\n    reduced_matrix = np.zeros((new_rows, new_cols))\n    \n    # Aplicar la maxpool2d a cada submatriz de la matriz original\n    for i in range(new_rows):\n        for j\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/eval_ai_maxpool2d_sswbvbzt/_check.py\", line 3, in <module>\n    from pool import maxpool2d as f\n  File \"/tmp/user/1000/eval_ai_maxpool2d_sswbvbzt/pool.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "ai_layernorm",
+      "kind": "capa",
+      "pass": true,
+      "generated_chars": 604,
+      "code": "import numpy as np\n\ndef layernorm(x, eps=1e-5):\n    \"\"\"\n    Normaliza el vector x por su media y desviación típica poblacional.\n    \n    Parameters:\n        x (np.ndarray): El vector que se desea normalizar.\n        eps (float): Epsilon para la division entre los elementos de x. \n                     Defaults to 1e-5.\n    \n    Returns:\n        np.ndarray: El vector normalizado.\n    \"\"\"\n    mean = np.mean(x)\n    std_dev = np.std(x)\n    \n    if std_dev == 0:\n        raise ValueError(\"El vector debe contener datos numéricos.\")\n    \n    normalized_x = (x - mean) / std_dev\n    \n    return normalized_x\n",
+      "check_output": ""
+    },
+    {
+      "id": "ai_attention_score",
+      "kind": "arquitectura",
+      "pass": true,
+      "generated_chars": 415,
+      "code": "import math\n\ndef attention_score(q, k):\n    # Calculamos la norma de los vectores q y k\n    norm_q = math.sqrt(sum([x**2 for x in q]))\n    norm_k = math.sqrt(sum([x**2 for x in k]))\n\n    # Calculamos el producto escalar q · k\n    dot_product = sum(x * y for x, y in zip(q, k))\n\n    # Calculamos el escalado de los vectores q y k\n    scaled_dot_product = dot_product / norm_q / norm_k\n\n    return scaled_dot_product\n",
+      "check_output": ""
+    }
+  ]
+}

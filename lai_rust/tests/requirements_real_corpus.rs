@@ -1,7 +1,8 @@
 //! Medición pre-registrada del lint de requisitos sobre las especificaciones
-//! reales `.docs/requirements/REQ-*.md` (censo n=42).
+//! reales `.docs/requirements/REQ-*.md` (censo n=47).
 //!
-//! Referencia: `DOCS/PREREGISTRO_REQUISITOS_REALES_2026-12-19.md`.
+//! Referencias: `DOCS/PREREGISTRO_REQUISITOS_REALES_2026-12-19.md` (n=42),
+//! `..._N46_2026-12-23.md` (n=46) y `..._N47_2026-12-23.md` (n=47).
 //! Mide el análisis documental nuevo (`analyze_requirement_document`) y
 //! registra los umbrales pre-registrados H1–H11. El resultado negativo previsto
 //! para H9/H10 (umbral ≤4/42) se reporta explícitamente y no se ajusta de forma
@@ -37,10 +38,10 @@ fn warning_codes(warnings: &[lai::planner::RequirementWarning]) -> Vec<String> {
 }
 
 #[test]
-fn real_requirements_corpus_document_analysis_n42() {
+fn real_requirements_corpus_document_analysis_n47() {
     let dir = repo_root().join(".docs").join("requirements");
     let files = req_files(&dir);
-    assert_eq!(files.len(), 42, "censo real REQ-*.md");
+    assert_eq!(files.len(), 47, "censo real REQ-*.md");
 
     let mut codes: BTreeMap<String, usize> = BTreeMap::new();
     let mut any = 0usize;
@@ -99,29 +100,30 @@ fn real_requirements_corpus_document_analysis_n42() {
     // H1–H3: extracción y detección documental.
     assert_eq!(empty_stmt, 0, "H1: enunciados vacíos={empty_stmt}");
     assert!(
-        with_criteria >= 40,
-        "H2: criterios detectados={with_criteria}/42"
+        with_criteria >= 45,
+        "H2: criterios detectados={with_criteria}/47"
     );
     assert!(
-        with_trace >= 40,
-        "H3: trazabilidad/referencias detectadas={with_trace}/42"
+        with_trace >= 45,
+        "H3: trazabilidad/referencias detectadas={with_trace}/47"
     );
     // H5–H6: falsos positivos estructurales corregidos.
     assert_eq!(placeholder, 0, "H5: placeholders FP={placeholder}");
     assert_eq!(short, 0, "H6: vacio-corto={short}");
     // H8: supresión documental de sin-objetivo/sin-criterio.
     assert_eq!(structural, 0, "H8: sin-objetivo+sin-criterio={structural}");
-    // H9/H10: umbral pre-registrado <=4/42. El resultado observado (5/42) es
-    // negativo documentado; este test solo evita regresiones respecto a 5.
+    // H9/H10: el umbral absoluto se mantiene en 5 para no relajar el 10 % del
+    // pre-registro original. 5/47 (10,6 %) es negativo documentado; este test
+    // solo evita regresiones respecto a 5.
     println!(
-        "H9/H10 pre-registrado (<=4/42): observado {vague}/42 → {}; H10 any_warning={any}/42",
+        "H9/H10 pre-registrado (<=5/47): observado {vague}/47 → {}; H10 any_warning={any}/47",
         if vague <= 4 {
             "CUMPLE"
         } else {
             "NO CUMPLE — negativo documentado"
         }
     );
-    assert!(vague <= 5, "regresión de vago: {vague}/42 > 5/42 observado");
+    assert!(vague <= 5, "regresión de vago: {vague}/47 > 5/47 observado");
     assert_eq!(any, vague, "solo deben quedar avisos vago; codes={codes:?}");
 
     // H11: controles de mecanismo (el analizador no puede ser siempre vacío).

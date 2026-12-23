@@ -175,6 +175,19 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--rank", type=int, default=16)
     parser.add_argument("--alpha", type=int, default=32)
     parser.add_argument("--dropout", type=float, default=0.05)
+    parser.add_argument(
+        "--target-modules",
+        default="q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj",
+        help="Módulos que reciben LoRA, separados por coma (default: todas las lineales)",
+    )
+    parser.add_argument(
+        "--layers-to-transform",
+        default="",
+        help=(
+            "Capas transformer que reciben LoRA: '16-23', '12,14,16' o vacío "
+            "para todas. Permite la ablación de capas del servicio (Regla 30)"
+        ),
+    )
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--warmup-steps", type=int, default=1)
     parser.add_argument("--max-seq-len", type=int, default=512)
@@ -197,7 +210,48 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="QLoRA: carga el modelo base en 4-bit NF4 (para 3B en GPUs de 8 GB)",
     )
+    parser.add_argument(
+        "--trainable-only",
+        action="store_true",
+        help=(
+            "Construye el modelo+LoRA y emite trainable_params/total_params "
+            "sin entrenar (preflight de capacidad del servicio)"
+        ),
+    )
     return parser.parse_args()
+
+
+def parse_layers(spec: str) -> list[int] | None:
+    """Convierte '16-23' o '12,14,16' en índices; vacío significa todas."""
+    spec = spec.strip()
+    if not spec:
+        return None
+    layers: set[int] = set()
+    for raw_chunk in spec.split(","):
+        chunk = raw_chunk.strip()
+        if not chunk:
+            raise SystemExit(
+                "--layers-to-transform inválido: tramo vacío "
+                f"en {spec!r} (usa '16-23' o '12,14,16')"
+            )
+        try:
+            if "-" in chunk:
+                start, end = chunk.split("-", 1)
+                first, last = int(start), int(end)
+                if first < 0 or last < first:
+                    raise ValueError(chunk)
+                layers.update(range(first, last + 1))
+            else:
+                value = int(chunk)
+                if value < 0:
+                    raise ValueError(chunk)
+                layers.add(value)
+        except ValueError as exc:
+            raise SystemExit(
+                "--layers-to-transform inválido: "
+                f"{chunk!r} (usa '16-23' o '12,14,16')"
+            ) from exc
+    return sorted(layers) if layers else None
 
 
 def main() -> int:
@@ -264,22 +318,24 @@ def main() -> int:
         gradient_checkpointing_kwargs={"use_reentrant": False}
     )
 
-    lora = LoraConfig(
-        task_type=TaskType.CAUSAL_LM,
-        r=args.rank,
-        lora_alpha=args.alpha,
-        lora_dropout=args.dropout,
-        bias="none",
-        target_modules=[
-            "q_proj",
-            "k_proj",
-            "v_proj",
-            "o_proj",
-            "gate_proj",
-            "up_proj",
-            "down_proj",
-        ],
-    )
+    target_modules = [
+        module.strip() for module in args.target_modules.split(",") if module.strip()
+    ]
+    if not target_modules:
+        raise SystemExit("--target-modules no puede quedar vacío")
+    layers_to_transform = parse_layers(args.layers_to_transform)
+    lora_kwargs = {
+        "task_type": TaskType.CAUSAL_LM,
+        "r": args.rank,
+        "lora_alpha": args.alpha,
+        "lora_dropout": args.dropout,
+        "bias": "none",
+        "target_modules": target_modules,
+    }
+    if layers_to_transform is not None:
+        lora_kwargs["layers_to_transform"] = layers_to_transform
+        lora_kwargs["layers_pattern"] = "layers"
+    lora = LoraConfig(**lora_kwargs)
     if args.resume_adapter:
         resume_path = Path(args.resume_adapter).resolve()
         if not resume_path.exists():
@@ -289,6 +345,16 @@ def main() -> int:
         model = get_peft_model(model, lora)
     model.enable_input_require_grads()
     model.print_trainable_parameters()
+    if args.trainable_only:
+        trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+        total = sum(p.numel() for p in model.parameters())
+        print(
+            json.dumps(
+                {"trainable_params": int(trainable), "total_params": int(total)},
+                ensure_ascii=False,
+            )
+        )
+        return 0
 
     out_path.mkdir(parents=True, exist_ok=True)
     training_args = TrainingArguments(
@@ -365,6 +431,8 @@ def main() -> int:
             "rank": args.rank,
             "alpha": args.alpha,
             "dropout": args.dropout,
+            "target_modules": target_modules,
+            "layers_to_transform": layers_to_transform,
             "learning_rate": args.lr,
             "warmup_steps": args.warmup_steps,
             "epochs": args.epochs,

@@ -1,0 +1,123 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-3B-Instruct",
+  "adapter": null,
+  "n": 8,
+  "passed": 1,
+  "pass_rate": 0.125,
+  "rows": [
+    {
+      "id": "lai_rule0",
+      "pass": false,
+      "missing": [
+        [
+          "local"
+        ],
+        [
+          "nube",
+          "cloud"
+        ],
+        [
+          "cuentas",
+          "claves",
+          "api"
+        ]
+      ],
+      "answer": "Lo siento por la confusión, pero no tengo información específica sobre una \"Regla 0\" en el contexto que me estás pidiendo. Las reglas o normas específicas pueden variar dependiendo del contexto (por ejemplo, en un juego, en una organización, en una comunidad, etc.). Si puedes proporcionar más detalles sobre el contexto en el que te ref"
+    },
+    {
+      "id": "lai_local_url",
+      "pass": true,
+      "missing": [],
+      "answer": "En el contexto de la programación y las aplicaciones web, `is_local_url` es una función o propiedad que se utiliza para determinar si una URL es local o no. Esto puede ser útil en varios escenarios:\n\n1. **Validación de URLs**: Puede ayudar a validar que una URL sea válida y sea una URL local antes de realizar operaciones con ella.\n\n2"
+    },
+    {
+      "id": "lai_hierarchy",
+      "pass": false,
+      "missing": [
+        [
+          "arbol"
+        ],
+        [
+          "fases"
+        ],
+        [
+          "pasos"
+        ]
+      ],
+      "answer": "Lo siento por la confusión, pero parece que hay un error en tu pregunta. No existe un archivo o módulo llamado \"hierarchy.rs\" en el código fuente de Alibaba Cloud o en los repositorios públicos de GitHub.\n\nSi estás trabajando con Rust y buscas información sobre cómo funciona un archivo específico como \"hierarchy.rs\", necesitaría más"
+    },
+    {
+      "id": "lai_eig",
+      "pass": false,
+      "missing": [
+        [
+          "free energy",
+          "energia libre"
+        ],
+        [
+          "information gain",
+          "ganancia de informacion"
+        ]
+      ],
+      "answer": "VFE, EFE y EIG son acrónimos que se utilizan en el contexto de la ingeniería eléctrica y electrónica:\n\n1. VFE: Voltage Feedback Element (Elemento de Retroalimentación de Tensión)\n   Es un componente que proporciona una retroalimentación de tensión al circuito principal para ajustar o controlar su funcion"
+    },
+    {
+      "id": "lai_swe_report",
+      "pass": false,
+      "missing": [
+        [
+          "wilson"
+        ],
+        [
+          "denominador"
+        ],
+        [
+          "preliminar"
+        ]
+      ],
+      "answer": "Para reportar una tasa de SWE-bench (Software Weights Bench), es importante tener en cuenta que este es un conjunto de pruebas y métricas utilizadas para evaluar el rendimiento de software. La forma más común de reportar una tasa de SWE-bench es proporcionando los resultados obtenidos en las pruebas correspondientes.\n\nAquí te dejo algunos"
+    },
+    {
+      "id": "lai_landlock",
+      "pass": false,
+      "missing": [
+        [
+          "escritura"
+        ],
+        [
+          "kernel"
+        ]
+      ],
+      "answer": "Lo siento, pero no tengo información específica sobre un \"confino Landlock\". Es posible que haya un error en la palabra o concepto que estás buscando. \n\n\"Landlock\" es una palabra en inglés que puede referirse a varios conceptos:\n\n1. En el contexto de sistemas operativos, \"landlock\" puede ser una característica de Linux que limita el acceso"
+    },
+    {
+      "id": "lai_lora",
+      "pass": false,
+      "missing": [
+        [
+          "adaptador"
+        ],
+        [
+          "parametros"
+        ]
+      ],
+      "answer": "LoRA (Low-Rank Adaptation) es una técnica de fine-tuning para modelos preentrenados, especialmente diseñada para ajustar estos modelos sin necesidad de entrenamiento completo desde cero. Esta técnica permite adaptar un modelo preentrenado a un conjunto de datos específico o a un problema particular sin requerir grandes cantidades de datos adicionales.\n\n### Características de"
+    },
+    {
+      "id": "lai_rule13",
+      "pass": false,
+      "missing": [
+        [
+          "registro"
+        ],
+        [
+          "run_id"
+        ],
+        [
+          "inmutable"
+        ]
+      ],
+      "answer": "Lo siento por la confusión, pero parece que hay un error en tu pregunta. No existe una Regla 13 específica para corridas de Software Engineering (SWE). La Regla 13 es más conocida como el \"Rule 13\" en el contexto del software y puede referirse a diferentes reglas o prácticas en desarrollo de software.\n\nSin embargo"
+    }
+  ]
+}

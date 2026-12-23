@@ -837,3 +837,147 @@ Con instrumentación se vio que el 7B devolvió JSON anidado (`new_content` con
 otro objeto y otro rango), el archivo terminó con un bloque de docs `.txt`
 (syntax error), y el reintento truncó el JSON. Además el localizador eligió un
 `.txt` de documentación. Es formato/selección, no razonamiento. L-2026-168.
+
+## 2026-12-23 — Una exclusión de lint que apuntaba a otra ruta
+
+`ruff check .` quedó rojo con 6 errores (T201/W292 en `lai_rust/data/hello.py`,
+B023 en `swebench/measure_localizer_hit.py`, C416 y SIM103 en tests) porque la
+entrada de `exclude` decía `lai_rust/hello.py` mientras el archivo generado por
+`lai auto` se escribía en `lai_rust/data/hello.py`. La política de excluir demos
+dejó de aplicarse y ningún guardián comprobaba que las rutas de `exclude`
+existieran; `make check` lo mostraba, pero el fallo pasó desapercibido hasta la
+siguiente ejecución completa. Se corrigió el lint (exclusión de la ruta real,
+`hit` fuera del bucle, `dict()` y retorno directo) y se documentó el
+antes/después. Recomendación: validar que cada entrada concreta (sin glob) de
+`exclude` coincida con un archivo o directorio real y fallar si no existe; una
+exclusión que ya no coincide es una política silenciosamente desactivada.
+L-2026-204.
+
+## 2026-12-23 — El censo pre-registrado cambió: pre-registrar antes de medir
+
+Al añadir `REQ-056..059`, `make check` falló porque el test del censo de
+requisitos fijaba n=42 y el corpus real pasó a 46. El guardián funcionó, pero
+actualizar el test después de ver el resultado habría sido un ajuste post-hoc:
+el corpus y los umbrales debían pre-registrarse antes. Se escribió un addendum
+(`DOCS/PREREGISTRO_REQUISITOS_REALES_N46_2026-12-23.md`) con H1–H11 derivadas y
+la regla de no ajuste, y solo después se actualizó el test (n=46; 46/46
+criterios y trazabilidad; `vago` 5/46 publicado como negativo documentado).
+La misma revisión detectó que `conftest.py` y la configuración de pytest no
+estaban protegidos como oráculo; se añadieron a `write_scope` con test de
+regresión. L-2026-205.
+
+## 2026-12-23 — Una rama de informe que solo corre tras 12 ciclos
+
+La rama `collect_only`/`blocked` de `training_service.py` usaba
+`train_metrics.get(...)` antes de inicializar `train_metrics` (definido solo en
+la rama de entrenamiento). Habría fallado con `NameError` al llegar a 12 ciclos
+sin aceptar. `ruff check .` no lo vio porque `scripts/` está excluido del lint y
+la rama es condicional. Se extrajo `collect_only_payload(...)` como función pura
+con test, y se añadió un test que demuestra que un ciclo sin entrenamiento
+reporta `train=None` sin excepción. Recomendación: ejecutar las ramas
+condicionales en tests, no solo compilar. L-2026-206.
+
+## 2026-12-23 — Un borrado no tiene mtime
+
+La puerta de oráculo de `auto` veía ediciones de `write_file`/`edit` y cambios
+de mtime de `bash`/`run_command`, pero no `run_python` ni archivos borrados:
+`changed_source_files` solo compara archivos que existen. Reescribir o eliminar
+un test con `run_python`/shell podía dejar el suite verde sin que la puerta lo
+detectara. Se añadió `tool_can_edit_files` (incluye `run_python`) y
+`removed_files` (borrados se registran en `session_edited` y cuentan como
+edición), con dos tests que fallaban antes. Lección: todo efecto de escritura
+lateral debe tomar foto y el diff debe incluir borrados/renombrados; la lista en
+memoria no sustituye comparar con un manifiesto base. L-2026-207.
+
+## 2026-12-23 — Una puerta que solo avisa no verifica
+
+`auto --verify` calculaba el parche con `git diff <base> HEAD` (ignoraba
+ediciones sin commitear) y, ante diff vacío, falta de framework o fallo al
+lanzar `verify-clean`, solo imprimía un aviso y terminaba con éxito. Se cambió a
+parche contra el working tree y se extrajo `verify_gate_error(...)`: cualquier
+imposibilidad de verificar rechaza con `exit 1`; un no-op sin ediciones sigue
+permitido. Test de tabla con 5 casos. Lección: fail-closed significa que la
+ausencia de verificación no es un aprobado; los untracked siguen fuera del
+diff y se rechazan si hubo ediciones. L-2026-208.
+
+## 2026-12-23 — Capacidad antes de gastar GPU
+
+El ciclo 21 (LoRA solo capas 16–23) fue rechazado con id 3/32 frente a 13/32
+(p=0,002). La causa no fue el azar: 2 932 736 parámetros entrenables frente a
+8 798 208 del mejor (33 %) y train_loss 0,186 frente a 0,090. El servicio gastó
+~40 min de GPU en una hipótesis condenada por capacidad. Se añadió
+`--trainable-only` y un preflight en CPU: si la hipótesis baja del 50 % del
+mejor, se registra `omitida_capacidad` y el ciclo sigue con la configuración
+completa. El ciclo 22 omitió `attn_only` (2 162 688) y siguió entrenando en
+GPU. L-2026-209.
+
+## 2026-12-23 — Desafíos de IA: formato, olvido y límites del piloto
+
+El banco de 9 desafíos de IA se validó 9/9 (stub falla, referencia pasa). La
+primera evaluación con prompt crudo daba 0/3 en la base; al usar el chat
+template del modelo instruct, la base subió a 2/3. Un LoRA entrenado con 6
+ejemplos, lr 1e-4 y 3 épocas **degradó** la base a 0/3; con lr 2e-5 y 1 época
+empató en 2/3, sin mejora. Lección: el formato de evaluación puede fabricar un
+0/3; con datos minúsculos, lr bajo evita olvido; n=3 es PRELIMINAR y no se
+eligen hiperparámetros mirando el test. L-2026-210.
+
+## 2026-12-23 — Un adaptador con 3 pasos no es un fine-tune
+
+El adaptador 1.5B empató con la base (3/3) y parecía “no aportar”. La
+investigación mostró que solo hubo 3 pasos de optimización (6 ejemplos,
+grad-accum 2, 1 época) y que la norma media de `lora_B` era 0,0031 frente a
+0,0282 del adaptador agresivo: el adaptador era prácticamente la base. Además,
+el test de 3 tareas estaba saturado (base 3/3). Lección: medir pasos, loss y
+magnitud de `lora_B` antes de atribuir a capacidad; usar test no saturado y
+≥30 pasos o más datos. L-2026-212.
+
+## 2026-12-23 — Entrené, pero no mejoré (conocimiento LAI)
+
+Se entrenó un LoRA 1.5B con 20 Q&A de LAI (200 pasos, loss 0,12). Evaluación
+retenida: base **1/8**, adaptador **0/8**. El adaptador no instaló conocimiento y
+degradó respuestas (VFE como “Very Early Detection”, EIG como “Eigenvector”).
+No fue el scorer: las respuestas son factualmente erróneas. Lección: 20 ejemplos
+no bastan para conocimiento factual; para el conocimiento del proyecto usar RAG
+con citas y, si se insiste en fine-tuning, ≥200 Q&A verificados, validación y
+control de olvido, con pre-registro. L-2026-213.
+
+## 2026-12-23 — Ajustar hiperparámetros no sustituye datos
+
+Se entrenó un 1.5B con receta ajustada (24 train/5 val, r16, lr 2e-5, early
+stop) y adaptadores enfocados por dominio. En 9 tareas de IA + 12 preguntas LAI,
+base, combinado, enfocado y 3B dieron exactamente **4/21**, con **0
+discordancias**. El test no estaba saturado: los cuatro fallan lo mismo. La
+especialización evitó el olvido, pero no añadió capacidad; el 3B tampoco mejoró.
+Lección: con 24 ejemplos, el siguiente paso son más datos verificados y RAG con
+citas, no otro barrido de hiperparámetros ni elegir checkpoint mirando el test.
+L-2026-214.
+
+## 2026-12-23 — La estrategia por familia sí crea capacidad
+
+Con 24 ejemplos mezclados no hubo mejora (4/21). Se cambió a un currículo de
+160 instancias de 4 familias (40 por familia) con especificación+ejemplo y
+checks ocultos, y 40 instancias retenidas. El adaptador 1.5B pasó de **15/40 a
+31/40** (McNemar p=0,00154): linear 0→10, relu 0→10, sgd 10→10, mlp 5→1. La
+mejora es real dentro de las familias, no generalización a funciones nuevas; la
+regresión de mlp muestra que hay que balancear/validar por familia. L-2026-215.
+
+## 2026-12-23 — Aclarar rigor estadístico sin reescribir resultados
+
+Las mediciones primarias tenían límites que podían leerse de más: H4 usaba un
+criterio puntual pre-registrado y no un test formal de no-inferioridad; H2 y H3
+no reportaban pares `b/c`; el servicio reportaba p-valores nominales sin nota de
+multiplicidad y su snapshot 2/16 estaba desactualizado frente a `state.json`
+(ciclo 30, `phase="error"`); el Roadmap mezclaba estado de implementación con
+banda de nota; y RAPL figuraba como «resuelto» pese a que el test está
+`#[ignore]` y depende de `powercap` legible. Lección: una aclaración documental
+acotada puede corregir la lectura sin tocar reglas, pre-registros ni notas;
+declarar el tipo de criterio, publicar `b/c` o decir que faltan, corregir
+multiplicidad y distinguir estado vivo de snapshot histórico. L-2026-217.
+
+## 2026-12-23 — Una cola vacía no es una hipótesis
+
+Al agotarse las hipótesis, `next_hypothesis` devolvió `None` y el bloque de
+preflight de capacidad siguió ejecutando `hypothesis.get`, provocando
+`'NoneType' object has no attribute 'get'` cada hora y dejando el servicio en
+`phase=error`. Se añadió `capacity_knobs_of(None) == set()` y un test; el
+servicio debe declarar “sin hipótesis/revisión”, no seguir el bucle. L-2026-216.

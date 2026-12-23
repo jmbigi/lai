@@ -2,6 +2,9 @@
 
 ## Reglas propias
 
+- **Regla Primera** — Prioridad de objeto: lai debe saber, investigar y
+  entrenar, antes que cualquier otra actividad, sobre IA, agentes y arneses
+  (harnesses). Es el objeto principal del proyecto; no deroga la Regla 0.
 - **Regla 0** — Soberanía local: sin cloud obligatorio, API keys ni cuentas
   externas. Es la restricción superior del proyecto.
 - **Regla 4** — La salida de `lai` se genera con modelo local.

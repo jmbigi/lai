@@ -24,9 +24,7 @@ def _has_signal(case: dict) -> bool:
         return True
     if (case.get("content") or "").strip():
         return True
-    if "<tool_call" in (case.get("raw_generated") or ""):
-        return True
-    return False
+    return "<tool_call" in (case.get("raw_generated") or "")
 
 
 def test_every_case_has_at_least_one_signal():

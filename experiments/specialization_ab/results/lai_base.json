@@ -1,0 +1,123 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": null,
+  "n": 8,
+  "passed": 1,
+  "pass_rate": 0.125,
+  "rows": [
+    {
+      "id": "lai_rule0",
+      "pass": false,
+      "missing": [
+        [
+          "local"
+        ],
+        [
+          "nube",
+          "cloud"
+        ],
+        [
+          "cuentas",
+          "claves",
+          "api"
+        ]
+      ],
+      "answer": "Lo siento, pero no tengo información específica sobre una \"Regla 0\" en particular que pueda proporcionar detalles detallados o contexto. La Regla 0 es un concepto comúnmente asociado con el software libre y los derechos de autor, pero sin más contexto, no puedo afirmar con certeza qué se prohibe específicamente.\n\nEn general, la Regla"
+    },
+    {
+      "id": "lai_local_url",
+      "pass": true,
+      "missing": [],
+      "answer": "Lo siento por la confusión, pero parece que hay un error en tu pregunta. No existe una función llamada `is_local_url` en Python o en otros lenguajes de programación comunes.\n\nSin embargo, si estás tratando de verificar si una URL es local (es decir, está dentro del mismo dominio), puedes hacerlo utilizando el método `urlparse`"
+    },
+    {
+      "id": "lai_hierarchy",
+      "pass": false,
+      "missing": [
+        [
+          "arbol"
+        ],
+        [
+          "fases"
+        ],
+        [
+          "pasos"
+        ]
+      ],
+      "answer": "Hierarchy.rs is a Rust crate that provides tools for working with hierarchical data structures in Rust. It includes features such as:\n\n1. A `Tree` struct and associated methods for creating and manipulating tree-like data structures.\n\n2. An `IndexMap` type that allows you to create index-based maps from trees.\n\n3. Support for various operations on trees, including traversal (in-order, pre-order,"
+    },
+    {
+      "id": "lai_eig",
+      "pass": false,
+      "missing": [
+        [
+          "free energy",
+          "energia libre"
+        ],
+        [
+          "information gain",
+          "ganancia de informacion"
+        ]
+      ],
+      "answer": "VFE, EFE y EIG son términos relacionados con la seguridad de las comunicaciones en Internet:\n\n1. VFE (Very Early Detection): Es una técnica que permite detectar ataques cibernéticos muy temprano, antes de que puedan causar daños significativos.\n\n2. EFE (Early Forensic Evidence): Refiere a los datos o evid"
+    },
+    {
+      "id": "lai_swe_report",
+      "pass": false,
+      "missing": [
+        [
+          "wilson"
+        ],
+        [
+          "denominador"
+        ],
+        [
+          "preliminar"
+        ]
+      ],
+      "answer": "La tasa de SWE-Bench (Software Quality Engineering Benchmark) es un indicador que mide la eficiencia y el rendimiento del software en términos de calidad. Para reportar esta tasa, puedes seguir estos pasos:\n\n1. Definir los criterios: Primero, debes definir claramente qué aspectos consideras relevantes para medir"
+    },
+    {
+      "id": "lai_landlock",
+      "pass": false,
+      "missing": [
+        [
+          "escritura"
+        ],
+        [
+          "kernel"
+        ]
+      ],
+      "answer": "Landlock es un sistema de seguridad que se utiliza para limitar el acceso a una máquina virtual o servidor en una red local. Este sistema opera principalmente en Linux y se basa en la implementación del protocolo TCP/IP.\n\nEn términos generales, Landlock confina los accesos alrededor de una máquina virtual o servidor utilizando bloques de acceso específicos (locks) en"
+    },
+    {
+      "id": "lai_lora",
+      "pass": false,
+      "missing": [
+        [
+          "adaptador"
+        ],
+        [
+          "parametros"
+        ]
+      ],
+      "answer": "LoRA (Low-Rank Adaptation) es una técnica de aprendizaje automático que se utiliza para mejorar la eficiencia y el rendimiento de modelos de redes neuronales profundas. Aquí te explico más sobre lo que es LoRA y por qué se usa:\n\n1. Introducción:\n   - Es un enfoque simplificado del entrenamiento de modelos grandes."
+    },
+    {
+      "id": "lai_rule13",
+      "pass": false,
+      "missing": [
+        [
+          "registro"
+        ],
+        [
+          "run_id"
+        ],
+        [
+          "inmutable"
+        ]
+      ],
+      "answer": "Lo siento, pero no tengo información específica sobre \"Regla 13\" en el contexto de una corrida de software (SWE). La corrida de software es un proceso que se utiliza en la industria del desarrollo de software para asegurar que los sistemas y aplicaciones funcionen correctamente antes de ser lanzados al mercado.\n\nSin embargo, puedo proporcionarte algunos puntos generales sobre"
+    }
+  ]
+}

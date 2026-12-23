@@ -1,0 +1,82 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": "experiments/specialization_ab/adapter_code",
+  "split": "test",
+  "n": 9,
+  "passed": 3,
+  "pass_rate": 0.3333333333333333,
+  "rows": [
+    {
+      "id": "ai_maxpool2d",
+      "kind": "capa",
+      "pass": true,
+      "generated_chars": 777,
+      "code": "import math\n\ndef maxpool2d(matrix):\n    rows = len(matrix)\n    cols = len(matrix[0])\n    \n    if not (rows % 2 == 0 and cols % 2 == 0):\n        raise ValueError(\"Matrix size must be even.\")\n    \n    reduced_rows = rows // 2\n    reduced_cols = cols // 2\n    \n    result_matrix = []\n    for i in range(reduced_rows):\n        row = []\n        for j in range(reduced_cols):\n            local_max = float('-inf')\n            for r in range(i * 2, min((i + 1) * 2, rows)):\n                for c in range(j * 2, min((j + 1) * 2, cols)):\n                    current_value = matrix[r][c]\n                    if current_value > local_max:\n                        local_max = current_value\n            row.append(local_max)\n        result_matrix.append(row)\n    \n    return result_matrix\n",
+      "check_output": ""
+    },
+    {
+      "id": "ai_layernorm",
+      "kind": "capa",
+      "pass": true,
+      "generated_chars": 181,
+      "code": "import math\n\ndef layernorm(x, eps=1e-5):\n    mean = sum(x) / len(x)\n    var = sum((xi - mean) ** 2 for xi in x) / len(x)\n    return [(xi - mean) / math.sqrt(var + eps) for xi in x]\n",
+      "check_output": ""
+    },
+    {
+      "id": "ai_attention_score",
+      "kind": "arquitectura",
+      "pass": true,
+      "generated_chars": 128,
+      "code": "import math\n\ndef attention_score(q, k):\n    len_q = len(q)\n    return sum(q[i] * k[i] for i in range(len_q)) / math.sqrt(len_q)\n",
+      "check_output": ""
+    },
+    {
+      "id": "ai_linear_backward",
+      "kind": "red_neuronal",
+      "pass": false,
+      "generated_chars": 369,
+      "code": "def linear_backward(dout, x, w):\n    dx = [None for _ in range(len(w))]\n    dw = [[0 for _ in range(len(x[0]))] for _ in range(len(w))]\n    db = [0 for _ in range(len(w))]\n\n    for i in range(len(w)):\n        for j in range(len(x[0])):\n            dx[i] += w[i][j] * dout[j]\n            dw[i][j] += dout[j] * x[i][j]\n            db[i] += dout[j]\n\n    return dx, dw, db\n",
+      "check_output": "\", line 3, in linear_backward\n    dw = [[0 for _ in range(len(x[0]))] for _ in range(len(w))]\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/eval_ai_linear_backward_4uv0rnyc/linear_bw.py\", line 3, in <listcomp>\n    dw = [[0 for _ in range(len(x[0]))] for _ in range(len(w))]\n                            ^^^^^^^^^\nTypeError: object of type 'float' has no len()\n"
+    },
+    {
+      "id": "ai_attention_softmax",
+      "kind": "arquitectura",
+      "pass": false,
+      "generated_chars": 357,
+      "code": "import math\n\ndef attention_softmax(q, keys, values):\n    scores = [(q_i * k_i) / math.sqrt(len(q)) for q_i, k_i in zip(q, keys)]\n    probabilities = [math.exp(score) for score in scores]\n    sum_probabilities = sum(probabilities)\n    weighted_values = [prob / sum_probabilities * v for prob, v in zip(probabilities, values)]\n    return sum(weighted_values)\n",
+      "check_output": "[(q_i * k_i) / math.sqrt(len(q)) for q_i, k_i in zip(q, keys)]\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/eval_ai_attention_softmax_80a58lh9/attn_softmax.py\", line 4, in <listcomp>\n    scores = [(q_i * k_i) / math.sqrt(len(q)) for q_i, k_i in zip(q, keys)]\n               ~~~~^~~~~\nTypeError: can't multiply sequence by non-int of type 'float'\n"
+    },
+    {
+      "id": "ai_batchnorm",
+      "kind": "capa",
+      "pass": false,
+      "generated_chars": 216,
+      "code": "import math\n\ndef batchnorm(x, eps=1e-5):\n    mean = sum(x) / len(x)\n    std_dev = math.sqrt(sum((xi - mean) ** 2 for xi in x) / len(x))\n    return [[(xi - mean) / (std_dev + eps) if std_dev != 0 else 0] for xi in x]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/eval_ai_batchnorm_h_t52mkg/_check.py\", line 4, in <module>\n    got = f([[1, 2], [3, 4]])\n          ^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/eval_ai_batchnorm_h_t52mkg/bn.py\", line 4, in batchnorm\n    mean = sum(x) / len(x)\n           ^^^^^^\nTypeError: unsupported operand type(s) for +: 'int' and 'list'\n"
+    },
+    {
+      "id": "ai_attention_mask",
+      "kind": "arquitectura",
+      "pass": false,
+      "generated_chars": 366,
+      "code": "import math\n\ndef attention_masked(scores, mask):\n    scores_expanded = scores.unsqueeze(1)\n    mask_expanded = mask.unsqueeze(-1)\n    \n    masked_scores = scores_expanded * mask_expanded\n    \n    max_score = masked_scores.max(dim=-1)[0]\n    exp_scores = max_score.exp()\n    normalized_scores = masked_scores / exp_scores\n    \n    return normalized_scores.squeeze(1)\n",
+      "check_output": "0/eval_ai_attention_mask_27_hyg3h/_check.py\", line 4, in <module>\n    w = f([1.0, 2.0, 3.0], [True, False, True])\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/eval_ai_attention_mask_27_hyg3h/attn_mask.py\", line 4, in attention_masked\n    scores_expanded = scores.unsqueeze(1)\n                      ^^^^^^^^^^^^^^^^\nAttributeError: 'list' object has no attribute 'unsqueeze'\n"
+    },
+    {
+      "id": "ai_conv2d_stride2",
+      "kind": "capa",
+      "pass": false,
+      "generated_chars": 562,
+      "code": "import math\n\ndef conv2d_stride2(x, kernel):\n    output_height = math.floor((len(x[0]) - 1) / 2 + 1)\n    output_width = math.floor((len(x) - 1) / 2 + 1)\n\n    result = []\n    for i in range(output_height):\n        row = []\n        for j in range(output_width):\n            pixel_sum = 0\n            for k in range(2):\n                for l in range(2):\n                    if (i + k < len(x) and j + l < len(x[0])):\n                        pixel_sum += x[i + k][j + l] * kernel[k][l]\n            row.append(pixel_sum)\n        result.append(row)\n\n    return result\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/eval_ai_conv2d_stride2_xueriqja/_check.py\", line 6, in <module>\n    assert f(x, k) == [[7, 11], [23, 27]], f(x, k)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: [[7, 9], [15, 17]]\n"
+    },
+    {
+      "id": "ai_conv2d_valid",
+      "kind": "capa",
+      "pass": false,
+      "generated_chars": 599,
+      "code": "import math\n\ndef conv2d_valid(x, kernel):\n    output_height = math.floor((len(x[0]) - kernel.shape[0] + 2) / 2)\n    output_width = math.floor((len(x) - kernel.shape[1] + 2) / 2)\n\n    result = []\n    for i in range(output_height):\n        row = []\n        for j in range(output_width):\n            pixel_sum = sum(\n                [\n                    sum(row[i * 2 + k][j * 2 + l])\n                    for k in range(kernel.shape[0])\n                    for l in range(kernel.shape[1])\n                ]\n            )\n            row.append(pixel_sum)\n        result.append(row)\n\n    return result\n",
+      "check_output": "r/1000/eval_ai_conv2d_valid_31o79b5m/_check.py\", line 6, in <module>\n    assert f(x, k) == [[-4, -4], [-4, -4]]\n           ^^^^^^^\n  File \"/tmp/user/1000/eval_ai_conv2d_valid_31o79b5m/conv.py\", line 4, in conv2d_valid\n    output_height = math.floor((len(x[0]) - kernel.shape[0] + 2) / 2)\n                                            ^^^^^^^^^^^^\nAttributeError: 'list' object has no attribute 'shape'\n"
+    }
+  ]
+}

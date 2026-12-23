@@ -1,0 +1,31 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-0.5B-Instruct",
+  "adapter": null,
+  "split": "test",
+  "n": 3,
+  "passed": 0,
+  "pass_rate": 0.0,
+  "rows": [
+    {
+      "id": "ai_maxpool2d",
+      "kind": "capa",
+      "pass": false,
+      "generated_chars": 730,
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/eval_ai_maxpool2d_1wpc_fni/_check.py\", line 3, in <module>\n    from pool import maxpool2d as f\n  File \"/tmp/user/1000/eval_ai_maxpool2d_1wpc_fni/pool.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "ai_layernorm",
+      "kind": "capa",
+      "pass": false,
+      "generated_chars": 16,
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/eval_ai_layernorm_e2xa5bvo/_check.py\", line 3, in <module>\n    from norm import layernorm as f\nImportError: cannot import name 'layernorm' from 'norm' (/tmp/user/1000/eval_ai_layernorm_e2xa5bvo/norm.py)\n"
+    },
+    {
+      "id": "ai_attention_score",
+      "kind": "arquitectura",
+      "pass": false,
+      "generated_chars": 284,
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/eval_ai_attention_score_j11okby7/_check.py\", line 3, in <module>\n    from attn import attention_score as f\nImportError: cannot import name 'attention_score' from 'attn' (/tmp/user/1000/eval_ai_attention_score_j11okby7/attn.py)\n"
+    }
+  ]
+}

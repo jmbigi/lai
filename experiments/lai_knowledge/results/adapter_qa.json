@@ -1,0 +1,128 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": "experiments/lai_knowledge/adapter_15b",
+  "n": 8,
+  "passed": 0,
+  "pass_rate": 0.0,
+  "rows": [
+    {
+      "id": "lai_rule0",
+      "pass": false,
+      "missing": [
+        [
+          "local"
+        ],
+        [
+          "nube",
+          "cloud"
+        ],
+        [
+          "cuentas",
+          "claves",
+          "api"
+        ]
+      ],
+      "answer": "No se permite ninguna afirmación que sea contraria al conocimiento generalmente aceptado de la física y la química aplicada a los sistemas biológicos, ni a la evidencia disponible sobre el origen y evolución del ser humano; tampoco se permite cualquier otra afirmación que pueda ser utilizada para promover posiciones políticas u otras ideas subjetivas."
+    },
+    {
+      "id": "lai_local_url",
+      "pass": false,
+      "missing": [
+        [
+          "endpoint",
+          "url"
+        ]
+      ],
+      "answer": "Permite que el modelo localice y cargue los pesos de un checkpoint local en lugar del servidor."
+    },
+    {
+      "id": "lai_hierarchy",
+      "pass": false,
+      "missing": [
+        [
+          "arbol"
+        ],
+        [
+          "fases"
+        ],
+        [
+          "pasos"
+        ]
+      ],
+      "answer": "El archivo `hierarchy.rs` es un archivo de plantilla que genera el código fuente para la jerarquía de tipos en Rust."
+    },
+    {
+      "id": "lai_eig",
+      "pass": false,
+      "missing": [
+        [
+          "free energy",
+          "energia libre"
+        ],
+        [
+          "information gain",
+          "ganancia de informacion"
+        ]
+      ],
+      "answer": "VFE: Variance-based faulty extraction; EFE: Eigenvalue-based faulty extraction; EIG: Eigenvector-based faulty extraction."
+    },
+    {
+      "id": "lai_swe_report",
+      "pass": false,
+      "missing": [
+        [
+          "wilson"
+        ],
+        [
+          "denominador"
+        ],
+        [
+          "preliminar"
+        ]
+      ],
+      "answer": "La tasa de SWE-Bench es la cantidad de solicitudes que un modelo puede procesar en un segundo, con el objetivo de medir su rendimiento y capacidad para manejar grandes volúmenes de datos. Se calcula como:\n\nTasa = Número de solicitudes / Tiempo (en segundos)\n\nPor ejemplo, si un modelo procesa 100 solicitudes"
+    },
+    {
+      "id": "lai_landlock",
+      "pass": false,
+      "missing": [
+        [
+          "escritura"
+        ],
+        [
+          "kernel"
+        ]
+      ],
+      "answer": "El espacio de nombres y el código fuente; no la ejecución del programa."
+    },
+    {
+      "id": "lai_lora",
+      "pass": false,
+      "missing": [
+        [
+          "adaptador"
+        ],
+        [
+          "parametros"
+        ]
+      ],
+      "answer": "LoRA (Low-Rank Adaptation) es una técnica de adaptación que permite entrenar modelos grandes en tiempo real con datos pequeños."
+    },
+    {
+      "id": "lai_rule13",
+      "pass": false,
+      "missing": [
+        [
+          "registro"
+        ],
+        [
+          "run_id"
+        ],
+        [
+          "inmutable"
+        ]
+      ],
+      "answer": "El código debe ser funcional y no depender de variables externas (como el estado del programa)."
+    }
+  ]
+}

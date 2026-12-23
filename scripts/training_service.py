@@ -19,6 +19,7 @@ El estado vive en experiments/especializacion/service/.
 from __future__ import annotations
 
 import argparse
+import copy
 import fcntl
 import hashlib
 import json
@@ -52,6 +53,12 @@ BASE_GGUF = Path("/home/kubuntu/models/gguf/qwen2.5-0.5b-instruct-q4_k_m.gguf")
 OLLAMA_URL = "http://127.0.0.1:11434/v1"
 LAI = ROOT / "lai_rust" / "target" / "release" / "lai"
 TRAIN_SCRIPT = ROOT / "experiments" / "especializacion" / "train_lora.py"
+
+# Estrategia 2026-12-23: no entrenar una hipótesis que reduzca la capacidad
+# por debajo del 50 % del adaptador promovido. El ciclo 21 (capas 16–23) usó
+# 2,93 M parámetros frente a 8,8 M del mejor y degradó id 13→3 (p=0,002); el
+# preflight evita repetir ese fallo. Es un suelo, no un objetivo de calidad.
+MIN_TRAINABLE_RATIO = 0.5
 CONVERT_SCRIPT = Path("/home/kubuntu/llama.cpp/convert_lora_to_gguf.py")
 DATA_FLYWHEEL = ROOT / "scripts" / "data_flywheel.py"
 RECOVERY = ROOT / "scripts" / "recovery_flywheel.py"
@@ -220,10 +227,21 @@ def active_pipelines() -> list[str]:
 
 
 def wait_for_resources(state: dict, gpu_min_mb: int) -> bool:
+    """Espera hasta que haya GPU suficiente o se solicite parar.
+
+    No abandona tras 10 minutos: un servicio persistente debe seguir esperando
+    (un profesor 7B retenido por Ollama puede tardar en descargarse). Se
+    re-comprueba cada 10 s y se registra un latido cada minuto.
+    """
+    waited = 0
     while not STOP:
         free = gpu_free_mb()
         busy = active_pipelines()
         if free is not None and free >= gpu_min_mb and not busy:
+            if state.get("wait_reason") is not None:
+                state["wait_reason"] = None
+                save_state(state)
+                log(f"recursos disponibles: gpu_libre={free} MB")
             return True
         state["phase"] = "waiting_resources"
         state["wait_reason"] = {
@@ -232,11 +250,13 @@ def wait_for_resources(state: dict, gpu_min_mb: int) -> bool:
             "busy": busy[:3],
         }
         save_state(state)
-        log(f"esperando recursos: gpu_libre={free} MB (necesita {gpu_min_mb}), ocupados={busy[:2]}")
-        for _ in range(60):
-            if STOP:
-                return False
-            time.sleep(10)
+        if waited % 60 == 0:
+            log(
+                f"esperando recursos: gpu_libre={free} MB "
+                f"(necesita {gpu_min_mb}), ocupados={busy[:2]}"
+            )
+        time.sleep(10)
+        waited += 10
     return False
 
 
@@ -535,7 +555,14 @@ def write_report(state: dict, payload: dict) -> None:
     atomic_write_json(SERVICE_DIR / "kpis.json", unblocker.kpi_snapshot(SERVICE_DIR))
 
 
-def promote(adapter_dir: Path, adapter_gguf: Path, metrics: dict, cycle: int, dataset_rows: int) -> dict:
+def promote(
+    adapter_dir: Path,
+    adapter_gguf: Path,
+    metrics: dict,
+    cycle: int,
+    dataset_rows: int,
+    trainable_params: int | None = None,
+) -> dict:
     BEST_DIR.mkdir(parents=True, exist_ok=True)
     target = BEST_DIR / f"cycle_{cycle}"
     if target.exists():
@@ -554,6 +581,7 @@ def promote(adapter_dir: Path, adapter_gguf: Path, metrics: dict, cycle: int, da
         "sha256_gguf": sha256_file(target / "adapter.gguf"),
         "guard": metrics,
         "dataset_rows": dataset_rows,
+        "trainable_params": trainable_params,
         "promoted_at": now(),
     }
     atomic_write_json(BEST_DIR / "current_best.json", record)
@@ -599,11 +627,130 @@ def baseline_best(state: dict) -> dict:
     return best
 
 
+def collect_only_payload(
+    cycle: int,
+    mode: str,
+    rows_before: int,
+    rows_after: int,
+    added: int,
+    train_metrics: dict,
+) -> dict:
+    """Informe del ciclo sin entrenamiento (collect_only/blocked).
+
+    `train_metrics` puede estar vacío: en este modo no se entrenó, así que los
+    campos de entrenamiento quedan en `None` en vez de provocar NameError.
+    """
+    return {
+        "cycle": cycle,
+        "decision": mode,
+        "dataset_rows_before": rows_before,
+        "dataset_rows_after": rows_after,
+        "new_rows_added": added,
+        "train": {
+            "samples_used": train_metrics.get("samples_used"),
+            "skipped_truncated": train_metrics.get("skipped_truncated"),
+            "train_loss": train_metrics.get("train_loss"),
+            "train_runtime_s": train_metrics.get("train_runtime_s"),
+        },
+        "markdown": (
+            f"- Ciclo {cycle}: modo **{mode}**; +{added} filas verificadas, "
+            "entrenamiento pausado hasta revisión.\n"
+        ),
+    }
+
+
+def capacity_knobs_of(hypothesis: dict | None) -> set[str]:
+    """Knobs de capacidad de una hipótesis; vacío si no hay hipótesis."""
+    if not hypothesis:
+        return set()
+    return {"rank", "layers_to_transform", "target_modules"} & set(
+        hypothesis.get("knob", {})
+    )
+
+
+def capacity_ok(
+    trainable_params: int | None,
+    baseline_params: int | None,
+    ratio: float = MIN_TRAINABLE_RATIO,
+) -> bool:
+    """¿La hipótesis conserva al menos `ratio` de la capacidad del mejor?
+
+    Sin medición no se aprueba (fail-closed). Sin baseline no se puede juzgar:
+    se deja pasar para no bloquear el servicio en el primer arranque.
+    """
+    if trainable_params is None:
+        return False
+    if not baseline_params or baseline_params <= 0:
+        return True
+    return trainable_params >= ratio * baseline_params
+
+
+def baseline_trainable_params(state: dict) -> int | None:
+    """Parámetros entrenables del mejor promovido (estado o metrics del ciclo)."""
+    best = state.get("best") or {}
+    value = best.get("trainable_params")
+    if isinstance(value, int) and value > 0:
+        return value
+    cycle = best.get("cycle")
+    if isinstance(cycle, int):
+        path = CANDIDATES / f"cycle_{cycle:04d}" / "metrics.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            value = data.get("trainable_params")
+            return int(value) if value else None
+        except (OSError, ValueError, TypeError):
+            return None
+    return None
+
+
+def preflight_trainable_params(args: argparse.Namespace, work: Path) -> int | None:
+    """Construye el LoRA de la hipótesis sin entrenar y cuenta sus parámetros."""
+    out = work / "preflight"
+    log_path = work / "preflight.log"
+    cmd = [
+        sys.executable,
+        str(TRAIN_SCRIPT),
+        "--model",
+        str(BASE_MODEL),
+        "--train",
+        str(DATASET),
+        "--out",
+        str(out),
+        "--device",
+        "cpu",
+        "--trainable-only",
+        "--rank",
+        str(args.rank),
+        "--alpha",
+        str(args.rank * 2),
+    ]
+    if getattr(args, "target_modules", ""):
+        cmd += ["--target-modules", args.target_modules]
+    if getattr(args, "layers_to_transform", ""):
+        cmd += ["--layers-to-transform", args.layers_to_transform]
+    code = run(cmd, 180, log_path)
+    if code != 0:
+        return None
+    try:
+        text = log_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    for line in reversed(text.splitlines()):
+        line = line.strip()
+        if line.startswith("{") and "trainable_params" in line:
+            try:
+                return int(json.loads(line)["trainable_params"])
+            except (ValueError, KeyError, TypeError):
+                return None
+    return None
+
+
 def run_cycle(state: dict, args: argparse.Namespace) -> None:
     cycle = int(state.get("cycle", 0)) + 1
     state["cycle"] = cycle
     state["phase"] = "collect"
     save_state(state)
+    default_args = copy.deepcopy(args)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     work = SERVICE_DIR / "work" / f"cycle_{cycle:04d}"
     work.mkdir(parents=True, exist_ok=True)
@@ -633,12 +780,52 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
                 args.lr = str(knob["lr"])
             if "rank" in knob:
                 args.rank = int(knob["rank"])
+            if "target_modules" in knob:
+                args.target_modules = str(knob["target_modules"])
+            if "layers_to_transform" in knob:
+                args.layers_to_transform = str(knob["layers_to_transform"])
             if "max_seq_len" in knob:
                 args.max_seq_len = int(knob["max_seq_len"])
             if knob.get("resume_best"):
                 args._resume_best = True
             if "dropout" in knob:
                 args.dropout = float(knob["dropout"])
+        if hypothesis is None:
+            log("sin hipótesis pendientes; requiere revisión humana")
+        if capacity_knobs_of(hypothesis):
+            baseline_params = baseline_trainable_params(state)
+            measured = preflight_trainable_params(args, work)
+            if not capacity_ok(measured, baseline_params):
+                log(
+                    f"ciclo {cycle}: hipótesis {hypothesis['hypothesis_id']} "
+                    f"omitida por capacidad ({measured} < "
+                    f"{MIN_TRAINABLE_RATIO:.0%} de {baseline_params})"
+                )
+                research_miner.record_result(
+                    SERVICE_DIR,
+                    {
+                        "hypothesis_id": hypothesis["hypothesis_id"],
+                        "cycle": cycle,
+                        "variable": hypothesis["variable"],
+                        "knob": hypothesis.get("knob", {}),
+                        "prediction": hypothesis["prediction"],
+                        "falsation": hypothesis["falsation"],
+                        "source": hypothesis["source"],
+                        "outcome": "omitida_capacidad",
+                        "trainable_params": measured,
+                        "baseline_trainable_params": baseline_params,
+                        "at": now(),
+                    },
+                )
+                state["research"] = {
+                    "hypothesis": hypothesis["hypothesis_id"],
+                    "skipped": "capacidad",
+                    "trainable_params": measured,
+                    "baseline_trainable_params": baseline_params,
+                }
+                save_state(state)
+                hypothesis = None
+                args = copy.deepcopy(default_args)
     lr = getattr(args, "lr", "5e-5")
 
     # 1) datos nuevos verificados
@@ -674,23 +861,14 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
 
     if state.get("mode") in ("collect_only", "blocked"):
         log(f"ciclo {cycle}: modo {state.get('mode')}; datos +{added}, sin entrenar")
-        payload = {
-            "cycle": cycle,
-            "decision": state.get("mode"),
-            "dataset_rows_before": rows_before,
-            "dataset_rows_after": rows_after,
-            "new_rows_added": added,
-        "train": {
-            "samples_used": train_metrics.get("samples_used"),
-            "skipped_truncated": train_metrics.get("skipped_truncated"),
-            "train_loss": train_metrics.get("train_loss"),
-            "train_runtime_s": train_metrics.get("train_runtime_s"),
-        },
-            "markdown": (
-                f"- Ciclo {cycle}: modo **{state.get('mode')}**; +{added} filas verificadas, "
-                "entrenamiento pausado hasta revisión.\n"
-            ),
-        }
+        payload = collect_only_payload(
+            cycle,
+            str(state.get("mode")),
+            rows_before,
+            rows_after,
+            added,
+            {},
+        )
         write_report(state, payload)
         state["phase"] = "idle"
         save_state(state)
@@ -710,6 +888,10 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
         "--max-seq-len", str(args.max_seq_len), "--dropout", str(args.dropout),
         "--grad-accum", "8", "--seed", str(cycle), "--device", "cuda", "--lr", lr,
     ]
+    if getattr(args, "target_modules", ""):
+        train_cmd += ["--target-modules", args.target_modules]
+    if getattr(args, "layers_to_transform", ""):
+        train_cmd += ["--layers-to-transform", args.layers_to_transform]
     resume_best = bool(getattr(args, "_resume_best", False))
     if resume_best:
         best_dir = Path((best or {}).get("adapter_dir", ""))
@@ -815,7 +997,14 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
     accepted, reason = decide(best_metrics, cand_metrics, p_values, args.accept_policy)
     promoted = None
     if accepted:
-        record = promote(out_dir, gguf, cand_metrics, cycle, rows_after)
+        record = promote(
+            out_dir,
+            gguf,
+            cand_metrics,
+            cycle,
+            rows_after,
+            train_metrics.get("trainable_params"),
+        )
         promoted = record
         state["best"] = record
         state["accepted"] = int(state.get("accepted", 0)) + 1
@@ -833,6 +1022,8 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
         "dataset_rows_after": rows_after,
         "new_rows_added": added,
         "best": best_metrics,
+        "best_stored": best.get("guard"),
+        "baseline_remeasured": best_metrics,
         "candidate": cand_metrics,
         "accepted": accepted,
         "reason": reason,
@@ -845,7 +1036,9 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
             f"- Entrenamiento: usadas {train_metrics.get('samples_used')}, "
             f"omitidas por truncado {train_metrics.get('skipped_truncated')}, "
             f"loss {train_metrics.get('train_loss')}\n"
-            f"- Mejor: id={best_metrics['id']}/32, style={best_metrics['style']}/32, "
+            f"- Mejor promovido (ciclo {best.get('cycle')}): {best.get('guard')}\n"
+            f"- Base re-medida en esta corrida (se usa para decidir): "
+            f"id={best_metrics['id']}/32, style={best_metrics['style']}/32, "
             f"ood={best_metrics.get('ood')}/32, family={best_metrics.get('family')}/32\n"
             f"- Candidato: id={cand_metrics['id']}/32, style={cand_metrics['style']}/32, "
             f"ood={cand_metrics.get('ood')}/32, family={cand_metrics.get('family')}/32\n"
@@ -874,6 +1067,7 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
             "falsation": hypothesis["falsation"],
             "source": hypothesis["source"],
             "best": best_metrics,
+            "best_stored": best.get("guard"),
             "candidate": cand_metrics,
             "outcome": "a_favor" if accepted else "en_contra",
             "mcnemar_p_id": basic.get("mcnemar_p"),
@@ -943,6 +1137,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-new", type=int, default=24)
     parser.add_argument("--max-recovery", type=int, default=16)
     parser.add_argument("--rank", type=int, default=16)
+    parser.add_argument(
+        "--target-modules",
+        default="",
+        help="Módulos lineales con LoRA (vacío = default del trainer)",
+    )
+    parser.add_argument(
+        "--layers-to-transform",
+        default="",
+        help="Capas con LoRA: '16-23', '12,14' (vacío = todas)",
+    )
     parser.add_argument("--max-seq-len", type=int, default=256)
     parser.add_argument("--dropout", type=float, default=0.05)
     parser.add_argument("--gpu-min-mb", type=int, default=4500)
@@ -1004,6 +1208,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         while not STOP:
             heartbeat(state)
+            # Un profesor 7B puede seguir cargado tras la evaluación anterior;
+            # descargarlo antes de medir la GPU evita esperas de hasta 10 min.
+            unload_teacher()
             if not wait_for_resources(state, args.gpu_min_mb):
                 break
             try:

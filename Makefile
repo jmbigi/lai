@@ -1,4 +1,4 @@
-.PHONY: help check metarules autonomy-scores docs-check docs-fix lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check active-inference-check gateway-check sandbox-check swe-estimate swe-register swe-registry vuln-check osv-audit
+.PHONY: help check metarules autonomy-scores docs-check docs-fix lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check active-inference-check gateway-check sandbox-check swe-estimate swe-register swe-registry vuln-check osv-audit tests-planning-ab tests-ai-challenges
 
 # Default target
 help:
@@ -12,6 +12,8 @@ help:
 	@echo "  tests-rapl    Run the real RAPL test (needs readable powercap)"
 	@echo "  tests-services  Run integration tests against llama.cpp/gateway"
 	@echo "  tests-estancamiento  E2E stagnation campaign with scripted model (n=40, ~7 min)"
+	@echo "  tests-planning-ab  Pre-registered flat vs hierarchical n=30 with mock (no GPU, ~6 min)"
+	@echo "  tests-ai-challenges  Validate AI challenge bank (stub fails, reference passes)"
 	@echo "  measure-toolcall  Measured tool-call accuracy n=105 (needs Ollama qwen2.5-coder:7b)"
 	@echo "  compare-agents  Real lai vs opencode comparison (same local model)"
 	@echo "  ablate        E0-E8 ablations with a frozen tree"
@@ -80,6 +82,14 @@ tests-services:
 # Campaña e2e de estancamiento con modelo guionizado (n=40, ~7 min, sin GPU).
 tests-estancamiento:
 	cd lai_rust && cargo test --test stagnation_battery -- --ignored
+
+# A/B pre-registrado plano vs jerárquico n=30 con mock (sin GPU, ~6 min).
+tests-planning-ab:
+	cd lai_rust && cargo test --test planning_ab_battery -- --ignored --nocapture
+
+# Desafíos de IA: regenera el banco y exige stub falla / referencia pasa.
+tests-ai-challenges:
+	cd experiments/ai_challenges && python3 bank.py && python3 validate.py
 
 # Medición pre-registrada de tool calling con modelo local (n=105, requiere Ollama).
 measure-toolcall:

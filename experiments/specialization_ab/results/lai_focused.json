@@ -1,0 +1,123 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": "experiments/specialization_ab/adapter_knowledge",
+  "n": 8,
+  "passed": 1,
+  "pass_rate": 0.125,
+  "rows": [
+    {
+      "id": "lai_rule0",
+      "pass": false,
+      "missing": [
+        [
+          "local"
+        ],
+        [
+          "nube",
+          "cloud"
+        ],
+        [
+          "cuentas",
+          "claves",
+          "api"
+        ]
+      ],
+      "answer": "La regla 0 de Turing dice que cualquier máquina de Turing puede ser simbolizada por una función lambda (f) y un conjunto finito de estados (Q). No permite el uso de variables o funciones en las fórmulas; solo se permiten operadores lógicos y aritméticos."
+    },
+    {
+      "id": "lai_local_url",
+      "pass": true,
+      "missing": [],
+      "answer": "La función `is_local_url` es una herramienta útil para verificar si un URL se refiere a un recurso local (en el mismo directorio o subdirectorio) en lugar de un recurso externo. Esto puede ser importante para asegurar que los archivos estén disponibles y no se produzcan errores al intentar acceder a ellos.\n\nAquí hay algunos puntos clave sobre"
+    },
+    {
+      "id": "lai_hierarchy",
+      "pass": false,
+      "missing": [
+        [
+          "arbol"
+        ],
+        [
+          "fases"
+        ],
+        [
+          "pasos"
+        ]
+      ],
+      "answer": "El código fuente de la biblioteca Rust para el modelo Hierarchy; genera un archivo .rs con los datos del modelo y una función que permite acceder a ellos."
+    },
+    {
+      "id": "lai_eig",
+      "pass": false,
+      "missing": [
+        [
+          "free energy",
+          "energia libre"
+        ],
+        [
+          "information gain",
+          "ganancia de informacion"
+        ]
+      ],
+      "answer": "VFE: Variance-based sensitivity analysis (varianza explicativa)\nEFE: Expected value function\nEIG: Eigenvalue decomposition"
+    },
+    {
+      "id": "lai_swe_report",
+      "pass": false,
+      "missing": [
+        [
+          "wilson"
+        ],
+        [
+          "denominador"
+        ],
+        [
+          "preliminar"
+        ]
+      ],
+      "answer": "La tasa de SWE-Bench es la cantidad de solicitudes que un sistema puede manejar por segundo (requests per second). Para reportarla, primero debes calcular el número total de solicitudes que tu sistema puede manejar en un intervalo específico (por ejemplo, 10 minutos), y luego dividir ese número entre 60 para obtener la tasa promedio por"
+    },
+    {
+      "id": "lai_landlock",
+      "pass": false,
+      "missing": [
+        [
+          "escritura"
+        ],
+        [
+          "kernel"
+        ]
+      ],
+      "answer": "El bloqueo de la entrada y salida del sistema operativo; no el código que ejecuta."
+    },
+    {
+      "id": "lai_lora",
+      "pass": false,
+      "missing": [
+        [
+          "adaptador"
+        ],
+        [
+          "parametros"
+        ]
+      ],
+      "answer": "LoRA (Low-Rank Adaptation) es una técnica de adaptación que permite aumentar la capacidad del modelo sin necesidad de reentrenarlo desde cero. Es especialmente útil para modelos grandes o complejos, como Transformers, donde el tiempo de entrenamiento puede ser prohibitivo."
+    },
+    {
+      "id": "lai_rule13",
+      "pass": false,
+      "missing": [
+        [
+          "registro"
+        ],
+        [
+          "run_id"
+        ],
+        [
+          "inmutable"
+        ]
+      ],
+      "answer": "La regla 13 de la Academia de Software Empresarial (SWE) establece que los estudiantes deben tener un plan de trabajo y un código fuente abierto."
+    }
+  ]
+}

@@ -157,6 +157,34 @@ describe what was true on their date.
 | [CAMBIOS_2026-12-22_TIMEOUT_AUTO.md](CAMBIOS_2026-12-22_TIMEOUT_AUTO.md) | `--max-seconds` ahora acota también una inferencia en vuelo; timeout HTTP ligado al presupuesto restante |
 | [CAMBIOS_2026-12-22_PLANES_INTELIGENCIA_COMPUTO.md](CAMBIOS_2026-12-22_PLANES_INTELIGENCIA_COMPUTO.md) | Plan transversal de inteligencia por cómputo y corrección de estados obsoletos del Roadmap (Temas 1, 2 y 9) |
 | [CAMBIOS_2026-12-22_CPU_SWE_MEJORAS.md](CAMBIOS_2026-12-22_CPU_SWE_MEJORAS.md) | Mejoras CPU: diagnóstico de timeout, ranking de líneas SWE, `best_line` y comprobación de entrenamiento sin GPU |
+| [CAMBIOS_2026-12-23_LINT_RUFF_6_ERRORES.md](CAMBIOS_2026-12-23_LINT_RUFF_6_ERRORES.md) | `ruff check .` de 6 a 0: exclusión de la demo `lai_rust/data/hello.py`, cierre B023 fuera del bucle y C416/SIM103 en tests |
+| [CAMBIOS_2026-12-23_REQ_EIG_TRAZABILIDAD.md](CAMBIOS_2026-12-23_REQ_EIG_TRAZABILIDAD.md) | Trazabilidad REQ-056..059 (EIG) como borrador, colisión REQ-054/055 y corrección de la ruta del ADR-0015 |
+| [CAMBIOS_2026-12-23_CENSO_REQ_N46_Y_ORACULO.md](CAMBIOS_2026-12-23_CENSO_REQ_N46_Y_ORACULO.md) | Censo de requisitos n=46 pre-registrado y protección de `conftest.py`/config de pytest como oráculo |
+| [PREREGISTRO_REQUISITOS_REALES_N46_2026-12-23.md](PREREGISTRO_REQUISITOS_REALES_N46_2026-12-23.md) | Pre-registro del censo n=46: umbrales H1–H11 y regla de no ajuste post-hoc |
+| [REVISION_SEGURIDAD_ORACULO_2026-12-23.md](REVISION_SEGURIDAD_ORACULO_2026-12-23.md) | Revisión de seguridad estática de la puerta de aceptación: hallazgos C1–C3, A1–A4, M1–M6 y estado |
+| [CAMBIOS_2026-12-23_ENTRENAMIENTO_CAPAS.md](CAMBIOS_2026-12-23_ENTRENAMIENTO_CAPAS.md) | Ablación de capas/módulos LoRA (ola 3), knobs del trainer y fix del informe `collect_only` |
+| [CAMBIOS_2026-12-23_ORACULO_BORRADOS_RUNPYTHON.md](CAMBIOS_2026-12-23_ORACULO_BORRADOS_RUNPYTHON.md) | Oráculo: `run_python` y archivos borrados entran en la foto de cambios (tests unitarios) |
+| [CAMBIOS_2026-12-23_VERIFY_FAIL_CLOSED.md](CAMBIOS_2026-12-23_VERIFY_FAIL_CLOSED.md) | `auto --verify` fail-closed: parche del working tree y rechazo si no se puede verificar |
+| [MEDICION_PLANIFICACION_AB_N30_2026-12-23.md](MEDICION_PLANIFICACION_AB_N30_2026-12-23.md) | Réplica del A/B plano vs jerárquico n=30: 30/30 ambos, 4× peticiones, 0 fallbacks |
+| [MEDICION_ESPECIALIZACION_CAPAS_2026-12-23.md](MEDICION_ESPECIALIZACION_CAPAS_2026-12-23.md) | Ciclo 21: LoRA solo en capas 16–23 empeora (id 3/32 vs 13/32, p=0,002); resultado negativo publicado |
+| [CAMBIOS_2026-12-23_ESTRATEGIA_CAPACIDAD.md](CAMBIOS_2026-12-23_ESTRATEGIA_CAPACIDAD.md) | Preflight de capacidad: omite hipótesis <50 % de parámetros del mejor antes de gastar GPU (activo en ciclo 22) |
+| [ESTRATEGIAS_ESPECIALIZACION_2026-12-23.md](ESTRATEGIAS_ESPECIALIZACION_2026-12-23.md) | Estrategias exitosas y fallidas de especialización, evidencia local y referencias primarias |
+| [CAMBIOS_2026-12-23_REGLA_PRIMERA_IA_AGENTES.md](CAMBIOS_2026-12-23_REGLA_PRIMERA_IA_AGENTES.md) | Regla Primera: prioridad oficial de saber, investigar y entrenar sobre IA, agentes y arneses |
+| [CAMBIOS_2026-12-23_DESAFIOS_IA.md](CAMBIOS_2026-12-23_DESAFIOS_IA.md) | Banco ejecutable de desafíos de IA, dataset y evaluación base vs adaptador (piloto) |
+| [MEDICION_DESAFIOS_IA_2026-12-23.md](MEDICION_DESAFIOS_IA_2026-12-23.md) | Piloto: base 2/3, adaptador agresivo 0/3 (olvido), conservador 2/3; sin mejora demostrada |
+| [PREREGISTRO_DESAFIOS_IA_2026-12-23.md](PREREGISTRO_DESAFIOS_IA_2026-12-23.md) | Pre-registro de la campaña confirmatoria n≥30 con control de olvido |
+| [PREREGISTRO_REQUISITOS_REALES_N47_2026-12-23.md](PREREGISTRO_REQUISITOS_REALES_N47_2026-12-23.md) | Censo de requisitos n=47 tras añadir REQ-062; umbrales y regla de no ajuste |
+| [INVESTIGACION_ENTRENAMIENTO_DESAFIOS_IA_2026-12-23.md](INVESTIGACION_ENTRENAMIENTO_DESAFIOS_IA_2026-12-23.md) | Causa raíz del adaptador sin mejora: 3 pasos, `lora_B`≈0,003 y test saturado; estrategia |
+| [MEDICION_LAI_KNOWLEDGE_2026-12-23.md](MEDICION_LAI_KNOWLEDGE_2026-12-23.md) | Piloto Q&A LAI: base 1/8, adaptador 0/8; el fine-tuning con 20 ejemplos no instala conocimiento |
+| [PREREGISTRO_LAI_KNOWLEDGE_2026-12-23.md](PREREGISTRO_LAI_KNOWLEDGE_2026-12-23.md) | Pre-registro confirmatorio: RAG vs fine-tuning con ≥30 preguntas y rúbrica con cita |
+| [CAMBIOS_2026-12-23_REVISION_SERVICIO_ENTRENAMIENTO.md](CAMBIOS_2026-12-23_REVISION_SERVICIO_ENTRENAMIENTO.md) | Revisión humana del casi-acierto del ciclo 22 y reanudación del servicio en `mode=train` (ciclo 24) |
+| [CAMBIOS_2026-12-23_RIGOR_ESTADISTICO_Y_ESTADO.md](CAMBIOS_2026-12-23_RIGOR_ESTADISTICO_Y_ESTADO.md) | Rigor estadístico (H4 McNemar/IC, H2/H3/H6, multiplicidad), estado vivo del servicio en error y etiquetas del Roadmap; sin cambiar notas |
+| [PREREGISTRO_MOE_VS_DENSO_2026-12-23.md](PREREGISTRO_MOE_VS_DENSO_2026-12-23.md) | Hipótesis: MoE pequeño optimizado/entrenado vs denso 3B sin optimizar; brazos, métricas y falsación |
+| [PREREGISTRO_ESPECIALIZACION_RECETA_2026-12-23.md](PREREGISTRO_ESPECIALIZACION_RECETA_2026-12-23.md) | Receta de especialización ajustada (datos, lr, rank, validación) y falsación |
+| [MEDICION_ESPECIALIZACION_RECETA_2026-12-23.md](MEDICION_ESPECIALIZACION_RECETA_2026-12-23.md) | Resultado: 4/21 en base, especializado, enfocado y 3B; 0 discordancias, sin mejora |
+| [PREREGISTRO_CURRICULUM_IA_2026-12-23.md](PREREGISTRO_CURRICULUM_IA_2026-12-23.md) | Currículo sintético por familia: 160 train / 40 test, hipótesis y falsación |
+| [MEDICION_CURRICULUM_IA_2026-12-23.md](MEDICION_CURRICULUM_IA_2026-12-23.md) | **Mejora real**: base 15/40 → adaptado 31/40 (McNemar p=0,0015); regresión mlp |
+| [EXITOS_VERIFICADOS_2026-12-23.md](EXITOS_VERIFICADOS_2026-12-23.md) | Registro de éxitos con alcance, empates y negativos; estado real del entrenamiento |
 | [PLAN_MEJORA_2026-12-21_CONTINUACION.md](PLAN_MEJORA_2026-12-21_CONTINUACION.md) | Huecos accionables del plan maestro: streaming sin fallback silencioso, arnés H9 con log íntegro y tool_errors, n=105 nativo en curso |
 | [PREREGISTRO_SWE_LOCATE_HINT_2026-12-21.md](PREREGISTRO_SWE_LOCATE_HINT_2026-12-21.md) | SWE v3: pista determinista de localización (estilo Agentless) |
 | [PREREGISTRO_SWE_PILOTO_7B_2026-12-21.md](PREREGISTRO_SWE_PILOTO_7B_2026-12-21.md) | Piloto SWE con el 7B local: ¿el fallo de edición es de tamaño o de andamiaje? |

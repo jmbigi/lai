@@ -3542,7 +3542,7 @@ Do not reply with analysis or questions — act."
             // En el perfil bash las ediciones no pasan por `validate_syntax`.
             // Se toma una foto de mtimes y se validan solo los archivos que el
             // comando cambió (una lectura no dispara nada).
-            let syntax_before = if matches!(name_str, "bash" | "run_command") {
+            let syntax_before = if tool_can_edit_files(name_str) {
                 Some(snapshot_source_mtimes(&cwd))
             } else {
                 None
@@ -3550,7 +3550,7 @@ Do not reply with analysis or questions — act."
             // Foto genérica (todas las extensiones) para el gate de edición:
             // crear `hello.txt` por shell es una edición real aunque no sea
             // código fuente, y antes `auto` se auto-rechazaba con 0 ediciones.
-            let any_files_before = if matches!(name_str, "bash" | "run_command") {
+            let any_files_before = if tool_can_edit_files(name_str) {
                 Some(snapshot_changed_files(&cwd))
             } else {
                 None
@@ -3857,11 +3857,18 @@ Do not reply with analysis or questions — act."
             if let Some(before_any) = &any_files_before {
                 if !matches!(&tool_result, crate::tools::ToolResponseType::Error { .. }) {
                     let changed_any = changed_files(&cwd, before_any);
+                    let removed_any = removed_files(before_any);
                     let counted_source = syntax_before
                         .as_ref()
-                        .map(|before| !changed_source_files(&cwd, before).is_empty())
+                        .map(|before| {
+                            !changed_source_files(&cwd, before).is_empty()
+                                || !removed_files(before).is_empty()
+                        })
                         .unwrap_or(false);
-                    if !changed_any.is_empty() && !counted_source && !applied_patch_via_shell {
+                    if (!changed_any.is_empty() || !removed_any.is_empty())
+                        && !counted_source
+                        && !applied_patch_via_shell
+                    {
                         edits_made += 1;
                     }
                 }
@@ -3885,9 +3892,12 @@ Do not reply with analysis or questions — act."
             if let Some(before) = syntax_before {
                 if !matches!(&tool_result, crate::tools::ToolResponseType::Error { .. }) {
                     let changed = changed_source_files(&cwd, &before);
-                    // Registrar los archivos tocados por shell para validar su
-                    // sintaxis al final (el perfil bash no usa edit/write_file).
-                    for path in &changed {
+                    // Un archivo borrado (p. ej. `tests/test_x.py`) no está en
+                    // `changed_source_files` (solo compara mtimes de archivos
+                    // presentes). Se registra igualmente para que la puerta de
+                    // oráculo lo vea y no acepte un suite verde por ausencia.
+                    let removed = removed_files(&before);
+                    for path in changed.iter().chain(removed.iter()) {
                         let rel = path.strip_prefix(&cwd).unwrap_or(path);
                         let rel = rel.to_string_lossy().to_string();
                         if !session_edited.contains(&rel) {
@@ -3899,7 +3909,7 @@ Do not reply with analysis or questions — act."
                     // contaba si había ERROR de sintaxis, así que una edición
                     // válida por shell dejaba `edits_made` en 0 y `auto` se
                     // auto-rechazaba.
-                    if !changed.is_empty() {
+                    if !changed.is_empty() || !removed.is_empty() {
                         edits_made += 1;
                     }
                     let mut shell_syntax_errors: Vec<String> = Vec::new();
@@ -4370,108 +4380,133 @@ Do not reply with analysis or questions — act."
             let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
             let patch_path = cwd.join("auto_patch.diff");
 
-            // Generate patch using git diff
+            // Parche contra el working tree (no solo HEAD): las ediciones de
+            // shell/run_python sin commitear también deben verificarse. Los
+            // archivos untracked no aparecen aquí; si el diff queda vacío con
+            // ediciones, la puerta rechaza en vez de fingir éxito.
             let patch_output = std::process::Command::new("git")
-                .args(["diff", "--binary", base_commit, "HEAD"])
+                .args(["diff", "--binary", base_commit])
                 .current_dir(&cwd)
                 .output();
 
-            match patch_output {
+            let diff_ok = matches!(&patch_output, Ok(output) if output.status.success());
+            let patch_content = match &patch_output {
                 Ok(output) if output.status.success() => {
-                    let patch_content = String::from_utf8_lossy(&output.stdout);
-                    if patch_content.trim().is_empty() {
-                        println!("⚠ No changes to verify (empty diff)");
-                    } else {
-                        // Write patch to file
-                        let patch_str = patch_content.to_string();
-                        std::fs::write(&patch_path, &patch_str).unwrap_or_else(|e| {
-                            eprintln!("Failed to write patch: {e}");
-                        });
+                    Some(String::from_utf8_lossy(&output.stdout).to_string())
+                }
+                _ => None,
+            };
+            let diff_empty = patch_content
+                .as_deref()
+                .is_some_and(|content| content.trim().is_empty());
+            let override_cmd = std::env::var("LAI_VERIFY_COMMAND").ok();
+            let verify_command = verify_command_from(&cwd, override_cmd.as_deref());
+            let framework_detected = verify_command.is_some();
 
-                        // Calculate patch SHA256
-                        use sha2::{Digest, Sha256};
-                        let mut hasher = Sha256::new();
-                        hasher.update(patch_str.as_bytes());
-                        let patch_sha256 = format!("{:x}", hasher.finalize());
-
-                        println!("📝 Patch SHA256: {}", patch_sha256);
-
-                        // Run verify-clean con el comando de tests real del
-                        // proyecto (Python/JS/Go/Rust) o LAI_VERIFY_COMMAND.
-                        let override_cmd = std::env::var("LAI_VERIFY_COMMAND").ok();
-                        match verify_command_from(&cwd, override_cmd.as_deref()) {
-                            Some(verify_command) => {
-                                println!("   verify-clean command: {verify_command}");
-                                let verify_clean_result =
-                                    std::process::Command::new(std::env::current_exe().unwrap())
-                                        .args([
-                                            "verify-clean",
-                                            "--repo",
-                                            cwd.to_str().unwrap(),
-                                            "--base-commit",
-                                            base_commit,
-                                            "--patch",
-                                            patch_path.to_str().unwrap(),
-                                            "--patch-sha256",
-                                            &patch_sha256,
-                                            "--command",
-                                            &verify_command,
-                                            "--timeout",
-                                            "300",
-                                            "--profile",
-                                            "unit",
-                                            "--policy-version",
-                                            "1",
-                                        ])
-                                        .current_dir(&cwd)
-                                        .output();
-
-                                match verify_clean_result {
-                                    Ok(vc_output) => {
-                                        if vc_output.status.success() {
-                                            println!("✅ verify-clean gate passed!");
-                                        } else {
-                                            eprintln!("⛔ verify-clean gate FAILED:");
-                                            eprintln!(
-                                                "{}",
-                                                String::from_utf8_lossy(&vc_output.stderr)
-                                            );
-                                            crate::telemetry::end_task_span(
-                                                &task_id,
-                                                false,
-                                                auto_started.elapsed(),
-                                                "verify-clean failed",
-                                            );
-                                            std::process::exit(1);
-                                        }
-                                    }
-                                    Err(e) => {
-                                        eprintln!("⚠ Could not run verify-clean: {e}");
-                                        eprintln!("  Install with: cargo install lai");
-                                    }
-                                }
-                            }
-                            None => {
-                                eprintln!(
-                                    "⚠ --verify: no se detectó framework de tests; define \
-                                     LAI_VERIFY_COMMAND o instala/crea la suite del proyecto."
-                                );
-                            }
-                        }
+            if let Some(reason) =
+                verify_gate_error(diff_ok, diff_empty, edits_made, framework_detected)
+            {
+                if let Ok(output) = &patch_output {
+                    if !output.status.success() {
+                        eprintln!(
+                            "   git diff stderr: {}",
+                            String::from_utf8_lossy(&output.stderr)
+                        );
                     }
                 }
-                Ok(output) => {
-                    eprintln!(
-                        "⚠ Failed to generate patch: {}",
-                        String::from_utf8_lossy(&output.stderr)
-                    );
-                }
-                Err(e) => {
-                    eprintln!("⚠ Could not run git diff: {e}");
+                eprintln!("⛔ --verify rechazado: {reason}");
+                crate::telemetry::end_task_span(
+                    &task_id,
+                    false,
+                    auto_started.elapsed(),
+                    "verify gate rejected",
+                );
+                std::process::exit(1);
+            }
+
+            if diff_empty {
+                println!("ℹ No changes to verify (empty diff, sin ediciones)");
+            } else if let Some(patch_str) = patch_content {
+                // Write patch to file
+                std::fs::write(&patch_path, &patch_str).unwrap_or_else(|e| {
+                    eprintln!("⛔ No se pudo escribir el parche: {e}");
+                    std::process::exit(1);
+                });
+
+                // Calculate patch SHA256
+                use sha2::{Digest, Sha256};
+                let mut hasher = Sha256::new();
+                hasher.update(patch_str.as_bytes());
+                let patch_sha256 = format!("{:x}", hasher.finalize());
+
+                println!("📝 Patch SHA256: {}", patch_sha256);
+
+                // Run verify-clean con el comando de tests real del proyecto
+                // (Python/JS/Go/Rust) o LAI_VERIFY_COMMAND.
+                let verify_command =
+                    verify_command.expect("verify_gate_error ya comprobó el framework");
+                println!("   verify-clean command: {verify_command}");
+                let verify_clean_result =
+                    std::process::Command::new(std::env::current_exe().unwrap())
+                        .args([
+                            "verify-clean",
+                            "--repo",
+                            cwd.to_str().unwrap(),
+                            "--base-commit",
+                            base_commit,
+                            "--patch",
+                            patch_path.to_str().unwrap(),
+                            "--patch-sha256",
+                            &patch_sha256,
+                            "--command",
+                            &verify_command,
+                            "--timeout",
+                            "300",
+                            "--profile",
+                            "unit",
+                            "--policy-version",
+                            "1",
+                        ])
+                        .current_dir(&cwd)
+                        .output();
+
+                match verify_clean_result {
+                    Ok(vc_output) if vc_output.status.success() => {
+                        println!("✅ verify-clean gate passed!");
+                    }
+                    Ok(vc_output) => {
+                        eprintln!("⛔ verify-clean gate FAILED:");
+                        eprintln!("{}", String::from_utf8_lossy(&vc_output.stderr));
+                        crate::telemetry::end_task_span(
+                            &task_id,
+                            false,
+                            auto_started.elapsed(),
+                            "verify-clean failed",
+                        );
+                        std::process::exit(1);
+                    }
+                    Err(e) => {
+                        eprintln!("⛔ Could not run verify-clean: {e}");
+                        eprintln!("  Install with: cargo install lai");
+                        crate::telemetry::end_task_span(
+                            &task_id,
+                            false,
+                            auto_started.elapsed(),
+                            "verify-clean could not run",
+                        );
+                        std::process::exit(1);
+                    }
                 }
             }
         } else {
-            eprintln!("⚠ --verify requested but no base commit available (not in a git repo?)");
+            eprintln!("⛔ --verify requested but no base commit available (not in a git repo?)");
+            crate::telemetry::end_task_span(
+                &task_id,
+                false,
+                auto_started.elapsed(),
+                "verify requested without base commit",
+            );
+            std::process::exit(1);
         }
     }
 
@@ -5764,6 +5799,25 @@ const SNAPSHOT_SKIP_DIRS: &[&str] = &[
 /// El perfil bash edita con `sed -i`, redirecciones o `python -c`; esas
 /// ediciones no pasan por `validate_syntax`. Comparar esta foto antes/después
 /// de cada comando permite validar solo lo que cambió, sin ralentizar lecturas.
+/// Herramientas cuyas escrituras laterales deben capturarse con una foto
+/// previa: shell/run_command y también `run_python` (puede reescribir tests o
+/// crear `conftest.py` sin pasar por `write_file`/`edit`).
+fn tool_can_edit_files(name: &str) -> bool {
+    matches!(name, "bash" | "run_command" | "run_python")
+}
+
+/// Rutas de la foto anterior que ya no existen (borradas o renombradas).
+fn removed_files(before: &HashMap<PathBuf, std::time::SystemTime>) -> Vec<PathBuf> {
+    let mut removed: Vec<PathBuf> = before
+        .keys()
+        .filter(|path| !path.exists())
+        .cloned()
+        .collect();
+    removed.sort();
+    removed.truncate(20);
+    removed
+}
+
 fn snapshot_source_mtimes(cwd: &Path) -> HashMap<PathBuf, std::time::SystemTime> {
     let mut map = HashMap::new();
     let mut budget = 2_000usize;
@@ -6185,6 +6239,31 @@ fn detect_test_command(cwd: &Path) -> Option<Vec<String>> {
 /// Prioridad: override explícito `LAI_VERIFY_COMMAND` (verificado por el
 /// operador) y, si no existe, el comando detectado del proyecto. Devuelve
 /// `None` en vez de inventar `cargo test` cuando no hay framework.
+/// Motivo por el que `auto --verify` debe rechazar antes de ejecutar la
+/// verificación fuerte, o `None` si puede continuar. Fail-closed (Regla 24):
+/// no poder verificar no es un aviso, es un rechazo.
+fn verify_gate_error(
+    diff_ok: bool,
+    diff_empty: bool,
+    edits_made: u32,
+    framework_detected: bool,
+) -> Option<&'static str> {
+    if !diff_ok {
+        return Some("no se pudo generar el parche");
+    }
+    if diff_empty {
+        return if edits_made > 0 {
+            Some("el parche está vacío aunque hubo ediciones sin commitear")
+        } else {
+            None
+        };
+    }
+    if !framework_detected {
+        return Some("no se detectó framework de tests (define LAI_VERIFY_COMMAND)");
+    }
+    None
+}
+
 fn verify_command_from(cwd: &Path, override_command: Option<&str>) -> Option<String> {
     if let Some(cmd) = override_command.map(str::trim).filter(|c| !c.is_empty()) {
         return Some(cmd.to_string());
@@ -10692,6 +10771,51 @@ mod auto_harness_tests {
     /// Regresión 2026-12-14: crear `hello.txt` por shell es una edición
     /// real aunque no sea fuente; el gate genérico debe detectarlo y el
     /// de fuentes, correctamente, no.
+    #[test]
+    fn verify_gate_is_fail_closed() {
+        // No se pudo generar el parche: rechazo.
+        assert!(verify_gate_error(false, false, 1, true).is_some());
+        // Hubo ediciones pero el diff está vacío (p. ej. solo run_python sin
+        // commit): rechazo, no aviso.
+        assert!(verify_gate_error(true, true, 1, true).is_some());
+        // No hay framework de tests: rechazo si había algo que verificar.
+        assert!(verify_gate_error(true, false, 1, false).is_some());
+        // Camino correcto.
+        assert!(verify_gate_error(true, false, 1, true).is_none());
+        // Sin ediciones y diff vacío: no hay nada que verificar, no es fallo.
+        assert!(verify_gate_error(true, true, 0, false).is_none());
+    }
+
+    #[test]
+    fn run_python_is_a_snapshot_tool() {
+        assert!(tool_can_edit_files("run_python"));
+        assert!(tool_can_edit_files("bash"));
+        assert!(tool_can_edit_files("run_command"));
+        assert!(!tool_can_edit_files("read_file"));
+    }
+
+    #[test]
+    fn removed_files_include_deleted_test_oracle() {
+        let dir = tempfile::tempdir().unwrap();
+        let test_dir = dir.path().join("tests");
+        fs::create_dir_all(&test_dir).unwrap();
+        let test_file = test_dir.join("test_x.py");
+        fs::write(&test_file, "def test_ok():\n    assert True\n").unwrap();
+        let before = snapshot_source_mtimes(dir.path());
+        fs::remove_file(&test_file).unwrap();
+        let removed = removed_files(&before);
+        assert!(removed.contains(&test_file), "removed={removed:?}");
+        let rel = test_file
+            .strip_prefix(dir.path())
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        assert!(
+            crate::test_manifest::is_protected(&rel),
+            "{rel} debe ser oráculo protegido"
+        );
+    }
+
     #[test]
     fn detects_non_source_files_created_by_shell() {
         let dir = tempfile::tempdir().unwrap();

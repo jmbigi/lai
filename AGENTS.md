@@ -2,6 +2,22 @@
 
 This file provides guidance for AI agents working on the lai codebase.
 
+## Prioridad de objeto (Regla Primera)
+
+**lai debe saber, investigar y entrenar, antes que cualquier otra actividad,
+sobre inteligencia artificial, agentes, arneses (harnesses) y temas
+directamente relacionados.** Es la prioridad oficial del proyecto: el
+conocimiento y la mejora de la IA local son el objeto principal; el resto de
+capacidades se justifican por su contribución a ese objeto o a su aplicación
+local verificable. No deroga la Regla 0: ninguna investigación o entrenamiento
+puede introducir cloud obligatorio, API keys, cuentas externas o software
+propietario. Ver `DOCUMENTACION_REGLAS.md` (Regla Primera).
+
+Las pruebas de modelos locales y de lai deben incluir **desafíos de IA**
+ejecutables (redes, optimización, capas, niveles, arquitecturas), no solo
+arreglos de código: `experiments/ai_challenges/` y `experiments/ai_knowledge/`
+(REQ-062).
+
 ## Project Mission (Regla 0)
 
 **lai existe para impulsar el uso de IAs locales, abiertas y soberanas.**
@@ -152,6 +168,12 @@ lai_rust/
 
 ## Key Rules (from DOCUMENTACION_REGLAS.md)
 
+- **Regla Primera (prioridad de objeto)**: lai debe **saber, investigar y
+  entrenar**, antes que cualquier otra actividad, sobre IA, agentes y arneses;
+  es el objeto principal del proyecto. No deroga la Regla 0 (soberanía local):
+  sin cloud obligatorio, API keys ni cuentas externas. Ver
+  `DOCUMENTACION_REGLAS.md`.
+
 1. **Regla 4**: Output of `lai` commands (`code`, `project`, `auto`, `fix`, `review`, `serve`) **must** use a local model.
 2. **Regla 5**: lai's own code (`lai.py`, `gateway-go`, scripts, tests, docs) may be generated with cloud or local.
 3. **Local-only guard**: `is_local_url()` validates endpoints before any generation.
@@ -176,7 +198,7 @@ lai_rust/
 
 15. **Regla 19**: Modelos locales ultra-ligeros especializados y bases de conocimiento verificables. Prioridad a entrenar/usar modelos ≤ 3B parámetros ajustados a tareas del proyecto (revisión, reparación, planificación) y bases de conocimiento versionadas con trazabilidad. Todo modelo/base debe documentar: datos, fecha, alcance, limitaciones, validación. Salidas que afecten código/decisiones se contrastan con fuentes primarias. Pipeline reproducible local (curación → LoRA/QLoRA en CPU → GGUF → eval). Ver `DOCUMENTACION_REGLAS.md` y `DOCS/CAMBIOS_2026-12-11_REGLA19.md`.
 
-16. **Regla 20**: Inferencia Activa como núcleo de agencia autónoma (VFE/EFE/EIG). Un componente presentado como agente de inferencia activa debe tener modelo generativo explícito, término epistémico causal y un único funcional de energía libre; el gate T-maze de `make check` verifica que anular EIG cambia la conducta. Ver `DOCUMENTACION_REGLAS.md` y `DOCS/decisions/ADR-0015-active-inference-elara.md`.
+16. **Regla 20**: Inferencia Activa como núcleo de agencia autónoma (VFE/EFE/EIG). Un componente presentado como agente de inferencia activa debe tener modelo generativo explícito, término epistémico causal y un único funcional de energía libre; el gate T-maze de `make check` verifica que anular EIG cambia la conducta. Ver `DOCUMENTACION_REGLAS.md` y `DOCS/ADR-0015-active-inference-elara.md`.
 
 17. **Regla 21**: Tablero de puntajes de programación autónoma avanzada. `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` debe tener exactamente 20 categorías con nota entera 0–100, evidencia local, causa de la nota y siguiente mejora; las notas <80 exigen justificación y las <60 un bloqueo declarado. Se revisa cada 30 días y en cada cambio que afecte una categoría. Verificación: `python3 scripts/check_autonomy_scores.py` (`make autonomy-scores`, incluido en `make check` y pre-commit). Ver `DOCUMENTACION_REGLAS.md`.
 18. **Regla 22**: Todo cambio que se presente como mejora debe **demostrar un avance verificable**: metodología (antes/después, n y criterio), investigación (fuente o experimento que lo sustenta) y funcionalidad (código, test o medición reproducible con salida real). Una idea sin artefacto ni evidencia es propuesta, no avance. Ver `DOCUMENTACION_REGLAS.md` y `CHECKLIST_ENTREGA.md`.

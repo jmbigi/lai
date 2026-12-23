@@ -6,6 +6,61 @@
 
 ---
 
+## Regla Primera — Prioridad de objeto: IA, agentes y arneses (P0)
+
+**lai debe saber, investigar y entrenar, antes que cualquier otra actividad,
+sobre inteligencia artificial, agentes, arneses (harnesses) y los temas
+directamente relacionados.** Esta es la prioridad oficial del proyecto: el
+conocimiento y la mejora de la IA local (modelos, agentes, herramientas,
+evaluación y entrenamiento) es el objeto principal; el resto de capacidades se
+justifican por cómo contribuyen a ese objeto o a su aplicación local
+verificable.
+
+### Qué obliga
+
+- **Saber:** mantener conocimiento versionado y trazable sobre modelos,
+  agentes, protocolos, arneses y evaluación; distinguir fuente primaria de
+  opinión y dato local de cifra externa (Reglas 17/24/25).
+- **Investigar:** toda mejora nace de una pregunta verificable, con
+  pre-registro, fuentes y medición local; los resultados negativos se publican
+  (Reglas 18/22).
+- **Entrenar:** la especialización local (LoRA/QLoRA, datos verificados,
+  guardián congelado, promoción sin regresión) es actividad de primer nivel,
+  no un extra (Reglas 19/26/30).
+- **Aplicar:** toda capacidad nueva pasa verificación determinista, oráculo y
+  aceptación; ninguna afirmación de IA vale sin evidencia local (Reglas 6/7/24).
+
+### Evaluación y entrenamiento con desafíos de IA
+
+Las pruebas de los modelos locales y de lai **no se limitan a arreglar
+código**. Deben incluir desafíos de IA con oráculo ejecutable: implementar o
+entrenar funciones, programas de IA, redes neuronales, optimización, capas,
+niveles y otras arquitecturas. El corpus vive en
+`experiments/ai_challenges/`; el dataset y la evaluación en
+`experiments/ai_knowledge/`. Cada tarea debe fallar con el stub y pasar con la
+referencia, el split de test queda retenido y la campaña se pre-registra antes
+de medir (REQ-062).
+
+### Precedencia
+
+Esta regla define **el objeto y la prioridad** del proyecto. No deroga la
+Regla 0: ninguna investigación o entrenamiento puede introducir dependencia
+obligatoria de cloud, API keys, cuentas externas o software propietario. Si
+una actividad de IA entra en conflicto con la Regla 0, prevalece la Regla 0
+sobre la dependencia; la Regla Primera sigue fijando el objeto. En el resto de
+conflictos se aplica la jerarquía de `DOCS/REGLAS_METAPROYECTOS.md`.
+
+### Verificación
+
+- `python scripts/check_metarules.py` exige esta regla en
+  `DOCUMENTACION_REGLAS.md`, `AGENTS.md` y `.docs/knowledge/reglas.md`.
+- Las afirmaciones de IA se contrastan con fuentes primarias y mediciones
+  locales; el tablero (Regla 21) no sube sin evidencia ≤7 días.
+- El servicio de especialización (Regla 30) y los arneses (`agentic_ab`,
+  `planning_ab_battery`, SWE-bench) son la aplicación operativa de esta regla.
+
+---
+
 ## 0. Misión y Principio Fundacional
 
 **LAI existe para impulsar el uso de IAs locales, abiertas y soberanas.**
