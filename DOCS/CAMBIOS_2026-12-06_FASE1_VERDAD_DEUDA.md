@@ -36,9 +36,10 @@ mejora integral.
 |---|---|
 | `python3 scripts/check_docs_stats.py` | OK: 33 subcomandos, 27 herramientas |
 | `cargo fmt --check` | OK |
-| `cargo clippy --all-targets -- -D warnings` | OK |
-| `cargo test` | Ver evidencia del commit |
-| `python3 scripts/check_metarules.py` | Ver evidencia del commit |
+| `cargo clippy --all-targets -- -D warnings` | OK (0 warnings) |
+| `cargo test` | 427 passed, 0 failed, 21 ignored |
+| `python3 scripts/check_metarules.py` | OK (103 comprobaciones) |
+| `ruff check .` | 333 errores **preexistentes** (idéntico antes/después); `scripts/` está excluido de ruff |
 
 ## Fuera de alcance
 
