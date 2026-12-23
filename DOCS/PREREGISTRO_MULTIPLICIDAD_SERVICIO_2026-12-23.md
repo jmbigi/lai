@@ -27,8 +27,10 @@ de mirar los datos.
    ciclo, sobre L1.
 2. **Umbral:** Bonferroni fijo `α = 0,05/12 ≈ 0,00417` por prueba. Si se
    ejecutan menos de 12 ciclos, se conserva el denominador 12 (conservador).
-3. **Reporte:** además del p nominal, se publica el p ajustado por Holm sobre
-   las pruebas efectivamente ejecutadas y el IC95% pareado.
+3. **Reporte:** además del p nominal, se publica el p ajustado por Holm
+   usando **m=12 fijo** (no el número de ciclos efectivamente ejecutados) y el
+   IC95% pareado. Así el denominador pre-registrado no se reduce si el bloque
+   se corta antes.
 4. **Sin parada opcional por significación:** el bloque termina por número de
    ciclos, por parada del operador o por fallo de infraestructura; no se alarga
    ni se corta porque un p intermedio cruce un umbral.

@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "updated": "2026-12-23",
+  "research_registry": "experiments/research/registry.jsonl",
   "statuses": [
     "concedida",
     "criterio_cumplido",
@@ -85,7 +86,7 @@
       "claim": "El ciclo 9 supera nominalmente su test pre-registrado de L3b.",
       "scope": "Candidato v3 vs v10; L3b CANARY4 + estilos vistos; n=96.",
       "source": "DOCS/MEDICION_SERVICIO_CICLO9_2026-12-21.md",
-      "prereg": "DOCS/PREREGISTRO_CONFIRMACION_SERVICIO_L1_2026-12-20.md",
+      "prereg": "DOCS/PREREGISTRO_L3B_2026-12-20.md",
       "n": 96,
       "estimate": "13/96 vs 23/96 (+10,4 pp)",
       "ci95": "[+5,2; +16,7]",

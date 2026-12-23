@@ -25,11 +25,13 @@ notas del tablero, reglas, umbrales ni pre-registros existentes.
 | `DOCS/EVIDENCIA_ESTADOS.json` | Matriz canónica de 12 afirmaciones con fuente, alcance, `n`, estimación, IC, `p`, criterio, pre-registro y estado cerrado. |
 | `DOCS/EVIDENCIA_ESTADOS.md` | Guía de la matriz, estados permitidos y reglas de edición. |
 | `scripts/check_claims.py` | Valida esquema, estados, ids únicos, fuentes/pre-registros existentes y campos exigidos por estado. |
+| `scripts/check_evidence_bridge.py` | Puente opcional entre la matriz y `experiments/research/registry.jsonl`: valida `research_id`, estados finales, evidencia y `score_change` sin fusionar formatos. |
 | `DOCS/ESTADO_VIVO_SERVICIO.md` | Bloque generado desde `state.json`/`kpis.json`, con marcadores `AUTO: service-status`. |
 | `scripts/render_live_status.py` | Genera (`--write`) o verifica (`--check`) el bloque de estado vivo; falla si hay deriva. |
-| `DOCS/PREREGISTRO_MULTIPLICIDAD_SERVICIO_2026-12-23.md` | Propuesta de regla para el bloque 31–42: 12 pruebas como máximo, Bonferroni fijo `α≈0,00417`, Holm y sin parada opcional por significación. No activa hasta aprobación. |
-| `Makefile` | `docs-check` ejecuta `check_claims.py` y `render_live_status.py --check`. |
+| `DOCS/PREREGISTRO_MULTIPLICIDAD_SERVICIO_2026-12-23.md` | Propuesta de regla para el bloque 31–42: 12 pruebas como máximo, Bonferroni fijo `α≈0,00417`, Holm con `m=12` fijo y sin parada opcional por significación. No activa hasta aprobación. |
+| `Makefile` | `docs-check` ejecuta `check_claims.py`, `check_evidence_bridge.py` y `render_live_status.py --check`. |
 | `tests/test_check_claims.py` | Tests que pueden fallar: ledger válido, id duplicado, estado con campos faltantes y fuente inexistente. |
+| `tests/test_check_evidence_bridge.py` | Tests del puente: id desconocido, estado final, evidencia y `score_change`. |
 | `tests/test_render_live_status.py` | Tests de render, reemplazo, extracción y detección de deriva. |
 
 ## 3. Evidencia y verificación
@@ -38,8 +40,9 @@ Comandos ejecutados:
 
 ```bash
 python3 scripts/check_claims.py
+python3 scripts/check_evidence_bridge.py
 python3 scripts/render_live_status.py --check
-python3 -m pytest tests/test_check_claims.py tests/test_render_live_status.py -q
+python3 -m pytest tests/test_check_claims.py tests/test_check_evidence_bridge.py tests/test_render_live_status.py -q
 python3 scripts/check_docs_index.py
 python3 scripts/check_metarules.py
 ```

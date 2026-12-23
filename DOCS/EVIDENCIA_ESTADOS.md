@@ -35,6 +35,28 @@ remitir a esta matriz.
 4. `invalidada` exige `notes` con la causa concreta.
 5. No se cambian notas, reglas ni pre-registros al actualizar la matriz.
 
+## Dos registros, un puente
+
+No se fusionan porque tienen granularidades distintas:
+
+- **`DOCS/EVIDENCIA_ESTADOS.json`** es una foto del **estado actual** de cada
+  afirmación.
+- **`experiments/research/registry.jsonl`** es un registro **append-only** de
+  eventos `registered`/`result` del programa de investigación.
+
+`scripts/check_evidence_bridge.py` valida las referencias entre ambos:
+
+- si una afirmación declara `research_id`, el id debe existir en el registro;
+- una afirmación `criterio_cumplido`, `nominal` o `refutada` exige que la
+  investigación asociada tenga resultado final (`confirmed`, `refuted` o
+  `inconclusive`);
+- la evidencia de un resultado debe existir y `score_change` exige
+  `confirmed`.
+
+El puente es opcional: si el registro de investigación no está presente en el
+checkout, `make docs-check` muestra `[SKIP]` en vez de fallar. No crea un tercer
+registro ni duplica datos.
+
 ## Límites
 
 - La matriz es un índice de afirmaciones, no una sustitución de las mediciones
