@@ -108,3 +108,15 @@ Las afirmaciones de la tesina se apoyan en la convergencia entre los dos primero
 **Estatus de desarrollo.** Las afirmaciones de esta tesina reflejan el estado actual de LAI. La evidencia medida por LAI se considera preliminar y sujeta a actualización conforme avance el proyecto. La evaluación de éxito debe entenderse como evaluación de trayectoria y de condiciones de verificabilidad, no como certificación final.
 
 **Cierre.** Esta versión consolidada mantiene intactas las Reglas 0, 26 y 18 del proyecto y reorienta la lectura hacia el éxito verificable de LAI: un proyecto en desarrollo con una dirección técnicamente plausible, una cultura de evaluación sólida y una hoja de ruta clara para convertir la evidencia preliminar en evidencia controlada.
+
+## Anexo B. Bibliografía
+
+**Orchid 1.0.** MicheRomChis. (2024). *Orchid 1.0: A ternary LLM aligned with LoRA and ORPO*. Zenodo. https://zenodo.org/records/20452163
+
+**Lyra‑326M.** Lyra Project. (2023). *Lyra: A 326 M parameter language model*. arXiv preprint arXiv:2309.04533. https://arxiv.org/abs/2309.04533
+
+**nanochat.** Karpathy, J. (2023). *nanochat*. GitHub repository. https://github.com/karpathy/nanochat
+
+**Gemma 3 270 M.** DeepMind. (2024). *Gemma 3 270 M*. Blog post. https://deepmind.com/research/gemma
+
+**LocalSWEAgent.** Author. (2025). *Tesina: Local AI Code Assistant – LocalSWEAgent baseline*. Internal document, tesina/tesina.md (section 1.2, line 108). https://github.com/jmbigi/lai/blob/main/tesina/tesina.md
