@@ -208,6 +208,7 @@ describe what was true on their date.
 | [MEDICION_SWE_BUSQUEDA_2026-12-24.md](MEDICION_SWE_BUSQUEDA_2026-12-24.md) | n=20: diff 0/20 vs edición AST 3/20 (p=0,25); aplicabilidad 11/20→19/20; feedback no añade resolución; 14 sigue 45 |
 | [PREREGISTRO_SWE_GRANULARIDAD_2026-12-24.md](PREREGISTRO_SWE_GRANULARIDAD_2026-12-24.md) | Pre-registro: adaptador 3B entrenado con pares función→función y contexto compacto; señal = ≥6 tareas más sin regresiones |
 | [MEDICION_SWE_GRANULARIDAD_2026-12-24.md](MEDICION_SWE_GRANULARIDAD_2026-12-24.md) | H1 falsada: adaptador 6/20 vs base 5/20 (p=1,0) con 37 filas; contexto compacto 5/20 vs archivo completo 3/20 (p=0,625); 14 sigue 45 |
+| [ESTRATEGIA_14_2026-12-24.md](ESTRATEGIA_14_2026-12-24.md) | Plan P0–P3 con modelos ≤3B: datos verificados, RAG de correcciones, feedback estructurado y SWE real n≥30 |
 | [PLAN_EFECTIVO_14_2026-12-23.md](PLAN_EFECTIVO_14_2026-12-23.md) | Plan go/no-go de 3 h: datos reales, puertas G0–G3, presupuesto y regla de no inflar la nota |
 | [PLAN_EFECTIVO_14_V2_2026-12-23.md](PLAN_EFECTIVO_14_V2_2026-12-23.md) | Plan v2 tras S6: profesor local 7B + feedback de tests + destilación 3B; F0–F5 y parada honesta |
 | [MEDICION_SWE_S6_PILOTO_2026-12-23.md](MEDICION_SWE_S6_PILOTO_2026-12-23.md) | Piloto S6 real: base 0/20 y adaptador 0/20 (p=1,0); diffs truncados/hunk/semántica; 14 sigue 45 |
