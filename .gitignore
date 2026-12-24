@@ -151,3 +151,11 @@ experiments/calibration_ladder/*.gguf
 experiments/swe_specialize_real/adapter_d1d2/
 experiments/swe_specialize_real/adapter_p5/
 experiments/swe_specialize_real/adapter_*/
+
+# Artefactos de modelos en experimentos: nunca versionar binarios
+experiments/**/*.safetensors
+experiments/**/*.gguf
+experiments/**/*.pt
+experiments/*/adapter/
+experiments/*/adapter_*/
+experiments/**/trainer/
