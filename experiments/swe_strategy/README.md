@@ -17,9 +17,35 @@ Scaffold de la estrategia `DOCS/ESTRATEGIA_SWE_2026-12-23.md` y del pre-registro
 - **Primer parche:** `django-15814` con `lai-v10-3b-chat` + Agentless lines +
   reparación de indentación + ruta/línea explícita → **633 B en el archivo
   correcto**, compila, **no resuelve**. La brecha restante es semántica.
-- **Campaña n=30:** 30/30 imágenes listas; baseline `lai auto` con
-  `lai-v10-3b-chat` terminado: **0/30 parches**. Intervención Agentless lines
-  **abortada a 21/30** por bloqueo de Docker/agent loop; sin reporte válido.
+- **Campaña n=30 previa (2026-12-23): INVÁLIDA como evidencia.** El baseline
+  `runs/baseline_n30.jsonl` contiene 30 parches vacíos, pero el `meta` compartido
+  `lai-v10-3b-chat_latest.meta.json` corresponde a la intervención Agentless y
+  los logs se sobrescribieron entre brazos. Además `swebench/run_eval.py`
+  exponía nombres `FAIL_TO_PASS` en el prompt y en `LAI_TEST_CMD`. No usar esos
+  archivos como baseline ni como medición de capacidad. El arreglo de arnés
+  (slug por brazo, `--no-oracle-hints`, `.config.json` con SHA-256) está en
+  `swebench/run_eval.py` y cubierto por 78 tests.
+- **P3 válido (2026-12-24):** pre-registro
+  `DOCS/PREREGISTRO_SWE_P3_BASELINE_2026-12-24.md` (RP-2026-011) con enmiendas
+  §6 y §7. La auditoría S0 completa terminó **NO VÁLIDA para 30**: 29/30
+  válidas; `django__django-10097` queda fuera porque gold no resuelve y el
+  no-op deja 431/438 `FAIL_TO_PASS` en verde
+  (`DOCS/MEDICION_S0_VALIDEZ_2026-12-24.md`). La muestra primaria pareada es
+  **n=29**. `baseline_n30_v3` se está generando con binario congelado; la
+  categoría 14 sigue en 45 hasta la medición válida.
+- **P3 baseline (2026-12-24): completado.** **0/29 válidas** (0/30 intentos),
+  19 parches evaluados, 18 válidos, 11 vacíos, 0 errores de infraestructura;
+  cota superior 95 % ≈3/29 = **10,3 %** (Wilson [0–11,7 %]). Los 18 parches
+  válidos fallan al menos un `FAIL_TO_PASS` y 7 rompen además algún
+  `PASS_TO_PASS`. Sin señal para una intervención con ≥6 ganancias netas; **no
+  se inicia**. **14 sigue en 45.**
+  Evidencia: `DOCS/MEDICION_SWE_BASELINE_N30_2026-12-24.md`; registro en
+  `swebench/data/registry.jsonl`.
+- **P4 especialización real (2026-12-24): negativo.** 328 parches gold del
+  split train (conan/celery/compose), QLoRA 3B; adaptador + Agentless block
+  **0/29**; control base + mismo block **0/29**; 0 ganancias/0 regresiones.
+  No transfiere. **14 sigue en 45.** Evidencia:
+  `DOCS/MEDICION_SWE_REAL_3B_2026-12-24.md`.
 - **S5a:** contexto realista (archivo largo + distractores), 240/24/60,
   60/60 diffs de referencia válidos; QLoRA en curso.
 - **S4:** componente sintético **8/60 → 60/60**; integración real con

@@ -1,0 +1,34 @@
+{
+  "source": "SWE-bench train / corpus.jsonl",
+  "built": 716,
+  "train": 572,
+  "val": 144,
+  "per_repo": {
+    "dagster-io/dagster": 38,
+    "gitpython-developers/GitPython": 35,
+    "celery/celery": 94,
+    "conda/conda": 152,
+    "PrefectHQ/prefect": 70,
+    "docker/compose": 164,
+    "conan-io/conan": 152,
+    "explosion/spaCy": 11
+  },
+  "skipped": {
+    "no_repo:qiskit": 300,
+    "no_repo:jax": 217,
+    "hunks": 623,
+    "large": 38,
+    "no_repo:lightning": 189,
+    "no_repo:google-cloud-python": 92,
+    "no_repo:airflow": 258,
+    "no_repo:integrations-core": 48,
+    "syntax": 5,
+    "file": 5,
+    "match": 5,
+    "no_repo:mxnet": 4
+  },
+  "context": 20,
+  "train_sha256": "de11fb4e75f795a9f93a4f7145f441e41a6ef531b7623907937df611ec940656",
+  "val_sha256": "3d36916a86d6c22081eeb2ff554ef8791b5cff38c044148ea5316c9aa9288720",
+  "split_seed": 42
+}
