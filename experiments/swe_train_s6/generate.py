@@ -25,6 +25,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 SWE = ROOT / "swebench"
 OUT = Path(__file__).resolve().parent
+sys.path.insert(0, str(SWE))
+
+import scoped_repair  # noqa: E402  (núcleo probado en swebench/test_scoped_repair.py)
 
 TRAIN_MODULES = [
     ("estimate.py", "test_estimate.py"),
@@ -141,6 +144,34 @@ def make_diff(buggy: str, correct: str, file_name: str) -> str:
     )
 
 
+def function_source(code: str, name: str) -> str | None:
+    """Devuelve el código de la función `name` dentro de `code` (con decoradores)."""
+    tree = ast.parse(code)
+    lines = code.splitlines(keepends=True)
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name:
+            start = min([node.lineno] + [d.lineno for d in node.decorator_list])
+            end = node.end_lineno or node.lineno
+            return "".join(lines[start - 1 : end]).rstrip("\n") + "\n"
+    return None
+
+
+def scoped_row(task: dict, func: str, buggy: str, correct: str, family: str) -> dict | None:
+    """Fila de entrenamiento con la MISMA granularidad que el arnés de inferencia.
+
+    Prompt = `scoped_repair.build_prompt` (paridad exacta con evaluación);
+    completion = función corregida completa.
+    """
+    completion = function_source(correct, func)
+    if not completion:
+        return None
+    return {
+        "prompt": scoped_repair.build_prompt(task, buggy, func, ""),
+        "completion": completion,
+        "family": family,
+    }
+
+
 def prompt_for(file_name: str, func: str, test_file: str, block: str) -> str:
     return (
         f"Repositorio: {file_name}\n"
@@ -216,6 +247,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train-cap", type=int, default=20)
     parser.add_argument("--test-cap", type=int, default=10)
+    parser.add_argument(
+        "--scoped-out",
+        default=None,
+        help="Escribe train/val con granularidad de función (prompt del arnés, completion = función).",
+    )
+    parser.add_argument(
+        "--skip-held",
+        action="store_true",
+        help="No regenera las tareas held-out (ya existen y no se deben tocar).",
+    )
     args = parser.parse_args()
     all_train = []
     all_test = []
@@ -226,15 +267,43 @@ def main() -> int:
             rows = generate_for_module(module, test_file, args.train_cap, tmp)
             all_train.extend(rows)
             print(module, "tasks", len(rows), flush=True)
-        for module, test_file in HELD_MODULES:
-            rows = generate_for_module(module, test_file, args.test_cap, tmp)
-            all_test.extend(rows)
-            print(module, "held-out tasks", len(rows), flush=True)
+        if not args.skip_held:
+            for module, test_file in HELD_MODULES:
+                rows = generate_for_module(module, test_file, args.test_cap, tmp)
+                all_test.extend(rows)
+                print(module, "held-out tasks", len(rows), flush=True)
     # Guardar test con el repo real para poder aplicar el diff y ejecutar pytest.
     repo_files = {p.name: p.read_text(encoding="utf-8") for p in SWE.glob("*.py")}
     random.Random(20261223).shuffle(all_train)
     n_val = max(1, len(all_train) // 10)
     val, train = all_train[:n_val], all_train[n_val:]
+
+    if args.scoped_out:
+        def scoped_rows(rows: list[dict]) -> list[dict]:
+            out = []
+            for r in rows:
+                task = {"file": r["file"], "test_file": r["test_file"]}
+                row = scoped_row(task, r["func"], r["buggy"], r["correct"], r["family"])
+                if row:
+                    out.append(row)
+            return out
+
+        scoped_train = scoped_rows(train)
+        scoped_val = scoped_rows(val)
+        out_path = Path(args.scoped_out)
+        if not out_path.is_absolute():
+            out_path = OUT / out_path
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        (out_path.parent / (out_path.stem + "_train.jsonl")).write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in scoped_train), encoding="utf-8"
+        )
+        (out_path.parent / (out_path.stem + "_val.jsonl")).write_text(
+            "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in scoped_val), encoding="utf-8"
+        )
+        print(f"scoped_train={len(scoped_train)} scoped_val={len(scoped_val)} -> {out_path.parent}")
+    if args.scoped_out:
+        # No se sobrescriben los ficheros de la campaña S6 original.
+        return 0
     (OUT / "train.jsonl").write_text(
         "".join(
             json.dumps({"prompt": r["prompt"], "completion": r["diff"], "family": r["family"]}, ensure_ascii=False) + "\n"

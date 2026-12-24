@@ -4120,3 +4120,23 @@
     negativo y mantener 45 hasta cumplir Delta>=10 pp y McNemar p<0,05.
   estado: implementada
   fecha: 2026-12-24
+
+- id: L-2026-229
+  proyecto: lai
+  fase: arnes-swe
+  categoria: formato-vs-semantica
+  problema: >-
+    Con Qwen2.5-3B-Instruct 4-bit, el diff de una sola pasada fallaba el 10/10 de
+    los hunks en 10 tareas held-out. Al editar solo la funcion objetivo con ast
+    (swebench/scoped_repair.py), 9/10 ediciones fueron validas y 1/10 tareas
+    paso; 8/10 quedaron a 1-3 tests. Anadir 4 candidatos x 2 rondas con feedback
+    del recuento de tests no resolvio ninguna tarea nueva (1/10 en ambos brazos,
+    McNemar p=1,0) con 2,6x mas generaciones.
+  recomendacion: >-
+    Separar siempre dos metricas: aplicabilidad del parche (propiedad del arnes)
+    y correccion semantica (propiedad del modelo y de los datos). El arnes de
+    alcance AST elimina el fallo de aplicacion y debe conservarse; el feedback de
+    tests solo aporta progreso parcial. La siguiente variable debe ser datos o
+    entrenamiento con la misma granularidad (funcion completa), no mas muestreo.
+  estado: implementada
+  fecha: 2026-12-24

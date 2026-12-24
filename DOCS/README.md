@@ -203,6 +203,9 @@ describe what was true on their date.
 | [PREREGISTRO_SWE_EDIT_2026-12-23.md](PREREGISTRO_SWE_EDIT_2026-12-23.md) | Pre-registro S4: especialista local de parches sintéticos con Qwen2.5-Coder-3B, 240/36/60 y McNemar |
 | [PLAN_ENTRENAMIENTO_SWE_2026-12-23.md](PLAN_ENTRENAMIENTO_SWE_2026-12-23.md) | S5: investigar y entrenar con repos locales, bugs inyectados, tests y held-out; evaluación como verificación |
 | [PREREGISTRO_SWE_S6_2026-12-23.md](PREREGISTRO_SWE_S6_2026-12-23.md) | Pre-registro S6: reparación en repos reales, split por módulo, 200–400 train/60 held-out y criterio SWE n=30 |
+| [INVESTIGACION_SWE_SLM_2026-12-24.md](INVESTIGACION_SWE_SLM_2026-12-24.md) | Evidencia primaria para mejorar SWE con ≤3B sin modelos mayores: FLAMES, PSearch, Agentless, RepairAgent |
+| [PREREGISTRO_SWE_BUSQUEDA_2026-12-24.md](PREREGISTRO_SWE_BUSQUEDA_2026-12-24.md) | Pre-registro: edición AST de la función objetivo + N candidatos + feedback de tests; éxito = B>A y B≥1/10 |
+| [MEDICION_SWE_BUSQUEDA_2026-12-24.md](MEDICION_SWE_BUSQUEDA_2026-12-24.md) | n=20: diff 0/20 vs edición AST 3/20 (p=0,25); aplicabilidad 11/20→19/20; feedback no añade resolución; 14 sigue 45 |
 | [PLAN_EFECTIVO_14_2026-12-23.md](PLAN_EFECTIVO_14_2026-12-23.md) | Plan go/no-go de 3 h: datos reales, puertas G0–G3, presupuesto y regla de no inflar la nota |
 | [PLAN_EFECTIVO_14_V2_2026-12-23.md](PLAN_EFECTIVO_14_V2_2026-12-23.md) | Plan v2 tras S6: profesor local 7B + feedback de tests + destilación 3B; F0–F5 y parada honesta |
 | [MEDICION_SWE_S6_PILOTO_2026-12-23.md](MEDICION_SWE_S6_PILOTO_2026-12-23.md) | Piloto S6 real: base 0/20 y adaptador 0/20 (p=1,0); diffs truncados/hunk/semántica; 14 sigue 45 |

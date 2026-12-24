@@ -1095,3 +1095,15 @@ S6 con módulos reales dio 0/20 base y 0/20 adaptador; el multi-tarea S5a+S6
 Entrenar más el mismo 3B con los mismos datos no crea capacidad. Siguiente:
 modelo local mayor entrenable (Coder-7B/14B) o trayectorias reales verificadas;
 mantener 14 en 45 hasta Δ≥10 pp y McNemar p<0,05. L-2026-228.
+
+## 2026-12-24 — Aplicabilidad del parche ≠ corrección semántica
+
+Con el mismo Qwen2.5-3B 4-bit, el diff de una pasada resolvió 0/20 tareas
+held-out y solo 11/20 se podían aplicar. Editando únicamente la función
+objetivo con `ast`: 19/20 ediciones válidas y 3/20 resueltas (15 %,
+McNemar p=0,25). Añadir 4 candidatos × 2 rondas con feedback del recuento de
+tests no resolvió ninguna tarea nueva (1/10 en ambos brazos, 2,6× más
+generaciones). Lección: medir por separado aplicabilidad (arnés) y corrección
+( modelo/datos); el feedback de tests da progreso parcial, no resolución. La
+siguiente variable debe ser entrenamiento con la misma granularidad, no más
+muestreo. L-2026-229; RP-2026-006.
