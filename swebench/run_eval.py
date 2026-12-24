@@ -123,7 +123,12 @@ def slug(model: str) -> str:
     return value.strip("._-") or "model"
 
 
-def build_task(instance: dict, profile: str = "full", edit_hint: bool = False) -> str:
+def build_task(
+    instance: dict,
+    profile: str = "full",
+    edit_hint: bool = False,
+    line_edit: bool = False,
+) -> str:
     """Enmarca el issue como tarea de ingeniería, igual que hacen los agentes SWE-bench.
 
     Sin este encuadre los modelos pequeños responden con un análisis en prosa en
@@ -154,6 +159,16 @@ def build_task(instance: dict, profile: str = "full", edit_hint: bool = False) -
                 "with the complete corrected content. Never repeat the same failing edit.\n"
                 "- For files under ~120 lines, prefer `write_file` with the full "
                 "corrected content after reading them.\n"
+            )
+        if line_edit:
+            edit_rules = (
+                "- Prefer `replace_lines` with start_line/end_line (1-based) and "
+                "new_content. Read the exact target lines first and preserve their "
+                "leading indentation in new_content.\n"
+                "- Use `edit` only when you can copy the exact old_string, including "
+                "indentation; if `edit` fails, do not retry it, switch to replace_lines.\n"
+                "- For large repositories, use grep to locate symbols and read_file "
+                "with start_line/end_line.\n"
             )
     return (
         "You are an expert software engineer working inside the repository at /testbed "
@@ -559,20 +574,44 @@ STOPWORDS = {
     "after", "before", "https", "about", "into", "than", "then",
 }
 
+# Ruido típico de stack traces y rutas de entorno. Sin esto, un traceback de
+# Windows/Anaconda domina el ranking y el agente edita un fichero genérico
+# (medido 2026-12-23 en django-15814). No son términos del contrato del issue.
+TRACEBACK_NOISE = {
+    "django", "models", "model", "self", "init", "__init__", "line", "file",
+    "site", "packages", "envs", "anaconda3", "lib", "py", "manage", "project",
+    "users", "management", "commands", "argv", "sys", "study", "django_college",
+    "anothermodel", "test_proxy", "true", "false", "none", "_meta",
+}
+
 
 def extract_keywords(problem_statement: str, limit: int = 14) -> list[str]:
-    """Términos clave deterministas del issue para la pista de localización."""
+    """Términos clave deterministas del issue para la pista de localización.
+
+    Da más peso al título y a identificadores (CamelCase/underscore) y descarta
+    ruido de tracebacks/rutas. El objetivo es que `select_related`, `queryset` o
+    `proxy` ganen a `self`, `django` o `site-packages`.
+    """
     text = problem_statement or ""
-    tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]{3,}", text)
+    title = text.split("Description", 1)[0]
+    title_words = {w.lower() for w in re.findall(r"[A-Za-z_][A-Za-z0-9_]{3,}", title)}
     counts: dict[str, int] = {}
+    # Rutas .py explícitas en el issue: señal de localización más fuerte que
+    # cualquier palabra suelta. Se ignoran rutas absolutas de site-packages.
+    for path in re.findall(r"(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+\.py", text):
+        lowered = path.lower()
+        if "site-packages" in lowered or lowered.startswith("/"):
+            continue
+        counts[lowered] = counts.get(lowered, 0) + 20
+    tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]{3,}", text)
     for raw in tokens:
         word = raw.lower()
-        if word in STOPWORDS or word.isdigit():
+        if word in STOPWORDS or word in TRACEBACK_NOISE or word.isdigit():
             continue
-        if "_" in raw or any(c.isupper() for c in raw[1:]):
-            counts[word] = counts.get(word, 0) + 3
-        else:
-            counts[word] = counts.get(word, 0) + 1
+        weight = 3 if ("_" in raw or any(c.isupper() for c in raw[1:])) else 1
+        if word in title_words:
+            weight += 5
+        counts[word] = counts.get(word, 0) + weight
     ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     return [word for word, _ in ranked[:limit]]
 
@@ -591,12 +630,14 @@ def run_instance(
     extra_env: list[str] | None = None,
     edit_hint: bool = False,
     locate_hint: bool = False,
+    line_edit: bool = False,
     agentless: bool = False,
     agentless_mode: str = "block",
+    planner: str = "hybrid",
 ) -> dict:
     iid = instance["instance_id"]
     image = image_name(instance)
-    problem = build_task(instance, profile, edit_hint)
+    problem = build_task(instance, profile, edit_hint, line_edit)
 
     # Archivo único por ejecución: evita colisiones entre corridas paralelas.
     problem_dir = LOGS / "problems"
@@ -624,6 +665,7 @@ def run_instance(
             f"--base-url {shlex.quote(container_base_url(base_url, network))} "
             f'auto "$(cat {prompt_path})" --max-iterations {int(max_iter)} '
             f"--profile {shlex.quote(profile)} "
+            f"--planner {shlex.quote(planner)} "
             f"{'--tool-rag' if tool_rag else ''} 2>&1; "
         )
     # `bubblewrap` no viene en las imagenes oficiales de SWE-bench. Sin el, el
@@ -855,6 +897,14 @@ def main() -> int:
                         help="Scaffold v2: guía para recuperarse de edit_not_found (replace_lines/write_file)")
     parser.add_argument("--locate-hint", action="store_true",
                         help="Pista determinista de localización (archivos candidatos por palabras clave del issue)")
+    parser.add_argument("--line-edit", action="store_true",
+                        help="Preferir replace_lines con números de línea (modelos pequeños que fallan edit exacto)")
+    parser.add_argument(
+        "--planner",
+        choices=["deterministic", "hybrid", "llm"],
+        default="hybrid",
+        help="Planner de `lai auto`: deterministic evita la fase de planificación LLM",
+    )
     parser.add_argument("--agentless", action="store_true",
                         help="Modo Agentless: localizar bloque y pedir bloque corregido completo (sin tool calls)")
     parser.add_argument("--agentless-mode", choices=["block", "diff", "lines"], default="block",
@@ -989,8 +1039,10 @@ def main() -> int:
             args.env,
             edit_hint=args.edit_hint,
             locate_hint=args.locate_hint,
+            line_edit=args.line_edit,
             agentless=args.agentless,
             agentless_mode=args.agentless_mode,
+            planner=args.planner,
         )
         ran += 1
 

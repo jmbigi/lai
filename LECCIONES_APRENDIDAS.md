@@ -1086,3 +1086,12 @@ una puerta S0 (oráculo 1/1 + escritura real), un baseline pareado n=30 y una
 intervención de localización code-only; solo con Δ≥10 pp y McNemar p<0,05 se
 sube de 45 a 50. RP-2026-002. Un 0/30 válido mejora la validez, no la nota.
 L-2026-227.
+
+## 2026-12-24 — El formato no es capacidad SWE
+
+S4 y S5a dieron 60/60 en sintético, pero en SWE real solo transfirieron formato.
+S6 con módulos reales dio 0/20 base y 0/20 adaptador; el multi-tarea S5a+S6
+(294 train) dio 0/10 y 0/10; el profesor 7B generó 0/10 trayectorias verdes.
+Entrenar más el mismo 3B con los mismos datos no crea capacidad. Siguiente:
+modelo local mayor entrenable (Coder-7B/14B) o trayectorias reales verificadas;
+mantener 14 en 45 hasta Δ≥10 pp y McNemar p<0,05. L-2026-228.

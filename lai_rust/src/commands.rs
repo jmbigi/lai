@@ -3706,6 +3706,29 @@ Do not reply with analysis or questions — act."
                                 }
                             }
 
+                            if !syntax_errors.is_empty() && name_str == "replace_lines" {
+                                if let Some(updated) = repair_replace_lines_indentation(
+                                    &arguments,
+                                    &file_path,
+                                    &pre_edit_snapshots,
+                                    &cwd,
+                                ) {
+                                    let target = if Path::new(&file_path).is_absolute() {
+                                        PathBuf::from(&file_path)
+                                    } else {
+                                        cwd.join(&file_path)
+                                    };
+                                    if std::fs::write(&target, updated).is_ok()
+                                        && validate_syntax(&cwd, &target).is_ok()
+                                    {
+                                        syntax_errors.clear();
+                                        eprintln!(
+                                            "  ✓ Indentación corregida automáticamente (replace_lines)"
+                                        );
+                                    }
+                                }
+                            }
+
                             if !syntax_errors.is_empty() {
                                 let joined = syntax_errors.join("\n");
                                 eprintln!("  ⚠ Syntax validation failed:\n{joined}");
@@ -5649,6 +5672,125 @@ fn restore_snapshots(snapshots: &HashMap<String, Option<Vec<u8>>>, cwd: &Path) -
     }
     restored.sort();
     restored
+}
+
+/// Repara el caso medido con modelos pequeños: `replace_lines` recibe un
+/// `new_content` correcto pero dedentado (p. ej. `opts = ...` sin los 16
+/// espacios originales), y la validación sintáctica lo revierte. Si el
+/// contenido trae menos indentación que la línea original, se le añade la
+/// diferencia preservando la indentación relativa. Solo actúa cuando el
+/// reemplazo es inequívoco y la línea original tiene indentación.
+fn repair_replace_lines_indentation(
+    args: &HashMap<String, Value>,
+    rel: &str,
+    snapshots: &HashMap<String, Option<Vec<u8>>>,
+    _cwd: &Path,
+) -> Option<String> {
+    let start = args.get("start_line")?.as_u64()? as usize;
+    let end = args.get("end_line")?.as_u64()? as usize;
+    let new_content = args.get("new_content")?.as_str()?;
+    if start == 0 || new_content.is_empty() {
+        return None;
+    }
+    let original = String::from_utf8_lossy(snapshots.get(rel)?.as_ref()?).to_string();
+    let lines: Vec<&str> = original.lines().collect();
+    let original_line = *lines.get(start - 1)?;
+    let base_indent: String = original_line
+        .chars()
+        .take_while(|c| c.is_whitespace())
+        .collect();
+    if base_indent.is_empty() {
+        return None;
+    }
+    let first = new_content.lines().find(|line| !line.trim().is_empty())?;
+    let current_indent: String = first.chars().take_while(|c| c.is_whitespace()).collect();
+    if current_indent.len() >= base_indent.len() {
+        return None;
+    }
+    let extra = &base_indent[current_indent.len()..];
+    let repaired: Vec<String> = new_content
+        .lines()
+        .map(|line| {
+            if line.trim().is_empty() {
+                line.to_string()
+            } else {
+                format!("{extra}{line}")
+            }
+        })
+        .collect();
+    let is_insertion = end + 1 == start;
+    let from = start - 1;
+    let to = if is_insertion { from } else { end };
+    if to > lines.len() {
+        return None;
+    }
+    let mut rebuilt: Vec<String> = lines.iter().map(|line| line.to_string()).collect();
+    rebuilt.splice(from..to, repaired);
+    let mut updated = rebuilt.join("\n");
+    if original.ends_with('\n') {
+        updated.push('\n');
+    }
+    Some(updated)
+}
+
+#[cfg(test)]
+mod indentation_repair_tests {
+    use super::*;
+
+    fn args(start: u64, end: u64, content: &str) -> HashMap<String, Value> {
+        let mut map = HashMap::new();
+        map.insert("start_line".to_string(), serde_json::json!(start));
+        map.insert("end_line".to_string(), serde_json::json!(end));
+        map.insert("new_content".to_string(), serde_json::json!(content));
+        map
+    }
+
+    #[test]
+    fn reindents_dedented_replacement() {
+        let original = "def f():\n    x = 1\n    return x\n";
+        let mut snapshots = HashMap::new();
+        snapshots.insert("a.py".to_string(), Some(original.as_bytes().to_vec()));
+        let updated = repair_replace_lines_indentation(
+            &args(2, 2, "x = 2"),
+            "a.py",
+            &snapshots,
+            Path::new("."),
+        )
+        .expect("debe reparar");
+        assert!(updated.contains("    x = 2\n"));
+        assert!(updated.contains("    return x\n"));
+    }
+
+    #[test]
+    fn keeps_relative_indentation_when_adding_base() {
+        let original = "class A:\n    def f(self):\n        x = 1\n";
+        let mut snapshots = HashMap::new();
+        snapshots.insert("a.py".to_string(), Some(original.as_bytes().to_vec()));
+        let updated = repair_replace_lines_indentation(
+            &args(3, 3, "x = 2\nif x:\n    return x"),
+            "a.py",
+            &snapshots,
+            Path::new("."),
+        )
+        .expect("debe reparar");
+        assert!(updated.contains("        x = 2\n"));
+        assert!(updated.contains("        if x:\n"));
+        assert!(updated.contains("            return x\n"));
+    }
+
+    #[test]
+    fn does_not_touch_already_indented_content() {
+        let original = "def f():\n    x = 1\n";
+        let mut snapshots = HashMap::new();
+        snapshots.insert("a.py".to_string(), Some(original.as_bytes().to_vec()));
+        assert!(repair_replace_lines_indentation(
+            &args(2, 2, "    x = 2"),
+            "a.py",
+            &snapshots,
+            Path::new(".")
+        )
+        .is_none());
+    }
 }
 
 /// Recorre un árbol de proyecto y valida la sintaxis de cada fuente conocida.

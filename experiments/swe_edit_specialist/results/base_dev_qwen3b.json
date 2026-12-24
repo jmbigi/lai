@@ -1,0 +1,119 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-3B-Instruct",
+  "adapter": null,
+  "n": 12,
+  "passed": 1,
+  "pass_rate": 0.08333333333333333,
+  "by_family": {
+    "missing_guard": {
+      "n": 2,
+      "pass": 0
+    },
+    "wrong_index": {
+      "n": 2,
+      "pass": 0
+    },
+    "wrong_return": {
+      "n": 2,
+      "pass": 0
+    },
+    "off_by_one": {
+      "n": 2,
+      "pass": 0
+    },
+    "wrong_operator": {
+      "n": 2,
+      "pass": 1
+    },
+    "wrong_condition": {
+      "n": 2,
+      "pass": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "missing_guard-d01",
+      "family": "missing_guard",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -1,5 +1,5 @@\n def primero_d01(xs):\n-    return xs[0]\n+    if not xs: \n+        raise ValueError(\"List cannot be empty\")\n+    return xs[0]\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 8:  \n\n"
+    },
+    {
+      "id": "wrong_index-d01",
+      "family": "wrong_index",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -1,4 +1,3 @@\n def ultimo_d01(xs):\n-    return xs[0]\n+    return xs[-1]\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 6:  \n\n"
+    },
+    {
+      "id": "wrong_return-d01",
+      "family": "wrong_return",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -1,4 +1,3 @@\n def longitud_d01(xs):\n-    return xs\n+    return len(xs)\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 6:  \n\n"
+    },
+    {
+      "id": "off_by_one-d00",
+      "family": "off_by_one",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -1,4 +1,4 @@\n-def listar_hasta_d00(n):\n+def listar_hasta_d00(n):\n     return list(range(1, n))\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/patch_off_by_one-d00_fwa0livu/_check.py\", line 7, in <module>\n    assert _got == [1], (_got, [1])\n           ^^^^^^^^^^^\nAssertionError: ([], [1])\n"
+    },
+    {
+      "id": "wrong_operator-d01",
+      "family": "wrong_operator",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -1,5 +1,5 @@\n def multiplicar_d01(a, b):\n-    return a + b\n+    return a * b\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 1.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "wrong_condition-d01",
+      "family": "wrong_condition",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -1,4 +1,3 @@\n def mayor_de_edad_d01(edad):\n-    return edad > 18\n+    return edad >= 18\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 6:  \n\n"
+    },
+    {
+      "id": "missing_guard-d00",
+      "family": "missing_guard",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -1,4 +1,4 @@\n-def dividir_d00(a, b):\n+def dividir_d00(a, b):\n     return a / b\n",
+      "check_output": "\"/tmp/user/1000/patch_missing_guard-d00__kyzyz81/_check.py\", line 6, in <module>\n    _got = dividir_d00(5, 0)\n           ^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/patch_missing_guard-d00__kyzyz81/module.py\", line 2, in dividir_d00\n    return a / b\n           ~~^~~\nZeroDivisionError: division by zero\n"
+    },
+    {
+      "id": "wrong_return-d00",
+      "family": "wrong_return",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -1,4 +1,3 @@\n-def doble_d00(n):\n+def doble_d00(n):\n     resultado = n * 2\n-    return n\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/patch_wrong_return-d00_uywinh0s/_check.py\", line 5, in <module>\n    assert _got == 4, (_got, 4)\n           ^^^^^^^^^\nAssertionError: (None, 4)\n"
+    },
+    {
+      "id": "wrong_condition-d00",
+      "family": "wrong_condition",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -1,4 +1,3 @@\n-def clasificar_d00(n):\n+def clasificar_d00(n):\n     if n >= 0:\n-        return 'positivo'\n-    if n <= 0:\n-        return 'negativo'\n+        return 'positivo'\n+    elif n == 0:\n+        return 'cero'\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 9: -        return 'negativo'\n\n"
+    },
+    {
+      "id": "off_by_one-d01",
+      "family": "off_by_one",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -1,5 +1,5 @@\n def sumar_hasta_d01(n):\n-    return sum(range(1, n))\n+    return sum(range(1, n+1))\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 1.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "wrong_index-d00",
+      "family": "wrong_index",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -1,4 +1,3 @@\n def segundo_d00(xs):\n-    return xs[0]\n+    return xs[1]\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 6:  \n\n"
+    },
+    {
+      "id": "wrong_operator-d00",
+      "family": "wrong_operator",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -1,3 +1,3 @@\n def sumar_d00(a, b):\n-    return a - b\n+    return a + b\n",
+      "check_output": ""
+    }
+  ]
+}

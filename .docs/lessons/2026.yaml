@@ -4100,3 +4100,23 @@
     los negativos. RP-2026-002.
   estado: implementada
   fecha: 2026-12-23
+
+- id: L-2026-228
+  proyecto: lai
+  fase: entrenamiento-swe
+  categoria: transferencia
+  problema: >-
+    S4 y S5a lograron 60/60 en tareas sinteticas, pero no transfirieron a SWE
+    real: el modelo emitia el formato correcto y fallaba la semantica. S6 con
+    modulos reales (54 train/20 held-out) dio base 0/20 y adaptador 0/20; el
+    multi-tarea S5a+S6 (294 train) dio 0/10 y 0/10; el profesor 7B genero 0/10
+    trayectorias verificadas. Entrenar mas el mismo 3B con los mismos datos no
+    crea capacidad SWE.
+  recomendacion: >-
+    No repetir el mismo entrenamiento sin una variable nueva. Para mejorar 14
+    se necesita un modelo local mayor entrenable (Coder-7B/14B) o trayectorias
+    reales verificadas de un profesor mayor, y un test SWE n>=30 con oraculo
+    integro. Un componente sintetico 60/60 no cambia la nota. Publicar el
+    negativo y mantener 45 hasta cumplir Delta>=10 pp y McNemar p<0,05.
+  estado: implementada
+  fecha: 2026-12-24

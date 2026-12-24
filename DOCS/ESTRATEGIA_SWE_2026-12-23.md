@@ -64,10 +64,17 @@ contenedor; S1 no se ejecuta hasta cerrarlo.
 
 ### S1 — Baseline n=30
 
+**Enmienda 2026-12-23:** el brazo principal debe ser un **modelo local
+entrenado** con la mejor evidencia medida: **`lai-v10-3b`** (Qwen2.5-3B + QLoRA
+v10, 62/96 = 64,6 % en L2, mayor éxito bruto entre entrenados; candidatos
+`lai-v10-15b`/`lai-v10-0.5b`). `qwen3-8b` queda como referencia histórica
+(8/62). El baseline trained se mide con el mismo arnés y muestra que la
+intervención.
+
 - Muestra pre-registrada de **SWE-bench Verified**: 5 repos × 6 instancias = 30,
   IDs y SHA-256 congelados antes de ejecutar.
-- qwen3-8b Q4_K_M, `--profile full`, ctx 16384/32768, máx. 10–15 iteraciones,
-  timeout medido, temperatura 0.
+- **`lai-v10-3b`** (modelo local entrenado), `--profile full`, ctx 16384/32768,
+  máx. 10–15 iteraciones, timeout medido, temperatura 0.
 - Métricas: resueltas, Wilson 95 %, tiempo/instancia, timeouts, errores de
   herramienta y falsos positivos del oráculo.
 - Registrar la corrida y publicar aunque sea 0/30 (Regla 12: PRELIMINAR si
@@ -77,7 +84,8 @@ contenedor; S1 no se ejecuta hasta cerrarlo.
 
 - Intervención de **una variable**: `--locate-hint` con localizador restringido
   a código (excluir docs; ya medido: hit@1 20,7 %, hit@8 60,3 % al excluir docs).
-- Misma muestra de 30, mismo binario y modelo; comparación pareada.
+- Misma muestra de 30, mismo binario y **modelo local entrenado** `lai-v10-3b`;
+  comparación pareada contra el baseline trained de S1.
 - Si el modelo sigue sin reproducir `old_string`, S2b probará
   `--replace-lines`/`--agentless-mode lines` con parser robusto, como
   intervención separada (no se mezcla con S2).
@@ -140,6 +148,54 @@ Un 0/30 válido **no sube la nota**: mejora la validez, no la capacidad.
 | Modelo alucina parches | `patch_refiner`, diff/JSON estricto, rollback |
 | 8 GB GPU | qwen3-8b; 14B solo con coste medido |
 
+## 6b. Estado medido 2026-12-23 (sin subir la nota)
+
+- **S0:** oráculo **1/1** (`s0-oracle-20261223`), binario glibc 2.35 probado en
+  imagen SWE-bench, `working_dir` 2/2.
+- **Modelo principal:** `lai-v10-3b` (Qwen2.5-3B + QLoRA v10), mejor éxito bruto
+  entrenado (62/96 en L2). Se creó `lai-v10-3b-16k` (contexto 16384) y una
+  variante `lai-v10-3b-chat` con template Qwen2.5.
+- **Tareas medidas con el entrenado:** 4/4 `no_patch` (django-10097,
+  matplotlib-13989, sphinx-10323, django-13417) por `tool_edit_not_found`,
+  `tool_repeat_identical` o `SyntaxError` por indentación.
+- **Causa raíz reparable:** el modelo localizó y propuso el cambio semántico
+  correcto en django-15814 (`opts = cur_model._meta.concrete_model._meta`), pero
+  `replace_lines` recibió el contenido dedentado. Se añadió una reparación
+  determinista de indentación con 3 tests (`indentation_repair_tests` 3/3) y se
+  recompiló el binario de contenedor.
+- **Primer parche con modelo entrenado (2026-12-23):** con
+  `lai-v10-3b-chat` + Agentless lines + reparación de indentación + ruta/línea
+  explícita del issue, se generó un parche de **633 B en el archivo correcto**
+  (`django/db/models/sql/query.py`) que **compila**, pero **no resuelve**
+  (`s3-django15814-v10-3b-chat`: no resuelta). Es el primer parche real; el
+  cuello restante es la **corrección semántica**, no el formato.
+- **Localizador:** ahora extrae rutas `.py` explícitas del issue y prioriza la
+  línea indicada; excluye tests, ruido de stack traces y pondera definiciones.
+  Con eso `sql/query.py` pasó a ser el objetivo #1 en django-15814.
+- **Best-of-5 (temperatura 0,7):** `cand-1..5` → **0/5 resueltas**; el parche
+  correcto en archivo no garantiza semántica. Se publica el negativo.
+- **S4 (componente):** base **8/60** → adaptador **60/60** (p=4,44e-16).
+  Integración real `swe-edit-3b` + Agentless diff: `no_patch`
+  (`unrecognized input`); el componente sintético no transfiere todavía.
+- **Campaña n=30:** **30/30 imágenes** preparadas; baseline `lai-v10-3b-chat`
+  terminado con **0/30 parches** (30 `no_patch`, 0 errores de
+  infraestructura). La intervención Agentless lines se **abortó** a 21/30 por
+  un bloqueo de Docker/agent loop (18 min en la tarea 21, sin GPU); **no hay
+  reporte válido** y no cuenta para McNemar. Se relanzará con timeout menor.
+- **S5a:** componente sintético **5/60 → 60/60** (p=5,55e-17). Integración
+  real con prompt de entrenamiento: **diff válido en el archivo correcto**,
+  pero **semántica incorrecta** y hunk 2 no aplica. Transfiere formato, no
+  corrección; negativo publicado.
+- **S6 piloto real:** 54 train/6 val/20 held-out; G0 20/20 válido, pero base **0/20** y adaptador **0/20** (McNemar p=1,0). Diffs truncados/hunk/semántica; G1 no se cumple y no se pasa a SWE n=30.
+- **Nota 14 sigue 45.** No se sube sin una mejora pareada n≥30, Δ≥10 pp,
+  McNemar p<0,05 y oráculo íntegro.
+- **Investigación externa:** `DOCS/INVESTIGACION_SWE_2026-12-23.md` (Agentless,
+  modelos pequeños con tools, SWE-Gym/R2E-Gym/SWE-smith/SWE-Flow,
+  Qwen2.5-Coder, localización y contaminación).
+- **S6 piloto real:** 54 train/6 val/20 held-out; G0 20/20 válido, pero base **0/20** y adaptador **0/20** (McNemar p=1,0). Diffs truncados/hunk/semántica; G1 no se cumple y no se pasa a SWE n=30.
+- **Nota 14 sigue 45.** No se sube sin una mejora pareada n≥30, Δ≥10 pp,
+  McNemar p<0,05 y oráculo íntegro.
+
 ## 7. Comandos de la primera corrida
 
 ```bash
@@ -180,6 +236,8 @@ export LAI_SWEBENCH_BIN=/home/kubuntu/models/lai_swe_bin/lai
 ## 8. Relación con la investigación del proyecto
 
 - Pre-registro: `DOCS/PREREGISTRO_SWE_2026-12-23.md`.
+- Plan de investigación y entrenamiento S5: `DOCS/PLAN_ENTRENAMIENTO_SWE_2026-12-23.md`.
+- Investigación externa y fuentes: `DOCS/INVESTIGACION_SWE_2026-12-23.md`.
 - Registro del programa: **RP-2026-002** (categoría 14).
 - Cada resultado se añade a `swebench/data/registry.jsonl` y al registro de
   investigación; la nota solo cambia con decisión humana y evidencia.

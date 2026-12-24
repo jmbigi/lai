@@ -24,6 +24,12 @@ MAX_FILES = 8
 MAX_SNIPPETS = 4
 SNIPPET_CHARS = 140
 DEFINITION_PREFIXES = ("def ", "class ", "async def ")
+# Bonus por keyword distintiva (p. ej. URLValidator) o por aparecer en una
+# definicion. Sin esto, palabras genericas como "form" o "invalid" dominan el
+# ranking y el modelo edita el fichero equivocado.
+DEFINITION_MATCH_BONUS = 6
+LONG_KEYWORD_MIN = 10
+LONG_KEYWORD_WEIGHT = 2
 
 # Extensiones de codigo frente a documentacion. Medido 2026-12-21: incluir
 # .md/.rst/.txt hacia que el localizador eligiera un .txt de docs cuando el
@@ -52,6 +58,13 @@ def iter_source_files(root, limit=6000):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS and not d.startswith("."))
         for name in sorted(filenames):
             if not name.endswith(CODE_EXTS + DOC_EXTS):
+                continue
+            if (
+                name.startswith("test")
+                or name.endswith("_test.py")
+                or "tests" in Path(dirpath).parts
+                or "test" in Path(dirpath).parts
+            ):
                 continue
             path = Path(dirpath) / name
             try:
@@ -101,7 +114,7 @@ def best_snippets(text, keywords, limit=MAX_SNIPPETS):
         if line in seen:
             continue
         seen.add(line)
-        snippets.append(f"  L{line_no}: {line[:SNIPPET_CHARS]}")
+        snippets.append("  L{}: {}".format(line_no, line[:SNIPPET_CHARS]))  # noqa: UP032
         if len(snippets) >= limit:
             break
     return snippets
@@ -117,13 +130,23 @@ def rank(root, keywords):
         rel = os.path.relpath(str(path), str(root)).replace(os.sep, "/")
         lowered = text.lower()
         rel_lower = rel.lower()
+        def_lines = [
+            line.lower()
+            for line in text.splitlines()
+            if line.strip().startswith(DEFINITION_PREFIXES)
+        ]
         score = 0
         for keyword in keywords:
+            weight = LONG_KEYWORD_WEIGHT if len(keyword) >= LONG_KEYWORD_MIN else 1
             if keyword in rel_lower:
-                score += 4
+                # Una ruta .py explícita del issue es una señal mucho más
+                # fuerte que una palabra: debe ganar al ruido léxico.
+                score += 50 if "/" in keyword else 4 * weight
             hits = lowered.count(keyword)
             if hits:
-                score += min(hits, 3)
+                score += min(hits, 3) * weight
+            if any(keyword in line for line in def_lines):
+                score += DEFINITION_MATCH_BONUS
         snippets = best_snippets(text, keywords) if score > 0 else []
         if score > 0:
             # La documentacion no se parchea: se penaliza para que el agente
@@ -149,7 +172,7 @@ def main():
     print("")
     print("LIKELY FILES (deterministic keyword localization; verify by reading):")
     for score, rel, snippets in ranked:
-        print(f"- {rel} (score {score})")
+        print("- {} (score {})".format(rel, score))  # noqa: UP032
         for snippet in snippets:
             print(snippet)
     print("")

@@ -1,0 +1,455 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-3B-Instruct",
+  "adapter": null,
+  "n": 60,
+  "passed": 5,
+  "pass_rate": 0.08333333333333333,
+  "by_family": {
+    "wrong_condition": {
+      "n": 10,
+      "pass": 2
+    },
+    "wrong_operator": {
+      "n": 10,
+      "pass": 0
+    },
+    "wrong_index": {
+      "n": 10,
+      "pass": 3
+    },
+    "off_by_one": {
+      "n": 10,
+      "pass": 0
+    },
+    "wrong_return": {
+      "n": 10,
+      "pass": 0
+    },
+    "missing_guard": {
+      "n": 10,
+      "pass": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "wrong_condition-x01",
+      "family": "wrong_condition",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -24,7 +24ml\n     return edad > 18\n }\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -24,7 +24ml\n\n"
+    },
+    {
+      "id": "wrong_operator-x03",
+      "family": "wrong_operator",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -17,7 +17,7 @@ def util_suma(xs):\n     return sum(xs)\n \n def sumar_x03(a, b):\n-    return a - b\n+    return a + b\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 17.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "wrong_index-x00",
+      "family": "wrong_index",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14,7 @@ def segundo_x00(xs):\n     return xs[0]\n\n-def segundo_x00(xs):\n+def segundo_x00(xs):\n     return xs[1]\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 14.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "wrong_condition-x00",
+      "family": "wrong_condition",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14,7 @@ def util_pares(xs):\n     return [x for x in xs if x % 2 == 0]\n \n def clasificar_x00(n):\n-    if n >= 0:\n+    if n > 0:\n         return 'positivo'\n-    if n <= 0:\n+    if n < 0:\n         return 'negativo'\n     return 'cero'\n",
+      "check_output": ""
+    },
+    {
+      "id": "off_by_one-x02",
+      "family": "off_by_one",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -15,7 +15,7 @@ def util_normalizar(xs):\n     return [x / total for x in xs] if total else []\n \n def ultimos_x02(xs, k):\n-    return xs[-k - 1:]\n+    return xs[-k:]\n\n--- a/module.py\n+++ b/module.py\n@@ -18,7 +18,7 @@ def ultimos_x02(xs, k):\n     return xs[-k - 1:]\n \n def ultimos_x02(xs, k):\n-    return xs[-k - 1:]\n+    return xs[-k:]\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 12: @@ -18,7 +18,7 @@ def ultimos_x02(xs, k):\n\n"
+    },
+    {
+      "id": "wrong_condition-x05",
+      "family": "wrong_condition",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -49,7 +49,7 @@ def en_rango_x05(x, lo, hi):\n     return lo < x < hi\n\n-def en_rango_x05(x, lo, hi):\n+def en_rango_x05(x, lo, hi):\n     return lo < x < hi  # This line was already correct, but kept as is for consistency.\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 49.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "off_by_one-x08",
+      "family": "off_by_one",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -19,7 +19,7 @@ def util_pares(xs):\n     return [x for x in xs if x % 2 == 0]\n \n def ultimos_x08(xs, k):\n-    return xs[-k - 1:]\n+    return xs[-k:]\n\n--- a/module.py\n+++ b/module.py\n@@ -25,7 +25,7 @@ def util_pares(xs):\n     return [x for x in xs if x % 2 == 0]\n \n def ultimos_x08(xs, k):\n-    return xs[-k - 1:]\n+    return xs[-k:]\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 12: @@ -25,7 +25,7 @@ def util_pares(xs):\n\n"
+    },
+    {
+      "id": "off_by_one-x03",
+      "family": "off_by_one",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14mlistar_hasta_x03(n):\n-     return list(range(1, n))\n+     return list(range(1, n+1))\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -14,7 +14mlistar_hasta_x03(n):\n\n"
+    },
+    {
+      "id": "off_by_one-x04",
+      "family": "off_by_one",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -19,7 +19,7 @@ def sumar_hasta_x04(n):\n     return sum(range(1, n))\n \n def sumar_hasta_x04(n):\n-    return sum(range(1, n))\n+    return sum(range(1, n+1))\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 19.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "wrong_index-x01",
+      "family": "wrong_index",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14,7 @@ def util_normalizar(xs):\n     return [x / total for x in xs] if total else []\n \n def util_invertir(xs):\n-    return list(reversed(xs))\n+    return xs[::-1]\n \n def ultimo_x01(xs):\n-    return xs[0]\n+    return xs[-1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_condition-x02",
+      "family": "wrong_condition",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -49,7 +49mline 50 | 49\n def en_rango_x02(x, lo, hi):\n     return lo < x < hi\n\n--- a/module.py\n+++ b/module.py\n@@ -50,6 +50 | 50\n def en_rango_x02(x, lo, hi):\n     return lo < x < hi\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -49,7 +49mline 50 | 49\n\n"
+    },
+    {
+      "id": "wrong_operator-x01",
+      "family": "wrong_operator",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -5,7 +5,7 @@\n def util_normalizar(xs):\n     total = sum(xs)\n     return [x / total for x in xs] if total else []\n \n-def multiplicar_x01(a, b):\n+def multiplicar_x01(a, b):\n     return a * b\n \n def util_invertir(xs):\n     return list(reversed(xs))\n \n def util_pares(xs):\n     return [x for x in xs if x % 2 == 0]\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 5.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "wrong_return-x00",
+      "family": "wrong_return",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -4,7 +4,7 @@\n def util_pares(xs):\n     return [x for x in xs if x % 2 == 0]\n\n def util_contar(xs, valor):\n-    return xs.count(valor)\n+    return len([x for x in xs if x == valor])\n\n def util_suma(xs):\n     return sum(xs)\n\n def doble_x00(n):\n-    resultado = n * 2\n+    return n * 2\n     return n\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/patch_wrong_return-x00_l5rluld5/_check.py\", line 5, in <module>\n    assert _got == 4, (_got, 4)\n           ^^^^^^^^^\nAssertionError: (2, 4)\n"
+    },
+    {
+      "id": "off_by_one-x01",
+      "family": "off_by_one",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -25,7 +25mline 25,7 @@ def sumar_hasta_x01(n):\n     return sum(range(1, n+1))\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -25,7 +25mline 25,7 @@ def sumar_hasta_x01(n):\n\n"
+    },
+    {
+      "id": "wrong_return-x03",
+      "family": "wrong_return",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -49,7 +49mline 49,7 @@ def doble_x03(n):\n     return n\n\n--- a/module.py\n+++ b/module.py\n@@ -49,7 +49,7 @@ def doble_x03(n):\n     return n * 2\n\n--- a/module.py\n+++ b/module.py\n@@ -49,6 +49,7 @@ def doble_x03(n):\n     return n\n\n+++ b/module.py\n@@ -49,6 +49,7 @@ def doble_x03(n):\n+    return n * 2\n\n--- a/module.py\n+++ b/module.py\n@@ -49,6 +49,7 @@ def doble_x03(n):\n+    return n * 2\n\n--- a/module.py\n+++ b/module.py\n@@ -49,6 +49,7 @@ def doble_x03(n):\n+    return n * 2\n\n--- a/module.py\n+++ b/module.py\n@@ -49,6 +49,7 @@ def doble_x03(n):\n+    return n * 2\n\n--- a/module.py\n+++ b/module.py\n@@ -49,6 +49,7 @@ def doble_x03(n):\n+    return n * 2\n\n--- a/module.py\n+++ b/module.py\n@@ -49,6 +49,7 @@ def doble_x03(n):\n+    return n * 2\n\n--- a/module.py\n+++ b/module.py\n@@ -49,6 +49,7 @@ def doble_x03(n):\n+    return n * 2\n\n--- a/module.py\n+++ b/module.py\n@@ -49,6 +49,7 @@ def doble_x03(n\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -49,7 +49mline 49,7 @@ def doble_x03(n):\n\n"
+    },
+    {
+      "id": "wrong_return-x07",
+      "family": "wrong_return",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -49,7 +49mline+7,7 @@ def longitud_x07(xs):\n     return xs\n\n-# Test fallido: longitud_x07([1, 2]) == 2\n+# Test corregido: longitud_x07([1, 2]) == 2\n+def longitud_x07(xs):\n     return len(xs)\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -49,7 +49mline+7,7 @@ def longitud_x07(xs):\n\n"
+    },
+    {
+      "id": "wrong_condition-x03",
+      "family": "wrong_condition",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14ml\n     if n <= 0:\n         return 'negativo'\n     return 'cero'\n \n-def clasificar_x03(n):\n+def clasificar_x03(n):\n     if n > 0:\n-        return 'positivo'\n+        return 'positivo'\n     elif n < 0:\n-        return 'negativo'\n+        return 'negativo'\n     else:\n-        return 'cero'\n+        return 'cero'\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -14,7 +14ml\n\n"
+    },
+    {
+      "id": "wrong_return-x01",
+      "family": "wrong_return",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14mline 14,7 @@ def util_invertir(xs):\n     return list(reversed(xs))\n \n def util_contar(xs, valor):\n-    return xs.count(valor)\n+    return len([x for x in xs if x == valor])\n \n def util_maximo(xs):\n     return max(xs) if xs else None\n \n def longitud_x01(xs):\n     return len(xs)\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -14,7 +14mline 14,7 @@ def util_invertir(xs):\n\n"
+    },
+    {
+      "id": "missing_guard-x05",
+      "family": "missing_guard",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -17,7 +17,7 @@ def util_suma(xs):\n     return sum(xs)\n \n def promedio_seguro_x05(xs):\n-    return sum(xs) / len(xs)\n+    return sum(xs) / float(len(xs))\n--- a/module.py\n+++ b/module.py\n@@ -17,7 +17,7 @@ def util_suma(xs):\n     return sum(xs)\n \n def promedio_seguro_x05(xs):\n-    return sum(xs) / len(xs)\n+    return sum(xs) / float(len(xs))\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 11: @@ -17,7 +17,7 @@ def util_suma(xs):\n\n"
+    },
+    {
+      "id": "wrong_condition-x04",
+      "family": "wrong_condition",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -15,7 +15,7 @@ def util_maximo(xs):\n     return max(xs) if xs else None\n \n def mayor_de_edad_x04(edad):\n-    return edad > 18\n+    return edad >= 18\n\n--- a/module.py\n+++ b/module.py\n@@ -18,7 +18,7 @@ def mayor_de_edad_x04(edad):\n     return edad >= 18\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 12: @@ -18,7 +18,7 @@ def mayor_de_edad_x04(edad):\n\n"
+    },
+    {
+      "id": "wrong_condition-x08",
+      "family": "wrong_condition",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -49,7 +49,7 @@ def en_rango_x08(x, lo, hi):\n     return lo < x < hi\n\n def en_rango_x08(x, lo, hi):\n-    return lo <= x <= hi\n+    return lo < x <= hi\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 49.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "off_by_one-x09",
+      "family": "off_by_one",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14mlistar_hasta_x09(n):\n-     return list(range(1, n))\n+     return list(range(1, n+1))\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -14,7 +14mlistar_hasta_x09(n):\n\n"
+    },
+    {
+      "id": "missing_guard-x04",
+      "family": "missing_guard",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -19,7 +19,7 @@ def util_normalizar(xs):\n     return [x / total for x in xs] if total else []\n \n def util_suma(xs):\n-    return sum(xs)\n+    return sum(xs) / len(xs)\n \n def primero_x04(xs):\n-    return xs[0]\n+    return sum(xs) / len(xs)\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/patch_missing_guard-x04_a701ruu4/_check.py\", line 5, in <module>\n    assert _got == 1, (_got, 1)\n           ^^^^^^^^^\nAssertionError: (1.5, 1)\n"
+    },
+    {
+      "id": "off_by_one-x07",
+      "family": "off_by_one",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -19,7 +19,7 @@ def sumar_hasta_x07(n):\n     return sum(range(1, n))\n \n def sumar_hasta_x07(n):\n-    return sum(range(1, n))\n+    return sum(range(1, n+1))\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 19.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "wrong_return-x09",
+      "family": "wrong_return",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -4,7 +4棒4,7 @@ def util_contar(xs, valor):\n     return xs.count(valor)\n \n def util_normalizar(xs):\n-    total = sum(xs)\n+    total = sum(xs) if xs else 1\n     return [x / total for x in xs] if total else []\n \n def util_invertir(xs):\n     return list(reversed(xs))\n \n--- a/module.py\n+++ b/module.py\n@@ -13,7 +13棒3,7 @@ def doble_x09(n):\n     return n\n+return n * 2\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -4,7 +4棒4,7 @@ def util_contar(xs, valor):\n\n"
+    },
+    {
+      "id": "wrong_condition-x09",
+      "family": "wrong_condition",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14,7 @@ def util_suma(xs):\n     return sum(xs)\n \n def clasificar_x09(n):\n-    if n >= 0:\n+    if n > 0:\n         return 'positivo'\n-    if n <= 0:\n+    if n < 0:\n         return 'negativo'\n     return 'cero'\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_operator-x08",
+      "family": "wrong_operator",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -39,7 +39,7 @@ def es_par_x08(n):\n     return n % 2 == 1\n\n def es_par_x08(n):\n-    return n % 2 == 1\n+    return n % 2 == 0\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 39.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "missing_guard-x03",
+      "family": "missing_guard",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14 forget the original implementation and use math operations instead.\n     return a / b\n \n def dividir_x03(a, b):\n-    return a / b\n+    return a * (1/b)\n\n--- a/module.py\n+++ b/module.py\n@@ -18,7 +18 +1.0)\n \n def dividir_x03(a, b):\n-    return a / b\n+    return a * (1/b)\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -14,7 +14 forget the original implementation and use math operations instead.\n\n"
+    },
+    {
+      "id": "wrong_return-x04",
+      "family": "wrong_return",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -19,7 +19,7 @@ def util_maximo(xs):\n     return max(xs) if xs else None\n \n def longitud_x04(xs):\n-    return xs\n+    return len(xs)\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 19.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "wrong_operator-x04",
+      "family": "wrong_operator",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -5,7 +5,7 @@\n def util_maximo(xs):\n     return max(xs) if xs else None\n\n-def multiplicar_x04(a, b):\n+def multiplicar_x04(a, b):\n     return a * b\n\n--- a/module.py\n+++ b/module.py\n@@ -6,7 +6,7 @@\n def util_maximo(xs):\n     return max(xs) if xs else None\n\n-def multiplicar_x04(a, b):\n+def multiplicar_x04(a, b):\n     return a * b\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 5.\nHunk #2 FAILED at 6.\n2 out of 2 hunks FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "off_by_one-x06",
+      "family": "off_by_one",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14mlistar_hasta_x06(n):\n-     return list(range(1, n))\n+     return list(range(1, n+1))\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -14,7 +14mlistar_hasta_x06(n):\n\n"
+    },
+    {
+      "id": "missing_guard-x01",
+      "family": "missing_guard",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -25,7 +25ml\n     return xs[0]\n\ndef primero_x01(xs):\n-    return xs[0]\n+    return xs[-1]\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -25,7 +25ml\n\n"
+    },
+    {
+      "id": "wrong_index-x09",
+      "family": "wrong_index",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14ml\n def segundo_x09(xs):\n-    return xs[0]\n+    return xs[-1]\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -14,7 +14ml\n\n"
+    },
+    {
+      "id": "wrong_index-x08",
+      "family": "wrong_index",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14,7 @@ def util_invertir(xs):\n def util_suma(xs):\n     return sum(xs)\n \n-def mitad_x08(xs):\n+def mitad_x08(xs):\n     return xs[len(xs) // 2 - 1]\n \n def util_contar(xs, valor):\n     return xs.count(valor)\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/patch_wrong_index-x08_gqiapn88/_check.py\", line 5, in <module>\n    assert _got == 2, (_got, 2)\n           ^^^^^^^^^\nAssertionError: (1, 2)\n"
+    },
+    {
+      "id": "wrong_operator-x07",
+      "family": "wrong_operator",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -5,7 +5,7 @@\n def util_invertir(xs):\n     return list(reversed(xs))\n\n def util_suma(xs):\n-    return sum(xs)\n+    return sum(xs)\n\n def util_pares(xs):\n     return [x for x in xs if x % 2 == 0]\n\n def multiplicar_x07(a, b):\n-    return a + b\n+    return a * b\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/patch_wrong_operator-x07_id18rda3/_check.py\", line 5, in <module>\n    assert _got == 6, (_got, 6)\n           ^^^^^^^^^\nAssertionError: (5, 6)\n"
+    },
+    {
+      "id": "wrong_condition-x06",
+      "family": "wrong_condition",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14,7 @@ def clasificar_x06(n):\n     if n >= 0:\n         return 'positivo'\n     if n <= 0:\n-        return 'negativo'\n+        return 'cero'\n     return 'cero'\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/patch_wrong_condition-x06_0pyeg85q/_check.py\", line 7, in <module>\n    assert _got == 'cero', (_got, 'cero')\n           ^^^^^^^^^^^^^^\nAssertionError: ('positivo', 'cero')\n"
+    },
+    {
+      "id": "wrong_operator-x02",
+      "family": "wrong_operator",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -15,7 +15,7 @@ def util_contar(xs, valor):\n def util_normalizar(xs):\n     total = sum(xs)\n     return [x / total for x in xs] if total else []\n-def es_par_x02(n):\n+def es_par_x02(n):\n     return n % 2 == 1\n+    return n % 2 == 0\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 10:  \n\n"
+    },
+    {
+      "id": "missing_guard-x06",
+      "family": "missing_guard",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -4,7 +4棒4,7 @@ def util_suma(xs):\n     return sum(xs)\n \n def util_invertir(xs):\n-    return list(reversed(xs))\n+    return xs[::-1]\n \n def util_maximo(xs):\n     return max(xs) if xs else None\n@@ -13,7 +13棒3,7 @@ def dividir_x06(a, b):\n     return a / b\n \n-# Test original\n-assert abs(dividir_x06(10, 2) - 5.0) < 1e-9\n+assert abs(dividir_x06(10, 2) - 5.0) < 1e-9\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -4,7 +4棒4,7 @@ def util_suma(xs):\n\n"
+    },
+    {
+      "id": "wrong_operator-x05",
+      "family": "wrong_operator",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -39,7 +39,7 @@ def es_par_x05(n):\n     return n % 2 == 1\n\n def es_par_x05(n):\n-    return n % 2 == 0\n+    return n % 2 == 0  # Fix: Change from 2 to 0\n\n--- a/module.py\n+++ b/module.py\n@@ -40,6 +40,6 @@\n     return n % 2 == 0\n\n def es_par_x05(n):\n-    return n % 2 == 1\n+    return n % 2 == 0  # Fix: Change from 2 to 0\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 12: @@ -40,6 +40,6 @@\n\n"
+    },
+    {
+      "id": "wrong_index-x03",
+      "family": "wrong_index",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14,7 @@ def segundo_x03(xs):\n     return xs[0]\n\n-def segundo_x03(xs):\n+def segundo_x03(xs):\n     return xs[1]\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 14.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "missing_guard-x02",
+      "family": "missing_guard",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -15,7 +15ml\n def promedio_seguro_x02(xs):\n     return sum(xs) / len(xs)\n\n--- a/module.py\n+++ b/module.py\n@@ -15,7 +15 +\n def promedio_seguro_x02(xs):\n     return sum(xs) / len(xs)\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -15,7 +15ml\n\n"
+    },
+    {
+      "id": "wrong_return-x08",
+      "family": "wrong_return",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14,7 @@ def util_contar(xs, valor):\n def util_pares(xs):\n     return [x for x in xs if x % 2 == 0]\n \n-def invertir_x08(texto):\n+def invertir_x08(texto):\n     return texto\n-    \n+++ b/module.py\n@@ -14,7 +14,7 @@ def util_contar(xs, valor):\n def util_pares(xs):\n     return [x for x in xs if x % 2 == 0]\n \n-def invertir_x08(texto):\n+def invertir_x08(texto):\n     return texto[::-1]\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 12: @@ -14,7 +14,7 @@ def util_contar(xs, valor):\n\n"
+    },
+    {
+      "id": "wrong_return-x06",
+      "family": "wrong_return",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -4,7 +4棒4,7 @@ def util_suma(xs):\n     return sum(xs)\n \n def util_invertir(xs):\n-    return list(reversed(xs))\n+    return xs[::-1]\n \n def util_maximo(xs):\n     return max(xs) if xs else None\n@@ -13,7 +13棒3,7 @@ def doble_x06(n):\n     return n\n+return resultado\n\n--- a/module.py\n+++ b/module.py\n@@ -13,7 +13棒3,7 @@ def doble_x06(n):\n     return n\n+return resultado\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -4,7 +4棒4,7 @@ def util_suma(xs):\n\n"
+    },
+    {
+      "id": "off_by_one-x00",
+      "family": "off_by_one",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -49,7 +49mlistar_hasta_x00(n):\n-     return list(range(1, n))\n+     return list(range(1, n+1))\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -49,7 +49mlistar_hasta_x00(n):\n\n"
+    },
+    {
+      "id": "missing_guard-x09",
+      "family": "missing_guard",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14,7 @@ def util_invertir(xs):\n def util_pares(xs):\n     return [x for x in xs if x % 2 == 0]\n \n-def dividir_x09(a, b):\n+def dividir_x09(a, b):\n     return a / b\n\n--- a/module.py\n+++ b/module.py\n@@ -23,6 +23,6 @@\n     return xs.count(valor)\n \n \n-def dividir_x09(a, b):\n+def dividir_x09(a, b):\n     return a / b\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 14.\nHunk #2 succeeded at 12 with fuzz 2 (offset -11 lines).\n1 out of 2 hunks FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "wrong_index-x04",
+      "family": "wrong_index",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -19,7 +19,7 @@ def util_pares(xs):\n     return [x for x in xs if x % 2 == 0]\n\n def util_suma(xs):\n-    return sum(xs)\n+    return sum(xs) if xs else 0\n\n def ultimo_x04(xs):\n-    return xs[0]\n+    return xs[-1] if xs else 0\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_condition-x07",
+      "family": "wrong_condition",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -24,7 +24ml\n     return edad > 18\n }\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -24,7 +24ml\n\n"
+    },
+    {
+      "id": "wrong_return-x02",
+      "family": "wrong_return",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14,7 @@ def util_normalizar(xs):\n     return [x / total for x in xs] if total else []\n \n def invertir_x02(texto):\n-    return texto\n+    return texto[::-1]\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 14.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "wrong_index-x05",
+      "family": "wrong_index",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14,7 @@ def util_normalizar(xs):\n     return [x / total for x in xs] if total else []\n \n def mitad_x05(xs):\n-    return xs[len(xs) // 2 - 1]\n+    return xs[len(xs) // 2]\n--- a/module.py\n+++ b/module.py\n@@ -14,7 +14,7 @@ def util_normalizar(xs):\n     return [x / total for x in xs] if total else []\n \n def mitad_x05(xs):\n-    return xs[len(xs) // 2 - 1]\n+    return xs[len(xs) // 2]\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 11: @@ -14,7 +14,7 @@ def util_normalizar(xs):\n\n"
+    },
+    {
+      "id": "missing_guard-x00",
+      "family": "missing_guard",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14 forgetutil_contar\n def util_contar(xs, valor):\n     return xs.count(valor)\n\n def util_suma(xs):\n-    return sum(xs)\n+    return sum(xs) / len(xs)\n\n def dividir_x00(a, b):\n     return a / b\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -14,7 +14 forgetutil_contar\n\n"
+    },
+    {
+      "id": "wrong_index-x02",
+      "family": "wrong_index",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14,7 @@ def util_pares(xs):\n     return [x for x in xs if x % 2 == 0]\n\n def util_maximo(xs):\n-    return max(xs) if xs else None\n+    return max(xs) if xs else 0\n\n def mitad_x02(xs):\n-    return xs[len(xs) // 2 - 1]\n+    return xs[len(xs) // 2]\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_operator-x09",
+      "family": "wrong_operator",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -12,7 +12 forget\n def sumar_x09(a, b):\n     return a - b\n\n--- a/module.py\n+++ b/module.py\n@@ -12,7 +12,7 @@\n def sumar_x09(a, b):\n     return a - b\n-# forget\n+    return a - b\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -12,7 +12 forget\n\n"
+    },
+    {
+      "id": "wrong_operator-x00",
+      "family": "wrong_operator",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -12,7 +12冒着错误@@ -12,7 +12\n def sumar_x00(a, b):\n-    return a - b\n+    return a + b\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -12,7 +12冒着错误@@ -12,7 +12\n\n"
+    },
+    {
+      "id": "missing_guard-x08",
+      "family": "missing_guard",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -15,7 +15ml\n     return sum(xs) / len(xs)\n }\n \n-def util_invertir(xs):\n+def util_invertir(xs):\n     return list(reversed(xs))\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -15,7 +15ml\n\n"
+    },
+    {
+      "id": "wrong_operator-x06",
+      "family": "wrong_operator",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -17,7 +17,7 @@ def sumar_x06(a, b):\n     return a - b\n\n-def sumar_x06(a, b):\n+def sumar_x06(a, b):\n     return a + b\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 17.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "off_by_one-x05",
+      "family": "off_by_one",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -19,7 +19,7 @@ def util_contar(xs, valor):\n     return xs.count(valor)\n \n def ultimos_x05(xs, k):\n-    return xs[-k - 1:]\n+    return xs[-k:]\n\n--- a/module.py\n+++ b/module.py\n@@ -20,6 +20,6 @@ def util_contar(xs, valor):\n     return xs.count(valor)\n \n def ultimos_x05(xs, k):\n-    return xs[-k - 1:]\n+    return xs[-k:]\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 12: @@ -20,6 +20,6 @@ def util_contar(xs, valor):\n\n"
+    },
+    {
+      "id": "missing_guard-x07",
+      "family": "missing_guard",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -19,7 +19,7 @@ def util_maximo(xs):\n     return max(xs) if xs else None\n \n-# Corrección de la función primero_x07\n+# Corrección de la función primero_x07 para que el test primero_x07([3, 4]) == 3 funcione correctamente\n def primero_x07(xs):\n-    return xs[0]\n+    return xs[0] if xs else None\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 19.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    },
+    {
+      "id": "wrong_index-x06",
+      "family": "wrong_index",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14ml\n     return xs[0]\n\n def segundo_x06(xs):\n-    return xs[0]\n+    return xs[-1]\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -14,7 +14ml\n\n"
+    },
+    {
+      "id": "wrong_return-x05",
+      "family": "wrong_return",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,7 +14mline 14,7 @@ def util_suma(xs):\n     return [x / total for x in xs] if total else []\n \n def util_normalizar(xs):\n-    total = sum(xs)\n+    total = sum(xs) if xs else 0\n     return [x / total for x in xs] if total else []\n \n def invertir_x05(texto):\n-    return texto\n+    return texto[::-1]\n",
+      "check_output": "patch failed: patching file module.py\npatch: **** malformed patch at line 3: @@ -14,7 +14mline 14,7 @@ def util_suma(xs):\n\n"
+    },
+    {
+      "id": "wrong_index-x07",
+      "family": "wrong_index",
+      "pass": false,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -1,5 +1,5 @@\n \"\"\"Módulo de utilidades de ejemplo.\n \n-Contiene funciones auxiliares y una función que debe correrse.\n+Contiene funciones auxiliares y una función que debe ser corregida.\n \"\"\"\n \n def util_pares(xs):\n     return [x for x in xs if x % 2 == 0]\n \n def util_normalizar(xs):\n     total = sum(xs)\n-    return [x / total for x in xs] if total else []\n+    return [x / total for x in xs] if total != 0 else []\n \n def util_invertir(xs):\n     return list(reversed(xs))\n \n def ultimo_x07(xs):\n-    return xs[0]\n+    return xs[-1]\n",
+      "check_output": "patch failed: patching file module.py\nHunk #1 FAILED at 1.\n1 out of 1 hunk FAILED -- saving rejects to file module.py.rej\n"
+    }
+  ]
+}

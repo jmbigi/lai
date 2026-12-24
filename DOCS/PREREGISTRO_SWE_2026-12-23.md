@@ -29,10 +29,18 @@ instancias de SWE-bench Verified, frente al mismo agente sin la pista?
 
 ## 4. Brazos
 
+**Enmienda 2026-12-23 (antes de S0/S1, por requisito del operador):** el brazo
+principal de la categoría 14 usa el **mejor modelo local entrenado medido**:
+**`lai-v10-3b`** (Qwen2.5-3B + QLoRA v10 local), con **62/96 = 64,6 %** en L2
+frente a 55/96 de su base 3B (+7,3 pp, p=0,34 exploratorio; mayor éxito bruto
+entre los entrenados). Alternativas entrenadas: `lai-v10-15b` (24/96 = 25 %) y
+`lai-v10-0.5b` (24/192 OOD = 12,5 %, p=2e-5). `qwen3-8b` 8/62 queda como
+referencia histórica, no como brazo principal.
+
 | Brazo | Modelo | Arnés |
 |---|---|---|
-| Baseline | qwen3-8b Q4_K_M | `--profile full`, ctx 16384/32768, máx. 10 iteraciones, temp 0, tests congelados |
-| Intervención | qwen3-8b Q4_K_M | igual + `--locate-hint` con localizador code-only |
+| Baseline | `lai-v10-3b` (entrenado local) | `--profile full`, ctx 16384/32768, máx. 10 iteraciones, temp 0, tests congelados |
+| Intervención | `lai-v10-3b` | igual + `--locate-hint` con localizador code-only |
 
 - Mismo binario compilado en contenedor (`LAI_SWEBENCH_BIN`), mismo timeout,
   mismo oráculo y mismo commit.

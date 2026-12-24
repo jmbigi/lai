@@ -475,6 +475,34 @@ def test_extract_keywords_prefers_identifiers():
     assert "the" not in kws
 
 
+def test_extract_keywords_ignores_traceback_noise():
+    from run_eval import extract_keywords
+
+    kws = extract_keywords(
+        "QuerySet.only() after select_related() crash on proxy models.\n"
+        "Description\nTraceback: File \"D:\\Anaconda3\\envs\\django\\lib\\"
+        "site-packages\\django\\core\\management\\__init__.py\", line 446\n"
+        "self.fetch_command(subcommand).run_from_argv(self.argv)"
+    )
+    for noise in ("anaconda3", "site", "packages", "self", "__init__", "django"):
+        assert noise not in kws
+    assert "select_related" in kws
+    assert "queryset" in kws
+    assert "proxy" in kws
+
+
+def test_extract_keywords_prioritizes_explicit_py_paths():
+    from run_eval import extract_keywords
+
+    kws = extract_keywords(
+        "Crash in QuerySet.only().\n"
+        "At django/db/models/sql/query.py in 745 line there is snippet:\n"
+        "Traceback: D:\\Anaconda3\\envs\\django\\lib\\site-packages\\django\\db\\models\\query.py"
+    )
+    assert kws[0] == "django/db/models/sql/query.py"
+    assert "site-packages" not in " ".join(kws)
+
+
 def test_locate_hint_script_ranks_files(tmp_path):
     import subprocess
     import sys

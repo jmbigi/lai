@@ -199,6 +199,20 @@ describe what was true on their date.
 | [MEDICION_IA_AVANZADA_2026-12-23.md](MEDICION_IA_AVANZADA_2026-12-23.md) | **Conocimiento avanzado de IA**: base 30/96 → adaptador 96/96 (+68,8 pp, p=2,71e-20); nota 13 60→65 |
 | [CAMBIOS_2026-12-23_IA_AVANZADA.md](CAMBIOS_2026-12-23_IA_AVANZADA.md) | Cambio: currículo inicial de IA avanzada, resultado 96/96, nota 13 60→65 y fix de eval batch |
 | [ESTRATEGIA_SWE_2026-12-23.md](ESTRATEGIA_SWE_2026-12-23.md) | Estrategia categoría 14: validez S0 → baseline n=30 → localización/edición → reparación verificada → held-out; nota 45 sin cambio |
+| [INVESTIGACION_SWE_2026-12-23.md](INVESTIGACION_SWE_2026-12-23.md) | Fuentes primarias SWE: Agentless, modelos pequeños con tools, SWE-Gym/R2E-Gym/SWE-smith/SWE-Flow, Qwen2.5-Coder y contaminación |
+| [PREREGISTRO_SWE_EDIT_2026-12-23.md](PREREGISTRO_SWE_EDIT_2026-12-23.md) | Pre-registro S4: especialista local de parches sintéticos con Qwen2.5-Coder-3B, 240/36/60 y McNemar |
+| [PLAN_ENTRENAMIENTO_SWE_2026-12-23.md](PLAN_ENTRENAMIENTO_SWE_2026-12-23.md) | S5: investigar y entrenar con repos locales, bugs inyectados, tests y held-out; evaluación como verificación |
+| [PREREGISTRO_SWE_S6_2026-12-23.md](PREREGISTRO_SWE_S6_2026-12-23.md) | Pre-registro S6: reparación en repos reales, split por módulo, 200–400 train/60 held-out y criterio SWE n=30 |
+| [PLAN_EFECTIVO_14_2026-12-23.md](PLAN_EFECTIVO_14_2026-12-23.md) | Plan go/no-go de 3 h: datos reales, puertas G0–G3, presupuesto y regla de no inflar la nota |
+| [PLAN_EFECTIVO_14_V2_2026-12-23.md](PLAN_EFECTIVO_14_V2_2026-12-23.md) | Plan v2 tras S6: profesor local 7B + feedback de tests + destilación 3B; F0–F5 y parada honesta |
+| [MEDICION_SWE_S6_PILOTO_2026-12-23.md](MEDICION_SWE_S6_PILOTO_2026-12-23.md) | Piloto S6 real: base 0/20 y adaptador 0/20 (p=1,0); diffs truncados/hunk/semántica; 14 sigue 45 |
+| [MEDICION_SWE_S6B_2026-12-24.md](MEDICION_SWE_S6B_2026-12-24.md) | Multi-tarea S5a+S6 y profesor 7B: 0/10 held-out, p=1,0; 3B no generaliza; 14 sigue 45 |
+| [ENTREGA_2026-12-24.md](ENTREGA_2026-12-24.md) | Informe de entrega: investigación, artefactos, mejoras (13→65), negativos y límites de 14 |
+
+
+| [MEDICION_SWE_TRAIN_S5_2026-12-23.md](MEDICION_SWE_TRAIN_S5_2026-12-23.md) | S5a contexto realista: base 5/60 → adaptador 60/60 (p=5,55e-17); componente, no SWE real |
+
+| [MEDICION_SWE_EDIT_2026-12-23.md](MEDICION_SWE_EDIT_2026-12-23.md) | **Componente S4**: base 8/60 → adaptador 60/60 (+86,7 pp, p=4,44e-16); sintético, no SWE real; nota 14 sin cambio |
 | [PREREGISTRO_SWE_2026-12-23.md](PREREGISTRO_SWE_2026-12-23.md) | Pre-registro SWE: muestra n=30, `--locate-hint` code-only, Δ≥10 pp y McNemar p<0,05 |
 | [EXITOS_VERIFICADOS_2026-12-23.md](EXITOS_VERIFICADOS_2026-12-23.md) | Registro de éxitos con alcance, empates y negativos; estado real del entrenamiento |
 | [PLAN_MEJORA_2026-12-21_CONTINUACION.md](PLAN_MEJORA_2026-12-21_CONTINUACION.md) | Huecos accionables del plan maestro: streaming sin fallback silencioso, arnés H9 con log íntegro y tool_errors, n=105 nativo en curso |

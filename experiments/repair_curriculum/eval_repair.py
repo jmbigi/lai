@@ -140,7 +140,9 @@ def main() -> int:
         "rows": rows,
     }
     if args.json_out:
-        Path(args.json_out).write_text(
+        out = Path(args.json_out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(
             json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
     print(f"pass {passed}/{len(rows)}; by_family={by_family}")
