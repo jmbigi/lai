@@ -1117,3 +1117,138 @@ potencia es mínima. Observación lateral: el mismo modelo con contexto compacto
 (p=0,625). Lección: antes de concluir que la granularidad no aporta, hay que dar
 datos suficientes (Regla 18); y el tamaño/prompt del contexto es una variable
 medible con 3B. L-2026-230; RP-2026-007.
+
+## 2026-12-24 — Más datos de granularidad no superaron la puerta (n=20, no concluyente)
+
+La ampliación pre-registrada a 202 train/22 val (9 módulos, 175 filas usadas)
+llevó al adaptador de 6/20 a **8/20**, frente a **5/20** del base compacto:
++3 tareas (+15 pp), 4 ganancias y **1 regresión** (`bestof_metrics-001`),
+McNemar p=0,375. La ganancia se concentró en `bestof_metrics` (3→6) y
+`locate_hint` no cambió (2→2). No se alcanzó la puerta ≥11/20 con 0 regresiones:
+la línea no se adopta, pero con n=20 el resultado es **no concluyente** (no
+prueba ausencia de efecto). Lección: más datos del mismo tipo dan una mejora
+pequeña y no protegen contra regresiones; medir siempre las tareas ya resueltas
+y no encadenar fases sin superar la puerta. **Nota 14 sigue en 45.**
+L-2026-231; RP-2026-008.
+
+## 2026-12-24 — P2 no supera la puerta y la estrategia 14 se corrige
+
+El retry greedy con feedback estructurado resolvió **7/20** frente a **5/20**
+del `single` compacto (+2 tareas, McNemar p=0,5; 0 regresiones); la puerta
+pre-registrada ≥8/20 no se cumplió. Además, comparaba un multi-turno con
+acceso a tests contra un one-shot sin tests, así que confunde formato,
+reintento y presupuesto de información. La refutación metodológica mostró
+que a n=30 la puerta «Δ≥10 pp + McNemar p<0,05 + 0 regresiones» es inoperante:
+con 0 regresiones exige b≥6, es decir **20 pp**; 10 pp necesita n≥60 en el
+mejor caso. Se corrigen estrategia y criterios: potencia previa, paridad de
+información/oráculo, prohibición de feedback de tests ocultos, decontaminación,
+validez del oráculo (gold patch, estabilidad, entorno fijado), muestra congelada
+y etiqueta honesta «no concluyente». **Nota 14 sigue en 45.** L-2026-232;
+`DOCS/MEDICION_SWE_FEEDBACK_2026-12-24.md`; `DOCS/ESTRATEGIA_14_2026-12-24.md`.
+
+## 2026-12-24 — El arnés también puede invalidar una medición (y la invalidó)
+
+La campaña SWE n=30 previa compartía el slug de predicciones/meta/logs entre
+brazos: el baseline tenía 30 parches vacíos y su meta fue sobrescrito por la
+intervención Agentless. Además `run_eval.py` mostraba los nombres
+`FAIL_TO_PASS` en el prompt y en `LAI_TEST_CMD`, violando el oráculo oculto.
+Se corrige con `--run-name`/`artifact_slug`, `--no-oracle-hints` y
+`.config.json` con SHA-256 del binario; 78 tests lo verifican. Los artefactos
+antiguos se marcan inválidos, no como baseline 0/30. L-2026-233; RP-2026-011.
+
+## 2026-12-24 — Coder-3B no superó a la base general en el cribado
+
+Con el mismo arnés compacto y 20 tareas held-out, `Qwen2.5-Coder-3B-Instruct`
+resolvió **4/20** frente a **5/20** de `Qwen2.5-3B-Instruct` (Δ−1 tarea,
+McNemar p=1,0; 1 ganancia, 2 regresiones). La puerta pre-registrada ≥11/20 con
+0 regresiones no se cumplió. No se cambia la base por el nombre de familia:
+se conserva la base general para P3 y **la nota 14 sigue en 45**.
+L-2026-234; RP-2026-010; `DOCS/MEDICION_SWE_CODER3B_2026-12-24.md`.
+
+## 2026-12-24 — Un arnés que solo mira cambios sin commitear pierde el parche
+
+`lai auto` confirma cada edición válida con `git commit`. El arnés SWE extraía
+`git diff --cached` contra el `HEAD` nuevo, así que en `baseline_n30_v2` las
+ediciones aparecían en el log pero el parche guardado era `0B`. La corrida se
+detuvo y se marcó inválida; ahora se captura el commit base antes del agente y
+se extrae `git diff --cached "$LAI_PATCH_BASE"`, cubierto con un test que
+reproduce un commit interno. Los `no_patch` no se interpretan como incapacidad
+del modelo. Se relanza `baseline_n30_v3` con binario congelado.
+L-2026-235; `DOCS/PREREGISTRO_SWE_P3_BASELINE_2026-12-24.md` §6.
+
+## 2026-12-24 — Documento externo: parámetros activados no son totales y cifra SWE no verificada
+
+Un documento externo presentaba Qwen3-Coder-Next (verificado: **80B totales,
+3B activados**, Apache-2.0) como modelo de 3B para GPU de consumo, y atribuía a
+Nanbeige4.1-3B 30.5 en SWE-bench Verified; el paper arXiv completo y la ficha
+HF primaria de Nanbeige no mencionan SWE-bench ni 30.5, y su `config.json` +
+metadatos HF estiman ≈3.93B parámetros. Ninguno cumple ≤3B totales con
+evidencia SWE verificada. Se documenta el triaje en
+`DOCS/INVESTIGACION_SWE_SLM_2026-12-24.md` §7, no se adopta ningún modelo ni
+dependencia y **la nota 14 sigue en 45**. L-2026-236; fuentes primarias
+consultadas 2026-12-24.
+
+## 2026-12-24 — S0: una instancia SWE-bench Verified no discrimina
+
+La auditoría completa de las 30 instancias dio **29 válidas y 1 inválida**.
+`django__django-10097` no puede usarse: el gold no resuelve (431/438
+`FAIL_TO_PASS` pasan y 7 quedan en error), el no-op también deja 431/438 en
+verde y las pruebas `URLValidator` que el gold corrige no están en
+`FAIL_TO_PASS`. El veredicto global es **NO VÁLIDA para 30**. Se registra una
+enmienda antes de evaluar las predicciones: muestra primaria de **29**
+instancias S0-válidas, ambas ramas pareadas, y la puerta sigue exigiendo ≥6
+ganancias netas y 0 regresiones (p=0,03125 a n=29). Evidencia:
+`DOCS/MEDICION_S0_VALIDEZ_2026-12-24.md`; la categoría 14 sigue en 45.
+L-2026-237.
+
+## 2026-12-24 — P4: especialización real 3B negativa y control pareado
+
+El piloto P4 entrenó Qwen2.5-3B con 328 parches gold reales del split `train`
+(conan/celery/compose, repos disjuntos) y evaluó con Agentless block:
+**0/29**. El control del **modelo base con el mismo andamiaje** también dio
+**0/29**. El adaptador generó 20 parches frente a 18 del control, pero ninguno
+resolvió: **0 ganancias y 0 regresiones**. La comparación inicial con el
+baseline `lai auto` estaba confundida por el cambio de andamiaje; el control
+la corrige. La especialización de 328 ejemplos no transfiere a estas 29 tareas
+y **14 sigue en 45**. Siguiente vía: RAG de correcciones verificadas o más
+datos/trayectorias reales, con pre-registro y control pareado.
+L-2026-238; `DOCS/MEDICION_SWE_REAL_3B_2026-12-24.md`.
+
+## 2026-12-24 — R1: recuperar contexto del mismo repo no mejora al 3B
+
+R1 añadió fragmentos de otras funciones/archivos del mismo repositorio
+(selección léxica `locate_hint`) al prompt de Agentless block. Resultado:
+**0/29**, 11 parches y 18 vacíos, frente a 18 parches y 0 resueltas del
+control. La recuperación offline era fuerte (`same_file@5` 0,973/0,751), pero
+el contexto **no mejoró la corrección y redujo los parches**. R1 se ejecutó sin
+pre-registro formal; se documenta como exploratorio y no mueve la nota 14.
+L-2026-239; `DOCS/MEDICION_R1_SAME_REPO_2026-12-24.md`.
+
+## 2026-12-24 — Errores propios en la calibración (L-2026-242..245)
+
+Cuatro fallos míos, reconocidos y corregidos:
+
+1. **Generalicé desde una referencia débil** (L-2026-242): afirmé que el
+   protocolo de bloque era inalcanzable por el 0/5 de un router gratuito. El
+   ancla real (`deepseek-v4.1-flash-fast`) **sí** resolvió con el mismo
+   protocolo. Regla: medir el ancla declarada antes de juzgar dificultad.
+2. **Leí 1/29 como capacidad** (L-2026-243) cuando **28/29** eran parches
+   vacíos. Regla: sin tasa de vacías e infra, la corrida no es evidencia.
+3. **Añadí un modo al motor y no al CLI** (L-2026-244): `--agentless-mode
+   edits` falló por `argparse`. Regla: probar el comando completo.
+4. **Gasté una ruta de pago con saldo mínimo** (L-2026-245): HTTP 402 en 19
+   tareas que parecían fallos del modelo. Regla: verificar saldo y distinguir
+   errores de proveedor.
+
+La nota 14 **no subió** en ningún momento por estos errores: se corrigieron
+antes de aceptar evidencia.
+
+## 2026-12-24 — El andamiaje medía, no el modelo (L-2026-246/247)
+
+- **28/29 vacías** con el ancla en Agentless `block` y `edits` (también con 1
+  worker): el problema era el protocolo, no la concurrencia.
+- Con un arnés agéntico, el mismo ancla resolvió **23/29**; al excluir tests del
+  parche, **27/29**. El 3B local sigue en **0/29** con el arnés del proyecto.
+- `apply_failed` no siempre es del modelo: los tests editados y un **salto de
+  línea final** ausente producen "corrupt patch". Se reproduce con
+  `git apply --check` dentro de la imagen antes de culpar al modelo.

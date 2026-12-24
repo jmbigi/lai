@@ -28,8 +28,14 @@ ROOT = Path(__file__).resolve().parent.parent
 
 P0_COUNT = 20
 P1_COUNT = 38
-CHECKLIST_ITEMS = 11
+CHECKLIST_ITEMS = 13
 MIN_LESSONS = 3
+
+# Regla 35: ancla de referencia para calibrar umbrales de exigencia.
+REFERENCE_ANCHOR_DOC = "DOCS/UMBRAL_REFERENCIA_CALIDAD_2026-12-24.md"
+REFERENCE_PROVIDER = "provider/refuseless"
+REFERENCE_MODEL = "deepseek-v4.1-flash-fast"
+REFERENCE_ANCHOR_DATE = "2026-12-24"
 
 REQUIRED_FILES = [
     "DOCS/REGLAS_METAPROYECTOS.md",
@@ -58,6 +64,7 @@ REQUIRED_FILES = [
     "DOCS/INVESTIGACION_EVALUACION_AGENTES_2026-12-15.md",
     "DOCS/CAMBIOS_2026-12-15_REGLA21_PUNTAJES.md",
     "scripts/check_autonomy_scores.py",
+    REFERENCE_ANCHOR_DOC,
 ]
 
 ALLOWED_ACTIONS = {
@@ -632,16 +639,16 @@ def check_adr(path: Path) -> None:
 
 def check_text_artifacts() -> None:
     checks_map = [
-        ("AGENTS.md", ("REGLAS_METAPROYECTOS", "P0", "P1", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA", "Regla Primera", "Regla 23", "Regla 24", "Regla 25", "Regla 29")),
-        ("DOCUMENTACION_REGLAS.md", ("REGLAS_METAPROYECTOS", "metarules", "Regla Primera", "Regla 21", "Regla 23", "Regla 24", "Regla 25", "Regla 29")),
-        (".docs/knowledge/reglas.md", ("Regla Primera", "agentes", "arneses")),
+        ("AGENTS.md", ("REGLAS_METAPROYECTOS", "P0", "P1", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA", "Regla Primera", "Regla 23", "Regla 24", "Regla 25", "Regla 29", "Regla 34", "Regla 35")),
+        ("DOCUMENTACION_REGLAS.md", ("REGLAS_METAPROYECTOS", "metarules", "Regla Primera", "Regla 21", "Regla 23", "Regla 24", "Regla 25", "Regla 29", "Regla 34", "Regla 35")),
+        (".docs/knowledge/reglas.md", ("Regla Primera", "agentes", "arneses", "Regla 34", "Regla 35")),
         ("CHECKLIST.md", ("CHECKLIST_ENTREGA.md",)),
-        ("CHECKLIST_ENTREGA.md", ("Regla 21", "Regla 23", "Regla 24", "Regla 25", "check_autonomy_scores.py")),
-        ("README.md", ("REGLAS_METAPROYECTOS", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA", "Regla 23", "Regla 24", "Regla 25")),
+        ("CHECKLIST_ENTREGA.md", ("Regla 21", "Regla 23", "Regla 24", "Regla 25", "Regla 34", "Regla 35", "check_autonomy_scores.py")),
+        ("README.md", ("REGLAS_METAPROYECTOS", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA", "Regla 23", "Regla 24", "Regla 25", "Regla 34", "Regla 35")),
         ("DOCS/FUENTES_GLOBALES_2026-12-17.md", ("Asia", "India", "Japón", "Oriente Medio", "África", "Latinoamérica", "Europa", "EE. UU.")),
         ("DOCS/README.md", ("REGLAS_METAPROYECTOS", "CAMBIOS_2026-12-03_METARREGLAS", "ADR-0002", "PUNTAJES_PROGRAMACION_AUTONOMA", "AVANCES")),
         ("DOCS/AVANCES.md", ("Fecha", "Roadmap", "Investigación", "Evidencia")),
-        ("CHANGELOG.md", ("metarreglas", "Regla 21")),
+        ("CHANGELOG.md", ("metarreglas", "Regla 21", "Regla 34", "Regla 35")),
         (".gitignore", (".docs/.storage/",)),
     ]
     for rel, needles in checks_map:
@@ -698,6 +705,41 @@ def check_text_artifacts() -> None:
                 fail(f"{change_rel} no contiene {needle}")
 
 
+def reference_threshold_errors(reglas_text: str, anchor_text: str) -> list[str]:
+    """Valida la Regla 35 sobre texto ya leído (testable sin disco, Regla 15)."""
+    problems: list[str] = []
+    if "Regla 35" not in reglas_text:
+        problems.append("DOCUMENTACION_REGLAS.md no contiene la Regla 35")
+    if "T(P) ≤ R(P)" not in reglas_text and "T <= R" not in reglas_text:
+        problems.append("Regla 35 no declara la cota T ≤ R")
+    for needle, label in (
+        (REFERENCE_PROVIDER, "el proveedor del ancla"),
+        (REFERENCE_MODEL, "el modelo del ancla"),
+        (REFERENCE_ANCHOR_DATE, "la fecha de anclaje"),
+    ):
+        if needle not in anchor_text:
+            problems.append(f"{REFERENCE_ANCHOR_DOC} no fija {label} ({needle})")
+    lowered = anchor_text.lower()
+    if "re-medir" not in lowered and "recalibr" not in lowered:
+        problems.append(f"{REFERENCE_ANCHOR_DOC} no declara re-medición al cambiar el ancla")
+    if "descalibrado" not in lowered:
+        problems.append(f"{REFERENCE_ANCHOR_DOC} no declara el estado de calibración")
+    return problems
+
+
+def check_reference_threshold() -> None:
+    reglas = ROOT / "DOCUMENTACION_REGLAS.md"
+    anchor = ROOT / REFERENCE_ANCHOR_DOC
+    if not reglas.is_file() or not anchor.is_file():
+        fail("Falta DOCUMENTACION_REGLAS.md o la ficha del ancla (Regla 35)")
+        return
+    problems = reference_threshold_errors(read_text(reglas), read_text(anchor))
+    for problem in problems:
+        fail(problem)
+    if not problems:
+        ok("Regla 35: ancla fijada y umbral T ≤ R declarado")
+
+
 def main() -> int:
     configure_stdout()
     print("Verificador de metarreglas de lai")
@@ -728,6 +770,7 @@ def main() -> int:
     if adr.is_file():
         check_adr(adr)
     check_text_artifacts()
+    check_reference_threshold()
 
     files = [p for p in git_files() if p.is_file()]
     scan_secrets(files)

@@ -955,7 +955,7 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–29 y evitar duplicados.
+4. Mantener la numeración 1–35 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
    `scripts/check_docs_stats.py`, `scripts/check_docs_index.py`,
@@ -995,3 +995,115 @@ Para todo desarrollo integrado al proyecto:
 2. Verificar `git diff --check`, ausencia de secretos y las pruebas offline relevantes; no usar `--force` ni `--no-verify` para saltar guardarraíles. Los datos/runtime de `training_service`, `recovery_flywheel`, `agentic_ab`, locks, pids, workspaces y salidas parciales no se commitearán salvo cierre, validación y confirmación de la sesión/productor responsable.
 3. Mantener trazabilidad en `DOCS/GOBERNANZA_HARNESSES_MODELOS_2026-12-20.md` o su reemplazo estable: harness/campaña, modelo alumno/profesor, backend/endpoint, tareas/n, resultado pareado/Wilson cuando aplique, artefacto crudo, validez (confirmatorio, exploratorio o inválido por infraestructura) y decisión de puntaje. Los negativos, timeouts y corridas inválidas también se documentan; no se declara un modelo o harness “mejor” sin diferencia/IC o criterio medido.
 4. Esta regla es de gobernanza y trazabilidad: no sube puntajes por sí sola. El tablero `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` solo cambia con medición local válida, denominador/contexto y registro de cambio (`DOCS/CAMBIOS_*.md` + índice `DOCS/README.md`), conforme a las Reglas 10, 12, 18, 21, 22, 24, 26 y 27.
+
+---
+
+## Regla 34: Gradualidad en diseño, entrenamiento y evaluación; control humano en cada etapa (2026-12-24)
+
+**Principio.** Todo trabajo costoso o incierto —diseño de arquitectura, cambios
+de código, entrenamiento, evaluación, benchmarks y campañas de agentes— debe
+poder ejecutarse **por etapas pequeñas, verificables y reversibles**, con
+artefactos y métricas en cada etapa. El operador decide en cada etapa si
+continúa, pausa, cambia de camino o se detiene.
+
+**La ejecución gradual es opcional para el operador.** El operador puede pedir
+una corrida completa, una sola etapa, o no decidir ahora; la IA debe proponer un
+valor por defecto seguro y explicar el coste/riesgo, pero **no puede obligar** a
+usar el modo gradual, a completar etapas ni a elegir un camino. Si el operador
+no decide, se conserva el estado y se espera sin presión. La IA no puede negar
+ni condicionar una ejecución no gradual por el hecho de no ser gradual.
+
+### Qué obliga
+
+1. **Diseño gradual.** Un diseño o cambio grande se entrega en cortes:
+   problema/alcance, alternativas, decisión, prototipo mínimo, validación,
+   integración y rollback. Cada corte debe tener un artefacto revisable y un
+   criterio de aceptación; no se presenta un “big bang” como única opción.
+2. **Ejecución gradual.** Entrenamientos y evaluaciones deben ofrecer
+   checkpoints, validación parcial, logs por etapa y reanudación/parada segura.
+   Si el modo gradual no está disponible, se declara antes de empezar.
+3. **Control humano sin presión.** El operador puede decidir en cualquier
+   momento continuar, pausar o detener. Nadie está obligado a completar el
+   proceso gradual ni a elegir un camino; la IA debe presentar opciones, coste,
+   riesgo y un valor por defecto seguro, sin insistir ni dramatizar la espera.
+   **No hay obligación de gradualidad ni de ejecutarlo de esa forma:** si el
+   operador pide una corrida completa o no quiere decidir, se respeta, siempre
+   que sea segura y no viole las Reglas 0/12/18/23/24. La IA no puede negar ni
+   condicionar una ejecución no gradual por el hecho de no ser gradual; puede
+   advertir el riesgo, pero no imponer etapas.
+4. **Gradual no es evidencia.** `eval_loss` parcial, un checkpoint, un
+   subconjunto o un diseño aprobado no suben la nota ni se presentan como
+   capacidad. Solo la medición completa, pareada y con oráculo validado cuenta
+   para el tablero (Reglas 12/18/21/24).
+5. **Paralelismo seguro.** Se permite evaluar en paralelo si el aislamiento,
+   los recursos y el estado lo permiten; si hay riesgo de OOM, carreras o
+   contaminación, se usa ejecución secuencial y se explica. Los errores no se
+   silencian.
+6. **Parada y rollback.** Al detener se conserva el último checkpoint, los
+   logs y los artefactos; no se borra evidencia. El proceso debe poder
+   reanudarse o revertirse; una parada del usuario no es un fallo del sistema.
+7. **Alcance.** Aplica a diseño, código, entrenamiento, evaluación SWE,
+   benchmarks y agentes largos. No exime las Reglas 0, 12, 18, 23 y 24 ni
+   autoriza cloud, API keys, tests ocultos o cambios irreversibles.
+
+**Verificación.** `python scripts/check_metarules.py` exige esta regla en
+`DOCUMENTACION_REGLAS.md`, `AGENTS.md`, `README.md`, `CHECKLIST_ENTREGA.md`,
+`.docs/knowledge/reglas.md` y `CHANGELOG.md`. Los documentos de cambio deben
+mostrar los cortes y el punto de parada.
+
+---
+
+## Regla 35: Umbral de exigencia anclado a un modelo frontera-adyacente (2026-12-24)
+
+**Principio.** Ninguna evaluación de calidad de un entrenamiento o de un modelo
+puede exigir una capacidad **superior** a la de un modelo **frontera-adyacente**
+de referencia. El ancla vigente es `opencode` con `provider/refuseless` /
+`deepseek-v4.1-flash-fast`, medido con **el mismo protocolo** que el candidato
+local: mismas tareas, mismo prompt, mismo contexto, mismo timeout y mismas
+herramientas. Ficha del ancla: `DOCS/UMBRAL_REFERENCIA_CALIDAD_2026-12-24.md`.
+
+**Formalización.**
+
+- `R(P)` = capacidad medida del ancla en el protocolo `P`.
+- `T(P)` = umbral exigido para **rechazar, cerrar o declarar incapaz** a un
+  modelo o entrenamiento en ese mismo `P`.
+- **Regla: `T(P) ≤ R(P)`.** Si `T > R`, o si `R` no está medida, el umbral está
+  **descalibrado**: solo puede reportarse como resultado descriptivo y **no**
+  puede usarse como prueba de incapacidad.
+
+**La exigencia no se rebaja: se calibra.** Un umbral más alto que el ancla no
+mide dificultad real, mide un defecto del protocolo. Un umbral igual o menor
+sigue siendo exigente y honesto.
+
+### Qué obliga
+
+1. **Ancla medida antes de rechazar.** Antes de cerrar una línea de trabajo o
+   declarar que un modelo local "no puede", hay que mostrar `R(P)` en el mismo
+   protocolo. Sin esa medida, el cierre se marca **descalibrado** y queda como
+   decisión de coste/prioridad, no como prueba de incapacidad.
+2. **Umbral proporcional.** El mínimo exigido no puede superar `R(P)`. Un
+   protocolo que un modelo cloud grande no supera no puede usarse para condenar
+   a un 3B local.
+3. **Demostraciones por encima del ancla: permitidas.** Para determinar que un
+   resultado es **aceptable en capacidad o "inteligencia"** sí se puede exigir y
+   demostrar **más** que `R`: pruebas, desafíos o mediciones que superen el
+   ancla son evidencia válida de aceptabilidad. Lo prohibido es imponer como
+   **mínimo obligatorio** un nivel que el ancla no alcanza.
+4. **Re-medición al cambiar el ancla.** Si cambia modelo, proveedor, versión o
+   arnés, se re-mide `R` y se actualiza la ficha antes de reutilizar el umbral.
+5. **Registro.** Toda calibración deja protocolo, tareas, `n`, resultado de
+   `R(P)` y fecha. Sin ese registro el umbral se marca **descalibrado**.
+6. **No es oráculo ni dependencia.** El ancla no decide notas (Regla 21), no
+   valida parches, no sustituye al oráculo local y no autoriza cloud en el
+   producto, API keys, cuentas externas ni enviar código del proyecto
+   (Reglas 0 y 29). Solo acota el **mínimo exigible**.
+7. **Alcance.** Aplica a la evaluación de entrenamientos, adaptadores, modelos
+   y arneses de capacidad. No exime las Reglas 12, 15, 18, 21, 22, 24 ni 34: la
+   nota sigue exigiendo medición local pareada y válida; esta regla únicamente
+   impide rechazar por un listón superior al de referencia.
+
+**Verificación.** `python3 scripts/check_metarules.py` exige la Regla 35 en
+`DOCUMENTACION_REGLAS.md`, `AGENTS.md`, `README.md`, `CHECKLIST_ENTREGA.md`,
+`.docs/knowledge/reglas.md` y `CHANGELOG.md`, y comprueba que
+`DOCS/UMBRAL_REFERENCIA_CALIDAD_2026-12-24.md` fija el ancla vigente
+(`provider/refuseless`, `deepseek-v4.1-flash-fast`) y su fecha de anclaje.

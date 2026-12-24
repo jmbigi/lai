@@ -34,3 +34,30 @@ def test_reindent_overindented_block():
 def test_reindent_keeps_already_aligned_block():
     original = ["def f():", "    x = 1"]
     assert ar.reindent_dedented_block(original, 2, 2, "    x = 2") is None
+
+
+def test_related_context_uses_same_repo_without_target_or_tests(tmp_path):
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    (pkg / "core.py").write_text("def alpha():\n    return 1\n", encoding="utf-8")
+    (pkg / "helper.py").write_text("def alpha_helper():\n    return 2\n", encoding="utf-8")
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_alpha.py").write_text("def test_alpha():\n    assert True\n", encoding="utf-8")
+    related = ar.related_context(tmp_path, ["alpha"], "pkg/core.py")
+    assert any("helper.py" in item for item in related)
+    assert not any("test_alpha.py" in item or "core.py" in item for item in related)
+
+
+def test_is_meaningful_edit_rejects_cosmetic_changes():
+    """Solo espacios/lineas en blanco no arregla un bug (Dev6, 2026-12-24)."""
+    assert not ar.is_meaningful_edit("        bins : int", "        bins : int\n")
+    assert not ar.is_meaningful_edit("a   b", "a b")
+    assert not ar.is_meaningful_edit("x", "")
+
+
+def test_is_meaningful_edit_accepts_real_change():
+    assert ar.is_meaningful_edit("x = 1", "x = 2")
+    assert ar.is_meaningful_edit(
+        "hist_kwargs = dict(density=density)", "hist_kwargs['density'] = density"
+    )

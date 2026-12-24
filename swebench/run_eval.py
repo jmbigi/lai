@@ -65,6 +65,17 @@ except (AttributeError, ValueError):  # pragma: no cover - stdout no reconfigura
 
 DIFF_BEGIN = "LAI_DIFF_BEGIN_MARKER"
 DIFF_END = "LAI_DIFF_END_MARKER"
+PATCH_BASE_VAR = "LAI_PATCH_BASE"
+
+
+def base_commit_command() -> str:
+    """Captura el commit base antes de que el agente pueda hacer `git commit`."""
+    return f'{PATCH_BASE_VAR}=$(git rev-parse HEAD) || exit 89'
+
+
+def patch_diff_command() -> str:
+    """Diff contra el commit base: incluye commits internos de `lai auto`."""
+    return f'git diff --cached "${PATCH_BASE_VAR}"'
 AGENT_RC = "LAI_AGENT_EXIT_CODE"
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "host.docker.internal"}
@@ -123,11 +134,31 @@ def slug(model: str) -> str:
     return value.strip("._-") or "model"
 
 
+def artifact_slug(model: str, run_name: str | None) -> str:
+    """Prefijo de artefactos por brazo/corrida; evita que dos brazos se pisen."""
+    if run_name is not None:
+        if not run_name.strip():
+            raise ValueError("run_name no puede estar vacío")
+        return slug(run_name)
+    return slug(model)
+
+
+def file_sha256(path: Path) -> str:
+    import hashlib
+
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def build_task(
     instance: dict,
     profile: str = "full",
     edit_hint: bool = False,
     line_edit: bool = False,
+    include_test_hint: bool = True,
 ) -> str:
     """Enmarca el issue como tarea de ingeniería, igual que hacen los agentes SWE-bench.
 
@@ -182,8 +213,8 @@ def build_task(
         "- Do not modify test files.\n"
         f"{edit_rules}"
         "- When you are done, reply with a short summary of the change.\n\n"
-        f"{test_hint(instance)}"
-        "ISSUE:\n"
+        + (test_hint(instance) if include_test_hint else "")
+        + "ISSUE:\n"
         f'{instance["problem_statement"]}\n'
     )
 
@@ -234,6 +265,13 @@ def scoped_test_command(instance: dict) -> str | None:
         return None
     quoted = " ".join(shlex.quote(n) for n in nodes)
     return f"python -m pytest -q {quoted}"
+
+
+def oracle_test_command(instance: dict, include_test_hint: bool = True) -> str | None:
+    """Comando de tests del oráculo; None si el protocolo no expone pistas."""
+    if not include_test_hint:
+        return None
+    return scoped_test_command(instance)
 
 
 # ---------------------------------------------------------------------------
@@ -634,17 +672,22 @@ def run_instance(
     agentless: bool = False,
     agentless_mode: str = "block",
     planner: str = "hybrid",
+    run_name: str | None = None,
+    include_test_hint: bool = True,
 ) -> dict:
     iid = instance["instance_id"]
     image = image_name(instance)
-    problem = build_task(instance, profile, edit_hint, line_edit)
+    problem = build_task(
+        instance, profile, edit_hint, line_edit, include_test_hint=include_test_hint
+    )
+    artifact_prefix = artifact_slug(model, run_name)
 
     # Archivo único por ejecución: evita colisiones entre corridas paralelas.
     problem_dir = LOGS / "problems"
     problem_dir.mkdir(parents=True, exist_ok=True)
-    problem_file = problem_dir / f"{slug(model)}__{slug(iid)}__{uuid.uuid4().hex[:8]}.txt"
+    problem_file = problem_dir / f"{artifact_prefix}__{slug(iid)}__{uuid.uuid4().hex[:8]}.txt"
     problem_file.write_text(problem, encoding="utf-8", newline="\n")
-    keywords_file = problem_dir / f"{slug(model)}__{slug(iid)}__{uuid.uuid4().hex[:8]}.kw.txt"
+    keywords_file = problem_dir / f"{artifact_prefix}__{slug(iid)}__{uuid.uuid4().hex[:8]}.kw.txt"
     if locate_hint or agentless:
         keywords_file.write_text(
             "\n".join(extract_keywords(instance.get("problem_statement", ""))) + "\n",
@@ -691,6 +734,8 @@ def run_instance(
         + "cp /tmp/lai_bin/lai /usr/local/bin/lai && chmod +x /usr/local/bin/lai || exit 91; "
         "cd /testbed || exit 90; "
         "git checkout -- . 2>/dev/null || true; git clean -fdq 2>/dev/null || true; "
+        + base_commit_command()
+        + "; "
         + (
             "cp /tmp/lai_problem.txt /tmp/lai_prompt.txt; "
             "python3 /tmp/locate_hint.py /testbed /tmp/lai_keywords.txt >> /tmp/lai_prompt.txt "
@@ -704,7 +749,7 @@ def run_instance(
         "grep -qxF '.lai/' .git/info/exclude 2>/dev/null || echo '.lai/' >> .git/info/exclude; "
         "echo LAI_GIT_STATUS_BEGIN; git status --short 2>&1 | head -20; echo LAI_GIT_STATUS_END; "
         "git add -A 2>/dev/null || true; "
-        f"echo {DIFF_BEGIN}; git diff --cached; echo {DIFF_END}; "
+        f"echo {DIFF_BEGIN}; {patch_diff_command()}; echo {DIFF_END}; "
         f'echo "{AGENT_RC}=$LAI_RC"; exit 0'
     )
     container = f"lai-run-{slug(model)[:20]}-{slug(iid)[:28]}-{uuid.uuid4().hex[:6]}"
@@ -729,9 +774,11 @@ def run_instance(
     # Variables extra declaradas por el llamador (p. ej. read-before-edit).
     for item in extra_env or []:
         cmd += ["-e", validate_env_item(item)]
-    scoped = scoped_test_command(instance)
+    scoped = oracle_test_command(instance, include_test_hint)
     if scoped:
         # Señal acotada: el agente puede comprobar SOLO los tests del issue.
+        # Solo se inyecta si el protocolo permite la pista; en P3 válido los
+        # nombres FAIL_TO_PASS/PASS_TO_PASS son oráculo oculto y no se exponen.
         cmd += ["-e", f"LAI_TEST_CMD={scoped}"]
     cmd += [
         "--mount",
@@ -798,7 +845,7 @@ def run_instance(
     if match:
         agent_rc = int(match.group(1))
 
-    log_dir = LOGS / slug(model)
+    log_dir = LOGS / artifact_prefix
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / f"{slug(iid)}.log"
     log_path.write_text(
@@ -883,6 +930,16 @@ def main() -> int:
         "--instance", action="append", default=None, help="Solo esta instancia (repetible)"
     )
     parser.add_argument("--model", default="qwen3-coder-opt:latest", help="Modelo local (ollama)")
+    parser.add_argument(
+        "--run-name",
+        default=None,
+        help="Nombre aislado de corrida/brazo para predicciones, meta y logs (evita colisiones)",
+    )
+    parser.add_argument(
+        "--no-oracle-hints",
+        action="store_true",
+        help="No exponer nombres FAIL_TO_PASS ni inyectar LAI_TEST_CMD (protocolo SWE válido)",
+    )
     parser.add_argument("--base-url", default="http://127.0.0.1:11434/v1")
     parser.add_argument("--max-iterations", type=int, default=10)
     parser.add_argument("--timeout", type=int, default=1800, help="Timeout por instancia (s)")
@@ -907,7 +964,7 @@ def main() -> int:
     )
     parser.add_argument("--agentless", action="store_true",
                         help="Modo Agentless: localizar bloque y pedir bloque corregido completo (sin tool calls)")
-    parser.add_argument("--agentless-mode", choices=["block", "diff", "lines"], default="block",
+    parser.add_argument("--agentless-mode", choices=["block", "diff", "lines", "edits"], default="block",
                         help="Agentless: bloque completo o diff unificado")
     parser.add_argument(
         "--context-window",
@@ -957,8 +1014,39 @@ def main() -> int:
     LOGS.mkdir(parents=True, exist_ok=True)
     PREDICTIONS.mkdir(parents=True, exist_ok=True)
     model_slug = slug(args.model)
-    pred_path = PREDICTIONS / f"{model_slug}.jsonl"
-    meta_path = PREDICTIONS / f"{model_slug}.meta.json"
+    artifact_prefix = artifact_slug(args.model, args.run_name)
+    pred_path = PREDICTIONS / f"{artifact_prefix}.jsonl"
+    meta_path = PREDICTIONS / f"{artifact_prefix}.meta.json"
+    config_path = PREDICTIONS / f"{artifact_prefix}.config.json"
+    include_test_hint = not args.no_oracle_hints
+    run_config = {
+        "model": args.model,
+        "run_name": args.run_name or model_slug,
+        "artifact_prefix": artifact_prefix,
+        "binary": str(LAI_BIN.resolve()),
+        "binary_sha256": file_sha256(LAI_BIN),
+        "oracle_hints": include_test_hint,
+        "base_url": args.base_url,
+        "max_iterations": args.max_iterations,
+        "timeout": args.timeout,
+        "profile": args.profile,
+        "planner": args.planner,
+        "agentless": args.agentless,
+        "agentless_mode": args.agentless_mode if args.agentless else None,
+        "edit_hint": args.edit_hint,
+        "locate_hint": args.locate_hint,
+        "line_edit": args.line_edit,
+        "tool_rag": args.tool_rag,
+        "context_window": args.context_window or None,
+        "platform": args.platform,
+        "network": args.network,
+        "scaffolding_version": args.scaffolding_version,
+        "extra_env": list(args.env),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    config_path.write_text(
+        json.dumps(run_config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
 
     done: dict[str, dict] = {}
     if pred_path.exists():
@@ -1012,7 +1100,7 @@ def main() -> int:
         archive = DATA_DIR / "archive"
         archive.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        backup = archive / f"{model_slug}-{stamp}.jsonl"
+        backup = archive / f"{artifact_prefix}-{stamp}.jsonl"
         backup.write_bytes(pred_path.read_bytes())
         print(f"   copia previa: {backup.relative_to(ROOT)}")
 
@@ -1043,6 +1131,8 @@ def main() -> int:
             agentless=args.agentless,
             agentless_mode=args.agentless_mode,
             planner=args.planner,
+            run_name=args.run_name,
+            include_test_hint=include_test_hint,
         )
         ran += 1
 

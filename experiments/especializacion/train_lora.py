@@ -193,6 +193,30 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-seq-len", type=int, default=512)
     parser.add_argument("--grad-accum", type=int, default=8)
     parser.add_argument(
+        "--eval-steps",
+        type=int,
+        default=0,
+        help="Evaluar cada N pasos (0 = por época). Implica guardar checkpoints.",
+    )
+    parser.add_argument(
+        "--save-steps",
+        type=int,
+        default=0,
+        help="Guardar checkpoint cada N pasos (0 = por época).",
+    )
+    parser.add_argument(
+        "--eval-max-samples",
+        type=int,
+        default=0,
+        help="Usar solo los primeros N ejemplos de validación (0 = todos).",
+    )
+    parser.add_argument(
+        "--early-stopping-patience",
+        type=int,
+        default=1,
+        help="Paciencia de early stopping sobre eval_loss.",
+    )
+    parser.add_argument(
         "--eval-batch-size",
         type=int,
         default=1,
@@ -394,10 +418,19 @@ def main() -> int:
     val_dataset = None
     if args.val:
         val_rows = read_jsonl(Path(args.val).resolve())
+        if args.eval_max_samples > 0:
+            val_rows = val_rows[: args.eval_max_samples]
         val_dataset = TokenizedDataset(val_rows, tokenizer, args.max_seq_len)
-        training_args.eval_strategy = "epoch"
-        training_args.save_strategy = "epoch"
-        training_args.save_total_limit = 2
+        step = args.eval_steps or args.save_steps
+        if step > 0:
+            training_args.eval_strategy = "steps"
+            training_args.eval_steps = step
+            training_args.save_strategy = "steps"
+            training_args.save_steps = step
+        else:
+            training_args.eval_strategy = "epoch"
+            training_args.save_strategy = "epoch"
+        training_args.save_total_limit = 3
         training_args.load_best_model_at_end = True
         training_args.metric_for_best_model = "eval_loss"
         training_args.greater_is_better = False
@@ -409,7 +442,11 @@ def main() -> int:
         train_dataset=dataset,
         eval_dataset=val_dataset,
         data_collator=make_collator(tokenizer.pad_token_id),
-        callbacks=[EarlyStoppingCallback(early_stopping_patience=1)] if args.val else None,
+        callbacks=(
+            [EarlyStoppingCallback(early_stopping_patience=max(1, args.early_stopping_patience))]
+            if args.val
+            else None
+        ),
     )
 
     started = time.perf_counter()
@@ -450,6 +487,9 @@ def main() -> int:
             "max_seq_len": args.max_seq_len,
             "gradient_accumulation_steps": args.grad_accum,
             "eval_batch_size": max(1, args.eval_batch_size),
+            "eval_steps": args.eval_steps,
+            "save_steps": args.save_steps,
+            "eval_max_samples": args.eval_max_samples,
             "effective_batch_size": args.grad_accum,
             "seed": args.seed,
             "threads": torch.get_num_threads(),

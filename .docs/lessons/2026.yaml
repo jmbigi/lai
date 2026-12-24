@@ -4159,3 +4159,297 @@
     de contexto como variable independiente con n>=30.
   estado: implementada
   fecha: 2026-12-24
+- id: L-2026-231
+  proyecto: lai
+  fase: entrenamiento-swe
+  categoria: granularidad
+  problema: >-
+    La ampliacion pre-registrada a 202 train/22 val (9 modulos, 175 usadas por
+    truncado) dio 8/20 del adaptador frente a 5/20 del base compacto (delta +3
+    tareas, +15 pp; adapter_only=4, base_only=1; McNemar p=0,375), con 1
+    regresion y ganancia concentrada en bestof_metrics (3->6; locate_hint
+    2->2). El criterio >=11/20 con 0 regresiones no se cumplio: puerta no
+    superada y no concluyente con n=20 (p=0,375), no prueba de ausencia.
+  recomendacion: >-
+    No adoptar el adaptador ni encadenar fases sin superar la puerta. Con
+    n=20 el resultado es no concluyente: no afirmar que la granularidad no
+    aporte. Antes de otra campana, fijar potencia: a n=30 con 0 regresiones
+    p<0,05 exige >=6/30 (20 pp); 10 pp requiere n>=60 en el mejor caso.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-232
+  proyecto: lai
+  fase: entrenamiento-swe
+  categoria: metodologia-estadistica
+  problema: >-
+    La puerta previa de categoria 14 (n>=30, delta>=10 pp, McNemar p<0,05,
+    0 regresiones) era inoperante: con c=0, p=2^(1-b), exige b>=6, que a n=30
+    son 20 pp; un delta neto de 10 pp a n=30 tiene p minimo 0,25 (c=0). P0
+    8/20 vs 5/20 (p=0,375) y P2 7/20 vs 5/20 (p=0,5) se etiquetaron como
+    negativos cuando son no concluyentes; P2 compara retry con acceso a tests
+    contra single one-shot, confundiendo formato con presupuesto/oraculo.
+  recomendacion: >-
+    Antes de pre-registrar una campana: calcular potencia y umbral efectivo
+    (n>=60 para 10 pp en el mejor caso; >=6/30=20 pp a n=30 con 0 regresiones);
+    igualar presupuesto de informacion y herramientas entre brazos; nunca dar
+    feedback de tests ocultos; separar dev/test con decontaminacion; validar
+    oraculo (gold patch, estabilidad, entorno fijado) ademas de SHA-256; llamar
+    no concluyente a lo no significativo y corregir comparaciones multiples.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-233
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: validez-arnes
+  problema: >-
+    La campana SWE n=30 previa produjo artefactos no atribuibles: ambos brazos
+    compartian el slug de predictions/meta/logs y el meta final correspondia a
+    la intervencion mientras el archivo baseline tenia 30 parches vacios.
+    Ademas run_eval.py exponia nombres FAIL_TO_PASS en el prompt y en
+    LAI_TEST_CMD, violando el oraculo oculto y la paridad de informacion.
+  recomendacion: >-
+    Aislar cada brazo con --run-name y artifact_slug (predictions, meta,
+    config y logs); fijar y hashear el binario; prohibir FAIL_TO_PASS/PASS_TO_PASS
+    en prompt y entorno (--no-oracle-hints) en P3; registrar protocolo en
+    .config.json y validar con tests la ausencia de pistas. Marcar los
+    artefactos antiguos como invalidos, no como baseline 0/30.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-234
+  proyecto: lai
+  fase: seleccion-modelo
+  categoria: base-local
+  problema: >-
+    Qwen2.5-Coder-3B-Instruct (code-specific, 4-bit) resolvio 4/20 en el banco
+    held-out de modulos propios frente a 5/20 de Qwen2.5-3B-Instruct con el
+    mismo arnes compacto (delta -1 tarea, McNemar p=1,0; 1 ganancia, 2
+    regresiones). La hipotesis pre-registrada >=11/20 con 0 regresiones quedo
+    refutada en este cribado.
+  recomendacion: >-
+    No asumir superioridad de un modelo por su nombre de familia ni cambiar de
+    base sin medicion pareada; conservar Qwen2.5-3B-Instruct para P3 y no
+    mover la nota 14 con resultados de banco sintetico o de modulos propios.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-235
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: extraccion-parche
+  problema: >-
+    En baseline_n30_v2 los logs mostraban ediciones exitosas, pero run_eval.py
+    guardaba patch=0B y git status vacio. lai auto hace git commit tras cada
+    edicion valida; el arnes hacia git diff --cached contra el HEAD nuevo en
+    lugar de contra el commit base, por lo que todo parche commiteado se perdia.
+  recomendacion: >-
+    Capturar el commit base antes del agente y extraer git diff --cached contra
+    esa base (incluye commits internos y cambios sin commitear). Cubrir con un
+    test de regresion que reproduzca un commit interno en un repo temporal.
+    Detener y marcar invalida la corrida afectada; no reinterpretar 0 parches
+    como 0 resoluciones del modelo.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-236
+  proyecto: lai
+  fase: investigacion-externa
+  categoria: verificacion-de-fuentes
+  problema: >-
+    Un documento externo curado presento Qwen3-Coder-Next (80B totales, 3B
+    activados) como modelo de 3B apto para GPU de consumo, y atribuyo a
+    Nanbeige4.1-3B 30.5 en SWE-bench Verified; el abstract, HTML del paper y
+    ficha HF de Nanbeige no contienen SWE-bench ni 30.5, y su config.json
+    estima ~3.93B parametros (la ficha HF reporta 4B). La ficha oficial de
+    Qwen3-Coder-Next si confirma 80B totales/3B activados.
+  recomendacion: >-
+    Antes de incorporar un documento externo a la estrategia, verificar cada
+    cifra que pueda cambiar una decision contra fuente primaria (model card,
+    config.json, paper completo) y distinguir parametros activados de totales.
+    No usar cifras de terceros no presentes en la fuente primaria ni adoptar
+    modelos que excedan el limite de tamano sin pre-registro y medicion local.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-237
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: validez-oraculo
+  problema: >-
+    La auditoria S0 completo 30 instancias: 29 validas y django__django-10097
+    invalida. En esa instancia el gold no resuelve (431/438 FAIL_TO_PASS pasan,
+    7 con TemplateDoesNotExist), el no-op tambien deja 431/438 en verde y las 6
+    pruebas URLValidator que el gold corrige no estan en FAIL_TO_PASS. El
+    veredicto global es NO VALIDA para 30.
+  recomendacion: >-
+    Auditar cada instancia con gold x2, no-op y separacion patch/test antes de
+    usar una muestra SWE. Si una instancia no discrimina, excluirla de ambos
+    brazos con una enmienda registrada antes de evaluar el modelo, mantener el
+    artefacto completo y recalcular la puerta con el n valido. No reparar el
+    oraculo con un subconjunto de tests elegido tras ver resultados.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-238
+  proyecto: lai
+  fase: especializacion-swe
+  categoria: transferencia-y-control
+  problema: >-
+    El piloto P4 entreno Qwen2.5-3B con 328 parches gold reales del split train
+    (conan/celery/compose, repos disjuntos) y evaluo con Agentless block: 0/29.
+    El control del modelo base con el mismo andamiaje tambien dio 0/29. El
+    adaptador genero 20 parches frente a 18 del control, pero ninguno resolvio;
+    0 ganancias y 0 regresiones. La comparacion inicial con el baseline
+    lai auto estaba confundida por el cambio de andamiaje.
+  recomendacion: >-
+    Comparar siempre modelo y andamiaje por separado: mismo prompt, mismas
+    herramientas y mismo modo de evaluacion en ambos brazos. No atribuir a un
+    adaptador un resultado medido con otro andamiaje. Con 0/29 y control 0/29,
+    no repetir el mismo entrenamiento; pasar a RAG de correcciones verificadas
+    o a mas datos/trayectorias reales, con pre-registro y control pareado.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-239
+  proyecto: lai
+  fase: rag-swe
+  categoria: contexto-recuperado
+  problema: >-
+    R1 (contexto de codigo del mismo repo con locate_hint, Agentless block)
+    obtuvo 0/29: 11 parches y 18 vacios, frente a 18 parches y 0 resueltas del
+    control base+block. La recuperacion same-repo si era fuerte offline
+    (same_file@5 0,973/0,751), pero el contexto anadido no mejoro la
+    correccion y redujo los parches. R1 se ejecuto sin pre-registro formal.
+  recomendacion: >-
+    No confundir buena recuperacion offline con mejora de resolucion. Medir el
+    prompt con el mismo control y pre-registrar el brazo antes de correrlo. Un
+    contexto recuperado puede distraer al 3B; si 0/29, cerrar la variante y no
+    repetir el mismo contexto. La siguiente via exige un ingrediente nuevo
+    (datos/trayectorias verificadas o cambio de modelo local <=3B).
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-240
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: calibracion-de-umbrales
+  problema: >-
+    La batalla n=5 (Agentless block, una respuesta) daba 0/5 en cuatro modelos
+    locales y se leia como incapacidad del 3B. Con el mismo protocolo, un
+    modelo cloud free genero 5/5 parches y resolvio 0/5: el liston superaba a
+    un modelo grande, asi que no medía capacidad local sino el defecto del
+    protocolo.
+  recomendacion: >-
+    Antes de rechazar o cerrar una linea, medir la capacidad del ancla de
+    referencia en el MISMO protocolo y exigir T <= R (Regla 35). Si R no esta
+    medida, el resultado es descriptivo, no prueba de incapacidad. Para
+    acreditar capacidad si se admiten pruebas que superen el ancla. No subir
+    notas con esto: la nota sigue exigiendo medicion local pareada.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-241
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: aislamiento-de-temporales
+  problema: >-
+    El banco de calibracion copiaba el repositorio completo a un temporal para
+    mutar y ejecutar tests. El repo incluye tmp_repos (Django) y adaptadores de
+    experimentos; la copia consumio 19 GB y agoto el tmpfs /tmp (32 GB), con
+    Errno 28 y perdida de la corrida.
+  recomendacion: >-
+    Copiar solo el subconjunto necesario (scripts, tests, swebench, DOCS, .docs
+    y los ficheros de configuracion), excluyendo bin, data, logs y __pycache__.
+    Medir el tamano objetivo antes de copiar y verificar espacio libre. Los
+    temporales propios se eliminan con shutil.rmtree tras comprobar la ruta.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-242
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: interpretacion-de-resultados
+  problema: >-
+    Declare que el protocolo Agentless block estaba "descalibrado" y que el
+    0/5 implicaba que nadie podia resolverlo, basandome en un unico router
+    gratuito (openrouter/free y nemotron-3.5-lightning:free) que fallo 0/5.
+    Al medir el ancla real (deepseek-v4.1-flash-fast) el mismo protocolo si
+    resolvio tareas.
+  recomendacion: >-
+    No generalizar desde una referencia debil ni desde n=5. Medir el ancla
+    declarada con el mismo protocolo antes de afirmar que un umbral es
+    inalcanzable; declarar el router gratuito como control, no como ancla.
+    Toda conclusion sobre dificultad exige R medida y su intervalo.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-243
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: integridad-de-corridas
+  problema: >-
+    Reporte "1/29 resueltas" del ancla cuando 28 de las 29 predicciones eran
+    vacias (AGENTLESS_EMPTY_BLOCK). El cociente 1/1 se leyo como capacidad
+    cuando en realidad medía un defecto del arnes: el modelo respondia con
+    prosa y el parser no reintentaba.
+  recomendacion: >-
+    Antes de interpretar una corrida, exigir su tasa de vacias y de errores de
+    infraestructura. Si las vacias superan el 50% o hay fallos de agente, la
+    corrida es NO VALIDA para capacidad. El denominador debe ser el total de
+    instancias y el numerador las resueltas, nunca solo las evaluadas.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-244
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: validacion-de-arnes
+  problema: >-
+    Anadi el modo 'edits' a agentless_repair.py pero no a las choices de
+    argparse de run_eval.py; la corrida fallo con "invalid choice: 'edits'"
+    despues de haber preparado todo el experimento.
+  recomendacion: >-
+    Al anadir un modo o bandera a una herramienta interna, actualizar en el
+    mismo cambio el CLI que la invoca y ejecutar una prueba de humo del
+    comando completo (no solo del modulo). Los tests unitarios no detectan
+    un contrato de CLI roto.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-245
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: presupuesto-de-proveedores
+  problema: >-
+    Lance el ancla por la ruta de pago de OpenRouter con un limite diario de
+    0,1 USD; a partir de la sexta peticion el proveedor devolvio HTTP 402 y 19
+    tareas quedaron registradas como no_patch, lo que parecia un fallo del
+    modelo.
+  recomendacion: >-
+    Consultar el saldo antes de una corrida de pago y preferir el servicio
+    declarado en la regla (refuseless) o un control gratuito. Distinguir en los
+    metadatos los fallos de proveedor (402/429) de los del modelo; una corrida
+    con errores de proveedor no se interpreta ni se reintenta en selectivo.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-246
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: formato-de-parche
+  problema: >-
+    Seis tareas del ancla figuraban como apply_failed y las interprete como
+    fallo del modelo. La causa real era doble: el agente editaba archivos de
+    test (el oraculo oficial no los admite en el parche del modelo) y mi
+    script eliminaba el salto de linea final del diff, que git apply rechaza
+    con "corrupt patch at line 23".
+  recomendacion: >-
+    Excluir tests del diff del modelo y garantizar exactamente un salto de
+    linea final. Antes de atribuir un apply_failed al modelo, reproducirlo con
+    git apply --check dentro de la imagen y leer el error literal.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-247
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: comparacion-de-arneses
+  problema: >-
+    Durante varias horas atribui a los modelos un 0/29 que en realidad medía el
+    andamiaje: Agentless block y edits dejaban 28/29 vacias con el ancla, y al
+    pasar al arnes agentico (OpenCode) el mismo modelo resolvio 23/29 y 27/29
+    al excluir tests. El 3B local sigue en 0/29 con el arnes del proyecto.
+  recomendacion: >-
+    Medir siempre el techo con una referencia fuerte ANTES de concluir que las
+    tareas son dificiles: si la referencia tambien falla, el instrumento es el
+    problema. Reportar el cociente resueltas/intentadas con vacias y
+    apply_failed, y reservar el arnes propio (lai) para afirmar capacidad del
+    proyecto.
+  estado: implementada
+  fecha: 2026-12-24

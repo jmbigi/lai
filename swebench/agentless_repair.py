@@ -15,6 +15,7 @@ Uso (dentro del contenedor):
         /tmp/lai_keywords.txt <model> http://127.0.0.1:11434/v1
 """
 
+import ast
 import json
 import os
 import re
@@ -70,6 +71,13 @@ def chat(base_url, model, system, user, max_tokens=2048):
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
+    # Modelos con modo thinking (p. ej. Qwen3.5) gastan el presupuesto de salida
+    # en `reasoning` y dejan `content` vacío o truncado. El shim `/v1` de Ollama
+    # honra `reasoning_effort: "none"` (medido 2026-12-24: 0.7 s, content "4").
+    # Opt-in por entorno para no cambiar el payload de los modelos sin thinking.
+    reasoning_effort = os.environ.get("LAI_AGENTLESS_REASONING_EFFORT", "").strip()
+    if reasoning_effort:
+        payload["reasoning_effort"] = reasoning_effort
     request = urllib.request.Request(
         base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(payload).encode("utf-8"),
@@ -158,6 +166,119 @@ def reindent_dedented_block(original_lines, start, end, new_content):
     return "\n".join(repaired)
 
 
+def related_context(root, keywords, target_rel, limit=2, max_chars=1400):
+    """R1: fragmentos de código relacionado del MISMO repositorio.
+
+    Usa el localizador determinista ya existente, no parches de otros repos ni
+    tests. Es contexto adicional para el modelo; no modifica el archivo.
+    """
+    ranked = locate_hint.rank(root, keywords)
+    parts = []
+    used = 0
+    for _score, rel, snippets in ranked:
+        if rel == target_rel or not rel.endswith(".py"):
+            continue
+        if "test" in rel.lower().split("/"):
+            continue
+        chunk = [rel]
+        chunk.extend(snippets)
+        text = "\n".join(chunk)
+        if used + len(text) > max_chars:
+            break
+        parts.append(text)
+        used += len(text)
+        if len(parts) >= limit:
+            break
+    return parts
+
+
+def function_context(root, target_rel, line_no, max_chars=1800):
+    """D1: función completa que contiene la línea objetivo, si se puede aislar."""
+    path = root / target_rel
+    try:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return ""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return ""
+    lines = text.splitlines()
+    best = None
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if getattr(node, "lineno", 0) > line_no:
+            continue
+        end = getattr(node, "end_lineno", None)
+        if end is None:
+            indent = len(lines[node.lineno - 1]) - len(lines[node.lineno - 1].lstrip())
+            end = len(lines)
+            for number in range(node.lineno, len(lines)):
+                stripped = lines[number].strip()
+                if stripped and (len(lines[number]) - len(lines[number].lstrip())) <= indent:
+                    end = number
+                    break
+        if end >= line_no and (best is None or node.lineno >= best[0]):
+            best = (node.lineno, end)
+    if best is None:
+        return ""
+    snippet = "\n".join(lines[best[0] - 1 : best[1]])
+    return snippet[:max_chars]
+
+
+def public_test_context(root, function_name, max_chars=1400, limit=2):
+    """D2: tests públicos existentes que mencionan la función; nunca test_patch."""
+    if not function_name:
+        return []
+    parts = []
+    used = 0
+    for path in sorted(root.rglob("*.py")):
+        rel = os.path.relpath(str(path), str(root)).replace(os.sep, "/")
+        if "test" not in rel.lower():
+            continue
+        try:
+            if path.stat().st_size > 200000:
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        if function_name not in text:
+            continue
+        lines = text.splitlines()
+        for index, line in enumerate(lines):
+            if not re.search(r"\b(def|class)\s+[A-Za-z_]\w*", line):
+                continue
+            start = index
+            indent = len(line) - len(line.lstrip())
+            end = min(len(lines), start + 25)
+            for number in range(start + 1, len(lines)):
+                stripped = lines[number].strip()
+                if stripped and (len(lines[number]) - len(lines[number].lstrip())) <= indent:
+                    end = number
+                    break
+            snippet = "\n".join(lines[start:end])
+            if function_name not in snippet:
+                continue
+            chunk = "{}:{}\n{}".format(rel, start + 1, snippet)
+            if used + len(chunk) > max_chars:
+                break
+            parts.append(chunk)
+            used += len(chunk)
+            break
+        if len(parts) >= limit:
+            break
+    return parts
+
+
+def function_name_from_block(block):
+    match = re.search(r"(?m)^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)", block or "")
+    if match:
+        return match.group(1)
+    match = re.search(r"(?m)^\s*class\s+([A-Za-z_]\w*)", block or "")
+    return match.group(1) if match else ""
+
+
 def attempt(root, problem, keywords, model, base_url, previous_error=None):
     target, score = pick_target(root, keywords)
     if target is None or not target.is_file():
@@ -184,10 +305,50 @@ def attempt(root, problem, keywords, model, base_url, previous_error=None):
         "ISSUE:\n{}\n\nFILE: {} (lines {}-{})\n\n"
         "CURRENT BLOCK:\n{}\n".format(problem, rel, start, end, block)
     )
+    if os.environ.get("LAI_AGENTLESS_RELATED", "0") not in ("0", "false", "no", "off"):
+        related = related_context(root, keywords, rel)
+        if related:
+            user += (
+                "\nRELATED CODE (same repository; context only, do not edit "
+                "these files):\n\n" + "\n\n".join(related) + "\n"
+            )
+            print("AGENTLESS_RELATED {} files".format(len(related)))
+    if os.environ.get("LAI_AGENTLESS_D1D2", "0") not in ("0", "false", "no", "off"):
+        func = function_context(root, rel, line_no)
+        if func:
+            user += "\nFUNCTION CONTEXT (full current function):\n{}\n".format(func)
+        tests = public_test_context(root, function_name_from_block(block))
+        if tests:
+            user += "\nPUBLIC TEST CONTEXT (existing repository tests; do not edit):\n{}\n".format(
+                "\n\n".join(tests)
+            )
+        print("AGENTLESS_D1D2 function={} tests={}".format(bool(func), len(tests)))
     if previous_error:
         user += "\nYour previous block did not compile: {}\nFix it.\n".format(previous_error)
     answer = chat(base_url, model, system, user)
+    if os.environ.get("LAI_AGENTLESS_DEBUG") == "1":
+        print("AGENTLESS_ANSWER_BEGIN")
+        print(answer[:6000])
+        print("AGENTLESS_ANSWER_END")
     candidate = extract_block(answer)
+    if os.environ.get("LAI_AGENTLESS_DEBUG") == "1":
+        print("AGENTLESS_CANDIDATE_LINES {}".format(len(candidate.splitlines())))
+    if not candidate.strip():
+        # Reintento único y determinista, sin tests ocultos ni feedback del
+        # oráculo: algunos modelos responden con prosa o un bloque vacío.
+        print("AGENTLESS_EMPTY_BLOCK_RETRY")
+        retry_user = (
+            user
+            + "\nResponde SOLO con el bloque corregido. Sin explicaciones, sin "
+            "markdown y sin texto antes ni después. Si no hay cambios, repite el "
+            "bloque tal cual.\n"
+        )
+        answer = chat(base_url, model, system, retry_user)
+        if os.environ.get("LAI_AGENTLESS_DEBUG") == "1":
+            print("AGENTLESS_ANSWER_BEGIN")
+            print(answer[:6000])
+            print("AGENTLESS_ANSWER_END")
+        candidate = extract_block(answer)
     if not candidate.strip():
         print("AGENTLESS_EMPTY_BLOCK")
         return False
@@ -208,6 +369,115 @@ def attempt(root, problem, keywords, model, base_url, previous_error=None):
     target.write_text(new_content, encoding="utf-8")
     print("AGENTLESS_APPLIED {} lines {}-{} (score {})".format(rel, start, end, score))
     return True, ""
+
+
+def is_meaningful_edit(old, new):
+    """Rechaza ediciones cosmeticas (solo espacios/lineas en blanco).
+
+    Medido 2026-12-24 en Dev6: el 3B borro una linea en blanco de un docstring
+    en matplotlib-13989 en vez de corregir la logica. Una edicion que no cambia
+    el codigo al normalizar espacios no puede arreglar un bug.
+    """
+    old_norm = re.sub(r"\s+", " ", old).strip()
+    new_norm = re.sub(r"\s+", " ", new).strip()
+    if old_norm == new_norm:
+        return False
+    if not new_norm:
+        return False
+    return True
+
+
+def attempt_edits(root, problem, keywords, model, base_url):
+    """Arnés de un defecto por paso: reemplazos exactos mínimos y sucesivos.
+
+    En vez de pedir el bloque entero (donde 3 defectos deben acertarse a la
+    vez), se piden ediciones `old -> new` de una sola corrección por ronda. No
+    usa tests ocultos ni feedback del oráculo: solo el issue y el código.
+    """
+    target, score = pick_target(root, keywords)
+    if target is None or not target.is_file():
+        print("AGENTLESS_NO_TARGET")
+        return False
+    original = target.read_text(encoding="utf-8", errors="ignore")
+    lines = original.splitlines()
+    rel = os.path.relpath(str(target), str(root))
+    line_no = explicit_target_line(problem, rel) or best_line(original, keywords)
+    start = max(1, line_no - CONTEXT_LINES)
+    end = min(len(lines), line_no + CONTEXT_LINES)
+    block = "\n".join(lines[start - 1:end])
+    steps = int(os.environ.get("LAI_AGENTLESS_STEPS", "3") or 3)
+    system = (
+        "Eres un ingeniero de Python. Devuelve SOLO un objeto JSON con dos "
+        'claves: "old" (líneas exactas a sustituir, copiadas del bloque) y '
+        '"new" (su reemplazo). Una sola corrección por respuesta. Si ya no '
+        'queda nada por corregir, devuelve {"done": true}. No expliques.'
+    )
+    user = "ISSUE:\n{}\n\nFILE: {} (lines {}-{})\n\nCURRENT BLOCK:\n{}\n".format(
+        problem, rel, start, end, block
+    )
+    applied = 0
+    for step in range(1, steps + 1):
+        answer = chat(base_url, model, system, user)
+        obj = extract_json_object(answer)
+        if isinstance(obj, dict) and obj.get("done"):
+            print("AGENTLESS_EDITS_DONE step={}".format(step))
+            break
+        if not isinstance(obj, dict) or "old" not in obj or "new" not in obj:
+            # Reintento unico: el modelo a veces responde con prosa.
+            print("AGENTLESS_EDITS_BAD_JSON_RETRY step={}".format(step))
+            strict = (
+                user
+                + "\nResponde EXCLUSIVAMENTE el objeto JSON pedido, sin texto "
+                'antes ni despues y sin markdown.\n'
+            )
+            answer = chat(base_url, model, system, strict)
+            obj = extract_json_object(answer)
+        if not isinstance(obj, dict) or "old" not in obj or "new" not in obj:
+            print("AGENTLESS_EDITS_BAD_JSON step={}".format(step))
+            break
+        old = obj.get("old")
+        new = obj.get("new")
+        if not isinstance(old, str) or not isinstance(new, str) or not old.strip():
+            print("AGENTLESS_EDITS_BAD_FIELDS step={}".format(step))
+            break
+        if not is_meaningful_edit(old, new):
+            print("AGENTLESS_EDITS_COSMETIC step={}".format(step))
+            user += (
+                "\nEsa edicion solo cambia espacios o lineas en blanco. "
+                "Corrige la logica del bug.\n"
+            )
+            continue
+        # Solo se permite editar dentro del bloque objetivo (write scope).
+        occurrences = block.count(old)
+        if occurrences != 1:
+            print("AGENTLESS_EDITS_NO_MATCH step={} occurrences={}".format(step, occurrences))
+            user += "\nTu 'old' debe aparecer EXACTAMENTE una vez en el bloque.\n"
+            continue
+        new_block = block.replace(old, new, 1)
+        rebuilt = lines[:start - 1] + new_block.splitlines() + lines[end:]
+        candidate_text = "\n".join(rebuilt) + "\n"
+        ok, error = valid_python(candidate_text)
+        if not ok:
+            print("AGENTLESS_EDITS_SYNTAX step={} {}".format(step, error))
+            user += "\nEsa edición no compila: {}. Corrige.\n".format(error)
+            continue
+        target.write_text(candidate_text, encoding="utf-8")
+        lines = candidate_text.splitlines()
+        end = len(lines) - (len(original.splitlines()) - end)
+        block = new_block
+        original = candidate_text
+        applied += 1
+        print("AGENTLESS_EDITS_APPLIED step={}".format(step))
+        user = (
+            "ISSUE:\n{}\n\nFILE: {} (lines {}-{})\n\nCURRENT BLOCK:\n{}\n"
+            "\nEdiciones aplicadas: {}. Si falta algo, da la siguiente "
+            'corrección mínima; si terminaste, devuelve {{"done": true}}.\n'
+        ).format(problem, rel, start, end, block, applied)
+    if applied:
+        print("AGENTLESS_APPLIED {} edits={}".format(rel, applied))
+        return True
+    print("AGENTLESS_EMPTY_BLOCK")
+    return False
 
 
 # La imagen SWE-bench usa Python 3.6: `text=`/`capture_output=` no existen.
@@ -476,7 +746,9 @@ def main():
     if not keywords:
         print("AGENTLESS_NO_KEYWORDS")
         return 0
-    if mode == "lines":
+    if mode == "edits":
+        attempt_edits(root, problem, keywords, model, base_url)
+    elif mode == "lines":
         result = attempt_lines(root, problem, keywords, model, base_url)
         if not result[0]:
             attempt_lines(root, problem, keywords, model, base_url, previous_error=result[1])

@@ -3,7 +3,7 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **29**. Modelos: **9** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `lai-v10-3b:latest`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`, `v10-0.5b`).
+Corridas registradas: **33**. Modelos: **11** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `lai-swe-real-3b:latest`, `lai-v10-3b-chat:latest`, `lai-v10-3b:latest`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`, `v10-0.5b`).
 
 ## Tabla histórica
 
@@ -38,6 +38,10 @@ Corridas registradas: **29**. Modelos: **9** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:
 | 2026-12-20 | `v10-0.5b` | ctx 8192, ngl 0, atomic, q4_k_m + LoRA f16 (v10 seed42) | 5 | 0 | 0.0 % | [0.0 % – 43.4 %] | ⚠ preliminar |
 | 2026-12-21 | `lai-v10-3b:latest` | ctx 8192, ngl 0, atomic, q4_k_m + LoRA QLoRA 4-bit (v10 3B) | 5 | 0 | 0.0 % | [0.0 % – 43.4 %] | ⚠ preliminar |
 | 2026-12-21 | `qwen2.5-coder:7b` | ctx 8192, ngl 0, atomic, q4_k_m (Qwen2.5-Coder-7B-Instruct) | 5 | 0 | 0.0 % | [0.0 % – 43.4 %] | ⚠ preliminar |
+| 2026-12-24 | `lai-v10-3b-chat:latest` | full | 30 | 0 | 0.0 % | [0.0 % – 11.4 %] | ✔ reportable |
+| 2026-12-24 | `lai-swe-real-3b:latest` | agentless-block | 29 | 0 | 0.0 % | [0.0 % – 11.7 %] | ⚠ preliminar |
+| 2026-12-24 | `lai-v10-3b-chat:latest` | agentless-block | 29 | 0 | 0.0 % | [0.0 % – 11.7 %] | ⚠ preliminar |
+| 2026-12-24 | `lai-v10-3b-chat:latest` | agentless-block-related | 29 | 0 | 0.0 % | [0.0 % – 11.7 %] | ⚠ preliminar |
 
 ## Progreso — `Qwen2.5-0.5B-Instruct`
 
@@ -56,6 +60,28 @@ Los deltas solo son interpretables si las corridas comparten muestra y harness (
 Progreso de `gpt-oss:20b` (1 corrida(s) registrada(s))
 
   2026-12-02  gptoss-20b-pilot10               1/10 = 10.0 % [1.8 % – 40.4 %]  ctx 32768, bash
+
+Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
+```
+
+## Progreso — `lai-swe-real-3b:latest`
+
+```
+Progreso de `lai-swe-real-3b:latest` (1 corrida(s) registrada(s))
+
+  2026-12-24  especializacion-swe-real-20261224 0/29 = 0.0 % [0.0 % – 11.7 %]  agentless-block
+
+Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
+```
+
+## Progreso — `lai-v10-3b-chat:latest`
+
+```
+Progreso de `lai-v10-3b-chat:latest` (3 corrida(s) registrada(s))
+
+  2026-12-24  baseline-n30-v3-20261224T133850Z 0/30 = 0.0 % [0.0 % – 11.4 %]  full
+  2026-12-24  control-block-v10-20261224       0/29 = 0.0 % [0.0 % – 11.7 %]  (+0.0 pp)  agentless-block
+  2026-12-24  r1-related-v10-20261224          0/29 = 0.0 % [0.0 % – 11.7 %]  (+0.0 pp)  agentless-block-related
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```

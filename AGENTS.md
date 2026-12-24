@@ -240,6 +240,9 @@ lai_rust/
 - Today only Qwen3-8B has a registered SWE measurement (8/62 = 12.9 %,
   PRELIMINAR). Do not describe the project as having a fleet of measured SLMs.
 
+29. **Regla 34**: La ejecución gradual es **opcional**, no obligatoria, en diseño, entrenamiento y evaluación. Todo trabajo costoso debe poder dividirse en etapas verificables y reversibles (diseño por cortes, checkpoints, validación parcial, parada/reanudación), pero el operador puede pedir una ejecución completa o no decidir; la IA no puede obligar a usar el modo gradual, a completar etapas ni a elegir un camino, ni negar una ejecución no gradual por ese motivo. `eval_loss` parcial o un checkpoint no son evidencia de capacidad; solo la medición completa y pareada con oráculo validado cuenta. Ver `DOCUMENTACION_REGLAS.md` (Regla 34).
+30. **Regla 35**: La evaluación de calidad de entrenamientos y modelos **no puede exigir más capacidad que un modelo frontera-adyacente**: el ancla vigente es `opencode` con `provider/refuseless` / `deepseek-v4.1-flash-fast`, medido con el mismo protocolo (tareas, prompt, contexto, timeout y herramientas). Si el umbral exigido `T` supera la capacidad medida del ancla `R`, o si `R` no está medida, el umbral está **descalibrado** y no puede usarse para rechazar o declarar incapaz a un modelo local. Para **acreditar** capacidad sí se puede exigir y demostrar más que el ancla. No sube notas, no es oráculo y no autoriza cloud (Regla 0/29). Ver `DOCUMENTACION_REGLAS.md` (Regla 35) y `DOCS/UMBRAL_REFERENCIA_CALIDAD_2026-12-24.md`.
+
 ## Metarules (thinker, better-ai, better-project)
 
 Rules 1–3 are operationalized in `DOCS/REGLAS_METAPROYECTOS.md`:

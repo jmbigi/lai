@@ -144,6 +144,40 @@ better-project).
 
 ---
 
+## 12. Gradualidad y control humano (Regla 34)
+
+- [ ] La **ejecución gradual es opcional**: se ofreció, pero no se impuso; el
+      operador pudo pedir una ejecución completa o no decidir.
+- [ ] El diseño y la ejecución se entregaron en etapas verificables y
+      reversibles cuando el operador lo eligió, o se declaró por qué no era
+      posible.
+- [ ] El operador pudo continuar, pausar o detener en cualquier momento; no se
+      le presionó para usar el modo gradual, completar etapas ni elegir un
+      camino.
+- [ ] Se conservaron checkpoints, logs y artefactos al detener; no se borró
+      evidencia.
+- [ ] No se presentó un `eval_loss` parcial, un checkpoint o un subconjunto
+      como evidencia de capacidad; la afirmación final usa la medición completa
+      y pareada.
+
+---
+
+## 13. Umbral de exigencia calibrado (Regla 35)
+
+- [ ] El umbral usado para **rechazar, cerrar o declarar incapaz** a un modelo o
+      entrenamiento no supera la capacidad medida del ancla
+      (`opencode` + `provider/refuseless` / `deepseek-v4.1-flash-fast`) en el
+      **mismo protocolo**.
+- [ ] Si `R` no está medida, el resultado se reporta como **descriptivo** y no
+      como prueba de incapacidad; el cierre se declara decisión de
+      coste/prioridad.
+- [ ] Las **demostraciones que superan el ancla** se presentan como evidencia de
+      aceptabilidad, no como nuevo mínimo obligatorio.
+- [ ] La calibración quedó registrada con protocolo, tareas, `n`, `R(P)` y fecha
+      en `DOCS/UMBRAL_REFERENCIA_CALIDAD_2026-12-24.md` (o su reemplazo).
+- [ ] El ancla no se usó como oráculo, no decidió notas y no introdujo cloud, API
+      keys ni envío de código del proyecto (Reglas 0, 21 y 29).
+
 ## Comandos de verificación de lai
 
 ```bash

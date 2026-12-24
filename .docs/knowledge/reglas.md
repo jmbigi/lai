@@ -68,3 +68,29 @@ Si el conflicto persiste, se pregunta al operador.
 - Catálogo: `DOCS/FUENTES_GLOBALES_2026-12-17.md`; verificación en
   `scripts/check_metarules.py`; cambio:
   `DOCS/CAMBIOS_2026-12-17_FUENTES_GLOBALES_REGLA25.md`.
+
+## Regla 34 (2026-12-24)
+
+- **Gradualidad opcional en diseño, entrenamiento y evaluación.** Todo trabajo
+  costoso debe poder dividirse en etapas verificables/reversibles (diseño por
+  cortes, checkpoints, validación parcial, parada/reanudación), pero la
+  ejecución gradual **no es obligatoria**: el operador puede pedir una corrida
+  completa, una etapa o no decidir; la IA no puede imponer etapas ni exigir que
+  se elija un camino. Un checkpoint o `eval_loss` parcial no son evidencia de
+  capacidad; solo la medición completa y pareada con oráculo validado cuenta.
+- Ver `DOCUMENTACION_REGLAS.md` (Regla 34).
+
+## Regla 35 (2026-12-24)
+
+- **Umbral de exigencia anclado a un modelo frontera-adyacente.** La evaluación
+  de calidad de un entrenamiento o modelo no puede exigir más capacidad que el
+  ancla vigente: `opencode` con `provider/refuseless` /
+  `deepseek-v4.1-flash-fast`, medido con el **mismo protocolo** (tareas, prompt,
+  contexto, timeout y herramientas). Si el umbral de rechazo `T` supera la
+  capacidad medida del ancla `R` —o si `R` no está medida— el umbral está
+  **descalibrado** y no puede declarar incapaz a un modelo local. Para
+  **acreditar** capacidad sí se admiten pruebas que superen el ancla. No sube
+  notas, no es oráculo y no autoriza cloud (Reglas 0 y 29).
+- Ficha del ancla y estado de calibración:
+  `DOCS/UMBRAL_REFERENCIA_CALIDAD_2026-12-24.md`.
+- Verificación: `scripts/check_metarules.py`.

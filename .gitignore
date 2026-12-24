@@ -129,3 +129,20 @@ experiments/especializacion/service/best_server.log
 experiments/especializacion/service/dataset.jsonl
 experiments/especializacion/service/calibration.jsonl
 experiments/especializacion/service/knowledge.jsonl
+
+# P4 especialización SWE real: clones, datos y adaptadores grandes (no versionar)
+experiments/swe_specialize_real/repos/
+experiments/swe_specialize_real/adapter/
+experiments/swe_specialize_real/*.jsonl
+experiments/swe_specialize_real/Modelfile
+experiments/swe_specialize_real/Modelfile.real
+
+# RAG SWE: corpus y auditoría grandes (no versionar)
+experiments/swe_rag/corpus.jsonl
+experiments/swe_rag/corpus.meta.json
+experiments/swe_rag/retrieval_audit.json
+experiments/swe_rag/index/
+
+# Escalera calibrada: adaptadores y GGUF grandes (no versionar)
+experiments/calibration_ladder/adapter_edits/
+experiments/calibration_ladder/*.gguf

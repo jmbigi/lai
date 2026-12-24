@@ -1,0 +1,14 @@
+{
+  "name": "dev6",
+  "purpose": "Cribado rapido antes de gastar las 29. Una tarea por repo + 2 de django.",
+  "source": "subconjunto de experiments/swe_strategy/sample_n30.json (S0-valida)",
+  "instances": [
+    "django__django-13417",
+    "django__django-15814",
+    "matplotlib__matplotlib-13989",
+    "scikit-learn__scikit-learn-10297",
+    "sphinx-doc__sphinx-10323",
+    "sympy__sympy-11618"
+  ],
+  "gate": ">=2/6 resueltas y >=4/6 con parche no vacio; si no, parar y no correr 29"
+}

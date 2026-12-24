@@ -29,6 +29,8 @@ A comprehensive CLI tool for reviewing, repairing, and improving any code projec
 11. **Regla 26**: Hipótesis de modelo pequeño inteligente — no depender de LLMs grandes; usar modelos locales ≤3B (Regla 19) hechos más capaces con herramientas/parsers, memoria/RAG, routing/cascadas con compuerta medida, reflexión/verificación y especialización LoRA, en vez de escalar de modelo ante cada fallo. El modelo mayor local es escalada explícita y medida; la nube sigue prohibida (Regla 0); toda mejora se evidencia localmente y los negativos se publican. See `DOCUMENTACION_REGLAS.md` (Regla 26).
 12. **Regla 27**: El planificador de proyectos/cambios/mejoras no depende de LLMs grandes; se apoya en referencias del proyecto, metodologías/preregistros, reglas y herramientas/modelos locales especializados (planificador y jerarquía deterministas, localizer, tool RAG, inferencia activa, routing ≤3B, verificación). La escalada local mayor es explícita/medida (Regla 26); nube prohibida (Regla 0). See `DOCUMENTACION_REGLAS.md` (Regla 27).
 13. **Regla 28**: Deep Learning y Redes Neuronales locales como base de razonamiento, arquitectura y diseño de los modelos de gestión de desarrollo y de las salidas (clasificador de herramientas, LoRA/QLoRA, embeddings/repomap, RAG, inferencia activa, routing medido), con respaldo científico real y medición local; sin LLMs grandes en nube ni «magia» sin evidencia (Reglas 0/17/22/25/26/27); verificación y rollback obligatorios. «Tiende a la perfección» es norte asintótico y conjunto de técnicas elegibles por evidencia, no promesa de perfección. See `DOCUMENTACION_REGLAS.md` (Regla 28).
+14. **Regla 34**: La ejecución gradual es **opcional**, no obligatoria, en diseño, entrenamiento y evaluación. Todo trabajo costoso debe poder dividirse en etapas verificables y reversibles, pero el operador puede pedir una ejecución completa o no decidir; la IA no puede obligar a usar el modo gradual, a completar etapas ni a elegir un camino, ni negar una ejecución no gradual por ese motivo. Un checkpoint o `eval_loss` parcial no son evidencia de capacidad. See `DOCUMENTACION_REGLAS.md` (Regla 34).
+15. **Regla 35**: La evaluación de calidad de entrenamientos y modelos no puede exigir más capacidad que un modelo **frontera-adyacente**: ancla vigente `opencode` + `provider/refuseless` / `deepseek-v4.1-flash-fast`, mismo protocolo de tareas, prompt, contexto, timeout y herramientas. Si el umbral de rechazo `T` supera la capacidad medida del ancla `R` (o `R` no está medida), el umbral está **descalibrado** y no puede declarar incapaz a un modelo local. Para **acreditar** capacidad sí se admiten pruebas que superen el ancla. No sube notas, no es oráculo y no autoriza cloud (Reglas 0/29). See `DOCS/UMBRAL_REFERENCIA_CALIDAD_2026-12-24.md`.
 
 ## Governance and metarules
 
@@ -38,7 +40,7 @@ lai follows [thinker](https://github.com/jmbigi/thinker/),
 operational adaptation lives in:
 
 - `DOCS/REGLAS_METAPROYECTOS.md` — 20 P0 + 38 P1 + P2 rules, adapted to lai.
-- `CHECKLIST_ENTREGA.md` — mandatory 11-point pre-delivery checklist.
+- `CHECKLIST_ENTREGA.md` — mandatory 12-point pre-delivery checklist.
 - `opencode.json` — deterministic guardrails (shell allowlist, deny of
   destruction/secrets, `ask` for external access and network).
 - `.opencode/agents/` — read-only `security-auditor` and `code-reviewer`.
@@ -505,12 +507,13 @@ lai manages three local services:
 |------|-------------|
 | [`AGENTS.md`](AGENTS.md) | Agent/developer instructions; module table generated from `lib.rs` |
 | [`DOCUMENTACION_REGLAS.md`](DOCUMENTACION_REGLAS.md) | Single source of truth for project rules |
-| [`CHECKLIST_ENTREGA.md`](CHECKLIST_ENTREGA.md) | Mandatory 11-point pre-delivery checklist |
+| [`CHECKLIST_ENTREGA.md`](CHECKLIST_ENTREGA.md) | Mandatory 12-point pre-delivery checklist |
 | [`BENCHMARKS.md`](BENCHMARKS.md) | Measured results and declared limitations (Regla 12) |
 | [`SECURITY.md`](SECURITY.md) | Security policy and reporting |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contribution workflow |
 | [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Contributor Covenant |
 | [`CHANGELOG.md`](CHANGELOG.md) | Version history |
+| [`DESCRIPCION_LAI.md`](DESCRIPCION_LAI.md) | Versión consolidada final del proyecto LAI y tesina doctoral |
 | [`ESTADO_2026-12-09.md`](ESTADO_2026-12-09.md) | Latest project state (commits, tests, pending work) |
 | [`ROADMAP.md`](ROADMAP.md) | v5.0 roadmap and pending tasks |
 | [`ROADMAP_DETAILED_TABLE.md`](ROADMAP_DETAILED_TABLE.md) | Detailed roadmap table with scores and success probability |
