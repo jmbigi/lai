@@ -187,6 +187,7 @@ Un 0/30 válido **no sube la nota**: mejora la validez, no la capacidad.
   pero **semántica incorrecta** y hunk 2 no aplica. Transfiere formato, no
   corrección; negativo publicado.
 - **Arnés 2026-12-24 (sin modelos mayores):** editar solo la función objetivo con `ast` sube la aplicabilidad de 11/20 a **19/20** y la resolución de **0/20** a **3/20** (15 %, McNemar p=0,25) con el mismo 3B. Buscar 4 candidatos × 2 rondas con feedback de tests no añade resolución (1/10 vs 1/10, p=1,0) y cuesta 2,6×. Próxima variable: entrenamiento con granularidad de función, no más muestreo. Ver `DOCS/MEDICION_SWE_BUSQUEDA_2026-12-24.md`.
+- **Granularidad 2026-12-24:** adaptador 3B con 37 pares función→función = **6/20** vs base **5/20** (McNemar p=1,0; H1 falsada con potencia mínima). El contexto compacto da 5/20 frente a 3/20 del archivo completo (p=0,625). Próxima variable: ≥200 filas verificadas o pares de corrección del propio 3B. Ver `DOCS/MEDICION_SWE_GRANULARIDAD_2026-12-24.md`.
 - **S6 piloto real:** 54 train/6 val/20 held-out; G0 20/20 válido, pero base **0/20** y adaptador **0/20** (McNemar p=1,0). Diffs truncados/hunk/semántica; G1 no se cumple y no se pasa a SWE n=30.
 - **Nota 14 sigue 45.** No se sube sin una mejora pareada n≥30, Δ≥10 pp,
   McNemar p<0,05 y oráculo íntegro.

@@ -156,7 +156,9 @@ def function_source(code: str, name: str) -> str | None:
     return None
 
 
-def scoped_row(task: dict, func: str, buggy: str, correct: str, family: str) -> dict | None:
+def scoped_row(
+    task: dict, func: str, buggy: str, correct: str, family: str, context: str = "compact"
+) -> dict | None:
     """Fila de entrenamiento con la MISMA granularidad que el arnés de inferencia.
 
     Prompt = `scoped_repair.build_prompt` (paridad exacta con evaluación);
@@ -166,9 +168,10 @@ def scoped_row(task: dict, func: str, buggy: str, correct: str, family: str) -> 
     if not completion:
         return None
     return {
-        "prompt": scoped_repair.build_prompt(task, buggy, func, ""),
+        "prompt": scoped_repair.build_prompt(task, buggy, func, "", context=context),
         "completion": completion,
         "family": family,
+        "context": context,
     }
 
 
@@ -189,6 +192,10 @@ def generate_for_module(
     target_path = tmp / module
     original = source_path.read_text(encoding="utf-8")
     target_path.write_text(original, encoding="utf-8")
+    baseline_ok, baseline_out = run_test(tmp, test_file)
+    if not baseline_ok:
+        print(f"AVISO {module}: baseline no verde, se omite ({baseline_out[-120:]!r})", flush=True)
+        return []
     tree = ast.parse(original)
     lines = original.splitlines()
     nodes = collect_nodes(tree)
@@ -246,6 +253,11 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train-cap", type=int, default=20)
+    parser.add_argument(
+        "--train-modules",
+        default=None,
+        help="Lista 'modulo.py:test_modulo.py,...' (por defecto TRAIN_MODULES).",
+    )
     parser.add_argument("--test-cap", type=int, default=10)
     parser.add_argument(
         "--scoped-out",
@@ -263,7 +275,10 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="s6gen_") as raw:
         tmp = Path(raw)
         copy_py(SWE, tmp)
-        for module, test_file in TRAIN_MODULES:
+        train_modules = TRAIN_MODULES
+        if args.train_modules:
+            train_modules = [tuple(x.split(":")) for x in args.train_modules.split(",") if x.strip()]
+        for module, test_file in train_modules:
             rows = generate_for_module(module, test_file, args.train_cap, tmp)
             all_train.extend(rows)
             print(module, "tasks", len(rows), flush=True)

@@ -4140,3 +4140,22 @@
     entrenamiento con la misma granularidad (funcion completa), no mas muestreo.
   estado: implementada
   fecha: 2026-12-24
+
+- id: L-2026-230
+  proyecto: lai
+  fase: entrenamiento-swe
+  categoria: granularidad
+  problema: >-
+    Un adaptador QLoRA de 3B entrenado con 37 pares funcion->funcion (contexto
+    compacto, prompt identico al de inferencia) resolvio 6/20 held-out frente a
+    5/20 del base (McNemar p=1,0). No es evidencia de que la granularidad no
+    aporte: con 37 filas y 2 epocas la potencia es minima. El mismo modelo con
+    contexto compacto resolvio 5/20 frente a 3/20 con el archivo completo
+    (p=0,625, no significativo).
+  recomendacion: >-
+    No falsar una hipotesis de datos con <200 filas verificadas. Aumentar datos
+    verificados de la misma granularidad o usar las propuestas cercanas del
+    propio modelo como pares de correccion filtrados por tests. Medir el tamano
+    de contexto como variable independiente con n>=30.
+  estado: implementada
+  fecha: 2026-12-24

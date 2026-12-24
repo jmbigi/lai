@@ -97,6 +97,7 @@ def main() -> int:
     parser.add_argument("--samples", type=int, default=4)
     parser.add_argument("--rounds", type=int, default=2)
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--context", default="full", choices=["full", "compact"])
     parser.add_argument(
         "--lenient",
         action="store_true",
@@ -127,6 +128,7 @@ def main() -> int:
             rounds=rounds,
             sample=sample,
             lenient=args.lenient,
+            context=args.context,
         )
         rows.append(row)
         print(

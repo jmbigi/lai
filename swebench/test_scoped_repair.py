@@ -79,3 +79,20 @@ def test_lenient_parser_rejects_body_of_other_function() -> None:
     signature = sr.original_signature(TASK["buggy"], "_comb")
     reply = "```python\ndef pass_at_k(n, c, k):\n    return 1.0\n```"
     assert sr.extract_function(reply, "_comb", fallback_signature=signature) is None
+
+
+def test_compact_prompt_keeps_target_function_and_is_shorter() -> None:
+    task = {"file": TASK["file"], "test_file": TASK["test_file"]}
+    full = sr.build_prompt(task, TASK["buggy"], "_comb", "")
+    compact = sr.build_prompt(task, TASK["buggy"], "_comb", "", context="compact")
+    assert len(compact) < len(full)
+    assert "def _comb" in compact
+    assert "import" in compact
+    assert "Devuelve SOLO la definición completa" in compact
+
+
+def test_module_header_excludes_function_bodies() -> None:
+    header = sr.module_header(TASK["buggy"])
+    assert "import" in header
+    assert "def _comb" not in header
+    assert "return" not in header

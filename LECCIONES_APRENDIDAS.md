@@ -1107,3 +1107,13 @@ generaciones). Lección: medir por separado aplicabilidad (arnés) y corrección
 ( modelo/datos); el feedback de tests da progreso parcial, no resolución. La
 siguiente variable debe ser entrenamiento con la misma granularidad, no más
 muestreo. L-2026-229; RP-2026-006.
+
+## 2026-12-24 — Con 37 filas no se puede separar "no aporta" de "no había datos"
+
+Entrenar el 3B con pares función→función (37 filas, 2 épocas) dio 6/20 frente a
+5/20 del base en held-out (McNemar p=1,0): H1 falsada en este piloto, pero la
+potencia es mínima. Observación lateral: el mismo modelo con contexto compacto
+(imports + función) resuelve 5/20 frente a 3/20 con el archivo completo
+(p=0,625). Lección: antes de concluir que la granularidad no aporta, hay que dar
+datos suficientes (Regla 18); y el tamaño/prompt del contexto es una variable
+medible con 3B. L-2026-230; RP-2026-007.

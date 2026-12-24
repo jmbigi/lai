@@ -51,16 +51,55 @@ def function_span(code: str, name: str) -> tuple[int, int]:
     raise ValueError(f"función {name} no encontrada")
 
 
-def build_prompt(task: dict, code: str, name: str, feedback: str) -> str:
-    parts = [
-        f"Repositorio: {task['file']}",
-        f"Issue: corrige la función `{name}`; el test `{task['test_file']}` falla.",
-        "",
-        "Código actual del archivo:",
-        "```python",
-        code.rstrip("\n"),
-        "```",
-    ]
+def module_header(code: str) -> str:
+    """Imports y constantes de nivel superior (contexto mínimo, sin el resto del archivo)."""
+    tree = ast.parse(code)
+    parts: list[str] = []
+    for node in tree.body:
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            seg = ast.get_source_segment(code, node)
+            if seg:
+                parts.append(seg)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            seg = ast.get_source_segment(code, node)
+            if seg and len(seg.splitlines()) <= 20:
+                parts.append(seg)
+    return "\n".join(parts)
+
+
+def function_text(code: str, name: str) -> str:
+    start, end = function_span(code, name)
+    return "".join(code.splitlines(keepends=True)[start - 1 : end]).rstrip("\n")
+
+
+def build_prompt(task: dict, code: str, name: str, feedback: str, context: str = "full") -> str:
+    if context == "compact":
+        header = module_header(code)
+        func = function_text(code, name)
+        parts = [
+            f"Repositorio: {task['file']}",
+            f"Issue: corrige la función `{name}`; el test `{task['test_file']}` falla.",
+            "",
+            "Contexto (imports y constantes del módulo):",
+            "```python",
+            header.rstrip("\n"),
+            "```",
+            "",
+            "Función actual:",
+            "```python",
+            func,
+            "```",
+        ]
+    else:
+        parts = [
+            f"Repositorio: {task['file']}",
+            f"Issue: corrige la función `{name}`; el test `{task['test_file']}` falla.",
+            "",
+            "Código actual del archivo:",
+            "```python",
+            code.rstrip("\n"),
+            "```",
+        ]
     if feedback.strip():
         parts += ["", "Salida de los tests (recortada):", "```text", feedback.strip()[-1200:], "```"]
     parts += [
@@ -191,6 +230,7 @@ def run_task(
     rounds: int = 2,
     sample: bool = True,
     lenient: bool = False,
+    context: str = "full",
 ) -> dict:
     """Bucle: propone N candidatos, mide, y refina desde el mejor parcial."""
     name = target_name(task)
@@ -204,7 +244,7 @@ def run_task(
     rounds_used = 0
     for round_index in range(rounds):
         rounds_used = round_index + 1
-        prompt = build_prompt(task, code, name, feedback)
+        prompt = build_prompt(task, code, name, feedback, context=context)
         replies = propose(prompt, samples, sample)
         seen: set[str] = set()
         candidates = []
