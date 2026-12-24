@@ -146,3 +146,8 @@ experiments/swe_rag/index/
 # Escalera calibrada: adaptadores y GGUF grandes (no versionar)
 experiments/calibration_ladder/adapter_edits/
 experiments/calibration_ladder/*.gguf
+
+# Checkpoints de entrenamiento: artefactos grandes (no versionar)
+experiments/**/checkpoint-*/
+experiments/**/optimizer.pt
+experiments/**/scaler.pt
