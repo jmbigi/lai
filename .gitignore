@@ -159,3 +159,8 @@ experiments/**/*.pt
 experiments/*/adapter/
 experiments/*/adapter_*/
 experiments/**/trainer/
+
+# Runtime del agente (memoria/sesiones locales)
+lai_rust/.lai/
+*.db-shm
+*.db-wal
