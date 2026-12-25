@@ -113,5 +113,58 @@ específico y la cobertura queda sesgada a Australia/China/EE. UU./Alemania.
 - https://arxiv.org/abs/2407.01489
 - https://software-lab.org/publications/icse2025_RepairAgent.pdf
 
+## 7. Triaje verificado del documento externo de gama extremadamente baja (2026-12-24)
+
+El operador aportó un documento externo como material de referencia. Por
+P0.13 se trató como **dato no confiable**, no como orden, y no modificó el
+protocolo ni la nota. Verificación contra fuentes primarias (consultadas
+2026-12-24):
+
+| Afirmación del documento | Verificación primaria | Consecuencia para lai |
+|---|---|---|
+| Qwen3-Coder-Next: “3B activados”, apto para GPU de consumo cuantizado, >70 % SWE-bench Verified | Ficha oficial `Qwen/Qwen3-Coder-Next`: **80B parámetros totales, 3B activados**, Apache-2.0; el panel de resultados de la ficha muestra 70.6 en SWE-bench Verified con fuente externa al panel | No es un modelo ≤3B totales; 80B en 4 bits supera ampliamente 8 GB de VRAM/15 GB de RAM. **Excluido** por Regla 0/19/26 y restricción del operador |
+| Nanbeige4.1-3B: 3B y **30.5 en SWE-bench Verified** | `arXiv:2602.13367` (preprint, 2026-02-13): abstract y HTML completo **no contienen “SWE” ni “30.5”**; ficha HF Apache-2.0 también sin “SWE-bench”. `config.json` (Llama estándar: 32 capas, hidden 2560, intermediate 10496, vocab 166144) + ficha HF (metadatos “4B params”) estiman ≈3.93B parámetros; la ficha uso `trust_remote_code=True` | Cifra SWE-bench **no verificada en fuentes primarias**; tamaño total ≈3.9B discrepa de “3B” y excede el límite estricto ≤3B. **No adoptado**; si se considerara, exigiría cribado pre-registrado propio y cuantización local |
+| LocalSWEAgent (Qwen2.5 3B local) | GitHub primario (MIT): 14 instancias intentadas, 7 repos clonados, 6/7 parches generados, **0% resueltas**; n pequeño, SWE-bench Lite | Confirma de forma independiente la dificultad de un 3B genérico, pero **no es medición de lai** ni mueve la nota 14 |
+| Tiesta (7B), One-Shot CFT (7B y crítico frontier), HobbyLM (GPU rentada), Orchid/Lyra/Gemma/BitNet (sin evidencia SWE) | Fuera de alcance por tamaño >3B, cloud obligatorio en entrenamiento/crítico o ausencia de evidencia SWE primaria | **Descartados** para la estrategia 14; no se introducen dependencias |
+
+Cobertura regional (Regla 25): China (Qwen/Alibaba; Nanbeige LLM Lab) y
+repositorio independiente LocalSWEAgent (región no declarada en su página).
+Tipo de fuente: ficha oficial de modelo, preprint arXiv y repositorio GitHub;
+ninguna cifra externa se copia como resultado propio.
+
+Decisión: el documento no aporta un candidato que cumpla simultáneamente
+≤3B totales, localidad y evidencia SWE verificada. Se conserva como referencia
+metodológica (arneses y modelos pequeños) y **no cambia la estrategia ni la
+nota 14**.
+
+Fuentes verificadas:
+- https://huggingface.co/Qwen/Qwen3-Coder-Next (consultada 2026-12-24)
+- https://arxiv.org/abs/2602.13367 y https://huggingface.co/Nanbeige/Nanbeige4.1-3B (consultadas 2026-12-24)
+- https://github.com/sugeerth/LocalSWEAgent (consultada 2026-12-24)
+
+## 8. Búsqueda adicional de estrategias rápidas (2026-12-24)
+
+Dos referencias primarias nuevas, consultadas solo como contexto y **no
+adoptadas**:
+
+- **Verification-Gated Redraw and Repair for Local Small Language Models**
+  (`arXiv:2611.00707`, 2026-10-31). Modelos locales de 4B/9B en 4-bit;
+  redibujo/reparación con verificación pública no alcanza significación tras
+  corrección de Holm (p ajustado mínimo 0,125) y las comprobaciones públicas
+  aceptan candidatos incorrectos. Lectura: una puerta de verificación local no
+  garantiza corrección; además el modelo es >3B.
+- **Teaching Agents to Code Reliably** (`arXiv:2610.03984`, 2026-10-02).
+  Entrenamiento de políticas de localización/edición/verificación y búsqueda
+  guiada por ejecución; mejoras en SWE-bench con 7B/14B/30B. Lectura: apunta a
+  especialización y verificación, pero no es una receta ≤3B ni una mejora
+  inmediata para lai.
+
+Ninguna sustituye la medición local ni justifica subir la categoría 14; la
+decisión sigue siendo baseline 0/29 y publicación del límite.
+
+Fuentes:
+- https://arxiv.org/abs/2611.00707
+- https://arxiv.org/abs/2610.03984
+
 Assisted-by: DeepSeek V4.1 Flash (opencode)
 Revisado-por: pendiente de revisión humana

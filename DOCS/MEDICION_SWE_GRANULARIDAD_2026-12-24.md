@@ -79,12 +79,64 @@
 3. Mantener el criterio: SWE real n≥30, Δ≥10 pp, McNemar p<0,05 y oráculo
    íntegro antes de tocar la nota.
 
-## 8. Artefactos
+## 8. Ampliación P0 (Enmienda 2): 224 filas en 9 módulos — puerta no superada
+
+Tras el piloto de 37 filas se ejecutó la ampliación pre-registrada (Enmienda 2),
+antes de ver este resultado:
+
+### 8.1 Datos
+- **202 train / 22 val** de 9 módulos reales (`estimate`, `compare`, `registry`,
+  `evaluate`, `summarize`, `prepare`, `docker_env`, `agentless_repair`,
+  `run_eval`), 25 tareas por módulo; **0 filas inválidas**, 0 duplicadas; cada
+  `completion` coincide exactamente con la función original (baseline verde por
+  módulo).
+- 148/202 train y 13/22 val caben completos en 1024 tokens. El trainer usó
+  **175/202** filas y omitió 27 cuya respuesta quedó completamente truncada.
+- Mismo prompt compacto (`build_prompt`) que la inferencia; mismo protocolo de
+  evaluación sobre las 20 tareas held-out (`bestof_metrics` y `locate_hint`).
+
+### 8.2 Entrenamiento
+- Qwen2.5-3B-Instruct QLoRA NF4 r16/α32, lr 2e-5, 2 épocas, seed 42,
+  `max_seq_len` 1024, eval batch 1; 617 s.
+- `train_loss` **0,0832**; `eval_loss` 0,0617 → **0,0575**.
+
+### 8.3 Resultado (n=20 held-out, mismo arnés y prompt compacto)
+
+| Brazo | Pass@1 | Wilson 95 % |
+|---|---:|---|
+| Base, contexto compacto | **5/20** (25 %) | [0,112; 0,469] |
+| Adaptador de granularidad (175 filas usadas) | **8/20** (40 %) | [0,219; 0,613] |
+
+- Δ = **+3 tareas (+15 pp)**.
+- Discordancias: adaptador gana 4 (`bestof_metrics-006/007/008/009`), base
+  conserva 1 que el adaptador pierde (`bestof_metrics-001`) → **McNemar
+  p=0,375**.
+- Por familia: `bestof_metrics` 3/10 → **6/10**; `locate_hint` 2/10 → **2/10**
+  (sin ganancia neta).
+- Criterio pre-registrado (≥6 tareas más, 0 regresiones, p≤0,031): **no se
+  cumple** (hay además 1 regresión).
+- Cierre pre-registrado de Enmienda 2: con ≥150 filas (175 usadas) se cierra
+  la línea P0 como **puerta no superada** y no se adopta el adaptador. Con
+  n=20 y p=0,375 el resultado es **no concluyente** sobre ausencia de efecto
+  (corrección metodológica 2026-12-24); no es prueba de que la granularidad no
+  aporte.
+- **La categoría 14 sigue en 45.** P0 se cerró sin superar la puerta; la regla
+  de parada de la estrategia impide encadenar P1 automáticamente.
+
+### 8.4 Límites adicionales
+- n=20 (PRELIMINAR), un seed y un modelo; 27 filas truncadas; entrenamiento en
+  9 módulos y evaluación en 2 familias held-out.
+- La ganancia se concentra en una sola familia (`bestof_metrics`) y no alcanza
+  significancia; no autoriza ninguna afirmación de capacidad SWE real.
+
+## 9. Artefactos
 
 - `experiments/swe_train_s6/scoped_dataset_{train,val}.jsonl` (40/4).
-- `experiments/swe_train_s6/adapter_scoped/` (adaptador, no versionado por
-  tamaño).
-- `experiments/swe_train_s6/results/compact_{base,adapter}_{s6b,s6c}.json`.
+- `experiments/swe_train_s6/scoped_big_{train,val}.jsonl` (202/22).
+- `experiments/swe_train_s6/adapter_scoped/` y
+  `experiments/swe_train_s6/adapter_scoped_big/` (adaptadores, no versionados
+  por tamaño).
+- `experiments/swe_train_s6/results/compact_{base,adapter,adapter_big}_{s6b,s6c}.json`.
 - `experiments/swe_train_s6/generate.py --scoped-out` y
   `swebench/scoped_repair.py --context compact`.
 

@@ -118,7 +118,7 @@ intervención.
 
 | Nota | Condición |
 |---:|---|
-| 45 → 50 | Medición pareada n≥30 válida + intervención con **Δ≥10 pp** y McNemar p<0,05; oráculo íntegro; registro completo |
+| 45 → 50 | Medición pareada n≥30 válida + intervención con **Δ≥10 pp** y McNemar p<0,05; oráculo íntegro; registro completo. **Corrección 2026-12-24:** a n=30 y 0 regresiones esto exige Δ≥20 pp (≥6/30); para 10 pp hace falta n≥60 en el mejor caso (ver `DOCS/ESTRATEGIA_14_2026-12-24.md` §0 y §5) |
 | 50 → 55 | Réplica en muestra held-out n≥30 o 3 semillas; sin regresión |
 | 55 → 60 | n≥60/multi-repo, coste medido y límites documentados |
 | ≥65 | No se plantea sin benchmark más amplio y validación externa; el 8 GB y un modelo local siguen siendo límites |
@@ -127,13 +127,14 @@ Un 0/30 válido **no sube la nota**: mejora la validez, no la capacidad.
 
 ## 5. Muestra y potencia
 
-- n=30 pareado; con ~20 % de discordancia esperada, el McNemar exacto Detecta
-  ~10 pp solo si hay ≥6 discordancias a favor (p<0,05). Si la discordancia real
-  es menor, S5 amplía a 60.
-- La muestra se fija antes de ver resultados; no se cambian instancias por
-  conveniencia.
+- n=30 pareado; con ~20 % de discordancia esperada, el McNemar exacto requiere
+  **≥6 discordancias netas a favor** para p<0,05. A n=30 eso equivale a **20 pp**
+  si no hay regresiones; un Δ de 10 pp (3 netas) tiene p mínimo 0,25 y no es
+  demostrable a n=30. Para 10 pp, n≥60 con 0 regresiones (p=0,031); con
+  regresiones, n debe crecer. La muestra se fija antes de ver resultados con
+  análisis de potencia y no se cambian instancias por conveniencia.
 - Se reportan IC95 Wilson y McNemar exacto; un resultado no significativo se
-  publica como negativo.
+  publica como **no concluyente** (no como prueba de ausencia de efecto).
 
 ## 6. Riesgos y mitigaciones
 
