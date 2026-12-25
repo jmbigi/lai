@@ -1,0 +1,1 @@
+teacher=nvidia model=nvidia/nemotron-3.5-lightning-30b-a3b started=2026-12-25T07:48:30

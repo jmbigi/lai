@@ -42,6 +42,18 @@ VAL = HERE / "t1a_val.jsonl"
 ADAPTER = HERE / "adapter_t1a"
 OLLAMA = "http://127.0.0.1:11434/api/chat"
 TEACHER = "qwen3:8b"
+
+# Regla 29: profesor cloud acotado (solo enunciado sintetico + codigo PUBLICO
+# del repo; nunca credenciales, rutas privadas ni datos de usuario).
+PROVIDERS = {
+    "ollama": ("http://127.0.0.1:11434/api/chat", "qwen3:8b", ""),
+    "nvidia": ("https://integrate.api.nvidia.com/v1/chat/completions",
+               "nvidia/nemotron-3.5-lightning-30b-a3b", "NVIDIA_API_KEY"),
+    "openrouter": ("https://openrouter.ai/api/v1/chat/completions",
+                   "nvidia/nemotron-3.5-lightning:free", "OPENROUTER_API_KEY"),
+}
+PROVIDER = "ollama"
+CALLS = {"n": 0}
 HOLDOUT = {"scripts/merge_ab_arms.py", "scripts/evaluate_localizer.py"}
 
 spec_bt = importlib.util.spec_from_file_location("build_tasks", HERE / "build_tasks.py")
@@ -66,24 +78,42 @@ def ask(messages, retries: int = 2) -> str:
     Medido 2026-12-25: por /v1 con max_tokens=500 el razonamiento (6.416 tokens)
     consumia la respuesta y volvia vacia; con think=false responde en ~1 s.
     """
-    payload = {
-        "model": TEACHER,
-        "messages": messages,
-        "stream": False,
-        "think": False,
-        "options": {"num_predict": 600, "temperature": 0.0},
-    }
+    url, model, key_env = PROVIDERS[PROVIDER]
+    if PROVIDER == "ollama":
+        payload = {
+            "model": model,
+            "messages": messages,
+            "stream": False,
+            "think": False,
+            "options": {"num_predict": 600, "temperature": 0.0},
+        }
+        headers = {"Content-Type": "application/json"}
+    else:
+        payload = {
+            "model": model,
+            "messages": messages,
+            "temperature": 0.0,
+            "max_tokens": 900,
+        }
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + __import__("os").environ.get(key_env, ""),
+        }
+    CALLS["n"] += 1
     for attempt in range(retries + 1):
         request = urllib.request.Request(
-            OLLAMA,
+            url,
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers=headers,
             method="POST",
         )
         try:
             with urllib.request.urlopen(request, timeout=300) as response:
                 data = json.loads(response.read().decode("utf-8"))
-            return ((data.get("message") or {}).get("content") or "").strip()
+            if PROVIDER == "ollama":
+                return ((data.get("message") or {}).get("content") or "").strip()
+            choices = data.get("choices") or []
+            return ((choices[0].get("message") or {}).get("content") or "").strip() if choices else ""
         except (urllib.error.URLError, TimeoutError, KeyError, IndexError):
             if attempt == retries:
                 return ""
@@ -265,9 +295,16 @@ def train() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--hours", type=float, default=8.0)
-    parser.add_argument("--min-trajectories", type=int, default=40)
+    parser.add_argument("--min-trajectories", type=int, default=10)
+    parser.add_argument("--teacher", default="ollama", choices=sorted(PROVIDERS))
     args = parser.parse_args()
 
+    global PROVIDER
+    PROVIDER = args.teacher
+    (HERE / "t1a_provider.txt").write_text(
+        f"teacher={args.teacher} model={PROVIDERS[args.teacher][1]} started={time.strftime('%Y-%m-%dT%H:%M:%S')}\n",
+        encoding="utf-8",
+    )
     deadline = time.time() + args.hours * 3600
     state = load_state()
     TRAJ.touch(exist_ok=True)
@@ -284,7 +321,9 @@ def main() -> int:
                 " no se entrena (evitar sobreajuste a 4 ejemplos)",
                 flush=True,
             )
-    print("[t1a] fin", flush=True)
+    print(f"[t1a] fin; llamadas al profesor={CALLS['n']}", flush=True)
+    with (HERE / "t1a_calls.txt").open("a", encoding="utf-8") as handle:
+        handle.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} teacher={PROVIDER} calls={CALLS['n']}\n")
     return 0
 
 

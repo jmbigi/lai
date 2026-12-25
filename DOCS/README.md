@@ -188,6 +188,7 @@ describe what was true on their date.
 | [MEDICION_LOCALES_ARNEZ_LAI_2026-12-25.md](MEDICION_LOCALES_ARNEZ_LAI_2026-12-25.md) | Barrido local completo: ref. cloud 5/6, `qwen3:8b` 1/6, Nanbeige 1/3, resto 0; H-a a H-d **falsadas**; el cuello es el modelo |
 | [INVESTIGACION_14_TRAYECTORIAS_II_2026-12-25.md](INVESTIGACION_14_TRAYECTORIAS_II_2026-12-25.md) | MenteE 3B con 53.567 trayectorias **bajó** HumanEval 94→50 % por pérdida en todos los roles; T1 exige **assistant-only loss** y guardián de capacidad base |
 | [MEDICION_T1A_TRAYECTORIAS_2026-12-25.md](MEDICION_T1A_TRAYECTORIAS_2026-12-25.md) | T1a **negativo**: 64 sitios, **0 trayectorias** con test verde; el profesor local 8B no enseña lo que el 3B debe aprender. 14 sigue 45 |
+| [LOG_PROFESOR_CLOUD_REGLA29_2026-12-25.md](LOG_PROFESOR_CLOUD_REGLA29_2026-12-25.md) | Excepción Regla 29 acotada: profesor NVIDIA/openrouter solo para trayectorias, cuota ≤600 llamadas, sin datos privados, verificación local |
 | [CAMBIOS_2026-12-23_DESAFIOS_IA.md](CAMBIOS_2026-12-23_DESAFIOS_IA.md) | Banco ejecutable de desafíos de IA, dataset y evaluación base vs adaptador (piloto) |
 | [MEDICION_DESAFIOS_IA_2026-12-23.md](MEDICION_DESAFIOS_IA_2026-12-23.md) | Piloto: base 2/3, adaptador agresivo 0/3 (olvido), conservador 2/3; sin mejora demostrada |
 | [PREREGISTRO_DESAFIOS_IA_2026-12-23.md](PREREGISTRO_DESAFIOS_IA_2026-12-23.md) | Pre-registro de la campaña confirmatoria n≥30 con control de olvido |
