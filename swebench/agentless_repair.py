@@ -660,6 +660,85 @@ def generate_edits_candidate(
     return None
 
 
+def repair_with_public_tests(
+    root, problem, rel, target, current, test_files, model, base_url, rounds
+):
+    """T1c: usa el fallo de tests públicos como feedback de reparación.
+
+    Solo puede editar el archivo objetivo; no usa tests ocultos ni test_patch.
+    """
+    if not test_files or rounds <= 0:
+        target.write_text(current, encoding="utf-8")
+        return current
+    for round_index in range(1, rounds + 1):
+        target.write_text(current, encoding="utf-8")
+        status, output = run_public_tests(root, test_files)
+        if status != 1:
+            print(
+                "AGENTLESS_REPAIR_STOP round={} status={}".format(
+                    round_index, status
+                )
+            )
+            break
+        system = (
+            "Eres un ingeniero de Python. Corrige la regresión que muestran los "
+            "tests públicos. Devuelve SOLO JSON con \"old\" (líneas exactas del "
+            "ARCHIVO ACTUAL, copiadas literalmente) y \"new\" (su reemplazo). "
+            "El archivo actual manda; no copies código del issue. Una sola "
+            "corrección. No edites tests."
+        )
+        user = (
+            "ISSUE:\n{}\n\nFILE: {}\n\nARCHIVO ACTUAL:\n{}\n\n"
+            "FALLO DE TESTS PÚBLICOS:\n{}\n\n"
+            "Devuelve el JSON mínimo que arregle la regresión."
+        ).format(problem, rel, current[-12000:], output[-1800:])
+        answer = chat(
+            base_url,
+            model,
+            system,
+            user,
+            temperature=0.2,
+            seed=100 + round_index,
+        )
+        obj = extract_json_object(answer)
+        if not isinstance(obj, dict) or "old" not in obj or "new" not in obj:
+            strict = user + "\nResponde EXCLUSIVAMENTE el JSON pedido."
+            answer = chat(
+                base_url,
+                model,
+                system,
+                strict,
+                temperature=0.2,
+                seed=100 + round_index,
+            )
+            obj = extract_json_object(answer)
+        if not isinstance(obj, dict) or "old" not in obj or "new" not in obj:
+            print("AGENTLESS_REPAIR_BAD_JSON round={}".format(round_index))
+            break
+        old = obj.get("old")
+        new = obj.get("new")
+        if not isinstance(old, str) or not isinstance(new, str) or not old.strip():
+            print("AGENTLESS_REPAIR_BAD_FIELDS round={}".format(round_index))
+            break
+        if not is_meaningful_edit(old, new):
+            print("AGENTLESS_REPAIR_COSMETIC round={}".format(round_index))
+            break
+        if current.count(old) != 1:
+            print("AGENTLESS_REPAIR_NO_MATCH round={}".format(round_index))
+            break
+        candidate = current.replace(old, new, 1)
+        ok, error = valid_python(candidate)
+        if not ok:
+            print(
+                "AGENTLESS_REPAIR_SYNTAX round={} {}".format(round_index, error)
+            )
+            break
+        current = candidate
+        print("AGENTLESS_REPAIR_APPLIED round={}".format(round_index))
+    target.write_text(current, encoding="utf-8")
+    return current
+
+
 def attempt_edits_multi(root, problem, keywords, model, base_url):
     """T1b: varios candidatos y selección por tests públicos (sin oráculo oculto).
 
@@ -717,6 +796,21 @@ def attempt_edits_multi(root, problem, keywords, model, base_url):
             best[2], best[4], best[1], symbol["edits"], symbol["rel"]
         )
     )
+    repair_rounds = int(os.environ.get("LAI_AGENTLESS_REPAIR_ROUNDS", "0") or 0)
+    if repair_rounds > 0:
+        repaired = repair_with_public_tests(
+            root,
+            problem,
+            symbol["rel"],
+            target,
+            symbol["candidate"],
+            test_files,
+            model,
+            base_url,
+            repair_rounds,
+        )
+        if repaired != symbol["candidate"]:
+            print("AGENTLESS_MULTI_REPAIRED file={}".format(symbol["rel"]))
     return True
 
 

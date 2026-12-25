@@ -197,6 +197,9 @@ describe what was true on their date.
 | [PREREGISTRO_T1B_2026-12-25.md](PREREGISTRO_T1B_2026-12-25.md) | Pre-registro T1b: 3 candidatos E8 y selección por tests públicos, sin oráculo oculto; Gate C ≥2/6 y ≥4/6 parches, luego n=29 |
 | [MEDICION_T1B_2026-12-25.md](MEDICION_T1B_2026-12-25.md) | T1b: 3 candidatos + selección por tests públicos; Dev6 6/6 parches, **0/6 resueltas**; `django-13417` 2/2 F2P pero 27 P2P rotos; Gate C falla, no n=29; 14 sigue 45 |
 | [CAMBIOS_2026-12-25_T1B.md](CAMBIOS_2026-12-25_T1B.md) | Cambio del arnés T1b (`edits_multi`) y su medición: antes/después, verificación y límites; sin cambios de producto |
+| [PREREGISTRO_T1C_2026-12-25.md](PREREGISTRO_T1C_2026-12-25.md) | Pre-registro T1c: reparación con feedback de tests públicos (2 rondas), sin oráculo oculto; Gate C ≥2/6 y ≥4/6 parches |
+| [MEDICION_T1C_2026-12-25.md](MEDICION_T1C_2026-12-25.md) | T1c: feedback de tests públicos; Dev6 **0/6 resueltas**, 5/6 parches; la reparación no convierte casi-aciertos; Gate C falla, no n=29; 14 sigue 45 |
+| [CAMBIOS_2026-12-25_T1C.md](CAMBIOS_2026-12-25_T1C.md) | Cambio del arnés T1c (feedback de tests públicos) y su medición: antes/después, verificación y límites; sin cambios de producto |
 | [CAMBIOS_2026-12-23_DESAFIOS_IA.md](CAMBIOS_2026-12-23_DESAFIOS_IA.md) | Banco ejecutable de desafíos de IA, dataset y evaluación base vs adaptador (piloto) |
 | [MEDICION_DESAFIOS_IA_2026-12-23.md](MEDICION_DESAFIOS_IA_2026-12-23.md) | Piloto: base 2/3, adaptador agresivo 0/3 (olvido), conservador 2/3; sin mejora demostrada |
 | [PREREGISTRO_DESAFIOS_IA_2026-12-23.md](PREREGISTRO_DESAFIOS_IA_2026-12-23.md) | Pre-registro de la campaña confirmatoria n≥30 con control de olvido |

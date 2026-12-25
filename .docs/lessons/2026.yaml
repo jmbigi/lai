@@ -4486,3 +4486,19 @@
     garantizar F2P. La nota solo sube con la corrida n=29 pre-registrada.
   estado: implementada
   fecha: 2026-12-25
+- id: L-2026-250
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: feedback-de-tests
+  problema: >-
+    T1c uso el fallo de los tests publicos como feedback de reparacion tras la
+    seleccion de T1b. Dev6 dio 0/6 resueltas y 5/6 parches; sphinx y sympy
+    aplicaron dos rondas sin pasar F2P, y django-13417 perdio los 2/2 F2P que
+    T1b habia logrado. Los tests publicos no son el test oculto del issue.
+  recomendacion: >-
+    No presentar el feedback de tests publicos como sustituto del test del
+    issue. Medir siempre F2P/P2P con el evaluador oficial y no corregir a mano
+    el parche del modelo. Si el feedback no convierte casi-aciertos, cerrar el
+    mecanismo y no gastar n=29.
+  estado: implementada
+  fecha: 2026-12-25

@@ -1271,3 +1271,12 @@ oráculo oculto. Dev6: **6/6 parches, 0/6 resueltas**. `django-13417` resolvió
 es la regresión, no solo la edición. La selección sin test oculto no basta; el
 siguiente paso es usar el fallo público como feedback de reparación (T1c). La
 nota 14 sigue en **45**. `DOCS/MEDICION_T1B_2026-12-25.md`.
+
+## 2026-12-25 — T1c: el feedback público no basta (L-2026-250)
+
+T1c añadió dos rondas de reparación usando el fallo de los tests públicos como
+feedback. Dev6: **0/6 resueltas**, 5/6 parches. Sphinx y sympy aplicaron dos
+rondas sin pasar F2P; `django-13417` perdió los 2/2 F2P que T1b había logrado.
+Los tests públicos no sustituyen el test oculto del issue. No se corrigió a
+mano ningún parche; todo se midió con el evaluador oficial. La nota 14 sigue en
+**45**. `DOCS/MEDICION_T1C_2026-12-25.md`.
