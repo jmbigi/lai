@@ -16,6 +16,7 @@ Uso (dentro del contenedor):
 """
 
 import ast
+import difflib
 import json
 import os
 import re
@@ -57,11 +58,12 @@ def best_line(text, keywords):
     return best_number
 
 
-def chat(base_url, model, system, user, max_tokens=2048):
-    try:
-        temperature = float(os.environ.get("LAI_AGENTLESS_TEMPERATURE", "0"))
-    except ValueError:
-        temperature = 0.0
+def chat(base_url, model, system, user, max_tokens=2048, temperature=None, seed=None):
+    if temperature is None:
+        try:
+            temperature = float(os.environ.get("LAI_AGENTLESS_TEMPERATURE", "0"))
+        except ValueError:
+            temperature = 0.0
     payload = {
         "model": model,
         "messages": [
@@ -71,6 +73,8 @@ def chat(base_url, model, system, user, max_tokens=2048):
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
+    if seed is not None:
+        payload["seed"] = int(seed)
     # Modelos con modo thinking (p. ej. Qwen3.5) gastan el presupuesto de salida
     # en `reasoning` y dejan `content` vacío o truncado. El shim `/v1` de Ollama
     # honra `reasoning_effort: "none"` (medido 2026-12-24: 0.7 s, content "4").
@@ -279,6 +283,82 @@ def function_name_from_block(block):
     return match.group(1) if match else ""
 
 
+def public_test_files(root, function_name, limit=2):
+    """Devuelve rutas de tests públicos que mencionan la función/clase.
+
+    Es solo una selección para comprobar regresiones; nunca usa test_patch,
+    FAIL_TO_PASS ni tests ocultos.
+    """
+    if not function_name:
+        return []
+    files = []
+    for path in sorted(root.rglob("*.py")):
+        rel = os.path.relpath(str(path), str(root)).replace(os.sep, "/")
+        if "test" not in rel.lower():
+            continue
+        try:
+            if path.stat().st_size > 200000:
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        if function_name not in text:
+            continue
+        files.append(path)
+        if len(files) >= limit:
+            break
+    return files
+
+
+def run_public_tests(root, test_files, timeout=90):
+    """Ejecuta tests públicos seleccionados; 0 pasa, 1 falla, 2 sin señal/timeout."""
+    if not test_files:
+        return 2, "sin tests públicos seleccionados"
+    rel_files = [
+        os.path.relpath(str(path), str(root)).replace(os.sep, "/")
+        for path in test_files
+    ]
+    runtests = root / "tests" / "runtests.py"
+    if runtests.exists() and all(rel.startswith("tests/") for rel in rel_files):
+        modules = [rel[len("tests/"):-3].replace("/", ".") for rel in rel_files]
+        cmd = [
+            sys.executable,
+            "tests/runtests.py",
+            "--verbosity",
+            "1",
+            "--settings=test_sqlite",
+            "--parallel",
+            "1",
+        ] + modules
+    else:
+        cmd = [sys.executable, "-m", "pytest"] + rel_files + ["-q", "-x"]
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(root) + os.pathsep + env.get("PYTHONPATH", "")
+    process = subprocess.Popen(
+        cmd,
+        cwd=str(root),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        universal_newlines=True,
+        env=env,
+    )
+    try:
+        output, _ = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        output, _ = process.communicate()
+        return 2, "timeout de tests públicos\n" + (output or "")[-1200:]
+    return (0 if process.returncode == 0 else 1), (output or "")[-1200:]
+
+
+def _diff_lines(original, candidate):
+    diff = difflib.unified_diff(
+        original.splitlines(), candidate.splitlines(), lineterm=""
+    )
+    return sum(1 for line in diff if line.startswith("+") or line.startswith("-"))
+
+
+
 def attempt(root, problem, keywords, model, base_url, previous_error=None):
     target, score = pick_target(root, keywords)
     if target is None or not target.is_file():
@@ -382,9 +462,7 @@ def is_meaningful_edit(old, new):
     new_norm = re.sub(r"\s+", " ", new).strip()
     if old_norm == new_norm:
         return False
-    if not new_norm:
-        return False
-    return True
+    return bool(new_norm)
 
 
 def attempt_edits(root, problem, keywords, model, base_url):
@@ -480,7 +558,169 @@ def attempt_edits(root, problem, keywords, model, base_url):
     return False
 
 
-# La imagen SWE-bench usa Python 3.6: `text=`/`capture_output=` no existen.
+def generate_edits_candidate(
+    root, problem, keywords, model, base_url, temperature, seed, steps
+):
+    """Genera una edición `{old,new}` en memoria, sin escribir el archivo."""
+    target, _score = pick_target(root, keywords)
+    if target is None or not target.is_file():
+        return None
+    original = target.read_text(encoding="utf-8", errors="ignore")
+    current = original
+    current_lines = current.splitlines()
+    rel = os.path.relpath(str(target), str(root))
+    line_no = explicit_target_line(problem, rel) or best_line(original, keywords)
+    start = max(1, line_no - CONTEXT_LINES)
+    end = min(len(current_lines), line_no + CONTEXT_LINES)
+    block = "\n".join(current_lines[start - 1:end])
+    system = (
+        "Eres un ingeniero de Python. Devuelve SOLO un objeto JSON con dos "
+        'claves: "old" (líneas exactas a sustituir, copiadas del bloque) y '
+        '"new" (su reemplazo). Una sola corrección por respuesta. Si ya no '
+        'queda nada por corregir, devuelve {"done": true}. No expliques.'
+    )
+    user = "ISSUE:\n{}\n\nFILE: {} (lines {}-{})\n\nCURRENT BLOCK:\n{}\n".format(
+        problem, rel, start, end, block
+    )
+    applied = 0
+    for step in range(1, steps + 1):
+        answer = chat(
+            base_url,
+            model,
+            system,
+            user,
+            temperature=temperature,
+            seed=(seed + step if seed is not None else None),
+        )
+        obj = extract_json_object(answer)
+        if os.environ.get("LAI_AGENTLESS_DEBUG") == "1":
+            print("MULTI_ANSWER step={} {}".format(step, answer[:600].replace("\n", " | ")))
+            print("MULTI_OBJECT step={} {}".format(step, obj))
+        if isinstance(obj, dict) and obj.get("done"):
+            break
+        if not isinstance(obj, dict) or "old" not in obj or "new" not in obj:
+            strict = (
+                user
+                + "\nResponde EXCLUSIVAMENTE el objeto JSON pedido, sin texto "
+                "antes ni despues y sin markdown.\n"
+            )
+            answer = chat(
+                base_url,
+                model,
+                system,
+                strict,
+                temperature=temperature,
+                seed=(seed + step if seed is not None else None),
+            )
+            obj = extract_json_object(answer)
+            if os.environ.get("LAI_AGENTLESS_DEBUG") == "1":
+                print("MULTI_STRICT_ANSWER step={} {}".format(step, answer[:600].replace("\n", " | ")))
+                print("MULTI_STRICT_OBJECT step={} {}".format(step, obj))
+        if not isinstance(obj, dict) or "old" not in obj or "new" not in obj:
+            break
+        old = obj.get("old")
+        new = obj.get("new")
+        if not isinstance(old, str) or not isinstance(new, str) or not old.strip():
+            break
+        if not is_meaningful_edit(old, new):
+            user += (
+                "\nEsa edicion solo cambia espacios o lineas en blanco. "
+                "Corrige la logica del bug.\n"
+            )
+            continue
+        if block.count(old) != 1:
+            user += "\nTu 'old' debe aparecer EXACTAMENTE una vez en el bloque.\n"
+            continue
+        new_block = block.replace(old, new, 1)
+        trailing = len(current_lines) - end
+        rebuilt = current_lines[:start - 1] + new_block.splitlines() + current_lines[end:]
+        candidate_text = "\n".join(rebuilt) + "\n"
+        ok, error = valid_python(candidate_text)
+        if not ok:
+            user += "\nEsa edición no compila: {}. Corrige.\n".format(error)
+            continue
+        current = candidate_text
+        current_lines = current.splitlines()
+        end = len(current_lines) - trailing
+        block = new_block
+        applied += 1
+        user = (
+            "ISSUE:\n{}\n\nFILE: {} (lines {}-{})\n\nCURRENT BLOCK:\n{}\n"
+            "\nEdiciones aplicadas: {}. Si falta algo, da la siguiente "
+            'corrección mínima; si terminaste, devuelve {{"done": true}}.\n'
+        ).format(problem, rel, start, end, block, applied)
+    if applied and current != original:
+        return {
+            "path": target,
+            "rel": rel,
+            "original": original,
+            "candidate": current,
+            "edits": applied,
+        }
+    return None
+
+
+def attempt_edits_multi(root, problem, keywords, model, base_url):
+    """T1b: varios candidatos y selección por tests públicos (sin oráculo oculto).
+
+    No usa FAIL_TO_PASS/PASS_TO_PASS ni test_patch. Solo intenta no romper los
+    tests públicos que mencionan la función y prefiere el diff más pequeño.
+    """
+    target, _score = pick_target(root, keywords)
+    if target is None or not target.is_file():
+        print("AGENTLESS_MULTI_NO_TARGET")
+        return False
+    original = target.read_text(encoding="utf-8", errors="ignore")
+    lines = original.splitlines()
+    rel = os.path.relpath(str(target), str(root))
+    line_no = explicit_target_line(problem, rel) or best_line(original, keywords)
+    start = max(1, line_no - CONTEXT_LINES)
+    end = min(len(lines), line_no + CONTEXT_LINES)
+    block = "\n".join(lines[start - 1:end])
+    function_name = function_name_from_block(block)
+    test_files = public_test_files(root, function_name)
+    print(
+        "AGENTLESS_MULTI function={} public_tests={}".format(
+            function_name, len(test_files)
+        )
+    )
+    steps = int(os.environ.get("LAI_AGENTLESS_STEPS", "3") or 3)
+    configs = [(0.0, 42), (0.4, 43), (0.8, 44)]
+    candidates = []
+    for index, (temperature, seed) in enumerate(configs):
+        candidate = generate_edits_candidate(
+            root, problem, keywords, model, base_url, temperature, seed, steps
+        )
+        if not candidate:
+            print("AGENTLESS_MULTI_CANDIDATE {} vacio".format(index))
+            continue
+        target.write_text(candidate["candidate"], encoding="utf-8")
+        status, output = run_public_tests(root, test_files)
+        target.write_text(candidate["original"], encoding="utf-8")
+        changed = _diff_lines(candidate["original"], candidate["candidate"])
+        score = 4 if status == 0 else (2 if status == 2 else 1)
+        candidates.append((score, changed, index, candidate, status, output))
+        print(
+            "AGENTLESS_MULTI_CANDIDATE {} temp={} status={} diff_lines={} edits={}".format(
+                index, temperature, status, changed, candidate["edits"]
+            )
+        )
+    if not candidates:
+        print("AGENTLESS_MULTI_EMPTY")
+        return False
+    candidates.sort(key=lambda item: (-item[0], item[1], item[2]))
+    best = candidates[0]
+    symbol = best[3]
+    target.write_text(symbol["candidate"], encoding="utf-8")
+    print(
+        "AGENTLESS_MULTI_SELECTED index={} status={} diff_lines={} edits={} file={}".format(
+            best[2], best[4], best[1], symbol["edits"], symbol["rel"]
+        )
+    )
+    return True
+
+
+
 # subprocess con PIPE + universal_newlines es correcto aquí (noqa UP022/UP021).
 DIFF_START = "DIFF_START"
 DIFF_END = "DIFF_END"
@@ -748,6 +988,8 @@ def main():
         return 0
     if mode == "edits":
         attempt_edits(root, problem, keywords, model, base_url)
+    elif mode == "edits_multi":
+        attempt_edits_multi(root, problem, keywords, model, base_url)
     elif mode == "lines":
         result = attempt_lines(root, problem, keywords, model, base_url)
         if not result[0]:

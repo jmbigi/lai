@@ -194,6 +194,9 @@ describe what was true on their date.
 | [MEDICION_T1A_E8_2026-12-25.md](MEDICION_T1A_E8_2026-12-25.md) | T1a-E8: 8 épocas, guardián L1 5/9 y retenidos 3/8; **Dev6 0/6 resueltas, 4/6 parches** → Gate C falla; no se corre n=29; 14 sigue 45 |
 | [ESTRATEGIA_14_2026-12-25.md](ESTRATEGIA_14_2026-12-25.md) | Estado tras T1a-E8: tabla de objetivos, calificación parcial, tiempo honesto (~2–3 h) y siguiente hipótesis T1b (repro/test público + selección); 14 sigue 45 |
 | [CAMBIOS_2026-12-25_T1A_E8.md](CAMBIOS_2026-12-25_T1A_E8.md) | Cambio documental y de estado de T1a-E8: antes/después, Gate C 0/6, registro SWE y verificación; sin cambios de código de producto |
+| [PREREGISTRO_T1B_2026-12-25.md](PREREGISTRO_T1B_2026-12-25.md) | Pre-registro T1b: 3 candidatos E8 y selección por tests públicos, sin oráculo oculto; Gate C ≥2/6 y ≥4/6 parches, luego n=29 |
+| [MEDICION_T1B_2026-12-25.md](MEDICION_T1B_2026-12-25.md) | T1b: 3 candidatos + selección por tests públicos; Dev6 6/6 parches, **0/6 resueltas**; `django-13417` 2/2 F2P pero 27 P2P rotos; Gate C falla, no n=29; 14 sigue 45 |
+| [CAMBIOS_2026-12-25_T1B.md](CAMBIOS_2026-12-25_T1B.md) | Cambio del arnés T1b (`edits_multi`) y su medición: antes/después, verificación y límites; sin cambios de producto |
 | [CAMBIOS_2026-12-23_DESAFIOS_IA.md](CAMBIOS_2026-12-23_DESAFIOS_IA.md) | Banco ejecutable de desafíos de IA, dataset y evaluación base vs adaptador (piloto) |
 | [MEDICION_DESAFIOS_IA_2026-12-23.md](MEDICION_DESAFIOS_IA_2026-12-23.md) | Piloto: base 2/3, adaptador agresivo 0/3 (olvido), conservador 2/3; sin mejora demostrada |
 | [PREREGISTRO_DESAFIOS_IA_2026-12-23.md](PREREGISTRO_DESAFIOS_IA_2026-12-23.md) | Pre-registro de la campaña confirmatoria n≥30 con control de olvido |

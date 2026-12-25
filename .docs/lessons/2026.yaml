@@ -4470,3 +4470,19 @@
     mutaciones.
   estado: implementada
   fecha: 2026-12-25
+- id: L-2026-249
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: seleccion-de-candidatos
+  problema: >-
+    T1b genero 6/6 parches en Dev6, pero 0/6 resoluciones. La seleccion por
+    tests publicos acepto parches que pasaban esos tests sin corregir el bug y,
+    en django-13417, conservo uno que resolvia 2/2 F2P pero rompia 27 P2P. Mas
+    cobertura de parches no equivale a mas resolucion.
+  recomendacion: >-
+    No usar el numero de parches como metrica de capacidad. Si los tests
+    publicos fallan, usar el fallo como feedback de reparacion (T1c), no solo
+    como filtro; y recordar que sin el test oculto la seleccion no puede
+    garantizar F2P. La nota solo sube con la corrida n=29 pre-registrada.
+  estado: implementada
+  fecha: 2026-12-25

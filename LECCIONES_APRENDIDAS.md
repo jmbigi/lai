@@ -1262,3 +1262,12 @@ familia de mutaciones, no de resolución de issues. Gate C falló, no se ejecut�
 n=29 y la nota 14 sigue en **45**. Lección: no confundir `train_loss` ni el
 banco de mutaciones con capacidad SWE; la puerta Dev6 es la que decide.
 `DOCS/MEDICION_T1A_E8_2026-12-25.md`.
+
+## 2026-12-25 — T1b: 6/6 parches, 0/6 resoluciones (L-2026-249)
+
+T1b generó tres candidatos por tarea y los seleccionó con tests públicos, sin
+oráculo oculto. Dev6: **6/6 parches, 0/6 resueltas**. `django-13417` resolvió
+**2/2 F2P** pero rompió **27 P2P**: un casi-acierto que demuestra que el cuello
+es la regresión, no solo la edición. La selección sin test oculto no basta; el
+siguiente paso es usar el fallo público como feedback de reparación (T1c). La
+nota 14 sigue en **45**. `DOCS/MEDICION_T1B_2026-12-25.md`.

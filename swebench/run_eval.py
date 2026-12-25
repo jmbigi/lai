@@ -964,7 +964,7 @@ def main() -> int:
     )
     parser.add_argument("--agentless", action="store_true",
                         help="Modo Agentless: localizar bloque y pedir bloque corregido completo (sin tool calls)")
-    parser.add_argument("--agentless-mode", choices=["block", "diff", "lines", "edits"], default="block",
+    parser.add_argument("--agentless-mode", choices=["block", "diff", "lines", "edits", "edits_multi"], default="block",
                         help="Agentless: bloque completo o diff unificado")
     parser.add_argument(
         "--context-window",
