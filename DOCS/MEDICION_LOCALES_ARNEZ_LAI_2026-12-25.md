@@ -21,6 +21,7 @@
 | `openset-llm` | 9B CPU | 0/3 | 0 | 3 | `LAI_NATIVE_TOOLS=0` |
 | `openset-llm` | 9B CPU | 0/3 | **3** | 0 | `agentless block` |
 | `minicpm5-2b` | 2,52B | 0/6 | 1 | 5 | — |
+| **`MenteE-Code-3B`** (GGUF Q4_K_M) | 3,09B | **1/6** | 1 | 5 | 53.567 trayectorias; HumanEval 94→50 % |
 
 ## 2. Hipótesis probadas y su resultado (Regla 18)
 
@@ -38,7 +39,10 @@
    resuelven son 8B (1/6) y ~4B (1/3 parcial).
 3. **No es formato**: `lai-edits-3b` emite 6/6 parches aplicables y no acierta
    ninguno.
-4. **OpenSet no es una opción**: 0/3 en dos protocolos; en `block` sí parchea,
+4. **MenteE Code 3B** (53.567 trayectorias verificadas, Apache-2.0) hace
+   **1/6**, empatando con un 8B genérico: más datos sin *assistant-only loss*
+   no bastan, y su HumanEval cayó de 94 % a 50 %.
+5. **OpenSet no es una opción**: 0/3 en dos protocolos; en `block` sí parchea,
    pero falla la semántica, y su motor es CPU a 11–17 tok/s.
 
 ## 4. Decisión

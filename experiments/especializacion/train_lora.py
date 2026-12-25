@@ -75,6 +75,45 @@ def read_jsonl(path: Path) -> list[dict]:
     return rows
 
 
+def multiturn_labels(tokenizer, messages, max_seq_len):
+    """Etiquetas multi-turno: solo los turnos `assistant` reciben gradiente.
+
+    Motivo (2026-12-25): MenteE Code 3B aplico perdida a todos los roles y su
+    HumanEval cayo de 94,0 % a 50,0 %. En trayectorias, las salidas de
+    herramientas son contexto, no objetivo. Aqui se enmascaran con -100.
+    """
+    full_text = tokenizer.apply_chat_template(messages, tokenize=False)
+    full_ids = tokenizer(full_text, add_special_tokens=False)["input_ids"]
+    labels = [-100] * len(full_ids)
+    spans = 0
+    for index, message in enumerate(messages):
+        if message.get("role") != "assistant":
+            continue
+        prefix = tokenizer.apply_chat_template(
+            messages[:index], tokenize=False, add_generation_prompt=True
+        )
+        upto = tokenizer.apply_chat_template(messages[: index + 1], tokenize=False)
+        prefix_ids = tokenizer(prefix, add_special_tokens=False)["input_ids"]
+        upto_ids = tokenizer(upto, add_special_tokens=False)["input_ids"]
+        if upto_ids[: len(prefix_ids)] != prefix_ids:
+            continue
+        start = min(len(prefix_ids), len(full_ids))
+        end = min(len(upto_ids), len(full_ids))
+        if start < end:
+            labels[start:end] = full_ids[start:end]
+            spans += 1
+    if len(full_ids) > max_seq_len:
+        full_ids = full_ids[:max_seq_len]
+        labels = labels[:max_seq_len]
+    if spans == 0 or all(label == -100 for label in labels):
+        raise ValueError("trayectoria sin turnos assistant utilizables")
+    return {
+        "input_ids": full_ids,
+        "labels": labels,
+        "attention_mask": [1] * len(full_ids),
+    }
+
+
 class TokenizedDataset(torch.utils.data.Dataset):
     def __init__(self, records: list[dict], tokenizer, max_seq_len: int) -> None:
         self.rows = []
@@ -92,6 +131,9 @@ class TokenizedDataset(torch.utils.data.Dataset):
     @staticmethod
     def _tokenize(record: dict, tokenizer, max_seq_len: int) -> dict:
         messages = [{"role": "user", "content": record["prompt"]}]
+        if isinstance(record.get("messages"), list) and record["messages"]:
+            return multiturn_labels(tokenizer, record["messages"], max_seq_len)
+
         prompt_text = tokenizer.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=True
         )
