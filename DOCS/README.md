@@ -185,6 +185,7 @@ describe what was true on their date.
 | [MEDICION_ARNEZ_OPENCODE_2026-12-24.md](MEDICION_ARNEZ_OPENCODE_2026-12-24.md) | El cuello era el andamiaje: ancla 0/6 en bloque → **6/6** en OpenCode; lightning 5/6; 3B local sigue 0; ultra no disponible (404) |
 | [ESTRATEGIA_14_ARNEZ_LAI_2026-12-24.md](ESTRATEGIA_14_ARNEZ_LAI_2026-12-24.md) | El arnés del proyecto es **lai**; OpenCode solo como techo de referencia. Plan L1–L4 (guardarraíl de tests, bucle con tests públicos, etapas, 29) |
 | [INVESTIGACION_14_TRAYECTORIAS_2026-12-24.md](INVESTIGACION_14_TRAYECTORIAS_2026-12-24.md) | Por qué fallaron P4/P5/D1+D2 (parches) y plan T1–T5: entrenar **trayectorias** verificadas con profesor local (MenteE 3B, SWE-smith, SWE-Lego) |
+| [MEDICION_LOCALES_ARNEZ_LAI_2026-12-25.md](MEDICION_LOCALES_ARNEZ_LAI_2026-12-25.md) | Barrido local completo: ref. cloud 5/6, `qwen3:8b` 1/6, Nanbeige 1/3, resto 0; H-a a H-d **falsadas**; el cuello es el modelo |
 | [CAMBIOS_2026-12-23_DESAFIOS_IA.md](CAMBIOS_2026-12-23_DESAFIOS_IA.md) | Banco ejecutable de desafíos de IA, dataset y evaluación base vs adaptador (piloto) |
 | [MEDICION_DESAFIOS_IA_2026-12-23.md](MEDICION_DESAFIOS_IA_2026-12-23.md) | Piloto: base 2/3, adaptador agresivo 0/3 (olvido), conservador 2/3; sin mejora demostrada |
 | [PREREGISTRO_DESAFIOS_IA_2026-12-23.md](PREREGISTRO_DESAFIOS_IA_2026-12-23.md) | Pre-registro de la campaña confirmatoria n≥30 con control de olvido |
