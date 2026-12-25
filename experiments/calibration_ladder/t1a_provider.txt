@@ -1,1 +1,1 @@
-teacher=nvidia model=nvidia/nemotron-3.5-lightning-30b-a3b started=2026-12-25T07:48:30
+teacher=qwen4 model=qwen/qwen4-35b-a3b workers=4 max_calls=600 finished=2026-12-25T08:22:49 notes=22_verified_trajectories; train_only_zero_call_rows_ignored

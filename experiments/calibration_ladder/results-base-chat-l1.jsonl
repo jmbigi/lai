@@ -1,0 +1,9 @@
+{"id": "check_metarules-reference_threshold_errors-L1", "level": 1, "model": "lai-base-chat-3b:latest", "http": 200, "status": "falla", "passed": false}
+{"id": "check_tests-early_return_before_assert-L1", "level": 1, "model": "lai-base-chat-3b:latest", "http": 200, "status": "falla", "passed": false}
+{"id": "check_tests-function_body-L1", "level": 1, "model": "lai-base-chat-3b:latest", "http": 200, "status": "pasa", "passed": true}
+{"id": "paired_power-reject_threshold-L1", "level": 1, "model": "lai-base-chat-3b:latest", "http": 200, "status": "falla", "passed": false}
+{"id": "paired_power-power_at-L1", "level": 1, "model": "lai-base-chat-3b:latest", "http": 200, "status": "falla", "passed": false}
+{"id": "merge_ab_arms-merge-L1", "level": 1, "model": "lai-base-chat-3b:latest", "http": 200, "status": "falla", "passed": false}
+{"id": "evaluate_localizer-wilson_interval-L1", "level": 1, "model": "lai-base-chat-3b:latest", "http": 200, "status": "pasa", "passed": true}
+{"id": "evaluate_localizer-rank_of_first_gold-L1", "level": 1, "model": "lai-base-chat-3b:latest", "http": 200, "status": "pasa", "passed": true}
+{"id": "osv_audit-chunked-L1", "level": 1, "model": "lai-base-chat-3b:latest", "http": 200, "status": "pasa", "passed": true}

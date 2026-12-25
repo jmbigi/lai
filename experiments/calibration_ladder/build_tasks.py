@@ -66,7 +66,9 @@ def copy_subset(dest: Path) -> None:
             shutil.copytree(
                 src,
                 dest / name,
-                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "bin", "data", "logs"),
+                ignore=shutil.ignore_patterns(
+                    "__pycache__", "*.pyc", "bin", "data", "logs", "target", "*.gguf"
+                ),
             )
     for name in SUBSET_FILES:
         src = ROOT / name

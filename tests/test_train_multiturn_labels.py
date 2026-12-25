@@ -95,3 +95,37 @@ def test_par_simple_sigue_funcionando() -> None:
     """El formato prompt/completion no cambia (compatibilidad)."""
     module = _load()
     assert "multiturn_labels" in dir(module)
+
+
+def test_read_jsonl_acepta_trayectorias_messages(tmp_path) -> None:
+    """T1a guarda trayectorias `messages`; read_jsonl debe aceptarlas."""
+    module = _load()
+    path = tmp_path / "traj.jsonl"
+    path.write_text(
+        '{"messages": [{"role": "assistant", "content": "ok"}]}\n'
+        '{"prompt": "p", "completion": "c"}\n',
+        encoding="utf-8",
+    )
+    rows = module.read_jsonl(path)
+    assert len(rows) == 2
+    assert rows[0]["messages"][0]["role"] == "assistant"
+
+
+def test_read_jsonl_rechaza_fila_sin_prompt_ni_messages(tmp_path) -> None:
+    module = _load()
+    path = tmp_path / "bad.jsonl"
+    path.write_text('{"module": "x"}\n', encoding="utf-8")
+    try:
+        module.read_jsonl(path)
+    except ValueError:
+        return
+    raise AssertionError("debe rechazar una fila sin prompt/completion ni messages")
+
+
+def test_dataset_tokeniza_messages_sin_prompt() -> None:
+    """Una trayectoria `messages` no debe exigir `prompt`."""
+    module = _load()
+    dataset = module.TokenizedDataset([{"messages": MESSAGES}], StubTokenizer(), 4096)
+    assert len(dataset) == 1
+    row = dataset[0]
+    assert any(label != -100 for label in row["labels"])

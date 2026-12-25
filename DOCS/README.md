@@ -189,6 +189,11 @@ describe what was true on their date.
 | [INVESTIGACION_14_TRAYECTORIAS_II_2026-12-25.md](INVESTIGACION_14_TRAYECTORIAS_II_2026-12-25.md) | MenteE 3B con 53.567 trayectorias **bajó** HumanEval 94→50 % por pérdida en todos los roles; T1 exige **assistant-only loss** y guardián de capacidad base |
 | [MEDICION_T1A_TRAYECTORIAS_2026-12-25.md](MEDICION_T1A_TRAYECTORIAS_2026-12-25.md) | T1a **negativo**: 64 sitios, **0 trayectorias** con test verde; el profesor local 8B no enseña lo que el 3B debe aprender. 14 sigue 45 |
 | [LOG_PROFESOR_CLOUD_REGLA29_2026-12-25.md](LOG_PROFESOR_CLOUD_REGLA29_2026-12-25.md) | Excepción Regla 29 acotada: profesor NVIDIA/openrouter solo para trayectorias, cuota ≤600 llamadas, sin datos privados, verificación local |
+| [PREREGISTRO_T1A_DEV6_2026-12-25.md](PREREGISTRO_T1A_DEV6_2026-12-25.md) | Pre-registro T1c/E8: guardián L1 ≥5/9 y retenidos ≥1/8; solo si pasa, cribado Dev6 ≥2/6 y ≥4/6 parches; n=29 solo tras Gate C |
+| [PREREGISTRO_T1A_N29_2026-12-25.md](PREREGISTRO_T1A_N29_2026-12-25.md) | Pre-registro condicional de la corrida pareada n=29 S0-válidas: ≥6/29 netas, 0 regresiones, McNemar p<0,05; baseline congelado 0/29 |
+| [MEDICION_T1A_E8_2026-12-25.md](MEDICION_T1A_E8_2026-12-25.md) | T1a-E8: 8 épocas, guardián L1 5/9 y retenidos 3/8; **Dev6 0/6 resueltas, 4/6 parches** → Gate C falla; no se corre n=29; 14 sigue 45 |
+| [ESTRATEGIA_14_2026-12-25.md](ESTRATEGIA_14_2026-12-25.md) | Estado tras T1a-E8: tabla de objetivos, calificación parcial, tiempo honesto (~2–3 h) y siguiente hipótesis T1b (repro/test público + selección); 14 sigue 45 |
+| [CAMBIOS_2026-12-25_T1A_E8.md](CAMBIOS_2026-12-25_T1A_E8.md) | Cambio documental y de estado de T1a-E8: antes/después, Gate C 0/6, registro SWE y verificación; sin cambios de código de producto |
 | [CAMBIOS_2026-12-23_DESAFIOS_IA.md](CAMBIOS_2026-12-23_DESAFIOS_IA.md) | Banco ejecutable de desafíos de IA, dataset y evaluación base vs adaptador (piloto) |
 | [MEDICION_DESAFIOS_IA_2026-12-23.md](MEDICION_DESAFIOS_IA_2026-12-23.md) | Piloto: base 2/3, adaptador agresivo 0/3 (olvido), conservador 2/3; sin mejora demostrada |
 | [PREREGISTRO_DESAFIOS_IA_2026-12-23.md](PREREGISTRO_DESAFIOS_IA_2026-12-23.md) | Pre-registro de la campaña confirmatoria n≥30 con control de olvido |

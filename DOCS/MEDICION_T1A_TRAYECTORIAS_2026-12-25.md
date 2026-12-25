@@ -73,5 +73,15 @@ Si se quiere seguir, la única vía con probabilidad real es **ampliar el techo
 del profesor** (local ≥14B con GPU mayor, o excepción Regla 29 documentada con
 cuota y verificación local). Cualquier otra cosa repite lo ya medido.
 
+## 8. Actualización: fase cloud acotada (misma fecha)
+
+La excepción Regla 29 fue aprobada por el operador y ejecutada después de esta
+medición local. El profesor `qwen/qwen4-35b-a3b` produjo **22 trayectorias
+verificadas** (30 llamadas registradas; 14 train / 8 val) y se entrenó el LoRA
+`assistant-only` T1a-E8. El guardián de capacidad se superó (L1 5/9, retenidos
+3/8), pero Dev6 dio **0/6 resueltas y 4/6 parches**: Gate C falló, no se corrió
+n=29 y **14 sigue en 45**. Detalle y límites en
+`DOCS/MEDICION_T1A_E8_2026-12-25.md`.
+
 Assisted-by: DeepSeek V4.1 Flash (opencode)
 Revisado-por: pendiente de revisión humana

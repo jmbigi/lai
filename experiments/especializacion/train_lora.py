@@ -69,8 +69,11 @@ def read_jsonl(path: Path) -> list[dict]:
             if not line:
                 continue
             row = json.loads(line)
-            if "prompt" not in row or "completion" not in row:
-                raise ValueError(f"{path}:{line_no}: falta prompt o completion")
+            has_messages = isinstance(row.get("messages"), list) and row["messages"]
+            if not has_messages and ("prompt" not in row or "completion" not in row):
+                raise ValueError(
+                    f"{path}:{line_no}: falta prompt/completion o messages"
+                )
             rows.append(row)
     return rows
 
@@ -130,9 +133,9 @@ class TokenizedDataset(torch.utils.data.Dataset):
 
     @staticmethod
     def _tokenize(record: dict, tokenizer, max_seq_len: int) -> dict:
-        messages = [{"role": "user", "content": record["prompt"]}]
         if isinstance(record.get("messages"), list) and record["messages"]:
             return multiturn_labels(tokenizer, record["messages"], max_seq_len)
+        messages = [{"role": "user", "content": record["prompt"]}]
 
         prompt_text = tokenizer.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=True

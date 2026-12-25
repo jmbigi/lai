@@ -1,5 +1,10 @@
 # Estrategia rápida para la categoría 14 — decidir y parar a tiempo (2026-12-24)
 
+> **Actualización 2026-12-25:** T1a-E8 pasó el guardián local pero falló Dev6
+> (0/6 resueltas, 4/6 parches); no se ejecutó n=29 y 14 sigue en 45. Estado y
+> siguiente hipótesis en `DOCS/ESTRATEGIA_14_2026-12-25.md` y
+> `DOCS/MEDICION_T1A_E8_2026-12-25.md`.
+
 **Reglas:** 0, 12, 15, 17, 18, 22, 24, 26.
 **Nota oficial actual: 14 = 45/100.** No hay atajo documental: solo una
 medición SWE real pre-registrada y pareada puede subirla.

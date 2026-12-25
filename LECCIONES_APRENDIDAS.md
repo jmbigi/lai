@@ -1252,3 +1252,13 @@ antes de aceptar evidencia.
 - `apply_failed` no siempre es del modelo: los tests editados y un **salto de
   línea final** ausente producen "corrupt patch". Se reproduce con
   `git apply --check` dentro de la imagen antes de culpar al modelo.
+
+## 2026-12-25 — T1a-E8: editar mejor no es resolver SWE (L-2026-248)
+
+El LoRA T1a-E8, entrenado con 22 trayectorias verificadas y `assistant-only`,
+subió el guardián local (L1 4/9→5/9, retenidos 0/8→3/8) pero obtuvo **0/6** en
+Dev6 con **4/6** parches no vacíos. La mejora era de formato de edición y de una
+familia de mutaciones, no de resolución de issues. Gate C falló, no se ejecutó
+n=29 y la nota 14 sigue en **45**. Lección: no confundir `train_loss` ni el
+banco de mutaciones con capacidad SWE; la puerta Dev6 es la que decide.
+`DOCS/MEDICION_T1A_E8_2026-12-25.md`.

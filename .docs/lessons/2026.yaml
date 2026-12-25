@@ -4453,3 +4453,20 @@
     proyecto.
   estado: implementada
   fecha: 2026-12-24
+- id: L-2026-248
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: capacidad-swe
+  problema: >-
+    T1a-E8 subio el guardian de capacidad (L1 4/9 -> 5/9, retenidos 0/8 ->
+    3/8) y aun asi obtuvo 0/6 en Dev6, con 4/6 parches no vacios. La mejora
+    era de formato de edicion y de una familia de mutaciones, no de resolucion
+    de issues de repositorio.
+  recomendacion: >-
+    No interpretar una mejora en el banco de mutaciones o en la perdida como
+    capacidad SWE. Exigir siempre la puerta pre-registrada de Dev6 y, si falla,
+    detener el candidato y no correr n=29. Separar edicion local, localizacion
+    y comprension del issue; no gastar mas epocas sobre el mismo profesor de
+    mutaciones.
+  estado: implementada
+  fecha: 2026-12-25
