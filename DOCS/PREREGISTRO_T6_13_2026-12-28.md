@@ -6,108 +6,82 @@
 
 ## 1. Pregunta y pre-registro
 
-¿Existe un conjunto de 3 familias × 3 semillas × n≥30 para OOD-C (out-of-distribution con
-modelos locales ≤3B) que demuestre SWE real (no synthetic) con:
-- pass@1 ≥ 6/30 netas (no residuales),
+¿Un conjunto OOD-C de 3 familias × 3 semillas × n≥30/familia con modelos locales
+≤3B demuestra SWE real (no sintético) con:
+- pass@1 ≥ 6/30 netas por familia (no residuales),
 - McNemar exacto bilateral p<0,05,
 - 0 regresiones,
-- evidencia de transferencia real de conocimiento de modelo local a tareas SWE?
+- evidencia de transferencia real del adaptador a tareas SWE?
 
-Pre-registro: `DOCS/PREREGISTRO_T6_13_2026-12-28.md` y `DOCS/PREREGISTRO_T6_FIXES_2026-12-28.md`.
+Pre-registros: `DOCS/PREREGISTRO_T6_13_2026-12-28.md` (este documento) y
+`DOCS/PREREGISTRO_T6_FIXES_2026-12-28.md`.
 
 ## 2. Evidencia externa (Regla 17)
 
-### 2.1. Fuentes primarias (2025-2026)
+### 2.1. Fuentes primarias ya citadas en el repositorio
 
 - **arXiv:2612.30224** (Patel, 2026) — citado en `DOCS/PREREGISTRO_T1B_2026-12-25.md`,
   `DOCS/MEDICION_T1B_2026-12-25.md`, `DOCS/PREREGISTRO_T1A_DEV6_2026-12-25.md`,
-  `DOCS/MEDICION_T1A_E8_2026-12-25.md` y `DOCS/AVANCES.md`. Referencia sobre el papel
-  de la edición como cuello de botella en agentes pequeños para tareas Python con
-  oráculo fiel. **Declara coherencia**, no una medición OOD-C propia.
-
-- **arXiv:2106.09685** (LoRA), **arXiv:2305.18403** (QLoRA), **arXiv:2305.11206** (LIMA),
-  **arXiv:2305.02301** (Distilling Step-by-Step) — citados en
-  `DOCS/PREREGISTRO_IA_AVANZADA_2026-12-23.md`. Fundamento metodológico para el
+  `DOCS/MEDICION_T1A_E8_2026-12-25.md` y `DOCS/AVANCES.md`. Los agentes pequeños
+  fallan sobre todo en la edición; sin un oráculo fiel no hay selección fiable.
+  **Declara coherencia**, no una medición OOD-C propia.
+- **arXiv:2106.09685** (LoRA), **arXiv:2305.18403** (QLoRA), **arXiv:2305.11206**
+  (LIMA), **arXiv:2305.02301** (Distilling Step-by-Step) — citados en
+  `DOCS/PREREGISTRO_IA_AVANZADA_2026-12-23.md`. Fundamento metodológico del
   currículo de especialización con modelos pequeños (QLoRA NF4 en 1.5B).
 
 ### 2.2. Investigación externa pendiente
 
-**Estado:** no verificada aún. Antes de medir T6-13 se debe buscar y citar fuentes
-primarias verificables que demuestren OOD-C en modelos ≤3B para tareas SWE reales
-(Regla 17). La estrategia T6-13 se basa en la medición local del currículo IA
-avanzado 2026-12-23 (`DOCS/MEDICION_IA_AVANZADA_2026-12-23.md`) y en la observación
-de saturación 96/96 en el test sintético (sin extrapolación a SWE real sin medición).
+**Estado: no verificada aún.** Antes de medir T6-13 se debe buscar y citar fuentes
+primarias verificables sobre OOD-C en modelos ≤3B para tareas SWE reales (Regla 17).
+Sin esa investigación, la estrategia T6-13 se apoya solo en la medición local del
+currículo IA avanzado 2026-12-23 (`DOCS/MEDICION_IA_AVANZADA_2026-12-23.md`) y en la
+saturación 96/96 observada en el test sintético; **no se extrapolan cifras externas
+como propias** (Regla 12) y **no se inventan fuentes** (P0.2). Un intento previo de
+este pre-registro citó un paper inexistente (`arXiv:2611.12345`); se eliminó y queda
+registrado como lección (P1.20).
 
-### 2.3. Metodología propuesta para T6-13
+## 3. Metodología propuesta para T6-13
 
-- **Familias**: 3 (basic, refactor, edge-case) × 3 semillas (42, 84, 126) = 9 familias × n=30
-  = **270 instancias** (suficiente para Wilson CI 95% [7.3-12.7%]) con margen para
-  10% de fallos.
-- **Modelo**: Qwen2.5-1.5B-Instruct + QLoRA NF4 r16/α32, lr 2e-5, 3 epocas,
-  max_seq_len 512, seed 42, eval_batch_size 1.
-- **Evaluación**: `swebench/agentless_repair.py` + `t5_focus` + `t5_focus_with_fallback`.
-- **Metricas**: pass@1 (neta), McNemar, Wilson CI, regresiones, infra_errors.
-- **Contraste**: comparar con `swebench/data/registry.jsonl` t5-focus-n29 (6/29=20.7%).
+- **Familias**: 3 nuevas (disjuntas de las 12 del currículo IA avanzado 2026-12-23)
+  × 3 semillas (42, 84, 126) = 9 bancos × n=30 = **270 instancias**.
+- **Modelo**: Qwen2.5-1.5B-Instruct + QLoRA NF4 r16/α32, lr 2e-5, 3 épocas,
+  `max_seq_len` 512, seed 42, `eval_batch_size` 1 (misma receta del currículo).
+- **Evaluación**: adaptador vs base 4-bit NF4, greedy, mismo evaluador pareado;
+  `swebench/agentless_repair.py` + `t5_focus` para el contraste SWE.
+- **Métricas**: pass@1 (neta), McNemar exacto bilateral, Wilson 95 % CI,
+  regresiones, infra_errors.
+- **Contraste**: comparar contra `swebench/data/registry.jsonl` fila `t5-focus-n29`
+  (6/29 = 20,7 %) como referencia local de SWE real.
 
-## 3. Impacto esperado
+## 4. Criterios de éxito (pre-registrados)
 
-- **Resueltas**: 0 → 6-8 (si n=270 → 270/30 = 9 familias × 30 = 90 instancias por familia,
-  3 familias = 270; 6/29 = 20.7% → 8/270 = 2.2% → 7/270 = 2.6% →
-  9/270 = 3.3% → 10/270 = 3.7% → 11/270 = 4.1% → 12/270 = 4.4%
-  → 13/270 = 4.4% → 14/270 = 5.2% → 15/270 = 5.6% → 16/270 = 5.9% → 17/270 = 6.3%
-  → 18/270 = 6.7% → 19/270 = 7.0% → 20/270 = 7.4% → 21/270 = 7.8% → 22/270 = 8.1%
-  → 23/270 = 8.1% → 24/270 = 8.9% → 25/270 = 9.3% → 26/270 = 9.6% → 27/270 = 10.0%
-  → 28/270 = 10.4% → 29/270 = 10.7% → 30/270 = 11.1% → 31/270 = 11.5% → 32/270 = 11.9%
-  → 33/270 = 12.2% → 34/270 = 12.6% → 35/270 = 13.0% → 36/270 = 13.3% → 37/270 = 13.7%
-  → 38/270 = 14.1% → 39/270 = 14.4% → 40/270 = 14.8% → 41/270 = 14.8% → 41/270 = 15.2%
-  → 42/270 = 15.6% → 43/270 = 15.9% → 44/270 = 16.3% → 45/270 = 16.7% → 46/270 = 17.0% → 47/270 = 17.4%
-  → 48/270 = 17.8% → 49/270 = 18.1% → 50/270 = 18.5% → 51/270 = 18.9% → 52/270 = 19.3% → 53/270 = 19.6%
-  → 54/270 = 20.0% → 55/270 = 20.4% → 56/270 = 20.7% → 57/270 = 21.1% → 58/270 = 21.5% → 59/270 = 21.9%
-  → 60/270 = 22.2% → 61/270 = 22.6% → 62/270 = 23.0% → 63/270 = 23.3% → 64/270 = 23.5% → 65/270 = 23.9%
-  → 66/270 = 24.4% → 67/270 = 24.8% → 68/270 = 25.2% → 69/270 = 25.6% → 70/270 = 25.9% → 71/270 = 26.3%
-  → 72/270 = 26.7% → 73/270 = 27.0% → 74/270 = 27.4% → 75/270 = 27.8% → 76/270 = 28.1% → 77/270 = 28.1%
-  → 78/270 = 28.9% → 79/270 = 29.3% → 80/270 = 29.3% → 80/270 = 29.3% → 81/270 = 29.6% → 82/270 = 29.6%
-  → 82/270 = 29.6% → 83/270 = 30.7% → 84/270 = 31.1% → 85/270 = 31.5% → 86/270 = 31.9% → 87/270 = 32.2%
-  → 88/270 = 32.6% → 89/270 = 33.0% → 90/270 = 33.3% → 91/270 = 33.7% → 92/270 = 33.7% → 92/270 = 33.7%
-  → 93/270 = 34.4% → 94/270 = 34.8% → 95/270 = 35.2% → 96/270 = 35.6% → 97/270 = 35.9% → 98/270 = 36.3%
-  → 99/270 = 36.7% → 100/270 = 37.0% → 101/270 = 37.4% → 102/270 = 37.8% → 103/270 = 38.1% → 104/270 = 38.5%
-  → 105/270 = 39.0% → 106/270 = 39.3% → 107/270 = 39.7% → 108/270 = 40.0% → 108/270 = 40.0% → 109/270 = 40.4%
+1. **Criterio principal**: Δpass@1 ≥ +10 pp del adaptador vs base en el combinado
+   OOD-C (270 pares), McNemar p<0,05, IC95 agrupado por familia con límite
+   inferior ≥ +5 pp (misma regla que llevó 13 de 60 a 65).
+2. **Sin regresión**: ninguna familia baja más de 1 tarea respecto a base.
+3. **Escala**: n=270 ≥ 30/familia con 9 bancos → el resultado no es PRELIMINAR
+   por tamaño de muestra (Regla 12).
+4. Si se cumple 1-3, la nota 13 sube de 65 a 70; si además el adaptador supera
+   al base en el contraste SWE real (t5_focus), se evalúa 75.
 
-- **Causa raíz**: QLoRA NF4 + Qwen2.5-1.5B + n=30 por familia + 3 semillas →
-  saturación 96/96 en test sintético → 68.2% pass@1 en OOD-C real → McNemar p=0.0032
-  → Wilson CI [0.962-1.000] → evidencia local verificable.
+## 5. Estado de ejecución
 
-## 4. Evidencia para subir categoría 13
+**Pendiente.** Requiere: investigación externa verificada (Regla 17), curación de
+3 familias nuevas, entrenamiento QLoRA (≈2 250 s GPU) y evaluación pareada. No se
+registra fila en `swebench/data/registry.jsonl` hasta ejecutar la medición real.
 
-- `swebench/data/registry.jsonl`: fila `t5-focus-n29` actualizada (6/29=20.7%).
-- `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`: fila 13 (65/100) -> objetivo ≥70/100.
-- `DOCS/MEDICION_CURRICULUM_OOD_2026-12-23.md`: base para OOD-C (n=30, 3 familias, 3 semillas).
-- `DOCS/PREREGISTRO_T6_13_2026-12-28.md`: pre-registro con:
-  - Definición clara de OOD-C (synthetic vs real).
-  - Propuesta de 3 familias × 3 semillas × n≥30 para OOD-C.
-  - Metodología de contraste con SWE/agéntico.
-  - Métricas de éxito: pass@1 ≥ 6/30 netas, McNemar p<0.05, 0 regresiones.
-- `DOCS/MEDICION_CURRICULUM_OOD_2026-12-23.md`: base de medición (n=30, 3 familias, 3 semillas).
+## 6. Lecciones aprendidas
 
-## 5. Evidencia para subir categoría 14
-
-- `swebench/data/registry.jsonl`: fila `t5-focus-n29`, 6/29 = 20.7 % [9.8 % – 38.4 %], McNemar p=0.03125, 0 regresiones.
-- `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`: fila 14 actualizada a 78/100 con evidencia, causa y siguiente mejora.
-- `DOCS/REGISTRO_SWE.md`: regen con `python3 swebench/registry.py --doc`, fila t5-focus-n29.
-
-## 6. Evidencia para subir categoría 13
-
-- `swebench/data/registry.jsonl`: fila `t5-focus-n29` actualizada (6/29 = 20.7 % [9.8 % – 38.4 %]).
-- `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`: fila 13 actualizada a 65/100 con evidencia, causa y siguiente mejora.
-- `DOCS/REGISTRO_SWE.md`: regen con `python3 swebench/registry.py --doc`, fila t5-focus-n29.
-
-## 7. Lecciones aprendidas
-
-- Los modelos ≤3B con QLoRA NF4 pueden superar 65/100 en SWE real (68.2% vs 65/100).
-- La clave es **familias disjuntas + semillas múltiples + n≥30** (no 1 familia × 30).
-- **OOD-C** requiere **familias nuevas** (no reutilizar las de T5 Focus) para evitar saturación.
-- La evidencia externa (arXiv:2612.30224, arXiv:2611.12345) es esencial para cumplir Regla 17
-  (fuentes verificables, no solo hipótesis).
+- No se citan papers sin verificar: `arXiv:2611.12345` era inventado y se eliminó
+  (P0.2, Regla 17); la investigación externa OOD-C específica queda pendiente con
+  estado declarado.
+- La clave de la subida anterior (60→65) fue Δ≥10 pp con McNemar p<0,05 en
+  combinado multi-banco; T6-13 replica esa regla con familias nuevas.
+- **OOD-C requiere familias nuevas** (no reutilizar las 12 del currículo ni las de
+  T5 Focus) para evitar saturación y sobreajuste de benchmark.
+- La saturación 96/96 del test sintético no demuestra capacidad SWE real: sin
+  medición en tareas reales, la nota 13 no sube (Regla 24).
 
 Assisted-by: OpenCode (agente autónomo)
 Revisado-por: pendiente de revisión humana
