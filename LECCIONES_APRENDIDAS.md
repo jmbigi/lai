@@ -1306,3 +1306,12 @@ un arnés bash propio de 20 pasos. Dev6: **0/6 resueltas**, 5/6 parches.
 en el parche y tocó `pom.xml`. No se limpió ni corrigió nada a mano. El
 resultado no refuta el model card: falta probar su arnés nativo mini-swe-agent
 (T3). La nota 14 sigue en **45**. `DOCS/MEDICION_T2_MINI_CODER_2026-12-27.md`.
+
+## 2026-12-27 — T3: el arnés nativo tampoco resuelve (L-2026-254)
+
+T3 usó `mini-coder-1.7b` con mini-swe-agent nativo (100 pasos, dataset saneado).
+Dev6: **0/6 resueltas**, 2/6 parches, 4 vacías, 0 infra; 26 min 29 s.
+`django-13417` repitió **2/2 F2P** con P2P 0,911; `sympy-11618` no tocó F2P.
+Ni el arnés propio (T2) ni el nativo (T3) convierten el acierto del test del
+issue en una resolución. Se cierra la línea ≤3B probada; la nota 14 sigue en
+**45**. `DOCS/MEDICION_T3_MINI_SWE_AGENT_2026-12-27.md`.

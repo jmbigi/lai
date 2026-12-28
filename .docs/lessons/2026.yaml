@@ -4551,3 +4551,19 @@
     modelo; reportar los archivos prohibidos como parte del fallo.
   estado: implementada
   fecha: 2026-12-27
+- id: L-2026-254
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: modelo-y-arnes
+  problema: >-
+    T3 uso mini-swe-agent nativo con mini-coder-1.7b (100 pasos, dataset
+    saneado). Dev6 dio 0/6 resueltas y 2/6 parches; cuatro tareas quedaron
+    vacias y django-13417 repitio F2P 2/2 con P2P 0,911. Ni el arnes propio ni
+    el nativo convierten el acierto del test del issue en una resolucion.
+  recomendacion: >-
+    Cerrar la linea de modelos <=3B probados: T1a-T1e, T2 y T3 no pasan Gate C.
+    No gastar n=29 ni subir 14 sin evidencia nueva. Si se continua, cambiar de
+    datos (trayectorias de repositorio verificadas) o de escala local con
+    excepcion declarada, no repetir el mismo modelo/arnes.
+  estado: implementada
+  fecha: 2026-12-27

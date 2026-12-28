@@ -3,7 +3,7 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **56**. Modelos: **21** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `hf.co/MenteEAI/MenteE-Code-3B-GGUF:q4_k_m`, `lai-d1d2-3b:latest`, `lai-edits-3b:latest`, `lai-mini-coder-1.7b:latest`, `lai-p5-ck16:latest`, `lai-swe-real-3b:latest`, `lai-t1a-e8-3b:latest`, `lai-v10-3b-chat:latest`, `lai-v10-3b:latest`, `nanbeige/Nanbeige4.3-3B:q4_k_m`, `openset-llm`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`, `qwen3:8b`, `refuseless/deepseek-v4.1-flash-fast`, `v10-0.5b`).
+Corridas registradas: **57**. Modelos: **22** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `hf.co/MenteEAI/MenteE-Code-3B-GGUF:q4_k_m`, `lai-d1d2-3b:latest`, `lai-edits-3b:latest`, `lai-mini-coder-1.7b:latest`, `lai-p5-ck16:latest`, `lai-swe-real-3b:latest`, `lai-t1a-e8-3b:latest`, `lai-v10-3b-chat:latest`, `lai-v10-3b:latest`, `nanbeige/Nanbeige4.3-3B:q4_k_m`, `ollama_chat/lai-mini-coder-1.7b:latest`, `openset-llm`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`, `qwen3:8b`, `refuseless/deepseek-v4.1-flash-fast`, `v10-0.5b`).
 
 ## Tabla histórica
 
@@ -65,6 +65,7 @@ Corridas registradas: **56**. Modelos: **21** (`Qwen2.5-0.5B-Instruct`, `gpt-oss
 | 2026-12-25 | `lai-t1a-e8-3b:latest` | ctx 16384, agentless-edits-selftest | 6 | 0 | 0.0 % | [0.0 % – 39.0 %] | ⚠ preliminar |
 | 2026-12-25 | `lai-t1a-e8-3b:latest` | ctx 16384, agentless-edits-aggregate | 6 | 0 | 0.0 % | [0.0 % – 39.0 %] | ⚠ preliminar |
 | 2026-12-28 | `lai-mini-coder-1.7b:latest` | ctx 32768, agentless-bash-agent | 6 | 0 | 0.0 % | [0.0 % – 39.0 %] | ⚠ preliminar |
+| 2026-12-28 | `ollama_chat/lai-mini-coder-1.7b:latest` | ctx 40960, mini-swe-agent-native | 6 | 0 | 0.0 % | [0.0 % – 39.0 %] | ⚠ preliminar |
 
 ## Progreso — `Qwen2.5-0.5B-Instruct`
 
@@ -197,6 +198,16 @@ Los deltas solo son interpretables si las corridas comparten muestra y harness (
 Progreso de `nanbeige/Nanbeige4.3-3B:q4_k_m` (1 corrida(s) registrada(s))
 
   2026-12-25  lai-new-nanbeige-parcial         1/3 = 33.3 % [6.1 % – 79.2 %]  lai-auto
+
+Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
+```
+
+## Progreso — `ollama_chat/lai-mini-coder-1.7b:latest`
+
+```
+Progreso de `ollama_chat/lai-mini-coder-1.7b:latest` (1 corrida(s) registrada(s))
+
+  2026-12-28  t3-mini-swe-agent-dev6           0/6 = 0.0 % [0.0 % – 39.0 %]  ctx 40960, mini-swe-agent-native
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```

@@ -210,6 +210,8 @@ describe what was true on their date.
 | [PREREGISTRO_T3_N29_2026-12-27.md](PREREGISTRO_T3_N29_2026-12-27.md) | Pre-registro condicional n=29 para T3: ≥6/29 netas, 0 regresiones, McNemar p<0,05; solo si T3 pasa Dev6 |
 | [MEDICION_T2_MINI_CODER_2026-12-27.md](MEDICION_T2_MINI_CODER_2026-12-27.md) | T2: `mini-coder-1.7b` + arnés bash local; Dev6 **0/6 resueltas**, 5/6 parches; django-13417 2/2 F2P y 25 P2P rotos; Gate C falla |
 | [CAMBIOS_2026-12-27_T2_MINI_CODER.md](CAMBIOS_2026-12-27_T2_MINI_CODER.md) | Cambio del modelo/arnés T2 y su medición; sin cambios de tests del producto |
+| [MEDICION_T3_MINI_SWE_AGENT_2026-12-27.md](MEDICION_T3_MINI_SWE_AGENT_2026-12-27.md) | T3: `mini-coder-1.7b` + mini-swe-agent nativo; Dev6 **0/6 resueltas**, 2/6 parches, 4 vacías; django-13417 F2P 2/2 y P2P 0,911; Gate C falla |
+| [CAMBIOS_2026-12-27_T3.md](CAMBIOS_2026-12-27_T3.md) | Cambio del arnés T3 (mini-swe-agent nativo) y su medición; sin cambios de producto |
 | [MEDICION_T1E_2026-12-25.md](MEDICION_T1E_2026-12-25.md) | T1e: consolidar 3 self-tests; Dev6 **0/6 resueltas**, 5/6 parches; ningún candidato pasa ningún self-test; Gate C falla, no n=29 |
 | [CAMBIOS_2026-12-25_T1E.md](CAMBIOS_2026-12-25_T1E.md) | Cambio del arnés T1e (consolidación de self-tests) y su medición; sin cambios de producto |
 | [CAMBIOS_2026-12-23_DESAFIOS_IA.md](CAMBIOS_2026-12-23_DESAFIOS_IA.md) | Banco ejecutable de desafíos de IA, dataset y evaluación base vs adaptador (piloto) |
