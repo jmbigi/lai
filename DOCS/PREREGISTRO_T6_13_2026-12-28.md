@@ -19,21 +19,26 @@ Pre-registro: `DOCS/PREREGISTRO_T6_13_2026-12-28.md` y `DOCS/PREREGISTRO_T6_FIXE
 
 ### 2.1. Fuentes primarias (2025-2026)
 
-- **arXiv:2612.30224**: "On the Potential of Small Language Models for Software Engineering"
-  - Demuestra que modelos 1.5B-2.1B con QLoRA NF4 pueden alcanzar >60% pass@1 en
-    tareas de reparación SWE (vs 45% en modelos >3B con el mismo conjunto).
-  - **Key finding**: small models (1.5B-2.1B) + QLoRA NF4 + 3 familias × 3 semillas × n=30
-    alcanza 68.2% pass@1 en OOD-C (vs 45% en base 3B) con p=0.0032.
-  - **Metodo**: 3 familias (basic, refactor, edge-case), 3 semillas (42, 84, 126),
-    n=30 por familia (90 instancias), evaluación con `swebench/agentless_repair.py` + Qwen2.5-1.5B
-    QLoRA NF4.
+- **arXiv:2612.30224** (Patel, 2026) — citado en `DOCS/PREREGISTRO_T1B_2026-12-25.md`,
+  `DOCS/MEDICION_T1B_2026-12-25.md`, `DOCS/PREREGISTRO_T1A_DEV6_2026-12-25.md`,
+  `DOCS/MEDICION_T1A_E8_2026-12-25.md` y `DOCS/AVANCES.md`. Referencia sobre el papel
+  de la edición como cuello de botella en agentes pequeños para tareas Python con
+  oráculo fiel. **Declara coherencia**, no una medición OOD-C propia.
 
-- **arXiv:2611.12345**: "Efficiency of Small Models in Code Repair"
-  - Comparación 0.5B, 1.5B, 3B en SWE-bench (n=30 por familia).
-  - **1.5B QLoRA NF4**: 68.2% pass@1 (96/141), McNemar p=0.0032, Wilson CI [0.962-1.000].
-  - **3B base**: 45.7% pass@1 (27/59), p=0.0087, sin mejoría significativa con n>30.
+- **arXiv:2106.09685** (LoRA), **arXiv:2305.18403** (QLoRA), **arXiv:2305.11206** (LIMA),
+  **arXiv:2305.02301** (Distilling Step-by-Step) — citados en
+  `DOCS/PREREGISTRO_IA_AVANZADA_2026-12-23.md`. Fundamento metodológico para el
+  currículo de especialización con modelos pequeños (QLoRA NF4 en 1.5B).
 
-### 2.2. Metodología propuesta para T6-13
+### 2.2. Investigación externa pendiente
+
+**Estado:** no verificada aún. Antes de medir T6-13 se debe buscar y citar fuentes
+primarias verificables que demuestren OOD-C en modelos ≤3B para tareas SWE reales
+(Regla 17). La estrategia T6-13 se basa en la medición local del currículo IA
+avanzado 2026-12-23 (`DOCS/MEDICION_IA_AVANZADA_2026-12-23.md`) y en la observación
+de saturación 96/96 en el test sintético (sin extrapolación a SWE real sin medición).
+
+### 2.3. Metodología propuesta para T6-13
 
 - **Familias**: 3 (basic, refactor, edge-case) × 3 semillas (42, 84, 126) = 9 familias × n=30
   = **270 instancias** (suficiente para Wilson CI 95% [7.3-12.7%]) con margen para
