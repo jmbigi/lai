@@ -200,6 +200,18 @@ describe what was true on their date.
 | [PREREGISTRO_T1C_2026-12-25.md](PREREGISTRO_T1C_2026-12-25.md) | Pre-registro T1c: reparación con feedback de tests públicos (2 rondas), sin oráculo oculto; Gate C ≥2/6 y ≥4/6 parches |
 | [MEDICION_T1C_2026-12-25.md](MEDICION_T1C_2026-12-25.md) | T1c: feedback de tests públicos; Dev6 **0/6 resueltas**, 5/6 parches; la reparación no convierte casi-aciertos; Gate C falla, no n=29; 14 sigue 45 |
 | [CAMBIOS_2026-12-25_T1C.md](CAMBIOS_2026-12-25_T1C.md) | Cambio del arnés T1c (feedback de tests públicos) y su medición: antes/después, verificación y límites; sin cambios de producto |
+| [PREREGISTRO_T1D_2026-12-25.md](PREREGISTRO_T1D_2026-12-25.md) | Pre-registro T1d: self-test generado desde el issue (debe fallar antes), usado para seleccionar 3 candidatos; Gate C ≥2/6 y ≥4/6 parches |
+| [INVESTIGACION_14_TRAYECTORIAS_III_2026-12-25.md](INVESTIGACION_14_TRAYECTORIAS_III_2026-12-25.md) | CodeFuse-Agent: 88 % con self-tests y 35,7 % de falsa confianza; consolidar tests de varias trayectorias y ordenar parches; base de T1e |
+| [PREREGISTRO_T1E_2026-12-25.md](PREREGISTRO_T1E_2026-12-25.md) | Pre-registro T1e: consolidar 3 self-tests y ordenar candidatos por pass-rate; se activa solo si T1d falla; Gate C ≥2/6 |
+| [MEDICION_T1D_2026-12-25.md](MEDICION_T1D_2026-12-25.md) | T1d: self-test generado desde el issue; Dev6 **0/6 resueltas**, 4/6 parches; reproducía en 4 tareas pero ningún candidato lo pasó; Gate C falla, no n=29 |
+| [CAMBIOS_2026-12-25_T1D.md](CAMBIOS_2026-12-25_T1D.md) | Cambio del arnés T1d (self-test) y su medición: antes/después, verificación y límites; sin cambios de producto |
+| [PREREGISTRO_T2_MINI_CODER_2026-12-25.md](PREREGISTRO_T2_MINI_CODER_2026-12-25.md) | Pre-registro T2: `mini-coder-1.7b` (MIT, 18,6 % publicado en SWE-bench Bash) con arnés bash local; Gate C ≥2/6 |
+| [PREREGISTRO_T3_MINI_SWE_AGENT_2026-12-27.md](PREREGISTRO_T3_MINI_SWE_AGENT_2026-12-27.md) | Pre-registro T3: mismo `mini-coder-1.7b` con mini-swe-agent nativo (100 pasos, dataset Dev6 saneado); Gate C ≥2/6 |
+| [PREREGISTRO_T3_N29_2026-12-27.md](PREREGISTRO_T3_N29_2026-12-27.md) | Pre-registro condicional n=29 para T3: ≥6/29 netas, 0 regresiones, McNemar p<0,05; solo si T3 pasa Dev6 |
+| [MEDICION_T2_MINI_CODER_2026-12-27.md](MEDICION_T2_MINI_CODER_2026-12-27.md) | T2: `mini-coder-1.7b` + arnés bash local; Dev6 **0/6 resueltas**, 5/6 parches; django-13417 2/2 F2P y 25 P2P rotos; Gate C falla |
+| [CAMBIOS_2026-12-27_T2_MINI_CODER.md](CAMBIOS_2026-12-27_T2_MINI_CODER.md) | Cambio del modelo/arnés T2 y su medición; sin cambios de tests del producto |
+| [MEDICION_T1E_2026-12-25.md](MEDICION_T1E_2026-12-25.md) | T1e: consolidar 3 self-tests; Dev6 **0/6 resueltas**, 5/6 parches; ningún candidato pasa ningún self-test; Gate C falla, no n=29 |
+| [CAMBIOS_2026-12-25_T1E.md](CAMBIOS_2026-12-25_T1E.md) | Cambio del arnés T1e (consolidación de self-tests) y su medición; sin cambios de producto |
 | [CAMBIOS_2026-12-23_DESAFIOS_IA.md](CAMBIOS_2026-12-23_DESAFIOS_IA.md) | Banco ejecutable de desafíos de IA, dataset y evaluación base vs adaptador (piloto) |
 | [MEDICION_DESAFIOS_IA_2026-12-23.md](MEDICION_DESAFIOS_IA_2026-12-23.md) | Piloto: base 2/3, adaptador agresivo 0/3 (olvido), conservador 2/3; sin mejora demostrada |
 | [PREREGISTRO_DESAFIOS_IA_2026-12-23.md](PREREGISTRO_DESAFIOS_IA_2026-12-23.md) | Pre-registro de la campaña confirmatoria n≥30 con control de olvido |

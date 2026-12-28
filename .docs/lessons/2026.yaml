@@ -4502,3 +4502,52 @@
     mecanismo y no gastar n=29.
   estado: implementada
   fecha: 2026-12-25
+- id: L-2026-251
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: self-tests
+  problema: >-
+    T1d genero un self-test desde el issue que reprodujo el fallo en 4 tareas,
+    pero ningun candidato de parche lo hizo pasar. Dev6: 0/6 resueltas y 4/6
+    parches. Un unico self-test del 3B es demasiado especifico o incorrecto
+    para usarlo como oracle de seleccion.
+  recomendacion: >-
+    No confundir un self-test que falla antes del parche con evidencia de que
+    el parche es correcto. Si se usan self-tests, consolidar varios y exigir
+    consenso; aun asi no sustituyen el F2P. No corregir a mano el parche del
+    modelo ni presentar el self-test como prueba de capacidad SWE.
+  estado: implementada
+  fecha: 2026-12-25
+- id: L-2026-252
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: self-tests
+  problema: >-
+    T1e consolido 3 self-tests por tarea; los tres reproducian el fallo en todas
+    las tareas, pero ningun candidato paso ninguno. Dev6: 0/6 resueltas y 5/6
+    parches. La cantidad de self-tests no arregla su calidad ni sustituye el
+    F2P oculto.
+  recomendacion: >-
+    Cerrar la linea de self-tests del 3B adaptado: no repetir T1d/T1e. Si se
+    quiere seguir, cambiar de variable (modelo con entrenamiento SWE nativo o
+    datos de trayectorias de repositorio) y mantener la puerta Dev6/n=29. No
+    corregir a mano ni presentar self-tests como evidencia de capacidad.
+  estado: implementada
+  fecha: 2026-12-25
+- id: L-2026-253
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: modelo-y-arnes
+  problema: >-
+    T2 uso mini-coder-1.7b, un modelo con 18,6 % publicado en SWE-bench Bash,
+    con un arnes bash propio de 20 pasos. Dev6 dio 0/6 resueltas y 5/6 parches:
+    django-13417 logro 2/2 F2P pero rompio 25 P2P, y el modelo dejo archivos de
+    test/repro en el parche. El arnes propio no es mini-swe-agent y no corrige
+    la disciplina de archivos.
+  recomendacion: >-
+    No atribuir el resultado al modelo sin probar su arnes nativo. Usar
+    mini-swe-agent con parser de texto y dataset saneado; si aun asi no pasa
+    Dev6, cerrar la linea. Nunca limpiar ni corregir a mano el parche del
+    modelo; reportar los archivos prohibidos como parte del fallo.
+  estado: implementada
+  fecha: 2026-12-27

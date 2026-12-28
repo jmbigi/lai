@@ -58,7 +58,9 @@ def best_line(text, keywords):
     return best_number
 
 
-def chat(base_url, model, system, user, max_tokens=2048, temperature=None, seed=None):
+def chat_messages(
+    base_url, model, messages, max_tokens=2048, temperature=None, seed=None
+):
     if temperature is None:
         try:
             temperature = float(os.environ.get("LAI_AGENTLESS_TEMPERATURE", "0"))
@@ -66,19 +68,12 @@ def chat(base_url, model, system, user, max_tokens=2048, temperature=None, seed=
             temperature = 0.0
     payload = {
         "model": model,
-        "messages": [
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ],
+        "messages": messages,
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
     if seed is not None:
         payload["seed"] = int(seed)
-    # Modelos con modo thinking (p. ej. Qwen3.5) gastan el presupuesto de salida
-    # en `reasoning` y dejan `content` vacío o truncado. El shim `/v1` de Ollama
-    # honra `reasoning_effort: "none"` (medido 2026-12-24: 0.7 s, content "4").
-    # Opt-in por entorno para no cambiar el payload de los modelos sin thinking.
     reasoning_effort = os.environ.get("LAI_AGENTLESS_REASONING_EFFORT", "").strip()
     if reasoning_effort:
         payload["reasoning_effort"] = reasoning_effort
@@ -91,6 +86,20 @@ def chat(base_url, model, system, user, max_tokens=2048, temperature=None, seed=
     with urllib.request.urlopen(request, timeout=600) as response:
         data = json.loads(response.read().decode("utf-8"))
     return data["choices"][0]["message"]["content"]
+
+
+def chat(base_url, model, system, user, max_tokens=2048, temperature=None, seed=None):
+    return chat_messages(
+        base_url,
+        model,
+        [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        max_tokens=max_tokens,
+        temperature=temperature,
+        seed=seed,
+    )
 
 
 def extract_block(answer):
@@ -340,6 +349,8 @@ def run_public_tests(root, test_files, timeout=90):
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         universal_newlines=True,
+        encoding="utf-8",
+        errors="replace",
         env=env,
     )
     try:
@@ -356,6 +367,95 @@ def _diff_lines(original, candidate):
         original.splitlines(), candidate.splitlines(), lineterm=""
     )
     return sum(1 for line in diff if line.startswith("+") or line.startswith("-"))
+
+
+def issue_python_blocks(problem, limit=2):
+    """Extrae bloques Python plausibles del enunciado público del issue."""
+    text = problem.split("ISSUE:", 1)[-1]
+    blocks = re.findall(r"```(?:python|py)?\s*\n(.*?)```", text, re.S)
+    out = []
+    for block in blocks:
+        block = block.strip("\n")
+        if len(block) < 20:
+            continue
+        try:
+            compile(block, "<issue>", "exec")
+        except SyntaxError:
+            continue
+        out.append(block)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def run_pytest_file(root, path, timeout=75):
+    """Ejecuta un archivo pytest; 0 pasa, 1 falla, 2 error/timeout."""
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(root) + os.pathsep + env.get("PYTHONPATH", "")
+    cmd = [sys.executable, "-m", "pytest", str(path), "-q", "-x"]
+    process = subprocess.Popen(
+        cmd,
+        cwd=str(root),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        universal_newlines=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+    )
+    try:
+        output, _ = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        output, _ = process.communicate()
+        return 2, "timeout\n" + (output or "")[-1200:]
+    return (0 if process.returncode == 0 else 1), (output or "")[-1200:]
+
+
+def build_selftest(root, problem, block, model, base_url, temperature=0.2, seed=7):
+    """Genera un test de reproducción desde el issue y comprueba que falla.
+
+    Devuelve la ruta del test solo si reproduce el fallo (status=1). No usa
+    tests ocultos ni test_patch.
+    """
+    code_blocks = issue_python_blocks(problem)
+    system = (
+        "Eres un ingeniero de Python. Escribe un archivo pytest autocontenido "
+        "que reproduzca el issue y falle con el código actual. Usa imports "
+        "reales del repositorio. Devuelve SOLO código Python, sin markdown."
+    )
+    user = (
+        "ISSUE:\n{}\n\nCÓDIGO DE REPRODUCCIÓN DEL ISSUE:\n{}\n\n"
+        "BLOQUE ACTUAL DEL REPOSITORIO:\n{}\n\n"
+        "Escribe una función `def test_issue():` con aserciones claras. "
+        "No edites archivos del repositorio."
+    ).format(problem[-5000:], "\n\n".join(code_blocks)[-3000:], block[-4000:])
+    answer = chat(
+        base_url,
+        model,
+        system,
+        user,
+        temperature=temperature,
+        seed=seed,
+    )
+    fenced = re.search(r"```(?:python)?\s*\n(.*?)```", answer, re.S)
+    code = (fenced.group(1) if fenced else answer).strip("\n")
+    if "def test_" not in code:
+        print("AGENTLESS_SELFTEST_BAD_CODE seed={}".format(seed))
+        return None
+    path = Path("/tmp/lai_selftest_{}.py".format(seed))
+    path.write_text(code.rstrip("\n") + "\n", encoding="utf-8")
+    status, output = run_pytest_file(root, path)
+    print("AGENTLESS_SELFTEST seed={} status={}".format(seed, status))
+    if status != 1:
+        print(
+            "AGENTLESS_SELFTEST_DISCARD seed={} {}".format(
+                seed, output[:300].replace("\n", " | ")
+            )
+        )
+        return None
+    return path
+
 
 
 
@@ -764,6 +864,21 @@ def attempt_edits_multi(root, problem, keywords, model, base_url):
         )
     )
     steps = int(os.environ.get("LAI_AGENTLESS_STEPS", "3") or 3)
+    selftests = []
+    selftest_mode = os.environ.get("LAI_AGENTLESS_SELFTEST", "0")
+    if selftest_mode == "aggregate":
+        for temperature, seed in ((0.2, 7), (0.5, 8), (0.8, 9)):
+            path = build_selftest(
+                root, problem, block, model, base_url, temperature, seed
+            )
+            if path:
+                selftests.append(path)
+    elif selftest_mode not in ("0", "false", "no", "off"):
+        path = build_selftest(root, problem, block, model, base_url)
+        if path:
+            selftests.append(path)
+    if selftests:
+        print("AGENTLESS_SELFTEST_READY n={}".format(len(selftests)))
     configs = [(0.0, 42), (0.4, 43), (0.8, 44)]
     candidates = []
     for index, (temperature, seed) in enumerate(configs):
@@ -774,14 +889,32 @@ def attempt_edits_multi(root, problem, keywords, model, base_url):
             print("AGENTLESS_MULTI_CANDIDATE {} vacio".format(index))
             continue
         target.write_text(candidate["candidate"], encoding="utf-8")
+        self_pass = 0
+        if selftests:
+            for path in selftests:
+                status, _output = run_pytest_file(root, path)
+                if status == 0:
+                    self_pass += 1
         status, output = run_public_tests(root, test_files)
         target.write_text(candidate["original"], encoding="utf-8")
         changed = _diff_lines(candidate["original"], candidate["candidate"])
-        score = 4 if status == 0 else (2 if status == 2 else 1)
-        candidates.append((score, changed, index, candidate, status, output))
+        if selftests:
+            public_score = 2 if status == 0 else (1 if status == 2 else 0)
+            score = self_pass * 10 + public_score
+        else:
+            score = 4 if status == 0 else (2 if status == 2 else 1)
+        candidates.append(
+            (score, changed, index, candidate, status, output, self_pass)
+        )
         print(
-            "AGENTLESS_MULTI_CANDIDATE {} temp={} status={} diff_lines={} edits={}".format(
-                index, temperature, status, changed, candidate["edits"]
+            "AGENTLESS_MULTI_CANDIDATE {} temp={} status={} self_pass={}/{} diff_lines={} edits={}".format(
+                index,
+                temperature,
+                status,
+                self_pass,
+                len(selftests),
+                changed,
+                candidate["edits"],
             )
         )
     if not candidates:
@@ -815,7 +948,105 @@ def attempt_edits_multi(root, problem, keywords, model, base_url):
 
 
 
-# subprocess con PIPE + universal_newlines es correcto aquí (noqa UP022/UP021).
+def extract_bash_command(answer):
+    fenced = re.search(r"```(?:bash|sh)\s*\n(.*?)```", answer, re.S)
+    if fenced:
+        return fenced.group(1).strip()
+    match = re.search(
+        r'\{[^{}]*"command"\s*:\s*"((?:[^"\\]|\\.)*)"\s*[^{}]*\}', answer, re.S
+    )
+    if match:
+        try:
+            return json.loads('"' + match.group(1) + '"')
+        except ValueError:
+            return None
+    for line in answer.splitlines():
+        if line.strip().startswith("$ "):
+            return line.strip()[2:].strip()
+    return None
+
+
+def run_bash(root, command, timeout=60):
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(root) + os.pathsep + env.get("PYTHONPATH", "")
+    process = subprocess.Popen(
+        ["bash", "-lc", command],
+        cwd=str(root),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        universal_newlines=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+    )
+    try:
+        output, _ = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        output, _ = process.communicate()
+        return 2, "timeout de comando\n" + (output or "")[-4000:]
+    return process.returncode, (output or "")[-4000:]
+
+
+def attempt_bash_agent(root, problem, _keywords, model, base_url):
+    """Arnés bash para modelos entrenados con mini-swe-agent (sin tests ocultos)."""
+    system = (
+        "You are a software engineer interacting with a bash shell. For every "
+        "response include brief reasoning and EXACTLY ONE bash command inside a "
+        "```bash fenced block. Commands run in /testbed. Do not modify tests or "
+        "configuration files. Use grep/sed -n/head/tail instead of dumping whole "
+        "files. After locating the relevant function, make a minimal source edit. "
+        "Write reproduction scripts only under /tmp, never in /testbed; do not "
+        "leave new files in the repository. Work incrementally: inspect, "
+        "reproduce, edit, and verify with the repository's public tests. When "
+        "finished, run exactly: "
+        "```bash\necho COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT\n```"
+    )
+    history = (
+        "ISSUE:\n{}\n\nYou are in /testbed. Find the relevant source files, "
+        "reproduce the issue with a small script, edit only source code, and "
+        "verify. Do not edit tests. Start with one bash command."
+    ).format(
+        (problem.split("ISSUE:", 1)[-1] if "ISSUE:" in problem else problem)[-12000:]
+    )
+    steps = int(os.environ.get("LAI_BASH_STEPS", "12") or 12)
+    for step in range(1, steps + 1):
+        answer = chat(
+            base_url, model, system, history, max_tokens=2048, temperature=0.0
+        )
+        if not answer.strip():
+            history += "\n\nThe previous response was empty. Reply with one ```bash block."
+            continue
+        command = extract_bash_command(answer)
+        if not command:
+            history += (
+                "\n\nYour previous response had no ```bash block. Reply with exactly "
+                "one ```bash fenced block containing the command."
+            )
+            print("BASH_AGENT_NO_COMMAND step={}".format(step))
+            continue
+        print(
+            "BASH_AGENT_STEP {} command={}".format(
+                step, command[:300].replace("\n", " | ")
+            )
+        )
+        rc, output = run_bash(root, command)
+        history += (
+            "\n\nASSISTANT:\n{}\n\nCOMMAND:\n```bash\n{}\n```\n"
+            "RETURNCODE: {}\nOUTPUT:\n{}"
+        ).format(answer[-2000:], command, rc, output)
+        if len(history) > 24000:
+            history = (
+                history[:6000]
+                + "\n\n...[historial truncado para no agotar el contexto]...\n\n"
+                + history[-18000:]
+            )
+        if "COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT" in command:
+            break
+    return True
+
+
+
 DIFF_START = "DIFF_START"
 DIFF_END = "DIFF_END"
 
@@ -1084,6 +1315,8 @@ def main():
         attempt_edits(root, problem, keywords, model, base_url)
     elif mode == "edits_multi":
         attempt_edits_multi(root, problem, keywords, model, base_url)
+    elif mode == "bash_agent":
+        attempt_bash_agent(root, problem, keywords, model, base_url)
     elif mode == "lines":
         result = attempt_lines(root, problem, keywords, model, base_url)
         if not result[0]:

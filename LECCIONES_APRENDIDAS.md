@@ -1280,3 +1280,29 @@ rondas sin pasar F2P; `django-13417` perdió los 2/2 F2P que T1b había logrado.
 Los tests públicos no sustituyen el test oculto del issue. No se corrigió a
 mano ningún parche; todo se midió con el evaluador oficial. La nota 14 sigue en
 **45**. `DOCS/MEDICION_T1C_2026-12-25.md`.
+
+## 2026-12-25 — T1d: el self-test del 3B no selecciona (L-2026-251)
+
+T1d generó un test desde el issue; reprodujo el fallo en 4 de 6 tareas, pero
+ningún candidato de parche lo hizo pasar. Dev6: **0/6 resueltas**, 4/6 parches.
+Un solo self-test del 3B es demasiado específico o incorrecto para usarlo como
+oráculo. Se pre-registró T1e (consolidar 3 self-tests) como siguiente prueba;
+si también falla, se cierra la línea. La nota 14 sigue en **45**.
+`DOCS/MEDICION_T1D_2026-12-25.md`.
+
+## 2026-12-25 — T1e: consolidar self-tests no arregla la señal (L-2026-252)
+
+T1e generó 3 self-tests por tarea; los tres reprodujeron el fallo, pero ningún
+candidato pasó ninguno. Dev6: **0/6 resueltas**, 5/6 parches. La cantidad de
+self-tests no compensa su calidad ni sustituye el F2P oculto. Se cierra la línea
+T1d/T1e y se pasa a cambiar de variable (modelo con entrenamiento SWE nativo).
+La nota 14 sigue en **45**. `DOCS/MEDICION_T1E_2026-12-25.md`.
+
+## 2026-12-27 — T2: mini-coder-1.7B con arnés propio (L-2026-253)
+
+T2 usó `mini-coder-1.7b`, un modelo con 18,6 % publicado en SWE-bench Bash, con
+un arnés bash propio de 20 pasos. Dev6: **0/6 resueltas**, 5/6 parches.
+`django-13417` logró **2/2 F2P** pero rompió 25 P2P; el modelo dejó tests/repro
+en el parche y tocó `pom.xml`. No se limpió ni corrigió nada a mano. El
+resultado no refuta el model card: falta probar su arnés nativo mini-swe-agent
+(T3). La nota 14 sigue en **45**. `DOCS/MEDICION_T2_MINI_CODER_2026-12-27.md`.
