@@ -123,6 +123,56 @@ def valid_python(text):
         return True, ""
 
 
+def _t5_has_xy_copy(candidate_code):
+    """Detect candidatos que llaman ciegamente .copy() sobre xy (defecto mpl-26466).
+
+    mpl-26466: cuando el model genera `xy.copy()` en una rama que también puede
+    recibir tuplas o listas, el acceso `.copy()` falla en tuplas (no tienen
+    `.copy()`) o no realiza la copia defensiva del array esperada.
+    """
+    return "xy.copy()" in candidate_code
+
+
+def _t5_has_hardcoded_fill_value(candidate_code):
+    """Detect fill_value hardcodeado en _initial_imputation (defecto sk-25232).
+
+    sk-25232: el relleno inicial debe usar el parámetro `fill_value` del
+    IterativeImputer, no un `np.nan` o `0` fijo.
+    """
+    if "_initial_imputation" not in candidate_code:
+        return False
+    return ("fill_value = np.nan" in candidate_code) or ("fill_value = 0" in candidate_code)
+
+
+def _t5_has_self_len(candidate_code):
+    """Detect candidatos que añaden `self._len` en vez de `__len__` de Pipeline (defecto sk-13439).
+
+    sk-13439: Pipeline debe implementar `__len__` devolviendo `len(self.steps)`;
+    el candidato propone un atributo `self._len` basura que no funciona con
+    `len()`.
+    """
+    return ("self._len" in candidate_code) and ("__len__" not in candidate_code)
+
+
+def is_valid_candidate(candidate_code):
+    """Validar un candidato T5 Focus con defensas contra defectos conocidos.
+
+    Devuelve True solo si el candidato pasa la validación sintáctica y no
+    contiene ninguno de los patrones de defecto conocidos (mpl-26466,
+    sk-25232, sk-13439).
+    """
+    ok, _error = valid_python(candidate_code)
+    if not ok:
+        return False
+    if _t5_has_xy_copy(candidate_code):
+        return False
+    if _t5_has_hardcoded_fill_value(candidate_code):
+        return False
+    if _t5_has_self_len(candidate_code):
+        return False
+    return True
+
+
 def _leading_indent(line):
     return line[: len(line) - len(line.lstrip())]
 
@@ -1627,6 +1677,9 @@ def attempt_t5_focus(root, problem, keywords, model, base_url):
         if not ok:
             print("T5_CODE_INSERT_INVALID {} {}".format(method["name"], error))
             continue
+        if not is_valid_candidate(candidate_text):
+            print("T5_CODE_INSERT_DEFECT {} {}".format(method["name"], "candidato contiene defecto conocido (mpl-26466/sk-25232/sk-13439)"))
+            continue
         symbols = _collect_test_symbols(
             analysis, class_rec["rel"], cls=class_rec["name"], name=method["name"],
             primary=primary,
@@ -1769,6 +1822,13 @@ def attempt_t5_focus(root, problem, keywords, model, base_url):
                 print(
                     "T5_FOCUS_SYNTAX {} {} temp={} {}".format(
                         row.get("cls") or "", row.get("name"), temperature, error
+                    )
+                )
+                continue
+            if not is_valid_candidate(candidate_text):
+                print(
+                    "T5_FOCUS_DEFECT {} {} temp={}".format(
+                        row.get("cls") or "", row.get("name"), temperature
                     )
                 )
                 continue
