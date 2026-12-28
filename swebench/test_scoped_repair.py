@@ -96,3 +96,53 @@ def test_module_header_excludes_function_bodies() -> None:
     assert "import" in header
     assert "def _comb" not in header
     assert "return" not in header
+
+
+def test_structured_feedback_keeps_failed_test_assertion_and_expected() -> None:
+    output = (
+        "_________________ TestA.test_one _________________\n"
+        "    def test_one(self):\n"
+        ">       assert f(2) == 3\n"
+        "E       assert 4 == 3\n"
+        "E        +  where 4 = f(2)\n"
+        "test_x.py:12: AssertionError\n"
+        "_________________ TestB.test_two _________________\n"
+        ">       assert g()['ok']\n"
+        "E       TypeError: 'NoneType' object is not subscriptable\n"
+        "test_x.py:20: TypeError\n"
+        "=========================== short test summary info ============================\n"
+        "FAILED test_x.py::TestA::test_one - assert 4 == 3\n"
+        "FAILED test_x.py::TestB::test_two - TypeError\n"
+    )
+    text = sr.structured_feedback(output)
+    assert "test_x.py::TestA::test_one" in text
+    assert "test_x.py::TestB::test_two" in text
+    assert "assert f(2) == 3" in text
+    assert "assert 4 == 3" in text
+    assert "TypeError: 'NoneType' object is not subscriptable" in text
+    assert "where 4 = f(2)" in text
+    assert len(text) <= 1100
+
+
+def test_structured_feedback_caps_cases_and_length() -> None:
+    blocks = []
+    for i in range(6):
+        blocks.append(
+            f"_________________ Test{ i }.test_case _________________\n"
+            f">       assert value{i} == {i}\n"
+            f"E       assert {i + 1} == {i}\n"
+            f"test_cases.py:{i + 1}: AssertionError\n"
+        )
+    output = "".join(blocks) + "FAILED test_cases.py::Test0::test_case\n"
+    text = sr.structured_feedback(output, max_cases=2, max_chars=250)
+    assert len(text) <= 250
+    assert text.count("[") <= 2
+
+
+def test_run_task_rejects_unknown_feedback_mode() -> None:
+    try:
+        sr.run_task(TASK, lambda *_args: [], feedback_mode="desconocido")
+    except ValueError as exc:
+        assert "feedback_mode" in str(exc)
+    else:
+        raise AssertionError("debió rechazar un feedback_mode desconocido")

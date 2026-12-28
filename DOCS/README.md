@@ -208,6 +208,10 @@ describe what was true on their date.
 | [PREREGISTRO_T2_MINI_CODER_2026-12-25.md](PREREGISTRO_T2_MINI_CODER_2026-12-25.md) | Pre-registro T2: `mini-coder-1.7b` (MIT, 18,6 % publicado en SWE-bench Bash) con arnés bash local; Gate C ≥2/6 |
 | [PREREGISTRO_T3_MINI_SWE_AGENT_2026-12-27.md](PREREGISTRO_T3_MINI_SWE_AGENT_2026-12-27.md) | Pre-registro T3: mismo `mini-coder-1.7b` con mini-swe-agent nativo (100 pasos, dataset Dev6 saneado); Gate C ≥2/6 |
 | [PREREGISTRO_T3_N29_2026-12-27.md](PREREGISTRO_T3_N29_2026-12-27.md) | Pre-registro condicional n=29 para T3: ≥6/29 netas, 0 regresiones, McNemar p<0,05; solo si T3 pasa Dev6 |
+| [PREREGISTRO_T4_HINT_SEARCH_2026-12-28.md](PREREGISTRO_T4_HINT_SEARCH_2026-12-28.md) | Pre-registro T4: búsqueda determinista de pistas del issue + guardas de código, validada con tests públicos; Gate C ≥2/6 |
+| [PREREGISTRO_T4_N29_2026-12-28.md](PREREGISTRO_T4_N29_2026-12-28.md) | Pre-registro n=29 de T4 tras pasar Gate C: ≥6/29 netas, 0 regresiones, McNemar p<0,05 |
+| [MEDICION_T4_HINT_SEARCH_2026-12-28.md](MEDICION_T4_HINT_SEARCH_2026-12-28.md) | T4: pistas + guardas deterministas y fallback 3B; Dev6 **2/6 resueltas** (Gate C); n=29 **3/29 resueltas** (2 pista/guarda + 1 fallback), McNemar p=0,25 → puerta n=29 falla; 14 sigue 45/100 |
+| [CAMBIOS_2026-12-28_T4_HINT_SEARCH.md](CAMBIOS_2026-12-28_T4_HINT_SEARCH.md) | Cambio del arnés T4 (hint_search) y su medición; sin cambios de tests del producto |
 | [MEDICION_T2_MINI_CODER_2026-12-27.md](MEDICION_T2_MINI_CODER_2026-12-27.md) | T2: `mini-coder-1.7b` + arnés bash local; Dev6 **0/6 resueltas**, 5/6 parches; django-13417 2/2 F2P y 25 P2P rotos; Gate C falla |
 | [CAMBIOS_2026-12-27_T2_MINI_CODER.md](CAMBIOS_2026-12-27_T2_MINI_CODER.md) | Cambio del modelo/arnés T2 y su medición; sin cambios de tests del producto |
 | [MEDICION_T3_MINI_SWE_AGENT_2026-12-27.md](MEDICION_T3_MINI_SWE_AGENT_2026-12-27.md) | T3: `mini-coder-1.7b` + mini-swe-agent nativo; Dev6 **0/6 resueltas**, 2/6 parches, 4 vacías; django-13417 F2P 2/2 y P2P 0,911; Gate C falla |

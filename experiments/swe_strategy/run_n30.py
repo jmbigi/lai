@@ -12,6 +12,7 @@ McNemar exacto. No cambia ninguna nota: solo produce evidencia.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -23,9 +24,27 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 SAMPLE = ROOT / "experiments" / "swe_strategy" / "sample_n30.json"
-PRED = ROOT / "swebench" / "data" / "predictions" / "lai-v10-3b-chat_latest.jsonl"
+PREDICTIONS = ROOT / "swebench" / "data" / "predictions"
 RUNS = ROOT / "experiments" / "swe_strategy" / "runs"
 MODEL = "lai-v10-3b-chat:latest"
+RUN_TAG = "v3"
+RUN_NAMES = {
+    "baseline": f"baseline_n30_{RUN_TAG}",
+    "intervencion": f"intervencion_n30_{RUN_TAG}",
+}
+EXPECTED_BIN_SHA256 = "9f43db47c4bbbf46128eda8b7269acabf6d0b7b85babbc92fb396e51d5306de0"
+BIN = Path(
+    os.environ.get("LAI_SWEBENCH_BIN")
+    or (ROOT.parent / "models" / "lai_swe_bin" / "lai")
+)
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def mcnemar(b: int, c: int) -> float:
@@ -41,12 +60,27 @@ def ids() -> list[str]:
 
 
 def run_arm(arm: str) -> int:
+    if not BIN.exists():
+        print(f"Falta el binario SWE {BIN}", file=sys.stderr)
+        return 2
+    actual_sha = file_sha256(BIN)
+    if actual_sha != EXPECTED_BIN_SHA256:
+        print(
+            f"Binario SWE no coincide con el hash congelado: {actual_sha} != "
+            f"{EXPECTED_BIN_SHA256}",
+            file=sys.stderr,
+        )
+        return 2
+    run_name = RUN_NAMES[arm]
     RUNS.mkdir(parents=True, exist_ok=True)
     cmd = [
         sys.executable,
         str(ROOT / "swebench" / "run_eval.py"),
         "--model",
         MODEL,
+        "--run-name",
+        run_name,
+        "--no-oracle-hints",
         "--max-iterations",
         "5",
         "--timeout",
@@ -58,8 +92,13 @@ def run_arm(arm: str) -> int:
     if arm == "intervencion":
         cmd += ["--agentless", "--agentless-mode", "lines"]
     env = os.environ.copy()
-    env["LAI_SWEBENCH_BIN"] = "/home/kubuntu/models/lai_swe_bin/lai"
-    print("Ejecutando", arm, "con", len(ids()), "tareas", flush=True)
+    env["LAI_SWEBENCH_BIN"] = str(BIN)
+    env["LAI_SWEBENCH_INSTALL_BWRAP"] = "0"
+    print(
+        f"Ejecutando {arm} run_name={run_name} bin={BIN} "
+        f"sha256={actual_sha} oracle_hints=False",
+        flush=True,
+    )
     try:
         rc = subprocess.run(
             cmd, cwd=str(ROOT), env=env, timeout=7200, check=False
@@ -69,14 +108,19 @@ def run_arm(arm: str) -> int:
         rc = 124
     if rc != 0:
         print(f"AVISO: run_eval rc={rc}", file=sys.stderr)
-    out = RUNS / f"{arm}_n30.jsonl"
-    if PRED.exists():
-        shutil.copy2(PRED, out)
+    pred_path = PREDICTIONS / f"{run_name}.jsonl"
+    out = RUNS / f"{arm}_n30_{RUN_TAG}.jsonl"
+    if pred_path.exists():
+        shutil.copy2(pred_path, out)
+        for suffix in (".meta.json", ".config.json"):
+            sidecar = PREDICTIONS / f"{run_name}{suffix}"
+            if sidecar.exists():
+                shutil.copy2(sidecar, RUNS / f"{arm}_n30_{RUN_TAG}{suffix}")
         print("Predicciones guardadas en", out, flush=True)
     else:
         print("No hay predicciones", file=sys.stderr)
         return 2
-    run_id = f"{arm}-n30-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+    run_id = f"{arm}-n30-{RUN_TAG}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
     eval_rc = subprocess.call(
         [
             sys.executable,
@@ -97,7 +141,11 @@ def run_arm(arm: str) -> int:
 def stats() -> int:
     reports = {}
     for arm in ("baseline", "intervencion"):
-        candidates = sorted((ROOT / "swebench" / "data" / "evaluation").glob(f"{arm}-n30-*/report.json"))
+        candidates = sorted(
+            (ROOT / "swebench" / "data" / "evaluation").glob(
+                f"{arm}-n30-{RUN_TAG}-*/report.json"
+            )
+        )
         if not candidates:
             print(f"Falta reporte de {arm}", file=sys.stderr)
             return 2

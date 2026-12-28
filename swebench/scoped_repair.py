@@ -51,6 +51,61 @@ def function_span(code: str, name: str) -> tuple[int, int]:
     raise ValueError(f"función {name} no encontrada")
 
 
+def structured_feedback(output: str, max_cases: int = 3, max_chars: int = 1100) -> str:
+    """Resume un fallo de pytest: tests fallidos, aserción y esperado/obtenido."""
+    lines = output.splitlines()
+    failed: list[str] = []
+    for raw in lines:
+        s = raw.strip()
+        if s.startswith("FAILED "):
+            name = s[len("FAILED ") :].split(" - ", 1)[0].strip()
+            if name and name not in failed:
+                failed.append(name)
+
+    cases: list[tuple[str, list[str]]] = []
+    current: str | None = None
+    body: list[str] = []
+
+    def flush() -> None:
+        if current and body:
+            cases.append((current, body[:6]))
+
+    for raw in lines:
+        s = raw.strip()
+        header = re.match(r"^_{2,}\s*(.*?)\s*_{2,}$", s)
+        if header:
+            flush()
+            current = header.group(1).strip()
+            body = []
+            continue
+        if "short test summary info" in s and s.startswith("="):
+            flush()
+            current = None
+            body = []
+            continue
+        if current is None:
+            continue
+        if s.startswith(">") or s.startswith("E "):
+            body.append(s[:240])
+        elif re.match(r"^[A-Za-z0-9_./-]+\.py:\d+:\s*\w+", s):
+            body.append(s[:240])
+    flush()
+
+    parts: list[str] = []
+    if failed:
+        parts.append(f"Tests fallidos ({len(failed)}):")
+        parts.extend(f"- {name}" for name in failed[:max_cases])
+    if cases:
+        parts.append("Detalle de fallos:")
+        for name, case_lines in cases[:max_cases]:
+            parts.append(f"[{name}]")
+            parts.extend(case_lines)
+    if not parts:
+        fallback = " ".join(line.strip() for line in lines if line.strip())
+        parts.append(fallback[:max_chars] if fallback else "test falló sin salida")
+    return "\n".join(parts)[:max_chars].rstrip()
+
+
 def module_header(code: str) -> str:
     """Imports y constantes de nivel superior (contexto mínimo, sin el resto del archivo)."""
     tree = ast.parse(code)
@@ -205,7 +260,7 @@ def run_tests(root: Path, test_file: str, timeout: int = 60) -> tuple[bool, int,
         )
     except subprocess.TimeoutExpired:
         return False, 0, 99, "timeout"
-    out = (proc.stdout + proc.stderr)[-1500:]
+    out = (proc.stdout + proc.stderr)[-6000:]
     passed = sum(int(x) for x in re.findall(r"(\d+) passed", out))
     failed = sum(int(x) for x in re.findall(r"(\d+) (?:failed|error)", out))
     return proc.returncode == 0, passed, failed, out
@@ -231,8 +286,11 @@ def run_task(
     sample: bool = True,
     lenient: bool = False,
     context: str = "full",
+    feedback_mode: str = "raw",
 ) -> dict:
     """Bucle: propone N candidatos, mide, y refina desde el mejor parcial."""
+    if feedback_mode not in ("raw", "structured"):
+        raise ValueError(f"feedback_mode inválido: {feedback_mode}")
     name = target_name(task)
     code = task["buggy"]
     fallback = original_signature(code, name) if lenient else None
@@ -280,7 +338,11 @@ def run_task(
             break
         if best["code"]:
             code = best["code"]
-            feedback = best["output"]
+            feedback = (
+                structured_feedback(best["output"])
+                if feedback_mode == "structured"
+                else best["output"]
+            )
     passed = bool(best and best["ok"])
     return {
         "id": task["id"],
@@ -288,6 +350,7 @@ def run_task(
         "function": name,
         "pass": passed,
         "rounds": rounds_used,
+        "feedback_mode": feedback_mode,
         "candidates": len(history),
         "history": history,
         "final_passed": best["passed"] if best else 0,

@@ -3,7 +3,7 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **57**. Modelos: **22** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `hf.co/MenteEAI/MenteE-Code-3B-GGUF:q4_k_m`, `lai-d1d2-3b:latest`, `lai-edits-3b:latest`, `lai-mini-coder-1.7b:latest`, `lai-p5-ck16:latest`, `lai-swe-real-3b:latest`, `lai-t1a-e8-3b:latest`, `lai-v10-3b-chat:latest`, `lai-v10-3b:latest`, `nanbeige/Nanbeige4.3-3B:q4_k_m`, `ollama_chat/lai-mini-coder-1.7b:latest`, `openset-llm`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`, `qwen3:8b`, `refuseless/deepseek-v4.1-flash-fast`, `v10-0.5b`).
+Corridas registradas: **59**. Modelos: **22** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `hf.co/MenteEAI/MenteE-Code-3B-GGUF:q4_k_m`, `lai-d1d2-3b:latest`, `lai-edits-3b:latest`, `lai-mini-coder-1.7b:latest`, `lai-p5-ck16:latest`, `lai-swe-real-3b:latest`, `lai-t1a-e8-3b:latest`, `lai-v10-3b-chat:latest`, `lai-v10-3b:latest`, `nanbeige/Nanbeige4.3-3B:q4_k_m`, `ollama_chat/lai-mini-coder-1.7b:latest`, `openset-llm`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`, `qwen3:8b`, `refuseless/deepseek-v4.1-flash-fast`, `v10-0.5b`).
 
 ## Tabla histórica
 
@@ -66,6 +66,8 @@ Corridas registradas: **57**. Modelos: **22** (`Qwen2.5-0.5B-Instruct`, `gpt-oss
 | 2026-12-25 | `lai-t1a-e8-3b:latest` | ctx 16384, agentless-edits-aggregate | 6 | 0 | 0.0 % | [0.0 % – 39.0 %] | ⚠ preliminar |
 | 2026-12-28 | `lai-mini-coder-1.7b:latest` | ctx 32768, agentless-bash-agent | 6 | 0 | 0.0 % | [0.0 % – 39.0 %] | ⚠ preliminar |
 | 2026-12-28 | `ollama_chat/lai-mini-coder-1.7b:latest` | ctx 40960, mini-swe-agent-native | 6 | 0 | 0.0 % | [0.0 % – 39.0 %] | ⚠ preliminar |
+| 2026-12-28 | `lai-t1a-e8-3b:latest` | ctx 16384, agentless-hint-search | 6 | 2 | 33.3 % | [9.7 % – 70.0 %] | ⚠ preliminar |
+| 2026-12-28 | `lai-t1a-e8-3b:latest` | ctx 16384, agentless-hint-search | 29 | 3 | 10.3 % | [3.6 % – 26.4 %] | ⚠ preliminar |
 
 ## Progreso — `Qwen2.5-0.5B-Instruct`
 
@@ -159,13 +161,15 @@ Los deltas solo son interpretables si las corridas comparten muestra y harness (
 ## Progreso — `lai-t1a-e8-3b:latest`
 
 ```
-Progreso de `lai-t1a-e8-3b:latest` (5 corrida(s) registrada(s))
+Progreso de `lai-t1a-e8-3b:latest` (7 corrida(s) registrada(s))
 
   2026-12-25  t1a-e8-edits-dev6                0/6 = 0.0 % [0.0 % – 39.0 %]  ctx 16384, agentless-edits
   2026-12-25  t1b-edits-multi-dev6             0/6 = 0.0 % [0.0 % – 39.0 %]  (+0.0 pp)  ctx 16384, agentless-edits-multi
   2026-12-25  t1c-edits-repair-dev6            0/6 = 0.0 % [0.0 % – 39.0 %]  (+0.0 pp)  ctx 16384, agentless-edits-repair
   2026-12-25  t1d-edits-selftest-dev6          0/6 = 0.0 % [0.0 % – 39.0 %]  (+0.0 pp)  ctx 16384, agentless-edits-selftest
   2026-12-25  t1e-edits-aggregate-dev6         0/6 = 0.0 % [0.0 % – 39.0 %]  (+0.0 pp)  ctx 16384, agentless-edits-aggregate
+  2026-12-28  t4-hint-dev6                     2/6 = 33.3 % [9.7 % – 70.0 %]  (+33.3 pp)  ctx 16384, agentless-hint-search
+  2026-12-28  t4-hint-n29                      3/29 = 10.3 % [3.6 % – 26.4 %]  (-23.0 pp)  ctx 16384, agentless-hint-search
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```

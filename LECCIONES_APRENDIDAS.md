@@ -1315,3 +1315,22 @@ Dev6: **0/6 resueltas**, 2/6 parches, 4 vacías, 0 infra; 26 min 29 s.
 Ni el arnés propio (T2) ni el nativo (T3) convierten el acierto del test del
 issue en una resolución. Se cierra la línea ≤3B probada; la nota 14 sigue en
 **45**. `DOCS/MEDICION_T3_MINI_SWE_AGENT_2026-12-27.md`.
+
+## 2026-12-28 — T4: pista determinista pasa Dev6, falla n=29 (L-2026-255)
+
+T4 (`hint_search`) pasó Gate C en Dev6 con **2/6 resueltas** (`django-13417`,
+`django-15814`) y 5/6 parches; sin embargo, en n=29 válidas resolvió **3/29**
+(10,3 %; 2 por pista/guarda y 1 por fallback 3B), 22/29 parches, 7 vacías,
+0 infra. Frente al baseline 0/29, McNemar exacto bilateral **p=0,25**: la
+puerta exigía ≥6/29 y p<0,05, por lo que **no se cumple** y **la nota 14 sigue
+en 45/100**. La validación pública solo cubrió Django; los demás repos usaron
+fallback sin señal. Detalle: `DOCS/MEDICION_T4_HINT_SEARCH_2026-12-28.md`.
+
+## 2026-12-28 — T4: desviaciones de pre-registro declaradas (L-2026-256)
+
+El código final de T4 difirió del pre-registro en la forma de generar guardas,
+la cobertura de validación pública (solo Django) y el criterio de fallback
+(3B en vez de menor diff). Las diferencias se documentaron al cerrar la
+corrida; no cambian el veredicto negativo (3/29 < 6/29). Lección: congelar
+código y pre-registro juntos y declarar toda desviación de smoke/Dev6 antes de
+lanzar n=29. Detalle: `DOCS/MEDICION_T4_HINT_SEARCH_2026-12-28.md` §4.

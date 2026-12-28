@@ -12,8 +12,10 @@ Uso:
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -164,6 +166,37 @@ class ExtractPatchTests(unittest.TestCase):
     def test_extracts_between_markers(self):
         stdout = f"noise\n{B}\ndiff --git a/x b/x\n+hello\n{E}\nmore"
         self.assertEqual(run_eval.extract_patch(stdout), "diff --git a/x b/x\n+hello")
+
+    def test_patch_diff_includes_auto_commit_against_base(self):
+        # Regresión 2026-12-24: `lai auto` hace git commit tras editar; si el
+        # diff se toma contra el HEAD nuevo, el parche guardado queda vacío.
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            git = ["git", "-C", str(repo)]
+            subprocess.run(git + ["init", "-q"], check=True)
+            subprocess.run(git + ["config", "user.email", "test@example.com"], check=True)
+            subprocess.run(git + ["config", "user.name", "Test"], check=True)
+            (repo / "app.py").write_text("value = 1\n", encoding="utf-8")
+            subprocess.run(git + ["add", "app.py"], check=True)
+            subprocess.run(git + ["commit", "-qm", "base"], check=True)
+            script = (
+                "set -e; "
+                + run_eval.base_commit_command()
+                + "; printf '\\nvalue = 2\\n' >> app.py; "
+                "git add -A; git commit -qm 'lai: auto commit'; "
+                + run_eval.patch_diff_command()
+            )
+            env = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1"}
+            proc = subprocess.run(
+                ["bash", "-lc", script],
+                cwd=repo,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertIn("diff --git a/app.py b/app.py", proc.stdout)
+            self.assertIn("+value = 2", proc.stdout)
 
     def test_missing_markers_returns_empty(self):
         self.assertEqual(run_eval.extract_patch("just output"), "")
@@ -541,3 +574,42 @@ def test_agentless_extract_json_object():
     data = module.extract_json_object('```json\n{"start_line": 2, "end_line": 3, "new_content": "x"}\n```')
     assert data["start_line"] == 2 and data["new_content"] == "x"
     assert module.extract_json_object("sin json") is None
+
+
+def test_artifact_slug_isolates_arms_and_rejects_blank():
+    import pytest
+    from run_eval import artifact_slug
+
+    assert artifact_slug("lai-v10-3b-chat:latest", None) == "lai-v10-3b-chat_latest"
+    assert artifact_slug("lai-v10-3b-chat:latest", "baseline_n30") == "baseline_n30"
+    assert artifact_slug("lai-v10-3b-chat:latest", "intervencion_n30") == "intervencion_n30"
+    with pytest.raises(ValueError):
+        artifact_slug("m", "   ")
+
+
+def test_no_oracle_hints_hides_fail_to_pass_names():
+    from run_eval import build_task
+
+    instance = {
+        "instance_id": "x",
+        "problem_statement": "Fix parsing.",
+        "FAIL_TO_PASS": ["tests/test_secret.py::test_expected_value"],
+    }
+    exposed = build_task(instance, include_test_hint=True)
+    hidden = build_task(instance, include_test_hint=False)
+    assert "tests/test_secret.py::test_expected_value" in exposed
+    assert "These tests currently fail" in exposed
+    assert "tests/test_secret.py::test_expected_value" not in hidden
+    assert "These tests currently fail" not in hidden
+    assert "Fix parsing." in hidden
+
+
+def test_oracle_test_command_respects_protocol_flag():
+    from run_eval import oracle_test_command
+
+    instance = {
+        "instance_id": "x",
+        "FAIL_TO_PASS": ["tests/test_a.py::test_one"],
+    }
+    assert "pytest" in oracle_test_command(instance, include_test_hint=True)
+    assert oracle_test_command(instance, include_test_hint=False) is None

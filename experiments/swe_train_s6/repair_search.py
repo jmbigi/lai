@@ -8,6 +8,8 @@ agregación de resultados.
 Modos:
   - `single`: una propuesta greedy, sin feedback (ablación).
   - `search`: N candidatos por ronda + feedback de tests, R rondas.
+  - `retry`: 1 propuesta greedy + 1 reintento greedy con feedback
+    (`--feedback raw|structured`).
 """
 
 from __future__ import annotations
@@ -22,6 +24,17 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO / "swebench"))
 
 import scoped_repair as sr  # noqa: E402
+
+
+def effective_budget(mode: str, samples: int, rounds: int) -> tuple[int, int]:
+    """Presupuesto real por tarea: `single` y `retry` son greedy (1 muestra)."""
+    if mode == "search":
+        return samples, rounds
+    if mode == "retry":
+        return 1, 2
+    if mode == "single":
+        return 1, 1
+    raise ValueError(f"modo inválido: {mode}")
 
 
 class Generator:
@@ -93,7 +106,13 @@ def main() -> int:
     parser.add_argument("--device", default="cuda", choices=["cpu", "cuda"])
     parser.add_argument("--load-in-4bit", action="store_true")
     parser.add_argument("--tasks", default=str(HERE / "heldout_s6b.jsonl"))
-    parser.add_argument("--mode", default="search", choices=["single", "search"])
+    parser.add_argument("--mode", default="search", choices=["single", "search", "retry"])
+    parser.add_argument(
+        "--feedback",
+        default="raw",
+        choices=["raw", "structured"],
+        help="Formato del feedback de tests entre rondas",
+    )
     parser.add_argument("--samples", type=int, default=4)
     parser.add_argument("--rounds", type=int, default=2)
     parser.add_argument("--limit", type=int, default=0)
@@ -114,21 +133,19 @@ def main() -> int:
         tasks = tasks[: args.limit]
 
     gen = Generator(args.model, args.adapter, args.device, args.load_in_4bit)
+    eff_samples, eff_rounds = effective_budget(args.mode, args.samples, args.rounds)
+    sample = args.mode == "search"
     rows = []
     for task in tasks:
-        if args.mode == "search":
-            samples, rounds, sample = args.samples, args.rounds, True
-        else:
-            # Ablación: una sola propuesta greedy, sin feedback ni segunda ronda.
-            samples, rounds, sample = 1, 1, False
         row = sr.run_task(
             task,
             gen,
-            samples=samples,
-            rounds=rounds,
+            samples=eff_samples,
+            rounds=eff_rounds,
             sample=sample,
             lenient=args.lenient,
             context=args.context,
+            feedback_mode=args.feedback,
         )
         rows.append(row)
         print(
@@ -147,8 +164,11 @@ def main() -> int:
         "model": args.model,
         "adapter": args.adapter,
         "mode": args.mode,
-        "samples": args.samples,
-        "rounds": args.rounds,
+        "feedback": args.feedback,
+        "samples": eff_samples,
+        "rounds": eff_rounds,
+        "requested_samples": args.samples,
+        "requested_rounds": args.rounds,
         "n": len(rows),
         "passed": solved,
         "pass_rate": solved / len(rows) if rows else 0.0,

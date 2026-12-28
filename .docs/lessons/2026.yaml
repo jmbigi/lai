@@ -4567,3 +4567,37 @@
     excepcion declarada, no repetir el mismo modelo/arnes.
   estado: implementada
   fecha: 2026-12-27
+- id: L-2026-255
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: reparacion-determinista
+  problema: >-
+    T4 (hint_search) paso Gate C en Dev6 con 2/6 resueltas exactas por pista o
+    guarda, pero en n=29 solo resolvio 3/29: 2 por pista/guarda (django-13417,
+    django-15814) y 1 por fallback 3B (scikit-learn-13439); 22/29 parches, 7
+    vacias, 0 infra. McNemar exacto bilateral p=0,25 frente a baseline 0/29.
+    La validacion publica solo cubrio Django; el resto de repos no tuvo senal.
+  recomendacion: >-
+    No subir la nota 14 con 3/29 ni declarar mejora por pasar Dev6: la puerta
+    exige >=6/29 con p<0,05. Mantener 14 en 45 y no escalar el modelo. Si se
+    continua, ampliar la senal publica a mas repositorios y pre-registrar la
+    implementacion final antes de Dev6 sin cambiar reglas durante el smoke.
+  estado: implementada
+  fecha: 2026-12-28
+- id: L-2026-256
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: rigor-metodologico
+  problema: >-
+    En T4 el pre-registro describia guardas y fallback distintos del codigo
+    final usado en n=29: la guarda final usa pares en mayusculas y prefijos de
+    la condicion de ordering, los repos sin suite publica no tienen senal y
+    el fallback 3B sustituye a la regla de menor diff. Las diferencias se
+    detectaron al cerrar la corrida.
+  recomendacion: >-
+    Congelar codigo y pre-registro juntos con hash antes de cada corrida;
+    documentar cualquier cambio de smoke/Dev6 como desviacion antes de lanzar
+    n=29 y reflejarlo en la medicion final. Nunca reescribir el pre-registro en
+    silencio ni ocultar desviaciones aunque el resultado sea negativo.
+  estado: implementada
+  fecha: 2026-12-28

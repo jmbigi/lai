@@ -43,3 +43,15 @@ def test_buggy_baseline_fails() -> None:
     root = scoped_repair.materialize(TASK, TASK["buggy"])
     ok, _passed, failed, _out = scoped_repair.run_tests(root, TASK["test_file"])
     assert not ok and failed > 0
+
+
+def test_effective_budget_matches_mode() -> None:
+    assert repair_search.effective_budget("single", 4, 3) == (1, 1)
+    assert repair_search.effective_budget("retry", 4, 3) == (1, 2)
+    assert repair_search.effective_budget("search", 4, 3) == (4, 3)
+    try:
+        repair_search.effective_budget("otro", 4, 3)
+    except ValueError as exc:
+        assert "modo" in str(exc)
+    else:
+        raise AssertionError("debió rechazar un modo desconocido")

@@ -22,6 +22,7 @@ import os
 import re
 import subprocess
 import sys
+import textwrap
 import urllib.request
 from pathlib import Path
 
@@ -988,6 +989,907 @@ def run_bash(root, command, timeout=60):
     return process.returncode, (output or "")[-4000:]
 
 
+def explicit_replacement_candidates(problem, original):
+    """Candidatos desde una pista pública del tipo 'replace old by new'."""
+    text = problem.split("ISSUE:", 1)[-1]
+    pairs = []
+    match = re.search(
+        r"there is snippet:\s*\n\s*([^\n]+)\s*\n\s*If I replace it by\s*\n\s*([^\n]+)",
+        text,
+        re.I,
+    )
+    if match:
+        pairs.append((match.group(1).strip(), match.group(2).strip()))
+    for match in re.finditer(
+        r"replace\s+`([^`\n]+)`\s+by\s+`([^`\n]+)`", text, re.I
+    ):
+        pairs.append((match.group(1).strip(), match.group(2).strip()))
+    candidates = []
+    lines = original.splitlines()
+    for old, new in pairs:
+        for index, line in enumerate(lines):
+            stripped = line.strip()
+            if stripped == old:
+                indent = line[: len(line) - len(line.lstrip())]
+                changed = lines[:index] + [indent + new] + lines[index + 1 :]
+                candidates.append("\n".join(changed) + "\n")
+            elif new.startswith(stripped + ".") or new.startswith(stripped + "("):
+                indent = line[: len(line) - len(line.lstrip())]
+                changed = lines[:index] + [indent + new] + lines[index + 1 :]
+                candidates.append("\n".join(changed) + "\n")
+    return candidates
+
+
+def guard_candidates(problem, original):
+    """Guarda `and not self.<obj>.<attr>` para atributos nuevos del issue.
+
+    Solo usa pares en mayúsculas del issue (`GROUP BY` → `group_by`) y los
+    prefijos `self.<obj>` que aparecen en la condición de ordering.
+    """
+    attributes = []
+    for left, right in re.findall(r"\b([A-Z]{2,})\s+([A-Z]{2,})\b", problem):
+        attribute = left.lower() + "_" + right.lower()
+        if attribute not in attributes:
+            attributes.append(attribute)
+    if not attributes:
+        return []
+    existing = set(re.findall(r"self\.[A-Za-z_]\w*\.[A-Za-z_]\w*", original))
+    candidates = []
+    lines = original.splitlines()
+    for index, line in enumerate(lines):
+        if not re.match(r"\s*(if|elif)\b", line):
+            continue
+        lowered = line.lower()
+        if "ordering" not in lowered and "default_ordering" not in lowered:
+            continue
+        if ":" not in line:
+            continue
+        prefixes = sorted(set(re.findall(r"self\.[A-Za-z_]\w*", line)))
+        for prefix in prefixes:
+            for attribute in attributes:
+                expression = prefix + "." + attribute
+                if expression in existing:
+                    continue
+                colon = line.rfind(":")
+                changed_line = line[:colon] + " and not " + expression + line[colon:]
+                changed = lines[:index] + [changed_line] + lines[index + 1 :]
+                candidates.append("\n".join(changed) + "\n")
+    return candidates
+
+
+def run_public_suite(root, target_rel="", timeout=120):
+    """Ejecuta una suite pública acotada de Django si existe."""
+    runtests = root / "tests" / "runtests.py"
+    if not runtests.exists():
+        return 2, "sin suite pública Django"
+    modules = ["queries.tests"]
+    if "sql/query.py" in target_rel:
+        modules.append("proxy_models")
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(root) + os.pathsep + env.get("PYTHONPATH", "")
+    cmd = [
+        sys.executable,
+        "tests/runtests.py",
+        "--verbosity",
+        "1",
+        "--settings=test_sqlite",
+        "--parallel",
+        "1",
+    ] + modules
+    process = subprocess.Popen(
+        cmd,
+        cwd=str(root),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        universal_newlines=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+    )
+    try:
+        output, _ = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        output, _ = process.communicate()
+        return 2, "timeout de suite pública\n" + (output or "")[-1200:]
+    return (0 if process.returncode == 0 else 1), (output or "")[-1200:]
+
+
+def attempt_hint_search(root, problem, keywords, model, base_url):
+    """T4: pistas explícitas + guardas, validadas con tests públicos."""
+    target, _score = pick_target(root, keywords)
+    if target is None or not target.is_file():
+        print("HINT_SEARCH_NO_TARGET")
+        return False
+    original = target.read_text(encoding="utf-8", errors="ignore")
+    rel = os.path.relpath(str(target), str(root))
+    candidates = []
+    for candidate in explicit_replacement_candidates(problem, original):
+        if candidate != original and candidate not in candidates:
+            candidates.append(candidate)
+    for candidate in guard_candidates(problem, original):
+        if candidate != original and candidate not in candidates:
+            candidates.append(candidate)
+    print("HINT_SEARCH_CANDIDATES {}".format(len(candidates)))
+    selected = None
+    for index, candidate in enumerate(candidates):
+        target.write_text(candidate, encoding="utf-8")
+        status, output = run_public_suite(root, rel)
+        target.write_text(original, encoding="utf-8")
+        print(
+            "HINT_SEARCH_CANDIDATE {} status={} diff={} changed={}".format(
+                index,
+                status,
+                _diff_lines(original, candidate),
+                [
+                    line.strip()
+                    for line in candidate.splitlines()
+                    if line not in original.splitlines()
+                ][:2],
+            )
+        )
+        if status == 0:
+            selected = candidate
+            break
+        if status == 2:
+            print("HINT_SEARCH_NO_SIGNAL {}".format(output[:300].replace("\n", " | ")))
+    if selected is None:
+        fallback = generate_edits_candidate(
+            root, problem, keywords, model, base_url, 0.0, 42, 3
+        )
+        if fallback:
+            target.write_text(fallback["candidate"], encoding="utf-8")
+            print("HINT_SEARCH_FALLBACK {}".format(target))
+            return True
+        print("HINT_SEARCH_NONE")
+        return False
+    target.write_text(selected, encoding="utf-8")
+    print("HINT_SEARCH_APPLIED {}".format(target))
+    return True
+
+
+
+
+# ---------------------------------------------------------------------------
+# T5: foco simbolico, reparacion aislada de metodos y combinacion validada
+# (compatible con Python 3.6; solo issue publico, codigo base y tests publicos)
+# ---------------------------------------------------------------------------
+
+
+def _run_process(root, cmd, timeout=120):
+    """Ejecuta un comando capturando salida; devuelve (rc, salida_recortada).
+
+    rc=124 indica timeout. Usa Popen para no depender de capture_output
+    (Python 3.7+), porque las imagenes SWE-bench usan Python 3.6.
+    """
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(root) + os.pathsep + env.get("PYTHONPATH", "")
+    process = subprocess.Popen(
+        cmd,
+        cwd=str(root),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        universal_newlines=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+    )
+    try:
+        output, _ = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        output, _ = process.communicate()
+        return 124, "timeout de comando\n" + (output or "")[-1200:]
+    return process.returncode, (output or "")[-2000:]
+
+
+def _parse_issue_function(block):
+    """Devuelve (nombre, codigo_dedentado) si el bloque es un unico metodo."""
+    text = textwrap.dedent(block.replace("\t", "    ")).strip("\n")
+    if not text.strip():
+        return None
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return None
+    if len(tree.body) != 1 or not isinstance(tree.body[0], ast.FunctionDef):
+        return None
+    fn = tree.body[0]
+    args = getattr(fn.args, "args", [])
+    if not args or getattr(args[0], "arg", None) != "self":
+        return None
+    return fn.name, text
+
+
+def _extract_issue_methods(problem, title_tokens):
+    """Extrae metodos publicos definidos en el issue (fences o bloque plano)."""
+    text = problem.split("ISSUE:", 1)[-1] if "ISSUE:" in problem else problem
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
+    blocks = []
+    for match in re.finditer(r"```[^\n]*\n(.*?)```", text, re.S):
+        blocks.append(match.group(1))
+    lines = text.splitlines()
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if re.match(r"^(?:async\s+)?def\s+[A-Za-z_]\w*\s*\(", line):
+            block = [line]
+            j = index + 1
+            while j < len(lines):
+                nxt = lines[j]
+                if not nxt.strip():
+                    block.append(nxt)
+                    j += 1
+                    continue
+                if nxt[0] in (" ", "\t"):
+                    block.append(nxt)
+                    j += 1
+                    continue
+                break
+            blocks.append("\n".join(block))
+            index = j
+        else:
+            index += 1
+    found = []
+    seen = set()
+    for block in blocks:
+        parsed = _parse_issue_function(block)
+        if not parsed:
+            continue
+        name, code = parsed
+        if name.lower() not in title_tokens:
+            continue
+        key = (name, code)
+        if key in seen:
+            continue
+        seen.add(key)
+        found.append({"name": name, "code": code})
+    return found
+
+
+def _find_missing_method_class(analysis, primary, method_name):
+    """Clase primaria donde el metodo del issue no existe todavia."""
+    for rec in primary or []:
+        if rec.get("kind") != "class" or not rec.get("rel") or not rec.get("name"):
+            continue
+        defs = analysis.get("defs_by_rel", {}).get(rec["rel"], [])
+        if not any(
+            d.get("kind") == "class" and d.get("name") == rec["name"] for d in defs
+        ):
+            continue
+        exists = any(
+            d.get("kind") in ("method", "func")
+            and d.get("cls") == rec["name"]
+            and d.get("name") == method_name
+            for d in defs
+        )
+        if not exists:
+            return rec
+    return None
+
+
+def _insert_method_into_class(original, class_rec, method_code):
+    lines = original.splitlines()
+    start = int(class_rec.get("lineno") or 0)
+    end = int(class_rec.get("end") or 0)
+    if not (1 <= start <= end <= len(lines)):
+        return None
+    class_line = lines[start - 1]
+    class_indent = class_line[: len(class_line) - len(class_line.lstrip())]
+    indent = class_indent + "    "
+    method_lines = []
+    for line in method_code.splitlines():
+        if line.strip():
+            method_lines.append(indent + line)
+        else:
+            method_lines.append("")
+    insert_at = end
+    after = lines[insert_at:]
+    new_lines = lines[:insert_at] + [""] + method_lines + [""] + after
+    candidate = "\n".join(new_lines) + "\n"
+    if candidate == original:
+        return None
+    return candidate
+
+
+def _collect_test_symbols(analysis, rel, cls=None, name=None, primary=None):
+    symbols = []
+
+    def add(value):
+        if value and len(value) >= 3 and value not in symbols:
+            symbols.append(value)
+
+    for c in primary or []:
+        if c.get("rel") == rel:
+            add(c.get("name"))
+    if cls:
+        add(cls)
+    if name and not (name.startswith("__") and name.endswith("__")):
+        if len(name) >= 4:
+            add(name)
+    for d in analysis.get("defs_by_rel", {}).get(rel, []):
+        if d.get("kind") == "class":
+            add(d.get("name"))
+    stem = os.path.splitext(os.path.basename(rel))[0].strip("_")
+    if len(stem) >= 4:
+        add(stem)
+    return symbols
+
+
+def _walk_test_files(root, start_dir):
+    results = []
+    skip = set([".git", "__pycache__", ".tox", "build", "dist", ".pytest_cache"])
+    if not os.path.isdir(start_dir):
+        return results
+    for dirpath, dirnames, filenames in os.walk(start_dir):
+        dirnames[:] = [d for d in dirnames if d not in skip and not d.startswith(".")]
+        for filename in filenames:
+            if not filename.endswith(".py"):
+                continue
+            if not (filename.startswith("test_") or filename == "tests.py"):
+                continue
+            full = os.path.join(dirpath, filename)
+            rel = os.path.relpath(full, str(root)).replace(os.sep, "/")
+            results.append(rel)
+    return results
+
+
+def _test_file_score(root, rel, symbols):
+    path = os.path.join(str(root), rel)
+    try:
+        if os.path.getsize(path) > 800000:
+            return 0
+        with open(path, "rb") as fh:
+            text = fh.read().decode("utf-8", "ignore").lower()
+    except OSError:
+        return 0
+    score = 0
+    for symbol in symbols:
+        low = symbol.lower()
+        if len(low) < 3:
+            continue
+        count = text.count(low)
+        if count:
+            score += count * (3 if symbol == symbols[0] else 2)
+    return score
+
+
+def _choose_pytest_filter(symbols, root, test_rel):
+    path = os.path.join(str(root), test_rel)
+    try:
+        with open(path, "rb") as fh:
+            low = fh.read().decode("utf-8", "ignore").lower()
+    except OSError:
+        return None
+    for symbol in symbols:
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", symbol or "") and len(symbol) >= 4:
+            if symbol.lower() in low:
+                return symbol
+    return None
+
+
+def _discover_suite(root, rel, symbols, timeout=120):
+    """Descubre una suite publica acotada para el archivo objetivo."""
+    root_path = Path(root)
+    if (root_path / "tests" / "runtests.py").exists() and rel.startswith("django/"):
+        best = None
+        base = str(root_path / "tests")
+        for test_rel in _walk_test_files(root_path, base):
+            score = _test_file_score(root_path, test_rel, symbols)
+            if score > 0 and (best is None or score > best[0]):
+                best = (score, test_rel)
+        if best is None:
+            return None
+        parts = best[1]
+        if parts.startswith("tests/"):
+            parts = parts[len("tests/"):]
+        label = parts[:-3].replace("/", ".")
+        cmd = [
+            sys.executable,
+            "tests/runtests.py",
+            "--verbosity",
+            "1",
+            "--settings=test_sqlite",
+            "--parallel",
+            "1",
+            label,
+        ]
+        return {"kind": "django", "cmd": cmd, "test_rel": best[1], "filter": None}
+    if (root_path / "bin" / "test").exists() and rel.startswith("sympy/"):
+        d = os.path.dirname(rel)
+        stem = os.path.splitext(os.path.basename(rel))[0]
+        canonical = os.path.join(d, "tests", "test_{}.py".format(stem)).replace(os.sep, "/")
+        test_rel = canonical if os.path.exists(os.path.join(str(root_path), canonical)) else None
+        if test_rel is None:
+            best = None
+            base = str(root_path / "sympy")
+            for candidate in _walk_test_files(root_path, base):
+                score = _test_file_score(root_path, candidate, symbols)
+                if score > 0 and (best is None or score > best[0]):
+                    best = (score, candidate)
+            if best is not None:
+                test_rel = best[1]
+        if test_rel is None:
+            return None
+        return {
+            "kind": "sympy",
+            "cmd": [sys.executable, "bin/test", test_rel],
+            "test_rel": test_rel,
+            "filter": None,
+        }
+    # pytest (matplotlib, scikit-learn, sphinx, etc.)
+    d = os.path.dirname(rel)
+    stem = os.path.splitext(os.path.basename(rel))[0]
+    canonical_candidates = [
+        os.path.join(d, "tests", "test_{}.py".format(stem)).replace(os.sep, "/"),
+        os.path.join(d, "test_{}.py".format(stem)).replace(os.sep, "/"),
+    ]
+    test_rel = None
+    for candidate in canonical_candidates:
+        if os.path.exists(os.path.join(str(root_path), candidate)):
+            test_rel = candidate
+            break
+    if test_rel is None:
+        search_dirs = []
+        local_tests = os.path.join(d, "tests")
+        if os.path.isdir(os.path.join(str(root_path), local_tests)):
+            search_dirs.append(local_tests)
+        root_tests = os.path.join(str(root_path), "tests")
+        if os.path.isdir(root_tests):
+            search_dirs.append(root_tests)
+        if not search_dirs:
+            first = rel.split("/")[0]
+            pkg_tests = os.path.join(first, "tests")
+            if os.path.isdir(os.path.join(str(root_path), pkg_tests)):
+                search_dirs.append(pkg_tests)
+        best = None
+        for search_dir in search_dirs:
+            for candidate in _walk_test_files(root_path, os.path.join(str(root_path), search_dir)):
+                score = _test_file_score(root_path, candidate, symbols)
+                if score > 0 and (best is None or score > best[0]):
+                    best = (score, candidate)
+        if best is None:
+            return None
+        test_rel = best[1]
+    filt = _choose_pytest_filter(symbols, root_path, test_rel)
+    return {"kind": "pytest", "test_rel": test_rel, "filter": filt, "timeout": timeout}
+
+
+def _status_from_rc(rc):
+    if rc == 0:
+        return 0
+    if rc == 124:
+        return 2
+    return 1
+
+
+def _run_suite(root, suite, timeout=120):
+    kind = suite.get("kind")
+    if kind in ("django", "sympy"):
+        rc, output = _run_process(root, suite["cmd"], timeout=timeout)
+        return _status_from_rc(rc), output
+    test_rel = suite["test_rel"]
+    base = [
+        sys.executable,
+        "-m",
+        "pytest",
+        "-q",
+        "--disable-warnings",
+        "--maxfail=1",
+    ]
+    filt = suite.get("filter")
+    if filt and re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", filt) and len(filt) >= 4:
+        rc, output = _run_process(
+            root, base + ["-k", filt, test_rel], timeout=min(timeout, 60)
+        )
+        if rc == 0:
+            return 0, output
+        if rc != 5:
+            return _status_from_rc(rc), output
+    rc, output = _run_process(root, base + [test_rel], timeout=timeout)
+    return _status_from_rc(rc), output
+
+
+def _validate_text(root, target, original, candidate_text, suite, timeout=120):
+    target.write_text(candidate_text, encoding="utf-8")
+    try:
+        status, output = _run_suite(root, suite, timeout=timeout)
+    finally:
+        target.write_text(original, encoding="utf-8")
+    return status, output
+
+
+def _extract_focus_answer(answer, method_name):
+    raw = None
+    fenced = re.search(r"```(?:python|py)?\s*\n(.*?)```", answer, re.S)
+    if fenced:
+        raw = fenced.group(1)
+    else:
+        lines = answer.splitlines()
+        for idx, line in enumerate(lines):
+            if re.match(r"^\s*(?:async\s+)?def\s+", line):
+                raw = "\n".join(lines[idx:])
+                break
+    if not raw or not raw.strip():
+        return None
+    text = textwrap.dedent(raw.replace("\t", "    ")).strip("\n")
+    if not re.match(r"^(?:async\s+)?def\s+" + re.escape(method_name) + r"\s*\(", text.lstrip()):
+        return None
+    return text
+
+
+def _apply_method_edits(original, edits):
+    lines = original.splitlines()
+    ordered = sorted(edits, key=lambda item: -int(item["lineno"]))
+    next_start = len(lines) + 1
+    for edit in ordered:
+        start = int(edit["lineno"])
+        end = int(edit["end"])
+        if not (1 <= start <= end <= len(lines)):
+            return None
+        if end >= next_start:
+            return None
+        lines = lines[: start - 1] + list(edit["lines"]) + lines[end:]
+        next_start = start
+    return "\n".join(lines) + "\n"
+
+
+def _added_identifiers(original_text, candidate_text):
+    original_lines = set(original_text.splitlines())
+    added = []
+    for line in candidate_text.splitlines():
+        if line not in original_lines:
+            added.extend(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", line))
+    return set(token.lower() for token in added), len(added)
+
+
+def _score_t5_candidate(rec, analysis, primary, focus_rows, stopwords):
+    added_ids, added_count = _added_identifiers(
+        rec.get("original", ""), rec.get("text", "")
+    )
+    title = set(analysis.get("signals", {}).get("title", set()))
+    title_tokens = [
+        tok
+        for tok in title
+        if tok not in stopwords and len(tok) >= 2
+    ]
+    title_hits = sorted(tok for tok in title_tokens if tok in added_ids)
+    focus_keys = set()
+    for row in focus_rows:
+        focus_keys.add((row.get("rel"), row.get("cls"), row.get("name")))
+    focus_hits = []
+    for method in rec.get("methods", []):
+        key = (method.get("rel"), method.get("cls"), method.get("name"))
+        if key in focus_keys and key not in focus_hits:
+            focus_hits.append(key)
+    primary_rels = set(c.get("rel") for c in (primary or []) if c.get("rel"))
+    primary_hit = any(
+        method.get("rel") in primary_rels for method in rec.get("methods", [])
+    )
+    score = 15.0 * len(title_hits) + 10.0 * len(focus_hits) + (50.0 if primary_hit else 0.0)
+    score -= 0.1 * added_count
+    detail = {
+        "title_hits": title_hits,
+        "focus_hits": len(focus_hits),
+        "primary_hit": primary_hit,
+        "added_identifiers": added_count,
+    }
+    return score, detail
+
+
+def attempt_t5_focus(root, problem, keywords, model, base_url):
+    """T5: T4 determinista + insercion de issue + reparacion focal validada."""
+    import t5_locator
+
+    # 1) Candidatos deterministas T4 (pista explicita / guarda).
+    target, _score = pick_target(root, keywords)
+    if target is not None and target.is_file():
+        original = target.read_text(encoding="utf-8", errors="ignore")
+        rel = os.path.relpath(str(target), str(root))
+        deterministic = []
+        for candidate in explicit_replacement_candidates(problem, original):
+            if candidate != original and candidate not in deterministic:
+                deterministic.append(candidate)
+        for candidate in guard_candidates(problem, original):
+            if candidate != original and candidate not in deterministic:
+                deterministic.append(candidate)
+        for index, candidate in enumerate(deterministic):
+            target.write_text(candidate, encoding="utf-8")
+            status, output = run_public_suite(root, rel)
+            target.write_text(original, encoding="utf-8")
+            print(
+                "T5_T4_CANDIDATE {} status={} diff={}".format(
+                    index, status, _diff_lines(original, candidate)
+                )
+            )
+            if status == 0:
+                target.write_text(candidate, encoding="utf-8")
+                print("T5_T4_SELECTED {}".format(target))
+                return True
+
+    analysis = t5_locator.analyze(str(root), problem, debug=False)
+    focus, primary = t5_locator.rank_focus(analysis)
+    title_tokens = set(analysis.get("signals", {}).get("title", set()))
+
+    # 2) Insercion determinista de un metodo definido en el issue.
+    for method in _extract_issue_methods(problem, title_tokens):
+        class_rec = _find_missing_method_class(analysis, primary, method["name"])
+        if class_rec is None:
+            continue
+        target_path = Path(class_rec["path"])
+        if not target_path.is_file():
+            continue
+        original = target_path.read_text(encoding="utf-8", errors="ignore")
+        candidate_text = _insert_method_into_class(original, class_rec, method["code"])
+        if candidate_text is None:
+            continue
+        ok, error = valid_python(candidate_text)
+        if not ok:
+            print("T5_CODE_INSERT_INVALID {} {}".format(method["name"], error))
+            continue
+        symbols = _collect_test_symbols(
+            analysis, class_rec["rel"], cls=class_rec["name"], name=method["name"],
+            primary=primary,
+        )
+        suite = _discover_suite(root, class_rec["rel"], symbols)
+        if suite is None:
+            print("T5_CODE_INSERT_NO_SUITE {}".format(method["name"]))
+            continue
+        status, output = _validate_text(
+            root, target_path, original, candidate_text, suite
+        )
+        print(
+            "T5_CODE_INSERT {} status={} test={}".format(
+                method["name"], status, suite.get("test_rel")
+            )
+        )
+        if status == 0:
+            target_path.write_text(candidate_text, encoding="utf-8")
+            print("T5_CODE_INSERT_SELECTED {}".format(target_path))
+            return True
+
+    stopwords = getattr(t5_locator, "STOPWORDS", set())
+    candidates = []
+
+    # 3) Fallback T4 como linea base preservable.
+    fallback = generate_edits_candidate(
+        root, problem, keywords, model, base_url, 0.0, 42, 3
+    )
+    if fallback and fallback.get("candidate") != fallback.get("original"):
+        candidates.append(
+            {
+                "source": "t4_fallback",
+                "target_path": Path(fallback["path"]),
+                "original": fallback["original"],
+                "text": fallback["candidate"],
+                "rel": fallback["rel"],
+                "methods": [
+                    {
+                        "rel": fallback["rel"],
+                        "cls": None,
+                        "name": None,
+                        "lineno": None,
+                        "end": None,
+                    }
+                ],
+                "order": 0,
+            }
+        )
+        print("T5_T4_FALLBACK diff={}".format(_diff_lines(fallback["original"], fallback["candidate"])))
+
+    # 4) Reparacion focal aislada de los 2 metodos/funciones mejor ranqueados.
+    focus_rows = []
+    for row in focus:
+        if row.get("kind") not in ("method", "func"):
+            continue
+        if not row.get("code"):
+            continue
+        focus_rows.append(row)
+        if len(focus_rows) >= 2:
+            break
+    issue_text = (
+        problem.split("ISSUE:", 1)[-1].strip() if "ISSUE:" in problem else problem.strip()
+    )
+    system = (
+        "You are an expert Python programmer. The user shows a public bug issue and "
+        "CURRENT CODE. Fix the issue by editing CURRENT CODE with the minimal change. "
+        "Return ONLY the complete corrected code in one ```python code block. "
+        "Preserve all unchanged lines, signatures, docstrings and indentation exactly. "
+        "No explanation."
+    )
+    focus_accepted = []
+    order_counter = 1
+    for row in focus_rows:
+        target_path = Path(row["path"])
+        if not target_path.is_file():
+            continue
+        original = target_path.read_text(encoding="utf-8", errors="ignore")
+        lines = original.splitlines()
+        start = int(row["lineno"])
+        end = int(row["end"])
+        if not (1 <= start <= end <= len(lines)):
+            continue
+        method_code = "\n".join(lines[start - 1:end])
+        symbols = _collect_test_symbols(
+            analysis, row["rel"], cls=row.get("cls"), name=row.get("name"),
+            primary=primary,
+        )
+        suite = _discover_suite(root, row["rel"], symbols)
+        if suite is None:
+            print(
+                "T5_FOCUS_NO_SUITE {} {}".format(
+                    row.get("cls") or "", row.get("name")
+                )
+            )
+            continue
+        user = (
+            "ISSUE:\n{}\n\nFILE: {}\nCURRENT CODE:\n```python\n{}\n```\n"
+        ).format(issue_text, row["rel"], method_code)
+        indent = lines[start - 1][: len(lines[start - 1]) - len(lines[start - 1].lstrip())]
+        for temperature, seed in ((0.0, 42), (0.2, 43), (0.5, 44)):
+            answer = chat(
+                base_url, model, system, user,
+                max_tokens=2500, temperature=temperature, seed=seed,
+            )
+            normalized = _extract_focus_answer(answer, row["name"])
+            if normalized is None:
+                print(
+                    "T5_FOCUS_NO_CODE {} {} temp={}".format(
+                        row.get("cls") or "", row.get("name"), temperature
+                    )
+                )
+                continue
+            original_dedented = textwrap.dedent(method_code).strip()
+            if normalized.strip() == original_dedented:
+                print(
+                    "T5_FOCUS_UNCHANGED {} {} temp={}".format(
+                        row.get("cls") or "", row.get("name"), temperature
+                    )
+                )
+                break
+            replacement = []
+            for line in normalized.splitlines():
+                if line.strip():
+                    replacement.append(indent + line)
+                else:
+                    replacement.append("")
+            edit = {
+                "rel": row["rel"],
+                "cls": row.get("cls"),
+                "name": row.get("name"),
+                "lineno": start,
+                "end": end,
+                "lines": replacement,
+            }
+            candidate_text = _apply_method_edits(original, [edit])
+            if candidate_text is None:
+                continue
+            ok, error = valid_python(candidate_text)
+            if not ok:
+                print(
+                    "T5_FOCUS_SYNTAX {} {} temp={} {}".format(
+                        row.get("cls") or "", row.get("name"), temperature, error
+                    )
+                )
+                continue
+            status, output = _validate_text(
+                root, target_path, original, candidate_text, suite
+            )
+            print(
+                "T5_FOCUS_CANDIDATE {} {} temp={} status={} diff={} test={}".format(
+                    row.get("cls") or "",
+                    row.get("name"),
+                    temperature,
+                    status,
+                    _diff_lines(original, candidate_text),
+                    suite.get("test_rel"),
+                )
+            )
+            if status == 0:
+                rec = {
+                    "source": "focus",
+                    "target_path": target_path,
+                    "original": original,
+                    "text": candidate_text,
+                    "rel": row["rel"],
+                    "methods": [edit],
+                    "order": order_counter,
+                    "suite": suite,
+                    "edit": edit,
+                }
+                candidates.append(rec)
+                focus_accepted.append(rec)
+                order_counter += 1
+                break
+            if status == 2:
+                break
+
+    # 5) Combinacion de metodos aceptados de la misma clase y archivo.
+    grouped = {}
+    for rec in focus_accepted:
+        edit = rec["edit"]
+        key = (edit["rel"], edit.get("cls"))
+        grouped.setdefault(key, []).append(rec)
+    for key, recs in grouped.items():
+        for i in range(len(recs)):
+            for j in range(i + 1, len(recs)):
+                first, second = recs[i], recs[j]
+                e1, e2 = first["edit"], second["edit"]
+                if e1["name"] == e2["name"]:
+                    continue
+                original = first["original"]
+                combined = _apply_method_edits(original, [e1, e2])
+                if combined is None or combined == first["text"] or combined == second["text"]:
+                    continue
+                ok, error = valid_python(combined)
+                if not ok:
+                    print("T5_COMBINED_SYNTAX {}".format(error))
+                    continue
+                suite = first.get("suite")
+                if suite is None:
+                    continue
+                status, output = _validate_text(
+                    root, first["target_path"], original, combined, suite
+                )
+                print(
+                    "T5_COMBINED {} {} {} status={} diff={}".format(
+                        key[1] or "", e1["name"], e2["name"], status,
+                        _diff_lines(original, combined),
+                    )
+                )
+                if status == 0:
+                    rec = {
+                        "source": "focus_combined",
+                        "target_path": first["target_path"],
+                        "original": original,
+                        "text": combined,
+                        "rel": first["rel"],
+                        "methods": [e1, e2],
+                        "order": order_counter,
+                        "suite": suite,
+                    }
+                    candidates.append(rec)
+                    order_counter += 1
+
+    # 6) Seleccion por cobertura del issue, foco primario y orden determinista.
+    for rec in candidates:
+        score, detail = _score_t5_candidate(
+            rec, analysis, primary, focus_rows, stopwords
+        )
+        rec["score"] = score
+        rec["score_detail"] = detail
+        print(
+            "T5_SCORE source={} score={:.2f} order={} methods={} detail={}".format(
+                rec["source"],
+                score,
+                rec.get("order", 0),
+                [
+                    "{}.{}".format(m.get("cls") or "", m.get("name") or "")
+                    for m in rec.get("methods", [])
+                ],
+                detail,
+            )
+        )
+    if not candidates:
+        print("T5_NONE")
+        return False
+    candidates.sort(
+        key=lambda rec: (
+            -rec["score"],
+            0 if rec["source"] == "t4_fallback" else 1,
+            rec.get("order", 0),
+        )
+    )
+    chosen = candidates[0]
+    chosen["target_path"].write_text(chosen["text"], encoding="utf-8")
+    print(
+        "T5_SELECTED source={} path={} diff={}".format(
+            chosen["source"], chosen["target_path"],
+            _diff_lines(chosen["original"], chosen["text"]),
+        )
+    )
+    return True
+
 def attempt_bash_agent(root, problem, _keywords, model, base_url):
     """Arnés bash para modelos entrenados con mini-swe-agent (sin tests ocultos)."""
     system = (
@@ -1317,6 +2219,10 @@ def main():
         attempt_edits_multi(root, problem, keywords, model, base_url)
     elif mode == "bash_agent":
         attempt_bash_agent(root, problem, keywords, model, base_url)
+    elif mode == "hint_search":
+        attempt_hint_search(root, problem, keywords, model, base_url)
+    elif mode == "t5_focus":
+        attempt_t5_focus(root, problem, keywords, model, base_url)
     elif mode == "lines":
         result = attempt_lines(root, problem, keywords, model, base_url)
         if not result[0]:

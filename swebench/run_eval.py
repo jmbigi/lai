@@ -798,6 +798,9 @@ def run_instance(
                 f"type=bind,source={(Path(__file__).resolve().parent / 'agentless_repair.py').as_posix()},"
                 "target=/tmp/lai_agentless.py,readonly",
                 "--mount",
+                f"type=bind,source={(Path(__file__).resolve().parent / 't5_locator.py').as_posix()},"
+                "target=/tmp/t5_locator.py,readonly",
+                "--mount",
                 f"type=bind,source={keywords_file.resolve().as_posix()},"
                 "target=/tmp/lai_keywords.txt,readonly",
             ]
@@ -964,7 +967,7 @@ def main() -> int:
     )
     parser.add_argument("--agentless", action="store_true",
                         help="Modo Agentless: localizar bloque y pedir bloque corregido completo (sin tool calls)")
-    parser.add_argument("--agentless-mode", choices=["block", "diff", "lines", "edits", "edits_multi", "bash_agent"], default="block",
+    parser.add_argument("--agentless-mode", choices=["block", "diff", "lines", "edits", "edits_multi", "bash_agent", "hint_search", "t5_focus"], default="block",
                         help="Agentless: bloque completo o diff unificado")
     parser.add_argument(
         "--context-window",
