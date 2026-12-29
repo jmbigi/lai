@@ -132,9 +132,16 @@ el gate 65→70 es la medición OOD-C/SWE, no la bibliografía.
 
 ## 5. Estado de ejecución
 
-**Pendiente de medición.** La investigación externa (Regla 17/25) se completó el 2026-12-29 con fuentes primarias verificadas (sección 2.2, incluida la corrección de cita QLoRA a 2305.14314). Restan: curación de
-3 familias nuevas, entrenamiento QLoRA (≈2 250 s GPU) y evaluación pareada. No se
-registra fila en `swebench/data/registry.jsonl` hasta ejecutar la medición real.
+**Pendiente de medición.** La investigación externa (Regla 17/25) se completó el 2026-12-29 con fuentes primarias verificadas (sección 2.2, incluida la corrección de cita QLoRA a 2305.14314). El banco OOD-C ya esta curado y validado offline (2026-12-29): 3 familias nuevas
+`adam_step`, `clip_grad_norm`, `cosine_lr_schedule` (disjuntas de las 12 del curriculo
+y de OOD/OOD-B), 3 semillas de banco 42/84/126 x 30 = 270 tareas en
+`experiments/ai_curriculum/generate_ood_c.py` (banco `ood_c_tasks.json` regenerable con
+semillas fijas); validacion anti-vacio **270/270 referencias pasan y 270/270 stubs
+fallan**; `pytest tests/test_ood_c_bank.py` 5 passed. Restan solo: entrenamiento QLoRA
+NF4 1.5B (~2 250 s GPU, o lane WSL2/CPU con
+`experiments/especializacion/requirements-train.txt`) y la evaluacion pareada adaptador
+vs base 4-bit (McNemar/Wilson, 0 regresion, contraste `t5-focus` 6/29). No se registra
+fila SWE ni sube la nota #13 (sigue 65) hasta ejecutar esa medicion real con modelo.
 
 ## 6. Lecciones aprendidas
 
