@@ -167,6 +167,13 @@ class ExtractPatchTests(unittest.TestCase):
         stdout = f"noise\n{B}\ndiff --git a/x b/x\n+hello\n{E}\nmore"
         self.assertEqual(run_eval.extract_patch(stdout), "diff --git a/x b/x\n+hello")
 
+    @unittest.skipIf(
+        sys.platform == "win32",
+        "harness SWE-bench Linux: el test ejecuta un script POSIX de git via "
+        "'bash -lc' (lane contenedor /testbed); en Windows nativo el bash/MSYS y el "
+        "cwd del repo no son compatibles (rc=1 verificado 2026-12-29). Correr en "
+        "WSL2/Docker/Linux; los tests puros de run_eval sí se ejecutan en Windows.",
+    )
     def test_patch_diff_includes_auto_commit_against_base(self):
         # Regresión 2026-12-24: `lai auto` hace git commit tras editar; si el
         # diff se toma contra el HEAD nuevo, el parche guardado queda vacío.
