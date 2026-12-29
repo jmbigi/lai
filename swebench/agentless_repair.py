@@ -138,10 +138,23 @@ def _t5_has_hardcoded_fill_value(candidate_code):
 
     sk-25232: el relleno inicial debe usar el parámetro `fill_value` del
     IterativeImputer, no un `np.nan` o `0` fijo.
+
+    El matching tolera espacios en la asignación (`fill_value=np.nan`) y exige
+    frontera de valor para el cero literal: cuenta como cero numérico (`0`,
+    `0.0`, `-0`), pero no como prefijo de decimales no nulos (`0.5`), que el
+    substring `"fill_value = 0"` original rechazaba por error. Sigue limitado
+    al contexto de `_initial_imputation`.
     """
     if "_initial_imputation" not in candidate_code:
         return False
-    return ("fill_value = np.nan" in candidate_code) or ("fill_value = 0" in candidate_code)
+    if re.search(r"fill_value[^\S\n]*=[^\S\n]*np\.nan\b", candidate_code):
+        return True
+    return bool(
+        re.search(
+            r"fill_value[^\S\n]*=[^\S\n]*[+-]?0+(?:\.0+)?(?![\w.])",
+            candidate_code,
+        )
+    )
 
 
 def _t5_has_self_len(candidate_code):

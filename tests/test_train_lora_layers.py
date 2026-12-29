@@ -16,6 +16,9 @@ SCRIPT = (
 )
 
 
+pytest.importorskip("datasets", reason="extras de entrenamiento LoRA no instalados (experiments/especializacion/requirements-train.txt); en Windows nativo correr en WSL2/Docker (Regla 30)")
+
+
 def _load():
     spec = importlib.util.spec_from_file_location("train_lora", SCRIPT)
     module = importlib.util.module_from_spec(spec)

@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import fcntl
 import hashlib
 import json
 import os
@@ -34,6 +33,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+
+try:
+    import fcntl  # type: ignore  # noqa: E402  # Unix flock del daemon (Linux/WSL2/Docker)
+except ImportError:  # Windows nativo: el lock se exige al arrancar; usar WSL2/Docker (Regla 30)
+    fcntl = None  # type: ignore
 
 import research_miner  # noqa: E402
 import unblocker  # noqa: E402
@@ -1193,6 +1197,13 @@ def main(argv: list[str] | None = None) -> int:
         }, indent=2, ensure_ascii=False))
         return 0
 
+    if fcntl is None:
+        print(
+            "el servicio de entrenamiento con bloqueo flock requiere Linux/WSL2/Docker; "
+            "en Windows nativo usa WSL2 o el contenedor Docker (no se finge bloqueo entre procesos)",
+            file=sys.stderr,
+        )
+        return 3
     lock_handle = LOCK_FILE.open("w")
     try:
         fcntl.flock(lock_handle, fcntl.LOCK_EX | fcntl.LOCK_NB)

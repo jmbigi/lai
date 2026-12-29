@@ -98,8 +98,11 @@ def collect_extra_oracle_files(root: Path) -> list[str]:
     cada ejecución del suite y no son una edición del agente (falso positivo detectado
     el 2026-12-19 en la replicación n=16).
     """
+    # Rutas relativas siempre en POSIX (`/`): los manifiestos de oráculo y la
+    # comparación de tests extra deben ser estables entre Windows, Docker y WSL
+    # (en Windows `str(...)` usaba `\\` y rompía el test y los hashes de rutas).
     return sorted(
-        str(p.relative_to(root))
+        p.relative_to(root).as_posix()
         for p in root.rglob("*")
         if p.is_file()
         and p.name != "test_app.py"
