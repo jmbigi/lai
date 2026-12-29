@@ -181,9 +181,7 @@ def is_valid_candidate(candidate_code):
         return False
     if _t5_has_hardcoded_fill_value(candidate_code):
         return False
-    if _t5_has_self_len(candidate_code):
-        return False
-    return True
+    return not _t5_has_self_len(candidate_code)
 
 
 def _leading_indent(line):
@@ -1381,7 +1379,7 @@ def _collect_test_symbols(analysis, rel, cls=None, name=None, primary=None):
 
 def _walk_test_files(root, start_dir):
     results = []
-    skip = set([".git", "__pycache__", ".tox", "build", "dist", ".pytest_cache"])
+    skip = {".git", "__pycache__", ".tox", "build", "dist", ".pytest_cache"}
     if not os.path.isdir(start_dir):
         return results
     for dirpath, dirnames, filenames in os.walk(start_dir):
@@ -1603,7 +1601,7 @@ def _added_identifiers(original_text, candidate_text):
     for line in candidate_text.splitlines():
         if line not in original_lines:
             added.extend(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", line))
-    return set(token.lower() for token in added), len(added)
+    return {token.lower() for token in added}, len(added)
 
 
 def _score_t5_candidate(rec, analysis, primary, focus_rows, stopwords):
@@ -1625,7 +1623,7 @@ def _score_t5_candidate(rec, analysis, primary, focus_rows, stopwords):
         key = (method.get("rel"), method.get("cls"), method.get("name"))
         if key in focus_keys and key not in focus_hits:
             focus_hits.append(key)
-    primary_rels = set(c.get("rel") for c in (primary or []) if c.get("rel"))
+    primary_rels = {c.get("rel") for c in (primary or []) if c.get("rel")}
     primary_hit = any(
         method.get("rel") in primary_rels for method in rec.get("methods", [])
     )

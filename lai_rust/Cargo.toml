@@ -132,6 +132,22 @@ arrow = { version = "50", optional = true }
 # Parquet for data storage
 parquet = { version = "50", optional = true }
 
+# Inferencia Activa (VFE/EFE/EIG) sobre POMDPs discretos — Regla 20
+# Puro Rust, cero dependencias. VFE (percepción), EFE (planificación con EIG exacta),
+# aprendizaje Dirichlet conjugado, test T-maze causalidad epistémica.
+# Plataforma-neutral: debe enlazarse también en Windows (antes caía por
+# accidente dentro de la sección linux-only y rompía E0432 con
+# `--features active-inference`).
+elara-active-inference = { version = "0.1", optional = true }
+
+# Backend LoRA/QLoRA en Rust puro (ADR-0014) — SOLO bajo la feature
+# `lora-aprender`, nunca en default. Ojo: NO se puede desactivar el
+# default `tui` del crate (verificado 2026-12-14: sin él, su módulo
+# `monitor::tui` no compila por fallos E0433 contra `presentar_terminal`);
+# por eso `lora-aprender` arrastra esa UI solo cuando se activa a mano.
+# Plataforma-neutral (misma corrección que elara-active-inference).
+aprender-train = { version = "0.76", optional = true }
+
 # Landlock and seccomp support for sandbox (Linux only; these crates do not
 # compile on Windows/macOS and would break cross-platform builds).
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -141,20 +157,6 @@ seccomp = { version = "0.1" }
 libseccomp = { version = "0.3" }
 # nix for Landlock syscall wrappers
 nix = { version = "0.28" }
-
-# Inferencia Activa (VFE/EFE/EIG) sobre POMDPs discretos — Regla 20
-# Puro Rust, cero dependencias. VFE (percepción), EFE (planificación con EIG exacta),
-# aprendizaje Dirichlet conjugado, test T-maze causalidad epistémica.
-elara-active-inference = { version = "0.1", optional = true }
-
-# Backend LoRA/QLoRA en Rust puro (ADR-0014) — SOLO bajo la feature
-# `lora-aprender`, nunca en default. Ojo: NO se puede desactivar el
-# default `tui` del crate (verificado 2026-12-14: sin él, su módulo
-# `monitor::tui` no compila por fallos E0433 contra `presentar_terminal`);
-# por eso `lora-aprender` arrastra esa UI solo cuando se activa a mano.
-aprender-train = { version = "0.76", optional = true }
-
-
 
 # Windows AppContainer backend for the cross-platform sandbox.
 [target.'cfg(target_os = "windows")'.dependencies]

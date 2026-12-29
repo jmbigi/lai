@@ -216,6 +216,14 @@ describe what was true on their date.
 | [CAMBIOS_2026-12-27_T2_MINI_CODER.md](CAMBIOS_2026-12-27_T2_MINI_CODER.md) | Cambio del modelo/arnés T2 y su medición; sin cambios de tests del producto |
 | [MEDICION_T3_MINI_SWE_AGENT_2026-12-27.md](MEDICION_T3_MINI_SWE_AGENT_2026-12-27.md) | T3: `mini-coder-1.7b` + mini-swe-agent nativo; Dev6 **0/6 resueltas**, 2/6 parches, 4 vacías; django-13417 F2P 2/2 y P2P 0,911; Gate C falla |
 | [CAMBIOS_2026-12-27_T3.md](CAMBIOS_2026-12-27_T3.md) | Cambio del arnés T3 (mini-swe-agent nativo) y su medición; sin cambios de producto |
+| [PREREGISTRO_T5_DEV6_2026-12-28.md](PREREGISTRO_T5_DEV6_2026-12-28.md) | Pre-registro T5: corrida Dev6 (`t5_focus`); Gate C ≥2/6 resueltas y ≥4/6 parches |
+| [MEDICION_T5_FOCUS_2026-12-28.md](MEDICION_T5_FOCUS_2026-12-28.md) | T5 Focus n=29: **6/29 resueltas**, McNemar p=0,03125 → puerta n=29 cumple; categoría 14 sube 45→78 |
+| [PREREGISTRO_T5_N29_2026-12-28.md](PREREGISTRO_T5_N29_2026-12-28.md) | Pre-registro condicional n=29 de T5: ≥6/29 netas, 0 regresiones, McNemar p<0,05; solo si Dev6 pasa Gate C |
+| [PREREGISTRO_T6_13_2026-12-28.md](PREREGISTRO_T6_13_2026-12-28.md) | Pre-registro T6: especialización con modelos ≤3B para SWE (OOD-C); categoría 13 65→objetivo ≥70 |
+| [PREREGISTRO_T6_DEFECTS_2026-12-28.md](PREREGISTRO_T6_DEFECTS_2026-12-28.md) | Pre-registro T6: corrección de defectos conocidos en T5 Focus n=29 |
+| [PREREGISTRO_T6_FIXES_2026-12-28.md](PREREGISTRO_T6_FIXES_2026-12-28.md) | Pre-registro T6: re-ejecución T5 Focus n=29 con guardas; mantener o superar 78/100 |
+| [PREREGISTRO_ESTANCAMIENTO_H9_NOPROGRESO_2026-12-29.md](PREREGISTRO_ESTANCAMIENTO_H9_NOPROGRESO_2026-12-29.md) | Pre-registro H9: presupuesto de no-progreso sin edición (#9); Reglas 15/18/21/22/24/26/31 |
+| [CAMBIOS_2026-12-29_LINT_CARGO_DOCS.md](CAMBIOS_2026-12-29_LINT_CARGO_DOCS.md) | Lint 71→0 (ruff 0.15.2/0.17.6), fix E0432 de `elara-active-inference`/`aprender-train` en Windows e índice de 7 docs; antes/después y fuentes Regla 17 |
 | [MEDICION_T1E_2026-12-25.md](MEDICION_T1E_2026-12-25.md) | T1e: consolidar 3 self-tests; Dev6 **0/6 resueltas**, 5/6 parches; ningún candidato pasa ningún self-test; Gate C falla, no n=29 |
 | [CAMBIOS_2026-12-25_T1E.md](CAMBIOS_2026-12-25_T1E.md) | Cambio del arnés T1e (consolidación de self-tests) y su medición; sin cambios de producto |
 | [CAMBIOS_2026-12-23_DESAFIOS_IA.md](CAMBIOS_2026-12-23_DESAFIOS_IA.md) | Banco ejecutable de desafíos de IA, dataset y evaluación base vs adaptador (piloto) |

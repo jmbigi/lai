@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """Localizador simbolico T5 (Python 3.6+): tokens con IDF + AST spans."""
-from __future__ import print_function
 import ast
 import io
 import math
@@ -23,25 +21,12 @@ GENERIC_NAMES = {
     'render', 'parse', 'load', 'dump', 'read', 'write', 'open', 'close',
     'describe', 'description', 'evaluate', 'fill', 'right', 'report',
 }
-STOPWORDS = set('''a an the and or of to in on for with from by as at is are was were be been being
-this that these those it its if then else when while how what which who whom whose why where can
-could should would may might must do does did done have has had having not no yes true false none null
-use used using user users make makes made get gets got set sets setting into than too also just only
-very more most less least such same other others some any all each every both few many much
-value values data result results return returns returned error errors issue issues bug bugs problem
-problems expected actual behavior behaviour code example examples test tests testing current
-function functions method methods class classes module modules file files line lines list lists
-dict set tuple string strings int float bool object objects type types new old add adds added
-remove removes change changes changed support supports supported implement implements implemented
-following follow works work working case cases need needs needed like see also notes note
-please report summary description additional context expected results steps reproduce
-reproduction version versions running run expected actual outcome output foo bar baz
-import from print def return none true false self str len range open with as in is not and or if else
-for while try except pass lambda yield assert raise continue break async await nonlocal global del
-os sys re json numpy np plt pyplot matplotlib sklearn sympy pickle name main args kwargs
-windows linux macos macosx darwin python conda anaconda intel amd64 x86_64 sp0 msc blas lib_dirs
-cblas_libs numpy scipy pandas cython pip install requirements txt html rst github git clone https
-http com org www'''.split())
+# Palabras vacías del localizador (fuente legible; set() sobre split
+# evita el literal gigante y sus duplicados semánticos).
+_STOPWORDS_SRC = '''
+a an the and or of to in on for with from by as at is are was were be been being this that these those it its if then else when while how what which who whom whose why where can could should would may might must do does did done have has had having not no yes true false none null use used using user users make makes made get gets got set sets setting into than too also just only very more most less least such same other others some any all each every both few many much value values data result results return returns returned error errors issue issues bug bugs problem problems expected actual behavior behaviour code example examples test tests testing current function functions method methods class classes module modules file files line lines list lists dict set tuple string strings int float bool object objects type types new old add adds added remove removes change changes changed support supports supported implement implements implemented following follow works work working case cases need needs needed like see also notes note please report summary description additional context expected results steps reproduce reproduction version versions running run expected actual outcome output foo bar baz import from print def return none true false self str len range open with as in is not and or if else for while try except pass lambda yield assert raise continue break async await nonlocal global del os sys re json numpy np plt pyplot matplotlib sklearn sympy pickle name main args kwargs windows linux macos macosx darwin python conda anaconda intel amd64 x86_64 sp0 msc blas lib_dirs cblas_libs numpy scipy pandas cython pip install requirements txt html rst github git clone https http com org www
+'''
+STOPWORDS = set(_STOPWORDS_SRC.split())
 FENCE_RE = re.compile(r'```[^\n]*\n(.*?)```', re.S)
 BACKTICK_RE = re.compile(r'`([^`\n]+)`')
 IDENT_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
@@ -425,11 +410,11 @@ def build_weights(tokens, doc_freq, nfiles):
 
 
 def id_set(code):
-    return set(t.lower() for t in IDENT_RE.findall(code))
+    return {t.lower() for t in IDENT_RE.findall(code)}
 
 
 def explicit_target(rel, defs, hints):
-    for p, sline, eline in hints:
+    for p, sline, _eline in hints:
         if sline is None or not path_matches_rel(rel, p):
             continue
         for d in defs:
@@ -445,7 +430,7 @@ def analyze(root, problem, debug=True):
     files = []
     texts = {}
     doc_sets = {}
-    doc_freq = dict((tok, 0) for tok in tokens)
+    doc_freq = dict.fromkeys(tokens, 0)
     for path, rel in iter_files(root):
         try:
             with open(path, 'rb') as fh:
@@ -492,7 +477,7 @@ def analyze(root, problem, debug=True):
         for d in defs:
             code = '\n'.join(lines[d['lineno'] - 1:d['end']])
             ids = id_set(code)
-            params = set(p.lower() for p in d.get('params', []))
+            params = {p.lower() for p in d.get('params', [])}
             name_l = d['name'].lower()
             cls_l = (d['cls'] or '').lower()
             raw = 0.0
@@ -576,7 +561,7 @@ def analyze(root, problem, debug=True):
             else:
                 parsed_by_rel_key[(rel, d['cls'], d['name'])] = d
     # Ensure all methods in top candidate class files are available
-    seen = set((t['rel'], t['kind'], t['cls'], t['name'], t['lineno']) for t in targets)
+    seen = {(t['rel'], t['kind'], t['cls'], t['name'], t['lineno']) for t in targets}
     added = []
 
     def add_related(rel, d, score, reason, path=None):
@@ -600,7 +585,7 @@ def analyze(root, problem, debug=True):
         added.append(rec)
 
     # 1) methods of classes whose name exactly matches a title/strong token
-    strong_tokens = set(t for t, w in tokens.items() if w >= 5.0)
+    strong_tokens = {t for t, w in tokens.items() if w >= 5.0}
     name_matched_classes = set()
     for c in classes[:12]:
         nl = c['name'].lower()
@@ -621,7 +606,7 @@ def analyze(root, problem, debug=True):
     # 2) base classes of top classes + their same-name methods
     for c in classes[:8]:
         for bname in c.get('bases', []):
-            for brel, bd in parsed_by_name.get(bname, []):
+            for brel, _bd in parsed_by_name.get(bname, []):
                 for rel, defs in all_defs_by_rel.items():
                     if rel != brel:
                         continue
@@ -635,7 +620,7 @@ def analyze(root, problem, debug=True):
         code = t['code']
         names = set(re.findall(r'([A-Za-z_][A-Za-z0-9_]*)\s*\(', code))
         for name in names:
-            for crel, cdef in parsed_by_name.get(name, []):
+            for crel, _cdef in parsed_by_name.get(name, []):
                 # class constructor and methods from this class
                 for rel, defs in all_defs_by_rel.items():
                     if rel != crel:
@@ -663,14 +648,12 @@ def analyze(root, problem, debug=True):
     if debug:
         print('--- TOP CLASSES')
         for c in classes[:10]:
-            print('%.1f %s %s:%d-%d bases=%s' % (
-                c['score'], c['name'], c['rel'], c['lineno'], c['end'], c['bases']))
+            print(f"{c['score']:.1f} {c['name']} {c['rel']}:{c['lineno']}-{c['end']} bases={c['bases']}")
         print('--- TOP TARGETS')
         for t in uniq[:20]:
-            print('%.1f raw=%.1f %s %s.%s %s:%d-%d (%d lines) %s%s' % (
-                t['score'], t.get('raw', 0), t['kind'], t['cls'] or '', t['name'],
-                t['rel'], t['lineno'], t['end'], t['end'] - t['lineno'] + 1,
-                t['reason'], ' EXPLICIT' if t.get('explicit') else ''))
+            print(f"{t['score']:.1f} raw={t.get('raw', 0):.1f} {t['kind']} {t['cls'] or ''}.{t['name']} "
+                  f"{t['rel']}:{t['lineno']}-{t['end']} ({t['end'] - t['lineno'] + 1} lines) "
+                  f"{t['reason']}{' EXPLICIT' if t.get('explicit') else ''}")
     for rel, defs in all_defs_by_rel.items():
         path = os.path.join(str(root), rel)
         for d in defs:
@@ -684,7 +667,8 @@ def analyze(root, problem, debug=True):
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else '/testbed'
     issue_path = sys.argv[2] if len(sys.argv) > 2 else '/tmp/issue.txt'
-    problem = open(issue_path, 'rb').read().decode('utf-8', 'replace')
+    with open(issue_path, 'rb') as fh:
+        problem = fh.read().decode('utf-8', 'replace')
     analyze(root, problem, debug=True)
     return 0
 
@@ -716,7 +700,7 @@ def _focus_tokens_weights(analysis):
 
 
 def _focus_evidence(code, weights, raw, min_raw=5.0):
-    ids = set(t.lower() for t in IDENT_RE.findall(code))
+    ids = {t.lower() for t in IDENT_RE.findall(code)}
     strong = 0.0
     weak = 0.0
     for tok, base in weights.items():
@@ -790,7 +774,7 @@ def rank_focus(analysis):
     title = set(signals.get('title', set()))
     strong_tokens = set(signals.get('strong', set()))
     if not strong_tokens:
-        strong_tokens = set(t for t, w in raw_tokens.items() if w >= 5.0)
+        strong_tokens = {t for t, w in raw_tokens.items() if w >= 5.0}
     classes = analysis.get('classes', [])
     defs_by_rel = analysis.get('defs_by_rel', {})
     targets = analysis.get('targets', [])
@@ -832,7 +816,7 @@ def rank_focus(analysis):
             primary.append(c)
             if len(primary) >= 3:
                 break
-    primary_names = set(c['name'] for c in primary)
+    primary_names = {c['name'] for c in primary}
 
     def method_name_hit(d):
         nl = d['name'].lower()
@@ -916,7 +900,7 @@ def rank_focus(analysis):
             prio += min(sev, 400.0) + 0.15 * min(ev, 400.0) - 0.5 * nlines
             methods.append((prio, d, code, sev, ev))
         methods.sort(key=lambda x: (-x[0], x[1]['lineno']))
-        for prio, d, code, sev, ev in methods[:3]:
+        for prio, d, code, _sev, _ev in methods[:3]:
             add(d, prio, 'primary_class', code=code, rel=c['rel'],
                 path=c.get('path'), cls=d.get('cls'), name=d['name'])
 
@@ -983,7 +967,7 @@ def rank_focus(analysis):
 
     # 4) Clases llamadas/instanciadas desde los mejores candidatos y sus bases.
     top_for_rel = sorted(candidates, key=lambda x: (-x['priority'], x['rel'], x['lineno']))[:6]
-    top_rels = set(c['rel'] for c in top_for_rel)
+    top_rels = {c['rel'] for c in top_for_rel}
     callee_names = []
     callee_seen = set()
     for c in top_for_rel:
