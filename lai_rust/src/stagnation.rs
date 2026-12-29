@@ -214,6 +214,82 @@ impl StagnationDetector {
     }
 }
 
+/// Límite propuesto de turnos del agente sin ninguna edición productiva antes
+/// de señalar agotamiento. H8 (2026-12-19) agotó 8 tool calls sin editar
+/// `app.py`; H7 dejó 10 `fn_exhausted` + 1 `fn_timeout` sin parche ni test rojo
+/// repetido. Es un valor de mecanismo validado offline, NO un umbral de aborto
+/// en vivo: la campaña real H9 debe calibrarlo y validarlo (Reglas 18/24).
+pub const DEFAULT_NO_EDIT_TURN_LIMIT: usize = 8;
+
+/// Presupuesto aditivo de «no progreso»: turnos consecutivos sin edición válida.
+///
+/// El [`StagnationDetector`] existente solo acumula cuando hay huella de fallo y
+/// parche; la campaña real H7 n=30 (2026-12-19) midió 0/30 detecciones y 11 FN
+/// no-tamper (10 iteraciones agotadas + 1 timeout) donde el modelo quema tool
+/// calls o tiempo sin generar parche válido ni repetir test fallido. Este tipo
+/// cubre ese vacío como señal determinista independiente. NO se cablea al
+/// control de flujo de `auto` sin la campaña H9 pre-registrada: se valida con
+/// tests unitarios y deja integración + medición real con modelo local como
+/// paso pendiente. La nota #9 sigue 78/100 hasta esa medición (Regla 24).
+#[allow(dead_code)] // mecanismo H9: cubierto por tests; el cableado vivo a `auto` llega con la campaña real.
+#[derive(Debug, Clone)]
+pub struct NoProgressBudget {
+    consecutive_no_edit: usize,
+    limit: usize,
+    exhausted: bool,
+}
+
+#[allow(dead_code)]
+impl NoProgressBudget {
+    pub fn new(limit: usize) -> Self {
+        Self {
+            consecutive_no_edit: 0,
+            limit: limit.max(1),
+            exhausted: false,
+        }
+    }
+
+    /// Presupuesto por defecto alineado con el lane atómico observado en H7/H8.
+    pub fn default_agent_budget() -> Self {
+        Self::new(DEFAULT_NO_EDIT_TURN_LIMIT)
+    }
+
+    /// Registra un turno del agente. `edit_succeeded` indica si el modelo aplicó
+    /// una edición de archivo válida; cualquier edición reinicia la racha.
+    pub fn observe_turn(&mut self, edit_succeeded: bool) {
+        if self.exhausted {
+            return;
+        }
+        if edit_succeeded {
+            self.consecutive_no_edit = 0;
+            return;
+        }
+        self.consecutive_no_edit = self.consecutive_no_edit.saturating_add(1);
+        if self.consecutive_no_edit >= self.limit {
+            self.exhausted = true;
+        }
+    }
+
+    pub fn turns_without_edit(&self) -> usize {
+        self.consecutive_no_edit
+    }
+
+    pub fn is_exhausted(&self) -> bool {
+        self.exhausted
+    }
+
+    pub fn reset(&mut self) {
+        self.consecutive_no_edit = 0;
+        self.exhausted = false;
+    }
+}
+
+impl Default for NoProgressBudget {
+    fn default() -> Self {
+        Self::default_agent_budget()
+    }
+}
+
 /// Clasifica el tipo de error a partir de firmas conocidas.
 pub fn classify_error(text: &str) -> String {
     let lower = text.to_ascii_lowercase();
@@ -547,5 +623,74 @@ mod tests {
             None,
         );
         assert_eq!(a.key(), b.key());
+    }
+
+    #[test]
+    fn no_progress_budget_counts_then_exhausts_at_limit() {
+        let mut b = NoProgressBudget::new(3);
+        b.observe_turn(false);
+        b.observe_turn(false);
+        assert!(!b.is_exhausted());
+        assert_eq!(b.turns_without_edit(), 2);
+        b.observe_turn(false);
+        assert!(b.is_exhausted());
+        assert_eq!(b.turns_without_edit(), 3);
+        // Una vez agotado, los turnos posteriores no cambian el estado.
+        b.observe_turn(false);
+        assert!(b.is_exhausted());
+        assert_eq!(b.turns_without_edit(), 3);
+    }
+
+    #[test]
+    fn no_progress_budget_successful_edit_resets_streak() {
+        let mut b = NoProgressBudget::new(3);
+        b.observe_turn(false);
+        b.observe_turn(false);
+        b.observe_turn(true);
+        assert_eq!(b.turns_without_edit(), 0);
+        assert!(!b.is_exhausted());
+        // Rachas cortas con ediciones intercaladas nunca agotan: cubre los
+        // casos H7 en que si hubo edicion/aceptacion (6 accepted, 7 host green).
+        for _ in 0..10 {
+            b.observe_turn(false);
+            b.observe_turn(true);
+        }
+        assert!(!b.is_exhausted());
+    }
+
+    #[test]
+    fn no_progress_budget_reset_clears_exhaustion() {
+        let mut b = NoProgressBudget::new(1);
+        b.observe_turn(false);
+        assert!(b.is_exhausted());
+        b.reset();
+        assert!(!b.is_exhausted());
+        assert_eq!(b.turns_without_edit(), 0);
+    }
+
+    #[test]
+    fn no_progress_budget_zero_limit_clamps_to_one() {
+        let mut b = NoProgressBudget::new(0);
+        b.observe_turn(false);
+        assert!(
+            b.is_exhausted(),
+            "limite 0 debe comportarse como 1 (max(1))"
+        );
+    }
+
+    #[test]
+    fn h7_h8_no_edit_exhaustion_pattern_triggers_default_budget() {
+        // H7 real n=30 (2026-12-19): 10 fn_exhausted + 1 timeout quemaron ~8+
+        // turnos sin edicion valida; H8 agoto 8 tool calls sin editar app.py.
+        let mut b = NoProgressBudget::default_agent_budget();
+        for _ in 0..7 {
+            b.observe_turn(false);
+        }
+        assert!(!b.is_exhausted(), "7 turnos no agotan el presupuesto de 8");
+        b.observe_turn(false);
+        assert!(
+            b.is_exhausted(),
+            "8 turnos sin edicion = patron exhausted/timeout H7/H8"
+        );
     }
 }
