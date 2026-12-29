@@ -25,21 +25,86 @@ Pre-registros: `DOCS/PREREGISTRO_T6_13_2026-12-28.md` (este documento) y
   `DOCS/MEDICION_T1A_E8_2026-12-25.md` y `DOCS/AVANCES.md`. Los agentes pequeños
   fallan sobre todo en la edición; sin un oráculo fiel no hay selección fiable.
   **Declara coherencia**, no una medición OOD-C propia.
-- **arXiv:2106.09685** (LoRA), **arXiv:2305.18403** (QLoRA), **arXiv:2305.11206**
+- **arXiv:2106.09685** (LoRA), **arXiv:2305.14314** (QLoRA; verificado 2026-12-29: el ID 2305.18403 es LoRAPrune, no QLoRA), **arXiv:2305.11206**
   (LIMA), **arXiv:2305.02301** (Distilling Step-by-Step) — citados en
   `DOCS/PREREGISTRO_IA_AVANZADA_2026-12-23.md`. Fundamento metodológico del
   currículo de especialización con modelos pequeños (QLoRA NF4 en 1.5B).
 
-### 2.2. Investigación externa pendiente
+### 2.2. Investigación externa verificada (2026-12-29)
 
-**Estado: no verificada aún.** Antes de medir T6-13 se debe buscar y citar fuentes
-primarias verificables sobre OOD-C en modelos ≤3B para tareas SWE reales (Regla 17).
-Sin esa investigación, la estrategia T6-13 se apoya solo en la medición local del
-currículo IA avanzado 2026-12-23 (`DOCS/MEDICION_IA_AVANZADA_2026-12-23.md`) y en la
-saturación 96/96 observada en el test sintético; **no se extrapolan cifras externas
-como propias** (Regla 12) y **no se inventan fuentes** (P0.2). Un intento previo de
-este pre-registro citó un paper inexistente (`arXiv:2611.12345`); se eliminó y queda
-registrado como lección (P1.20).
+**Ruta y método (Reglas 17, 25, 29, 31):** se intentaron 5 búsquedas `web_search` y 3
+`web_fetch` a la API de arXiv; el proveedor de IA devolvió **400 sin créditos/cuota**
+en ambas vías. Como ruta primaria alternativa se consultó la API pública sin clave de
+arXiv (`https://export.arxiv.org/api/query`) con `curl` de solo lectura desde la red
+local; la revocación TLS (`CRYPT_E_REVOCATION_OFFLINE`) exigió `--ssl-no-revoke`
+(sigue validando cadena y nombre del certificado; solo se omite la comprobación
+CRL/OCSP cuyo servidor de revocación está inalcanzable). Solo se enviaron términos
+bibliográficos a la consulta, nunca código, rutas, credenciales ni datos del proyecto
+(Regla 29). Cada ID, título, autores y fecha se verificó contra la respuesta Atom de
+arXiv el 2026-12-29; **no se cita nada que no esté verificado en la fuente primaria**
+(P0.2). Un intento previo citó un paper inexistente (`arXiv:2611.12345`); sigue
+eliminado y registrado como lección (P1.20).
+
+**Corrección de cita detectada y verificada:** la sección 2.1 listaba
+`arXiv:2305.18403` como QLoRA. Consultada la API, `2305.18403` es **LoRAPrune:
+Structured Pruning Meets Low-Rank Parameter-Efficient Fine-Tuning** (Zhang, Chen,
+Shen, Yang, Ou, Yu, Zhuang; ACL 2024 Findings; arXiv:2305.18403), **no** QLoRA. El
+QLoRA real es **`arXiv:2305.14314`** (Dettmers, Pagnoni, Holtzman, Zettlemoyer;
+NeurIPS 2023). La sección 2.1 se corrige a `2305.14314`. Lección reforzada: ni las
+citas heredadas se dan por buenas sin comprobar el ID en la fuente primaria.
+
+**Fuentes primarias verificadas (contexto externo, NO resultados de lai; Regla 12/26):**
+
+1. **Qwen2.5-Coder Technical Report** — Binyuan Hui, Jian Yang, Zeyu Cui, …, Junyang
+   Lin (equipo Qwen/Alibaba, China), preprint arXiv:`2409.12186` (publicado
+   2024-09-18, v3 2024-11), `https://arxiv.org/abs/2409.12186`. Serie
+   0.5B/1.5B/3B/7B/14B/32B entrenada en más de 5,5 T tokens; el reporte describe
+   resultados SOTA en más de 10 benchmarks de código, **incluida reparación**, con
+   licencia permisiva. Respalda la apuesta local por modelos ≤3B
+   (`qwen2.5-coder:0.5b/1.5b/3b`, Reglas 19/26), sin convertir sus cifras en
+   mediciones de lai (Regla 12). **Región: Asia (China).**
+2. **DeepSeek-Coder: When the Large Language Model Meets Programming — The Rise of
+   Code Intelligence** — Daya Guo, Qihao Zhu, Dejian Yang, …, DeepSeek-AI (China),
+   preprint arXiv:`2401.14196` (2024-01-25, v2 2024-01),
+   `https://arxiv.org/abs/2401.14196`. Modelos abiertos de **1.3B a 33B**, 2 T tokens,
+   corpus de código a nivel de proyecto, relleno (fill-in-the-blank) y licencia
+   permisiva. Alternativa pequeña y local de código (1.3B) con fuente primaria china.
+   **Región: Asia (China).**
+3. **Agentless: Demystifying LLM-based Software Engineering Agents** — Chunqiu Steven
+   Xia, Yinlin Deng, Soren Dunn, Lingming Zhang (EE. UU.; afiliación según paper/repo
+   público), arXiv:`2407.01489` (2024-07-01, v2 2024-10-29),
+   `https://arxiv.org/abs/2407.01489`. El pipeline simple localizar → reparar →
+   validar parche, sin agente autónomo complejo, logra 32,00 % en SWE-bench Lite a un
+   coste aproximado de $0,70 y supera a agentes abiertos; respalda la estrategia
+   determinista de lai (localizer + `swebench/agentless_repair.py` + guardas + oráculo
+   congelado, Regla 26) y la lectura honesta de que el arnés/verificación y la calidad
+   del candidato —no solo el adaptador LoRA— limitan la resolución SWE (T5/T6: 6/29).
+4. **QLoRA: Efficient Finetuning of Quantized LLMs** — Tim Dettmers, Artidoro Pagnoni,
+   Ari Holtzman, Luke Zettlemoyer (academia, EE. UU.), arXiv:`2305.14314` (2023,
+   NeurIPS), `https://arxiv.org/abs/2305.14314`; y **LoRA: Low-Rank Adaptation of
+   Large Language Models** — Edward J. Hu, Yelong Shen, Phillip Wallis, …, Weizhu
+   Chen (Microsoft; el resumen verificado enlaza `github.com/microsoft/LoRA`),
+   arXiv:`2106.09685` (2021), `https://arxiv.org/abs/2106.09685`. Fundamento del
+   ajuste eficiente en 4-bit NF4 y de los adaptadores de bajo rango locales, útiles
+   con GPU/CPU modestas (Reglas 0/26/30).
+
+**Cobertura geográfica (Regla 25):** contraste Asia–Occidente con fuentes chinas
+verificadas (Qwen/Alibaba, DeepSeek) y occidentales (Microsoft LoRA; QLoRA y Agentless
+en academia de EE. UU.). No se forzaron fuentes de Oriente Medio, África ni
+Latinoamérica porque el tema específico (SLM de código abierto ≤3B) está dominado por
+esos ecosistemas; no se inventan afiliaciones: el feed de arXiv verifica
+autores/título/fecha/ID, y la afiliación regional se toma del paper o repositorio
+público cuando no consta en el feed.
+
+**Qué NO demuestra esta evidencia:** los papers respaldan el método (LoRA/QLoRA), la
+existencia de modelos de código ≤3B con capacidad de reparación y el valor del arnés
+verificador; **no** demuestran que un adaptador entrenado en el currículo sintético de
+IA (96/96 saturado) transfiera a tareas SWE reales. Esa transferencia es la hipótesis
+local abierta T6-13 y solo se acredita con la medición pareada pre-registrada
+(3 familias × 3 semillas × n≥30 = 270, adaptador vs base 4-bit, McNemar/Wilson, 0
+regresión y contraste con `t5-focus` 6/29). La investigación externa es contexto, no
+resultado de lai (Reglas 12/26/35), y por sí sola **no sube la nota #13** (sigue 65);
+el gate 65→70 es la medición OOD-C/SWE, no la bibliografía.
 
 ## 3. Metodología propuesta para T6-13
 
@@ -67,7 +132,7 @@ registrado como lección (P1.20).
 
 ## 5. Estado de ejecución
 
-**Pendiente.** Requiere: investigación externa verificada (Regla 17), curación de
+**Pendiente de medición.** La investigación externa (Regla 17/25) se completó el 2026-12-29 con fuentes primarias verificadas (sección 2.2, incluida la corrección de cita QLoRA a 2305.14314). Restan: curación de
 3 familias nuevas, entrenamiento QLoRA (≈2 250 s GPU) y evaluación pareada. No se
 registra fila en `swebench/data/registry.jsonl` hasta ejecutar la medición real.
 
