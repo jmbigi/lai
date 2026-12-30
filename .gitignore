@@ -162,5 +162,9 @@ experiments/**/trainer/
 
 # Runtime del agente (memoria/sesiones locales)
 lai_rust/.lai/
+lai_rust/.lai_temp.patch
 *.db-shm
 *.db-wal
+
+# Artefactos de build/medición sueltos en la raíz (binario ELF sin uso)
+/calculator_test
