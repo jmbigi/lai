@@ -49,9 +49,18 @@
    disco sin trackear.
 5. **Documento de registro desincronizado.** **Resolución:** regenerado con
    `python swebench/registry.py --doc` (Regla 13: nunca a mano).
-6. **`experiments/swe_train_s6/teacher_verified.jsonl` vacío (0 bytes).** Artefacto
-   de un flujo en marcha sin contenido; **no se commitea** (un archivo vacío no es
-   evidencia, Regla 15/22) y no se borra (P0.3). Queda reportado al operador.
+6. **`experiments/swe_train_s6/teacher_verified.jsonl` vacío (0 bytes).** *Corrección
+   de una afirmación errónea de esta misma sesión (P1.6).* Primero se interpretó como
+   «artefacto sin contenido, no es evidencia». Verificado después: el archivo lo
+   escribe `teacher_generate.py` **al final** del bucle (línea 77) y se escribió el
+   2026-12-23 23:49:28, 3 ms antes que `train_s6b.jsonl`, que resultó **idéntico
+   byte a byte** a `train.jsonl` (54 = 54 líneas). Es decir: `rows == []` → **0 parches
+   del profesor verificados**, coherente con lo ya publicado en
+   `DOCS/ENTREGA_2026-12-24.md:52` («profesor 7B 0/10») y
+   `DOCS/PLAN_EFECTIVO_14_V2_2026-12-23.md:77` («0/10 trayectorias verificadas»).
+   **Resolución:** se **commitea** como artefacto legible de un resultado negativo
+   medido (precedente: `experiments/forgetting/cmmlu_control.jsonl`, trackeado y
+   vacío); el 0 bytes *es* el resultado. No se borra (P0.3).
 
 ## Metodología (Regla 22)
 
