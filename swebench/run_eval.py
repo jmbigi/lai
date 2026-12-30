@@ -696,7 +696,7 @@ def run_instance(
 
     if agentless:
         runner = (
-            "python3 /tmp/lai_agentless.py /testbed /tmp/lai_problem.txt "
+            "$HARNESS_PY /tmp/lai_agentless.py /testbed /tmp/lai_problem.txt "
             f"/tmp/lai_keywords.txt {shlex.quote(model)} "
             f"{shlex.quote(container_base_url(base_url, network))} "
             f"{shlex.quote(agentless_mode)} 2>&1; "
@@ -736,9 +736,22 @@ def run_instance(
         "git checkout -- . 2>/dev/null || true; git clean -fdq 2>/dev/null || true; "
         + base_commit_command()
         + "; "
+        # El arnés (agentless_repair/t5_locator) usa f-strings: requieren >=3.6.
+        # En imagenes de proyectos antiguos `python3` del login shell resuelve al
+        # entorno del proyecto (medido 2026-12-30: django-10097 -> Python 3.5.6
+        # conda/testbed) y el import revienta con SyntaxError, dejando la instancia
+        # sin parche. Se elige el primer interprete >=3.6 disponible; si no lo hay,
+        # se deja constancia en el log en vez de fallar en silencio.
+        + (
+            "HARNESS_PY=''; for p in python3 /usr/bin/python3 /usr/local/bin/python3; do "
+            "if command -v \"$p\" >/dev/null 2>&1 && "
+            "\"$p\" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 6) else 1)' 2>/dev/null; then "
+            "HARNESS_PY=$(command -v \"$p\"); break; fi; done; "
+            "if [ -z \"$HARNESS_PY\" ]; then HARNESS_PY=python3; echo HARNESS_PY_FALLBACK_TO_PROJECT_ENV; fi; "
+        )
         + (
             "cp /tmp/lai_problem.txt /tmp/lai_prompt.txt; "
-            "python3 /tmp/locate_hint.py /testbed /tmp/lai_keywords.txt >> /tmp/lai_prompt.txt "
+            "$HARNESS_PY /tmp/locate_hint.py /testbed /tmp/lai_keywords.txt >> /tmp/lai_prompt.txt "
             "2>/dev/null || true; "
             if locate_hint
             else ""

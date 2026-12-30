@@ -2670,12 +2670,37 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         println!("🧠 Memoria episódica: se inyectan recuerdos previos relevantes.");
     }
 
-    // Localización determinista BM25 (Agentless/AutoCodeRover): los modelos
-    // pequeños gastan turnos leyendo archivos equivocados. Solo rutas/líneas,
-    // sin código crudo; opt-out LAI_LOCALIZE=0. Acotado a 3.500 caracteres.
-    let localization_block = crate::localizer::localization_block(&cwd, task, 3_500);
+    // Localización híbrida: BM25 (determinista) + embeddings (semántico) via RRF.
+    // Usa nomic-embed-text via Ollama /api/embeddings si está disponible.
+    // Opt-out: LAI_LOCALIZE=0. Acotado a 3.500 caracteres.
+    let localization_block = {
+        let use_hybrid = std::env::var("LAI_LOCALIZE_HYBRID")
+            .map(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "false" | "off" | "no"))
+            .unwrap_or(false);
+        let embed_base_url = std::env::var("LAI_EMBED_URL")
+            .unwrap_or_else(|_| "http://127.0.0.1:11434".to_string());
+        let embed_model = std::env::var("LAI_EMBED_MODEL")
+            .unwrap_or_else(|_| "nomic-embed-text".to_string());
+
+        if use_hybrid {
+            // Run hybrid localization in a blocking way (tokio runtime)
+            let rt = tokio::runtime::Runtime::new().unwrap();
+            rt.block_on(async {
+                let embed_client = crate::localizer::EmbeddingClient::new(&embed_base_url, &embed_model);
+                let config = crate::localizer::LocalizerConfig::default();
+                let loc = crate::localizer::localize_hybrid(&cwd, task, 5, &config, &embed_client).await;
+                crate::localizer::format_for_prompt(&loc, 3_500)
+            })
+        } else {
+            crate::localizer::localization_block(&cwd, task, 3_500)
+        }
+    };
     if !localization_block.is_empty() {
-        println!("📍 Localizador BM25: se inyectan archivos candidatos para la tarea.");
+        if std::env::var("LAI_LOCALIZE_HYBRID").is_ok() {
+            println!("📍 Localizador híbrido (BM25 + embeddings RRF): se inyectan archivos candidatos.");
+        } else {
+            println!("📍 Localizador BM25: se inyectan archivos candidatos para la tarea.");
+        }
     }
 
     // No se clona el contexto (puede ser grande y el prefijo se envía cada

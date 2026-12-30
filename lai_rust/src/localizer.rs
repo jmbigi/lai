@@ -12,6 +12,131 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// Embedding client for Ollama /api/embeddings endpoint.
+/// Used for semantic retrieval hybrid with BM25 (RRF).
+#[derive(Debug, Clone)]
+pub struct EmbeddingClient {
+    base_url: String,
+    model: String,
+    client: reqwest::Client,
+}
+
+impl EmbeddingClient {
+    pub fn new(base_url: &str, model: &str) -> Self {
+        Self {
+            base_url: base_url.trim_end_matches('/').to_string(),
+            model: model.to_string(),
+            client: reqwest::Client::builder()
+                .timeout(Duration::from_secs(30))
+                .build()
+                .expect("reqwest client"),
+        }
+    }
+
+    /// Get embedding for a single text.
+    pub async fn embed(&self, text: &str) -> Result<Vec<f32>, anyhow::Error> {
+        let url = format!("{}/api/embeddings", self.base_url);
+        let payload = serde_json::json!({
+            "model": self.model,
+            "prompt": text
+        });
+        let resp = self.client.post(&url).json(&payload).send().await?;
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            anyhow::bail!("embeddings HTTP {}: {}", status, text);
+        }
+        let data: serde_json::Value = resp.json().await?;
+        let embedding = data["embedding"]
+            .as_array()
+            .ok_or_else(|| anyhow::anyhow!("no embedding in response"))?
+            .iter()
+            .filter_map(|v| v.as_f64().map(|f| f as f32))
+            .collect::<Vec<_>>();
+        if embedding.is_empty() {
+            anyhow::bail!("empty embedding");
+        }
+        Ok(embedding)
+    }
+
+    /// Get embeddings for multiple texts (batch via sequential calls).
+    pub async fn embed_batch(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, anyhow::Error> {
+        let mut out = Vec::with_capacity(texts.len());
+        for text in texts {
+            out.push(self.embed(text).await?);
+        }
+        Ok(out)
+    }
+
+    /// Check if embeddings endpoint is available.
+    pub async fn is_available(&self) -> bool {
+        let url = format!("{}/api/tags", self.base_url);
+        self.client.get(&url).send().await
+            .map(|r| r.status().is_success())
+            .unwrap_or(false)
+    }
+}
+
+/// Cosine similarity between two vectors.
+fn cosine_similarity(a: &[f32], b: &[f32]) -> f32 {
+    if a.len() != b.len() || a.is_empty() {
+        return 0.0;
+    }
+    let mut dot = 0.0f32;
+    let mut norm_a = 0.0f32;
+    let mut norm_b = 0.0f32;
+    for (x, y) in a.iter().zip(b.iter()) {
+        dot += x * y;
+        norm_a += x * x;
+        norm_b += y * y;
+    }
+    if norm_a == 0.0 || norm_b == 0.0 {
+        return 0.0;
+    }
+    dot / (norm_a.sqrt() * norm_b.sqrt())
+}
+
+/// Reciprocal Rank Fusion (RRF) combining two ranked lists.
+/// k = 60 is standard (Craswell et al., 2020).
+fn rrf_fuse(
+    bm25_ranked: &[FileHit],
+    semantic_ranked: &[FileHit],
+    k: usize,
+    limit: usize,
+) -> Vec<FileHit> {
+    use std::collections::HashMap;
+    let mut scores: HashMap<String, f64> = HashMap::new();
+    let mut path_to_hit: HashMap<String, FileHit> = HashMap::new();
+
+    // BM25 scores
+    for (rank, hit) in bm25_ranked.iter().enumerate() {
+        let score = 1.0 / (k + rank + 1) as f64;
+        scores.entry(hit.path.clone())
+            .and_modify(|s| *s += score)
+            .or_insert(score);
+        path_to_hit.entry(hit.path.clone()).or_insert(hit.clone());
+    }
+
+    // Semantic scores
+    for (rank, hit) in semantic_ranked.iter().enumerate() {
+        let score = 1.0 / (k + rank + 1) as f64;
+        scores.entry(hit.path.clone())
+            .and_modify(|s| *s += score)
+            .or_insert(score);
+        path_to_hit.entry(hit.path.clone()).or_insert(hit.clone());
+    }
+
+    // Sort by combined RRF score
+    let mut combined: Vec<(String, f64)> = scores.into_iter().collect();
+    combined.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+
+    combined.into_iter()
+        .take(limit)
+        .filter_map(|(path, _)| path_to_hit.remove(&path))
+        .collect()
+}
 
 const K1: f64 = 1.2;
 const B: f64 = 0.75;
@@ -417,6 +542,82 @@ pub fn localize_with_config(
         indexed_files,
         query_terms,
         complete,
+    }
+}
+
+/// Hybrid localization: combines BM25 (lexical) + embeddings (semantic) via RRF.
+/// Uses Ollama /api/embeddings with nomic-embed-text (or configured model).
+/// Falls back to BM25 only if embeddings unavailable or fail.
+pub async fn localize_hybrid(
+    root: &Path,
+    query: &str,
+    limit: usize,
+    config: &LocalizerConfig,
+    embedding_client: &EmbeddingClient,
+) -> Localization {
+    // First get BM25 results (always works, deterministic)
+    let bm25_loc = localize_with_config(root, query, limit * 2, config);
+    if bm25_loc.files.is_empty() {
+        return bm25_loc;
+    }
+
+    // Try to get embeddings - if unavailable, return BM25 only
+    if !embedding_client.is_available().await {
+        return bm25_loc;
+    }
+
+    // Get query embedding
+    let query_embedding = match embedding_client.embed(query).await {
+        Ok(e) => e,
+        Err(_) => return bm25_loc,
+    };
+
+    // Get embeddings for candidate documents (reuse BM25 top-k)
+    let candidate_paths: Vec<String> = bm25_loc.files.iter().map(|f| f.path.clone()).collect();
+    let mut doc_texts = Vec::new();
+    for path in &candidate_paths {
+        let full_path = root.join(path);
+        if let Ok(content) = fs::read_to_string(&full_path) {
+            // Truncate to ~512 tokens for embedding
+            let truncated = content.chars().take(2000).collect::<String>();
+            doc_texts.push(truncated);
+        } else {
+            doc_texts.push(String::new());
+        }
+    }
+
+    let doc_embeddings = match embedding_client.embed_batch(&doc_texts).await {
+        Ok(e) => e,
+        Err(_) => return bm25_loc,
+    };
+
+    // Score documents by cosine similarity
+    let mut semantic_hits = Vec::new();
+    for (i, path) in candidate_paths.iter().enumerate() {
+        let sim = cosine_similarity(&query_embedding, &doc_embeddings[i]);
+        if sim > 0.1 {
+            // Find corresponding BM25 hit for lines/preview
+            if let Some(bm25_hit) = bm25_loc.files.iter().find(|h| h.path == *path) {
+                semantic_hits.push(FileHit {
+                    path: path.clone(),
+                    score: sim as f64,
+                    matched_terms: bm25_hit.matched_terms,
+                    lines: bm25_hit.lines.clone(),
+                });
+            }
+        }
+    }
+
+    semantic_hits.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+
+    // Fuse with RRF (k=60 standard)
+    let fused = rrf_fuse(&bm25_loc.files, &semantic_hits, 60, limit);
+
+    Localization {
+        files: fused,
+        indexed_files: bm25_loc.indexed_files,
+        query_terms: bm25_loc.query_terms,
+        complete: bm25_loc.complete,
     }
 }
 

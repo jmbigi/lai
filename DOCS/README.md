@@ -220,6 +220,8 @@ describe what was true on their date.
 | [MEDICION_T5_FOCUS_2026-12-28.md](MEDICION_T5_FOCUS_2026-12-28.md) | T5 Focus n=29: **6/29 resueltas**, McNemar p=0,03125 → puerta n=29 cumple; categoría 14 sube 45→78 |
 | [PREREGISTRO_T5_N29_2026-12-28.md](PREREGISTRO_T5_N29_2026-12-28.md) | Pre-registro condicional n=29 de T5: ≥6/29 netas, 0 regresiones, McNemar p<0,05; solo si Dev6 pasa Gate C |
 | [PREREGISTRO_T6_13_2026-12-28.md](PREREGISTRO_T6_13_2026-12-28.md) | Pre-registro T6: especialización con modelos ≤3B para SWE (OOD-C); categoría 13 65→objetivo ≥70 |
+| [PREREGISTRO_T7_LOCATE_2026-12-30.md](PREREGISTRO_T7_LOCATE_2026-12-30.md) | Pre-registro T7: localización determinista inyectada en `t5_focus` (única variable); ≥7/30 sin regresiones para 14→80, con falsación escrita antes de medir |
+| [ESTRATEGIA_PUNTAJES_2026-12-30.md](ESTRATEGIA_PUNTAJES_2026-12-30.md) | Estrategia de mejora de las 20 categorías <90 (excluye #13 y #14 por decisión del operador): tabla tarea/objetivo/estado/avance/calificación parcial por categoría con la próxima acción concreta pre-registrada de cada una |
 | [PREREGISTRO_T6_DEFECTS_2026-12-28.md](PREREGISTRO_T6_DEFECTS_2026-12-28.md) | Pre-registro T6: corrección de defectos conocidos en T5 Focus n=29 |
 | [PREREGISTRO_T6_FIXES_2026-12-28.md](PREREGISTRO_T6_FIXES_2026-12-28.md) | Pre-registro T6: re-ejecución T5 Focus n=29 con guardas; mantener o superar 78/100 |
 | [PREREGISTRO_ESTANCAMIENTO_H9_NOPROGRESO_2026-12-29.md](PREREGISTRO_ESTANCAMIENTO_H9_NOPROGRESO_2026-12-29.md) | Pre-registro H9: presupuesto de no-progreso sin edición (#9); Reglas 15/18/21/22/24/26/31 |
@@ -303,6 +305,7 @@ describe what was true on their date.
 | [MEDICION_SWE_PILOTO_3B_2026-12-21.md](MEDICION_SWE_PILOTO_3B_2026-12-21.md) | Piloto SWE 3B: 0/5 parches; el 3B sí emite tool calls, falla en edición (`tool_edit_not_found`, `repeat_identical`); **invalidado como medición del modelo** (binario obsoleto y bug de `working_dir`) |
 | [MEDICION_SWE_PILOTO_V10_2026-12-20.md](MEDICION_SWE_PILOTO_V10_2026-12-20.md) | Piloto SWE real de v10: 0/5 parches (0 % [0–43,4 %], PRELIMINAR); el 0,5B no emite ediciones en repos grandes; **invalidado como medición del modelo** (binario obsoleto y bug de `working_dir`) |
 | [MEDICION_TAMANOS_2026-12-20.md](MEDICION_TAMANOS_2026-12-20.md) | Comparativo 0,5B/1,5B/3B con la misma receta; 1,5B: Δ=+2,1 pp, p=0,86 (no concluyente) |
+| [MEDICION_OOD_C_GPU_2026-12-30.md](MEDICION_OOD_C_GPU_2026-12-30.md) | **Resultado negativo**: adaptador QLoRA NF4 20/270 (7,4 %) vs base 64/270 (23,7 %), Δ −16,3 pp, McNemar p=1,0e-09 → predicción falsada, **#13 sigue 65**; entrenamiento GPU 27,7 min |
 | [PREREGISTRO_TAMANOS_2026-12-20.md](PREREGISTRO_TAMANOS_2026-12-20.md) | Pre-registro del comparativo 0,5B/1,5B/3B: misma receta, mismo test, regla de decisión y potencia antes de medir |
 | [PREREGISTRO_V10_L2_2026-12-19.md](PREREGISTRO_V10_L2_2026-12-19.md) | Pre-registro L2: 96 tareas de 32 familias nuevas y 5 estilos nuevos; análisis confirmatorio L1+L2 (192 pares) y regla de decisión |
 | [PREREGISTRO_REQUISITOS_REALES_2026-12-19.md](PREREGISTRO_REQUISITOS_REALES_2026-12-19.md) | Pre-registro: validar el lint de requisitos con especificaciones reales del repo (categoría 2) |

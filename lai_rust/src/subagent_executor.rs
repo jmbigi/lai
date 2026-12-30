@@ -227,6 +227,25 @@ impl SubAgentExecutor {
                 });
             }
 
+            // Nudge de presupuesto: avisar al modelo cuando queda ~20% del presupuesto.
+            // Esto evita que el modelo agote llamadas en bucles sin progreso.
+            if tool_call_count > 0 && max_tool_calls > 3 {
+                let remaining = max_tool_calls.saturating_sub(tool_call_count);
+                if remaining <= (max_tool_calls / 5).max(1) {
+                    // Inyectar recordatorio de presupuesto en el historial
+                    messages.push(Message {
+                        role: "user".to_string(),
+                        content: format!(
+                            "⚠ PRESUPUESTO: Quedan ~{} de {} tool calls. Prioriza completar el parche y verificar. No leas más archivos.",
+                            remaining, max_tool_calls
+                        ),
+                        tool_calls: None,
+                        tool_call_id: None,
+                        name: None,
+                    });
+                }
+            }
+
             let reserve_tokens =
                 crate::session_budget::estimate_prompt_tokens(&messages, &available_tools)
                     .saturating_add(self.config.max_tokens as u64);
@@ -846,13 +865,47 @@ impl SubAgentExecutor {
     }
 
     fn build_agent_prompt(&self, node: &HierarchyNode) -> String {
+        let max_calls = match node.task_class {
+            crate::routing::TaskClass::Extraction
+            | crate::routing::TaskClass::Summarization
+            | crate::routing::TaskClass::Classification => 3,
+            _ => self.config.max_tool_calls,
+        };
+        let edit_guidance = if matches!(
+            node.task_class,
+            crate::routing::TaskClass::CodeEdit | crate::routing::TaskClass::General | crate::routing::TaskClass::ToolCalling
+        ) {
+            format!(
+                r#"
+ESTRATEGIA DE EDICIÓN RECOMENDADA (modelos pequeños):
+• PREFERIDO: `write_file` con contenido COMPLETO del archivo (reescribe todo).
+  - Lee el archivo con `read_file(numbered: true)` ANTES de escribir.
+  - Copia TODO el contenido, haz tu cambio, y escribe el archivo entero.
+  - `write_file` valida sintaxis y símbolos ANTES de escribir (tree-sitter).
+  - Es la vía más fiable: Aider benchmark muestra que whole-file supera a diffs/edit.
+• ALTERNATIVA: `edit` con `old_string` EXACTO (copia literal del read_file).
+  - Si `old_string` no coincide, el sistema intenta fallback de indentación y similitud.
+  - Incluye indentación EXACTA. Usa `replace_all: true` si el fragmento se repite.
+• EVITA: `replace_lines` (requiere números de línea precisos) y `apply_patch` (formato complejo).
+  - Solo úsalos si `write_file`/`edit` no aplican.
+
+PRESUPUESTO DE TOOL CALLS: {} llamadas máximas para esta hoja.
+• Gasta llamadas en: leer (1-2) → escribir (1) → verificar (1-2).
+• NO gastes en bucles de lectura/edición sin progreso.
+• Si te acercas al límite, prioriza completar el parche y verificar."#,
+                max_calls
+            )
+        } else {
+            String::new()
+        };
+
         format!(
             r#"Eres un agente especializado ejecutando una tarea atómica.
 
 TAREA: {}
 DESCRIPCIÓN: {}
 HERRAMIENTA ASIGNADA: {:?}
-RIESGO: {}
+RIESGO: {}{}
 
 INSTRUCCIONES:
 1. Ejecuta la tarea usando SOLO las herramientas disponibles.
@@ -863,7 +916,8 @@ INSTRUCCIONES:
             node.name,
             node.description,
             node.routing.as_ref().map(|r| r.selected.model.clone()),
-            node.risk_level
+            node.risk_level,
+            edit_guidance
         )
     }
 

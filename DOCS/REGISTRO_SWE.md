@@ -3,7 +3,7 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **63**. Modelos: **23** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `hf.co/MenteEAI/MenteE-Code-3B-GGUF:q4_k_m`, `lai-d1d2-3b:latest`, `lai-edits-3b:latest`, `lai-mini-coder-1.7b:latest`, `lai-p5-ck16:latest`, `lai-swe-real-3b:latest`, `lai-t1a-e8-3b:latest`, `lai-v10-3b-chat:latest`, `lai-v10-3b:latest`, `nanbeige/Nanbeige4.3-3B:q4_k_m`, `ollama_chat/lai-mini-coder-1.7b:latest`, `openset-llm`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen2.5:1.5b`, `qwen3-8b`, `qwen3:1.7b`, `qwen3:8b`, `refuseless/deepseek-v4.1-flash-fast`, `v10-0.5b`).
+Corridas registradas: **64**. Modelos: **23** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `hf.co/MenteEAI/MenteE-Code-3B-GGUF:q4_k_m`, `lai-d1d2-3b:latest`, `lai-edits-3b:latest`, `lai-mini-coder-1.7b:latest`, `lai-p5-ck16:latest`, `lai-swe-real-3b:latest`, `lai-t1a-e8-3b:latest`, `lai-v10-3b-chat:latest`, `lai-v10-3b:latest`, `nanbeige/Nanbeige4.3-3B:q4_k_m`, `ollama_chat/lai-mini-coder-1.7b:latest`, `openset-llm`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen2.5:1.5b`, `qwen3-8b`, `qwen3:1.7b`, `qwen3:8b`, `refuseless/deepseek-v4.1-flash-fast`, `v10-0.5b`).
 
 ## Tabla histórica
 
@@ -72,6 +72,7 @@ Corridas registradas: **63**. Modelos: **23** (`Qwen2.5-0.5B-Instruct`, `gpt-oss
 | 2026-12-28 | `lai-t1a-e8-3b:latest` | ctx 16384, agentless-t5-focus | 29 | 6 | 20.7 % | [9.8 % – 38.4 %] | ⚠ preliminar |
 | 2026-12-28 | `lai-t1a-e8-3b:latest` | ctx 16384, agentless-t5-focus | 29 | 6 | 20.7 % | [9.8 % – 38.4 %] | ⚠ preliminar |
 | 2026-12-28 | `qwen2.5:1.5b` | — | 1 | 0 | 0.0 % | [0.0 % – 79.3 %] | ⚠ preliminar |
+| 2026-12-30 | `lai-t1a-e8-3b:latest` | ctx 16384, agentless-t5-focus | 30 | 6 | 20.0 % | [9.5 % – 37.3 %] | ✔ reportable |
 
 ## Progreso — `Qwen2.5-0.5B-Instruct`
 
@@ -165,7 +166,7 @@ Los deltas solo son interpretables si las corridas comparten muestra y harness (
 ## Progreso — `lai-t1a-e8-3b:latest`
 
 ```
-Progreso de `lai-t1a-e8-3b:latest` (10 corrida(s) registrada(s))
+Progreso de `lai-t1a-e8-3b:latest` (11 corrida(s) registrada(s))
 
   2026-12-25  t1a-e8-edits-dev6                0/6 = 0.0 % [0.0 % – 39.0 %]  ctx 16384, agentless-edits
   2026-12-25  t1b-edits-multi-dev6             0/6 = 0.0 % [0.0 % – 39.0 %]  (+0.0 pp)  ctx 16384, agentless-edits-multi
@@ -177,6 +178,7 @@ Progreso de `lai-t1a-e8-3b:latest` (10 corrida(s) registrada(s))
   2026-12-28  t5-focus-dev6                    3/6 = 50.0 % [18.8 % – 81.2 %]  (+39.7 pp)  ctx 16384, agentless-t5-focus
   2026-12-28  t5-focus-n29                     6/29 = 20.7 % [9.8 % – 38.4 %]  (-29.3 pp)  ctx 16384, agentless-t5-focus
   2026-12-28  t5-focus-n29-v2                  6/29 = 20.7 % [9.8 % – 38.4 %]  (+0.0 pp)  ctx 16384, agentless-t5-focus
+  2026-12-30  t5-focus-n30-confirm             6/30 = 20.0 % [9.5 % – 37.3 %]  (-0.7 pp)  ctx 16384, agentless-t5-focus
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```

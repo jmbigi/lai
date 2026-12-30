@@ -147,6 +147,9 @@ experiments/swe_rag/index/
 experiments/calibration_ladder/adapter_edits/
 experiments/calibration_ladder/*.gguf
 
+# AI curriculum: resultados de evaluación generados (se regeneran)
+experiments/ai_curriculum/results/*.json
+
 # Adaptadores LoRA de especialización SWE (grandes, no versionar)
 experiments/swe_specialize_real/adapter_d1d2/
 experiments/swe_specialize_real/adapter_p5/

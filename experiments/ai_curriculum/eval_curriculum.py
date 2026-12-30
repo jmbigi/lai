@@ -18,7 +18,16 @@ def extract_code(text: str) -> str:
     blocks = re.findall(r"```(?:python)?\s*(.*?)```", text, re.S)
     if blocks:
         return blocks[-1].strip() + "\n"
-    return text.strip() + "\n"
+    # Salida truncada por max_new_tokens: queda la valla de apertura sin cerrar,
+    # la regex no la empareja y el texto crudo (con "```python" en la linea 1)
+    # se escribe en el fichero del test -> SyntaxError automatico. Medido el
+    # 2026-12-30: 50/90 adam_step y 20/90 cosine_lr_schedule del brazo base
+    # fallaban asi (DOCS/MEDICION_OOD_C_GPU_2026-12-30.md). No-op para salidas
+    # sin valla sin cerrar, asi el brazo adaptador no se ve afectado.
+    stripped = text.strip()
+    if stripped.startswith("```"):
+        stripped = re.sub(r"^```[A-Za-z0-9_+-]*[ \t]*\n?", "", stripped)
+    return stripped + "\n"
 
 
 def run_check(task: dict, code: str) -> tuple[bool, str]:

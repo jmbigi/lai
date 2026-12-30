@@ -343,3 +343,131 @@ adaptador de 1.5B de la sonda (3 pasos) se descarta; no se evalúa.
 
 Assisted-by: OpenCode (agente autónomo)
 Revisado-por: pendiente de revisión humana
+## 10. Enmienda 4 (2026-12-30): vuelta a la receta original QLoRA NF4 en GPU (antes de ejecutar)
+
+**Declarada ANTES de ejecutar cualquier paso de entrenamiento o evaluación de esta
+medición** (0 épocas completadas, 0 evaluaciones observadas; la única evidencia
+previa es una sonda de *tiempo* de 3 pasos, que no mide calidad). Regla 18.
+
+### 10.1. Contexto de equipo (aclaración técnica, sin datos personales)
+
+La disponibilidad de GPU **depende del equipo donde se escribe o se ejecuta**, y eso
+explica por qué las enmiendas §7–§9 cambiaron la receta. Se declara el contexto
+técnico de cada entorno sin nombres de usuario, hostnames, IPs ni rutas personales
+(P0.9):
+
+| Entorno | Especificación técnica | Qué se declaró allí |
+|---|---|---|
+| **A** — entorno de redacción de §7–§9 | Windows sin `nvidia-smi` + WSL Debian sin `torch` ni CUDA | Enmienda 1: CPU fp32 + GGUF; enmienda 2: evaluación fp32 con `transformers`; enmienda 3: fallback a base 0.5B por sonda de tiempo (34,9 s/sample → ≈4,65 h/época > 2 h) |
+| **B** — entorno de ejecución de esta medición | Linux x86_64, CPU 4C/8T, 16 GB RAM, GPU **RTX 3070 Laptop 8 GB**, `torch 2.5.1+cu121` con `cuda=True`, `peft 0.18.0`, `transformers 4.57.6`, `bitsandbytes` disponible, GPU con 15 MiB usados (libre) | — (aquí se ejecuta) |
+
+Las enmiendas §7–§9 **eran correctas en su entorno**; esta enmienda lo es en el
+actual. Ninguna cifra de la §7–§9 se reescribe: siguen registradas como lo que se
+declaró entonces.
+
+### 10.2. Cambio (implementación, no hipótesis)
+
+Se vuelve a la **receta original de la sección 3**, que es la pre-registrada antes
+de cualquier enmienda:
+
+1. **Entrenamiento**: QLoRA NF4 (`train_lora.py --device cuda --load-in-4bit`),
+   base `Qwen2.5-1.5B-Instruct` (pesos HF locales), LoRA r16/α32, dropout 0,05,
+   lr 2e-5, 3 épocas, `max_seq_len` 512, seed 42, grad-accum 8,
+   datos `experiments/ai_advanced/train.jsonl` (480 muestras), checkpoints por época.
+2. **Evaluación**: ambos brazos (base y adaptador) con `eval_curriculum.py
+   --device cuda`, mismas 270 tareas (`ood_c_tasks.json`), mismos
+   `--max-new-tokens`, greedy. Precisión idéntica en los dos brazos → el pareo
+   McNemar se preserva; además elimina el ruido de cuantización como confound.
+3. **La enmienda 3 queda condicionada**: su fallback a 0.5B se reactiva solo si la
+   GPU no está disponible al ejecutar (entorno distinto al B), declarándolo **antes**
+   de correr. La enmienda 1 (CPU/GGUF) y la 2 (fp32 CPU) quedan como camino
+   alternativo documentado, no como el vigente.
+
+### 10.3. Por qué esto no es selección de camino favorable (Regla 18)
+
+- 0 épocas completadas y 0 resultados de calidad observados antes de declararla.
+- La única evidencia previa es la sonda de **tiempo** (3 pasos en CPU), que no
+  informa sobre Δpass@1 ni sobre el signo del efecto.
+- Volver a la §3 es volver al pre-registro original, no elegir tras ver resultados.
+
+### 10.4. Criterios (sección 4, sin cambio)
+
+Δpass@1 ≥ +10 pp · McNemar exacto bilateral p<0,05 · IC95 agrupado por familia con
+límite inferior ≥ +5 pp · 0 regresiones · n=270 (3 familias × 3 semillas × 30).
+
+**Predicción (Regla 18):** Δ ≥ +10 pp a favor del adaptador. Si p ≥ 0,05 o el IC
+inferior < +5 pp, **no sube la nota #13** y el resultado negativo se publica igual.
+
+**Límite declarado (Regla 24):** aunque se cumplan los criterios sintéticos, la nota
+13 solo sube si existe la contraparte de transferencia exigida por el pre-registro;
+si la medición sintética es la única evidencia, se declara como parcial.
+
+Assisted-by: opencode/mimo-v2.6-flash (xiaomi-token-plan-sgp)
+Revisado-por: pendiente de revisión humana (P1.15)
+
+## 11. Enmienda 5 (2026-12-30): defecto del extractor de código (antes de reejecutar)
+
+**Declarada ANTES de reejecutar cualquier brazo** (ya se observó el resultado
+anterior; por eso el cambio se acota a reparar un defecto medido del instrumento y
+no se toca ningún criterio). Reglas 15, 18, 24.
+
+**Defecto reproducido (evidencia):** `extract_code()` exige la valla de cierre
+```` ``` ````; cuando `max_new_tokens` trunca la salida, la regex no empareja y el
+texto crudo se escribe en el fichero del test. Medido en la corrida de §10:
+**50/90 `adam_step` y 20/90 `cosine_lr_schedule` del brazo base** empezaban por
+```` ```python ```` y terminaban en `SyntaxError: invalid syntax` en la linea 1;
+**0/90 en el brazo adaptador**. El defecto penaliza solo a la base.
+
+**Cambio (capa responsable: `experiments/ai_curriculum/eval_curriculum.py`):** si no
+hay valla cerrada y el texto empieza por ```` ``` ````, se elimina la linea de
+apertura. Verificado: caso truncado corregido; salidas con valla cerrada y sin
+valla **idénticas** (no-op), por lo que la salida del brazo adaptador no cambia.
+
+**Alcance de la reejecución:** solo el **brazo base** (48,5 min medidos). El brazo
+adaptador **no se reejecuta**: 0 de sus 270 filas tenían valla sin cerrar, así que
+su resultado `20/270` sigue siendo válido para el pareo. Criterios §4 **sin cambio**.
+
+**Predicción (Regla 18):** al arreglar el defecto la base debería subir (hasta +70
+tareas con fallo automático eliminado), con lo que el Δ en contra del adaptador
+**se haría igual o mayor**. Si el Δ llegara a ser positivo, se publicará igual.
+
+**Límite:** este cambio no reescribe la corrida ya registrada de §10; el resultado
+corregido se publica como medición aparte y se enlaza desde
+`DOCS/MEDICION_OOD_C_GPU_2026-12-30.md`.
+
+Assisted-by: opencode/mimo-v2.6-flash (xiaomi-token-plan-sgp)
+Revisado-por: pendiente de revisión humana (P1.15)
+
+## 12. Enmienda 6 (2026-12-30): `max_new_tokens` 220 → 512 (antes de reejecutar)
+
+**Declarada ANTES de reejecutar ningún brazo con este cambio.** Reglas 15, 18, 24.
+
+**Defecto medido:** con `--max-new-tokens 220` las respuestas largas se truncan.
+Evidencia directa: **70/180 filas del brazo base terminan con la valla ```` ``` ````
+sin cerrar** (50 `adam_step` + 20 `cosine_lr_schedule`), es decir, generación
+cortada a mitad; esas filas fallan por `SyntaxError` en la linea 1, no por
+incapacidad. Longitudes observadas (base): `adam_step` mediana 607 y **máx. 851**
+chars, `cosine_lr_schedule` mediana 568 y **máx. 817**, `clip_grad_norm` mediana 336
+y máx. 536 — el presupuesto de ~750-900 chars que deja 220 tokens se queda corto
+en las dos familias largas y justo alcanza en la corta.
+
+**Cambio (instrumento, no criterio):** `--max-new-tokens 512` en **ambos brazos**,
+mismas 270 tareas, mismo dispositivo (fp32/cuda), greedy, mismo modelo base. El
+pareo McNemar se preserva porque el cambio es idéntico en los dos brazos.
+
+**Alcance:** reejecución de **los dos brazos** (~1,5-2 h). La corrida de §10 y la
+de §11 quedan como estaban: registradas con su valor, con el defecto declarado; el
+resultado válido para los criterios §4 será el de esta enmienda.
+
+**Predicción (Regla 18):** al dejar de truncar, el brazo base sube (70 filas con
+fallo automático) y el adaptador también podría subir; **se predice Δ ≥ +10 pp a
+favor del adaptador** solo si su degradación era un artefacto del truncado. Si
+Δ < +10 pp, p ≥ 0,05 o hay regresiones, **la nota 13 sigue en 65** y el resultado
+se publica igual.
+
+**Por qué no es selección favorable (Regla 18):** el cambio se declara por una
+evidencia de longitud y de vallas truncadas **antes** de ver ningún resultado con
+512 tokens; no se ajusta el umbral §4 ni la muestra.
+
+Assisted-by: opencode/mimo-v2.6-flash (xiaomi-token-plan-sgp)
+Revisado-por: pendiente de revisión humana (P1.15)
