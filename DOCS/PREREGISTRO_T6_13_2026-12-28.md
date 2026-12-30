@@ -155,5 +155,64 @@ fila SWE ni sube la nota #13 (sigue 65) hasta ejecutar esa medicion real con mod
 - La saturación 96/96 del test sintético no demuestra capacidad SWE real: sin
   medición en tareas reales, la nota 13 no sube (Regla 24).
 
+## 7. Enmienda 1 (2026-12-30): hardware sin GPU — CPU + GGUF Q4_K_M
+
+**Declarada ANTES de ejecutar entrenamiento o evaluación** (Regla 18: enmienda
+previa, sin ver resultados; en el momento de escribirla se llevan 0 pasos de
+entrenamiento de esta medición y la descarga del modelo 1.5B sigue en curso).
+
+**Motivo (evidencia local 2026-12-30):** esta máquina no tiene GPU
+(`nvidia-smi` ausente en Windows; WSL Debian sin torch). QLoRA NF4 requiere
+bitsandbytes sobre CUDA, por lo que la receta NF4 de las secciones 3 y 5 **no
+es ejecutable aquí**. La hipótesis, la muestra y los criterios no cambian; se
+amenda solo la implementación.
+
+**Cambios (Reglas 11, 18, 34):**
+
+1. **Entrenamiento**: LoRA r16/α32, lr 2e-5, 3 épocas, `max_seq_len` 512,
+   seed 42 sobre `Qwen2.5-1.5B-Instruct` en **CPU fp32** con
+   `experiments/especializacion/train_lora.py` (sin `--load-in-4bit`),
+   checkpoints por época. Se conservan todos los hiperparámetros del prereg.
+2. **Evaluación**: ambos brazos (adaptador vs base) se sirven en **GGUF
+   Q4_K_M + llama.cpp** (base: `convert_hf_to_gguf.py` → `llama-quantize`
+   Q4_K_M; adaptador: `convert_lora_to_gguf.py`; greedy, mismo servidor y
+   prompts para los dos brazos). Q4_K_M (~4,3 bpw) sustituye a NF4 (4,0) por
+   ser la cuantización local equivalente sin CUDA. **Validez interna**: los
+   dos brazos usan la misma cuantización → el pareo McNemar se preserva.
+   **Limitación declarada**: los resultados no son bitwise comparables con
+   corridas previas en NF4.
+3. **Fallback pre-registrado**: si **una época de CPU excede 2 horas**, se
+   declara con el tiempo real medido y se cambia la base a
+   `qwen2.5-coder-0.5b-instruct` (ya presente en local) manteniendo familias,
+   semillas, n=270 y todos los criterios; ese cambio quedará como enmienda 2
+   antes de interpretar cualquier resultado.
+4. **Criterios sin cambio**: Δpass@1 ≥ +10 pp, McNemar exacto bilateral
+   p<0,05, IC95 agrupado por familia con límite inferior ≥ +5 pp, 0
+   regresiones, n=270 (secciones 4.1–4.3 intactas).
+
+**Predicción y falsación (Regla 18):** se predice Δ ≥ +10 pp a favor del
+adaptador. Si p ≥ 0,05 o el IC inferior < +5 pp, **no sube la nota #13** y el
+resultado negativo se publica igual (Reglas 22/24).
+
+## 8. Enmienda 2 (2026-12-30): evaluación en fp32 con transformers (antes de ejecutar)
+
+**Declarada ANTES de ejecutar cualquier evaluación OOD-C** (0 resultados
+observados; la sonda de tiempo de entrenamiento aún no ha terminado).
+
+**Motivo:** la enmienda 1 fijó la evaluación en GGUF Q4_K_M vía llama.cpp, pero
+el evaluador pareado validado del proyecto (`experiments/ai_curriculum/eval_curriculum.py`)
+carga el modelo con transformers (`--model` / `--adapter`) y **no soporta
+endpoints HTTP**. Adaptarlo al servidor habría exigido modificar el oráculo
+validado justo antes de medir (riesgo para la validez del instrumento,
+Regla 24), y Q4_K_M no era un espejo exacto de NF4 en cualquier caso.
+
+**Cambio:** ambos brazos (base y adaptador) se evalúan con **transformers en
+fp32 sobre CPU**, mismo `eval_curriculum.py`, mismas 270 tareas
+(`ood_c_tasks.json`), mismos `--max-new-tokens`, greedy. Precisión idéntica en
+los dos brazos → el pareo McNemar se preserva; además elimina el ruido de
+cuantización como confound (fp32 es más fiel que Q4_K_M para comparar
+pesos). La enmienda 1 queda corregida en su punto 2; los criterios de éxito
+(sección 4) y la enmienda 1.3 (fallback de época >2 h) no cambian.
+
 Assisted-by: OpenCode (agente autónomo)
 Revisado-por: pendiente de revisión humana
