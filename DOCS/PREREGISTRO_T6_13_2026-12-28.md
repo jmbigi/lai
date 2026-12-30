@@ -214,5 +214,24 @@ cuantización como confound (fp32 es más fiel que Q4_K_M para comparar
 pesos). La enmienda 1 queda corregida en su punto 2; los criterios de éxito
 (sección 4) y la enmienda 1.3 (fallback de época >2 h) no cambian.
 
+## 9. Enmienda 3 (2026-12-30): fallback a 0.5B activado por medición (antes de entrenar)
+
+**Declarada ANTES de ejecutar el entrenamiento completo** (0 épocas
+completadas; solo sonda de 3 pasos).
+
+**Evidencia medida (sonda, 2026-12-30, i7-10510U 4C/8T, 16 GB):** 3 pasos
+optimizador = 24 samples en **837,9 s** (34,9 s/sample; época de 480 samples =
+60 pasos ≈ **16 740 s ≈ 4,65 h > 2 h**), `peak_rss_mb` 7097, modelo
+`Qwen2.5-1.5B-Instruct` fp32 (1 562 179 072 params, LoRA 18 464 768 = 1,18 %).
+
+**Cambio (enmienda 1.3, activada):** la base de entrenamiento pasa a
+`models/qwen2.5-coder-0.5b-instruct` (ya presente en local, 988 MB, SHA
+`f9523886…`). Se mantienen familias, semillas, n=270, datos
+(`ai_advanced/train.jsonl`, 480), receta (r16/α32, dropout 0,05, lr 2e-5,
+3 épocas, seq 512, seed 42, grad-accum 8) y **todos los criterios de la
+sección 4 sin cambio**. Estimación con la misma sonda escalada ≈ 3,2× menos
+FLOPs → ≈ 1,4 h/ época (por confirmar con la medición real del run). El
+adaptador de 1.5B de la sonda (3 pasos) se descarta; no se evalúa.
+
 Assisted-by: OpenCode (agente autónomo)
 Revisado-por: pendiente de revisión humana
