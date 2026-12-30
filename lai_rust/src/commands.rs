@@ -533,6 +533,15 @@ pub async fn cmd_code(
 
     let file_path = Path::new(filename);
     let file_exists = file_path.exists();
+    // El flujo `code` era solo-Python: prompt "valid Python code" y
+    // `ast.parse` sobre cualquier extensión (medido 2026-12-30: `code x.rs`
+    // fallaba 3/3 iteraciones con SyntaxError). Ahora el lenguaje del prompt,
+    // la validación y el render dependen de la extensión del destino.
+    let is_python = matches!(
+        file_path.extension().and_then(|e| e.to_str()),
+        None | Some("py")
+    );
+    let lang = target_language(file_path);
 
     // Read existing content if file exists
     let existing_content = if file_exists {
@@ -543,7 +552,17 @@ pub async fn cmd_code(
 
     // Contrato ejecutable derivado de la ESPECIFICACIÓN (no del modelo).
     // Si la descripción declara casos, el código debe pasarlos para aceptarse.
-    let contract = crate::contract::Contract::from_description(description);
+    // El oráculo del contrato ejecuta Python: para destinos no-Python se
+    // declara explícitamente que solo se valida la sintaxis (Regla 6:
+    // no se afirma más de lo verificado).
+    let mut contract = crate::contract::Contract::from_description(description);
+    if !is_python && !contract.is_empty() {
+        eprintln!(
+            "ℹ CONTRACT solo se ejecuta contra Python hoy; para '{lang}' \
+             ({filename}) se valida únicamente la sintaxis."
+        );
+        contract = crate::contract::Contract::from_description("");
+    }
     let contract_section = contract.as_prompt_section();
     if !contract.is_empty() {
         println!(
@@ -590,7 +609,7 @@ pub async fn cmd_code(
         return;
     }
 
-    let base_prompt = if file_exists {
+    let base_prompt = if file_exists && is_python {
         format!(
             "You are editing an existing Python file. Generate ONLY the new method code to add.\n\n\
              File: {}\n\
@@ -602,9 +621,20 @@ pub async fn cmd_code(
              METHOD_START\n    def raiz_cuadrada(self, x):\n        return math.sqrt(x)\nMETHOD_END",
             filename, existing_content, description, contract_section
         )
+    } else if file_exists {
+        // Archivo existente no-Python: se pide el contenido COMPLETO del
+        // archivo (el flujo METHOD_START/'def ' es específico de Python).
+        format!(
+            "You are editing an existing {lang} file. Generate ONLY the full new content \
+             of the file. No markdown, no explanations.\n\
+             File: {}\n\
+             Current content:\n```\n{}\n```\n\n\
+             Task: {}\n{}\nOutput ONLY the code.",
+            filename, existing_content, description, contract_section
+        )
     } else {
         format!(
-            "Generate ONLY valid Python code. No markdown, no explanations.\n\
+            "Generate ONLY valid {lang} code. No markdown, no explanations.\n\
              Task: {}\n{}\nOutput ONLY the code.",
             description, contract_section
         )
@@ -637,7 +667,7 @@ pub async fn cmd_code(
                     extract_code(&content)
                 };
 
-                let test_code = if file_exists {
+                let test_code = if file_exists && is_python {
                     format!(
                         "class Test:\n{}",
                         new_method
@@ -651,7 +681,9 @@ pub async fn cmd_code(
                 };
 
                 // Paso 1: sintaxis. Es condición necesaria, no suficiente.
-                if let Err(e) = validate_code(&test_code) {
+                // La validación depende de la extensión del destino (py→ast,
+                // rs→rustc, js→node --check); antes todo se pasaba por ast.
+                if let Err(e) = validate_code_for(file_path, &test_code) {
                     eprintln!("Validation error (iteration {}): {}", iteration + 1, e);
                     if iteration < max_iterations - 1 {
                         prompt = format!(
@@ -679,7 +711,8 @@ pub async fn cmd_code(
                     break;
                 }
 
-                let rendered = render_candidate(file_exists, &existing_content, &new_method);
+                let rendered =
+                    render_for_target(file_exists, is_python, &existing_content, &new_method);
                 if let Err(e) = fs::write(file_path, &rendered) {
                     eprintln!("No se pudo escribir el candidato para evaluarlo: {e}");
                     break;
@@ -740,7 +773,7 @@ pub async fn cmd_code(
     }
 
     if success {
-        let rendered = render_candidate(file_exists, &existing_content, &new_method);
+        let rendered = render_for_target(file_exists, is_python, &existing_content, &new_method);
         // Oráculo adicional: si el proyecto donde se genera ya tiene tests,
         // el código aceptado no puede dejarlos en rojo (misma regla que
         // `auto` y SWE-bench: resuelto = tests requeridos en verde).
@@ -781,7 +814,7 @@ pub async fn cmd_code(
         // Comportamiento histórico: `--yolo` guarda un candidato sintácticamente
         // válido aunque no haya contrato. Nunca guarda código que no compila:
         // eso sería un falso positivo y dejaría un archivo roto en el destino.
-        let rendered = render_candidate(file_exists, &existing_content, &new_method);
+        let rendered = render_for_target(file_exists, is_python, &existing_content, &new_method);
         write_candidate(&tools, &tool_ctx, filename, &rendered, max_iterations).await;
     } else {
         // No se deja un archivo incorrecto en el destino.
@@ -956,6 +989,141 @@ fn validate_code(code: &str) -> Result<(), String> {
     } else {
         let err = String::from_utf8_lossy(&output.stderr);
         Err(format!("Syntax error: {}", err))
+    }
+}
+
+/// Lenguaje del destino según la extensión (para el prompt de `code`).
+fn target_language(file_path: &Path) -> &'static str {
+    match file_path.extension().and_then(|e| e.to_str()) {
+        Some("rs") => "Rust",
+        Some("js") | Some("jsx") => "JavaScript",
+        Some("ts") | Some("tsx") => "TypeScript",
+        Some("go") => "Go",
+        _ => "Python",
+    }
+}
+
+/// Render del candidato: los destinos no-Python existentes se reemplazan
+/// completo (el flujo de inserción con sangría es específico de Python).
+fn render_for_target(
+    file_exists: bool,
+    is_python: bool,
+    existing_content: &str,
+    new_method: &str,
+) -> String {
+    if file_exists && !is_python {
+        new_method.to_string()
+    } else {
+        render_candidate(file_exists, existing_content, new_method)
+    }
+}
+
+/// Valida el candidato según la extensión del archivo de destino.
+/// Sin validador fiable para la extensión no se bloquea (mismo criterio
+/// que `validate_syntax`), pero py/rs/js sí exigen un parse real.
+fn validate_code_for(file_path: &Path, code: &str) -> Result<(), String> {
+    if code.trim().is_empty() {
+        return Err("Empty code".to_string());
+    }
+    match file_path.extension().and_then(|e| e.to_str()) {
+        Some("rs") => validate_snippet_rust(code),
+        Some("js") => validate_snippet_node(code),
+        Some("py") | None => validate_code(code),
+        // ts/tsx/jsx/go y demás: sin parser local fiable aquí; no se frena
+        // (igual que validate_syntax, que devuelve Ok para extensiones sin
+        // validador).
+        _ => Ok(()),
+    }
+}
+
+/// Parseo real de un snippet Rust con `rustc --emit=metadata`
+/// (no requiere `fn main`: `--crate-type lib` compila sin entrypoint).
+fn validate_snippet_rust(code: &str) -> Result<(), String> {
+    let dir = std::env::temp_dir();
+    let stem = format!("lai_snippet_{}", uuid::Uuid::new_v4());
+    let src = dir.join(format!("{stem}.rs"));
+    let out = dir.join(format!("{stem}.rmeta"));
+    std::fs::write(&src, code).map_err(|e| format!("temp write error: {e}"))?;
+    let result = std::process::Command::new("rustc")
+        .args([
+            "--edition",
+            "2021",
+            "--crate-type",
+            "lib",
+            "--emit=metadata",
+            "-o",
+        ])
+        .arg(&out)
+        .arg(&src)
+        .output();
+    let _ = std::fs::remove_file(&src);
+    let _ = std::fs::remove_file(&out);
+    match result {
+        Ok(output) if output.status.success() => Ok(()),
+        Ok(output) => Err(format!(
+            "Syntax error: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )),
+        Err(e) => Err(format!("spawn error: rustc no disponible ({e})")),
+    }
+}
+
+/// Parseo real de un snippet JavaScript con `node --check` (CommonJS).
+fn validate_snippet_node(code: &str) -> Result<(), String> {
+    let dir = std::env::temp_dir();
+    let stem = format!("lai_snippet_{}", uuid::Uuid::new_v4());
+    let src = dir.join(format!("{stem}.js"));
+    std::fs::write(&src, code).map_err(|e| format!("temp write error: {e}"))?;
+    let result = std::process::Command::new("node")
+        .arg("--check")
+        .arg(&src)
+        .output();
+    let _ = std::fs::remove_file(&src);
+    match result {
+        Ok(output) if output.status.success() => Ok(()),
+        Ok(output) => Err(format!(
+            "Syntax error: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )),
+        Err(e) => Err(format!("spawn error: node no disponible ({e})")),
+    }
+}
+
+#[cfg(test)]
+mod code_language_tests {
+    use super::*;
+
+    #[test]
+    fn target_language_maps_extensions() {
+        assert_eq!(target_language(Path::new("a/b.rs")), "Rust");
+        assert_eq!(target_language(Path::new("a/b.js")), "JavaScript");
+        assert_eq!(target_language(Path::new("a/b.ts")), "TypeScript");
+        assert_eq!(target_language(Path::new("a/b.go")), "Go");
+        assert_eq!(target_language(Path::new("a/b.py")), "Python");
+        assert_eq!(target_language(Path::new("sin_extension")), "Python");
+    }
+
+    #[test]
+    fn validate_code_for_dispatches_by_extension() {
+        // Extensión sin validador: no se bloquea (criterio de validate_syntax).
+        assert!(validate_code_for(Path::new("x.md"), "cualquier cosa }{").is_ok());
+        // Python vacío falla sin llegar a spawn (mensaje estable).
+        assert!(validate_code_for(Path::new("x.py"), "   ").is_err());
+        // Rust: el snippet válido compila y el roto no (rustc = toolchain
+        // de cargo; el test corre donde hay cargo por definición).
+        assert!(
+            validate_code_for(Path::new("x.rs"), "pub fn doble(x: i32) -> i32 { x * 2 }").is_ok()
+        );
+        assert!(validate_code_for(Path::new("x.rs"), "pub fn roto( {").is_err());
+    }
+
+    #[test]
+    fn render_for_target_replaces_whole_non_python_file() {
+        let rendered = render_for_target(true, false, "viejo", "nuevo");
+        assert_eq!(rendered, "nuevo");
+        let py = render_for_target(true, true, "a = 1", "def f(): pass");
+        assert!(py.contains("a = 1"));
+        assert!(py.contains("def f"));
     }
 }
 
@@ -9563,7 +9731,10 @@ pub async fn cmd_plan(
                     println!("{}", hierarchy.render_tree());
                     println!("{}", hierarchy.cost_summary().render());
                 }
-                Err(e) => eprintln!("Plan generate: {e}"),
+                Err(e) => {
+                    eprintln!("Plan generate: {e}");
+                    std::process::exit(1);
+                }
             }
         }
         PlanCommands::Show { id, .. } => {
@@ -12726,6 +12897,89 @@ Output format: {}"#,
 }
 
 /// Fix code issues (lint, format, types)
+/// Resultado de un comando bash de la tool (stdout+stderr combinados).
+async fn bash_run(
+    tools: &crate::tools::ToolRegistry,
+    dir: &Path,
+    command: &str,
+) -> Result<String, String> {
+    let tool = tools
+        .tools
+        .get("bash")
+        .ok_or_else(|| "herramienta bash no disponible".to_string())?;
+    let mut args_map = std::collections::HashMap::new();
+    args_map.insert("command".to_string(), serde_json::json!(command));
+    let ctx = crate::tools::ToolContext::new().with_working_dir(dir.to_string_lossy().to_string());
+    match tool(args_map, ctx).await {
+        Ok(crate::tools::ToolResponseType::Text { content, .. }) => Ok(content),
+        Ok(crate::tools::ToolResponseType::Error { content, .. }) => Ok(content),
+        Ok(crate::tools::ToolResponseType::Image { .. }) => Ok(String::new()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// ¿Hay un ruff utilizable? Devuelve el "flavor" con el que invocarlo.
+fn ruff_available() -> Option<&'static str> {
+    let ok = |out: std::process::Output| out.status.success();
+    if std::process::Command::new("ruff")
+        .arg("--version")
+        .output()
+        .map(ok)
+        .unwrap_or(false)
+    {
+        return Some("ruff");
+    }
+    if std::process::Command::new(python_bin())
+        .args(["-m", "ruff", "--version"])
+        .output()
+        .map(ok)
+        .unwrap_or(false)
+    {
+        return Some("python -m ruff");
+    }
+    None
+}
+
+fn ruff_run(flavor: &str, args: &[&str]) -> Result<std::process::Output, String> {
+    let mut cmd = if flavor == "ruff" {
+        let mut c = std::process::Command::new("ruff");
+        c.args(args);
+        c
+    } else {
+        let mut c = std::process::Command::new(python_bin());
+        c.args(["-m", "ruff"]).args(args);
+        c
+    };
+    cmd.output().map_err(|e| e.to_string())
+}
+
+fn join_output(out: &std::process::Output) -> String {
+    let mut s = String::from_utf8_lossy(&out.stdout).into_owned();
+    let err = String::from_utf8_lossy(&out.stderr);
+    if !err.trim().is_empty() {
+        if !s.trim().is_empty() {
+            s.push('\n');
+        }
+        s.push_str(&err);
+    }
+    s
+}
+
+/// ¿El directorio parece contener Python (config ruff/setup o .py sueltos)?
+fn dir_looks_python(dir: &Path) -> bool {
+    ["pyproject.toml", "ruff.toml", ".ruff.toml", "setup.py"]
+        .iter()
+        .any(|f| dir.join(f).exists())
+        || dir
+            .read_dir()
+            .map(|entries| {
+                entries
+                    .filter_map(|e| e.ok())
+                    .any(|e| e.path().extension().map(|ext| ext == "py").unwrap_or(false))
+            })
+            .unwrap_or(false)
+}
+
 pub async fn cmd_fix(
     path: &str,
     auto: bool,
@@ -12752,113 +13006,169 @@ pub async fn cmd_fix(
     let tools = ToolRegistry::new();
 
     // Validate fix_type
-    let _fix_tools = match fix_type {
-        "lint" | "format" | "imports" | "types" | "all" => vec!["bash"],
+    match fix_type {
+        "lint" | "format" | "imports" | "types" | "all" => {}
         _ => {
             eprintln!("Unknown fix type: {fix_type}. Use: lint, format, imports, types, all");
             std::process::exit(1);
         }
+    }
+
+    // Motivos por los que no corrió nada (o qué quedó sin arreglar).
+    // Si esto queda vacío Y algo corrió, hay éxito real; si no, se sale con
+    // error en vez de un "Fix complete" falso (defecto medido 2026-12-30:
+    // `fix fichero.py --auto` imprimía éxito sin tocar el archivo).
+    let mut unresolved: Vec<String> = Vec::new();
+    let mut ran_any = false;
+
+    let is_rustish = target.is_dir() || path.ends_with(".rs");
+    let cargo_toml = target.join("Cargo.toml");
+    let rust_project =
+        cargo_toml.exists() || target.parent().unwrap_or(&cwd).join("Cargo.toml").exists();
+    let rust_cwd = if cargo_toml.exists() {
+        target.clone()
+    } else {
+        target.parent().unwrap_or(&cwd).to_path_buf()
     };
 
-    // Run cargo clippy for Rust projects
-    if target.is_dir() || path.ends_with(".rs") {
-        let cargo_toml = target.join("Cargo.toml");
-        let cargo_toml_parent = target.parent().unwrap_or(&cwd).join("Cargo.toml");
-
-        if cargo_toml.exists() || cargo_toml_parent.exists() {
-            println!("📦 Rust project detected - running cargo checks...");
-
-            let args = serde_json::json!({
-                "command": "cargo clippy -- -D warnings 2>&1 || cargo check 2>&1"
-            });
-
-            let ctx = crate::tools::ToolContext::new()
-                .with_working_dir(target.to_string_lossy().to_string());
-
-            if let Some(tool) = tools.tools.get("bash") {
-                let args_map: std::collections::HashMap<String, serde_json::Value> = args
-                    .as_object()
-                    .unwrap()
-                    .iter()
-                    .map(|(k, v): (&String, &serde_json::Value)| (k.clone(), v.clone()))
-                    .collect();
-                let result = tool(args_map, ctx).await;
-                match result {
-                    Ok(crate::tools::ToolResponseType::Text { content, .. }) => {
-                        if !content.trim().is_empty() {
-                            println!("{}", content);
-                        } else {
-                            println!("✅ No clippy warnings");
-                        }
-                    }
-                    Ok(crate::tools::ToolResponseType::Error { content, .. }) => {
-                        println!("{}", content);
-                    }
-                    Ok(crate::tools::ToolResponseType::Image { .. }) => {
-                        println!("(image output)");
-                    }
-                    Err(e) => eprintln!("Error: {e}"),
+    // --- Rama Rust: clippy/check (como antes, pero sin éxito falso) ---
+    if is_rustish && rust_project {
+        println!("📦 Rust project detected - running cargo checks...");
+        match bash_run(
+            &tools,
+            &rust_cwd,
+            "cargo clippy -- -D warnings 2>&1 || cargo check 2>&1",
+        )
+        .await
+        {
+            Ok(content) => {
+                ran_any = true;
+                if content.trim().is_empty() {
+                    println!("✅ No clippy warnings");
+                } else {
+                    println!("{}", content);
+                    unresolved.push("clippy/check reportó avisos o errores".to_string());
                 }
             }
+            Err(e) => unresolved.push(format!("cargo clippy no corrió: {e}")),
         }
+    } else if is_rustish {
+        unresolved.push("sin Cargo.toml: no hay proyecto Rust donde correr clippy".to_string());
     }
 
-    // Run format check
-    if fix_type == "format" || fix_type == "all" {
-        println!("📐 Checking format...");
-        if target.is_dir() || path.ends_with(".rs") {
-            let ctx = crate::tools::ToolContext::new()
-                .with_working_dir(target.to_string_lossy().to_string());
-
-            let fmt_args = serde_json::json!({
-                "command": "cargo fmt --check 2>&1"
-            });
-
-            if let Some(tool) = tools.tools.get("bash") {
-                let fmt_args_map: std::collections::HashMap<String, serde_json::Value> = fmt_args
-                    .as_object()
-                    .unwrap()
-                    .iter()
-                    .map(|(k, v)| (k.clone(), v.clone()))
-                    .collect();
-                let result = tool(fmt_args_map, ctx.clone()).await;
-                match result {
-                    Ok(crate::tools::ToolResponseType::Text { content, .. }) => {
-                        if !content.trim().is_empty() {
-                            println!("Format issues found:\n{}", content);
-                            if auto {
-                                println!("🔧 Auto-fixing format...");
-                                let fix_args_map: std::collections::HashMap<
-                                    String,
-                                    serde_json::Value,
-                                > = serde_json::json!({
-                                    "command": "cargo fmt 2>&1"
-                                })
-                                .as_object()
-                                .unwrap()
-                                .iter()
-                                .map(|(k, v)| (k.clone(), v.clone()))
-                                .collect();
-                                let _ = tool(fix_args_map, ctx.clone()).await;
-                                println!("✅ Format fixed");
+    // --- Rama Python: ruff (antes no existía: cualquier .py era no-op) ---
+    let is_pythonish =
+        path.ends_with(".py") || (target.is_dir() && !rust_project && dir_looks_python(&target));
+    if is_pythonish {
+        if fix_type == "types" {
+            unresolved.push(
+                "types: no hay auto-fix de tipos local (mypy no reescribe código)".to_string(),
+            );
+        } else if let Some(flavor) = ruff_available() {
+            let target_s = target.to_string_lossy().to_string();
+            match fix_type {
+                "lint" | "imports" | "all" => {
+                    match ruff_run(flavor, &["check", "--fix", &target_s]) {
+                        Ok(out) => {
+                            ran_any = true;
+                            let text = join_output(&out);
+                            if !text.trim().is_empty() {
+                                println!("{}", text);
                             }
-                        } else {
-                            println!("✅ Format OK");
+                            match ruff_run(flavor, &["check", &target_s]) {
+                                Ok(chk) if chk.status.success() => {
+                                    println!("✅ ruff: sin incidencias");
+                                }
+                                Ok(chk) => {
+                                    let t = join_output(&chk);
+                                    if !t.trim().is_empty() {
+                                        println!("{}", t);
+                                    }
+                                    unresolved
+                                        .push("quedan incidencias ruff no auto-arreglables".into());
+                                }
+                                Err(e) => unresolved.push(format!("ruff check falló: {e}")),
+                            }
+                        }
+                        Err(e) => unresolved.push(format!("ruff no corrió: {e}")),
+                    }
+                }
+                "format" => match ruff_run(flavor, &["format", &target_s]) {
+                    Ok(out) => {
+                        ran_any = true;
+                        let text = join_output(&out);
+                        if !text.trim().is_empty() {
+                            println!("{}", text);
+                        }
+                        match ruff_run(flavor, &["format", "--check", &target_s]) {
+                            Ok(chk) if chk.status.success() => println!("✅ ruff format OK"),
+                            Ok(_) => unresolved.push("ruff format sigue pendiente".into()),
+                            Err(e) => unresolved.push(format!("ruff format --check falló: {e}")),
                         }
                     }
-                    Ok(crate::tools::ToolResponseType::Error { content, .. }) => {
-                        println!("Format check error: {}", content);
+                    Err(e) => unresolved.push(format!("ruff format no corrió: {e}")),
+                },
+                _ => {}
+            }
+            // `--fix-type all` incluye formato: además del lint --fix.
+            if fix_type == "all" {
+                match ruff_run(flavor, &["format", &target_s]) {
+                    Ok(out) => {
+                        let text = join_output(&out);
+                        if !text.trim().is_empty() {
+                            println!("{}", text);
+                        }
                     }
-                    Ok(crate::tools::ToolResponseType::Image { .. }) => {
-                        println!("(image output)");
-                    }
-                    Err(e) => eprintln!("Error: {e}"),
+                    Err(e) => unresolved.push(format!("ruff format no corrió: {e}")),
                 }
             }
+        } else {
+            unresolved.push("ruff no disponible para Python (instala ruff)".to_string());
         }
     }
 
-    println!("✅ Fix complete");
+    // --- Formato Rust (solo si hay proyecto Cargo) ---
+    if (fix_type == "format" || fix_type == "all") && is_rustish && rust_project {
+        println!("📐 Checking format...");
+        match bash_run(&tools, &rust_cwd, "cargo fmt --check 2>&1").await {
+            Ok(content) => {
+                ran_any = true;
+                if content.trim().is_empty() {
+                    println!("✅ Format OK");
+                } else {
+                    println!("Format issues found:\n{}", content);
+                    if auto {
+                        println!("🔧 Auto-fixing format...");
+                        let _ = bash_run(&tools, &rust_cwd, "cargo fmt 2>&1").await;
+                        match bash_run(&tools, &rust_cwd, "cargo fmt --check 2>&1").await {
+                            Ok(chk) if chk.trim().is_empty() => println!("✅ Format fixed"),
+                            Ok(_) => unresolved
+                                .push("cargo fmt --check sigue fallando tras auto-fix".into()),
+                            Err(e) => unresolved.push(format!("cargo fmt --check falló: {e}")),
+                        }
+                    } else {
+                        unresolved.push("format pendiente (usa --auto para corregir)".to_string());
+                    }
+                }
+            }
+            Err(e) => unresolved.push(format!("cargo fmt no corrió: {e}")),
+        }
+    }
+
+    if ran_any && unresolved.is_empty() {
+        println!("✅ Fix complete");
+    } else if ran_any {
+        eprintln!("⚠ Fix parcial: {}", unresolved.join(" | "));
+        std::process::exit(1);
+    } else {
+        let why = if unresolved.is_empty() {
+            "sin arreglador conocido para este tipo de archivo".to_string()
+        } else {
+            unresolved.join(" | ")
+        };
+        eprintln!("❌ No se ejecutó ningún arreglador para '{path}': {why}");
+        std::process::exit(1);
+    }
 }
 
 /// Search code/files in project

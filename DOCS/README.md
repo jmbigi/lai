@@ -224,6 +224,7 @@ describe what was true on their date.
 | [PREREGISTRO_T6_FIXES_2026-12-28.md](PREREGISTRO_T6_FIXES_2026-12-28.md) | Pre-registro T6: re-ejecución T5 Focus n=29 con guardas; mantener o superar 78/100 |
 | [PREREGISTRO_ESTANCAMIENTO_H9_NOPROGRESO_2026-12-29.md](PREREGISTRO_ESTANCAMIENTO_H9_NOPROGRESO_2026-12-29.md) | Pre-registro H9: presupuesto de no-progreso sin edición (#9); Reglas 15/18/21/22/24/26/31 |
 | [CAMBIOS_2026-12-29_LINT_CARGO_DOCS.md](CAMBIOS_2026-12-29_LINT_CARGO_DOCS.md) | Lint 71→0 (ruff 0.15.2/0.17.6), fix E0432 de `elara-active-inference`/`aprender-train` en Windows e índice de 7 docs; antes/después y fuentes Regla 17 |
+| [CAMBIOS_2026-12-30_DEFECTOS_LAI_CODE_FIX_PLAN.md](CAMBIOS_2026-12-30_DEFECTOS_LAI_CODE_FIX_PLAN.md) | 3 defectos medidos en pruebas locales arreglados: `code` valida por extensión (rustc/node), `plan generate` respeta `--model` + exit codes, `fix` con ruff y sin éxito falso; 832/0 tests |
 | [MEDICION_T1E_2026-12-25.md](MEDICION_T1E_2026-12-25.md) | T1e: consolidar 3 self-tests; Dev6 **0/6 resueltas**, 5/6 parches; ningún candidato pasa ningún self-test; Gate C falla, no n=29 |
 | [CAMBIOS_2026-12-25_T1E.md](CAMBIOS_2026-12-25_T1E.md) | Cambio del arnés T1e (consolidación de self-tests) y su medición; sin cambios de producto |
 | [CAMBIOS_2026-12-23_DESAFIOS_IA.md](CAMBIOS_2026-12-23_DESAFIOS_IA.md) | Banco ejecutable de desafíos de IA, dataset y evaluación base vs adaptador (piloto) |
