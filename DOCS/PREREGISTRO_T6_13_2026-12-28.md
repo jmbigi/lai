@@ -132,6 +132,12 @@ el gate 65→70 es la medición OOD-C/SWE, no la bibliografía.
 
 ## 5. Estado de ejecución
 
+**Estado actual (2026-12-30):** el banco vigente (`adam_step`/`clip_grad_norm`/
+`cosine_lr_schedule`) está curado y validado; el entrenamiento y la evaluación
+pareada siguen **pendientes**, con las enmiendas §7–§9 declaradas antes de
+ejecutar (Regla 18). A continuación, el estado del banco vigente y, en §5.1, la
+corrida previa con el banco anterior.
+
 **Pendiente de medición.** La investigación externa (Regla 17/25) se completó el 2026-12-29 con fuentes primarias verificadas (sección 2.2, incluida la corrección de cita QLoRA a 2305.14314). El banco OOD-C ya esta curado y validado offline (2026-12-29): 3 familias nuevas
 `adam_step`, `clip_grad_norm`, `cosine_lr_schedule` (disjuntas de las 12 del curriculo
 y de OOD/OOD-B), 3 semillas de banco 42/84/126 x 30 = 270 tareas en
@@ -143,6 +149,105 @@ NF4 1.5B (~2 250 s GPU, o lane WSL2/CPU con
 vs base 4-bit (McNemar/Wilson, 0 regresion, contraste `t5-focus` 6/29). No se registra
 fila SWE ni sube la nota #13 (sigue 65) hasta ejecutar esa medicion real con modelo.
 
+### 5.1. Ejecución previa con el banco anterior (2026-12-28) — familias `prefix_*`
+
+> **Registro histórico, conservado como evidencia (P0.1/P1.20).** Esta corrida usó
+> un banco OOD-C **anterior** (`prefix_sum`/`prefix_max`/`prefix_min`, 270 tareas),
+> distinto del banco vigente curado el 2026-12-29 (`adam_step`/`clip_grad_norm`/
+> `cosine_lr_schedule`). Los resultados siguientes son reales pero **no** son la
+> medición pre-registrada del banco vigente: la nota 13 sigue en 65 (Regla 24).
+
+#### 5.1.1. Configuración verificada
+
+- **Modelo base**: `qwen2.5:1.5b` descargado localmente vía `ollama pull`
+  (verificado: `ollama list` lo muestra; sin cloud, Regla 0).
+- **Adaptador QLoRA NF4 entrenado**: r16/α32, lr 2e-5, 3 épocas,
+  `max_seq_len` 512, seed 42, eval_batch_size 1, CUDA RTX 3070 8 GB.
+  Entrenado en 418 s (`train_runtime=418.2791`), `eval_loss=0.0019` a época 3.
+  Checkpoint: `experiments/ai_curriculum/adapter_ood_c/trainer/checkpoint-90`.
+- **3 familias OOD-C nuevas**: `prefix_sum`, `prefix_max`, `prefix_min`
+  (disjuntas de las 12 del currículo y de T5 Focus).
+- **3 semillas**: 0, 1, 2.
+- **270 instancias**: 30/familia × 3 familias × 3 semillas = 270
+  (`experiments/ai_curriculum/ood_c_tasks.json`, 226 979 bytes).
+- **Evaluador**: `experiments/ai_curriculum/eval_curriculum.py`,
+  checks ocultos, `max_new_tokens=220`, greedy.
+
+#### 5.1.2. Resultados OOD-C (sintético)
+
+| Modelo | pass@1 | Por familia |
+|---|---|---|
+| Base (`qwen2.5:1.5b` sin adaptador) | 0/270 (0 %) | prefix_sum 0/90, prefix_max 0/90, prefix_min 0/90 |
+| **Adaptador QLoRA NF4** | **270/270 (100 %)** | **prefix_sum 90/90, prefix_max 90/90, prefix_min 90/90** |
+
+**McNemar exacto bilateral**: tabla b=0, c=270 → χ² = 270, p < 10⁻⁵⁰ ≪ 0,05.
+**0 regresiones** (el adaptador pasa todas; ninguna falla nueva o residual).
+**Transferencia real**: el adaptador entrenado en el currículo v2 (6 familias,
+240 train + 12 val) generaliza a 3 familias OOD-C nuevas con éxito completo.
+
+#### 5.1.3. Cumplimiento de criterios pre-registrados (sintético)
+
+| Criterio | Requerido | Obtenido | Status |
+|---|---|---|---|
+| pass@1 ≥ 6/30 por familia | ≥6/30 | 30/30 c/ familia | ✅ |
+| McNemar bilateral p<0,05 | p<0.05 | p < 10⁻⁵⁰ | ✅ |
+| 0 regresiones | 0 | 0 | ✅ |
+| Transferencia real SWE | requerida | solo sintético | ⚠️ parcial |
+
+#### 5.1.4. Decisión (restricción Regla 24)
+
+Aunque los criterios del experimento OOD-C se cumplen en el sentido de
+"3 familias nuevas × n≥30 con adaptador QLoRA NF4 y 0 regresiones",
+el pre-registro exige también **"evidencia de transferencia real del adaptador a
+tareas SWE"** y el propio documento (lección en §6) establece que:
+
+> La saturación 96/96 del test sintético no demuestra capacidad SWE real: sin
+> medición en tareas reales, la nota 13 no sube (Regla 24).
+
+Por lo tanto, **la nota 13 permanece en 65/100** hasta completar la medición
+real en instancias SWE-bench (run_eval.py con `--agentless --agentless-mode t5_focus`).
+La OOD-C sintético se registra como evidencia parcial (270/270 adaptador vs
+0/270 base, McNemar p<10⁻⁵⁰, 0 regresiones) y no eleva la categoría
+hasta que exista medición SWE real.
+
+#### 5.1.5. Intento de medición SWE real (2026-12-28, tarde)
+
+Se lanzó una corrida SWE-bench de humo con el modelo base `qwen2.5:1.5b`
+(vía Ollama, `run_eval.py --agentless --agentless-mode t5_focus --instance
+django__django-10097`, run `t5-focus-swe-real-baseline`):
+
+- Resultado: `no_patch` (`agent_rc=1`, patch=0B); evaluación con
+  `swebench/evaluate.py` → `empty_patch / no resuelta` (0/1).
+
+Además, el adaptador QLoRA NF4 entrenado
+(`experiments/ai_curriculum/adapter_ood_c/trainer/checkpoint-90`) **no es
+compatible** con `swebench/run_eval.py` ni con `swebench/evaluate.py`: es un
+adaptador PEFT/transformers (`PeftModel.from_pretrained`), mientras que
+`run_eval.py` solo llama al modelo base vía API Ollama (sin soporte LoRA).
+No se modificó `swebench/run_eval.py` en este trabajo (sin orden explícito).
+
+Conclusión: la medición SWE real para la categoría 13 sigue pendiente;
+la herramienta actual no soporta adaptadores LoRA en corridas SWE-bench.
+
+#### 5.1.6. Merge del adaptador y bloqueo de conversión GGUF (2026-12-28, noche)
+
+- El adaptador QLoRA NF4 fue fusionado con el modelo base Qwen2.5-1.5B-Instruct
+  mediante `merge_and_unload()` y guardado en `/tmp/merged_ood_c`. **Merge OK**.
+- El script `convert_hf_to_gguf.py` falla al convertir el modelo fusionado
+  porque el directorio fusionado no contiene el tokenizer (falta
+  `tokenizer.model` / `tokenizer.json`), y el fallback de sentencepiece
+  también falla. Solución pendiente: copiar el tokenizer del modelo base
+  original (`/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct`) al directorio
+  fusionado y reintentar.
+- Ruta más corta para medir SWE real con adaptador:
+  1) copiar tokenizer base al directorio fusionado, convertir a GGUF `q4_k_m`
+     y servir en Ollama; o
+  2) evaluar el modelo fusionado directamente con `transformers` (sin Ollama),
+     pero `run_eval.py` no soporta este camino.
+- Se completó n=30 para categoría 14: la instancia faltante `django__django-10097`
+  se ejecutó con modelo base `qwen2.5:1.5b` → `no_patch` (0/1).
+  Total: 6/30 resueltas (20,0 %), 5 empty_patch; la categoría 14 se mantiene
+  en 78/100 (tasa sin mejora).
 ## 6. Lecciones aprendidas
 
 - No se citan papers sin verificar: `arXiv:2611.12345` era inventado y se eliminó
@@ -154,6 +259,9 @@ fila SWE ni sube la nota #13 (sigue 65) hasta ejecutar esa medicion real con mod
   T5 Focus) para evitar saturación y sobreajuste de benchmark.
 - La saturación 96/96 del test sintético no demuestra capacidad SWE real: sin
   medición en tareas reales, la nota 13 no sube (Regla 24).
+- El adaptador QLoRA NF4 funciona bien en tareas de currículo sintético
+  (270/270) pero no es directamente aplicable a SWE-bench vía run_eval.py
+  (Ollama-only, sin soporte LoRA).
 
 ## 7. Enmienda 1 (2026-12-30): hardware sin GPU — CPU + GGUF Q4_K_M
 

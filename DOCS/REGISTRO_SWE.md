@@ -3,7 +3,7 @@
 > Generado por `python swebench/registry.py --doc`. **No editar a mano**:
 > el origen es `swebench/data/registry.jsonl` (Regla 13).
 
-Corridas registradas: **62**. Modelos: **22** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `hf.co/MenteEAI/MenteE-Code-3B-GGUF:q4_k_m`, `lai-d1d2-3b:latest`, `lai-edits-3b:latest`, `lai-mini-coder-1.7b:latest`, `lai-p5-ck16:latest`, `lai-swe-real-3b:latest`, `lai-t1a-e8-3b:latest`, `lai-v10-3b-chat:latest`, `lai-v10-3b:latest`, `nanbeige/Nanbeige4.3-3B:q4_k_m`, `ollama_chat/lai-mini-coder-1.7b:latest`, `openset-llm`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen3-8b`, `qwen3:1.7b`, `qwen3:8b`, `refuseless/deepseek-v4.1-flash-fast`, `v10-0.5b`).
+Corridas registradas: **63**. Modelos: **23** (`Qwen2.5-0.5B-Instruct`, `gpt-oss:20b`, `hf.co/MenteEAI/MenteE-Code-3B-GGUF:q4_k_m`, `lai-d1d2-3b:latest`, `lai-edits-3b:latest`, `lai-mini-coder-1.7b:latest`, `lai-p5-ck16:latest`, `lai-swe-real-3b:latest`, `lai-t1a-e8-3b:latest`, `lai-v10-3b-chat:latest`, `lai-v10-3b:latest`, `nanbeige/Nanbeige4.3-3B:q4_k_m`, `ollama_chat/lai-mini-coder-1.7b:latest`, `openset-llm`, `patch_refiner (deterministic)`, `qwen2.5-0.5b`, `qwen2.5-coder:7b`, `qwen2.5:1.5b`, `qwen3-8b`, `qwen3:1.7b`, `qwen3:8b`, `refuseless/deepseek-v4.1-flash-fast`, `v10-0.5b`).
 
 ## Tabla histórica
 
@@ -71,6 +71,7 @@ Corridas registradas: **62**. Modelos: **22** (`Qwen2.5-0.5B-Instruct`, `gpt-oss
 | 2026-12-28 | `lai-t1a-e8-3b:latest` | ctx 16384, agentless-t5-focus | 6 | 3 | 50.0 % | [18.8 % – 81.2 %] | ⚠ preliminar |
 | 2026-12-28 | `lai-t1a-e8-3b:latest` | ctx 16384, agentless-t5-focus | 29 | 6 | 20.7 % | [9.8 % – 38.4 %] | ⚠ preliminar |
 | 2026-12-28 | `lai-t1a-e8-3b:latest` | ctx 16384, agentless-t5-focus | 29 | 6 | 20.7 % | [9.8 % – 38.4 %] | ⚠ preliminar |
+| 2026-12-28 | `qwen2.5:1.5b` | — | 1 | 0 | 0.0 % | [0.0 % – 79.3 %] | ⚠ preliminar |
 
 ## Progreso — `Qwen2.5-0.5B-Instruct`
 
@@ -264,6 +265,16 @@ Progreso de `qwen2.5-coder:7b` (7 corrida(s) registrada(s))
   2026-12-18  retry8-ctx16k-20261218           0/8 = 0.0 % [0.0 % – 32.4 %]  (+0.0 pp)  ctx 16384, full
   2026-12-21  piloto-7b-20261221               0/5 = 0.0 % [0.0 % – 43.4 %]  (+0.0 pp)  ctx 8192, ngl 0, atomic, q4_k_m (Qwen2.5-Coder-7B-Instruct)
   2026-12-25  lai-local-qwen2-5-coder-7b       0/6 = 0.0 % [0.0 % – 39.0 %]  (+0.0 pp)  lai-auto
+
+Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
+```
+
+## Progreso — `qwen2.5:1.5b`
+
+```
+Progreso de `qwen2.5:1.5b` (1 corrida(s) registrada(s))
+
+  2026-12-28  t5-focus-n30-real                0/1 = 0.0 % [0.0 % – 79.3 %]  —
 
 Los deltas solo son interpretables si las corridas comparten muestra y harness (Regla 12). Compruébalo con `swebench/compare.py`.
 ```

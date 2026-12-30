@@ -1,0 +1,227 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": "/home/kubuntu/lai/experiments/ai_curriculum/adapter_ood_c/trainer/checkpoint-90",
+  "tasks": "/home/kubuntu/lai/experiments/ai_curriculum/ood_c_subset.json",
+  "load_in_4bit": false,
+  "n": 30,
+  "passed": 30,
+  "pass_rate": 1.0,
+  "by_family": {
+    "prefix_sum": {
+      "n": 30,
+      "pass": 30
+    }
+  },
+  "rows": [
+    {
+      "id": "prefix_sum-oodc-0-0",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-1",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-2",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-3",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-4",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-5",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-6",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-7",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-8",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-9",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-10",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-11",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-12",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-13",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-14",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-15",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-16",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-17",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-18",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-19",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-20",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-21",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-22",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-23",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-24",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-25",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-26",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-27",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-28",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-0-29",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    return sum(x[:k])\n",
+      "check_output": ""
+    }
+  ]
+}
