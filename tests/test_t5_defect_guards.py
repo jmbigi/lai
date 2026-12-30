@@ -192,3 +192,86 @@ def test_combined_correct_fixes_are_accepted():
     )
     assert module.valid_python(code)[0] is True
     assert module.is_valid_candidate(code) is True
+
+
+# --- correct_candidate: reparacion correctiva determinista (T6) --------------
+
+
+def test_correct_xy_copy_to_tuple():
+    code = "def f(xy):\n    return xy.copy()\n"
+    fixed = module.correct_candidate(code)
+    assert fixed is not None
+    assert "xy.copy()" not in fixed
+    assert "tuple(xy)" in fixed
+    assert module.is_valid_candidate(fixed) is True
+
+
+def test_correct_hardcoded_nan_uses_self_fill_value():
+    code = (
+        "class Imp:\n"
+        "    def _initial_imputation(self, X):\n"
+        "        fill_value = np.nan\n"
+        "        return X, fill_value\n"
+    )
+    fixed = module.correct_candidate(code)
+    assert fixed is not None
+    assert "fill_value = self.fill_value" in fixed
+    assert module._t5_has_hardcoded_fill_value(fixed) is False
+    assert module.is_valid_candidate(fixed) is True
+
+
+def test_correct_hardcoded_zero_without_spaces():
+    code = (
+        "class Imp:\n"
+        "    def _initial_imputation(self, X):\n"
+        "        fill_value=0\n"
+        "        return X, fill_value\n"
+    )
+    fixed = module.correct_candidate(code)
+    assert fixed is not None
+    assert "self.fill_value" in fixed
+    assert module._t5_has_hardcoded_fill_value(fixed) is False
+    assert module.is_valid_candidate(fixed) is True
+
+
+def test_correct_junk_self_len_adds_dunder_len():
+    code = (
+        "class Pipeline:\n"
+        "    def __init__(self):\n"
+        "        self._len = 0\n"
+        "\n"
+        "    def transform(self):\n"
+        "        return self._len\n"
+    )
+    fixed = module.correct_candidate(code)
+    assert fixed is not None
+    assert "self._len" not in fixed
+    assert "def __len__(self):" in fixed
+    assert "len(self.steps)" in fixed
+    assert module.is_valid_candidate(fixed) is True
+
+
+def test_correct_returns_none_for_clean_code():
+    assert module.correct_candidate("x = 1\n") is None
+
+
+def test_correct_returns_none_for_syntax_error():
+    assert module.correct_candidate("def broken(:\n") is None
+
+
+def test_correct_combined_defects():
+    code = (
+        "def _initial_imputation(self, X):\n"
+        "    xy = X\n"
+        "    fill_value = np.nan\n"
+        "    return xy.copy(), fill_value\n"
+        "\n"
+        "class Pipeline:\n"
+        "    def __init__(self):\n"
+        "        self._len = 0\n"
+    )
+    fixed = module.correct_candidate(code)
+    assert fixed is not None
+    assert module.is_valid_candidate(fixed) is True
+    assert "self._len" not in fixed
+    assert "def __len__(self):" in fixed

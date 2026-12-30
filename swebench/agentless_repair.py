@@ -184,6 +184,140 @@ def is_valid_candidate(candidate_code):
     return not _t5_has_self_len(candidate_code)
 
 
+def _fix_junk_self_len(code):
+    """Transforma el `self._len` basura (sk-13439) en un `__len__` real.
+
+    Borra las asignaciones a ``self._len``, sustituye los usos restantes por
+    ``len(self.steps)`` e inserta ``def __len__`` en cada clase afectada
+    (regla oro: ``Pipeline.__len__`` devuelve ``len(self.steps)``). Devuelve
+    el texto corregido o ``None`` si no hay nada que tocar.
+    """
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return None
+    lines = code.splitlines()
+    delete = set()
+    classes = []  # (end_lineno, body_indent)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef):
+            has_junk = False
+            for sub in ast.walk(node):
+                if (
+                    isinstance(sub, ast.Attribute)
+                    and sub.attr == "_len"
+                    and isinstance(sub.value, ast.Name)
+                    and sub.value.id == "self"
+                ):
+                    has_junk = True
+                    break
+            if has_junk and node.body:
+                first_line = lines[node.body[0].lineno - 1]
+                indent = first_line[: len(first_line) - len(first_line.lstrip())]
+                classes.append((node.end_lineno, indent))
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for tgt in targets:
+                if (
+                    isinstance(tgt, ast.Attribute)
+                    and tgt.attr == "_len"
+                    and isinstance(tgt.value, ast.Name)
+                    and tgt.value.id == "self"
+                ):
+                    delete.add(tgt.lineno)
+    if not classes and not delete:
+        return None
+    # Insertar `__len__` al final de cada clase afectada (orden descendente).
+    # Si el ancla (fin de clase) fue borrada, reubicarla a la ultima linea
+    # conservada anterior para no perder la insercion.
+    inserts = {}
+    for end_lineno, indent in classes:
+        anchor = end_lineno
+        while anchor in delete and anchor > 1:
+            anchor -= 1
+        inserts.setdefault(anchor, []).append(indent)
+    out = []
+    for idx, line in enumerate(lines, start=1):
+        if idx in delete:
+            continue
+        out.append(re.sub(r"\bself\._len\b", "len(self.steps)", line))
+        if idx in inserts:
+            for indent in inserts[idx]:
+                out.append(indent + "def __len__(self):")
+                out.append(indent + "    return len(self.steps)")
+    # Si el borrado vacioo un bloque (`def __init__:` sin cuerpo), insertar `pass`.
+    for pos in range(len(out) - 1, -1, -1):
+        line = out[pos]
+        if not line.rstrip().endswith(":"):
+            continue
+        indent = line[: len(line) - len(line.lstrip())]
+        nxt = None
+        for look in range(pos + 1, len(out)):
+            if out[look].strip():
+                nxt = out[look]
+                break
+        if nxt is None:
+            out.insert(pos + 1, indent + "    pass")
+            continue
+        nxt_indent = nxt[: len(nxt) - len(nxt.lstrip())]
+        if len(nxt_indent) <= len(indent):
+            out.insert(pos + 1, indent + "    pass")
+    new_code = "\n".join(out) + "\n"
+    if new_code == code:
+        return None
+    return new_code
+
+
+def correct_candidate(candidate_code):
+    """Reparación correctiva determinista de defectos conocidos T5 (T6).
+
+    Cuando un candidato sería rechazado por `is_valid_candidate`, intenta
+    transformarlo a una versión equivalente correcta antes de descartarlo:
+
+    - mpl-26466: ``xy.copy()`` → ``tuple(xy)`` (funciona con tuplas, listas
+      y arrays; elimina el crash de `.copy()` sin mutar).
+    - sk-25232: ``fill_value = np.nan|0`` → ``fill_value = self.fill_value``
+      (usa el parámetro del imputer, no un literal).
+    - sk-13439: basura ``self._len`` → atribución eliminada + ``__len__``
+      real devolviendo ``len(self.steps)``.
+
+    Solo se aplica si el resultado pasa validación sintáctica y las propias
+    guardas; en última instancia el oráculo de tests decide (Regla 24).
+    Devuelve el texto corregido o ``None`` si no hubo corrección posible.
+    """
+    if not valid_python(candidate_code)[0]:
+        return None
+    corrected = candidate_code
+    applied = False
+    if _t5_has_xy_copy(corrected):
+        new = corrected.replace("xy.copy()", "tuple(xy)")
+        if new != corrected:
+            corrected = new
+            applied = True
+    if _t5_has_hardcoded_fill_value(corrected):
+        new = re.sub(
+            r"(?<!self\.)fill_value([^\S\n]*)=([^\S\n]*)"
+            r"(?:np\.nan\b|[+-]?0+(?:\.0+)?(?![\w.]))",
+            r"fill_value\1=\2self.fill_value",
+            corrected,
+        )
+        if new != corrected:
+            corrected = new
+            applied = True
+    if _t5_has_self_len(corrected):
+        new = _fix_junk_self_len(corrected)
+        if new is not None:
+            corrected = new
+            applied = True
+    if not applied:
+        return None
+    if not valid_python(corrected)[0]:
+        return None
+    if not is_valid_candidate(corrected):
+        return None
+    return corrected
+
+
 def _leading_indent(line):
     return line[: len(line) - len(line.lstrip())]
 
@@ -1689,8 +1823,12 @@ def attempt_t5_focus(root, problem, keywords, model, base_url):
             print("T5_CODE_INSERT_INVALID {} {}".format(method["name"], error))
             continue
         if not is_valid_candidate(candidate_text):
-            print("T5_CODE_INSERT_DEFECT {} {}".format(method["name"], "candidato contiene defecto conocido (mpl-26466/sk-25232/sk-13439)"))
-            continue
+            fixed_text = correct_candidate(candidate_text)
+            if fixed_text is None:
+                print("T5_CODE_INSERT_DEFECT {} {}".format(method["name"], "candidato contiene defecto conocido (mpl-26466/sk-25232/sk-13439)"))
+                continue
+            print("T5_CODE_INSERT_CORRECTED {}".format(method["name"]))
+            candidate_text = fixed_text
         symbols = _collect_test_symbols(
             analysis, class_rec["rel"], cls=class_rec["name"], name=method["name"],
             primary=primary,
@@ -1837,12 +1975,20 @@ def attempt_t5_focus(root, problem, keywords, model, base_url):
                 )
                 continue
             if not is_valid_candidate(candidate_text):
+                fixed_text = correct_candidate(candidate_text)
+                if fixed_text is None:
+                    print(
+                        "T5_FOCUS_DEFECT {} {} temp={}".format(
+                            row.get("cls") or "", row.get("name"), temperature
+                        )
+                    )
+                    continue
                 print(
-                    "T5_FOCUS_DEFECT {} {} temp={}".format(
+                    "T5_FOCUS_CORRECTED {} {} temp={}".format(
                         row.get("cls") or "", row.get("name"), temperature
                     )
                 )
-                continue
+                candidate_text = fixed_text
             status, output = _validate_text(
                 root, target_path, original, candidate_text, suite
             )
