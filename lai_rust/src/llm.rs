@@ -413,6 +413,36 @@ impl NativeChatRequest {
     }
 }
 
+/// Mapeo único `StructuredOutput` → campos reales del payload para que
+/// llama.cpp y Ollama reciban la restricción donde de verdad la aplican.
+fn structured_payload_fields(
+    plan: StructuredOutput,
+) -> (
+    Option<String>,
+    Option<serde_json::Value>,
+    Option<serde_json::Value>,
+) {
+    match plan {
+        StructuredOutput::None => (None, None, None),
+        StructuredOutput::LlamaCpp {
+            grammar,
+            json_schema,
+        } => (grammar, json_schema, None),
+        StructuredOutput::ResponseFormat { json_schema } => (
+            None,
+            None,
+            Some(serde_json::json!({
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "lai_output",
+                    "strict": true,
+                    "schema": json_schema,
+                }
+            })),
+        ),
+    }
+}
+
 impl ChatRequest {
     /// Payload de un único turno de usuario con la restricción de salida ya
     /// resuelta para el backend. Centraliza el mapeo `StructuredOutput` →
@@ -423,25 +453,7 @@ impl ChatRequest {
         max_tokens: u32,
         plan: StructuredOutput,
     ) -> Self {
-        let (grammar, json_schema, response_format) = match plan {
-            StructuredOutput::None => (None, None, None),
-            StructuredOutput::LlamaCpp {
-                grammar,
-                json_schema,
-            } => (grammar, json_schema, None),
-            StructuredOutput::ResponseFormat { json_schema } => (
-                None,
-                None,
-                Some(serde_json::json!({
-                    "type": "json_schema",
-                    "json_schema": {
-                        "name": "lai_output",
-                        "strict": true,
-                        "schema": json_schema,
-                    }
-                })),
-            ),
-        };
+        let (grammar, json_schema, response_format) = structured_payload_fields(plan);
         Self {
             model: client.model.clone(),
             messages: vec![Message {
@@ -1201,6 +1213,118 @@ impl LlmClient {
             grammar: Some(grammar.to_string()),
             json_schema: None,
             response_format: None,
+            kv_cache_type: self.kv_cache_type.clone(),
+            context_window: ollama_num_ctx(),
+            think: self.think,
+            reasoning_effort: self.tool_call_reasoning_effort(),
+        };
+
+        let started = std::time::Instant::now();
+        payload.validate()?;
+        let resp = self.chat_request()?.json(&payload).send().await?;
+
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            anyhow::bail!("HTTP {}: {}", status, text);
+        }
+
+        let data: ChatResponse = resp.json().await?;
+        let cache_n = data
+            .timings
+            .as_ref()
+            .and_then(|t| t.get("cache_n"))
+            .and_then(|v| v.as_u64());
+        let prompt_n = data
+            .timings
+            .as_ref()
+            .and_then(|t| t.get("prompt_n"))
+            .and_then(|v| v.as_u64());
+        if let Some(timings) = &data.timings {
+            log_timings(timings);
+        }
+        let choice = data
+            .choices
+            .first()
+            .cloned()
+            .ok_or_else(|| anyhow::anyhow!("No choices in response"))?;
+
+        let usage = &data.usage;
+        let prompt_tokens = usage.get("prompt_tokens").and_then(|v| v.as_u64());
+        let completion_tokens = usage.get("completion_tokens").and_then(|v| v.as_u64());
+
+        let serving_diagnostics = serde_json::json!({
+            "serving_backend": infer_serving_backend(&self.base_url),
+            "native_tools_supported": self.supports_native_tools,
+            "tool_call_format": classify_tool_call_format(&choice.message),
+            "finish_reason": &choice.finish_reason,
+            "http_status": 200,
+            "retry_exhausted": false,
+            "parse_error_class": serde_json::Value::Null,
+        });
+        crate::telemetry::record_serving_diagnostic(
+            &self.task_id,
+            &self.model,
+            serving_diagnostics,
+        );
+        crate::telemetry::record_llm_call(
+            &self.task_id,
+            &self.model,
+            prompt_tokens,
+            completion_tokens,
+            cache_n,
+            prompt_n,
+            started.elapsed(),
+            true,
+            None,
+        );
+
+        Ok(ChatOutcome {
+            message: choice.message,
+            finish_reason: choice.finish_reason,
+            usage: data.usage,
+            timings: data.timings,
+        })
+    }
+
+    /// Chat con historial completo (p. ej. system + user) y salida restringida
+    /// por JSON Schema resuelta según el backend.
+    ///
+    /// `plan_structured_output` decide el campo real: `json_schema` nativo en
+    /// llama.cpp u `response_format` en Ollama. Si el backend no puede aplicar
+    /// la restricción, falla en vez de ignorarla (P1.19).
+    pub async fn chat_with_json_schema_messages(
+        &self,
+        messages: Vec<Message>,
+        schema: &serde_json::Value,
+        max_tokens: u32,
+    ) -> Result<ChatOutcome> {
+        let plan = plan_structured_output(
+            infer_serving_backend(&self.base_url),
+            &None,
+            &Some(schema.clone()),
+        )?;
+        let (grammar, json_schema, response_format) = structured_payload_fields(plan);
+        let payload = NativeChatRequest {
+            model: self.model.clone(),
+            messages,
+            tools: None,
+            tool_choice: None,
+            stream: Some(false),
+            temperature: Some(self.temperature),
+            max_tokens: Some(max_tokens as i32),
+            top_p: Some(0.95),
+            top_k: Some(20),
+            chat_template_kwargs: Some(HashMap::from([(
+                "enable_thinking".into(),
+                serde_json::Value::Bool(false),
+            )])),
+            cache_prompt: Some(self.cache_prompt()),
+            draft_model: self.draft_model.clone(),
+            lora_adapter: self.lora_adapter.clone(),
+            grammar,
+            json_schema,
+            response_format,
             kv_cache_type: self.kv_cache_type.clone(),
             context_window: ollama_num_ctx(),
             think: self.think,

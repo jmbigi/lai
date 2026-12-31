@@ -3639,3 +3639,23 @@
     Verificar fecha y contenido del binario antes de atribuir resultados al modelo.
   estado: implementada
   fecha: 2026-12-22
+
+- id: L-2026-204
+  proyecto: lai
+  fase: implementacion
+  categoria: generacion
+  problema: >-
+    cmd_project dependia de JSON en texto libre de un modelo pequeno y devolvia
+    exit 0 sin escribir archivos cuando el parseo fallaba; el fallback con
+    find('[')..rfind(']') incluia prosa posterior y unwrap_or_default ocultaba
+    el error. Ademas no validaba traversal de rutas ni duplicados y solo
+    detectaba tests Python en la raiz.
+  recomendacion: >-
+    Usar JSON Schema estructurado en la peticion, extraer el array equilibrado
+    respetando strings, reparar solo caracteres de control literales, fallar
+    con exit 1 ante truncamiento/parseo/validacion, validar todas las rutas y
+    contenidos antes de escribir, quitar cercas markdown solo en codigo y
+    detectar test_*.py en subdirectorios acotados. Probar en vivo con modelo
+    local y documentar que la sintaxis valida no garantiza contenido semantico.
+  estado: implementada
+  fecha: 2026-12-31

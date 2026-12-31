@@ -6304,14 +6304,50 @@ fn pythonpath_with(dir: &Path) -> String {
 }
 
 /// Heurística mínima para proyectos Python sin pyproject.toml/requirements.txt.
+/// Revisa `test_*.py` en la raíz y subdirectorios (layout `tests/`), sin
+/// entrar en directorios de dependencias, cachés ni builds.
 fn has_python_tests(cwd: &Path) -> bool {
-    if let Ok(entries) = fs::read_dir(cwd) {
-        return entries.filter_map(|e| e.ok()).any(|e| {
-            e.file_name().to_string_lossy().starts_with("test_")
-                && e.path().extension().and_then(|s| s.to_str()) == Some("py")
-        });
+    fn walk(dir: &Path, depth: usize) -> bool {
+        if depth > 4 {
+            return false;
+        }
+        let Ok(entries) = fs::read_dir(dir) else {
+            return false;
+        };
+        for entry in entries.filter_map(|e| e.ok()) {
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if file_type.is_dir() {
+                if name.starts_with('.')
+                    || matches!(
+                        name.as_ref(),
+                        "node_modules"
+                            | "target"
+                            | "__pycache__"
+                            | "venv"
+                            | ".venv"
+                            | "build"
+                            | "dist"
+                    )
+                {
+                    continue;
+                }
+                if walk(&entry.path(), depth + 1) {
+                    return true;
+                }
+            } else if file_type.is_file()
+                && name.starts_with("test_")
+                && name.ends_with(".py")
+            {
+                return true;
+            }
+        }
+        false
     }
-    false
+    walk(cwd, 0)
 }
 
 /// Truncate a tool result keeping the head and the tail, with a clear marker.
@@ -12664,6 +12700,246 @@ pub async fn cmd_search(pattern: &str, path: &str, file_type: Option<&str>, igno
     }
 }
 
+/// Encuentra el cierre `]` que equilibra el array que empieza en `start`,
+/// ignorando corchetes y llaves dentro de strings JSON (incluidos strings con
+/// saltos de línea literales que luego se reparan).
+fn find_matching_array_end(content: &str, start: usize) -> Option<usize> {
+    if !content[start..].starts_with('[') {
+        return None;
+    }
+    let mut depth = 0usize;
+    let mut in_string = false;
+    let mut escaped = false;
+    for (offset, ch) in content[start..].char_indices() {
+        if in_string {
+            if escaped {
+                escaped = false;
+                continue;
+            }
+            match ch {
+                '\\' => escaped = true,
+                '"' => in_string = false,
+                _ => {}
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_string = true,
+            '[' | '{' => depth += 1,
+            ']' | '}' => {
+                if depth == 0 {
+                    return None;
+                }
+                depth -= 1;
+                if depth == 0 {
+                    return if ch == ']' { Some(start + offset) } else { None };
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn parse_project_json_candidate(candidate: &str) -> Result<Vec<Value>, String> {
+    match serde_json::from_str::<Vec<Value>>(candidate) {
+        Ok(files) => Ok(files),
+        Err(first_err) => {
+            let repaired = repair_json_control_chars(candidate);
+            match serde_json::from_str::<Vec<Value>>(&repaired) {
+                Ok(files) => Ok(files),
+                Err(_) => Err(first_err.to_string()),
+            }
+        }
+    }
+}
+
+/// Extrae el array JSON de archivos de la salida del modelo.
+///
+/// Acepta JSON directo, cercado por ```json, o rodeado de prosa; intenta
+/// primero el texto tal cual y luego con caracteres de control literales
+/// reparados (caso observado con modelos pequeños que ponen código multilínea
+/// sin escapar dentro de `content`). No usa `rfind(']')` porque la prosa
+/// posterior puede contener `]`; recorre el array equilibrado respetando
+/// strings. Devuelve error explícito si no hay un array no vacío.
+fn extract_json_array(content: &str) -> Result<Vec<Value>, String> {
+    let trimmed = content.trim();
+    if trimmed.is_empty() {
+        return Err("la salida del modelo está vacía".to_string());
+    }
+    if let Ok(files) = serde_json::from_str::<Vec<Value>>(trimmed) {
+        if !files.is_empty() {
+            return Ok(files);
+        }
+    }
+    let repaired_trimmed = repair_json_control_chars(trimmed);
+    if let Ok(files) = serde_json::from_str::<Vec<Value>>(&repaired_trimmed) {
+        if !files.is_empty() {
+            return Ok(files);
+        }
+    }
+    let mut last_err = String::from("no se encontró un array JSON no vacío en la salida del modelo");
+    for (start, ch) in content.char_indices() {
+        if ch != '[' {
+            continue;
+        }
+        let Some(end) = find_matching_array_end(content, start) else {
+            last_err = "array JSON truncado o con cierre no equilibrado".to_string();
+            continue;
+        };
+        match parse_project_json_candidate(&content[start..=end]) {
+            Ok(files) if !files.is_empty() => return Ok(files),
+            Ok(_) => last_err = "array JSON vacío".to_string(),
+            Err(err) => last_err = err,
+        }
+    }
+    Err(last_err)
+}
+
+fn validate_project_relative_path(raw: &str) -> Result<PathBuf, String> {
+    if raw.trim().is_empty() {
+        return Err("ruta vacía".to_string());
+    }
+    let mut normalized = PathBuf::new();
+    for component in Path::new(raw).components() {
+        match component {
+            Component::Normal(part) => normalized.push(part),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(format!("ruta fuera del proyecto no permitida: {raw}"));
+            }
+        }
+    }
+    if normalized.as_os_str().is_empty() {
+        return Err(format!("ruta sin archivo: {raw}"));
+    }
+    Ok(normalized)
+}
+
+/// Algunos modelos pequeños envuelven el archivo completo en un bloque
+/// markdown (```python ... ```) dentro de `content`. Para archivos de código,
+/// quita esa cerca externa; en Markdown se conserva porque las cercas son
+/// contenido legítimo. No adivina cercas desbalanceadas.
+fn strip_markdown_code_fence(relative: &Path, content: &str) -> String {
+    let ext = relative
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase());
+    let is_source = matches!(
+        ext.as_deref(),
+        Some(
+            "py" | "js" | "mjs" | "cjs" | "ts" | "tsx" | "jsx" | "rs" | "go" | "html"
+                | "htm" | "css" | "scss" | "sh" | "bash" | "json" | "toml" | "yaml" | "yml"
+                | "ini" | "cfg" | "c" | "h" | "cpp" | "hpp" | "java" | "rb" | "php" | "sql"
+        )
+    );
+    if !is_source {
+        return content.to_string();
+    }
+    let lines: Vec<&str> = content.lines().collect();
+    let Some(first) = lines.iter().position(|l| !l.trim().is_empty()) else {
+        return content.to_string();
+    };
+    let Some(last) = lines.iter().rposition(|l| !l.trim().is_empty()) else {
+        return content.to_string();
+    };
+    let trimmed_first = lines[first].trim_start();
+    if first < last && trimmed_first.starts_with("```") && lines[last].trim() == "```" {
+        let mut inner = lines[first + 1..last].join("\n");
+        if content.ends_with('\n') {
+            inner.push('\n');
+        }
+        return inner;
+    }
+    content.to_string()
+}
+
+/// Valida todas las entradas antes de escribir y luego crea los archivos con
+/// errores propagados (nada de `unwrap`). Rechaza rutas que escapan del
+/// proyecto, entradas sin `content` string y rutas duplicadas.
+fn write_project_files(target: &Path, files: &[Value]) -> Result<Vec<String>, String> {
+    struct Planned<'a> {
+        display: String,
+        relative: PathBuf,
+        content: &'a str,
+        executable: bool,
+    }
+
+    let mut planned = Vec::with_capacity(files.len());
+    let mut seen = std::collections::HashSet::new();
+    for (idx, file) in files.iter().enumerate() {
+        let obj = file
+            .as_object()
+            .ok_or_else(|| format!("elemento {idx} no es un objeto JSON"))?;
+        let file_path = obj
+            .get("path")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| format!("elemento {idx}: falta 'path' de tipo string"))?;
+        let relative = validate_project_relative_path(file_path)?;
+        let content = obj
+            .get("content")
+            .and_then(|v| v.as_str())
+            .ok_or_else(|| format!("{file_path}: falta 'content' de tipo string"))?;
+        let executable = match obj.get("executable") {
+            Some(v) => v
+                .as_bool()
+                .ok_or_else(|| format!("{file_path}: 'executable' debe ser boolean"))?,
+            None => false,
+        };
+        if !seen.insert(relative.clone()) {
+            return Err(format!(
+                "ruta duplicada en la salida del modelo: {}",
+                relative.display()
+            ));
+        }
+        planned.push(Planned {
+            display: file_path.to_string(),
+            relative,
+            content,
+            executable,
+        });
+    }
+
+    let mut created = Vec::with_capacity(planned.len());
+    for item in planned {
+        let full_path = target.join(&item.relative);
+        if let Some(parent) = full_path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| {
+                format!(
+                    "no se pudo crear el directorio {}: {e}",
+                    parent.display()
+                )
+            })?;
+        }
+        let normalized = strip_markdown_code_fence(&item.relative, item.content);
+        std::fs::write(&full_path, normalized)
+            .map_err(|e| format!("no se pudo escribir {}: {e}", full_path.display()))?;
+        if item.executable {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mut perms = std::fs::metadata(&full_path)
+                    .map_err(|e| {
+                        format!(
+                            "no se pudieron leer los permisos de {}: {e}",
+                            full_path.display()
+                        )
+                    })?
+                    .permissions();
+                perms.set_mode(0o755);
+                std::fs::set_permissions(&full_path, perms).map_err(|e| {
+                    format!(
+                        "no se pudieron cambiar los permisos de {}: {e}",
+                        full_path.display()
+                    )
+                })?;
+            }
+        }
+        created.push(item.display);
+    }
+    Ok(created)
+}
+
 /// Generate complete project from description
 #[allow(clippy::too_many_arguments)]
 pub async fn cmd_project(
@@ -12706,17 +12982,22 @@ pub async fn cmd_project(
     println!("   Target: {}", target.display());
     println!("   Model: {model}");
 
-    let client =
-        LlmClient::new(base_url.to_string(), model.to_string()).with_allow_remote(allow_remote);
+    let client = LlmClient::new(base_url.to_string(), model.to_string())
+        .with_allow_remote(allow_remote)
+        .with_temperature(0.2);
 
     let system_prompt = r#"You are a project generator. Create a complete, working project structure based on the description.
 Output a JSON array of files to create, each with:
-- "path": relative path from project root
-- "content": full file content
+- "path": unique relative path from project root
+- "content": full raw file content
 - "executable": boolean (for scripts)
 
-Include all necessary files: source code, config, tests, README, CI, etc.
-The project should be production-ready and follow best practices."#;
+Rules:
+- "content" is the literal file text: never wrap it in markdown code fences (```).
+- Every "path" must be unique; do not repeat a file.
+- Tests must import the real source modules and verify the requested behavior; never duplicate the implementation inside test files.
+- Finish each file completely and include all necessary files: source code, config, tests, README, CI, etc.
+- The project should be production-ready and follow best practices."#;
 
     let messages = vec![
         Message {
@@ -12735,99 +13016,111 @@ The project should be production-ready and follow best practices."#;
         },
     ];
 
-    let result = client.chat_with_native_tools(messages, None, None).await;
+    // Salida restringida: llama.cpp aplica `json_schema` nativo y Ollama usa
+    // `response_format`; la gramática garantiza JSON válido en vez de confiar
+    // en que un modelo pequeño escape bien el código multilínea.
+    let project_schema = serde_json::json!({
+        "type": "array",
+        "items": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string"},
+                "content": {"type": "string"},
+                "executable": {"type": "boolean"}
+            },
+            "required": ["path", "content", "executable"],
+            "additionalProperties": false
+        }
+    });
+
+    let result = client
+        .chat_with_json_schema_messages(messages, &project_schema, 4096)
+        .await;
 
     match result {
         Ok(outcome) => {
+            if outcome.truncated() {
+                eprintln!(
+                    "❌ Project generation failed: response truncated (finish_reason=length). \
+                     Use a shorter description or increase the server context/output budget."
+                );
+                std::process::exit(1);
+            }
             let content = outcome.message.content;
 
-            // Try to parse as JSON array of files
-            let files: Vec<serde_json::Value> = match serde_json::from_str(&content) {
-                Ok(f) => f,
-                Err(_) => {
-                    // Try to extract JSON from markdown
-                    if let Some(start) = content.find('[') {
-                        if let Some(end) = content.rfind(']') {
-                            serde_json::from_str(&content[start..=end]).unwrap_or_default()
-                        } else {
-                            vec![]
-                        }
-                    } else {
-                        vec![]
-                    }
+            let files = match extract_json_array(&content) {
+                Ok(files) if !files.is_empty() => files,
+                Ok(_) => {
+                    eprintln!(
+                        "❌ Project generation failed: model output contained an empty file list"
+                    );
+                    eprintln!("Raw output:\n{content}");
+                    std::process::exit(1);
+                }
+                Err(err) => {
+                    eprintln!("❌ Project generation failed: could not parse project structure: {err}");
+                    eprintln!("Raw output:\n{content}");
+                    std::process::exit(1);
                 }
             };
 
-            if files.is_empty() {
-                println!("⚠️  Could not parse project structure from model output");
-                println!("Raw output:\n{content}");
-                return;
-            }
-
-            // Create files
-            for file in files {
-                let file_path = file.get("path").and_then(|v| v.as_str()).unwrap_or("");
-                let file_content = file.get("content").and_then(|v| v.as_str()).unwrap_or("");
-                let is_executable = file
-                    .get("executable")
-                    .and_then(|v| v.as_bool())
-                    .unwrap_or(false);
-
-                if file_path.is_empty() {
-                    continue;
-                }
-
-                let full_path = target.join(file_path);
-                if let Some(parent) = full_path.parent() {
-                    std::fs::create_dir_all(parent).unwrap();
-                }
-                std::fs::write(&full_path, file_content).unwrap();
-
-                if is_executable {
-                    #[cfg(unix)]
-                    {
-                        use std::os::unix::fs::PermissionsExt;
-                        let mut perms = std::fs::metadata(&full_path).unwrap().permissions();
-                        perms.set_mode(0o755);
-                        std::fs::set_permissions(&full_path, perms).unwrap();
+            match write_project_files(&target, &files) {
+                Ok(created) => {
+                    for file_path in created {
+                        println!("  Created: {file_path}");
                     }
                 }
-                println!("  Created: {file_path}");
+                Err(err) => {
+                    eprintln!("❌ Project generation failed: {err}");
+                    std::process::exit(1);
+                }
             }
 
             // Initialize git if requested
             if git {
-                std::process::Command::new("git")
+                match std::process::Command::new("git")
                     .args(["init"])
                     .current_dir(&target)
                     .status()
-                    .unwrap();
-                println!("✅ Git initialized");
+                {
+                    Ok(status) if status.success() => println!("✅ Git initialized"),
+                    Ok(status) => {
+                        eprintln!("⚠️  git init failed with status {status}");
+                    }
+                    Err(err) => eprintln!("⚠️  Could not run git init: {err}"),
+                }
             }
 
             // Install dependencies if requested
             if install {
-                if target.join("Cargo.toml").exists() {
+                let install_cmd = if target.join("Cargo.toml").exists() {
                     println!("📦 Installing Rust dependencies...");
-                    std::process::Command::new("cargo")
-                        .args(["build"])
-                        .current_dir(&target)
-                        .status()
-                        .unwrap();
+                    Some(("cargo", vec!["build"]))
                 } else if target.join("package.json").exists() {
                     println!("📦 Installing Node dependencies...");
-                    std::process::Command::new("npm")
-                        .args(["install"])
-                        .current_dir(&target)
-                        .status()
-                        .unwrap();
+                    Some(("npm", vec!["install"]))
                 } else if target.join("requirements.txt").exists() {
                     println!("📦 Installing Python dependencies...");
-                    std::process::Command::new("pip")
-                        .args(["install", "-r", "requirements.txt"])
+                    Some(("pip", vec!["install", "-r", "requirements.txt"]))
+                } else {
+                    None
+                };
+                if let Some((program, args)) = install_cmd {
+                    match std::process::Command::new(program)
+                        .args(&args)
                         .current_dir(&target)
                         .status()
-                        .unwrap();
+                    {
+                        Ok(status) if status.success() => {}
+                        Ok(status) => {
+                            eprintln!("❌ Dependency installation failed with status {status}");
+                            std::process::exit(1);
+                        }
+                        Err(err) => {
+                            eprintln!("❌ Could not run {program}: {err}");
+                            std::process::exit(1);
+                        }
+                    }
                 }
             }
 
@@ -12877,7 +13170,7 @@ The project should be production-ready and follow best practices."#;
                 Err(e) => {
                     eprintln!("⚠️  No se pudieron ejecutar los tests del proyecto generado: {e}");
                     println!(
-                        "✅ Project generated at: {} (sin veredicto de tests)",
+                        "⚠️  Project generated at: {} (sin veredicto de tests)",
                         target.display()
                     );
                 }
@@ -13195,6 +13488,164 @@ mod project_verification_tests {
         assert!(
             !found.is_empty(),
             "el recuerdo del archivo debe recuperarse por entidad, no por la tarea entera"
+        );
+    }
+
+    #[test]
+    fn extract_json_array_repairs_fenced_json_with_literal_newlines() {
+        let raw = "Aquí está el proyecto:\n```json\n[\n  {\"path\": \"src/main.py\", \"content\": \"def main():\n    print('hola [mundo]')\n\", \"executable\": true},\n  {\"path\": \"README.md\", \"content\": \"# Demo\\n\", \"executable\": false}\n]\n```\nNota final: el array [arriba] sirve.";
+        let files = extract_json_array(raw).expect("debe extraer y reparar el array");
+        assert_eq!(files.len(), 2, "{files:?}");
+        assert_eq!(files[0]["path"], "src/main.py");
+        assert!(files[0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("print('hola [mundo]')"));
+        assert_eq!(files[1]["path"], "README.md");
+    }
+
+    #[test]
+    fn extract_json_array_rejects_invalid_truncated_and_empty_output() {
+        assert!(extract_json_array("").is_err());
+        assert!(extract_json_array("   \n").is_err());
+        assert!(extract_json_array("[]").is_err());
+        assert!(extract_json_array("sin json").is_err());
+        assert!(extract_json_array("[{\"path\": \"a.py\", \"content\": \"x\"").is_err());
+        // Un `]` dentro de un string no cierra el array antes de tiempo.
+        let raw = "[{\"path\": \"a.py\", \"content\": \"cierre ] falso\"}, {\"path\": \"b.py\", \"content\": \"ok\"}]";
+        let files = extract_json_array(raw).expect("debe respetar strings");
+        assert_eq!(files.len(), 2);
+    }
+
+    #[test]
+    fn project_relative_paths_reject_escape_and_accept_nested() {
+        for bad in ["", "   ", "../x.py", "/etc/x", "a/../../b", "."] {
+            assert!(
+                validate_project_relative_path(bad).is_err(),
+                "ruta peligrosa o inválida aceptada: {bad:?}"
+            );
+        }
+        assert_eq!(
+            validate_project_relative_path("src/main.py").unwrap(),
+            PathBuf::from("src/main.py")
+        );
+        assert_eq!(
+            validate_project_relative_path("./README.md").unwrap(),
+            PathBuf::from("README.md")
+        );
+    }
+
+    #[test]
+    fn write_project_files_validates_all_entries_before_writing_any() {
+        let dir = tempfile::tempdir().unwrap();
+        let outside = dir.path().parent().unwrap().join("escape_proyecto_test.py");
+        assert!(!outside.exists(), "el archivo de prueba externo ya existe");
+
+        let invalid_sets: Vec<Vec<Value>> = vec![
+            vec![
+                serde_json::json!({"path": "ok.py", "content": "print(1)\n"}),
+                serde_json::json!({"path": "bad.py"}),
+            ],
+            vec![
+                serde_json::json!({"path": "ok.py", "content": "print(1)\n"}),
+                serde_json::json!({"path": "otra/../ok.py", "content": "x"}),
+            ],
+            vec![
+                serde_json::json!({"path": "a.py", "content": "x"}),
+                serde_json::json!({"path": "./a.py", "content": "y"}),
+            ],
+            vec![
+                serde_json::json!({"path": "../escape_proyecto_test.py", "content": "x"}),
+            ],
+            vec![serde_json::json!({"path": "a.py"})],
+            vec![serde_json::json!("no es objeto")],
+        ];
+        for files in invalid_sets {
+            let err = write_project_files(dir.path(), &files)
+                .expect_err(&format!("debió rechazar: {files:?}"));
+            assert!(!err.is_empty());
+        }
+        assert!(!dir.path().join("ok.py").exists(), "validación antes de escribir");
+        assert!(!dir.path().join("bad.py").exists());
+        assert!(!outside.exists(), "no debe escribir fuera del proyecto");
+
+        let files = vec![
+            serde_json::json!({"path": "src/main.py", "content": "print('ok')\n", "executable": true}),
+            serde_json::json!({"path": "README.md", "content": "# Demo\n"}),
+        ];
+        let created = write_project_files(dir.path(), &files).unwrap();
+        assert_eq!(created, vec!["src/main.py".to_string(), "README.md".to_string()]);
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("src/main.py")).unwrap(),
+            "print('ok')\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("README.md")).unwrap(),
+            "# Demo\n"
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(dir.path().join("src/main.py"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(mode, 0o755, "executable debe quedar en 0755: {mode:o}");
+        }
+    }
+
+    #[test]
+    fn strip_markdown_code_fence_only_unwraps_source_files() {
+        let py = Path::new("src/main.py");
+        assert_eq!(
+            strip_markdown_code_fence(py, "```python\nprint('hola')\n```\n"),
+            "print('hola')\n"
+        );
+        assert_eq!(
+            strip_markdown_code_fence(py, "\n```\nprint(1)\n```"),
+            "print(1)"
+        );
+
+        let md = "```python\nprint(1)\n```\n";
+        assert_eq!(
+            strip_markdown_code_fence(Path::new("README.md"), md),
+            md,
+            "el markdown conserva sus cercas"
+        );
+        let unmatched = "```python\nprint(1)\n";
+        assert_eq!(
+            strip_markdown_code_fence(py, unmatched),
+            unmatched,
+            "una cerca desbalanceada no se toca"
+        );
+        assert_eq!(
+            strip_markdown_code_fence(Path::new("a.py"), "print(1)\n"),
+            "print(1)\n"
+        );
+    }
+
+    #[test]
+    fn write_project_files_strips_fenced_source_but_not_markdown() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = vec![
+            serde_json::json!({
+                "path": "app.py",
+                "content": "```python\nprint('ok')\n```\n"
+            }),
+            serde_json::json!({
+                "path": "README.md",
+                "content": "```bash\npython app.py\n```\n"
+            }),
+        ];
+        write_project_files(dir.path(), &files).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("app.py")).unwrap(),
+            "print('ok')\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("README.md")).unwrap(),
+            "```bash\npython app.py\n```\n"
         );
     }
 }
@@ -13726,6 +14177,29 @@ mod repair_and_verify_tests {
 
         let empty = tempfile::tempdir().unwrap();
         assert_eq!(detect_test_command(empty.path()), None);
+
+        // Layout `tests/`: el generador de proyectos suele anidar los tests.
+        let nested = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(nested.path().join("tests")).unwrap();
+        std::fs::write(
+            nested.path().join("tests/test_saludo.py"),
+            "def test_ok():\n    assert True\n",
+        )
+        .unwrap();
+        assert!(
+            matches!(detect_test_command(nested.path()), Some(cmd) if cmd[1..] == ["-m", "pytest", "-q"]),
+            "debe detectar tests en tests/"
+        );
+
+        // Un test dentro de dependencias/cachés no convierte al proyecto en Python.
+        let ignored = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(ignored.path().join("node_modules/pkg")).unwrap();
+        std::fs::write(
+            ignored.path().join("node_modules/pkg/test_ignored.py"),
+            "def test_no():\n    assert False\n",
+        )
+        .unwrap();
+        assert_eq!(detect_test_command(ignored.path()), None);
     }
 
     #[test]
