@@ -1,0 +1,327 @@
+{
+  "schema": "lai.lora_eval.v1",
+  "created_at": "2026-12-31T18:27:54.082109+00:00",
+  "label": "adapter-v12-cpu",
+  "model": "/home/admin/lai/models/qwen2.5-coder-0.5b-instruct",
+  "adapter": "/home/admin/lai/experiments/especializacion/adapter-v12-cpu",
+  "adapter_sha256": "79cada3abda5554eac4f8a1f41e9033a0c0995dfcacbc5d058a49663229b610e",
+  "tasks": "/home/admin/lai/experiments/especializacion/heldout/tasks.jsonl",
+  "decoding": {
+    "do_sample": false,
+    "max_new_tokens": 256,
+    "dtype": "float32",
+    "threads": 8
+  },
+  "passed": 11,
+  "total": 12,
+  "wilson": [
+    0.646120088858883,
+    0.9851349055950829
+  ],
+  "hidden_passed": 11,
+  "hidden_total": 12,
+  "results": [
+    {
+      "id": "count_vowels",
+      "task": "Escribe count_vowels(s) en solution.py que cuente las vocales (a, e, i, o, u) sin distinguir mayúsculas.",
+      "code": "def count_vowels(s):\n    return sum(1 for char in s if char.lower() in 'aeiou')",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 7.544
+    },
+    {
+      "id": "binary_search",
+      "task": "Escribe binary_search(arr, target) en solution.py que devuelva el índice de target en arr (ordenada ascendente) o -1 si no está.",
+      "code": "def binary_search(arr, target):\n    left, right = 0, len(arr) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if arr[mid] == target:\n            return mid\n        elif arr[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 24.592
+    },
+    {
+      "id": "title_case",
+      "task": "Escribe title_case(s) en solution.py que ponga en mayúscula la primera letra de cada palabra separada por espacios y el resto en minúsculas.",
+      "code": "def title_case(s):\n    return ' '.join(word.capitalize() for word in s.split())",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 7.436
+    },
+    {
+      "id": "gcd",
+      "task": "Escribe gcd(a, b) en solution.py que devuelva el máximo común divisor de dos enteros no negativos.",
+      "code": "def gcd(a, b):\n    while b != 0:\n        a, b = b, a % b\n    return a",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 8.47
+    },
+    {
+      "id": "transpose",
+      "task": "Escribe transpose(matrix) en solution.py que devuelva la matriz traspuesta (lista de listas). Matriz vacía -> [].",
+      "code": "def transpose(matrix):\n    if not matrix:\n        return []\n    return [list(row) for row in zip(*matrix)]",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 8.312
+    },
+    {
+      "id": "is_anagram",
+      "task": "Escribe is_anagram(a, b) en solution.py que indique si dos textos son anagramas ignorando mayúsculas y espacios.",
+      "code": "def is_anagram(a, b):\n    # Convert both strings to lowercase and remove spaces\n    return sorted(a.lower().replace(\" \", \"\")) == sorted(b.lower().replace(\" \", \"\"))",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 10.945
+    },
+    {
+      "id": "fib",
+      "task": "Escribe fib(n) en solution.py que devuelva el n-ésimo número de Fibonacci con fib(0)=0 y fib(1)=1.",
+      "code": "def fib(n):\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fib(n - 1) + fib(n - 2)",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 14.717
+    },
+    {
+      "id": "sum_even",
+      "task": "Escribe sum_even(nums) en solution.py que sume los números pares de la lista.",
+      "code": "def sum_even(nums):\n    return sum(num for num in nums if num % 2 == 0)",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 8.533
+    },
+    {
+      "id": "caesar",
+      "task": "Escribe caesar(s, k) en solution.py que desplace las letras minúsculas a-z k posiciones (con vuelta) y deje igual el resto.",
+      "code": "def caesar(s, k):\n    return ''.join(c if c.islower() else chr((ord(c) - ord('a') + k) % 26 + ord('a')) for c in s)",
+      "contract": [
+        false,
+        false,
+        false
+      ],
+      "hidden": [
+        false,
+        true
+      ],
+      "passed": false,
+      "hidden_passed": false,
+      "seconds": 13.075
+    },
+    {
+      "id": "unique_sorted",
+      "task": "Escribe unique_sorted(nums) en solution.py que devuelva los valores únicos ordenados de menor a mayor.",
+      "code": "def unique_sorted(nums):\n    return sorted(set(nums))",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 5.099
+    },
+    {
+      "id": "safe_div",
+      "task": "Escribe safe_div(a, b) en solution.py que devuelva a/b, o None si b es 0.",
+      "code": "def safe_div(a, b):\n    if b == 0:\n        return None\n    return a / b",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 7.446
+    },
+    {
+      "id": "rotate",
+      "task": "Escribe rotate(nums, k) en solution.py que rote la lista k posiciones a la derecha. Lista vacía -> [].",
+      "code": "def rotate(nums, k):\n    if not nums:\n        return []\n    \n    n = len(nums)\n    k = k % n  # Handle cases where k is greater than the length of the list\n    \n    # Perform the rotation\n    nums[:] = nums[-k:] + nums[:-k]\n    \n    return nums",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 17.451
+    }
+  ],
+  "control": null,
+  "comparison": {
+    "tasks": 12,
+    "base_passed": 11,
+    "current_passed": 11,
+    "gained": 1,
+    "lost": 1,
+    "mcnemar_p": 1.0,
+    "base_hidden_passed": 11,
+    "current_hidden_passed": 11,
+    "hidden_gained": 1,
+    "hidden_lost": 1,
+    "hidden_mcnemar_p": 1.0,
+    "pairs": [
+      {
+        "id": "binary_search",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "caesar",
+        "base": true,
+        "current": false,
+        "base_hidden": true,
+        "current_hidden": false
+      },
+      {
+        "id": "count_vowels",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "fib",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "gcd",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "is_anagram",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "rotate",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "safe_div",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "sum_even",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "title_case",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "transpose",
+        "base": false,
+        "current": true,
+        "base_hidden": false,
+        "current_hidden": true
+      },
+      {
+        "id": "unique_sorted",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      }
+    ],
+    "control": null
+  }
+}

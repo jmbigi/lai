@@ -1,0 +1,1544 @@
+{
+  "schema": "lai.lora_eval.v1",
+  "created_at": "2026-12-31T18:39:29.596029+00:00",
+  "label": "adapter-v12-cpu",
+  "model": "/home/admin/lai/models/qwen2.5-coder-0.5b-instruct",
+  "adapter": "/home/admin/lai/experiments/especializacion/adapter-v12-cpu",
+  "adapter_sha256": "79cada3abda5554eac4f8a1f41e9033a0c0995dfcacbc5d058a49663229b610e",
+  "tasks": "/home/admin/lai/experiments/especializacion/heldout/tasks.jsonl",
+  "decoding": {
+    "do_sample": false,
+    "max_new_tokens": 256,
+    "dtype": "float32",
+    "threads": 8
+  },
+  "passed": 11,
+  "total": 12,
+  "wilson": [
+    0.646120088858883,
+    0.9851349055950829
+  ],
+  "hidden_passed": 11,
+  "hidden_total": 12,
+  "results": [
+    {
+      "id": "count_vowels",
+      "task": "Escribe count_vowels(s) en solution.py que cuente las vocales (a, e, i, o, u) sin distinguir mayúsculas.",
+      "code": "def count_vowels(s):\n    return sum(1 for char in s if char.lower() in 'aeiou')",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 7.817
+    },
+    {
+      "id": "binary_search",
+      "task": "Escribe binary_search(arr, target) en solution.py que devuelva el índice de target en arr (ordenada ascendente) o -1 si no está.",
+      "code": "def binary_search(arr, target):\n    left, right = 0, len(arr) - 1\n    while left <= right:\n        mid = (left + right) // 2\n        if arr[mid] == target:\n            return mid\n        elif arr[mid] < target:\n            left = mid + 1\n        else:\n            right = mid - 1\n    return -1",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 19.508
+    },
+    {
+      "id": "title_case",
+      "task": "Escribe title_case(s) en solution.py que ponga en mayúscula la primera letra de cada palabra separada por espacios y el resto en minúsculas.",
+      "code": "def title_case(s):\n    return ' '.join(word.capitalize() for word in s.split())",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 6.384
+    },
+    {
+      "id": "gcd",
+      "task": "Escribe gcd(a, b) en solution.py que devuelva el máximo común divisor de dos enteros no negativos.",
+      "code": "def gcd(a, b):\n    while b != 0:\n        a, b = b, a % b\n    return a",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 7.759
+    },
+    {
+      "id": "transpose",
+      "task": "Escribe transpose(matrix) en solution.py que devuelva la matriz traspuesta (lista de listas). Matriz vacía -> [].",
+      "code": "def transpose(matrix):\n    if not matrix:\n        return []\n    return [list(row) for row in zip(*matrix)]",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 9.38
+    },
+    {
+      "id": "is_anagram",
+      "task": "Escribe is_anagram(a, b) en solution.py que indique si dos textos son anagramas ignorando mayúsculas y espacios.",
+      "code": "def is_anagram(a, b):\n    # Convert both strings to lowercase and remove spaces\n    return sorted(a.lower().replace(\" \", \"\")) == sorted(b.lower().replace(\" \", \"\"))",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 10.299
+    },
+    {
+      "id": "fib",
+      "task": "Escribe fib(n) en solution.py que devuelva el n-ésimo número de Fibonacci con fib(0)=0 y fib(1)=1.",
+      "code": "def fib(n):\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fib(n - 1) + fib(n - 2)",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 11.937
+    },
+    {
+      "id": "sum_even",
+      "task": "Escribe sum_even(nums) en solution.py que sume los números pares de la lista.",
+      "code": "def sum_even(nums):\n    return sum(num for num in nums if num % 2 == 0)",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 7.296
+    },
+    {
+      "id": "caesar",
+      "task": "Escribe caesar(s, k) en solution.py que desplace las letras minúsculas a-z k posiciones (con vuelta) y deje igual el resto.",
+      "code": "def caesar(s, k):\n    return ''.join(c if c.islower() else chr((ord(c) - ord('a') + k) % 26 + ord('a')) for c in s)",
+      "contract": [
+        false,
+        false,
+        false
+      ],
+      "hidden": [
+        false,
+        true
+      ],
+      "passed": false,
+      "hidden_passed": false,
+      "seconds": 11.664
+    },
+    {
+      "id": "unique_sorted",
+      "task": "Escribe unique_sorted(nums) en solution.py que devuelva los valores únicos ordenados de menor a mayor.",
+      "code": "def unique_sorted(nums):\n    return sorted(set(nums))",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 4.283
+    },
+    {
+      "id": "safe_div",
+      "task": "Escribe safe_div(a, b) en solution.py que devuelva a/b, o None si b es 0.",
+      "code": "def safe_div(a, b):\n    if b == 0:\n        return None\n    return a / b",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 8.758
+    },
+    {
+      "id": "rotate",
+      "task": "Escribe rotate(nums, k) en solution.py que rote la lista k posiciones a la derecha. Lista vacía -> [].",
+      "code": "def rotate(nums, k):\n    if not nums:\n        return []\n    \n    n = len(nums)\n    k = k % n  # Handle cases where k is greater than the length of the list\n    \n    # Perform the rotation\n    nums[:] = nums[-k:] + nums[:-k]\n    \n    return nums",
+      "contract": [
+        true,
+        true,
+        true
+      ],
+      "hidden": [
+        true,
+        true
+      ],
+      "passed": true,
+      "hidden_passed": true,
+      "seconds": 20.395
+    }
+  ],
+  "control": {
+    "n": 100,
+    "correct": 27,
+    "accuracy": 0.27,
+    "wilson": [
+      0.1926958414957634,
+      0.36432116767944994
+    ],
+    "items": [
+      {
+        "id": "ctl-01309",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.798418,
+          -0.492958,
+          -1.942128,
+          -3.039782
+        ]
+      },
+      {
+        "id": "ctl-03188",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.772223,
+          -0.77163,
+          -1.327948,
+          -2.381924
+        ]
+      },
+      {
+        "id": "ctl-01290",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -2.260494,
+          -0.609561,
+          -1.265408,
+          -2.968114
+        ]
+      },
+      {
+        "id": "ctl-00073",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.668149,
+          -0.635369,
+          -1.725969,
+          -2.839786
+        ]
+      },
+      {
+        "id": "ctl-02061",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.607938,
+          -0.649334,
+          -1.811281,
+          -2.829538
+        ]
+      },
+      {
+        "id": "ctl-02156",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.788857,
+          -0.694101,
+          -1.575881,
+          -2.229175
+        ]
+      },
+      {
+        "id": "ctl-01797",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.644825,
+          -0.575447,
+          -1.903257,
+          -2.952096
+        ]
+      },
+      {
+        "id": "ctl-00202",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.612461,
+          -0.653969,
+          -1.715277,
+          -2.690619
+        ]
+      },
+      {
+        "id": "ctl-01311",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.299944,
+          -0.914796,
+          -2.049363,
+          -2.735496
+        ]
+      },
+      {
+        "id": "ctl-01526",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.802642,
+          -0.665174,
+          -1.558836,
+          -2.753928
+        ]
+      },
+      {
+        "id": "ctl-00045",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.638839,
+          -0.666514,
+          -1.748821,
+          -2.71645
+        ]
+      },
+      {
+        "id": "ctl-02109",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.696428,
+          -0.540688,
+          -1.948165,
+          -2.959248
+        ]
+      },
+      {
+        "id": "ctl-01428",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.590337,
+          -0.712396,
+          -1.567356,
+          -2.459226
+        ]
+      },
+      {
+        "id": "ctl-02559",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.358324,
+          -0.923957,
+          -1.965515,
+          -2.671656
+        ]
+      },
+      {
+        "id": "ctl-01607",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.4844,
+          -0.835839,
+          -1.793167,
+          -2.611094
+        ]
+      },
+      {
+        "id": "ctl-00757",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.674275,
+          -0.556465,
+          -1.875393,
+          -3.015004
+        ]
+      },
+      {
+        "id": "ctl-02824",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.497763,
+          -0.734938,
+          -1.740295,
+          -2.216524
+        ]
+      },
+      {
+        "id": "ctl-02535",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.356915,
+          -0.87408,
+          -2.016242,
+          -2.762503
+        ]
+      },
+      {
+        "id": "ctl-02822",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.691896,
+          -0.652825,
+          -1.593601,
+          -2.827563
+        ]
+      },
+      {
+        "id": "ctl-01675",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.468041,
+          -0.889351,
+          -1.855598,
+          -2.604156
+        ]
+      },
+      {
+        "id": "ctl-01825",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.801995,
+          -0.632524,
+          -1.580277,
+          -2.728034
+        ]
+      },
+      {
+        "id": "ctl-01914",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.837248,
+          -0.49572,
+          -1.964262,
+          -2.798346
+        ]
+      },
+      {
+        "id": "ctl-01502",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.747603,
+          -0.707948,
+          -1.545783,
+          -2.583833
+        ]
+      },
+      {
+        "id": "ctl-02608",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.545686,
+          -0.581413,
+          -1.838794,
+          -2.873217
+        ]
+      },
+      {
+        "id": "ctl-01798",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.676784,
+          -0.719989,
+          -1.654936,
+          -2.479611
+        ]
+      },
+      {
+        "id": "ctl-00395",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.364953,
+          -0.83891,
+          -2.060223,
+          -2.841704
+        ]
+      },
+      {
+        "id": "ctl-00907",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.286343,
+          -0.847827,
+          -1.930937,
+          -2.779631
+        ]
+      },
+      {
+        "id": "ctl-02680",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.706634,
+          -0.762423,
+          -1.43971,
+          -2.250469
+        ]
+      },
+      {
+        "id": "ctl-00835",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.386448,
+          -0.805521,
+          -2.095772,
+          -2.907887
+        ]
+      },
+      {
+        "id": "ctl-01917",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.586381,
+          -0.674122,
+          -1.84488,
+          -2.770534
+        ]
+      },
+      {
+        "id": "ctl-02456",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.960944,
+          -0.841546,
+          -1.245579,
+          -2.044367
+        ]
+      },
+      {
+        "id": "ctl-02847",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.404271,
+          -0.861485,
+          -1.835939,
+          -2.643438
+        ]
+      },
+      {
+        "id": "ctl-00376",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.78158,
+          -0.778219,
+          -1.523762,
+          -2.001893
+        ]
+      },
+      {
+        "id": "ctl-00827",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.460234,
+          -0.854607,
+          -1.889688,
+          -2.597736
+        ]
+      },
+      {
+        "id": "ctl-00531",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.386856,
+          -0.791286,
+          -2.020371,
+          -2.833582
+        ]
+      },
+      {
+        "id": "ctl-03007",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.341623,
+          -0.855077,
+          -2.060603,
+          -2.807807
+        ]
+      },
+      {
+        "id": "ctl-01331",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.446139,
+          -0.847756,
+          -1.920602,
+          -2.612608
+        ]
+      },
+      {
+        "id": "ctl-00994",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -2.254657,
+          -0.62811,
+          -1.234892,
+          -2.983121
+        ]
+      },
+      {
+        "id": "ctl-02246",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.77544,
+          -0.635008,
+          -1.60249,
+          -2.691916
+        ]
+      },
+      {
+        "id": "ctl-01946",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.78355,
+          -0.637645,
+          -1.56907,
+          -2.786637
+        ]
+      },
+      {
+        "id": "ctl-00918",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.699514,
+          -0.783565,
+          -1.538869,
+          -2.448836
+        ]
+      },
+      {
+        "id": "ctl-00065",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.626444,
+          -0.623477,
+          -1.94538,
+          -2.843324
+        ]
+      },
+      {
+        "id": "ctl-02457",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.669673,
+          -0.581039,
+          -1.828778,
+          -2.949315
+        ]
+      },
+      {
+        "id": "ctl-02954",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.710027,
+          -0.792507,
+          -1.52213,
+          -2.304476
+        ]
+      },
+      {
+        "id": "ctl-01948",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.819422,
+          -0.741902,
+          -1.341987,
+          -2.402274
+        ]
+      },
+      {
+        "id": "ctl-01014",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.790328,
+          -0.822365,
+          -1.281793,
+          -2.497187
+        ]
+      },
+      {
+        "id": "ctl-01031",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.461725,
+          -0.885354,
+          -1.857942,
+          -2.567099
+        ]
+      },
+      {
+        "id": "ctl-01571",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.387142,
+          -0.793944,
+          -2.058474,
+          -2.760024
+        ]
+      },
+      {
+        "id": "ctl-02795",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.40421,
+          -0.866945,
+          -1.940665,
+          -2.66006
+        ]
+      },
+      {
+        "id": "ctl-00320",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.690962,
+          -0.868661,
+          -1.331781,
+          -2.102108
+        ]
+      },
+      {
+        "id": "ctl-01092",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.716872,
+          -0.904372,
+          -1.272622,
+          -2.079596
+        ]
+      },
+      {
+        "id": "ctl-02331",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.331303,
+          -0.84398,
+          -2.1009,
+          -2.784057
+        ]
+      },
+      {
+        "id": "ctl-01599",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.371773,
+          -0.878946,
+          -1.902523,
+          -2.749771
+        ]
+      },
+      {
+        "id": "ctl-00787",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.31608,
+          -0.855928,
+          -2.057956,
+          -2.73375
+        ]
+      },
+      {
+        "id": "ctl-00096",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.773885,
+          -0.791444,
+          -1.35663,
+          -2.212938
+        ]
+      },
+      {
+        "id": "ctl-00826",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.729454,
+          -0.70441,
+          -1.557267,
+          -2.506789
+        ]
+      },
+      {
+        "id": "ctl-00616",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.930387,
+          -0.736807,
+          -1.329484,
+          -2.336319
+        ]
+      },
+      {
+        "id": "ctl-00965",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.695243,
+          -0.635819,
+          -1.705822,
+          -2.716163
+        ]
+      },
+      {
+        "id": "ctl-01696",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.709287,
+          -0.718441,
+          -1.545145,
+          -2.282388
+        ]
+      },
+      {
+        "id": "ctl-03151",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.403709,
+          -0.828995,
+          -1.984184,
+          -2.787089
+        ]
+      },
+      {
+        "id": "ctl-02613",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.565139,
+          -0.681442,
+          -1.848422,
+          -2.763491
+        ]
+      },
+      {
+        "id": "ctl-01930",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.653541,
+          -0.84186,
+          -1.384008,
+          -2.475722
+        ]
+      },
+      {
+        "id": "ctl-01539",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.432042,
+          -0.875699,
+          -1.85559,
+          -2.61923
+        ]
+      },
+      {
+        "id": "ctl-00798",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.73174,
+          -0.73504,
+          -1.535204,
+          -2.490615
+        ]
+      },
+      {
+        "id": "ctl-01653",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.628565,
+          -0.618144,
+          -1.873701,
+          -2.829665
+        ]
+      },
+      {
+        "id": "ctl-02198",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.4084,
+          -0.868493,
+          -1.550628,
+          -2.469773
+        ]
+      },
+      {
+        "id": "ctl-01076",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.74419,
+          -0.9133,
+          -1.258965,
+          -2.041125
+        ]
+      },
+      {
+        "id": "ctl-02614",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -2.079547,
+          -0.73935,
+          -1.150354,
+          -2.7884
+        ]
+      },
+      {
+        "id": "ctl-00971",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.321131,
+          -0.855347,
+          -2.026109,
+          -2.8459
+        ]
+      },
+      {
+        "id": "ctl-00620",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.638995,
+          -0.705232,
+          -1.474366,
+          -2.598343
+        ]
+      },
+      {
+        "id": "ctl-01485",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.617416,
+          -0.626786,
+          -1.816544,
+          -2.832136
+        ]
+      },
+      {
+        "id": "ctl-02695",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.259417,
+          -0.842761,
+          -2.12519,
+          -2.793389
+        ]
+      },
+      {
+        "id": "ctl-02017",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.693345,
+          -0.613674,
+          -1.688168,
+          -2.815058
+        ]
+      },
+      {
+        "id": "ctl-01837",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.791674,
+          -0.481374,
+          -2.009167,
+          -3.087352
+        ]
+      },
+      {
+        "id": "ctl-02369",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.628298,
+          -0.605666,
+          -1.822816,
+          -2.929978
+        ]
+      },
+      {
+        "id": "ctl-01422",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.565479,
+          -0.70728,
+          -1.649373,
+          -2.588107
+        ]
+      },
+      {
+        "id": "ctl-01843",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.313844,
+          -0.893484,
+          -2.05072,
+          -2.772134
+        ]
+      },
+      {
+        "id": "ctl-02834",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.560315,
+          -0.8209,
+          -1.544245,
+          -2.413769
+        ]
+      },
+      {
+        "id": "ctl-01556",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.853472,
+          -0.640652,
+          -1.518633,
+          -2.468489
+        ]
+      },
+      {
+        "id": "ctl-00984",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.851344,
+          -0.690047,
+          -1.454277,
+          -2.363381
+        ]
+      },
+      {
+        "id": "ctl-02507",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.262583,
+          -0.861244,
+          -2.0637,
+          -2.887052
+        ]
+      },
+      {
+        "id": "ctl-02773",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.62955,
+          -0.61508,
+          -1.822239,
+          -2.834413
+        ]
+      },
+      {
+        "id": "ctl-02483",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.315429,
+          -0.864468,
+          -1.990567,
+          -2.669275
+        ]
+      },
+      {
+        "id": "ctl-00335",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.498499,
+          -0.833742,
+          -1.779624,
+          -2.593847
+        ]
+      },
+      {
+        "id": "ctl-01209",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.756673,
+          -0.497178,
+          -1.975555,
+          -3.036969
+        ]
+      },
+      {
+        "id": "ctl-03081",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.525032,
+          -0.658903,
+          -1.938195,
+          -2.865489
+        ]
+      },
+      {
+        "id": "ctl-01763",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.288893,
+          -0.901252,
+          -2.14319,
+          -2.783848
+        ]
+      },
+      {
+        "id": "ctl-01976",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.540655,
+          -0.886515,
+          -1.567995,
+          -1.908815
+        ]
+      },
+      {
+        "id": "ctl-00685",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.663406,
+          -0.578268,
+          -1.836324,
+          -2.964003
+        ]
+      },
+      {
+        "id": "ctl-02274",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.585692,
+          -0.777013,
+          -1.539384,
+          -2.67002
+        ]
+      },
+      {
+        "id": "ctl-00553",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.745063,
+          -0.591784,
+          -1.721325,
+          -2.787898
+        ]
+      },
+      {
+        "id": "ctl-02107",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.259875,
+          -0.870257,
+          -2.087173,
+          -2.775531
+        ]
+      },
+      {
+        "id": "ctl-01122",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.781261,
+          -0.703247,
+          -1.4582,
+          -2.609593
+        ]
+      },
+      {
+        "id": "ctl-00913",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.645138,
+          -0.584109,
+          -1.856584,
+          -2.989591
+        ]
+      },
+      {
+        "id": "ctl-02242",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.53298,
+          -0.649121,
+          -1.790562,
+          -2.802734
+        ]
+      },
+      {
+        "id": "ctl-00540",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.339982,
+          -0.712408,
+          -2.11585,
+          -2.235147
+        ]
+      },
+      {
+        "id": "ctl-01890",
+        "answer": "B",
+        "predicted": "B",
+        "ok": true,
+        "scores": [
+          -1.798231,
+          -0.527612,
+          -1.914189,
+          -2.896424
+        ]
+      },
+      {
+        "id": "ctl-00733",
+        "answer": "A",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.631809,
+          -0.625794,
+          -1.849881,
+          -2.89656
+        ]
+      },
+      {
+        "id": "ctl-01253",
+        "answer": "C",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.581199,
+          -0.661099,
+          -1.862769,
+          -2.825031
+        ]
+      },
+      {
+        "id": "ctl-01496",
+        "answer": "D",
+        "predicted": "B",
+        "ok": false,
+        "scores": [
+          -1.764003,
+          -0.931017,
+          -1.241501,
+          -2.005345
+        ]
+      }
+    ]
+  },
+  "comparison": {
+    "tasks": 12,
+    "base_passed": 11,
+    "current_passed": 11,
+    "gained": 1,
+    "lost": 1,
+    "mcnemar_p": 1.0,
+    "base_hidden_passed": 11,
+    "current_hidden_passed": 11,
+    "hidden_gained": 1,
+    "hidden_lost": 1,
+    "hidden_mcnemar_p": 1.0,
+    "pairs": [
+      {
+        "id": "binary_search",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "caesar",
+        "base": true,
+        "current": false,
+        "base_hidden": true,
+        "current_hidden": false
+      },
+      {
+        "id": "count_vowels",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "fib",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "gcd",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "is_anagram",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "rotate",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "safe_div",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "sum_even",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "title_case",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      },
+      {
+        "id": "transpose",
+        "base": false,
+        "current": true,
+        "base_hidden": false,
+        "current_hidden": true
+      },
+      {
+        "id": "unique_sorted",
+        "base": true,
+        "current": true,
+        "base_hidden": true,
+        "current_hidden": true
+      }
+    ],
+    "control": {
+      "base_accuracy": 0.27,
+      "current_accuracy": 0.27,
+      "delta_pp": 0.0,
+      "discordant_current_ok": 0,
+      "discordant_base_ok": 0,
+      "mcnemar_p": 1.0
+    }
+  }
+}
