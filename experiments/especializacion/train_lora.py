@@ -179,6 +179,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--warmup-steps", type=int, default=1)
     parser.add_argument("--max-seq-len", type=int, default=512)
     parser.add_argument("--grad-accum", type=int, default=8)
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=1,
+        help="filas por micro-batch en CPU/GPU (por defecto 1)",
+    )
+    parser.add_argument(
+        "--no-gradient-checkpointing",
+        action="store_true",
+        help="desactiva checkpointing de gradientes (más rápido, más RAM)",
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument(
@@ -210,6 +221,10 @@ def main() -> int:
         raise SystemExit(f"modelo no encontrado: {model_path}")
     if not train_path.exists():
         raise SystemExit(f"dataset no encontrado: {train_path}")
+    if args.batch_size < 1:
+        raise SystemExit("--batch-size debe ser >= 1")
+    if args.grad_accum < 1:
+        raise SystemExit("--grad-accum debe ser >= 1")
 
     torch.set_num_threads(max(1, args.threads))
     torch.manual_seed(args.seed)
@@ -259,10 +274,12 @@ def main() -> int:
                 raise SystemExit("--device cuda pero torch.cuda.is_available() es False")
             model = model.to("cuda")
             torch.cuda.init()
+    use_gradient_checkpointing = not args.no_gradient_checkpointing
     model.config.use_cache = False
-    model.gradient_checkpointing_enable(
-        gradient_checkpointing_kwargs={"use_reentrant": False}
-    )
+    if use_gradient_checkpointing:
+        model.gradient_checkpointing_enable(
+            gradient_checkpointing_kwargs={"use_reentrant": False}
+        )
 
     lora = LoraConfig(
         task_type=TaskType.CAUSAL_LM,
@@ -295,7 +312,7 @@ def main() -> int:
         output_dir=str(out_path / "trainer"),
         num_train_epochs=args.epochs,
         max_steps=args.max_steps,
-        per_device_train_batch_size=1,
+        per_device_train_batch_size=args.batch_size,
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
         warmup_steps=args.warmup_steps,
@@ -306,7 +323,7 @@ def main() -> int:
         use_cpu=args.device == "cpu",
         fp16=args.device == "cuda",
         bf16=False,
-        gradient_checkpointing=True,
+        gradient_checkpointing=use_gradient_checkpointing,
         optim="adamw_torch",
         dataloader_num_workers=0,
         remove_unused_columns=False,
@@ -370,8 +387,10 @@ def main() -> int:
             "epochs": args.epochs,
             "max_steps": args.max_steps,
             "max_seq_len": args.max_seq_len,
+            "per_device_train_batch_size": args.batch_size,
             "gradient_accumulation_steps": args.grad_accum,
-            "effective_batch_size": args.grad_accum,
+            "effective_batch_size": args.batch_size * args.grad_accum,
+            "gradient_checkpointing": use_gradient_checkpointing,
             "seed": args.seed,
             "threads": torch.get_num_threads(),
         },
