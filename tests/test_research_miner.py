@@ -37,6 +37,20 @@ def test_hypotheses_have_single_variable_and_falsation():
         assert isinstance(spec["knob"], dict) and spec["knob"]
 
 
+def test_layer_and_module_wave_is_pre_registered():
+    rm = _load()
+    wave = rm.wave_recipes(3)
+    assert "upper_layers_w3" in wave
+    assert "attn_only_w3" in wave
+    # Una variable por hipótesis: solo el eje de capas o el de módulos.
+    assert wave["upper_layers_w3"]["knob"] == {"layers_to_transform": "12-23"}
+    assert wave["attn_only_w3"]["knob"] == {
+        "target_modules": "q_proj,k_proj,v_proj,o_proj"
+    }
+    for hypothesis in wave.values():
+        assert len(hypothesis["knob"]) == 1
+
+
 def test_open_questions_exclude_recorded_ones(tmp_path):
     rm = _load()
     first = rm.next_hypothesis(tmp_path)

@@ -19,6 +19,62 @@ def _load():
     return module
 
 
+def test_collect_only_payload_does_not_require_train_metrics():
+    ts = _load()
+    payload = ts.collect_only_payload(20, "collect_only", 1400, 1412, 12, {})
+    assert payload["decision"] == "collect_only"
+    assert payload["new_rows_added"] == 12
+    assert payload["train"]["samples_used"] is None
+    assert "pausado" in payload["markdown"]
+
+
+def test_capacity_knobs_handles_no_hypothesis():
+    ts = _load()
+    assert ts.capacity_knobs_of(None) == set()
+    assert ts.capacity_knobs_of({"knob": {"rank": 8}}) == {"rank"}
+    assert ts.capacity_knobs_of({"knob": {"lr": "1e-4"}}) == set()
+
+
+def test_capacity_floor_rejects_the_cycle_21_regime():
+    ts = _load()
+    baseline = 8_798_208  # mejor promovido (ciclo 9, rank 16, todas las capas)
+    # Ciclo 21 (capas 16-23, rank 16): 2,93 M -> bajo el suelo del 50 %.
+    assert ts.capacity_ok(2_932_736, baseline) is False
+    # Rank 8 completo: 4,40 M -> justo en el suelo, se permite.
+    assert ts.capacity_ok(4_399_104, baseline) is True
+    # Sin medición no se aprueba (fail-closed); sin baseline no se bloquea.
+    assert ts.capacity_ok(None, baseline) is False
+    assert ts.capacity_ok(2_932_736, None) is True
+
+
+def test_baseline_trainable_params_reads_state():
+    ts = _load()
+    assert ts.baseline_trainable_params({"best": {"trainable_params": 8_798_208}}) == 8_798_208
+    assert ts.baseline_trainable_params({"best": {}}) is None
+
+
+def test_wait_for_resources_keeps_waiting_beyond_ten_minutes(monkeypatch):
+    ts = _load()
+    calls = {"n": 0}
+    monkeypatch.setattr(ts, "gpu_free_mb", lambda: 0)
+    monkeypatch.setattr(ts, "active_pipelines", lambda: [])
+    monkeypatch.setattr(ts, "save_state", lambda _state: None)
+    monkeypatch.setattr(ts, "log", lambda _message: None)
+    monkeypatch.setattr(ts, "STOP", False)
+
+    def fake_sleep(_seconds):
+        calls["n"] += 1
+        if calls["n"] >= 70:
+            ts.STOP = True
+
+    monkeypatch.setattr(ts.time, "sleep", fake_sleep)
+    state = {"phase": "idle"}
+    assert ts.wait_for_resources(state, 4500) is False
+    # El bug anterior abandonaba a los 60 chequeos (10 min) sin STOP.
+    assert calls["n"] == 70
+    assert state["phase"] == "waiting_resources"
+
+
 def test_decide_accepts_strict_improvement_without_regression():
     ts = _load()
     accepted, _ = ts.decide({"id": 10, "style": 8, "ood": 4, "family": 9}, {"id": 11, "style": 8, "ood": 4, "family": 9})

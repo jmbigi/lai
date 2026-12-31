@@ -1,0 +1,58 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": "experiments/ai_knowledge/adapter_15b_v2",
+  "split": "test",
+  "n": 6,
+  "passed": 3,
+  "pass_rate": 0.5,
+  "rows": [
+    {
+      "id": "ai_maxpool2d",
+      "kind": "capa",
+      "pass": true,
+      "generated_chars": 808,
+      "code": "import math\n\ndef maxpool2d(matrix):\n    rows = len(matrix)\n    cols = len(matrix[0])\n    \n    if not (rows % 2 == 0 and cols % 2 == 0):\n        raise ValueError(\"Matrix size must be even.\")\n    \n    reduced_rows = rows // 2\n    reduced_cols = cols // 2\n    \n    reduced_matrix = []\n    for i in range(reduced_rows):\n        row = []\n        for j in range(reduced_cols):\n            top_left_value = matrix[i * 2][j * 2]\n            top_right_value = matrix[i * 2][j * 2 + 1]\n            bottom_left_value = matrix[i * 2 + 1][j * 2]\n            bottom_right_value = matrix[i * 2 + 1][j * 2 + 1]\n            \n            max_value = max(top_left_value, top_right_value, bottom_left_value, bottom_right_value)\n            row.append(max_value)\n        reduced_matrix.append(row)\n    \n    return reduced_matrix\n",
+      "check_output": ""
+    },
+    {
+      "id": "ai_layernorm",
+      "kind": "capa",
+      "pass": true,
+      "generated_chars": 181,
+      "code": "import math\n\ndef layernorm(x, eps=1e-5):\n    mean = sum(x) / len(x)\n    var = sum((xi - mean) ** 2 for xi in x) / len(x)\n    return [(xi - mean) / math.sqrt(var + eps) for xi in x]\n",
+      "check_output": ""
+    },
+    {
+      "id": "ai_attention_score",
+      "kind": "arquitectura",
+      "pass": true,
+      "generated_chars": 163,
+      "code": "import math\n\ndef attention_score(q, k):\n    product = sum(q[i] * k[i] for i in range(len(q)))\n    square_root = math.sqrt(len(q))\n    return product / square_root\n",
+      "check_output": ""
+    },
+    {
+      "id": "ai_linear_backward",
+      "kind": "red_neuronal",
+      "pass": false,
+      "generated_chars": 334,
+      "code": "import math\n\ndef linear_backward(dout, x, w):\n    dx = [None] * len(x)\n    dw = [[0.0] * len(w[0]) for _ in range(len(w))]\n    db = [0.0] * len(w)\n\n    for j in range(len(w)):\n        for i in range(len(x)):\n            dx[i] += w[j][i] * dout[i]\n            dw[j][i] += dout[i] * x[i]\n        db[j] += dout[i]\n\n    return dx, dw, db\n",
+      "check_output": "l_ai_linear_backward_7qidl_dt/_check.py\", line 4, in <module>\n    dx, dw, db = f([1.0, 2.0], [3.0, 4.0], [[1.0, 0.0], [0.0, 1.0]])\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/eval_ai_linear_backward_7qidl_dt/linear_bw.py\", line 10, in linear_backward\n    dx[i] += w[j][i] * dout[i]\nTypeError: unsupported operand type(s) for +=: 'NoneType' and 'float'\n"
+    },
+    {
+      "id": "ai_attention_softmax",
+      "kind": "arquitectura",
+      "pass": false,
+      "generated_chars": 265,
+      "code": "import math\n\ndef attention_softmax(q, keys, values):\n    scores = [(q_i * k_i) / math.sqrt(len(q)) for q_i, k_i in zip(q, keys)]\n    exp_scores = [math.exp(s) for s in scores]\n    sum_exp_scores = sum(exp_scores)\n    return [s / sum_exp_scores for s in exp_scores]\n",
+      "check_output": "[(q_i * k_i) / math.sqrt(len(q)) for q_i, k_i in zip(q, keys)]\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/eval_ai_attention_softmax_j1v8y938/attn_softmax.py\", line 4, in <listcomp>\n    scores = [(q_i * k_i) / math.sqrt(len(q)) for q_i, k_i in zip(q, keys)]\n               ~~~~^~~~~\nTypeError: can't multiply sequence by non-int of type 'float'\n"
+    },
+    {
+      "id": "ai_conv2d_valid",
+      "kind": "capa",
+      "pass": false,
+      "generated_chars": 847,
+      "code": "import math\n\ndef conv2d_valid(x, kernel):\n    height, width = len(x), len(x[0])\n    kernel_height, kernel_width = len(kernel), len(kernel[0])\n    \n    output_height = math.ceil(height / 2)\n    output_width = math.ceil(width / 2)\n    \n    output = []\n    for i in range(output_height):\n        row = []\n        for j in range(output_width):\n            top_left_x = max(i - kernel_height // 2, 0)\n            top_left_y = max(j - kernel_width // 2, 0)\n            top_right_x = min(i + kernel_height // 2, height)\n            top_right_y = min(j + kernel_width // 2, width)\n            window_sum = sum(\n                [\n                    x[top_left_x][top_left_y] if top_left_x < top_left_x else 0,\n                    x[top_left_x][top_right_y] if top_right_x > top_left_x else 0,\n                    x[top_right_x][top_left_y] if top_right_y\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/eval_ai_conv2d_valid_bo_q5rgn/_check.py\", line 3, in <module>\n    from conv import conv2d_valid as f\n  File \"/tmp/user/1000/eval_ai_conv2d_valid_bo_q5rgn/conv.py\", line 19\n    [\n    ^\nSyntaxError: '[' was never closed\n"
+    }
+  ]
+}

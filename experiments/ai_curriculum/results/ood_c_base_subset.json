@@ -1,0 +1,227 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": null,
+  "tasks": "/home/kubuntu/lai/experiments/ai_curriculum/ood_c_subset.json",
+  "load_in_4bit": false,
+  "n": 30,
+  "passed": 0,
+  "pass_rate": 0.0,
+  "by_family": {
+    "prefix_sum": {
+      "n": 30,
+      "pass": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "prefix_sum-oodc-0-0",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-0_2572ck06/_check.py\", line 8, in <module>\n    assert abs(got - 7) < 1e-9, (got, 7)\n           ^^^^^^^^^^^^^^^^^^^\nAssertionError: (277, 7)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-1",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-1_nfg2iu41/_check.py\", line 8, in <module>\n    assert abs(got - 21) < 1e-9, (got, 21)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-380, 21)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-2",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-2_a_hrtc1z/_check.py\", line 8, in <module>\n    assert abs(got - -164) < 1e-9, (got, -164)\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-90, -164)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-3",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([51, 39, -67, -6, 54, 21], 6))  # Output: [51, 80, 113, 47, 101, 122]\n",
+      "check_output": ", 23, 17, 71, 92]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-3_nu7aspj6/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([51, 90, 23, 17, 71, 92], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-4",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-4_qtgl_wq8/_check.py\", line 8, in <module>\n    assert abs(got - -23) < 1e-9, (got, -23)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-74, -23)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-5",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-5_rscpuipv/_check.py\", line 8, in <module>\n    assert abs(got - 121) < 1e-9, (got, 121)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (830, 121)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-6",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-6_7iuud5qw/_check.py\", line 8, in <module>\n    assert abs(got - -180) < 1e-9, (got, -180)\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-247, -180)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-7",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-7_gzmz21zz/_check.py\", line 8, in <module>\n    assert abs(got - 5) < 1e-9, (got, 5)\n           ^^^^^^^^^^^^^^^^^^^\nAssertionError: (-258, 5)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-8",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-8_hwbz2jad/_check.py\", line 8, in <module>\n    assert abs(got - -6) < 1e-9, (got, -6)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-4, -6)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-9",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([56, -5, -32, -65, -53, 73, -99, -14], 8))  # Debería imprimir [-139]\n",
+      "check_output": "9]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-9_4p23unqg/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([56, 51, 19, -46, -99, -26, -125, -139], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-10",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-10_5jh80uy3/_check.py\", line 8, in <module>\n    assert abs(got - -60) < 1e-9, (got, -60)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-46, -60)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-11",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([43, 99, 19, 15, 30, 50, -52, -53], 8))  # Output: [151, 167, 186, 191, 241, 289, 237, 284]\n",
+      "check_output": "]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-11_b6xmd_9q/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([43, 142, 161, 176, 206, 256, 204, 151], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-12",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-32, 68, 35, 70, -11, -64, -3, -98], 6))  # Debería imprimir [-32, 36, 71, 141, 120, 56, 53]\n",
+      "check_output": "-71]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-12_y14qm9sv/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-32, 36, 71, 141, 130, 66, 95, -71], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-13",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-13_qecknqyz/_check.py\", line 8, in <module>\n    assert abs(got - 49) < 1e-9, (got, 49)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (172, 49)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-14",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-14_1syjiort/_check.py\", line 8, in <module>\n    assert abs(got - 136) < 1e-9, (got, 136)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (331, 136)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-15",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-15_35_pymrg/_check.py\", line 8, in <module>\n    assert abs(got - -98) < 1e-9, (got, -98)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (33, -98)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-16",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[:i]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-16_ihhy5i2z/_check.py\", line 8, in <module>\n    assert abs(got - 21) < 1e-9, (got, 21)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (99, 21)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-17",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    \n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    \n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([6, -23, -7, -26, -56, 96, 80, 80, 38], 5))  # Devuelve [-106]\n",
+      "check_output": "aceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-17_n01q9qah/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([6, -17, -24, -50, -106, -16, 87, 174, 238], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-18",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-18_sfxn689k/_check.py\", line 8, in <module>\n    assert abs(got - -1) < 1e-9, (got, -1)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-254, -1)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-19",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-89, 100, 33, -70, 30, -49, 0, -12, 35, -26], 10))  # Devuelve [-48]\n",
+      "check_output": "back (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-19_enoxd3em/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-89, 11, 44, -26, 4, -45, -45, -57, -22, -48], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-20",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-20_hnn39g09/_check.py\", line 8, in <module>\n    assert abs(got - 75) < 1e-9, (got, 75)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (96, 75)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-21",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-21_zjxrnq61/_check.py\", line 8, in <module>\n    assert abs(got - 83) < 1e-9, (got, 83)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (152, 83)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-22",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-22_97jlf619/_check.py\", line 8, in <module>\n    assert abs(got - -38) < 1e-9, (got, -38)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-94, -38)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-23",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-23_n0a7zctz/_check.py\", line 8, in <module>\n    assert abs(got - -124) < 1e-9, (got, -124)\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-47, -124)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-24",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-24_axhrytgh/_check.py\", line 8, in <module>\n    assert abs(got - -7) < 1e-9, (got, -7)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-361, -7)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-25",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-25_dvlo1p7j/_check.py\", line 8, in <module>\n    assert abs(got - -7) < 1e-9, (got, -7)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (17, -7)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-26",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-49, 68, -48, 10, 53, 39, -86, -68, 98, 95], 8))  # Devuelve [-81, -27, -18, -1, 54, 17, -13, -25, 143]\n",
+      "check_output": "eback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-26_qlr6wnra/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-49, 19, -29, -19, 34, 73, -13, -81, 66, 93], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-27",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-27_skol9605/_check.py\", line 8, in <module>\n    assert abs(got - -6) < 1e-9, (got, -6)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-1052, -6)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-28",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-28_4_ru7e7y/_check.py\", line 8, in <module>\n    assert abs(got - 23) < 1e-9, (got, 23)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (63, 23)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-29",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-81, -12, 53, 55, -27, -78, 30, -12, 0], 7))  # Debería imprimir [-60]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-29_p5vn1co2/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-81, -93, -40, 15, -12, -90, -60, 9, 21], <class 'list'>)\n"
+    }
+  ]
+}

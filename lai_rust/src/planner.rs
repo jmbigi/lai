@@ -4,7 +4,7 @@
 
 use crate::hierarchy::{Hierarchy, HierarchyPolicy};
 use crate::routing::{
-    ModelRegistry, RiskLevel, RouteRequest, RoutingPolicy, TaskClass, TaskConstraint,
+    ModelProfile, ModelRegistry, RiskLevel, RouteRequest, RoutingPolicy, TaskClass, TaskConstraint,
 };
 use crate::telemetry::{end_task_span, task_span};
 use serde::{Deserialize, Serialize};
@@ -1586,6 +1586,13 @@ pub fn load_plan_from_path(path: &Path) -> Result<Plan, String> {
     serde_json::from_str(&content).map_err(|e| e.to_string())
 }
 
+/// Compara ids de modelo ignorando mayusculas y el separador `:`/`-`
+/// (`qwen3-8b` y `qwen3:8b` son el mismo modelo en registros distintos).
+fn same_model(a: &str, b: &str) -> bool {
+    let norm = |s: &str| s.trim().to_ascii_lowercase().replace('-', ":");
+    norm(a) == norm(b)
+}
+
 // Firma con los parámetros del generador de planes; refactor a struct pendiente.
 #[allow(clippy::too_many_arguments)]
 pub async fn create_plan_from_task(
@@ -1606,6 +1613,33 @@ pub async fn create_plan_from_task(
 
     // REQ-007: el registro decide el perfil; no se asume un unico modelo.
     let registry = ModelRegistry::from_env_or_single(llm_base_url, llm_model)?;
+    // El `--model` explicito del usuario manda: si NINGUN perfil del registro
+    // corresponde al modelo pedido (id o model), se usa ese modelo con el
+    // `--base-url` dado en vez de enrutar a un modelo distinto. Sin esto,
+    // `lai plan generate --model X` ignoraba X y acababa en 404 contra el
+    // endpoint del registro (medido 2026-12-30).
+    let registry = if registry
+        .profiles()
+        .iter()
+        .any(|p| same_model(&p.id, llm_model) || same_model(&p.model, llm_model))
+    {
+        registry
+    } else {
+        let context_window = std::env::var("LAI_CONTEXT_WINDOW")
+            .ok()
+            .and_then(|value| value.parse::<u32>().ok())
+            .filter(|value| *value >= 1024)
+            .unwrap_or(32768);
+        println!(
+            "Aviso: modelo '{llm_model}' no esta en el registro; \
+             se usa directo con {llm_base_url} (sin routing REQ-007)."
+        );
+        let profile = ModelProfile::new(llm_model, llm_base_url, llm_model)
+            .with_context(context_window, 4096.min(context_window))
+            .with_task_classes(TaskClass::all())
+            .with_evidence("Perfil sintetico: modelo pedido via --model y ausente del registro");
+        ModelRegistry::new(vec![profile])?
+    };
     let routing_policy = RoutingPolicy {
         allow_remote,
         ..RoutingPolicy::default()

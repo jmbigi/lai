@@ -92,3 +92,19 @@ medir tool calling del LLM.
 - `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md` (#15 80→83 + historial)
 - `DOCS/CAMBIOS_2026-12-18_REGLA26_MODELO_PEQUENO_INTELIGENTE.md` (Addendum 17)
 - `DOCS/README.md` (índice)
+
+## Nota de rigor estadístico (2026-12-23)
+
+- H3b se pre-registró como criterio **marginal** (`≥ baseline` y `≥0,85`), y
+  se cumple con empate `107/108` en ambos brazos; no se cambia el veredicto ni
+  la nota 15 (80→83).
+- El único fallo es compartido por baseline y tratamiento (la misma consulta
+  de `apply_patch`). Si se construyera la tabla 2×2 emparejada, los pares
+  discordantes serían `b=c=0`, con McNemar exacto bilateral `p=1,0`; el test
+  actual no calcula ese estadístico.
+- Este holdout saturado **no es un test de superioridad** y no aporta
+  evidencia de ganancia de EIG sobre baseline; la subida se justifica por
+  cobertura completa de las 27 herramientas y no-regresión, no por superioridad
+  estadística.
+- Fuente metodológica: McNemar (1947), *Psychometrika* 12(2):153–157,
+  DOI:10.1007/BF02295996.

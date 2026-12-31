@@ -1,0 +1,54 @@
+{
+  "train": {
+    "split": "train",
+    "n": 572,
+    "repos": {
+      "celery/celery": 76,
+      "conan-io/conan": 120,
+      "dagster-io/dagster": 32,
+      "PrefectHQ/prefect": 56,
+      "docker/compose": 132,
+      "conda/conda": 121,
+      "gitpython-developers/GitPython": 26,
+      "explosion/spaCy": 9
+    },
+    "block_lines_median": 48.0,
+    "block_lines_p90": 53,
+    "changed_lines_median": 4.0,
+    "changed_lines_p90": 13,
+    "changed_lines_max": 62,
+    "changed_le_2": 203,
+    "issue_chars_median": 1272.0,
+    "issue_truncated_ge_2000": 184,
+    "completion_chars_median": 1823.5,
+    "has_def_or_class": 472,
+    "duplicate_completions": 2,
+    "max_duplicate": 2
+  },
+  "val": {
+    "split": "val",
+    "n": 144,
+    "repos": {
+      "celery/celery": 18,
+      "docker/compose": 32,
+      "conan-io/conan": 32,
+      "conda/conda": 31,
+      "PrefectHQ/prefect": 14,
+      "gitpython-developers/GitPython": 9,
+      "dagster-io/dagster": 6,
+      "explosion/spaCy": 2
+    },
+    "block_lines_median": 48.0,
+    "block_lines_p90": 53,
+    "changed_lines_median": 3.0,
+    "changed_lines_p90": 15,
+    "changed_lines_max": 59,
+    "changed_le_2": 57,
+    "issue_chars_median": 1444.5,
+    "issue_truncated_ge_2000": 53,
+    "completion_chars_median": 1827.5,
+    "has_def_or_class": 116,
+    "duplicate_completions": 0,
+    "max_duplicate": 1
+  }
+}

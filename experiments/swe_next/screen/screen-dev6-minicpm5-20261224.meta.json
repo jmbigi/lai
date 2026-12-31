@@ -1,0 +1,73 @@
+{
+  "sympy__sympy-17630": {
+    "status": "no_patch",
+    "rc": 0,
+    "agent_rc": 1,
+    "duration_s": 38.1,
+    "patch_bytes": 0,
+    "model": "minicpm5-2b-16k:latest",
+    "context_length": 16384,
+    "at": "2026-12-24T18:05:00.594960+00:00",
+    "log": "logs/screen-dev6-minicpm5-20261224/sympy__sympy-17630.log",
+    "empty_reason": "explored_without_edit"
+  },
+  "sympy__sympy-13647": {
+    "status": "no_patch",
+    "rc": 0,
+    "agent_rc": 1,
+    "duration_s": 28.3,
+    "patch_bytes": 0,
+    "model": "minicpm5-2b-16k:latest",
+    "context_length": 16384,
+    "at": "2026-12-24T18:05:28.951078+00:00",
+    "log": "logs/screen-dev6-minicpm5-20261224/sympy__sympy-13647.log",
+    "empty_reason": "explored_without_edit"
+  },
+  "sphinx-doc__sphinx-8595": {
+    "status": "no_patch",
+    "rc": 0,
+    "agent_rc": 1,
+    "duration_s": 42.3,
+    "patch_bytes": 0,
+    "model": "minicpm5-2b-16k:latest",
+    "context_length": 16384,
+    "at": "2026-12-24T18:06:11.234569+00:00",
+    "log": "logs/screen-dev6-minicpm5-20261224/sphinx-doc__sphinx-8595.log",
+    "empty_reason": "explored_without_edit"
+  },
+  "scikit-learn__scikit-learn-25747": {
+    "status": "patched",
+    "rc": 0,
+    "agent_rc": 1,
+    "duration_s": 51.7,
+    "patch_bytes": 750,
+    "model": "minicpm5-2b-16k:latest",
+    "context_length": 16384,
+    "at": "2026-12-24T18:07:02.963847+00:00",
+    "log": "logs/screen-dev6-minicpm5-20261224/scikit-learn__scikit-learn-25747.log"
+  },
+  "django__django-14999": {
+    "status": "no_patch",
+    "rc": 0,
+    "agent_rc": 1,
+    "duration_s": 30.8,
+    "patch_bytes": 0,
+    "model": "minicpm5-2b-16k:latest",
+    "context_length": 16384,
+    "at": "2026-12-24T18:07:33.804039+00:00",
+    "log": "logs/screen-dev6-minicpm5-20261224/django__django-14999.log",
+    "empty_reason": "explored_without_edit"
+  },
+  "matplotlib__matplotlib-25775": {
+    "status": "no_patch",
+    "rc": 0,
+    "agent_rc": 1,
+    "duration_s": 35.7,
+    "patch_bytes": 0,
+    "model": "minicpm5-2b-16k:latest",
+    "context_length": 16384,
+    "at": "2026-12-24T18:08:09.488855+00:00",
+    "log": "logs/screen-dev6-minicpm5-20261224/matplotlib__matplotlib-25775.log",
+    "empty_reason": "explored_without_edit"
+  }
+}

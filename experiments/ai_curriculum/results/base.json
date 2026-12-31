@@ -1,0 +1,307 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": null,
+  "n": 40,
+  "passed": 15,
+  "pass_rate": 0.375,
+  "by_family": {
+    "linear_forward": {
+      "n": 10,
+      "pass": 0
+    },
+    "relu_backward": {
+      "n": 10,
+      "pass": 0
+    },
+    "sgd_step": {
+      "n": 10,
+      "pass": 10
+    },
+    "mlp_forward": {
+      "n": 10,
+      "pass": 5
+    }
+  },
+  "rows": [
+    {
+      "id": "linear_forward-test-0",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(x, weights, bias):\n    \"\"\"\n    Implementa la función lineal forward.\n\n    Parámetros:\n    x -- Una lista de números reales que representa los valores de entrada.\n    weights -- Una matriz cuadrada de números reales que representa las pesos.\n               La fila i contiene los pesos para la columna i de x.\n    bias -- Un número real que representa la constante de la línea recta.\n\n    Retorna:\n    Una lista de números reales que representa los valores de salida.\n    \"\"\"\n    # Sumatoria de productos entre los elementos de x y los pesos correspondientes\n    sum_product = [sum(weight * value for weight, value in zip(weights_row, x)) for weights_row in weights]\n    \n    # Aplicación de la constante de la línea recta\n    output = [bias + sum_product_i for sum_product_i in sum_product]\n    \n    return output\n\n# Ejemplo de uso\nx = [2, 2, 2]\nweights = [[2, 1, 0]]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-test-0_k_ug3x9q/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-test-0_k_ug3x9q/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-test-1",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(x, weights, bias):\n    \"\"\"\n    Implementa la función lineal forward.\n\n    Parámetros:\n    x -- Una lista de números reales que representa los valores de entrada.\n    weights -- Una matriz cuadrada con las pesos de cada neurona.\n               La fila i contiene los pesos para la neurona i.\n    bias -- Un número real que representa la constante de la rectificación lineal.\n\n    Retorna:\n    Una lista de números reales que representa los valores de salida.\n    \"\"\"\n    # Sumatoria de productos entre los pesos y los valores de entrada\n    sum_product = sum(w * x for w, x in zip(weights.T, x))\n    \n    # Aplicación de la constante de rectificación lineal\n    output = sum_product + bias\n    \n    return output.tolist()\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_linear_forward-test-1_msj6sl9y/linear.py\", line 15, in linear_forward\n    sum_product = sum(w * x for w, x in zip(weights.T, x))\n                                            ^^^^^^^^^\nAttributeError: 'list' object has no attribute 'T'\n"
+    },
+    {
+      "id": "linear_forward-test-2",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(x, weights, bias):\n    \"\"\"\n    Implementa la función lineal forward.\n\n    Parámetros:\n    x -- Una lista de números reales que representa los datos.\n    weights -- Una matriz cuadrada de números reales que representa las pesos.\n    bias -- Un número real que representa la constante de la línea recta.\n\n    Retorna:\n    La salida de la operación lineal forward como una lista de números reales.\n    \"\"\"\n    # Sumatoria de productos entre cada fila de 'weights' y 'x'\n    weighted_sum = [sum(weights[i] * xi for i in range(len(weights))) for xi in x]\n    \n    # Añadir la constante de la línea recta\n    output = [bias + ws for ws in weighted_sum]\n\n    return output\n\n# Ejemplo de uso\nx = [3, -3, 3, -2]\nweights = [[-2, -3, -2, 2]]\nbias = -2\n\nresult = linear_forward(x, weights, bias\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-test-2_oczgj9hk/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-test-2_oczgj9hk/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-test-3",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(x, weights, bias):\n    \"\"\"\n    Implementa la función lineal forward.\n\n    Parámetros:\n    x -- Una lista de números reales que representa los valores de entrada.\n    weights -- Una matriz cuadrada con las pesos de cada neurona.\n               La fila i contiene los pesos para la entrada j en la neurona i.\n    bias -- Un número real que representa la constante de la rectificación lineal.\n\n    Retorna:\n    Una lista de números reales que representa los valores de salida después de aplicar la función lineal forward.\n    \"\"\"\n    # Sumatoria de los productos entre los pesos y los valores de entrada\n    sum_weights = sum([weights[i][j] * x[j] for i in range(len(weights))])\n    \n    # Aplicación de la función lineal forward\n    output = bias + sum_weights\n    \n    return output\n\n# Ejemplo de uso\ninput_values = [-2, -2, 1, -1]\nweights_matrix = [[-1, 1, -3\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-test-3_n6w7z3cg/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-test-3_n6w7z3cg/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-test-4",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(x, weights, bias):\n    \"\"\"\n    Implementa la función lineal forward.\n\n    Parámetros:\n    x -- Una lista de números reales que representa los valores de entrada.\n    weights -- Una matriz cuadrada de números reales que representa las pesos.\n               La fila i contiene los pesos para la columna i de x.\n    bias -- Un número real que representa la constante de la línea recta.\n\n    Retorna:\n    Una lista de números reales que representa los valores de salida.\n    \"\"\"\n    # Sumatoria de productos entre cada valor de entrada y su correspondiente peso\n    weighted_sum = sum(w * x for w, x in zip(weights, x))\n    \n    # Aplicación de la constante de la línea recta\n    output = weighted_sum + bias\n    \n    return output\n\n# Ejemplo de uso\ninput_values = [2, 2, 1]\nweights_matrix = [[3, 0, 3], [-2, 0, -1]]\nbias_value = -1\n\nresult\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-test-4__ifjihdn/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-test-4__ifjihdn/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-test-5",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(x, weights, bias):\n    \"\"\"\n    Implementa la función lineal forward.\n\n    Parámetros:\n    x -- Una lista de números reales que representa los datos.\n    weights -- Una matriz cuadrada con las pesos.\n    bias -- Un número real que representa la constante de la línea recta.\n\n    Retorna:\n    La salida de la función lineal forward como una lista de números reales.\n    \"\"\"\n    # Sumatoria de productos entre cada fila de 'weights' y 'x'\n    weighted_sum = sum(map(lambda row: sum(row * xi for xi in x), weights))\n    \n    # Aplicación de la constante 'bias'\n    output = weighted_sum + bias\n    \n    return output.tolist()\n",
+      "check_output": "^^^^\n  File \"/tmp/user/1000/cur_linear_forward-test-5_7l33el8j/linear.py\", line 14, in <lambda>\n    weighted_sum = sum(map(lambda row: sum(row * xi for xi in x), weights))\n                                       ^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: unsupported operand type(s) for +: 'int' and 'list'\n"
+    },
+    {
+      "id": "linear_forward-test-6",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(x, weights, bias):\n    \"\"\"\n    Implementa la función lineal forward.\n\n    Parámetros:\n    x -- Una lista de números reales que representa los datos.\n    weights -- Una matriz cuadrada con valores numéricos que representa las pesos.\n    bias -- Un número real que representa la constante de la rectificación lineal.\n\n    Retorna:\n    La salida de la operación lineal forward como una lista de números reales.\n    \"\"\"\n    # Sumatoria de productos entre cada fila de 'weights' y 'x'\n    weighted_sum = sum(map(lambda row: sum(row * xi for xi in x), weights))\n    \n    # Aplicación de la constante 'bias'\n    output = weighted_sum + bias\n    \n    return output.tolist()\n",
+      "check_output": "^^^^\n  File \"/tmp/user/1000/cur_linear_forward-test-6_iy4_p625/linear.py\", line 14, in <lambda>\n    weighted_sum = sum(map(lambda row: sum(row * xi for xi in x), weights))\n                                       ^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: unsupported operand type(s) for +: 'int' and 'list'\n"
+    },
+    {
+      "id": "linear_forward-test-7",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(x, weights, bias):\n    \"\"\"\n    Implementa la función lineal forward.\n\n    Parámetros:\n    x -- Una lista de números reales que representa los datos.\n    weights -- Una matriz cuadrada con las pesos.\n    bias -- Un número real que representa la constante de la línea recta.\n\n    Retorna:\n    La salida de la función lineal forward como una lista de números reales.\n    \"\"\"\n    # Sumatoria de productos entre cada fila de 'weights' y 'x'\n    weighted_sum = sum(sum(weight * data for weight, data in zip(row, x)) for row in weights)\n    \n    # Aplicando la constante de la línea recta\n    output = weighted_sum + bias\n    \n    return output.tolist()\n",
+      "check_output": "1])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_linear_forward-test-7_recstwfb/linear.py\", line 17, in linear_forward\n    output = weighted_sum + bias\n             ~~~~~~~~~~~~~^~~~~~\nTypeError: unsupported operand type(s) for +: 'int' and 'list'\n"
+    },
+    {
+      "id": "linear_forward-test-8",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(x, weights, bias):\n    \"\"\"\n    Implementa la función lineal forward.\n\n    Parámetros:\n    x -- Una lista de números reales que representa los valores de entrada.\n    weights -- Una matriz cuadrada con las pesos de la red neuronal.\n               La fila i contiene los pesos para la columna j del input.\n    bias -- Un número real que representa la constante de la línea recta.\n\n    Retorna:\n    Una lista de números reales que representa los valores de salida.\n    \"\"\"\n    # Sumatoria de productos entre cada entrada y su peso correspondiente\n    sum_product = sum([weights[i][j] * x[j] for i in range(len(weights))])\n    \n    # Aplicación de la constante de la línea recta\n    output = sum_product + bias\n    \n    return output\n\n# Ejemplo de uso\ninput_values = [-3, -2, 0]\nweights_matrix = [[1, 0, -1], [-3, 3, 1]]\nbias_value = 1\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-test-8_8325ntx8/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-test-8_8325ntx8/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-test-9",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(x, weights, bias):\n    \"\"\"\n    Implementa la función lineal forward.\n\n    Parámetros:\n    x -- Una lista de números reales que representa los datos.\n    weights -- Una matriz cuadrada con las pesos de la red neuronal.\n               La fila i contiene los pesos para la columna j.\n    bias -- Un número real que representa la constante de la línea recta.\n\n    Retorna:\n    Una lista de números reales que es la salida de la función lineal forward.\n    \"\"\"\n    # Suma de productos entre los elementos de x y los pesos correspondientes\n    weighted_sum = sum([xi * wij for xi, wij in zip(x, weights[0])])\n    \n    # Aplicación de la constante de la línea recta\n    output = weighted_sum + bias\n    \n    return output\n\n# Ejemplo de uso\nx = [-2, -3]\nweights = [[-2, 3], [3, -2]]\nbias = 0\nprint(linear_forward(x, weights, bias\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-test-9_wibtdvds/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-test-9_wibtdvds/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "relu_backward-test-0",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout, dx):\n    dx = [d if d > 0 else 0 for d in dx]\n    return dx\n",
+      "check_output": "ackward-test-0_9ggs34ho/_check.py\", line 6, in <module>\n    assert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 0.0, -2.0, -2.0])), (got, [0.0, 0.0, -2.0, -2.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([0, 0, 3, 3], [0.0, 0.0, -2.0, -2.0])\n"
+    },
+    {
+      "id": "relu_backward-test-1",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout, dx):\n    dx = [d if d > 0 else 0 for d in dx]\n    return dx\n",
+      "check_output": "um2fwvf2/_check.py\", line 6, in <module>\n    assert all(abs(a - b) < 1e-9 for a, b in zip(got, [1.0, 0.0, 0.0, 0.0, 0.0])), (got, [1.0, 0.0, 0.0, 0.0, 0.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([1, 0, 0, 2, 0], [1.0, 0.0, 0.0, 0.0, 0.0])\n"
+    },
+    {
+      "id": "relu_backward-test-2",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return [max(0, xi) for xi in x]\n\ndef relu_backward(dout, dx):\n    dout_pos = [xi if xi > 0 else 0 for xi in dout]\n    dout_neg = [0 if xi < 0 else 0 for xi in dout]\n    \n    return [dout_pos[i] + dout_neg[i] for i in range(len(dx))]\n\n# Prueba\ndx = [-1, -1, 1, -3]\ndout = [-1, 2, 0, 3]\nprint(relu_backward(dout, dx))\n",
+      "check_output": "3sl7a035/_check.py\", line 6, in <module>\n    assert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 0.0, 0.0, 3.0, 3.0])), (got, [0.0, 0.0, 0.0, 3.0, 3.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([1, 0, 0, 3, 3], [0.0, 0.0, 0.0, 3.0, 3.0])\n"
+    },
+    {
+      "id": "relu_backward-test-3",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout, dx):\n    dx = [d if d > 0 else 0 for d in dx]\n    return dx\n\n# Prueba\nprint(relu_backward([2, 0, 1, -2, 3], [3, 0, 3, -3, -1]))  # Output: [2.0, 0.0, 1.0, 0.0, 0.0]\n",
+      "check_output": "fjaw/_check.py\", line 6, in <module>\n    assert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 0.0, -2.0, 0.0, 1.0])), (got, [0.0, 0.0, -2.0, 0.0, 1.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([3, 0, 2, 0, 1], [0.0, 0.0, -2.0, 0.0, 1.0])\n"
+    },
+    {
+      "id": "relu_backward-test-4",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout, dx):\n    dx = [d if d > 0 else 0 for d in dx]\n    return dx\n\n# Prueba\nprint(relu_backward([-3, -3, 3, 0], [0, 1, 3, -1]))  # Debería imprimir [0.0, -3.0, 3.0, 0.0]\n",
+      "check_output": "lu_backward-test-4_4q93nldm/_check.py\", line 6, in <module>\n    assert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 3.0, -1.0, 0.0])), (got, [0.0, 3.0, -1.0, 0.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([0, 3, 2, 0], [0.0, 3.0, -1.0, 0.0])\n"
+    },
+    {
+      "id": "relu_backward-test-5",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout, dx):\n    dout_pos = [i if i > 0 else 0 for i in dout]\n    return dout_pos\n\n# Prueba\ndout = [3, 3, -3, 3, -2]\ndx = [-2, 3, 3, 1, 3]\nprint(relu_backward(dout, dx))\n",
+      "check_output": "1mxocdji/_check.py\", line 6, in <module>\n    assert all(abs(a - b) < 1e-9 for a, b in zip(got, [3.0, 0.0, 3.0, 0.0, 0.0])), (got, [3.0, 0.0, 3.0, 0.0, 0.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([3, 0, 3, 1, 3], [3.0, 0.0, 3.0, 0.0, 0.0])\n"
+    },
+    {
+      "id": "relu_backward-test-6",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout, dx):\n    dx = [d if d > 0 else 0 for d in dx]\n    return dx\n\n# Prueba\nprint(relu_backward([2, 1, -1, 1, 3], [3, -1, 3, -3, -2]))  # Output: [2.0, 0.0, -1.0, 0.0, 0.0]\n",
+      "check_output": "ard-test-6_ymcpftdx/_check.py\", line 6, in <module>\n    assert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, -2.0, -3.0, -3.0])), (got, [0.0, -2.0, -3.0, -3.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([0, 3, 3, 1], [0.0, -2.0, -3.0, -3.0])\n"
+    },
+    {
+      "id": "relu_backward-test-7",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout, dx):\n    dout_pos = [i if i > 0 else 0 for i in dout]\n    return dout_pos\n\n# Prueba\ndout = [-3, -3, -1, -3]\ndx = [-2, 1, 1, 0]\nprint(relu_backward(dout, dx))\n",
+      "check_output": "File \"/tmp/user/1000/cur_relu_backward-test-7_394r0wsp/_check.py\", line 6, in <module>\n    assert all(abs(a - b) < 1e-9 for a, b in zip(got, [0.0, 0.0, 0.0])), (got, [0.0, 0.0, 0.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([3, 0, 3], [0.0, 0.0, 0.0])\n"
+    },
+    {
+      "id": "relu_backward-test-8",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout, dx):\n    dx = [d if d > 0 else 0 for d in dx]\n    return dx\n\n# Prueba\nprint(relu_backward([-1, -3, -2, -3, 0], [3, 2, -2, 2, 3]))  # [-1.0, -3.0, 0.0, -3.0, 0.0]\n",
+      "check_output": "/_check.py\", line 6, in <module>\n    assert all(abs(a - b) < 1e-9 for a, b in zip(got, [-1.0, 0.0, -2.0, 1.0, 0.0])), (got, [-1.0, 0.0, -2.0, 1.0, 0.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([1, 0, 2, 3, 0], [-1.0, 0.0, -2.0, 1.0, 0.0])\n"
+    },
+    {
+      "id": "relu_backward-test-9",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Prueba\ndout = [2, 1, 2]\nx = [2, 1, 2]\nprint(relu_backward(dout))  # Debería imprimir [0.0, 0.0, 2.0]\n",
+      "check_output": "[2, 1, 2]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_relu_backward-test-9_jpvcd9qa/_check.py\", line 5, in <module>\n    got = f([-1, 2, -3, 0], [0, 1, -3, -2])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "sgd_step-test-0",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso:\nparams = [-3, 3, 0]\ngrads = [3, 2, 2]\nlearning_rate = 0.01\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-1",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso:\nparams = [4, -4, -2]\ngrads = [0, 3, 1]\nlearning_rate = 0.01\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-2",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso:\nparams = [4, 1, 4, 0]\ngrads = [1, 1, 2, 0]\nlearning_rate = 0.05\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-3",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso:\nparams = [-4, -2, -2, -3]\ngrads = [2, 0, 1, 1]\nlearning_rate = 0.1\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-4",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso:\nparams = [3, -2, 0]\ngrads = [2, 3, 2]\nlearning_rate = 0.01\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-5",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso:\nparams = [-2, 3]\ngrads = [2, 3]\nlearning_rate = 0.05\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-6",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso:\nparams = [-1, -4, 4, -1]\ngrads = [0, 0, 1, 1]\nlearning_rate = 0.1\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-7",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso:\nparams = [1, -2]\ngrads = [1, 0]\nlearning_rate = 0.1\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-8",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso:\nparams = [-3, -2, -2]\ngrads = [3, 0, 2]\nlearning_rate = 0.5\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-9",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Ejemplo de uso:\nparams = [2, -3]\ngrads = [3, 0]\nlearning_rate = 0.1\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-0",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the network\n    \n    # Hidden layer activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Output layer prediction\n    output_prediction = np.dot(hidden_layer_output, output_layer_weights[0]) + output_layer_bias[0]\n    \n    return output_prediction.tolist()\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_mlp_forward-test-0_xej0h6is/_check.py\", line 6, in <module>\n    assert all(abs(a - b) < 1e-9 for a, b in zip(got, [-5.0])), (got, [-5.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-1, -15], [-5.0])\n"
+    },
+    {
+      "id": "mlp_forward-test-1",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Convertir las entradas y salidas a arrays NumPy para operaciones matemáticas\n    input_array = np.array(input_data)\n    hidden_layer_input = np.dot(hidden_layer_weights, input_array) + hidden_layer_bias\n    hidden_layer_output = np.maximum(0, hidden_layer_input)  # Aplicar ReLU\n    output_layer_input = np.dot(output_layer_weights, hidden_layer_output) + output_layer_bias\n    return output_layer_input.tolist()\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-2",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Convertir las entradas y salidas a arrays NumPy para operaciones matemáticas\n    input_array = np.array(input_data)\n    hidden_layer_input = np.dot(hidden_layer_weights[0], input_array) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)  # Aplicar ReLU\n    \n    output_layer_input = np.dot(output_layer_weights, hidden_layer_output) + output_layer_bias[0]\n    \n    return output_layer_input.tolist()\n",
+      "check_output": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_mlp_forward-test-2_4dvm4qrs/_check.py\", line 6, in <genexpr>\n    assert all(abs(a - b) < 1e-9 for a, b in zip(got, [28.0])), (got, [28.0])\n                   ~~^~~\nTypeError: unsupported operand type(s) for -: 'list' and 'float'\n"
+    },
+    {
+      "id": "mlp_forward-test-3",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Convertir las entradas y salidas a arrays NumPy para operaciones matemáticas\n    input_array = np.array(input_data)\n    hidden_layer_input = np.dot(hidden_layer_weights, input_array) + hidden_layer_bias\n    hidden_layer_output = np.maximum(0, hidden_layer_input)  # Aplicar ReLU\n    output_layer_input = np.dot(output_layer_weights, hidden_layer_output) + output_layer_bias\n    return output_layer_input.tolist()\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-4",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Convertir las entradas y salidas a arrays NumPy para operaciones matemáticas\n    input_array = np.array(input_data)\n    hidden_layer_input = np.dot(hidden_layer_weights, input_array) + hidden_layer_bias\n    hidden_layer_output = np.maximum(0, hidden_layer_input)  # Aplicar ReLU\n    output_layer_input = np.dot(output_layer_weights, hidden_layer_output) + output_layer_bias\n    return output_layer_input.tolist()\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-5",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the network\n    \n    # Hidden layer activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Output layer prediction\n    output_prediction = np.dot(hidden_layer_output, output_layer_weights[0]) + output_layer_bias[0]\n    \n    return output_prediction.tolist()\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-6",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the network\n    \n    # Hidden layer activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Output layer prediction\n    output_prediction = np.dot(hidden_layer_output, output_layer_weights[0]) + output_layer_bias[0]\n    \n    return output_prediction.tolist()\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_mlp_forward-test-6_kel99c3s/_check.py\", line 10, in <module>\n    assert all(abs(a - b) < 1e-9 for a, b in zip(got, [-9.0])), (got, [-9.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-13, 5], [-9.0])\n"
+    },
+    {
+      "id": "mlp_forward-test-7",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "```python\nimport numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Convertir las entradas y salidas a matrices para operaciones matriciales\n    input_matrix = np.array(input_data).reshape(1, -1)\n    hidden_layer_input = np.dot(hidden_layer_weights[0], input_matrix) + hidden_layer_bias[0]\n    \n    # Aplicar ReLU a la primera capa oculta\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Convertir la salida de la primera capa oculta a una matriz\n    hidden_layer_output_matrix = np.array(hidden_layer_output).reshape(1, -1)\n    \n    # Multiplicar por los pesos de la segunda capa oculta\n    output_hidden_layer = np.dot(output_layer_weights[0], hidden_layer_output_matrix) + output_layer_bias[0]\n    \n    # Aplicar ReLU a la segunda capa oculta\n    final_output = np.maximum\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_mlp_forward-test-7_umow8sgl/_check.py\", line 4, in <module>\n    from mlp import mlp_forward as f\n  File \"/tmp/user/1000/cur_mlp_forward-test-7_umow8sgl/mlp.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "mlp_forward-test-8",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Forward pass through the network\n    \n    # Hidden layer activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_input)\n    \n    # Output layer prediction\n    output_prediction = np.dot(hidden_layer_output, output_layer_weights[0]) + output_layer_bias[0]\n    \n    return output_prediction.tolist()\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-9",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "```python\nimport numpy as np\n\ndef mlp_forward(input_layer_size, hidden_layer_sizes, output_layer_weights, activation_functions, biases):\n    # Initialize the weights and biases with random values\n    weights = []\n    for i in range(len(hidden_layer_sizes)):\n        if i == 0:\n            weight_matrix = np.random.randn(input_layer_size[1], hidden_layer_sizes[i])\n        else:\n            weight_matrix = np.random.randn(hidden_layer_sizes[i-1], hidden_layer_sizes[i])\n        weights.append(weight_matrix)\n    \n    # Add bias to each layer except the input layer\n    biases = [np.random.randn(1, size) for size in hidden_layer_sizes]\n    biases.append(biases[-1])\n\n    # Forward pass through the network\n    activations = [input_layer_size[0]]\n    for i in range(len(weights)):\n        z = np.dot(activations[-1], weights[i]) + biases[i]\n        if i < len(hidden_layer_sizes) - 1:\n            activations.append(np.maximum(z, 0))\n        else:\n            activations\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_mlp_forward-test-9_mufcmbb3/_check.py\", line 4, in <module>\n    from mlp import mlp_forward as f\n  File \"/tmp/user/1000/cur_mlp_forward-test-9_mufcmbb3/mlp.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "source": "princeton-nlp/SWE-bench train",
+  "raw_sha256": "579aceeac3f41d851341477e58ef7ec953b78f735222c9989e20b82842cdb08b",
+  "built": 410,
+  "train": 328,
+  "val": 82,
+  "skipped": {
+    "checkout": 0,
+    "file": 2,
+    "hunks": 312,
+    "match": 3,
+    "syntax": 4,
+    "large": 26
+  },
+  "train_sha256": "570d66e9da6473a8a67b81a221c507e0b2bef4b5e03f417825531cffbcca9595",
+  "val_sha256": "316209194980f3a1b7a4bff6f52c40d5c97dc8467e061e44dc19cb5edffe5204",
+  "context": 20,
+  "split_seed": 42,
+  "repos": [
+    "celery/celery",
+    "conan-io/conan",
+    "docker/compose"
+  ]
+}

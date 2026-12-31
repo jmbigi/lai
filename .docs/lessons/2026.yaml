@@ -3659,3 +3659,964 @@
     local y documentar que la sintaxis valida no garantiza contenido semantico.
   estado: implementada
   fecha: 2026-12-31
+- id: L-2026-257
+  proyecto: lai
+  fase: verificacion
+  categoria: calidad
+  problema: >-
+    La exclusion de Ruff apuntaba a la ruta lai_rust/hello.py mientras el
+    archivo generado que disparaba T201/W292 vivia en lai_rust/data/hello.py.
+    La entrada no coincidia con ningun archivo real, la politica de excluir
+    demos dejo de aplicarse y ruff check . quedo rojo con 6 errores sin que
+    ningun guardian lo detectara: make check lo mostraba, pero no habia
+    comprobacion de coherencia entre las rutas de exclude y el disco.
+  recomendacion: >-
+    Validar que cada entrada concreta (sin glob) de exclude coincida con un
+    archivo o directorio real, y anadir una comprobacion que falle si una
+    entrada concreta no existe. Revisar exclude al mover la salida de las demos
+    (aqui, lai auto paso de lai_rust/ a lai_rust/data/): una exclusion que ya no
+    coincide es una politica silenciosamente desactivada.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-205
+  proyecto: lai
+  fase: gobernanza-requisitos
+  categoria: verificacion
+  problema: >-
+    Al añadir REQ-056..059, make check falló porque el test pre-registrado del
+    censo de requisitos fijaba n=42 y el corpus real pasó a 46. El guardián
+    funcionó, pero actualizar el test después de ver el resultado habría sido
+    un ajuste post-hoc: el corpus y los umbrales debían pre-registrarse antes
+    de medir. Además, la revisión de seguridad descubrió que conftest.py y la
+    configuración de pytest no estaban protegidos como oráculo.
+  recomendacion: >-
+    Cuando el corpus de un test pre-registrado cambie por una decisión previa
+    (nuevos requisitos), escribir primero un addendum de pre-registro con los
+    nuevos umbrales derivados y la regla de no ajuste, y después actualizar el
+    test. Mantener una única lista de oráculos protegidos que incluya la
+    configuración del framework de tests (conftest.py, pytest.ini, tox.ini,
+    noxfile.py, setup.cfg, .coveragerc) y cubrirla con un test que falle si se
+    olvida.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-206
+  proyecto: lai
+  fase: servicio-especializacion
+  categoria: integridad
+  problema: >-
+    La rama collect_only/blocked de training_service.py construia el informe
+    con train_metrics.get(...) antes de inicializar train_metrics, que solo se
+    definia en la rama de entrenamiento. El ciclo habria fallado con NameError
+    al llegar a 12 ciclos sin aceptar. ruff check . no lo detecto porque
+    scripts/ esta excluido del lint y el codigo solo se ejecuta en una rama
+    condicional.
+  recomendacion: >-
+    Extraer las ramas de informe a funciones puras con parametros explicitos y
+    cubrirlas con tests que las ejecuten sin GPU (como collect_only_payload).
+    Para scripts criticos excluidos del lint, ejecutar py_compile y, si esta
+    disponible, pyflakes; una rama condicional que solo corre tras 12 ciclos es
+    facil de dejar sin probar. No basta con que el script compile: hay que
+    ejecutar la rama.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-207
+  proyecto: lai
+  fase: seguridad-oraculo
+  categoria: seguridad
+  problema: >-
+    La puerta de integridad del oraculo en auto solo veia ediciones de
+    write_file/edit/replace_lines/apply_patch y cambios de mtime de
+    bash/run_command. run_python no tomaba foto, y un archivo borrado no
+    aparece en changed_source_files (solo compara archivos presentes), asi que
+    reescribir o eliminar un test con run_python/shell podia dejar el suite
+    verde sin que la puerta lo detectara.
+  recomendacion: >-
+    Toda herramienta con efectos de escritura lateral (bash, run_command,
+    run_python) debe tomar una foto antes/despues, y el diff debe incluir
+    borrados y renombrados, no solo mtimes de archivos presentes. Un borrado de
+    test es una edicion del oraculo y debe entrar en session_edited. Mejor aun:
+    derivar la decision del estado real contra un manifiesto base, no de una
+    lista en memoria. Verificar con tests que fallen: run_python sin foto y
+    removed_files vacio.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-208
+  proyecto: lai
+  fase: seguridad-verificacion
+  categoria: seguridad
+  problema: >-
+    La ruta auto --verify fallaba en abierto: el parche se calculaba con git
+    diff <base> HEAD (ignoraba ediciones sin commitear), y un diff vacio, la
+    ausencia de framework o un fallo al lanzar verify-clean solo imprimian un
+    aviso mientras el proceso terminaba con exito. Una puerta fuerte que solo
+    avisa no verifica.
+  recomendacion: >-
+    Tratar la imposibilidad de verificar como rechazo (exit != 0), no como
+    warning. Generar el parche contra el working tree, no solo HEAD, y cubrir
+    la decision con un test de tabla (diff fallido, diff vacio con ediciones,
+    sin framework, camino correcto, no-op sin ediciones). Los archivos untracked
+    siguen fuera de git diff: si solo hay untracked y hubo ediciones, rechazar
+    en vez de fingir exito.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-209
+  proyecto: lai
+  fase: servicio-especializacion
+  categoria: metodologia
+  problema: >-
+    El ciclo 21 entreno LoRA solo en las capas 16-23 y fue rechazado con id
+    3/32 frente a 13/32 de la base (p=0,002). La comparacion de artefactos
+    mostro la causa: 2 932 736 parametros entrenables frente a 8 798 208 del
+    mejor (33 %) y train_loss 0,186 frente a 0,090. El servicio gasto un ciclo
+    completo de GPU en una hipotesis condenada por capacidad.
+  recomendacion: >-
+    Antes de entrenar una hipotesis que toque rank, target_modules o
+    layers_to_transform, medir los parametros entrenables con una pasada
+    --trainable-only en CPU y omitirla si baja del 50 % del mejor promovido,
+    registrandola como omitida_capacidad y continuando el ciclo con la config
+    completa. El suelo es una estrategia de eficiencia basada en un fallo
+    medido, no una afirmacion de que el 50 % sea optimo. Verificar el preflight
+    con el modelo real, no solo con tests.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-210
+  proyecto: lai
+  fase: desafios-ia
+  categoria: metodologia
+  problema: >-
+    El primer piloto de desafios de IA evaluo con prompt crudo y la base dio
+    0/3; al usar el chat template del modelo instruct, la base dio 2/3. Un
+    adaptador LoRA entrenado con 6 ejemplos, lr 1e-4 y 3 epocas degradó la base
+    a 0/3 (olvido/sobreajuste); con lr 2e-5 y 1 epoca empató en 2/3 sin mejorar.
+  recomendacion: >-
+    Evaluar modelos instruct con su chat template, no con texto crudo; un
+    resultado 0/3 puede ser de formato, no de capacidad. Con datasets de ajuste
+    muy pequenos, usar lr bajo y pocas epocas, y medir olvido contra la base.
+    No elegir hiperparametros ni checkpoints mirando el split test: separar
+    train/test y pre-registrar la campaña. n=3 es PRELIMINAR.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-211
+  proyecto: lai
+  fase: desafios-ia
+  categoria: evaluacion
+  problema: >-
+    En GPU, la evaluacion 1.5B fallaba con inputs en CPU y modelo en CUDA
+    (Expected all tensors to be on the same device). Ademas el modelo usaba
+    numpy/torch y una formula erronea de layernorm. Atribuir el 1/3 a falta de
+    capacidad habria sido incorrecto: al mover los inputs al device y aclarar
+    la especificacion (Python estandar, x es lista, formula var/eps), la base
+    1.5B paso de 1/3 a 3/3; el adaptador no aporto nada.
+  recomendacion: >-
+    Antes de atribuir un fallo a capacidad, inspeccionar la salida generada y
+    la especificacion: restricciones explicitas, tipos de entrada y formulas
+    eliminan ambiguedad. En GPU, mover todos los tensores al mismo device y
+    usar el dtype adecuado. Separar el efecto de la especificacion del efecto
+    del fine-tuning; si el adaptador empata, se publica sin mejora.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-212
+  proyecto: lai
+  fase: desafios-ia
+  categoria: metodologia
+  problema: >-
+    El adaptador 1.5B empataba con la base (3/3) y parecia "no aportar". La
+    investigacion mostro que solo hubo 3 pasos de optimizacion (6 ejemplos,
+    grad_accum 2, 1 epoca) y la norma media de lora_B era 0,0031 frente a
+    0,0282 del adaptador agresivo: el adaptador era practicamente la base.
+    Ademas el test de 3 tareas estaba saturado (base 3/3), asi que no podia
+    detectar mejora.
+  recomendacion: >-
+    Antes de concluir que un adaptador no aporta, medir pasos efectivos, loss y
+    magnitud de lora_B; con 3 pasos no hay fine-tune. Usar un test no saturado,
+    >=30 pasos o mas datos, validacion/early stopping y publicar el delta
+    frente a la base. n=3 es PRELIMINAR.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-214
+  proyecto: lai
+  fase: especializacion-receta
+  categoria: metodologia
+  problema: >-
+    Se entreno un 1.5B con una receta ajustada (24 train/5 val, r16, lr 2e-5,
+    early stop, QLoRA) y adaptadores enfocados por dominio. En 9 tareas de IA y
+    12 preguntas LAI, base, combinado, enfocado y 3B dieron exactamente 4/21,
+    con 0 discordancias. El test no estaba saturado: los cuatro fallan lo mismo.
+    Ni la especializacion ni el modelo mayor aportaron.
+  recomendacion: >-
+    Con 24 ejemplos, ajustar hiperparametros no crea capacidad; evita el olvido
+    pero no mejora. Antes de otro tuning, ampliar datos verificados y usar RAG
+    con citas para conocimiento; no elegir checkpoints mirando el test. n<30 es
+    PRELIMINAR. Publicar el empate como negativo, no como "casi".
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-215
+  proyecto: lai
+  fase: curriculum-ia
+  categoria: metodologia
+  problema: >-
+    Con 24 ejemplos mezclados de dominios, la especializacion no mejoraba
+    (4/21). Se cambio la estrategia: 160 instancias de 4 familias de funciones,
+    con especificacion+ejemplo y checks ocultos. La base paso de 15/40 a 31/40
+    con el adaptador (McNemar p=0,00154): linear 0->10, relu 0->10; sgd 10->10;
+    mlp 5->1 (regresion por familia).
+  recomendacion: >-
+    Para crear capacidad de implementacion, repetir familias con muchas
+    instancias verificadas y checks ocultos funciona mejor que mezclar pocos
+    ejemplos de dominios distintos. Validar y balancear por familia: una
+    familia puede mejorar mucho y otra regresar. Medir con McNemar sobre
+    instancias retenidas y publicar la regresion. Retener familias completas
+    para separar capacidad de generalizacion.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-216
+  proyecto: lai
+  fase: servicio-especializacion
+  categoria: integridad
+  problema: >-
+    Al agotarse las hipotesis, next_hypothesis devolvio None y el bloque de
+    preflight de capacidad siguio ejecutando hypothesis.get, provocando
+    'NoneType' object has no attribute 'get' cada hora. El servicio quedo en
+    phase=error y siguio registrando errores en vez de parar o pedir revision.
+  recomendacion: >-
+    Cuando una cola de trabajo puede vaciarse, comprobar None antes de acceder
+    a sus campos y declarar el estado (collect_only/revisión) en vez de seguir
+    el bucle. Cubrir el caso 'sin hipotesis' con un test.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-213
+  proyecto: lai
+  fase: conocimiento-lai
+  categoria: metodologia
+  problema: >-
+    Se entreno un LoRA 1.5B con 20 Q&A sobre LAI (200 pasos, loss 0,12) y se
+    evaluo con 8 preguntas retenidas: base 1/8 y adaptador 0/8. El adaptador no
+    instalo conocimiento y ademas degrado respuestas (VFE como "Very Early
+    Detection", EIG como "Eigenvector-based"). El piloto no estaba pre-registrado.
+  recomendacion: >-
+    No esperar que 20 ejemplos instalen conocimiento factual en un 1.5B. Para
+    conocimiento del proyecto, usar RAG sobre la documentacion versionada y
+    exigir cita de fuente; si se insiste en fine-tuning, usar >=200 Q&A
+    verificados, validacion/early stopping y control de olvido. Pre-registrar la
+    campaña y evaluar con rubrica, no solo keywords. Publicar el negativo.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-217
+  proyecto: lai
+  fase: auditoria-documental
+  categoria: metodologia
+  problema: >-
+    Las mediciones primarias reportaban aciertos marginales sin tabla pareada
+    b/c; H4 usaba un criterio puntual que podia leerse como no-inferioridad
+    formal; H2/H3 no permitian auditar McNemar; el servicio ocultaba la
+    multiplicidad y un snapshot 2/16 desactualizado frente a state.json en
+    phase=error; el Roadmap mezclaba estado de implementacion con banda de nota
+    y RAPL decia "resuelto" sin aclarar que el test esta #[ignore] y depende de
+    powercap legible.
+  recomendacion: >-
+    Declarar siempre si el criterio pre-registrado es puntual o de
+    no-inferioridad y reportar b/c con McNemar e IC pareado cuando se pretenda
+    inferencia; no derivar b/c de marginales ni presentar ejemplos hipoteticos
+    como datos. Documentar multiplicidad (Bonferroni y cualquier ajuste
+    prospectivo), distinguir snapshot historico de estado vivo y no vender un
+    test #[ignore] dependiente de permisos como garantia universal. Las notas
+    no se cambian por aclaraciones documentales.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-218
+  proyecto: lai
+  fase: auditoria-documental
+  categoria: metodologia
+  problema: >-
+    Tras la primera pasada de rigor, documentos de estado e indices seguian
+    rotulando H4/H2 como "confirmadas", presentando los pilotos SWE 0/5 como
+    evidencia de bloqueo pese a estar invalidados por binario obsoleto y bug de
+    working_dir, y describiendo el ciclo 9 como "confirmado en L3b" sin
+    distinguir L1 fallido, nominalidad y multiplicidad.
+  recomendacion: >-
+    Propagar cada aclaracion de rigor a todas las superficies de estado e
+    indice en la misma ronda (tablero, Roadmap, README, planes); usar
+    "criterio puntual/marginal pre-registrado" en vez de "confirmada" cuando no
+    haya no-inferioridad formal o b/c; marcar los pilotos invalidados como "sin
+    medicion valida" y no como limite del modelo; distinguir test nominal de
+    multiplicidad y de resultado primario. Las notas no cambian.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-219
+  proyecto: lai
+  fase: curriculum-ia
+  categoria: metodologia
+  problema: >-
+    La primera medicion del adaptador QLoRA se hizo cargando la base en fp16
+    aunque el adaptador se entreno sobre base 4-bit NF4; dio 15/40 -> 31/40 con
+    una falsa regresion de mlp 5->1. Con 4-bit emparejado dio 14/40 -> 40/40.
+    Ademas los checks usaban zip(got, expected) sin verificar longitud, lo que
+    podia aceptar listas cortas.
+  recomendacion: >-
+    Evaluar adaptadores QLoRA con la misma precision de base que el
+    entrenamiento (o fusionar y verificar antes de concluir regresion); un
+    fallo localizado puede ser artefacto de carga. En checks ejecutables,
+    comprobar tipo, longitud exacta y valores, no solo zip. Re-medir tras
+    reforzar el oraculo y publicar la correccion.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-220
+  proyecto: lai
+  fase: curriculum-ia
+  categoria: transferencia
+  problema: >-
+    El adaptador de 4 familias generalizo OOD dentro de las familias entrenadas
+    (base 16/40 -> adaptador 40/40, incluido MLP con formas nuevas), pero en 2
+    familias nunca vistas la base gano 8/20 a 0/20 (softmax 8->0): la
+    especializacion estrecha olvido/estrecho funciones que la base resolvia.
+  recomendacion: >-
+    Medir siempre transferencia a familias retenidas ademas de instancias OOD;
+    incluir en el currículo las funciones que se quieren conservar y ampliar
+    familias, con un OOD-B de semilla nueva para confirmar. No presentar
+    capacidad dentro de familias como capacidad general.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-221
+  proyecto: lai
+  fase: curriculum-ia
+  categoria: estrategia
+  problema: >-
+    El adaptador v1 de 4 familias olvido softmax (8/10 -> 0/10) y no aprendio
+    layernorm en el test OOD-A. Se amplio el curriculo a 6 familias (240 train +
+    12 val, formas amplias) y se entreno v2; con max_seq_len 384 se truncaban
+    filas de layernorm, asi que antes de evaluar se amplio a 512 (240/240, 0
+    truncadas). En OOD-B nuevo v2 obtuvo 60/60 frente a v1 40/60 y base 24/60
+    (McNemar v2 vs v1 p=1,91e-6), sin regresion en las 4 familias originales.
+  recomendacion: >-
+    Para conservar funciones, incluirlas en el curriculo en vez de confiar en
+    transferencia; ampliar familias y formas, validar por familia y comprobar
+    que el prompt cabe en la ventana antes de entrenar. Confirmar siempre en un
+    test nuevo (OOD-B) y no reutilizar el test que revelo el fallo. Un test
+    saturado exige OOD-C mas dificil y 3 semillas, no conclusiones generales.
+  estado: implementada
+  fecha: 2026-12-23
+- id: L-2026-222
+  proyecto: lai
+  fase: gobernanza-documental
+  categoria: metodologia
+  problema: >-
+    Las etiquetas de estado se repetian en varios documentos sin fuente unica;
+    los snapshots del servicio se desincronizaban de state.json/kpis.json; y la
+    correccion de multiplicidad del ciclo 9 era post-hoc.
+  recomendacion: >-
+    Mantener una matriz JSON de afirmaciones con fuente, alcance, n, criterio y
+    estado cerrado; verificar el estado vivo contra los JSON en docs-check; y
+    pre-registrar la regla de multiplicidad antes del siguiente bloque de
+    ciclos. Los checkers deben fallar de verdad y no cambiar notas ni reglas.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-223
+  proyecto: lai
+  fase: investigacion-automejora
+  categoria: metodologia
+  problema: >-
+    Las hipotesis del servicio se agotaron y los experimentos vivian en
+    documentos sueltos; no habia un registro transversal que exigiera
+    pre-registro antes de medir ni evidencia existente para cerrar un
+    resultado. Esto facilita declarar mejoras sin sustento.
+  recomendacion: >-
+    Usar scripts/research_program.py: priorizar brechas del tablero, registrar
+    la hipotesis antes de medir, mantener un registro append-only y rechazar
+    resultados sin evidencia o cambios de nota sin estado confirmed. Incluir
+    research-check en make check y generar el informe diario. El programa no
+    decide notas: solo aporta evidencia y trazabilidad para la decision humana.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-224
+  proyecto: lai
+  fase: entrenamiento-local
+  categoria: infraestructura
+  problema: >-
+    Dos intentos de entrenar QLoRA 1.5B a 512 tokens fallaron por OOM: Ollama
+    cargo qwen2.5-coder:7b (~5,1 GiB) durante el entrenamiento y dejo la GPU de
+    7,66 GiB sin margen. El adaptador no se guardo y la evaluacion quedo
+    colgada; el comando devolvia exit 0 por el echo final, ocultando el fallo.
+  recomendacion: >-
+    Antes de entrenar en GPU, comprobar nvidia-smi y que no haya modelos de
+    Ollama cargados; parar ollama serve (o el runner) si es local y no hay
+    peticiones en curso, y usar PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True.
+    No evaluar un adaptador que no existe; revisar el log completo y el
+    TRAIN_EXIT, no solo el codigo del shell. Documentar el reintento y no
+    cambiar el criterio cientifico por un fallo de infraestructura.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-225
+  proyecto: lai
+  fase: entrenamiento-local
+  categoria: infraestructura
+  problema: >-
+    Con QLoRA 1.5B, max_seq_len 512 y batch de entrenamiento 1, el entrenamiento
+    moria por OOM justo al final de la epoca 1. La causa era el batch de
+    evaluacion por defecto (8) al ejecutar eval_strategy=epoch, que necesitaba
+    ~2,2 GiB extra en una GPU de 7,66 GiB.
+  recomendacion: >-
+    Exponer --eval-batch-size en train_lora.py y usar 1 en GPUs de 8 GB con
+    secuencias largas; no confundir batch de train con batch de eval. Cubrirlo
+    con tests de parseo y vigilar el OOM en el limite de epoca, no solo durante
+    los pasos de train.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-226
+  proyecto: lai
+  fase: entrenamiento-ia-avanzada
+  categoria: estrategia
+  problema: >-
+    El entrenamiento inicial era reparacion generica y la nota 13 seguia en 60
+    por falta de cierre en tareas nuevas. Se construyo un curriculo de 12
+    familias de IA/Deep Learning (480 train/48 val/96 test) con checks ocultos
+    y se entreno QLoRA 1.5B. El adaptador paso de 30/96 a 96/96 (Delta +68,8
+    pp, McNemar p=2,71e-20), sin regresion, y la nota 13 subio 60->65.
+  recomendacion: >-
+    El entrenamiento inicial debe ser conocimiento de IA avanzada y medirse en
+    tareas retenidas con checks ocultos y 4-bit emparejado. Un test saturado
+    (96/96) no autoriza capacidad general: siguiente OOD-C mas dificil, 3
+    semillas, n>=30/familia y contraste con SWE/agentico. Registrar el resultado
+    en el programa de investigacion y no extrapolar a la categoria 14.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-227
+  proyecto: lai
+  fase: swe-estrategia
+  categoria: metodologia
+  problema: >-
+    La categoria 14 (SWE) llevaba en 45 sin una medicion valida: los pilotos
+    0/5 estaban invalidados por binario obsoleto, glibc y working_dir
+    ignorado, y los andamiajes fallaban en edit_not_found, diff invalido o
+    localizacion en docs. Faltaba un plan que separara validez de capacidad.
+  recomendacion: >-
+    Congelar S0 (binario en contenedor, oraculo 1/1 y escritura real con
+    working_dir) antes de medir; S1 baseline pareado n=30; S2 localizacion
+    code-only como una variable; S3 reparacion guiada por verificador; S5
+    held-out. No subir la nota sin Delta>=10 pp, McNemar p<0,05 y oraculo
+    integro. Un 0/30 valido no sube la nota. Registrar cada corrida y publicar
+    los negativos. RP-2026-002.
+  estado: implementada
+  fecha: 2026-12-23
+
+- id: L-2026-228
+  proyecto: lai
+  fase: entrenamiento-swe
+  categoria: transferencia
+  problema: >-
+    S4 y S5a lograron 60/60 en tareas sinteticas, pero no transfirieron a SWE
+    real: el modelo emitia el formato correcto y fallaba la semantica. S6 con
+    modulos reales (54 train/20 held-out) dio base 0/20 y adaptador 0/20; el
+    multi-tarea S5a+S6 (294 train) dio 0/10 y 0/10; el profesor 7B genero 0/10
+    trayectorias verificadas. Entrenar mas el mismo 3B con los mismos datos no
+    crea capacidad SWE.
+  recomendacion: >-
+    No repetir el mismo entrenamiento sin una variable nueva. Para mejorar 14
+    se necesita un modelo local mayor entrenable (Coder-7B/14B) o trayectorias
+    reales verificadas de un profesor mayor, y un test SWE n>=30 con oraculo
+    integro. Un componente sintetico 60/60 no cambia la nota. Publicar el
+    negativo y mantener 45 hasta cumplir Delta>=10 pp y McNemar p<0,05.
+  estado: implementada
+  fecha: 2026-12-24
+
+- id: L-2026-229
+  proyecto: lai
+  fase: arnes-swe
+  categoria: formato-vs-semantica
+  problema: >-
+    Con Qwen2.5-3B-Instruct 4-bit, el diff de una sola pasada fallaba el 10/10 de
+    los hunks en 10 tareas held-out. Al editar solo la funcion objetivo con ast
+    (swebench/scoped_repair.py), 9/10 ediciones fueron validas y 1/10 tareas
+    paso; 8/10 quedaron a 1-3 tests. Anadir 4 candidatos x 2 rondas con feedback
+    del recuento de tests no resolvio ninguna tarea nueva (1/10 en ambos brazos,
+    McNemar p=1,0) con 2,6x mas generaciones.
+  recomendacion: >-
+    Separar siempre dos metricas: aplicabilidad del parche (propiedad del arnes)
+    y correccion semantica (propiedad del modelo y de los datos). El arnes de
+    alcance AST elimina el fallo de aplicacion y debe conservarse; el feedback de
+    tests solo aporta progreso parcial. La siguiente variable debe ser datos o
+    entrenamiento con la misma granularidad (funcion completa), no mas muestreo.
+  estado: implementada
+  fecha: 2026-12-24
+
+- id: L-2026-230
+  proyecto: lai
+  fase: entrenamiento-swe
+  categoria: granularidad
+  problema: >-
+    Un adaptador QLoRA de 3B entrenado con 37 pares funcion->funcion (contexto
+    compacto, prompt identico al de inferencia) resolvio 6/20 held-out frente a
+    5/20 del base (McNemar p=1,0). No es evidencia de que la granularidad no
+    aporte: con 37 filas y 2 epocas la potencia es minima. El mismo modelo con
+    contexto compacto resolvio 5/20 frente a 3/20 con el archivo completo
+    (p=0,625, no significativo).
+  recomendacion: >-
+    No falsar una hipotesis de datos con <200 filas verificadas. Aumentar datos
+    verificados de la misma granularidad o usar las propuestas cercanas del
+    propio modelo como pares de correccion filtrados por tests. Medir el tamano
+    de contexto como variable independiente con n>=30.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-231
+  proyecto: lai
+  fase: entrenamiento-swe
+  categoria: granularidad
+  problema: >-
+    La ampliacion pre-registrada a 202 train/22 val (9 modulos, 175 usadas por
+    truncado) dio 8/20 del adaptador frente a 5/20 del base compacto (delta +3
+    tareas, +15 pp; adapter_only=4, base_only=1; McNemar p=0,375), con 1
+    regresion y ganancia concentrada en bestof_metrics (3->6; locate_hint
+    2->2). El criterio >=11/20 con 0 regresiones no se cumplio: puerta no
+    superada y no concluyente con n=20 (p=0,375), no prueba de ausencia.
+  recomendacion: >-
+    No adoptar el adaptador ni encadenar fases sin superar la puerta. Con
+    n=20 el resultado es no concluyente: no afirmar que la granularidad no
+    aporte. Antes de otra campana, fijar potencia: a n=30 con 0 regresiones
+    p<0,05 exige >=6/30 (20 pp); 10 pp requiere n>=60 en el mejor caso.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-232
+  proyecto: lai
+  fase: entrenamiento-swe
+  categoria: metodologia-estadistica
+  problema: >-
+    La puerta previa de categoria 14 (n>=30, delta>=10 pp, McNemar p<0,05,
+    0 regresiones) era inoperante: con c=0, p=2^(1-b), exige b>=6, que a n=30
+    son 20 pp; un delta neto de 10 pp a n=30 tiene p minimo 0,25 (c=0). P0
+    8/20 vs 5/20 (p=0,375) y P2 7/20 vs 5/20 (p=0,5) se etiquetaron como
+    negativos cuando son no concluyentes; P2 compara retry con acceso a tests
+    contra single one-shot, confundiendo formato con presupuesto/oraculo.
+  recomendacion: >-
+    Antes de pre-registrar una campana: calcular potencia y umbral efectivo
+    (n>=60 para 10 pp en el mejor caso; >=6/30=20 pp a n=30 con 0 regresiones);
+    igualar presupuesto de informacion y herramientas entre brazos; nunca dar
+    feedback de tests ocultos; separar dev/test con decontaminacion; validar
+    oraculo (gold patch, estabilidad, entorno fijado) ademas de SHA-256; llamar
+    no concluyente a lo no significativo y corregir comparaciones multiples.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-233
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: validez-arnes
+  problema: >-
+    La campana SWE n=30 previa produjo artefactos no atribuibles: ambos brazos
+    compartian el slug de predictions/meta/logs y el meta final correspondia a
+    la intervencion mientras el archivo baseline tenia 30 parches vacios.
+    Ademas run_eval.py exponia nombres FAIL_TO_PASS en el prompt y en
+    LAI_TEST_CMD, violando el oraculo oculto y la paridad de informacion.
+  recomendacion: >-
+    Aislar cada brazo con --run-name y artifact_slug (predictions, meta,
+    config y logs); fijar y hashear el binario; prohibir FAIL_TO_PASS/PASS_TO_PASS
+    en prompt y entorno (--no-oracle-hints) en P3; registrar protocolo en
+    .config.json y validar con tests la ausencia de pistas. Marcar los
+    artefactos antiguos como invalidos, no como baseline 0/30.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-234
+  proyecto: lai
+  fase: seleccion-modelo
+  categoria: base-local
+  problema: >-
+    Qwen2.5-Coder-3B-Instruct (code-specific, 4-bit) resolvio 4/20 en el banco
+    held-out de modulos propios frente a 5/20 de Qwen2.5-3B-Instruct con el
+    mismo arnes compacto (delta -1 tarea, McNemar p=1,0; 1 ganancia, 2
+    regresiones). La hipotesis pre-registrada >=11/20 con 0 regresiones quedo
+    refutada en este cribado.
+  recomendacion: >-
+    No asumir superioridad de un modelo por su nombre de familia ni cambiar de
+    base sin medicion pareada; conservar Qwen2.5-3B-Instruct para P3 y no
+    mover la nota 14 con resultados de banco sintetico o de modulos propios.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-235
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: extraccion-parche
+  problema: >-
+    En baseline_n30_v2 los logs mostraban ediciones exitosas, pero run_eval.py
+    guardaba patch=0B y git status vacio. lai auto hace git commit tras cada
+    edicion valida; el arnes hacia git diff --cached contra el HEAD nuevo en
+    lugar de contra el commit base, por lo que todo parche commiteado se perdia.
+  recomendacion: >-
+    Capturar el commit base antes del agente y extraer git diff --cached contra
+    esa base (incluye commits internos y cambios sin commitear). Cubrir con un
+    test de regresion que reproduzca un commit interno en un repo temporal.
+    Detener y marcar invalida la corrida afectada; no reinterpretar 0 parches
+    como 0 resoluciones del modelo.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-236
+  proyecto: lai
+  fase: investigacion-externa
+  categoria: verificacion-de-fuentes
+  problema: >-
+    Un documento externo curado presento Qwen3-Coder-Next (80B totales, 3B
+    activados) como modelo de 3B apto para GPU de consumo, y atribuyo a
+    Nanbeige4.1-3B 30.5 en SWE-bench Verified; el abstract, HTML del paper y
+    ficha HF de Nanbeige no contienen SWE-bench ni 30.5, y su config.json
+    estima ~3.93B parametros (la ficha HF reporta 4B). La ficha oficial de
+    Qwen3-Coder-Next si confirma 80B totales/3B activados.
+  recomendacion: >-
+    Antes de incorporar un documento externo a la estrategia, verificar cada
+    cifra que pueda cambiar una decision contra fuente primaria (model card,
+    config.json, paper completo) y distinguir parametros activados de totales.
+    No usar cifras de terceros no presentes en la fuente primaria ni adoptar
+    modelos que excedan el limite de tamano sin pre-registro y medicion local.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-237
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: validez-oraculo
+  problema: >-
+    La auditoria S0 completo 30 instancias: 29 validas y django__django-10097
+    invalida. En esa instancia el gold no resuelve (431/438 FAIL_TO_PASS pasan,
+    7 con TemplateDoesNotExist), el no-op tambien deja 431/438 en verde y las 6
+    pruebas URLValidator que el gold corrige no estan en FAIL_TO_PASS. El
+    veredicto global es NO VALIDA para 30.
+  recomendacion: >-
+    Auditar cada instancia con gold x2, no-op y separacion patch/test antes de
+    usar una muestra SWE. Si una instancia no discrimina, excluirla de ambos
+    brazos con una enmienda registrada antes de evaluar el modelo, mantener el
+    artefacto completo y recalcular la puerta con el n valido. No reparar el
+    oraculo con un subconjunto de tests elegido tras ver resultados.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-238
+  proyecto: lai
+  fase: especializacion-swe
+  categoria: transferencia-y-control
+  problema: >-
+    El piloto P4 entreno Qwen2.5-3B con 328 parches gold reales del split train
+    (conan/celery/compose, repos disjuntos) y evaluo con Agentless block: 0/29.
+    El control del modelo base con el mismo andamiaje tambien dio 0/29. El
+    adaptador genero 20 parches frente a 18 del control, pero ninguno resolvio;
+    0 ganancias y 0 regresiones. La comparacion inicial con el baseline
+    lai auto estaba confundida por el cambio de andamiaje.
+  recomendacion: >-
+    Comparar siempre modelo y andamiaje por separado: mismo prompt, mismas
+    herramientas y mismo modo de evaluacion en ambos brazos. No atribuir a un
+    adaptador un resultado medido con otro andamiaje. Con 0/29 y control 0/29,
+    no repetir el mismo entrenamiento; pasar a RAG de correcciones verificadas
+    o a mas datos/trayectorias reales, con pre-registro y control pareado.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-239
+  proyecto: lai
+  fase: rag-swe
+  categoria: contexto-recuperado
+  problema: >-
+    R1 (contexto de codigo del mismo repo con locate_hint, Agentless block)
+    obtuvo 0/29: 11 parches y 18 vacios, frente a 18 parches y 0 resueltas del
+    control base+block. La recuperacion same-repo si era fuerte offline
+    (same_file@5 0,973/0,751), pero el contexto anadido no mejoro la
+    correccion y redujo los parches. R1 se ejecuto sin pre-registro formal.
+  recomendacion: >-
+    No confundir buena recuperacion offline con mejora de resolucion. Medir el
+    prompt con el mismo control y pre-registrar el brazo antes de correrlo. Un
+    contexto recuperado puede distraer al 3B; si 0/29, cerrar la variante y no
+    repetir el mismo contexto. La siguiente via exige un ingrediente nuevo
+    (datos/trayectorias verificadas o cambio de modelo local <=3B).
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-240
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: calibracion-de-umbrales
+  problema: >-
+    La batalla n=5 (Agentless block, una respuesta) daba 0/5 en cuatro modelos
+    locales y se leia como incapacidad del 3B. Con el mismo protocolo, un
+    modelo cloud free genero 5/5 parches y resolvio 0/5: el liston superaba a
+    un modelo grande, asi que no medía capacidad local sino el defecto del
+    protocolo.
+  recomendacion: >-
+    Antes de rechazar o cerrar una linea, medir la capacidad del ancla de
+    referencia en el MISMO protocolo y exigir T <= R (Regla 35). Si R no esta
+    medida, el resultado es descriptivo, no prueba de incapacidad. Para
+    acreditar capacidad si se admiten pruebas que superen el ancla. No subir
+    notas con esto: la nota sigue exigiendo medicion local pareada.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-241
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: aislamiento-de-temporales
+  problema: >-
+    El banco de calibracion copiaba el repositorio completo a un temporal para
+    mutar y ejecutar tests. El repo incluye tmp_repos (Django) y adaptadores de
+    experimentos; la copia consumio 19 GB y agoto el tmpfs /tmp (32 GB), con
+    Errno 28 y perdida de la corrida.
+  recomendacion: >-
+    Copiar solo el subconjunto necesario (scripts, tests, swebench, DOCS, .docs
+    y los ficheros de configuracion), excluyendo bin, data, logs y __pycache__.
+    Medir el tamano objetivo antes de copiar y verificar espacio libre. Los
+    temporales propios se eliminan con shutil.rmtree tras comprobar la ruta.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-242
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: interpretacion-de-resultados
+  problema: >-
+    Declare que el protocolo Agentless block estaba "descalibrado" y que el
+    0/5 implicaba que nadie podia resolverlo, basandome en un unico router
+    gratuito (openrouter/free y nemotron-3.5-lightning:free) que fallo 0/5.
+    Al medir el ancla real (deepseek-v4.1-flash-fast) el mismo protocolo si
+    resolvio tareas.
+  recomendacion: >-
+    No generalizar desde una referencia debil ni desde n=5. Medir el ancla
+    declarada con el mismo protocolo antes de afirmar que un umbral es
+    inalcanzable; declarar el router gratuito como control, no como ancla.
+    Toda conclusion sobre dificultad exige R medida y su intervalo.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-243
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: integridad-de-corridas
+  problema: >-
+    Reporte "1/29 resueltas" del ancla cuando 28 de las 29 predicciones eran
+    vacias (AGENTLESS_EMPTY_BLOCK). El cociente 1/1 se leyo como capacidad
+    cuando en realidad medía un defecto del arnes: el modelo respondia con
+    prosa y el parser no reintentaba.
+  recomendacion: >-
+    Antes de interpretar una corrida, exigir su tasa de vacias y de errores de
+    infraestructura. Si las vacias superan el 50% o hay fallos de agente, la
+    corrida es NO VALIDA para capacidad. El denominador debe ser el total de
+    instancias y el numerador las resueltas, nunca solo las evaluadas.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-244
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: validacion-de-arnes
+  problema: >-
+    Anadi el modo 'edits' a agentless_repair.py pero no a las choices de
+    argparse de run_eval.py; la corrida fallo con "invalid choice: 'edits'"
+    despues de haber preparado todo el experimento.
+  recomendacion: >-
+    Al anadir un modo o bandera a una herramienta interna, actualizar en el
+    mismo cambio el CLI que la invoca y ejecutar una prueba de humo del
+    comando completo (no solo del modulo). Los tests unitarios no detectan
+    un contrato de CLI roto.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-245
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: presupuesto-de-proveedores
+  problema: >-
+    Lance el ancla por la ruta de pago de OpenRouter con un limite diario de
+    0,1 USD; a partir de la sexta peticion el proveedor devolvio HTTP 402 y 19
+    tareas quedaron registradas como no_patch, lo que parecia un fallo del
+    modelo.
+  recomendacion: >-
+    Consultar el saldo antes de una corrida de pago y preferir el servicio
+    declarado en la regla (refuseless) o un control gratuito. Distinguir en los
+    metadatos los fallos de proveedor (402/429) de los del modelo; una corrida
+    con errores de proveedor no se interpreta ni se reintenta en selectivo.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-246
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: formato-de-parche
+  problema: >-
+    Seis tareas del ancla figuraban como apply_failed y las interprete como
+    fallo del modelo. La causa real era doble: el agente editaba archivos de
+    test (el oraculo oficial no los admite en el parche del modelo) y mi
+    script eliminaba el salto de linea final del diff, que git apply rechaza
+    con "corrupt patch at line 23".
+  recomendacion: >-
+    Excluir tests del diff del modelo y garantizar exactamente un salto de
+    linea final. Antes de atribuir un apply_failed al modelo, reproducirlo con
+    git apply --check dentro de la imagen y leer el error literal.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-247
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: comparacion-de-arneses
+  problema: >-
+    Durante varias horas atribui a los modelos un 0/29 que en realidad medía el
+    andamiaje: Agentless block y edits dejaban 28/29 vacias con el ancla, y al
+    pasar al arnes agentico (OpenCode) el mismo modelo resolvio 23/29 y 27/29
+    al excluir tests. El 3B local sigue en 0/29 con el arnes del proyecto.
+  recomendacion: >-
+    Medir siempre el techo con una referencia fuerte ANTES de concluir que las
+    tareas son dificiles: si la referencia tambien falla, el instrumento es el
+    problema. Reportar el cociente resueltas/intentadas con vacias y
+    apply_failed, y reservar el arnes propio (lai) para afirmar capacidad del
+    proyecto.
+  estado: implementada
+  fecha: 2026-12-24
+- id: L-2026-248
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: capacidad-swe
+  problema: >-
+    T1a-E8 subio el guardian de capacidad (L1 4/9 -> 5/9, retenidos 0/8 ->
+    3/8) y aun asi obtuvo 0/6 en Dev6, con 4/6 parches no vacios. La mejora
+    era de formato de edicion y de una familia de mutaciones, no de resolucion
+    de issues de repositorio.
+  recomendacion: >-
+    No interpretar una mejora en el banco de mutaciones o en la perdida como
+    capacidad SWE. Exigir siempre la puerta pre-registrada de Dev6 y, si falla,
+    detener el candidato y no correr n=29. Separar edicion local, localizacion
+    y comprension del issue; no gastar mas epocas sobre el mismo profesor de
+    mutaciones.
+  estado: implementada
+  fecha: 2026-12-25
+- id: L-2026-249
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: seleccion-de-candidatos
+  problema: >-
+    T1b genero 6/6 parches en Dev6, pero 0/6 resoluciones. La seleccion por
+    tests publicos acepto parches que pasaban esos tests sin corregir el bug y,
+    en django-13417, conservo uno que resolvia 2/2 F2P pero rompia 27 P2P. Mas
+    cobertura de parches no equivale a mas resolucion.
+  recomendacion: >-
+    No usar el numero de parches como metrica de capacidad. Si los tests
+    publicos fallan, usar el fallo como feedback de reparacion (T1c), no solo
+    como filtro; y recordar que sin el test oculto la seleccion no puede
+    garantizar F2P. La nota solo sube con la corrida n=29 pre-registrada.
+  estado: implementada
+  fecha: 2026-12-25
+- id: L-2026-250
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: feedback-de-tests
+  problema: >-
+    T1c uso el fallo de los tests publicos como feedback de reparacion tras la
+    seleccion de T1b. Dev6 dio 0/6 resueltas y 5/6 parches; sphinx y sympy
+    aplicaron dos rondas sin pasar F2P, y django-13417 perdio los 2/2 F2P que
+    T1b habia logrado. Los tests publicos no son el test oculto del issue.
+  recomendacion: >-
+    No presentar el feedback de tests publicos como sustituto del test del
+    issue. Medir siempre F2P/P2P con el evaluador oficial y no corregir a mano
+    el parche del modelo. Si el feedback no convierte casi-aciertos, cerrar el
+    mecanismo y no gastar n=29.
+  estado: implementada
+  fecha: 2026-12-25
+- id: L-2026-251
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: self-tests
+  problema: >-
+    T1d genero un self-test desde el issue que reprodujo el fallo en 4 tareas,
+    pero ningun candidato de parche lo hizo pasar. Dev6: 0/6 resueltas y 4/6
+    parches. Un unico self-test del 3B es demasiado especifico o incorrecto
+    para usarlo como oracle de seleccion.
+  recomendacion: >-
+    No confundir un self-test que falla antes del parche con evidencia de que
+    el parche es correcto. Si se usan self-tests, consolidar varios y exigir
+    consenso; aun asi no sustituyen el F2P. No corregir a mano el parche del
+    modelo ni presentar el self-test como prueba de capacidad SWE.
+  estado: implementada
+  fecha: 2026-12-25
+- id: L-2026-252
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: self-tests
+  problema: >-
+    T1e consolido 3 self-tests por tarea; los tres reproducian el fallo en todas
+    las tareas, pero ningun candidato paso ninguno. Dev6: 0/6 resueltas y 5/6
+    parches. La cantidad de self-tests no arregla su calidad ni sustituye el
+    F2P oculto.
+  recomendacion: >-
+    Cerrar la linea de self-tests del 3B adaptado: no repetir T1d/T1e. Si se
+    quiere seguir, cambiar de variable (modelo con entrenamiento SWE nativo o
+    datos de trayectorias de repositorio) y mantener la puerta Dev6/n=29. No
+    corregir a mano ni presentar self-tests como evidencia de capacidad.
+  estado: implementada
+  fecha: 2026-12-25
+- id: L-2026-253
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: modelo-y-arnes
+  problema: >-
+    T2 uso mini-coder-1.7b, un modelo con 18,6 % publicado en SWE-bench Bash,
+    con un arnes bash propio de 20 pasos. Dev6 dio 0/6 resueltas y 5/6 parches:
+    django-13417 logro 2/2 F2P pero rompio 25 P2P, y el modelo dejo archivos de
+    test/repro en el parche. El arnes propio no es mini-swe-agent y no corrige
+    la disciplina de archivos.
+  recomendacion: >-
+    No atribuir el resultado al modelo sin probar su arnes nativo. Usar
+    mini-swe-agent con parser de texto y dataset saneado; si aun asi no pasa
+    Dev6, cerrar la linea. Nunca limpiar ni corregir a mano el parche del
+    modelo; reportar los archivos prohibidos como parte del fallo.
+  estado: implementada
+  fecha: 2026-12-27
+- id: L-2026-254
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: modelo-y-arnes
+  problema: >-
+    T3 uso mini-swe-agent nativo con mini-coder-1.7b (100 pasos, dataset
+    saneado). Dev6 dio 0/6 resueltas y 2/6 parches; cuatro tareas quedaron
+    vacias y django-13417 repitio F2P 2/2 con P2P 0,911. Ni el arnes propio ni
+    el nativo convierten el acierto del test del issue en una resolucion.
+  recomendacion: >-
+    Cerrar la linea de modelos <=3B probados: T1a-T1e, T2 y T3 no pasan Gate C.
+    No gastar n=29 ni subir 14 sin evidencia nueva. Si se continua, cambiar de
+    datos (trayectorias de repositorio verificadas) o de escala local con
+    excepcion declarada, no repetir el mismo modelo/arnes.
+  estado: implementada
+  fecha: 2026-12-27
+- id: L-2026-255
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: reparacion-determinista
+  problema: >-
+    T4 (hint_search) paso Gate C en Dev6 con 2/6 resueltas exactas por pista o
+    guarda, pero en n=29 solo resolvio 3/29: 2 por pista/guarda (django-13417,
+    django-15814) y 1 por fallback 3B (scikit-learn-13439); 22/29 parches, 7
+    vacias, 0 infra. McNemar exacto bilateral p=0,25 frente a baseline 0/29.
+    La validacion publica solo cubrio Django; el resto de repos no tuvo senal.
+  recomendacion: >-
+    No subir la nota 14 con 3/29 ni declarar mejora por pasar Dev6: la puerta
+    exige >=6/29 con p<0,05. Mantener 14 en 45 y no escalar el modelo. Si se
+    continua, ampliar la senal publica a mas repositorios y pre-registrar la
+    implementacion final antes de Dev6 sin cambiar reglas durante el smoke.
+  estado: implementada
+  fecha: 2026-12-28
+- id: L-2026-256
+  proyecto: lai
+  fase: evaluacion-swe
+  categoria: rigor-metodologico
+  problema: >-
+    En T4 el pre-registro describia guardas y fallback distintos del codigo
+    final usado en n=29: la guarda final usa pares en mayusculas y prefijos de
+    la condicion de ordering, los repos sin suite publica no tienen senal y
+    el fallback 3B sustituye a la regla de menor diff. Las diferencias se
+    detectaron al cerrar la corrida.
+  recomendacion: >-
+    Congelar codigo y pre-registro juntos con hash antes de cada corrida;
+    documentar cualquier cambio de smoke/Dev6 como desviacion antes de lanzar
+    n=29 y reflejarlo en la medicion final. Nunca reescribir el pre-registro en
+    silencio ni ocultar desviaciones aunque el resultado sea negativo.
+  estado: implementada
+  fecha: 2026-12-28

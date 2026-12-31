@@ -99,6 +99,20 @@ RECIPES = {
         "falsation": "cand_id < best_id",
         "source": "Hu et al., LoRA (arXiv:2106.09685); ablación de rango",
     },
+    "upper_layers": {
+        "variable": "capas transformer que reciben LoRA",
+        "knob": {"layers_to_transform": "16-23"},
+        "prediction": "aplicar LoRA solo a las capas superiores reduce el sobreajuste al estilo y mantiene guard_id",
+        "falsation": "cand_id < best_id o cand_style <= best_style",
+        "source": "Hu et al., LoRA (arXiv:2106.09685); ablación local de capas (Regla 30)",
+    },
+    "attn_only": {
+        "variable": "módulos lineales que reciben LoRA",
+        "knob": {"target_modules": "q_proj,k_proj,v_proj,o_proj"},
+        "prediction": "limitar LoRA a atención reduce el sobreajuste y mantiene guard_id con menos parámetros",
+        "falsation": "cand_id < best_id o cand_style < best_style",
+        "source": "Hu et al., LoRA (arXiv:2106.09685) §7: adaptar más módulos ayuda; contraste local",
+    },
 }
 
 # Olas: la 1 explora regímenes más agresivos; la 2, ablaciones conservadoras.
@@ -114,6 +128,11 @@ WAVES = {
         "balanced": {"max_new": 8, "max_recovery": 8},
         "rank8": {"rank": 8, "lr": "3e-5"},
         "higher_lr": {"lr": "1e-4"},
+    },
+    # Ola 3: ablación de capas/módulos. Una sola variable por hipótesis.
+    3: {
+        "upper_layers": {"layers_to_transform": "12-23"},
+        "attn_only": {"target_modules": "q_proj,k_proj,v_proj,o_proj"},
     },
 }
 

@@ -1,0 +1,17 @@
+{"prompt": "¿Cuál es la Regla 0 de lai?", "completion": "La soberanía local: ningún feature, arquitectura o dependencia puede introducir cloud obligatorio, API keys, cuentas externas o software propietario."}
+{"prompt": "¿Qué prioridad establece la Regla Primera?", "completion": "lai debe saber, investigar y entrenar sobre IA, agentes y arneses antes que cualquier otra actividad; no deroga la Regla 0."}
+{"prompt": "¿Qué exige la Regla 4?", "completion": "La salida de lai (code, project, auto, fix, review, serve) debe generarse con un modelo local; ningún modelo cloud puede sustituirla."}
+{"prompt": "¿Qué hace is_local_url?", "completion": "Valida que el endpoint del modelo sea local (loopback) antes de generar y bloquea cloud salvo una excepción explícita --allow-remote."}
+{"prompt": "¿Cómo usa lai el tool calling?", "completion": "Con function calling nativo de llama.cpp/Ollama y esquemas JSON; no con heurísticas de palabras clave."}
+{"prompt": "¿Qué hace routing.rs?", "completion": "Selecciona un modelo local por clase de tarea y capacidad desde un registro; el routing es local-only por defecto."}
+{"prompt": "¿Qué construye hierarchy.rs?", "completion": "Un árbol determinista raíz→fases→pasos con profundidad y coste, y marca los nodos que exceden la capacidad como Required o DepthLimit."}
+{"prompt": "¿Cuántos niveles tiene la verificación?", "completion": "Diez niveles, de sintaxis a verificación formal (Dafny, TLA+/TLC, Z3), con cortocircuito y verdictos acotados."}
+{"prompt": "¿Qué valida acceptance.rs?", "completion": "Evidencia, hashes, firma, manifiesto de tests y política de aceptación; es fail-closed y no emite Success sin verificación."}
+{"prompt": "¿Qué aisla el sandbox?", "completion": "bubblewrap: workspace en lectura/escritura, /tmp privado, red bloqueada por defecto y --cap-drop ALL; Landlock confina las escrituras del hijo."}
+{"prompt": "¿Qué limita session_budget.rs?", "completion": "Tokens, coste, tiempo y CPU por sesión; usa reservas atómicas y bloquea al llegar al límite."}
+{"prompt": "¿Qué es QLoRA?", "completion": "Fine-tuning con LoRA sobre un modelo base cuantizado en 4-bit NF4, para que un modelo de 1.5B–3B quepa en una GPU de 8 GB."}
+{"prompt": "¿Qué significan VFE, EFE y EIG?", "completion": "Variational Free Energy, Expected Free Energy y Expected Information Gain; son el núcleo de la inferencia activa (Regla 20)."}
+{"prompt": "¿Qué niveles tiene memory_store?", "completion": "Cuatro niveles: sesión, proyecto, usuario y global, con procedencia e invalidación."}
+{"prompt": "¿Qué hace lai tokens?", "completion": "Audita el coste fijo de cada perfil de herramientas y sugiere el perfil que cabe en la ventana real (Regla 14)."}
+{"prompt": "¿Qué protocolos expone lai?", "completion": "MCP (JSON-RPC 2.0) para exponer herramientas y ACP para editores."}
+{"prompt": "¿Cómo se reporta una tasa SWE-bench?", "completion": "Con denominador explícito, IC Wilson 95%, tamaño de muestra y contexto; n<30 es PRELIMINAR y 0 resueltas se publica como cota ≈3/n."}

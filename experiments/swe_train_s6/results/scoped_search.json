@@ -1,0 +1,300 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-3B-Instruct",
+  "adapter": null,
+  "mode": "search",
+  "samples": 4,
+  "rounds": 2,
+  "n": 10,
+  "passed": 1,
+  "pass_rate": 0.1,
+  "by_family": {
+    "bestof_metrics": {
+      "n": 5,
+      "pass": 0
+    },
+    "locate_hint": {
+      "n": 5,
+      "pass": 1
+    }
+  },
+  "rows": [
+    {
+      "id": "bestof_metrics-001",
+      "family": "bestof_metrics",
+      "function": "pass_at_k",
+      "pass": false,
+      "rounds": 3,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 14,
+          "failed": 3
+        },
+        {
+          "round": 1,
+          "ok": false,
+          "passed": 14,
+          "failed": 3
+        },
+        {
+          "round": 1,
+          "ok": false,
+          "passed": 16,
+          "failed": 1
+        }
+      ],
+      "final_passed": 16,
+      "final_failed": 1,
+      "output": "ics.TestPassAtK object at 0x73e899a27890>\n\n    def test_known_values(self):\n        # n=3, c=1, k=2: 1 - C(2,2)/C(3,2) = 1 - 1/3 = 2/3\n>       assert selectors.pass_at_k(3, 1, 2) == pytest.approx(2 / 3)\nE       assert 1.0 == 0.6666666666666666 ± 6.7e-07\nE         \nE         comparison failed\nE         Obtained: 1.0\nE         Expected: 0.6666666666666666 ± 6.7e-07\n\ntest_bestof_metrics.py:33: AssertionError\n=========================== short test summary info ============================\nFAILED test_bestof_metrics.py::TestPassAtK::test_known_values - assert 1.0 ==...\n1 failed, 16 passed in 1.80s\n"
+    },
+    {
+      "id": "bestof_metrics-003",
+      "family": "bestof_metrics",
+      "function": "best_at_k",
+      "pass": false,
+      "rounds": 2,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 0,
+          "failed": 99,
+          "note": "sin propuesta parseable"
+        },
+        {
+          "round": 1,
+          "ok": false,
+          "passed": 0,
+          "failed": 99,
+          "note": "sin propuesta parseable"
+        }
+      ],
+      "final_passed": 0,
+      "final_failed": 99,
+      "output": ""
+    },
+    {
+      "id": "bestof_metrics-005",
+      "family": "bestof_metrics",
+      "function": "pass_at_k",
+      "pass": false,
+      "rounds": 2,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 14,
+          "failed": 3
+        },
+        {
+          "round": 1,
+          "ok": false,
+          "passed": 14,
+          "failed": 3
+        }
+      ],
+      "final_passed": 14,
+      "final_failed": 3,
+      "output": "k at 0x7594c620f880> = selectors.pass_hat_k\nE            +  and   0.0 = <function pass_at_k at 0x7594c625a0c0>(5, 2, 2)\nE            +    where <function pass_at_k at 0x7594c625a0c0> = selectors.pass_at_k\n\ntest_bestof_metrics.py:59: AssertionError\n=========================== short test summary info ============================\nFAILED test_bestof_metrics.py::TestPassAtK::test_all_correct_is_one - assert ...\nFAILED test_bestof_metrics.py::TestPassAtK::test_known_values - assert 0.0 ==...\nFAILED test_bestof_metrics.py::TestPassHatK::test_is_not_greater_than_pass_at_k\n3 failed, 14 passed in 1.68s\n"
+    },
+    {
+      "id": "bestof_metrics-007",
+      "family": "bestof_metrics",
+      "function": "pass_at_k",
+      "pass": false,
+      "rounds": 2,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 16,
+          "failed": 1
+        },
+        {
+          "round": 1,
+          "ok": false,
+          "passed": 16,
+          "failed": 1
+        }
+      ],
+      "final_passed": 16,
+      "final_failed": 1,
+      "output": "ro _____________________\n\nself = <test_bestof_metrics.TestPassAtK object at 0x74b107919510>\n\n    def test_none_correct_is_zero(self):\n>       assert selectors.pass_at_k(3, 0, 1) == 0.0\nE       assert None == 0.0\nE        +  where None = <function pass_at_k at 0x74b107b5e0c0>(3, 0, 1)\nE        +    where <function pass_at_k at 0x74b107b5e0c0> = selectors.pass_at_k\n\ntest_bestof_metrics.py:29: AssertionError\n=========================== short test summary info ============================\nFAILED test_bestof_metrics.py::TestPassAtK::test_none_correct_is_zero - asser...\n1 failed, 16 passed in 1.66s\n"
+    },
+    {
+      "id": "bestof_metrics-009",
+      "family": "bestof_metrics",
+      "function": "pass_at_k",
+      "pass": false,
+      "rounds": 2,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 16,
+          "failed": 1
+        },
+        {
+          "round": 1,
+          "ok": false,
+          "passed": 16,
+          "failed": 1
+        }
+      ],
+      "final_passed": 16,
+      "final_failed": 1,
+      "output": ") = 1 - 1/3 = 2/3\n        assert selectors.pass_at_k(3, 1, 2) == pytest.approx(2 / 3)\n        # n=3, c=1, k=1: 1 - C(2,1)/C(3,1) = 1/3\n>       assert selectors.pass_at_k(3, 1, 1) == pytest.approx(1 / 3)\nE       assert 1.0 == 0.3333333333333333 ± 3.3e-07\nE         \nE         comparison failed\nE         Obtained: 1.0\nE         Expected: 0.3333333333333333 ± 3.3e-07\n\ntest_bestof_metrics.py:35: AssertionError\n=========================== short test summary info ============================\nFAILED test_bestof_metrics.py::TestPassAtK::test_known_values - assert 1.0 ==...\n1 failed, 16 passed in 1.66s\n"
+    },
+    {
+      "id": "locate_hint-001",
+      "family": "locate_hint",
+      "function": "best_snippets",
+      "pass": true,
+      "rounds": 1,
+      "history": [
+        {
+          "round": 0,
+          "ok": true,
+          "passed": 5,
+          "failed": 0
+        }
+      ],
+      "final_passed": 5,
+      "final_failed": 0,
+      "output": ""
+    },
+    {
+      "id": "locate_hint-003",
+      "family": "locate_hint",
+      "function": "line_score",
+      "pass": false,
+      "rounds": 3,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 4,
+          "failed": 1
+        },
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 4,
+          "failed": 1
+        },
+        {
+          "round": 1,
+          "ok": false,
+          "passed": 4,
+          "failed": 1
+        }
+      ],
+      "final_passed": 4,
+      "final_failed": 1,
+      "output": "ords, limit=MAX_SNIPPETS):\n        \"\"\"Devuelve las lineas con mayor puntuacion, sin repetir texto.\"\"\"\n        scored = []\n        for line_no, line in enumerate(text.splitlines(), 1):\n            score = line_score(line, keywords)\n>           if score > 0:\n               ^^^^^^^^^\nE           TypeError: '>' not supported between instances of 'NoneType' and 'int'\n\nlocate_hint.py:108: TypeError\n=========================== short test summary info ============================\nFAILED test_locate_hint.py::LocateHintTests::test_definition_is_shown_before_a_lexical_mention\n1 failed, 4 passed in 1.45s\n"
+    },
+    {
+      "id": "locate_hint-005",
+      "family": "locate_hint",
+      "function": "line_score",
+      "pass": false,
+      "rounds": 6,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 2,
+          "failed": 3
+        },
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 2,
+          "failed": 3
+        },
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 2,
+          "failed": 3
+        },
+        {
+          "round": 1,
+          "ok": false,
+          "passed": 2,
+          "failed": 3
+        },
+        {
+          "round": 1,
+          "ok": false,
+          "passed": 2,
+          "failed": 3
+        },
+        {
+          "round": 1,
+          "ok": false,
+          "passed": 2,
+          "failed": 3
+        }
+      ],
+      "final_passed": 2,
+      "final_failed": 3,
+      "output": "ine_score(line, keywords)\n>           if score > 0:\n               ^^^^^^^^^\nE           TypeError: '>' not supported between instances of 'NoneType' and 'int'\n\nlocate_hint.py:108: TypeError\n=========================== short test summary info ============================\nFAILED test_locate_hint.py::LocateHintTests::test_agentless_best_line_falls_back_to_the_first_line\nFAILED test_locate_hint.py::LocateHintTests::test_agentless_best_line_prefers_a_definition_over_a_comment\nFAILED test_locate_hint.py::LocateHintTests::test_definition_is_shown_before_a_lexical_mention\n3 failed, 2 passed in 1.46s\n"
+    },
+    {
+      "id": "locate_hint-007",
+      "family": "locate_hint",
+      "function": "best_snippets",
+      "pass": false,
+      "rounds": 2,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 3,
+          "failed": 2
+        },
+        {
+          "round": 1,
+          "ok": false,
+          "passed": 3,
+          "failed": 2
+        }
+      ],
+      "final_passed": 3,
+      "final_failed": 2,
+      "output": "ocate_hint.rank(self.root, [\"alpha\"])\n    \n        self.assertEqual(ranked[0][1], \"pkg/core.py\")\n        snippets = ranked[0][2]\n>       self.assertTrue(any(\"def alpha_handler\" in snippet for snippet in snippets))\nE       AssertionError: False is not true\n\ntest_locate_hint.py:58: AssertionError\n=========================== short test summary info ============================\nFAILED test_locate_hint.py::LocateHintTests::test_best_snippets_prefers_definition_and_deduplicates\nFAILED test_locate_hint.py::LocateHintTests::test_definition_is_shown_before_a_lexical_mention\n2 failed, 3 passed in 1.44s\n"
+    },
+    {
+      "id": "locate_hint-009",
+      "family": "locate_hint",
+      "function": "best_snippets",
+      "pass": false,
+      "rounds": 3,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 3,
+          "failed": 2
+        },
+        {
+          "round": 1,
+          "ok": false,
+          "passed": 3,
+          "failed": 2
+        },
+        {
+          "round": 1,
+          "ok": false,
+          "passed": 3,
+          "failed": 2
+        }
+      ],
+      "final_passed": 3,
+      "final_failed": 2,
+      "output": ".sort(key=lambda item: (-item[0], item[1]))\n        snippets = []\n        seen = set()\n        for _score, line_no, line in scored:\n>           if line < seen:\n               ^^^^^^^^^^^\nE           TypeError: '<' not supported between instances of 'str' and 'set'\n\nlocate_hint.py:114: TypeError\n=========================== short test summary info ============================\nFAILED test_locate_hint.py::LocateHintTests::test_best_snippets_prefers_definition_and_deduplicates\nFAILED test_locate_hint.py::LocateHintTests::test_definition_is_shown_before_a_lexical_mention\n2 failed, 3 passed in 1.46s\n"
+    }
+  ]
+}

@@ -1,0 +1,1915 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": null,
+  "tasks": "/home/kubuntu/lai/experiments/ai_curriculum/ood_c_tasks.json",
+  "load_in_4bit": false,
+  "n": 270,
+  "passed": 78,
+  "pass_rate": 0.28888888888888886,
+  "by_family": {
+    "prefix_sum": {
+      "n": 90,
+      "pass": 1
+    },
+    "prefix_max": {
+      "n": 90,
+      "pass": 6
+    },
+    "prefix_min": {
+      "n": 90,
+      "pass": 71
+    }
+  },
+  "rows": [
+    {
+      "id": "prefix_sum-oodc-0-0",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-0_8lqn1utq/_check.py\", line 8, in <module>\n    assert abs(got - 7) < 1e-9, (got, 7)\n           ^^^^^^^^^^^^^^^^^^^\nAssertionError: (277, 7)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-1",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-1_kq0yw1f4/_check.py\", line 8, in <module>\n    assert abs(got - 21) < 1e-9, (got, 21)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-380, 21)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-2",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-2_v4pd7x8c/_check.py\", line 8, in <module>\n    assert abs(got - -164) < 1e-9, (got, -164)\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-90, -164)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-3",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([51, 39, -67, -6, 54, 21], 6))  # Output: [51, 80, 113, 47, 101, 122]\n",
+      "check_output": ", 23, 17, 71, 92]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-3_qgfr2so0/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([51, 90, 23, 17, 71, 92], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-4",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-4_hm9g0_3k/_check.py\", line 8, in <module>\n    assert abs(got - -23) < 1e-9, (got, -23)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-74, -23)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-5",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-5_v7urwz_i/_check.py\", line 8, in <module>\n    assert abs(got - 121) < 1e-9, (got, 121)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (830, 121)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-6",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-6_2oli1f7v/_check.py\", line 8, in <module>\n    assert abs(got - -180) < 1e-9, (got, -180)\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-247, -180)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-7",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-7_o_15hsz0/_check.py\", line 8, in <module>\n    assert abs(got - 5) < 1e-9, (got, 5)\n           ^^^^^^^^^^^^^^^^^^^\nAssertionError: (-258, 5)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-8",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-8_1q7sf48r/_check.py\", line 8, in <module>\n    assert abs(got - -6) < 1e-9, (got, -6)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-4, -6)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-9",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([56, -5, -32, -65, -53, 73, -99, -14], 8))  # Debería imprimir [-139]\n",
+      "check_output": "9]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-9_di4qn8tm/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([56, 51, 19, -46, -99, -26, -125, -139], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-10",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-10_t4ertzqy/_check.py\", line 8, in <module>\n    assert abs(got - -60) < 1e-9, (got, -60)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-46, -60)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-11",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([43, 99, 19, 15, 30, 50, -52, -53], 8))  # Output: [151, 167, 186, 191, 241, 289, 237, 284]\n",
+      "check_output": "]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-11_vwybyzbk/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([43, 142, 161, 176, 206, 256, 204, 151], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-12",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-32, 68, 35, 70, -11, -64, -3, -98], 6))  # Debería imprimir [-32, 36, 71, 141, 120, 56, 53]\n",
+      "check_output": "-71]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-12_w9_2zq76/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-32, 36, 71, 141, 130, 66, 95, -71], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-13",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-13_dsezxcqg/_check.py\", line 8, in <module>\n    assert abs(got - 49) < 1e-9, (got, 49)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (172, 49)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-14",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-14_av3r20rd/_check.py\", line 8, in <module>\n    assert abs(got - 136) < 1e-9, (got, 136)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (331, 136)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-15",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-15_pj6bldv7/_check.py\", line 8, in <module>\n    assert abs(got - -98) < 1e-9, (got, -98)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (33, -98)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-16",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[:i]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-16_7wppnat6/_check.py\", line 8, in <module>\n    assert abs(got - 21) < 1e-9, (got, 21)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (99, 21)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-17",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    \n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    \n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([6, -23, -7, -26, -56, 96, 80, 80, 38], 5))  # Devuelve [-106]\n",
+      "check_output": "aceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-17_bsh9e8sg/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([6, -17, -24, -50, -106, -16, 87, 174, 238], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-18",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-18_4s269kjs/_check.py\", line 8, in <module>\n    assert abs(got - -1) < 1e-9, (got, -1)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-254, -1)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-19",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-89, 100, 33, -70, 30, -49, 0, -12, 35, -26], 10))  # Devuelve [-48]\n",
+      "check_output": "back (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-19_ykmmroau/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-89, 11, 44, -26, 4, -45, -45, -57, -22, -48], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-20",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-20_4sx75mu5/_check.py\", line 8, in <module>\n    assert abs(got - 75) < 1e-9, (got, 75)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (96, 75)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-21",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-21_nqc572g1/_check.py\", line 8, in <module>\n    assert abs(got - 83) < 1e-9, (got, 83)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (152, 83)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-22",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-22_tr3jmva7/_check.py\", line 8, in <module>\n    assert abs(got - -38) < 1e-9, (got, -38)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-94, -38)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-23",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-23_ych8z11k/_check.py\", line 8, in <module>\n    assert abs(got - -124) < 1e-9, (got, -124)\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-47, -124)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-24",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-24_frfi57s2/_check.py\", line 8, in <module>\n    assert abs(got - -7) < 1e-9, (got, -7)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-361, -7)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-25",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-25_i7de7uvg/_check.py\", line 8, in <module>\n    assert abs(got - -7) < 1e-9, (got, -7)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (17, -7)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-26",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-49, 68, -48, 10, 53, 39, -86, -68, 98, 95], 8))  # Devuelve [-81, -27, -18, -1, 54, 17, -13, -25, 143]\n",
+      "check_output": "eback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-26_ww2obazy/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-49, 19, -29, -19, 34, 73, -13, -81, 66, 93], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-27",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-27_fc8yks50/_check.py\", line 8, in <module>\n    assert abs(got - -6) < 1e-9, (got, -6)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-1052, -6)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-28",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-28_k7bet2yb/_check.py\", line 8, in <module>\n    assert abs(got - 23) < 1e-9, (got, 23)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (63, 23)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-0-29",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-81, -12, 53, 55, -27, -78, 30, -12, 0], 7))  # Debería imprimir [-60]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-0-29_e7imh5sm/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-81, -93, -40, 15, -12, -90, -60, 9, 21], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-0",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-0_37s97hez/_check.py\", line 8, in <module>\n    assert abs(got - 91) < 1e-9, (got, 91)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (402, 91)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-1",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-1_72vjq36p/_check.py\", line 8, in <module>\n    assert abs(got - 95) < 1e-9, (got, 95)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (683, 95)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-2",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-2_xoro714t/_check.py\", line 8, in <module>\n    assert abs(got - -22) < 1e-9, (got, -22)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-158, -22)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-3",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-3_7dyjsq55/_check.py\", line 8, in <module>\n    assert abs(got - 121) < 1e-9, (got, 121)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-150, 121)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-4",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-4_5m0mukmb/_check.py\", line 8, in <module>\n    assert abs(got - 74) < 1e-9, (got, 74)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-135, 74)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-5",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-5_6idi2_kq/_check.py\", line 8, in <module>\n    assert abs(got - -9) < 1e-9, (got, -9)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (5, -9)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-6",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-6_clhjslqb/_check.py\", line 8, in <module>\n    assert abs(got - -64) < 1e-9, (got, -64)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (114, -64)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-7",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-7_vyvn60rx/_check.py\", line 8, in <module>\n    assert abs(got - 155) < 1e-9, (got, 155)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-353, 155)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-8",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([75, -60, 33, 35, -40, 75, -44, -26, -95], 7))  # Devuelve [74, 114, 81, 116, 76, 131, 87, 51]\n",
+      "check_output": "2]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-8__c9s8qa4/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([75, 15, 48, 83, 43, 118, 74, -27, -62], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-9",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-58, -88, -2, 11, 40, 80, -21, 12, -7], 4))  # Debería imprimir [-137, -136, -135, -134]\n",
+      "check_output": "back (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-9_vrrw6zqk/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-58, -146, -148, -137, -39, 129, 110, 111, 64], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-10",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([58, 33, 17, 36, -69, 43, 45, 94, 72], 8))  # Devuelve [58, 91, 108, 144, 75, 118, 163, 257]\n",
+      "check_output": "raceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-10_0d4p2q6d/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([58, 91, 108, 144, 75, 118, 163, 257, 271], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-11",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-11_8tbi7_w7/_check.py\", line 8, in <module>\n    assert abs(got - -71) < 1e-9, (got, -71)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (82, -71)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-12",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[:i]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-12_xqwgl46p/_check.py\", line 8, in <module>\n    assert abs(got - 27) < 1e-9, (got, 27)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (283, 27)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-13",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-13_mk33dhqs/_check.py\", line 8, in <module>\n    assert abs(got - 63) < 1e-9, (got, 63)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (760, 63)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-14",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-14__2pugqsi/_check.py\", line 8, in <module>\n    assert abs(got - 181) < 1e-9, (got, 181)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (91, 181)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-15",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([87, -80, 46, -22, -87, -38, -48, -5], 5))  # Debería imprimir [-56]\n",
+      "check_output": "0]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-15_j86cguon/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([87, 7, 53, 31, -56, -181, -149, -200], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-16",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-29, -41, -3, -11, 18, 6, 34, -21, 22], 8))  # Debería imprimir [-47]\n",
+      "check_output": "aceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-16_fv02_uge/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-29, -70, -73, -84, -66, -60, -26, -47, 4], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-17",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-38, 39, -78, -48, 41, -13], 6))  # Debería imprimir [-97, -56, -24, 17, 34, 21]\n",
+      "check_output": ", -84, -97]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-17_ee7qk9le/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-38, 1, -77, -125, -84, -97], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-18",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([89, -61, -10, -35, 87, 80, -100, 34, -39, -57], 6))  # Devuelve [150, 200, 150, 100, 100, 100]\n",
+      "check_output": "raceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-18_zgbpwpss/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([89, 28, 18, -17, 70, 150, -39, 56, 27, 5], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-19",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-19_wgzxzqai/_check.py\", line 8, in <module>\n    assert abs(got - 141) < 1e-9, (got, 141)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (243, 141)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-20",
+      "family": "prefix_sum",
+      "pass": true,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[:i]))\n    return result[k]\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_sum-oodc-1-21",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-21_zxejda0p/_check.py\", line 8, in <module>\n    assert abs(got - -3) < 1e-9, (got, -3)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-48, -3)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-22",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-22_zjrrgpvc/_check.py\", line 8, in <module>\n    assert abs(got - 0) < 1e-9, (got, 0)\n           ^^^^^^^^^^^^^^^^^^^\nAssertionError: (77, 0)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-23",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-23_65itgqyi/_check.py\", line 8, in <module>\n    assert abs(got - -89) < 1e-9, (got, -89)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-267, -89)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-24",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-78, 25, 51, 78, -38, -13, 83, 52, 3], 9))  # Devuelve [163, 148, 103, 103, 70, 57, 130, 82, 39]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-24_j6ypq8je/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-78, -53, -2, 76, 38, 25, 108, 160, 163], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-25",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-25_hkh6ua05/_check.py\", line 8, in <module>\n    assert abs(got - 42) < 1e-9, (got, 42)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (29, 42)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-26",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-26_kzhx10nw/_check.py\", line 8, in <module>\n    assert abs(got - -10) < 1e-9, (got, -10)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-19, -10)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-27",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-27_z7i_3gni/_check.py\", line 8, in <module>\n    assert abs(got - -32) < 1e-9, (got, -32)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-183, -32)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-28",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([37, 36, 8, 19, 33, 13, 40, -28], 8))  # Output: [158, 158, 158, 158, 158, 158, 158, 158]\n",
+      "check_output": "58]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-28_jft58rya/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([37, 73, 81, 100, 133, 146, 186, 158], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-1-29",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-1-29_griefz2e/_check.py\", line 8, in <module>\n    assert abs(got - -27) < 1e-9, (got, -27)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-369, -27)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-0",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-78, -13, -89, 89, 44, 6], 6))  # Debería imprimir [-41, -52, -131, -42, 0, 6]\n",
+      "check_output": " -47, -41]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-0_he5lt2tv/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-78, -91, -180, -91, -47, -41], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-1",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-1_zdapdnwn/_check.py\", line 8, in <module>\n    assert abs(got - 79) < 1e-9, (got, 79)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-354, 79)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-2",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([35, -69, 41, 41, -9], 4))  # Debería imprimir [35, -34, 7, 28, 19]\n",
+      "check_output": "[35, -34, 7, 48, 4]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-2_9skt389q/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([35, -34, 7, 48, 4], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-3",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([35, 51, -22, 69, -46, 75, -66, 44, -43], 8))  # Devuelve [140, 103, 81, 140, 95, 160, 94, 131]\n",
+      "check_output": "2]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-3_y_60be4p/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([35, 86, 64, 133, 87, 162, 96, 140, 62], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-4",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-4_dn_2hj_t/_check.py\", line 8, in <module>\n    assert abs(got - -100) < 1e-9, (got, -100)\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (89, -100)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-5",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-5_kku3h2m8/_check.py\", line 8, in <module>\n    assert abs(got - -27) < 1e-9, (got, -27)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (236, -27)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-6",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-1, 94, -99, 32, 14, 33, -61, -89, -92], 8))  # Debería imprimir [-77]\n",
+      "check_output": "8]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-6_ts3n87ti/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-1, 93, -6, 26, 40, 73, 12, -77, -168], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-7",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-7_qpvw5r_1/_check.py\", line 8, in <module>\n    assert abs(got - 35) < 1e-9, (got, 35)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (55, 35)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-8",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-8_ndgngxht/_check.py\", line 8, in <module>\n    assert abs(got - -70) < 1e-9, (got, -70)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (91, -70)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-9",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-9_jzi7bxql/_check.py\", line 8, in <module>\n    assert abs(got - 43) < 1e-9, (got, 43)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (8, 43)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-10",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-10_dx8f2hoe/_check.py\", line 8, in <module>\n    assert abs(got - -80) < 1e-9, (got, -80)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-36, -80)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-11",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([77, 68, -59, 76, -4, -3, 43, -12], 6))  # Output: [155, 106, 57, 53, 50, 47, 44]\n",
+      "check_output": "41]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-11_1vyjg3ql/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([77, 145, 86, 162, 158, 155, 121, 41], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-12",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-12_rhglwoho/_check.py\", line 8, in <module>\n    assert abs(got - 183) < 1e-9, (got, 183)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-142, 183)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-13",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-86, 99, -34, 11, -53, -34, -88, -74, -86, 44], 6))  # Devuelve [-97, -2, 10, -13, -26, -39]\n",
+      "check_output": "most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-13_v7nnfzcd/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-86, 13, -21, -10, -63, -97, -99, -272, -324, -291], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-14",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-14_rw17r419/_check.py\", line 8, in <module>\n    assert abs(got - 44) < 1e-9, (got, 44)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (250, 44)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-15",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-15_wrx2qetb/_check.py\", line 8, in <module>\n    assert abs(got - 107) < 1e-9, (got, 107)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (22, 107)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-16",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-16_1_qpymww/_check.py\", line 8, in <module>\n    assert abs(got - -6) < 1e-9, (got, -6)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (103, -6)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-17",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-17_2ybn5auc/_check.py\", line 8, in <module>\n    assert abs(got - -26) < 1e-9, (got, -26)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-262, -26)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-18",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-18_0_0g2j_5/_check.py\", line 8, in <module>\n    assert abs(got - -45) < 1e-9, (got, -45)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-27, -45)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-19",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([18, 61, 58, -70, -53, 66, 99], 7))  # Output: [179, 240, 171, 101, 58, 125, 224]\n",
+      "check_output": ", 80, 179]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-19_nui7csqh/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([18, 79, 137, 67, 14, 80, 179], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-20",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-20_uxqste5x/_check.py\", line 8, in <module>\n    assert abs(got - 105) < 1e-9, (got, 105)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (52, 105)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-21",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-21_d839ub2d/_check.py\", line 8, in <module>\n    assert abs(got - -50) < 1e-9, (got, -50)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (223, -50)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-22",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-36, -5, -67, 83, 0, 66, 28, -85, 3], 6))  # Devuelve [41, 36, 79, 162, 162, 228, 143]\n",
+      "check_output": "aceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-22_uc0fztvv/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-36, -41, -108, -25, -25, 41, 105, 25, 95], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-23",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-23_ctlqse7l/_check.py\", line 8, in <module>\n    assert abs(got - -115) < 1e-9, (got, -115)\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-109, -115)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-24",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-24_a_u578tr/_check.py\", line 8, in <module>\n    assert abs(got - -55) < 1e-9, (got, -55)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (127, -55)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-25",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-25__7ncux72/_check.py\", line 8, in <module>\n    assert abs(got - 39) < 1e-9, (got, 39)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-60, 39)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-26",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-26_962obj5t/_check.py\", line 8, in <module>\n    assert abs(got - 4) < 1e-9, (got, 4)\n           ^^^^^^^^^^^^^^^^^^^\nAssertionError: (1342, 4)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-27",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-27_9p9i6wdl/_check.py\", line 8, in <module>\n    assert abs(got - 42) < 1e-9, (got, 42)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (68, 42)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-28",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    current_sum = 0\n    for i in range(len(x)):\n        current_sum += x[i]\n        if i >= k:\n            current_sum -= x[i-k]\n        result.append(current_sum)\n    return result\n\n# Ejemplo de uso\nprint(prefix_sum([-41, -15, 44, -89, -59, -33, 31], 7))  # Debería imprimir [-162]\n",
+      "check_output": "]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-28_e08t_zu3/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-41, -56, -12, -101, -160, -193, -162], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_sum-oodc-2-29",
+      "family": "prefix_sum",
+      "pass": false,
+      "code": "def prefix_sum(x, k):\n    result = []\n    for i in range(k + 1):\n        if i == 0:\n            result.append(sum(x[:i]))\n        else:\n            result.append(result[i-1] + sum(x[i:i+k]))\n    return result[k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_sum-oodc-2-29_bbme_gff/_check.py\", line 8, in <module>\n    assert abs(got - 109) < 1e-9, (got, 109)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (564, 109)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-0",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-0_113z6pgr/_check.py\", line 8, in <module>\n    assert abs(got - 94) < 1e-9, (got, 94)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (7, 94)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-1",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-1_oao7bkro/_check.py\", line 8, in <module>\n    assert abs(got - 95) < 1e-9, (got, 95)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (26, 95)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-2",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-2_y28jr5ru/_check.py\", line 8, in <module>\n    assert abs(got - -8) < 1e-9, (got, -8)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (88, -8)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-3",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-3_lnklhi6j/_check.py\", line 8, in <module>\n    assert abs(got - 54) < 1e-9, (got, 54)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (51, 54)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-4",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-4_zjdk2_17/_check.py\", line 8, in <module>\n    assert abs(got - -23) < 1e-9, (got, -23)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-61, -23)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-5",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-5_oqw2ck3g/_check.py\", line 8, in <module>\n    assert abs(got - 89) < 1e-9, (got, 89)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (76, 89)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-6",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-6_ov1t2oz3/_check.py\", line 8, in <module>\n    assert abs(got - 95) < 1e-9, (got, 95)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-91, 95)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-7",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-7_q0rzeaxv/_check.py\", line 8, in <module>\n    assert abs(got - 66) < 1e-9, (got, 66)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (37, 66)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-8",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-8_24gemait/_check.py\", line 8, in <module>\n    assert abs(got - -6) < 1e-9, (got, -6)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-89, -6)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-9",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-9_qsol34tz/_check.py\", line 8, in <module>\n    assert abs(got - 73) < 1e-9, (got, 73)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (56, 73)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-10",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-10_4y4tdr99/_check.py\", line 8, in <module>\n    assert abs(got - 23) < 1e-9, (got, 23)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (25, 23)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-11",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-11_6axmhk65/_check.py\", line 8, in <module>\n    assert abs(got - 99) < 1e-9, (got, 99)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (43, 99)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-12",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-12_dgvb9sb5/_check.py\", line 8, in <module>\n    assert abs(got - 70) < 1e-9, (got, 70)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-11, 70)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-13",
+      "family": "prefix_max",
+      "pass": true,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_max-oodc-0-14",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-14_alrgs7nf/_check.py\", line 8, in <module>\n    assert abs(got - 79) < 1e-9, (got, 79)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (34, 79)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-15",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-15_cos2uc6g/_check.py\", line 8, in <module>\n    assert abs(got - -98) < 1e-9, (got, -98)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-39, -98)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-16",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-16_eyl5qnca/_check.py\", line 8, in <module>\n    assert abs(got - 23) < 1e-9, (got, 23)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (14, 23)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-17",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-17_e0xjkhru/_check.py\", line 8, in <module>\n    assert abs(got - 6) < 1e-9, (got, 6)\n           ^^^^^^^^^^^^^^^^^^^\nAssertionError: (38, 6)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-18",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-18_fao_hj88/_check.py\", line 8, in <module>\n    assert abs(got - 69) < 1e-9, (got, 69)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-15, 69)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-19",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-19_uiqk87rz/_check.py\", line 8, in <module>\n    assert abs(got - 100) < 1e-9, (got, 100)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-89, 100)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-20",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-20_6rq3da_j/_check.py\", line 8, in <module>\n    assert abs(got - 75) < 1e-9, (got, 75)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-57, 75)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-21",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-21_xu927pbb/_check.py\", line 8, in <module>\n    assert abs(got - 76) < 1e-9, (got, 76)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (22, 76)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-22",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-22_8woeyfgi/_check.py\", line 8, in <module>\n    assert abs(got - -38) < 1e-9, (got, -38)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (79, -38)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-23",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-23_vanmom59/_check.py\", line 8, in <module>\n    assert abs(got - 51) < 1e-9, (got, 51)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (8, 51)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-24",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-24_o2lohn9d/_check.py\", line 8, in <module>\n    assert abs(got - 49) < 1e-9, (got, 49)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (71, 49)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-25",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-25__19y8j_g/_check.py\", line 8, in <module>\n    assert abs(got - 96) < 1e-9, (got, 96)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-22, 96)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-26",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-26_5lvzvxu2/_check.py\", line 8, in <module>\n    assert abs(got - 68) < 1e-9, (got, 68)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-49, 68)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-27",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-27_79brs2jk/_check.py\", line 8, in <module>\n    assert abs(got - 79) < 1e-9, (got, 79)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-27, 79)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-28",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-28_i38w1i6w/_check.py\", line 8, in <module>\n    assert abs(got - 90) < 1e-9, (got, 90)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (82, 90)\n"
+    },
+    {
+      "id": "prefix_max-oodc-0-29",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-0-29_qtiei2n1/_check.py\", line 8, in <module>\n    assert abs(got - 55) < 1e-9, (got, 55)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-27, 55)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-0",
+      "family": "prefix_max",
+      "pass": true,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_max-oodc-1-1",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-1_ts4phpuj/_check.py\", line 8, in <module>\n    assert abs(got - 94) < 1e-9, (got, 94)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-60, 94)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-2",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-2_jeyf957_/_check.py\", line 8, in <module>\n    assert abs(got - 79) < 1e-9, (got, 79)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-21, 79)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-3",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-3_3ski359a/_check.py\", line 8, in <module>\n    assert abs(got - 65) < 1e-9, (got, 65)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (28, 65)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-4",
+      "family": "prefix_max",
+      "pass": true,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_max-oodc-1-5",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-5_o75a8b2k/_check.py\", line 8, in <module>\n    assert abs(got - -9) < 1e-9, (got, -9)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (28, -9)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-6",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-6_ouz7s7jk/_check.py\", line 8, in <module>\n    assert abs(got - 23) < 1e-9, (got, 23)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (96, 23)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-7",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-7_7iof7odb/_check.py\", line 8, in <module>\n    assert abs(got - 93) < 1e-9, (got, 93)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-73, 93)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-8",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-8_3btfjls7/_check.py\", line 8, in <module>\n    assert abs(got - 75) < 1e-9, (got, 75)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-95, 75)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-9",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-9_ozujz23m/_check.py\", line 8, in <module>\n    assert abs(got - 11) < 1e-9, (got, 11)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (12, 11)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-10",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-10_n90l5zk2/_check.py\", line 8, in <module>\n    assert abs(got - 94) < 1e-9, (got, 94)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (17, 94)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-11",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-11_sn8tupzm/_check.py\", line 8, in <module>\n    assert abs(got - -71) < 1e-9, (got, -71)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-65, -71)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-12",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-12_64pmnlh0/_check.py\", line 8, in <module>\n    assert abs(got - 92) < 1e-9, (got, 92)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-82, 92)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-13",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-13_zhyf5lw6/_check.py\", line 8, in <module>\n    assert abs(got - 98) < 1e-9, (got, 98)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (17, 98)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-14",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-14_8hexhtm9/_check.py\", line 8, in <module>\n    assert abs(got - 93) < 1e-9, (got, 93)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (35, 93)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-15",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-15_ry4g88_w/_check.py\", line 8, in <module>\n    assert abs(got - 87) < 1e-9, (got, 87)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-5, 87)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-16",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-16_taqykdk8/_check.py\", line 8, in <module>\n    assert abs(got - 34) < 1e-9, (got, 34)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-29, 34)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-17",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-17_ev7rgeuu/_check.py\", line 8, in <module>\n    assert abs(got - 41) < 1e-9, (got, 41)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-38, 41)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-18",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-18_mc3xnd3_/_check.py\", line 8, in <module>\n    assert abs(got - 89) < 1e-9, (got, 89)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-10, 89)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-19",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-19_ujt0jcil/_check.py\", line 8, in <module>\n    assert abs(got - 67) < 1e-9, (got, 67)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (60, 67)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-20",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-20_1l8w2zvs/_check.py\", line 8, in <module>\n    assert abs(got - 83) < 1e-9, (got, 83)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-4, 83)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-21",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-21_5xnthu9t/_check.py\", line 8, in <module>\n    assert abs(got - -3) < 1e-9, (got, -3)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-91, -3)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-22",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-22_peyzn8h0/_check.py\", line 8, in <module>\n    assert abs(got - 0) < 1e-9, (got, 0)\n           ^^^^^^^^^^^^^^^^^^^\nAssertionError: (-30, 0)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-23",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-23_5nzub6es/_check.py\", line 8, in <module>\n    assert abs(got - 47) < 1e-9, (got, 47)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-41, 47)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-24",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-24_qw0o8rvh/_check.py\", line 8, in <module>\n    assert abs(got - 83) < 1e-9, (got, 83)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-78, 83)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-25",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-25_110m23oz/_check.py\", line 8, in <module>\n    assert abs(got - 42) < 1e-9, (got, 42)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (32, 42)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-26",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-26_nwmvghra/_check.py\", line 8, in <module>\n    assert abs(got - -10) < 1e-9, (got, -10)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (47, -10)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-27",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-27_mzq03fqp/_check.py\", line 8, in <module>\n    assert abs(got - 64) < 1e-9, (got, 64)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (91, 64)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-28",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-28_1k_p7b7p/_check.py\", line 8, in <module>\n    assert abs(got - 40) < 1e-9, (got, 40)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (37, 40)\n"
+    },
+    {
+      "id": "prefix_max-oodc-1-29",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-1-29_2zk9fqan/_check.py\", line 8, in <module>\n    assert abs(got - 51) < 1e-9, (got, 51)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (10, 51)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-0",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-0_tuxjh_s2/_check.py\", line 8, in <module>\n    assert abs(got - 89) < 1e-9, (got, 89)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-78, 89)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-1",
+      "family": "prefix_max",
+      "pass": true,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_max-oodc-2-2",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-2_7j97ukuf/_check.py\", line 8, in <module>\n    assert abs(got - 41) < 1e-9, (got, 41)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (35, 41)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-3",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-3_sgh6iowk/_check.py\", line 8, in <module>\n    assert abs(got - 75) < 1e-9, (got, 75)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-46, 75)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-4",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-4_r9ttq9tf/_check.py\", line 8, in <module>\n    assert abs(got - -100) < 1e-9, (got, -100)\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-21, -100)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-5",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-5_hz0gj5b_/_check.py\", line 8, in <module>\n    assert abs(got - 8) < 1e-9, (got, 8)\n           ^^^^^^^^^^^^^^^^^^^\nAssertionError: (-40, 8)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-6",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-6_ptqowo5j/_check.py\", line 8, in <module>\n    assert abs(got - 94) < 1e-9, (got, 94)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-89, 94)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-7",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-7_rdopfka9/_check.py\", line 8, in <module>\n    assert abs(got - 35) < 1e-9, (got, 35)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (31, 35)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-8",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-8_rsbmm2lx/_check.py\", line 8, in <module>\n    assert abs(got - 81) < 1e-9, (got, 81)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (64, 81)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-9",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-9_nv662431/_check.py\", line 8, in <module>\n    assert abs(got - 68) < 1e-9, (got, 68)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (38, 68)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-10",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-10_etvxdowy/_check.py\", line 8, in <module>\n    assert abs(got - -80) < 1e-9, (got, -80)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (20, -80)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-11",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-11_qa219dy_/_check.py\", line 8, in <module>\n    assert abs(got - 77) < 1e-9, (got, 77)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-3, 77)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-12",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-12_ozi32eo5/_check.py\", line 8, in <module>\n    assert abs(got - 86) < 1e-9, (got, 86)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (11, 86)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-13",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-13_si7btzg7/_check.py\", line 8, in <module>\n    assert abs(got - 99) < 1e-9, (got, 99)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-53, 99)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-14",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-14_jn1mljym/_check.py\", line 8, in <module>\n    assert abs(got - 94) < 1e-9, (got, 94)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-98, 94)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-15",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-15_7pjgjdm0/_check.py\", line 8, in <module>\n    assert abs(got - 53) < 1e-9, (got, 53)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (62, 53)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-16",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-16_afrb1n37/_check.py\", line 8, in <module>\n    assert abs(got - 80) < 1e-9, (got, 80)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (65, 80)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-17",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-17_0di5xpw7/_check.py\", line 8, in <module>\n    assert abs(got - 40) < 1e-9, (got, 40)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (100, 40)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-18",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-18_12wypnpv/_check.py\", line 8, in <module>\n    assert abs(got - -45) < 1e-9, (got, -45)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (85, -45)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-19",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-19_bgiwwjo9/_check.py\", line 8, in <module>\n    assert abs(got - 99) < 1e-9, (got, 99)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (18, 99)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-20",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-20_q5f_um8u/_check.py\", line 8, in <module>\n    assert abs(got - 89) < 1e-9, (got, 89)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-89, 89)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-21",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-21_z4z3m0d_/_check.py\", line 8, in <module>\n    assert abs(got - 88) < 1e-9, (got, 88)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-12, 88)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-22",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-22_ag8ydi7k/_check.py\", line 8, in <module>\n    assert abs(got - 83) < 1e-9, (got, 83)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (3, 83)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-23",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-23_aen47bb8/_check.py\", line 8, in <module>\n    assert abs(got - -22) < 1e-9, (got, -22)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (10, -22)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-24",
+      "family": "prefix_max",
+      "pass": true,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_max-oodc-2-25",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-25_6l73w30s/_check.py\", line 8, in <module>\n    assert abs(got - 66) < 1e-9, (got, 66)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (75, 66)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-26",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-26_khihx6_c/_check.py\", line 8, in <module>\n    assert abs(got - 68) < 1e-9, (got, 68)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (27, 68)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-27",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-27_ujjr9mjq/_check.py\", line 8, in <module>\n    assert abs(got - 42) < 1e-9, (got, 42)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (36, 42)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-28",
+      "family": "prefix_max",
+      "pass": false,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_max-oodc-2-28_irzujpca/_check.py\", line 8, in <module>\n    assert abs(got - 44) < 1e-9, (got, 44)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-41, 44)\n"
+    },
+    {
+      "id": "prefix_max-oodc-2-29",
+      "family": "prefix_max",
+      "pass": true,
+      "code": "def prefix_max(x, k):\n    max_values = []\n    for i in range(len(x)):\n        if len(max_values) < k:\n            max_values.append(x[i])\n        else:\n            max_values.sort()\n            max_values.pop(0)\n            max_values.append(x[i])\n    return max_values[-k]\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-0",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-1",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-2",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    if not isinstance(x, list) or not all(isinstance(i, int) for i in x):\n        raise ValueError(\"x must be a list of integers\")\n    \n    if not isinstance(k, int) or k <= 0:\n        raise ValueError(\"k must be a positive integer\")\n    \n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-3",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-4",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    if not isinstance(x, list) or not all(isinstance(i, int) for i in x):\n        raise ValueError(\"x must be a list of integers\")\n    \n    min_values = []\n    for i in range(len(x)):\n        if len(min_values) < k:\n            min_values.append(x[i])\n        else:\n            min_values.sort()\n            min_values.pop(0)\n            min_values.append(x[i])\n    return min_values[0]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-0-4_4hywdqd2/_check.py\", line 8, in <module>\n    assert abs(got - -23) < 1e-9, (got, -23)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-61, -23)\n"
+    },
+    {
+      "id": "prefix_min-oodc-0-5",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-6",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-7",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    if not isinstance(x, list) or not all(isinstance(i, int) for i in x):\n        raise ValueError(\"x must be a list of integers\")\n    \n    min_values = []\n    for i in range(len(x)):\n        if len(min_values) < k:\n            min_values.append(x[i])\n        else:\n            min_values.sort()\n            min_values.pop(0)\n            min_values.append(x[i])\n    return min_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-0-7_8hmzw8mf/_check.py\", line 8, in <module>\n    assert abs(got - -62) < 1e-9, (got, -62)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (37, -62)\n"
+    },
+    {
+      "id": "prefix_min-oodc-0-8",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    if not isinstance(x, list) or not all(isinstance(i, int) for i in x):\n        raise ValueError(\"x must be a list of integers\")\n    \n    min_values = []\n    for i in range(len(x)):\n        if len(min_values) < k:\n            min_values.append(x[i])\n        else:\n            min_values.sort()\n            min_values.pop(0)\n            min_values.append(x[i])\n    return min_values[0]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-0-8_6xqhwp58/_check.py\", line 8, in <module>\n    assert abs(got - -6) < 1e-9, (got, -6)\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-89, -6)\n"
+    },
+    {
+      "id": "prefix_min-oodc-0-9",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-10",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-11",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-12",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-13",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if not min_values:\n            min_values.append(x[i])\n        else:\n            min_values.append(min(min_values[-k:], key=x.__getitem__))\n    return min_values[0]\n",
+      "check_output": "t = prefix_min(x, k)\n          ^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_prefix_min-oodc-0-13_ykjeq3rg/prefix.py\", line 7, in prefix_min\n    min_values.append(min(min_values[-k:], key=x.__getitem__))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "prefix_min-oodc-0-14",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-15",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    if not isinstance(x, list) or not all(isinstance(i, int) for i in x):\n        raise ValueError(\"x must be a list of integers\")\n    \n    min_values = []\n    for i in range(len(x)):\n        if len(min_values) < k:\n            min_values.append(x[i])\n        else:\n            min_values.sort()\n            min_values.pop(0)\n            min_values.append(x[i])\n    return min_values[0]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-0-15_wwrd7uky/_check.py\", line 8, in <module>\n    assert abs(got - -98) < 1e-9, (got, -98)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-39, -98)\n"
+    },
+    {
+      "id": "prefix_min-oodc-0-16",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n        else:\n            min_values.sort()\n            min_values.pop(0)\n            min_values.append(x[i])\n    return min(min_values)\n\n# Ejemplo de uso\nprint(prefix_min([20, 23, -28, 6, -42, 14, -99], 4))  # Debería imprimir -28\n",
+      "check_output": "6\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-0-16_gkh2f8g8/_check.py\", line 8, in <module>\n    assert abs(got - -28) < 1e-9, (got, -28)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (6, -28)\n"
+    },
+    {
+      "id": "prefix_min-oodc-0-17",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n        else:\n            min_values.sort()\n            min_values.pop(0)\n            min_values.append(x[i])\n    return min(min_values)\n\n# Ejemplo de uso\nprint(prefix_min([6, -23, -7, -26, -56, 96, 80, 80, 38], 5))  # Devuelve -56\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-18",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if not min_values:\n            min_values.append(x[i])\n        else:\n            min_values.append(min(min_values[-k:], key=x.__getitem__))\n    return min_values[-1]\n",
+      "check_output": "t = prefix_min(x, k)\n          ^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_prefix_min-oodc-0-18_z8z2iwfz/prefix.py\", line 7, in prefix_min\n    min_values.append(min(min_values[-k:], key=x.__getitem__))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "prefix_min-oodc-0-19",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    \"\"\"\n    Devuelve el mínimo de los primeros k elementos de la lista x.\n\n    Parámetros:\n    x (list): Lista de números enteros o flotantes.\n    k (int): Número de elementos a considerar para encontrar el mínimo.\n\n    Retorna:\n    int/float: El menor valor entre los primeros k elementos de x.\n    \"\"\"\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-20",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-21",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-22",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    if not isinstance(x, list) or not all(isinstance(i, int) for i in x):\n        raise ValueError(\"x must be a list of integers\")\n    \n    min_values = []\n    for i in range(len(x)):\n        if len(min_values) < k:\n            min_values.append(x[i])\n        else:\n            min_values.sort()\n            min_values.pop(0)\n            min_values.append(x[i])\n    return min_values[0]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-0-22_cj7nj_sp/_check.py\", line 8, in <module>\n    assert abs(got - -38) < 1e-9, (got, -38)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (79, -38)\n"
+    },
+    {
+      "id": "prefix_min-oodc-0-23",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    if not isinstance(x, list) or not all(isinstance(i, int) for i in x):\n        raise ValueError(\"x must be a list of integers\")\n    \n    min_values = []\n    for i in range(len(x)):\n        if len(min_values) < k:\n            min_values.append(x[i])\n        else:\n            min_values.sort()\n            min_values.pop(0)\n            min_values.append(x[i])\n    return min_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-0-23_4_pajs5g/_check.py\", line 8, in <module>\n    assert abs(got - -96) < 1e-9, (got, -96)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (8, -96)\n"
+    },
+    {
+      "id": "prefix_min-oodc-0-24",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    \"\"\"\n    Devuelve el mínimo de los primeros k elementos de la lista x.\n\n    Parámetros:\n    x (list): Lista de números enteros o flotantes.\n    k (int): Número de elementos a considerar para encontrar el mínimo.\n\n    Retorna:\n    int/float: El menor valor entre los primeros k elementos de x.\n    \"\"\"\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-25",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-26",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-27",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-28",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if not min_values:\n            min_values.append(x[i])\n        else:\n            min_values.append(min(min_values[-1], x[i]))\n    return min_values[-1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-0-29",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-0",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-1",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    if len(x) < k:\n        return None\n    min_val = float('inf')\n    for i in range(k):\n        if x[i] < min_val:\n            min_val = x[i]\n    return min_val\n\n# Prueba\nprint(prefix_min([-60, 21, 66, -52, 8, 18, 94], 7))  # Output: -60\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-2",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if not min_values:\n            min_values.append(x[i])\n        else:\n            min_values.append(min(min_values[-k:], key=x.__getitem__))\n    return min_values[-1]\n",
+      "check_output": "ot = prefix_min(x, k)\n          ^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_prefix_min-oodc-1-2__r9dj_kj/prefix.py\", line 7, in prefix_min\n    min_values.append(min(min_values[-k:], key=x.__getitem__))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "prefix_min-oodc-1-3",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-4",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    if not isinstance(x, list) or not all(isinstance(i, int) for i in x):\n        raise ValueError(\"x must be a list of integers\")\n    \n    min_values = []\n    for i in range(len(x)):\n        if len(min_values) < k:\n            min_values.append(x[i])\n        else:\n            min_values.sort()\n            min_values.pop(0)\n            min_values.append(x[i])\n    return min_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-1-4_t24isjiq/_check.py\", line 8, in <module>\n    assert abs(got - -15) < 1e-9, (got, -15)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (89, -15)\n"
+    },
+    {
+      "id": "prefix_min-oodc-1-5",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-6",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-7",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-8",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-9",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    \"\"\"\n    Devuelve el mínimo de los primeros k elementos de la lista x.\n\n    Parámetros:\n    x (list): Lista de números enteros o flotantes.\n    k (int): Número de elementos a considerar para encontrar el mínimo.\n\n    Retorna:\n    int/float: El menor valor entre los primeros k elementos de x.\n    \"\"\"\n    return min(x[:k])\n\n# Prueba\nprint(prefix_min([-58, -88, -2, 11, 40, 80, -21, 12, -7], 4))  # Debería imprimir -88\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-10",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-11",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    if not isinstance(x, list) or not all(isinstance(i, int) for i in x):\n        raise ValueError(\"x must be a list of integers\")\n    \n    min_values = []\n    for i in range(len(x)):\n        if len(min_values) < k:\n            min_values.append(x[i])\n        else:\n            min_values.sort()\n            min_values.pop(0)\n            min_values.append(x[i])\n    return min_values[0]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-1-11_bsdkwcu1/_check.py\", line 8, in <module>\n    assert abs(got - -71) < 1e-9, (got, -71)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-65, -71)\n"
+    },
+    {
+      "id": "prefix_min-oodc-1-12",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-13",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if not min_values:\n            min_values.append(x[i])\n        else:\n            min_values.append(min(min_values[-k:], key=x.__getitem__))\n    return min_values[-1]\n",
+      "check_output": "t = prefix_min(x, k)\n          ^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_prefix_min-oodc-1-13_jhzcz24z/prefix.py\", line 7, in prefix_min\n    min_values.append(min(min_values[-k:], key=x.__getitem__))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "prefix_min-oodc-1-14",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if not min_values:\n            min_values.append(x[i])\n        else:\n            min_values.append(min(min_values[-1], x[i]))\n    return min_values[-1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-15",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if not min_values:\n            min_values.append(x[i])\n        else:\n            min_values.append(min(min_values[-1], x[i]))\n    return min_values[-1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-16",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    \"\"\"\n    Devuelve el mínimo de los primeros k elementos de la lista x.\n\n    Parámetros:\n    x (list): Lista de números enteros o flotantes.\n    k (int): Número de elementos a considerar para encontrar el mínimo.\n\n    Retorna:\n    int/float: El menor valor entre los primeros k elementos de x.\n    \"\"\"\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-17",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-18",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-19",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-20",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-21",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    if len(x) < k:\n        return None\n    min_val = float('inf')\n    for i in range(k):\n        if x[i] < min_val:\n            min_val = x[i]\n    return min_val\n\n# Prueba\nprint(prefix_min([-3, -48, -77, -88, -91], 1))  # Output: -3\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-22",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-23",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-24",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-25",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-26",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-27",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-28",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-1-29",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-0",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if not min_values:\n            min_values.append(x[i])\n        else:\n            min_values.append(min(min_values[-k:], key=x.__getitem__))\n    return min_values[-1]\n",
+      "check_output": "ot = prefix_min(x, k)\n          ^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_prefix_min-oodc-2-0_6whpdbhk/prefix.py\", line 7, in prefix_min\n    min_values.append(min(min_values[-k:], key=x.__getitem__))\n                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "prefix_min-oodc-2-1",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-2",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-3",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-4",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-5",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if not min_values:\n            min_values.append(x[i])\n        else:\n            min_values.append(min(min_values[-1], x[i]))\n    return min_values[-1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-6",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if not min_values:\n            min_values.append(x[i])\n        else:\n            min_values.append(min(min_values[-k:], key=x.__getitem__))\n    return min_values[-k:]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-2-6_2pk6858f/_check.py\", line 7, in <module>\n    assert isinstance(got, (int, float)), (got, type(got))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([-1, -1, -1, -1, -1, -1, -1, -1], <class 'list'>)\n"
+    },
+    {
+      "id": "prefix_min-oodc-2-7",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-8",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    if len(x) < k:\n        return None\n    min_val = float('inf')\n    for i in range(k):\n        if x[i] < min_val:\n            min_val = x[i]\n    return min_val\n\n# Ejemplo de uso\nprint(prefix_min([-74, -77, 81, 64, -93], 3))  # Output: -77\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-9",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-10",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    \"\"\"\n    Devuelve el mínimo de los primeros k elementos de la lista x.\n\n    Parámetros:\n    x (list): Lista de números enteros o flotantes.\n    k (int): Número de elementos a considerar para encontrar el mínimo.\n\n    Retorna:\n    int/float: El menor valor entre los primeros k elementos de x.\n    \"\"\"\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-11",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n        else:\n            min_values.sort()\n            min_values.pop(0)\n            min_values.append(x[i])\n    return min(min_values)\n\n# Ejemplo de uso\nprint(prefix_min([77, 68, -59, 76, -4, -3, 43, -12], 6))  # Devuelve -59\n",
+      "check_output": "-3\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-2-11_lq8my92p/_check.py\", line 8, in <module>\n    assert abs(got - -59) < 1e-9, (got, -59)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-3, -59)\n"
+    },
+    {
+      "id": "prefix_min-oodc-2-12",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n        else:\n            min_values.sort()\n            min_values.pop(0)\n            min_values.append(x[i])\n    return min(min_values)\n\n# Ejemplo de uso\nprint(prefix_min([11, 64, 86, -14, 36, -96], 5))  # Devuelve -14\n",
+      "check_output": "36\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-2-12_7_r6_8k8/_check.py\", line 8, in <module>\n    assert abs(got - -14) < 1e-9, (got, -14)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (36, -14)\n"
+    },
+    {
+      "id": "prefix_min-oodc-2-13",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    \"\"\"\n    Devuelve el mínimo de los primeros k elementos de la lista x.\n\n    Parámetros:\n    x (list): Lista de números enteros o flotantes.\n    k (int): Número de elementos a considerar para encontrar el mínimo.\n\n    Retorna:\n    int/float: El menor valor entre los primeros k elementos de x.\n    \"\"\"\n    return min(x[:k])\n\n# Prueba\nprint(prefix_min([-86, 99, -34, 11, -53, -34, -88, -74, -86, 44], 6))  # Debería imprimir -86\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-14",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-15",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-16",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if not min_values:\n            min_values.append(x[i])\n        else:\n            min_values.append(min(min_values[-k:], key=x.__getitem__))\n    return min_values[-1]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-2-16_2gww_hd2/_check.py\", line 8, in <module>\n    assert abs(got - -82) < 1e-9, (got, -82)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-4, -82)\n"
+    },
+    {
+      "id": "prefix_min-oodc-2-17",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    \"\"\"\n    Devuelve el mínimo de los primeros k elementos de la lista x.\n\n    Parámetros:\n    x (list): Lista de números enteros o flotantes.\n    k (int): Número de elementos a considerar para encontrar el mínimo.\n\n    Retorna:\n    int/float: El menor valor entre los primeros k elementos de x.\n    \"\"\"\n    return min(x[:k])\n\n# Prueba\nprint(prefix_min([40, -66, -72, -52, -5, 45, 74, 79, 100, -49], 2))  # Debería imprimir -66\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-18",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    if len(x) < k:\n        return None\n    min_val = float('inf')\n    for i in range(k):\n        if x[i] < min_val:\n            min_val = x[i]\n    return min_val\n\n# Ejemplos de uso\nprint(prefix_min([-45, -27, -38, -46, 85], 1))  # Output: -45\nprint(prefix_min([10, 20, 30, 40, 50], 2))       # Output: 10\nprint(prefix_min([1, 2, 3, 4, 5], 3))            # Output: 1\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-19",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-20",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if not min_values:\n            min_values.append(x[i])\n        else:\n            min_values.append(min(min_values[-1], x[i]))\n    return min_values[-1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-21",
+      "family": "prefix_min",
+      "pass": false,
+      "code": "def prefix_min(x, k):\n    if not isinstance(x, list) or not all(isinstance(i, int) for i in x):\n        raise ValueError(\"x must be a list of integers\")\n    \n    min_values = []\n    for i in range(len(x)):\n        if len(min_values) < k:\n            min_values.append(x[i])\n        else:\n            min_values.sort()\n            min_values.pop(0)\n            min_values.append(x[i])\n    return min_values[-k]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_prefix_min-oodc-2-21__cft_yea/_check.py\", line 8, in <module>\n    assert abs(got - -70) < 1e-9, (got, -70)\n           ^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (-12, -70)\n"
+    },
+    {
+      "id": "prefix_min-oodc-2-22",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-23",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    if len(x) < k:\n        return None\n    min_val = float('inf')\n    for i in range(k):\n        if x[i] < min_val:\n            min_val = x[i]\n    return min_val\n\n# Prueba\nprint(prefix_min([-93, -22, -44, 1, -6, 10, -20], 2))  # Output: -93\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-24",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-25",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-26",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-27",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-28",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    min_values = []\n    for i in range(k):\n        if len(min_values) == 0 or x[i] < min(min_values):\n            min_values.append(x[i])\n    return min(min_values)\n",
+      "check_output": ""
+    },
+    {
+      "id": "prefix_min-oodc-2-29",
+      "family": "prefix_min",
+      "pass": true,
+      "code": "def prefix_min(x, k):\n    return min(x[:k])\n",
+      "check_output": ""
+    }
+  ]
+}

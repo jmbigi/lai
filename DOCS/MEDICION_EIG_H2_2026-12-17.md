@@ -51,3 +51,17 @@ sintéticos y selección de 16 herramientas, no tool calling del LLM.
 
 Friston et al. 2017 DOI:10.1162/NECO_a_00912; Da Costa et al. 2020
 DOI:10.1016/j.jmp.2020.102447; TinyAgent arXiv:2409.00608.
+
+## Nota de rigor estadístico (2026-12-23)
+
+- El pre-registro H2 fijó un criterio **marginal** (`hit(tratamiento) >=
+  hit(baseline)`) y ese criterio se cumple (75/80 vs 73/80); no se modifica.
+- El test no reporta la tabla 2×2 emparejada ni `b/c`, así que no se pueden
+  derivar las discordancias a partir de los marginales 75/80 y 73/80 ni
+  auditar un McNemar con los datos publicados. Las cifras de McNemar no forman
+  parte del resultado de H2.
+- Solo como ejemplo hipotético: si el mínimo de dos pares discordantes fuera
+  `b=2, c=0`, el McNemar exacto bilateral daría `p=0,5`. Ese valor **no es un
+  dato medido** ni se usa para la decisión.
+- Fuente metodológica: McNemar (1947), *Psychometrika* 12(2):153–157,
+  DOI:10.1007/BF02295996.

@@ -100,6 +100,7 @@ exclude = [
     # no son código del producto (calc.py contiene C++ en un .py, por ejemplo).
     "lai_rust/calc.py",
     "lai_rust/hello.py",
+    "lai_rust/data/hello.py",
     "lai_rust/test_new.py",
     "lai_rust/test_hello.py",
     "lai_rust/test_factorial.py",
@@ -123,18 +124,24 @@ fixable = ["F401", "F541", "F841"]
 # los imports pesados son diferidos a propósito y `main` es una secuencia
 # lineal de carga/entrenamiento/guardado.
 "lora_train.py" = ["T201", "PLC0415", "PLR0915"]
-"lai.py" = ["B008", "C901", "T201", "ARG001", "ARG002", "PTH118", "PTH110", "PTH123", "PTH103", "PTH120", "PTH100", "PTH112", "PTH107", "PTH111", "PTH109", "PTH113", "PTH114", "PTH119", "PTH207", "PTH208", "PTH108", "SIM105", "SIM102", "SIM114", "PLW1510", "PLW2901", "PLW0603", "PLW0108", "W293", "W291", "PLR0915", "PLR0912", "PLR0913", "PLR0911", "PLR2004", "PLR5501", "PLC0415", "PLC0207", "W292", "UP006", "UP007", "UP012", "UP035", "UP045", "UP024", "UP015", "UP006", "B007", "TRY300", "W291"]
+"lai.py" = ["B008", "C901", "T201", "ARG001", "ARG002", "PTH118", "PTH110", "PTH123", "PTH103", "PTH120", "PTH100", "PTH112", "PTH107", "PTH111", "PTH109", "PTH113", "PTH114", "PTH119", "PTH207", "PTH208", "PTH108", "SIM105", "SIM102", "SIM114", "PLW1510", "PLW2901", "PLW0603", "PLW0108", "W293", "W291", "PLR0915", "PLR0912", "PLR0913", "PLR0911", "PLR0917", "PLR2004", "PLR5501", "PLC0415", "PLC0207", "W292", "UP006", "UP007", "UP012", "UP035", "UP045", "UP024", "UP015", "UP006", "B007", "TRY300", "W291"]
 "lai_tools.py" = ["B008", "C901", "T201", "ARG001", "ARG002", "PTH118", "PTH110", "PTH123", "PTH103", "PTH120", "PTH100", "PTH112", "PTH107", "PTH111", "PTH109", "PTH113", "PTH114", "PTH119", "PTH207", "PTH208", "PTH108", "PTH204", "SIM105", "SIM102", "SIM114", "PLW1510", "PLW2901", "PLW0603", "PLW0108", "W293", "W291", "PLR0915", "PLR0912", "PLR0913", "PLR0911", "PLR2004", "PLR5501", "PLC0415", "PLC0207", "W292", "UP006", "UP007", "UP012", "UP035", "UP045", "UP024", "UP015", "B007", "TRY300", "W291"]
-"lai_automode.py" = ["T201", "ARG001", "ARG002", "SIM105", "PLW1510", "PLW2901", "PLW0603", "W293", "W291", "PLR0915", "PLR0912", "PLR0913", "PLR0911", "PLR2004", "PLR5501", "PLC0415", "PLC0207", "W292", "UP006", "UP007", "UP012", "UP035", "UP045", "UP024", "UP015", "B007", "TRY300", "W291"]
-"tests/*" = ["S101", "S106", "S113", "T201", "ARG001", "PTH123", "PTH118", "PTH103", "PTH120", "PTH100", "PTH109", "PLC0415", "PLW1510", "W292", "I001", "F401", "PLR2004", "PLR0913"]
-"tests/**" = ["S101", "S106", "S113", "T201", "ARG001", "PTH123", "PTH118", "PTH103", "PTH120", "PTH100", "PTH109", "PLC0415", "PLW1510", "W292", "I001", "F401", "PLR2004", "PLR0913"]
+"lai_automode.py" = ["T201", "ARG001", "ARG002", "SIM105", "PLW1510", "PLW2901", "PLW0603", "W293", "W291", "PLR0915", "PLR0912", "PLR0913", "PLR0911", "PLR0917", "PLR2004", "PLR5501", "PLC0415", "PLC0207", "W292", "UP006", "UP007", "UP012", "UP035", "UP045", "UP024", "UP015", "B007", "TRY300", "W291"]
+# ARG002/TRY003/PLR0917/ISC004: los tests de regresión fijan firmas de
+# funciones estables y comparan cadenas literales; renombrar o reescribirlas
+# destruiría la señal del test (precedente: ARG001 ya exento aquí).
+"tests/*" = ["S101", "S106", "S113", "T201", "ARG001", "ARG002", "TRY003", "PLR0917", "ISC004", "PTH123", "PTH118", "PTH103", "PTH120", "PTH100", "PTH109", "PLC0415", "PLW1510", "W292", "I001", "F401", "PLR2004", "PLR0913"]
+"tests/**" = ["S101", "S106", "S113", "T201", "ARG001", "ARG002", "TRY003", "PLR0917", "ISC004", "PTH123", "PTH118", "PTH103", "PTH120", "PTH100", "PTH109", "PLC0415", "PLW1510", "W292", "I001", "F401", "PLR2004", "PLR0913"]
 # El harness SWE-bench son scripts de línea de comandos: `print` es la salida,
 # los imports diferidos evitan coste de arranque y los umbrales numéricos son
-# parte del protocolo del benchmark.
-"swebench/*" = ["T201", "PLW2901", "PLR2004", "PLC0415", "PLW1510", "SIM105", "SIM102", "SIM114", "SIM117", "SIM113", "PLR0912", "PLR0915", "PLR0913", "PLR0911", "TRY003", "ERA001", "ARG002", "S101", "PLR2004"]
-"swebench/**" = ["T201", "PLW2901", "PLR2004", "PLC0415", "PLW1510", "SIM105", "SIM102", "SIM114", "SIM117", "SIM113", "PLR0912", "PLR0915", "PLR0913", "PLR0911", "TRY003", "ERA001", "ARG002", "S101", "PLR2004"]
+# parte del protocolo del benchmark. PTH: mismas rutas de fichero ya exentas en
+# benchmarks/** y lai.py; ARG001: `score_file` conserva la firma estable que
+# llama agentless_repair; ISC004: concatenación intencional en cadenas
+# multilínea; PLR0917: firmas de CLI ya exentas en la familia PLR091x.
+"swebench/*" = ["UP032", "T201", "PLW2901", "PLR2004", "PLC0415", "PLW1510", "SIM105", "SIM102", "SIM114", "SIM117", "SIM113", "PLR0912", "PLR0915", "PLR0913", "PLR0911", "TRY003", "ERA001", "ARG001", "ARG002", "ISC004", "PLR0917", "S101", "PLR2004", "PTH118", "PTH110", "PTH123", "PTH103", "PTH120", "PTH100", "PTH112", "PTH107", "PTH111", "PTH109", "PTH113", "PTH114", "PTH119", "PTH207", "PTH208", "PTH108", "PTH204", "PTH122", "PTH202"]
+"swebench/**" = ["UP032", "T201", "PLW2901", "PLR2004", "PLC0415", "PLW1510", "SIM105", "SIM102", "SIM114", "SIM117", "SIM113", "PLR0912", "PLR0915", "PLR0913", "PLR0911", "TRY003", "ERA001", "ARG001", "ARG002", "ISC004", "PLR0917", "S101", "PLR2004", "PTH118", "PTH110", "PTH123", "PTH103", "PTH120", "PTH100", "PTH112", "PTH107", "PTH111", "PTH109", "PTH113", "PTH114", "PTH119", "PTH207", "PTH208", "PTH108", "PTH204", "PTH122", "PTH202"]
 "fib.py" = ["PLR2004", "W292"]
-"benchmarks/**" = ["T201", "PLR2004", "PLC0415", "PLW1510", "SIM105", "SIM102", "SIM114", "SIM117", "SIM113", "PLR0912", "PLR0915", "PLR0913", "PLR0911", "TRY003", "ERA001", "ARG002", "S101", "PLR2004", "W292", "B006", "I001", "B008"]
+"benchmarks/**" = ["T201", "PLR2004", "PLC0415", "PLW1510", "SIM105", "SIM102", "SIM114", "SIM117", "SIM113", "PLR0912", "PLR0915", "PLR0913", "PLR0911", "TRY003", "ERA001", "ARG002", "ISC004", "S101", "PLR2004", "W292", "B006", "I001", "B008"]
 "benchmarks/harness_compare/fixtures/**" = ["T201", "PLR2004", "PLC0415", "PLW1510", "SIM105", "SIM102", "SIM114", "SIM117", "SIM113", "PLR0912", "PLR0915", "PLR0913", "PLR0911", "TRY003", "ERA001", "ARG002", "S101", "PLR2004", "W292", "B006", "I001", "B008", "PTH118", "PTH110", "PTH123", "PTH103", "PTH120", "PTH100", "PTH112", "PTH107", "PTH111", "PTH109", "PTH113", "PTH114", "PTH119", "PTH207", "PTH208", "PTH108", "PTH204", "SIM105", "SIM102", "SIM114", "PLW1510", "PLW2901", "PLW0603", "PLW0108", "W293", "W291", "PLR0915", "PLR0912", "PLR0913", "PLR0911", "PLR2004", "PLR5501", "PLC0415", "PLC0207", "W292", "UP006", "UP007", "UP012", "UP035", "UP045", "UP024", "UP015", "B007", "TRY300", "W291", "B008", "I001"]
 "ablation_tasks/**" = ["T201", "PLR2004", "PLC0415", "PLW1510", "SIM105", "SIM102", "SIM114", "SIM117", "SIM113", "PLR0912", "PLR0915", "PLR0913", "PLR0911", "TRY003", "ERA001", "ARG002", "S101", "PLR2004", "W292", "B006", "I001", "B008", "PTH118", "PTH110", "PTH123", "PTH103", "PTH120", "PTH100", "PTH112", "PTH107", "PTH111", "PTH109", "PTH113", "PTH114", "PTH119", "PTH207", "PTH208", "PTH108", "PTH204", "SIM105", "SIM102", "SIM114", "PLW1510", "PLW2901", "PLW0603", "PLW0108", "W293", "W291", "PLR0915", "PLR0912", "PLR0913", "PLR0911", "PLR2004", "PLR5501", "PLC0415", "PLC0207", "W292", "UP006", "UP007", "UP012", "UP035", "UP045", "UP024", "UP015", "B007", "TRY300", "W291", "B008", "I001"]
 

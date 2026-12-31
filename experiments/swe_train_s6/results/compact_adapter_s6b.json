@@ -1,0 +1,241 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-3B-Instruct",
+  "adapter": "experiments/swe_train_s6/adapter_scoped",
+  "mode": "single",
+  "samples": 4,
+  "rounds": 2,
+  "n": 10,
+  "passed": 2,
+  "pass_rate": 0.2,
+  "by_family": {
+    "bestof_metrics": {
+      "n": 5,
+      "pass": 0
+    },
+    "locate_hint": {
+      "n": 5,
+      "pass": 2
+    }
+  },
+  "rows": [
+    {
+      "id": "bestof_metrics-001",
+      "family": "bestof_metrics",
+      "function": "pass_at_k",
+      "pass": false,
+      "rounds": 1,
+      "candidates": 1,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 16,
+          "failed": 1,
+          "source_chars": 331
+        }
+      ],
+      "final_passed": 16,
+      "final_failed": 1,
+      "final_source": "def pass_at_k(n: int, c: int, k: int) -> float:\n    \"\"\"Estimador insesgado de pass@k con n muestras y c correctas.\n\n    Devuelve 1.0 si c > n - k (siempre hay al menos una correcta entre k).\n    \"\"\"\n    if n <= 0 or k <= 0:\n        return 0.0\n    if c <= 0:\n        return 0.0\n    if n - c < k:\n        return 1.0\n    return c / n\n",
+      "unparsed": 0,
+      "output": "2b69c3d210>\n\n    def test_known_values(self):\n        # n=3, c=1, k=2: 1 - C(2,2)/C(3,2) = 1 - 1/3 = 2/3\n>       assert selectors.pass_at_k(3, 1, 2) == pytest.approx(2 / 3)\nE       assert 0.3333333333333333 == 0.6666666666666666 ± 6.7e-07\nE         \nE         comparison failed\nE         Obtained: 0.3333333333333333\nE         Expected: 0.6666666666666666 ± 6.7e-07\n\ntest_bestof_metrics.py:33: AssertionError\n=========================== short test summary info ============================\nFAILED test_bestof_metrics.py::TestPassAtK::test_known_values - assert 0.3333...\n1 failed, 16 passed in 1.62s\n"
+    },
+    {
+      "id": "bestof_metrics-003",
+      "family": "bestof_metrics",
+      "function": "best_at_k",
+      "pass": false,
+      "rounds": 1,
+      "candidates": 1,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "failed": 99,
+          "note": "sin propuesta parseable"
+        }
+      ],
+      "final_passed": 0,
+      "final_failed": 99,
+      "final_source": "",
+      "unparsed": 1,
+      "output": ""
+    },
+    {
+      "id": "bestof_metrics-005",
+      "family": "bestof_metrics",
+      "function": "pass_at_k",
+      "pass": false,
+      "rounds": 1,
+      "candidates": 1,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 14,
+          "failed": 3,
+          "source_chars": 360
+        }
+      ],
+      "final_passed": 14,
+      "final_failed": 3,
+      "final_source": "def pass_at_k(n: int, c: int, k: int) -> float:\n    \"\"\"Estimador insesgado de pass@k con n muestras y c correctas.\n\n    Devuelve 1.0 si c > n - k (siempre hay al menos una correcta entre k).\n    \"\"\"\n    if n <= 0 or k <= 0:\n        return 0.0\n    if c > 0:\n        return 0.0\n    if n - c < k:\n        return 1.0\n    return 1.0 - _comb(n - c, k) / _comb(n, k)\n",
+      "unparsed": 0,
+      "output": "k at 0x724036313880> = selectors.pass_hat_k\nE            +  and   0.0 = <function pass_at_k at 0x72403635e0c0>(5, 2, 2)\nE            +    where <function pass_at_k at 0x72403635e0c0> = selectors.pass_at_k\n\ntest_bestof_metrics.py:59: AssertionError\n=========================== short test summary info ============================\nFAILED test_bestof_metrics.py::TestPassAtK::test_all_correct_is_one - assert ...\nFAILED test_bestof_metrics.py::TestPassAtK::test_known_values - assert 0.0 ==...\nFAILED test_bestof_metrics.py::TestPassHatK::test_is_not_greater_than_pass_at_k\n3 failed, 14 passed in 1.60s\n"
+    },
+    {
+      "id": "bestof_metrics-007",
+      "family": "bestof_metrics",
+      "function": "pass_at_k",
+      "pass": false,
+      "rounds": 1,
+      "candidates": 1,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 16,
+          "failed": 1,
+          "source_chars": 362
+        }
+      ],
+      "final_passed": 16,
+      "final_failed": 1,
+      "final_source": "def pass_at_k(n: int, c: int, k: int) -> float:\n    \"\"\"Estimador insesgado de pass@k con n muestras y c correctas.\n\n    Devuelve 1.0 si c > n - k (siempre hay al menos una correcta entre k).\n    \"\"\"\n    if n <= 0 or k <= 0:\n        return 0.0\n    if c <= 0:\n        return None\n    if n - c < k:\n        return 1.0\n    return 1.0 - _comb(n - c, k) / _comb(n, k)\n",
+      "unparsed": 0,
+      "output": "ro _____________________\n\nself = <test_bestof_metrics.TestPassAtK object at 0x7d671631d3d0>\n\n    def test_none_correct_is_zero(self):\n>       assert selectors.pass_at_k(3, 0, 1) == 0.0\nE       assert None == 0.0\nE        +  where None = <function pass_at_k at 0x7d671655e0c0>(3, 0, 1)\nE        +    where <function pass_at_k at 0x7d671655e0c0> = selectors.pass_at_k\n\ntest_bestof_metrics.py:29: AssertionError\n=========================== short test summary info ============================\nFAILED test_bestof_metrics.py::TestPassAtK::test_none_correct_is_zero - asser...\n1 failed, 16 passed in 1.57s\n"
+    },
+    {
+      "id": "bestof_metrics-009",
+      "family": "bestof_metrics",
+      "function": "pass_at_k",
+      "pass": false,
+      "rounds": 1,
+      "candidates": 1,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 16,
+          "failed": 1,
+          "source_chars": 361
+        }
+      ],
+      "final_passed": 16,
+      "final_failed": 1,
+      "final_source": "def pass_at_k(n: int, c: int, k: int) -> float:\n    \"\"\"Estimador insesgado de pass@k con n muestras y c correctas.\n\n    Devuelve 1.0 si c > n - k (siempre hay al menos una correcta entre k).\n    \"\"\"\n    if n <= 0 or k <= 0:\n        return 0.0\n    if c <= 0:\n        return 0.0\n    if n - c > k:\n        return 1.0\n    return 1.0 - _comb(n - c, k) / _comb(n, k)\n",
+      "unparsed": 0,
+      "output": ") = 1 - 1/3 = 2/3\n        assert selectors.pass_at_k(3, 1, 2) == pytest.approx(2 / 3)\n        # n=3, c=1, k=1: 1 - C(2,1)/C(3,1) = 1/3\n>       assert selectors.pass_at_k(3, 1, 1) == pytest.approx(1 / 3)\nE       assert 1.0 == 0.3333333333333333 ± 3.3e-07\nE         \nE         comparison failed\nE         Obtained: 1.0\nE         Expected: 0.3333333333333333 ± 3.3e-07\n\ntest_bestof_metrics.py:35: AssertionError\n=========================== short test summary info ============================\nFAILED test_bestof_metrics.py::TestPassAtK::test_known_values - assert 1.0 ==...\n1 failed, 16 passed in 1.54s\n"
+    },
+    {
+      "id": "locate_hint-001",
+      "family": "locate_hint",
+      "function": "best_snippets",
+      "pass": true,
+      "rounds": 1,
+      "candidates": 1,
+      "history": [
+        {
+          "round": 0,
+          "ok": true,
+          "passed": 5,
+          "failed": 0,
+          "source_chars": 674
+        }
+      ],
+      "final_passed": 5,
+      "final_failed": 0,
+      "final_source": "def best_snippets(text, keywords, limit=MAX_SNIPPETS):\n    \"\"\"Devuelve las lineas con mayor puntuacion, sin repetir texto.\"\"\"\n    scored = []\n    for line_no, line in enumerate(text.splitlines(), 1):\n        score = line_score(line, keywords)\n        if score > 0:\n            scored.append((score, line_no, line.strip()))\n    scored.sort(key=lambda item: (-item[0], item[1]))\n    snippets = []\n    seen = set()\n    for score, line_no, line in scored:\n        if line in seen:\n            continue\n        seen.add(line)\n        snippets.append(f\"  L{line_no}: {line[:SNIPPET_CHARS]}\")  # noqa: UP032\n        if len(snippets) >= limit:\n            break\n    return snippets\n",
+      "unparsed": 0,
+      "output": ""
+    },
+    {
+      "id": "locate_hint-003",
+      "family": "locate_hint",
+      "function": "line_score",
+      "pass": false,
+      "rounds": 1,
+      "candidates": 1,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 2,
+          "failed": 3,
+          "source_chars": 688
+        }
+      ],
+      "final_passed": 2,
+      "final_failed": 3,
+      "final_source": "def line_score(line, keywords):\n    \"\"\"Puntua una linea por relevancia para el issue.\n\n    Una definicion (`def`/`class`) que contiene una palabra clave vale mas que\n    una mencion en un comentario: el agente debe editar el simbolo, no el texto\n    que lo describe. No usa modelos ni red; es determinista.\n    \"\"\"\n    stripped = line.strip()\n    if not stripped:\n        return None\n    lowered = stripped.lower()\n    hits = sum(1 for keyword in keywords if keyword in lowered)\n    if hits == 0:\n        return 0\n    score = hits * 2\n    if lowered.startswith(DEFINITION_PREFIXes):\n        score += 3\n    elif lowered.startswith((' ', '\"\"\"', \"'''\")):\n        score -= 1\n    return score\n",
+      "unparsed": 0,
+      "output": "     if lowered.startswith(DEFINITION_PREFIXes):\n                              ^^^^^^^^^^^^^^^^^^^\nE       NameError: name 'DEFINITION_PREFIXes' is not defined\n\nlocate_hint.py:96: NameError\n=========================== short test summary info ============================\nFAILED test_locate_hint.py::LocateHintTests::test_agentless_best_line_prefers_a_definition_over_a_comment\nFAILED test_locate_hint.py::LocateHintTests::test_best_snippets_prefers_definition_and_deduplicates\nFAILED test_locate_hint.py::LocateHintTests::test_definition_is_shown_before_a_lexical_mention\n3 failed, 2 passed in 1.37s\n"
+    },
+    {
+      "id": "locate_hint-005",
+      "family": "locate_hint",
+      "function": "line_score",
+      "pass": false,
+      "rounds": 1,
+      "candidates": 1,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 1,
+          "failed": 4,
+          "source_chars": 688
+        }
+      ],
+      "final_passed": 1,
+      "final_failed": 4,
+      "final_source": "def line_score(line, keywords):\n    \"\"\"Puntua una linea por relevancia para el issue.\n\n    Una definicion (`def`/`class`) que contiene una palabra clave vale mas que\n    una mencion en un comentario: el agente debe editar el simbolo, no el texto\n    que lo describe. No usa modelos ni red; es determinista.\n    \"\"\"\n    stripped = line.strip()\n    if not stripped:\n        return 0\n    lowered = stripped.lower()\n    hits = sum(1 for keyword in keywords if keyword in lowered)\n    if hits == 0:\n        return None\n    score = hits * 2\n    if lowered.startswith(DEFINITION_PREFIXes):\n        score += 3\n    elif lowered.startswith((\"#\", '\"\"\"', \"'''\")):\n        score -= 1\n    return score\n",
+      "unparsed": 0,
+      "output": "E       NameError: name 'DEFINITION_PREFIXes' is not defined\n\nlocate_hint.py:96: NameError\n=========================== short test summary info ============================\nFAILED test_locate_hint.py::LocateHintTests::test_agentless_best_line_falls_back_to_the_first_line\nFAILED test_locate_hint.py::LocateHintTests::test_agentless_best_line_prefers_a_definition_over_a_comment\nFAILED test_locate_hint.py::LocateHintTests::test_best_snippets_prefers_definition_and_deduplicates\nFAILED test_locate_hint.py::LocateHintTests::test_definition_is_shown_before_a_lexical_mention\n4 failed, 1 passed in 1.36s\n"
+    },
+    {
+      "id": "locate_hint-007",
+      "family": "locate_hint",
+      "function": "best_snippets",
+      "pass": false,
+      "rounds": 1,
+      "candidates": 1,
+      "history": [
+        {
+          "round": 0,
+          "ok": false,
+          "passed": 3,
+          "failed": 2,
+          "source_chars": 674
+        }
+      ],
+      "final_passed": 3,
+      "final_failed": 2,
+      "final_source": "def best_snippets(text, keywords, limit=MAX_SNIPPETS):\n    \"\"\"Devuelve las lineas con mayor puntuacion, sin repetir texto.\"\"\"\n    scored = []\n    for line_no, line in enumerate(text.splitlines(), 1):\n        score = line_score(line, keywords)\n        if score < 0:\n            scored.append((score, line_no, line.strip()))\n    scored.sort(key=lambda item: (-item[0], item[1]))\n    snippets = []\n    seen = set()\n    for score, line_no, line in scored:\n        if line in seen:\n            continue\n        seen.add(line)\n        snippets.append(f\"  L{line_no}: {line[:SNIPPET_CHARS]}\")  # noqa: UP032\n        if len(snippets) >= limit:\n            break\n    return snippets\n",
+      "unparsed": 0,
+      "output": "ocate_hint.rank(self.root, [\"alpha\"])\n    \n        self.assertEqual(ranked[0][1], \"pkg/core.py\")\n        snippets = ranked[0][2]\n>       self.assertTrue(any(\"def alpha_handler\" in snippet for snippet in snippets))\nE       AssertionError: False is not true\n\ntest_locate_hint.py:58: AssertionError\n=========================== short test summary info ============================\nFAILED test_locate_hint.py::LocateHintTests::test_best_snippets_prefers_definition_and_deduplicates\nFAILED test_locate_hint.py::LocateHintTests::test_definition_is_shown_before_a_lexical_mention\n2 failed, 3 passed in 1.27s\n"
+    },
+    {
+      "id": "locate_hint-009",
+      "family": "locate_hint",
+      "function": "best_snippets",
+      "pass": true,
+      "rounds": 1,
+      "candidates": 1,
+      "history": [
+        {
+          "round": 0,
+          "ok": true,
+          "passed": 5,
+          "failed": 0,
+          "source_chars": 683
+        }
+      ],
+      "final_passed": 5,
+      "final_failed": 0,
+      "final_source": "def best_snippets(text, keywords, limit=MAX_SNIPPETS):\n    \"\"\"Devuelve las lineas con mayor puntuacion, sin repetir texto.\"\"\"\n    scored = []\n    for line_no, line in enumerate(text.splitlines(), 1):\n        score = line_score(line, keywords)\n        if score > 0:\n            scored.append((score, line_no, line.strip()))\n    scored.sort(key=lambda item: (-item[0], item[1]))\n    snippets = []\n    seen = set()\n    for score, line_no, line in scored:\n        if line not in seen:\n            seen.add(line)\n            snippets.append(\"  L{}: {}\".format(line_no, line[:SNIPPET_CHARS]))  # noqa: UP032\n            if len(snippets) >= limit:\n                break\n    return snippets\n",
+      "unparsed": 0,
+      "output": ""
+    }
+  ]
+}

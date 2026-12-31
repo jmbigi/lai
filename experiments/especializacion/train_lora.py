@@ -69,10 +69,52 @@ def read_jsonl(path: Path) -> list[dict]:
             if not line:
                 continue
             row = json.loads(line)
-            if "prompt" not in row or "completion" not in row:
-                raise ValueError(f"{path}:{line_no}: falta prompt o completion")
+            has_messages = isinstance(row.get("messages"), list) and row["messages"]
+            if not has_messages and ("prompt" not in row or "completion" not in row):
+                raise ValueError(
+                    f"{path}:{line_no}: falta prompt/completion o messages"
+                )
             rows.append(row)
     return rows
+
+
+def multiturn_labels(tokenizer, messages, max_seq_len):
+    """Etiquetas multi-turno: solo los turnos `assistant` reciben gradiente.
+
+    Motivo (2026-12-25): MenteE Code 3B aplico perdida a todos los roles y su
+    HumanEval cayo de 94,0 % a 50,0 %. En trayectorias, las salidas de
+    herramientas son contexto, no objetivo. Aqui se enmascaran con -100.
+    """
+    full_text = tokenizer.apply_chat_template(messages, tokenize=False)
+    full_ids = tokenizer(full_text, add_special_tokens=False)["input_ids"]
+    labels = [-100] * len(full_ids)
+    spans = 0
+    for index, message in enumerate(messages):
+        if message.get("role") != "assistant":
+            continue
+        prefix = tokenizer.apply_chat_template(
+            messages[:index], tokenize=False, add_generation_prompt=True
+        )
+        upto = tokenizer.apply_chat_template(messages[: index + 1], tokenize=False)
+        prefix_ids = tokenizer(prefix, add_special_tokens=False)["input_ids"]
+        upto_ids = tokenizer(upto, add_special_tokens=False)["input_ids"]
+        if upto_ids[: len(prefix_ids)] != prefix_ids:
+            continue
+        start = min(len(prefix_ids), len(full_ids))
+        end = min(len(upto_ids), len(full_ids))
+        if start < end:
+            labels[start:end] = full_ids[start:end]
+            spans += 1
+    if len(full_ids) > max_seq_len:
+        full_ids = full_ids[:max_seq_len]
+        labels = labels[:max_seq_len]
+    if spans == 0 or all(label == -100 for label in labels):
+        raise ValueError("trayectoria sin turnos assistant utilizables")
+    return {
+        "input_ids": full_ids,
+        "labels": labels,
+        "attention_mask": [1] * len(full_ids),
+    }
 
 
 class TokenizedDataset(torch.utils.data.Dataset):
@@ -91,7 +133,10 @@ class TokenizedDataset(torch.utils.data.Dataset):
 
     @staticmethod
     def _tokenize(record: dict, tokenizer, max_seq_len: int) -> dict:
+        if isinstance(record.get("messages"), list) and record["messages"]:
+            return multiturn_labels(tokenizer, record["messages"], max_seq_len)
         messages = [{"role": "user", "content": record["prompt"]}]
+
         prompt_text = tokenizer.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=True
         )
@@ -175,6 +220,19 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--rank", type=int, default=16)
     parser.add_argument("--alpha", type=int, default=32)
     parser.add_argument("--dropout", type=float, default=0.05)
+    parser.add_argument(
+        "--target-modules",
+        default="q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj",
+        help="Módulos que reciben LoRA, separados por coma (default: todas las lineales)",
+    )
+    parser.add_argument(
+        "--layers-to-transform",
+        default="",
+        help=(
+            "Capas transformer que reciben LoRA: '16-23', '12,14,16' o vacío "
+            "para todas. Permite la ablación de capas del servicio (Regla 30)"
+        ),
+    )
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--warmup-steps", type=int, default=1)
     parser.add_argument("--max-seq-len", type=int, default=512)
@@ -189,6 +247,39 @@ def parse_args() -> argparse.Namespace:
         "--no-gradient-checkpointing",
         action="store_true",
         help="desactiva checkpointing de gradientes (más rápido, más RAM)",
+    )
+    parser.add_argument(
+        "--eval-steps",
+        type=int,
+        default=0,
+        help="Evaluar cada N pasos (0 = por época). Implica guardar checkpoints.",
+    )
+    parser.add_argument(
+        "--save-steps",
+        type=int,
+        default=0,
+        help="Guardar checkpoint cada N pasos (0 = por época).",
+    )
+    parser.add_argument(
+        "--eval-max-samples",
+        type=int,
+        default=0,
+        help="Usar solo los primeros N ejemplos de validación (0 = todos).",
+    )
+    parser.add_argument(
+        "--early-stopping-patience",
+        type=int,
+        default=1,
+        help="Paciencia de early stopping sobre eval_loss.",
+    )
+    parser.add_argument(
+        "--eval-batch-size",
+        type=int,
+        default=1,
+        help=(
+            "Batch de evaluación; 1 evita OOM en GPUs de 8 GB al evaluar "
+            "secuencias largas (el batch de train ya es 1)"
+        ),
     )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--threads", type=int, default=8)
@@ -208,7 +299,48 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="QLoRA: carga el modelo base en 4-bit NF4 (para 3B en GPUs de 8 GB)",
     )
+    parser.add_argument(
+        "--trainable-only",
+        action="store_true",
+        help=(
+            "Construye el modelo+LoRA y emite trainable_params/total_params "
+            "sin entrenar (preflight de capacidad del servicio)"
+        ),
+    )
     return parser.parse_args()
+
+
+def parse_layers(spec: str) -> list[int] | None:
+    """Convierte '16-23' o '12,14,16' en índices; vacío significa todas."""
+    spec = spec.strip()
+    if not spec:
+        return None
+    layers: set[int] = set()
+    for raw_chunk in spec.split(","):
+        chunk = raw_chunk.strip()
+        if not chunk:
+            raise SystemExit(
+                "--layers-to-transform inválido: tramo vacío "
+                f"en {spec!r} (usa '16-23' o '12,14,16')"
+            )
+        try:
+            if "-" in chunk:
+                start, end = chunk.split("-", 1)
+                first, last = int(start), int(end)
+                if first < 0 or last < first:
+                    raise ValueError(chunk)
+                layers.update(range(first, last + 1))
+            else:
+                value = int(chunk)
+                if value < 0:
+                    raise ValueError(chunk)
+                layers.add(value)
+        except ValueError as exc:
+            raise SystemExit(
+                "--layers-to-transform inválido: "
+                f"{chunk!r} (usa '16-23' o '12,14,16')"
+            ) from exc
+    return sorted(layers) if layers else None
 
 
 def main() -> int:
@@ -281,22 +413,24 @@ def main() -> int:
             gradient_checkpointing_kwargs={"use_reentrant": False}
         )
 
-    lora = LoraConfig(
-        task_type=TaskType.CAUSAL_LM,
-        r=args.rank,
-        lora_alpha=args.alpha,
-        lora_dropout=args.dropout,
-        bias="none",
-        target_modules=[
-            "q_proj",
-            "k_proj",
-            "v_proj",
-            "o_proj",
-            "gate_proj",
-            "up_proj",
-            "down_proj",
-        ],
-    )
+    target_modules = [
+        module.strip() for module in args.target_modules.split(",") if module.strip()
+    ]
+    if not target_modules:
+        raise SystemExit("--target-modules no puede quedar vacío")
+    layers_to_transform = parse_layers(args.layers_to_transform)
+    lora_kwargs = {
+        "task_type": TaskType.CAUSAL_LM,
+        "r": args.rank,
+        "lora_alpha": args.alpha,
+        "lora_dropout": args.dropout,
+        "bias": "none",
+        "target_modules": target_modules,
+    }
+    if layers_to_transform is not None:
+        lora_kwargs["layers_to_transform"] = layers_to_transform
+        lora_kwargs["layers_pattern"] = "layers"
+    lora = LoraConfig(**lora_kwargs)
     if args.resume_adapter:
         resume_path = Path(args.resume_adapter).resolve()
         if not resume_path.exists():
@@ -306,6 +440,16 @@ def main() -> int:
         model = get_peft_model(model, lora)
     model.enable_input_require_grads()
     model.print_trainable_parameters()
+    if args.trainable_only:
+        trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+        total = sum(p.numel() for p in model.parameters())
+        print(
+            json.dumps(
+                {"trainable_params": int(trainable), "total_params": int(total)},
+                ensure_ascii=False,
+            )
+        )
+        return 0
 
     out_path.mkdir(parents=True, exist_ok=True)
     training_args = TrainingArguments(
@@ -313,6 +457,7 @@ def main() -> int:
         num_train_epochs=args.epochs,
         max_steps=args.max_steps,
         per_device_train_batch_size=args.batch_size,
+        per_device_eval_batch_size=max(1, args.eval_batch_size),
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
         warmup_steps=args.warmup_steps,
@@ -335,10 +480,19 @@ def main() -> int:
     val_dataset = None
     if args.val:
         val_rows = read_jsonl(Path(args.val).resolve())
+        if args.eval_max_samples > 0:
+            val_rows = val_rows[: args.eval_max_samples]
         val_dataset = TokenizedDataset(val_rows, tokenizer, args.max_seq_len)
-        training_args.eval_strategy = "epoch"
-        training_args.save_strategy = "epoch"
-        training_args.save_total_limit = 2
+        step = args.eval_steps or args.save_steps
+        if step > 0:
+            training_args.eval_strategy = "steps"
+            training_args.eval_steps = step
+            training_args.save_strategy = "steps"
+            training_args.save_steps = step
+        else:
+            training_args.eval_strategy = "epoch"
+            training_args.save_strategy = "epoch"
+        training_args.save_total_limit = 3
         training_args.load_best_model_at_end = True
         training_args.metric_for_best_model = "eval_loss"
         training_args.greater_is_better = False
@@ -350,7 +504,11 @@ def main() -> int:
         train_dataset=dataset,
         eval_dataset=val_dataset,
         data_collator=make_collator(tokenizer.pad_token_id),
-        callbacks=[EarlyStoppingCallback(early_stopping_patience=1)] if args.val else None,
+        callbacks=(
+            [EarlyStoppingCallback(early_stopping_patience=max(1, args.early_stopping_patience))]
+            if args.val
+            else None
+        ),
     )
 
     started = time.perf_counter()
@@ -382,6 +540,8 @@ def main() -> int:
             "rank": args.rank,
             "alpha": args.alpha,
             "dropout": args.dropout,
+            "target_modules": target_modules,
+            "layers_to_transform": layers_to_transform,
             "learning_rate": args.lr,
             "warmup_steps": args.warmup_steps,
             "epochs": args.epochs,
@@ -389,6 +549,10 @@ def main() -> int:
             "max_seq_len": args.max_seq_len,
             "per_device_train_batch_size": args.batch_size,
             "gradient_accumulation_steps": args.grad_accum,
+            "eval_batch_size": max(1, args.eval_batch_size),
+            "eval_steps": args.eval_steps,
+            "save_steps": args.save_steps,
+            "eval_max_samples": args.eval_max_samples,
             "effective_batch_size": args.batch_size * args.grad_accum,
             "gradient_checkpointing": use_gradient_checkpointing,
             "seed": args.seed,

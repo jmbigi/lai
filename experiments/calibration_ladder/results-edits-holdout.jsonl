@@ -1,0 +1,7 @@
+{"id": "merge_ab_arms-merge-L1", "level": 1, "model": "lai-edits-3b", "http": 200, "status": "falla", "passed": false}
+{"id": "merge_ab_arms-merge-L2", "level": 2, "model": "lai-edits-3b", "http": 200, "status": "falla", "passed": false}
+{"id": "merge_ab_arms-merge-L3", "level": 3, "model": "lai-edits-3b", "http": 200, "status": "falla", "passed": false}
+{"id": "evaluate_localizer-wilson_interval-L1", "level": 1, "model": "lai-edits-3b", "http": 200, "status": "pasa", "passed": true}
+{"id": "evaluate_localizer-wilson_interval-L2", "level": 2, "model": "lai-edits-3b", "http": 200, "status": "falla", "passed": false}
+{"id": "evaluate_localizer-wilson_interval-L3", "level": 3, "model": "lai-edits-3b", "http": 200, "status": "falla", "passed": false}
+{"id": "evaluate_localizer-rank_of_first_gold-L1", "level": 1, "model": "lai-edits-3b", "http": 200, "status": "pasa", "passed": true}

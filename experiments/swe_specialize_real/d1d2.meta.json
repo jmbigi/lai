@@ -1,0 +1,21 @@
+{
+  "source": "p5_train enriquecido D1+D2",
+  "selected": 114,
+  "built": 98,
+  "train": 78,
+  "val": 20,
+  "per_repo": {
+    "PrefectHQ/prefect": 12,
+    "celery/celery": 14,
+    "conan-io/conan": 13,
+    "conda/conda": 15,
+    "dagster-io/dagster": 12,
+    "docker/compose": 11,
+    "explosion/spaCy": 9,
+    "gitpython-developers/GitPython": 12
+  },
+  "with_function": 81,
+  "with_public_tests": 48,
+  "train_sha256": "a14cc519a2f1550aeebcd12082cfda23bdb1941a577017d14cc1a89a3d390d75",
+  "val_sha256": "7606eef4dbbff95d56abe6580dc6fad1657b763f723d39fb651f5ac260a752ca"
+}

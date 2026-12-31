@@ -1,0 +1,733 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": "experiments/ai_advanced/adapter",
+  "tasks": "/home/kubuntu/lai/experiments/ai_advanced/test_tasks.json",
+  "load_in_4bit": true,
+  "n": 96,
+  "passed": 96,
+  "pass_rate": 1.0,
+  "by_family": {
+    "softmax": {
+      "n": 8,
+      "pass": 8
+    },
+    "mlp_forward": {
+      "n": 8,
+      "pass": 8
+    },
+    "relu_backward": {
+      "n": 8,
+      "pass": 8
+    },
+    "cross_entropy": {
+      "n": 8,
+      "pass": 8
+    },
+    "conv2d_valid": {
+      "n": 8,
+      "pass": 8
+    },
+    "layernorm_forward": {
+      "n": 8,
+      "pass": 8
+    },
+    "attention_scores": {
+      "n": 8,
+      "pass": 8
+    },
+    "precision_recall_f1": {
+      "n": 8,
+      "pass": 8
+    },
+    "sgd_step": {
+      "n": 8,
+      "pass": 8
+    },
+    "max_pool2d": {
+      "n": 8,
+      "pass": 8
+    },
+    "linear_forward": {
+      "n": 8,
+      "pass": 8
+    },
+    "positional_encoding": {
+      "n": 8,
+      "pass": 8
+    }
+  },
+  "rows": [
+    {
+      "id": "softmax-x05",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-x02",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-x04",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "cross_entropy-x04",
+      "family": "cross_entropy",
+      "pass": true,
+      "code": "import math\n\ndef cross_entropy(logits, target):\n    m = max(logits)\n    ex = [math.exp(v - m) for v in logits]\n    s = sum(ex)\n    return -(math.log(ex[target]) - math.log(s))\n",
+      "check_output": ""
+    },
+    {
+      "id": "conv2d_valid-x05",
+      "family": "conv2d_valid",
+      "pass": true,
+      "code": "def conv2d_valid(image, kernel):\n    h, w = len(image), len(image[0])\n    kh, kw = len(kernel), len(kernel[0])\n    out = []\n    for i in range(h - kh + 1):\n        row = []\n        for j in range(w - kw + 1):\n            total = 0.0\n            for a in range(kh):\n                for b in range(kw):\n                    total += image[i + a][j + b] * kernel[a][b]\n            row.append(total)\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-x07",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-x03",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "attention_scores-x01",
+      "family": "attention_scores",
+      "pass": true,
+      "code": "import math\n\ndef attention_scores(q, k):\n    d = len(q[0])\n    scale = 1.0 / math.sqrt(d)\n    return [\n        [sum(q[i][t] * k[j][t] for t in range(d)) * scale for j in range(len(k))]\n        for i in range(len(q))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "precision_recall_f1-x06",
+      "family": "precision_recall_f1",
+      "pass": true,
+      "code": "def precision_recall_f1(y_true, y_pred):\n    tp = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 1)\n    fp = sum(1 for t, p in zip(y_true, y_pred) if t == 0 and p == 1)\n    fn = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 0)\n    precision = tp / (tp + fp) if tp + fp else 0.0\n    recall = tp / (tp + fn) if tp + fn else 0.0\n    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0\n    return [precision, recall, f1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-x04",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "attention_scores-x00",
+      "family": "attention_scores",
+      "pass": true,
+      "code": "import math\n\ndef attention_scores(q, k):\n    d = len(q[0])\n    scale = 1.0 / math.sqrt(d)\n    return [\n        [sum(q[i][t] * k[j][t] for t in range(d)) * scale for j in range(len(k))]\n        for i in range(len(q))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-x07",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "conv2d_valid-x04",
+      "family": "conv2d_valid",
+      "pass": true,
+      "code": "def conv2d_valid(image, kernel):\n    h, w = len(image), len(image[0])\n    kh, kw = len(kernel), len(kernel[0])\n    out = []\n    for i in range(h - kh + 1):\n        row = []\n        for j in range(w - kw + 1):\n            total = 0.0\n            for a in range(kh):\n                for b in range(kw):\n                    total += image[i + a][j + b] * kernel[a][b]\n            row.append(total)\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-x06",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "attention_scores-x03",
+      "family": "attention_scores",
+      "pass": true,
+      "code": "import math\n\ndef attention_scores(q, k):\n    d = len(q[0])\n    scale = 1.0 / math.sqrt(d)\n    return [\n        [sum(q[i][t] * k[j][t] for t in range(d)) * scale for j in range(len(k))]\n        for i in range(len(q))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "max_pool2d-x05",
+      "family": "max_pool2d",
+      "pass": true,
+      "code": "def max_pool2d(image):\n    h, w = len(image), len(image[0])\n    out = []\n    for i in range(0, h, 2):\n        row = []\n        for j in range(0, w, 2):\n            row.append(max(image[i][j], image[i][j + 1], image[i + 1][j], image[i + 1][j + 1]))\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "conv2d_valid-x02",
+      "family": "conv2d_valid",
+      "pass": true,
+      "code": "def conv2d_valid(image, kernel):\n    h, w = len(image), len(image[0])\n    kh, kw = len(kernel), len(kernel[0])\n    out = []\n    for i in range(h - kh + 1):\n        row = []\n        for j in range(w - kw + 1):\n            total = 0.0\n            for a in range(kh):\n                for b in range(kw):\n                    total += image[i + a][j + b] * kernel[a][b]\n            row.append(total)\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-x05",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "positional_encoding-x03",
+      "family": "positional_encoding",
+      "pass": true,
+      "code": "import math\n\ndef positional_encoding(seq_len, d_model):\n    pe = []\n    for pos in range(seq_len):\n        row = []\n        for i in range(d_model):\n            if i % 2 == 0:\n                row.append(math.sin(pos / (10000 ** (i / d_model))))\n            else:\n                row.append(math.cos(pos / (10000 ** ((i - 1) / d_model))))\n        pe.append(row)\n    return pe\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-x02",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-x03",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-x05",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-x06",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "cross_entropy-x03",
+      "family": "cross_entropy",
+      "pass": true,
+      "code": "import math\n\ndef cross_entropy(logits, target):\n    m = max(logits)\n    ex = [math.exp(v - m) for v in logits]\n    s = sum(ex)\n    return -(math.log(ex[target]) - math.log(s))\n",
+      "check_output": ""
+    },
+    {
+      "id": "conv2d_valid-x06",
+      "family": "conv2d_valid",
+      "pass": true,
+      "code": "def conv2d_valid(image, kernel):\n    h, w = len(image), len(image[0])\n    kh, kw = len(kernel), len(kernel[0])\n    out = []\n    for i in range(h - kh + 1):\n        row = []\n        for j in range(w - kw + 1):\n            total = 0.0\n            for a in range(kh):\n                for b in range(kw):\n                    total += image[i + a][j + b] * kernel[a][b]\n            row.append(total)\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-x06",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-x05",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-x01",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "conv2d_valid-x03",
+      "family": "conv2d_valid",
+      "pass": true,
+      "code": "def conv2d_valid(image, kernel):\n    h, w = len(image), len(image[0])\n    kh, kw = len(kernel), len(kernel[0])\n    out = []\n    for i in range(h - kh + 1):\n        row = []\n        for j in range(w - kw + 1):\n            total = 0.0\n            for a in range(kh):\n                for b in range(kw):\n                    total += image[i + a][j + b] * kernel[a][b]\n            row.append(total)\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "conv2d_valid-x07",
+      "family": "conv2d_valid",
+      "pass": true,
+      "code": "def conv2d_valid(image, kernel):\n    h, w = len(image), len(image[0])\n    kh, kw = len(kernel), len(kernel[0])\n    out = []\n    for i in range(h - kh + 1):\n        row = []\n        for j in range(w - kw + 1):\n            total = 0.0\n            for a in range(kh):\n                for b in range(kw):\n                    total += image[i + a][j + b] * kernel[a][b]\n            row.append(total)\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "cross_entropy-x06",
+      "family": "cross_entropy",
+      "pass": true,
+      "code": "import math\n\ndef cross_entropy(logits, target):\n    m = max(logits)\n    ex = [math.exp(v - m) for v in logits]\n    s = sum(ex)\n    return -(math.log(ex[target]) - math.log(s))\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-x04",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-x01",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-x02",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "cross_entropy-x05",
+      "family": "cross_entropy",
+      "pass": true,
+      "code": "import math\n\ndef cross_entropy(logits, target):\n    m = max(logits)\n    ex = [math.exp(v - m) for v in logits]\n    s = sum(ex)\n    return -(math.log(ex[target]) - math.log(s))\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-x00",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "attention_scores-x07",
+      "family": "attention_scores",
+      "pass": true,
+      "code": "import math\n\ndef attention_scores(q, k):\n    d = len(q[0])\n    scale = 1.0 / math.sqrt(d)\n    return [\n        [sum(q[i][t] * k[j][t] for t in range(d)) * scale for j in range(len(k))]\n        for i in range(len(q))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-x01",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "positional_encoding-x00",
+      "family": "positional_encoding",
+      "pass": true,
+      "code": "import math\n\ndef positional_encoding(seq_len, d_model):\n    pe = []\n    for pos in range(seq_len):\n        row = []\n        for i in range(d_model):\n            if i % 2 == 0:\n                row.append(math.sin(pos / (10000 ** (i / d_model))))\n            else:\n                row.append(math.cos(pos / (10000 ** ((i - 1) / d_model))))\n        pe.append(row)\n    return pe\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-x00",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "max_pool2d-x00",
+      "family": "max_pool2d",
+      "pass": true,
+      "code": "def max_pool2d(image):\n    h, w = len(image), len(image[0])\n    out = []\n    for i in range(0, h, 2):\n        row = []\n        for j in range(0, w, 2):\n            row.append(max(image[i][j], image[i][j + 1], image[i + 1][j], image[i + 1][j + 1]))\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "conv2d_valid-x01",
+      "family": "conv2d_valid",
+      "pass": true,
+      "code": "def conv2d_valid(image, kernel):\n    h, w = len(image), len(image[0])\n    kh, kw = len(kernel), len(kernel[0])\n    out = []\n    for i in range(h - kh + 1):\n        row = []\n        for j in range(w - kw + 1):\n            total = 0.0\n            for a in range(kh):\n                for b in range(kw):\n                    total += image[i + a][j + b] * kernel[a][b]\n            row.append(total)\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-x06",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-x00",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "max_pool2d-x01",
+      "family": "max_pool2d",
+      "pass": true,
+      "code": "def max_pool2d(image):\n    h, w = len(image), len(image[0])\n    out = []\n    for i in range(0, h, 2):\n        row = []\n        for j in range(0, w, 2):\n            row.append(max(image[i][j], image[i][j + 1], image[i + 1][j], image[i + 1][j + 1]))\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "precision_recall_f1-x02",
+      "family": "precision_recall_f1",
+      "pass": true,
+      "code": "def precision_recall_f1(y_true, y_pred):\n    tp = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 1)\n    fp = sum(1 for t, p in zip(y_true, y_pred) if t == 0 and p == 1)\n    fn = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 0)\n    precision = tp / (tp + fp) if tp + fp else 0.0\n    recall = tp / (tp + fn) if tp + fn else 0.0\n    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0\n    return [precision, recall, f1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "precision_recall_f1-x04",
+      "family": "precision_recall_f1",
+      "pass": true,
+      "code": "def precision_recall_f1(y_true, y_pred):\n    tp = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 1)\n    fp = sum(1 for t, p in zip(y_true, y_pred) if t == 0 and p == 1)\n    fn = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 0)\n    precision = tp / (tp + fp) if tp + fp else 0.0\n    recall = tp / (tp + fn) if tp + fn else 0.0\n    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0\n    return [precision, recall, f1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-x07",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "positional_encoding-x05",
+      "family": "positional_encoding",
+      "pass": true,
+      "code": "import math\n\ndef positional_encoding(seq_len, d_model):\n    pe = []\n    for pos in range(seq_len):\n        row = []\n        for i in range(d_model):\n            if i % 2 == 0:\n                row.append(math.sin(pos / (10000 ** (i / d_model))))\n            else:\n                row.append(math.cos(pos / (10000 ** ((i - 1) / d_model))))\n        pe.append(row)\n    return pe\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-x06",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-x03",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "conv2d_valid-x00",
+      "family": "conv2d_valid",
+      "pass": true,
+      "code": "def conv2d_valid(image, kernel):\n    h, w = len(image), len(image[0])\n    kh, kw = len(kernel), len(kernel[0])\n    out = []\n    for i in range(h - kh + 1):\n        row = []\n        for j in range(w - kw + 1):\n            total = 0.0\n            for a in range(kh):\n                for b in range(kw):\n                    total += image[i + a][j + b] * kernel[a][b]\n            row.append(total)\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "positional_encoding-x02",
+      "family": "positional_encoding",
+      "pass": true,
+      "code": "import math\n\ndef positional_encoding(seq_len, d_model):\n    pe = []\n    for pos in range(seq_len):\n        row = []\n        for i in range(d_model):\n            if i % 2 == 0:\n                row.append(math.sin(pos / (10000 ** (i / d_model))))\n            else:\n                row.append(math.cos(pos / (10000 ** ((i - 1) / d_model))))\n        pe.append(row)\n    return pe\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-x05",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-x03",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-x04",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-x06",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "precision_recall_f1-x03",
+      "family": "precision_recall_f1",
+      "pass": true,
+      "code": "def precision_recall_f1(y_true, y_pred):\n    tp = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 1)\n    fp = sum(1 for t, p in zip(y_true, y_pred) if t == 0 and p == 1)\n    fn = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 0)\n    precision = tp / (tp + fp) if tp + fp else 0.0\n    recall = tp / (tp + fn) if tp + fn else 0.0\n    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0\n    return [precision, recall, f1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "attention_scores-x06",
+      "family": "attention_scores",
+      "pass": true,
+      "code": "import math\n\ndef attention_scores(q, k):\n    d = len(q[0])\n    scale = 1.0 / math.sqrt(d)\n    return [\n        [sum(q[i][t] * k[j][t] for t in range(d)) * scale for j in range(len(k))]\n        for i in range(len(q))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "max_pool2d-x07",
+      "family": "max_pool2d",
+      "pass": true,
+      "code": "def max_pool2d(image):\n    h, w = len(image), len(image[0])\n    out = []\n    for i in range(0, h, 2):\n        row = []\n        for j in range(0, w, 2):\n            row.append(max(image[i][j], image[i][j + 1], image[i + 1][j], image[i + 1][j + 1]))\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-x02",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "precision_recall_f1-x05",
+      "family": "precision_recall_f1",
+      "pass": true,
+      "code": "def precision_recall_f1(y_true, y_pred):\n    tp = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 1)\n    fp = sum(1 for t, p in zip(y_true, y_pred) if t == 0 and p == 1)\n    fn = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 0)\n    precision = tp / (tp + fp) if tp + fp else 0.0\n    recall = tp / (tp + fn) if tp + fn else 0.0\n    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0\n    return [precision, recall, f1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-x02",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "cross_entropy-x07",
+      "family": "cross_entropy",
+      "pass": true,
+      "code": "import math\n\ndef cross_entropy(logits, target):\n    m = max(logits)\n    ex = [math.exp(v - m) for v in logits]\n    s = sum(ex)\n    return -(math.log(ex[target]) - math.log(s))\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-x04",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "max_pool2d-x06",
+      "family": "max_pool2d",
+      "pass": true,
+      "code": "def max_pool2d(image):\n    h, w = len(image), len(image[0])\n    out = []\n    for i in range(0, h, 2):\n        row = []\n        for j in range(0, w, 2):\n            row.append(max(image[i][j], image[i][j + 1], image[i + 1][j], image[i + 1][j + 1]))\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "positional_encoding-x01",
+      "family": "positional_encoding",
+      "pass": true,
+      "code": "import math\n\ndef positional_encoding(seq_len, d_model):\n    pe = []\n    for pos in range(seq_len):\n        row = []\n        for i in range(d_model):\n            if i % 2 == 0:\n                row.append(math.sin(pos / (10000 ** (i / d_model))))\n            else:\n                row.append(math.cos(pos / (10000 ** ((i - 1) / d_model))))\n        pe.append(row)\n    return pe\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-x07",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-x01",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "cross_entropy-x02",
+      "family": "cross_entropy",
+      "pass": true,
+      "code": "import math\n\ndef cross_entropy(logits, target):\n    m = max(logits)\n    ex = [math.exp(v - m) for v in logits]\n    s = sum(ex)\n    return -(math.log(ex[target]) - math.log(s))\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-x00",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "cross_entropy-x00",
+      "family": "cross_entropy",
+      "pass": true,
+      "code": "import math\n\ndef cross_entropy(logits, target):\n    m = max(logits)\n    ex = [math.exp(v - m) for v in logits]\n    s = sum(ex)\n    return -(math.log(ex[target]) - math.log(s))\n",
+      "check_output": ""
+    },
+    {
+      "id": "precision_recall_f1-x07",
+      "family": "precision_recall_f1",
+      "pass": true,
+      "code": "def precision_recall_f1(y_true, y_pred):\n    tp = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 1)\n    fp = sum(1 for t, p in zip(y_true, y_pred) if t == 0 and p == 1)\n    fn = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 0)\n    precision = tp / (tp + fp) if tp + fp else 0.0\n    recall = tp / (tp + fn) if tp + fn else 0.0\n    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0\n    return [precision, recall, f1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "positional_encoding-x07",
+      "family": "positional_encoding",
+      "pass": true,
+      "code": "import math\n\ndef positional_encoding(seq_len, d_model):\n    pe = []\n    for pos in range(seq_len):\n        row = []\n        for i in range(d_model):\n            if i % 2 == 0:\n                row.append(math.sin(pos / (10000 ** (i / d_model))))\n            else:\n                row.append(math.cos(pos / (10000 ** ((i - 1) / d_model))))\n        pe.append(row)\n    return pe\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-x03",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "max_pool2d-x04",
+      "family": "max_pool2d",
+      "pass": true,
+      "code": "def max_pool2d(image):\n    h, w = len(image), len(image[0])\n    out = []\n    for i in range(0, h, 2):\n        row = []\n        for j in range(0, w, 2):\n            row.append(max(image[i][j], image[i][j + 1], image[i + 1][j], image[i + 1][j + 1]))\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-x01",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "max_pool2d-x03",
+      "family": "max_pool2d",
+      "pass": true,
+      "code": "def max_pool2d(image):\n    h, w = len(image), len(image[0])\n    out = []\n    for i in range(0, h, 2):\n        row = []\n        for j in range(0, w, 2):\n            row.append(max(image[i][j], image[i][j + 1], image[i + 1][j], image[i + 1][j + 1]))\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-x07",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "positional_encoding-x06",
+      "family": "positional_encoding",
+      "pass": true,
+      "code": "import math\n\ndef positional_encoding(seq_len, d_model):\n    pe = []\n    for pos in range(seq_len):\n        row = []\n        for i in range(d_model):\n            if i % 2 == 0:\n                row.append(math.sin(pos / (10000 ** (i / d_model))))\n            else:\n                row.append(math.cos(pos / (10000 ** ((i - 1) / d_model))))\n        pe.append(row)\n    return pe\n",
+      "check_output": ""
+    },
+    {
+      "id": "attention_scores-x04",
+      "family": "attention_scores",
+      "pass": true,
+      "code": "import math\n\ndef attention_scores(q, k):\n    d = len(q[0])\n    scale = 1.0 / math.sqrt(d)\n    return [\n        [sum(q[i][t] * k[j][t] for t in range(d)) * scale for j in range(len(k))]\n        for i in range(len(q))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "cross_entropy-x01",
+      "family": "cross_entropy",
+      "pass": true,
+      "code": "import math\n\ndef cross_entropy(logits, target):\n    m = max(logits)\n    ex = [math.exp(v - m) for v in logits]\n    s = sum(ex)\n    return -(math.log(ex[target]) - math.log(s))\n",
+      "check_output": ""
+    },
+    {
+      "id": "attention_scores-x05",
+      "family": "attention_scores",
+      "pass": true,
+      "code": "import math\n\ndef attention_scores(q, k):\n    d = len(q[0])\n    scale = 1.0 / math.sqrt(d)\n    return [\n        [sum(q[i][t] * k[j][t] for t in range(d)) * scale for j in range(len(k))]\n        for i in range(len(q))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-x00",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "precision_recall_f1-x00",
+      "family": "precision_recall_f1",
+      "pass": true,
+      "code": "def precision_recall_f1(y_true, y_pred):\n    tp = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 1)\n    fp = sum(1 for t, p in zip(y_true, y_pred) if t == 0 and p == 1)\n    fn = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 0)\n    precision = tp / (tp + fp) if tp + fp else 0.0\n    recall = tp / (tp + fn) if tp + fn else 0.0\n    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0\n    return [precision, recall, f1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-x00",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "max_pool2d-x02",
+      "family": "max_pool2d",
+      "pass": true,
+      "code": "def max_pool2d(image):\n    h, w = len(image), len(image[0])\n    out = []\n    for i in range(0, h, 2):\n        row = []\n        for j in range(0, w, 2):\n            row.append(max(image[i][j], image[i][j + 1], image[i + 1][j], image[i + 1][j + 1]))\n        out.append(row)\n    return out\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-x04",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-x02",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "precision_recall_f1-x01",
+      "family": "precision_recall_f1",
+      "pass": true,
+      "code": "def precision_recall_f1(y_true, y_pred):\n    tp = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 1)\n    fp = sum(1 for t, p in zip(y_true, y_pred) if t == 0 and p == 1)\n    fn = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 0)\n    precision = tp / (tp + fp) if tp + fp else 0.0\n    recall = tp / (tp + fn) if tp + fn else 0.0\n    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0\n    return [precision, recall, f1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "positional_encoding-x04",
+      "family": "positional_encoding",
+      "pass": true,
+      "code": "import math\n\ndef positional_encoding(seq_len, d_model):\n    pe = []\n    for pos in range(seq_len):\n        row = []\n        for i in range(d_model):\n            if i % 2 == 0:\n                row.append(math.sin(pos / (10000 ** (i / d_model))))\n            else:\n                row.append(math.cos(pos / (10000 ** ((i - 1) / d_model))))\n        pe.append(row)\n    return pe\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-x07",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-x05",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-x01",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-x03",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "attention_scores-x02",
+      "family": "attention_scores",
+      "pass": true,
+      "code": "import math\n\ndef attention_scores(q, k):\n    d = len(q[0])\n    scale = 1.0 / math.sqrt(d)\n    return [\n        [sum(q[i][t] * k[j][t] for t in range(d)) * scale for j in range(len(k))]\n        for i in range(len(q))\n    ]\n",
+      "check_output": ""
+    }
+  ]
+}

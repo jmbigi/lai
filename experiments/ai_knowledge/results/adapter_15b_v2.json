@@ -1,0 +1,34 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": "experiments/ai_knowledge/adapter_15b_low2",
+  "split": "test",
+  "n": 3,
+  "passed": 2,
+  "pass_rate": 0.6666666666666666,
+  "rows": [
+    {
+      "id": "ai_maxpool2d",
+      "kind": "capa",
+      "pass": true,
+      "generated_chars": 718,
+      "code": "import math\n\ndef maxpool2d(matrix):\n    rows = len(matrix)\n    cols = len(matrix[0])\n    \n    if not (rows % 2 == 0 and cols % 2 == 0):\n        raise ValueError(\"Matrix size must be even.\")\n    \n    reduced_rows = rows // 2\n    reduced_cols = cols // 2\n    \n    result_matrix = []\n    for i in range(reduced_rows):\n        row = []\n        for j in range(reduced_cols):\n            max_val = float('-inf')\n            for k in range(i * 2, min((i + 1) * 2, rows)):\n                for l in range(j * 2, min((j + 1) * 2, cols)):\n                    if matrix[k][l] > max_val:\n                        max_val = matrix[k][l]\n            row.append(max_val)\n        result_matrix.append(row)\n    \n    return result_matrix\n",
+      "check_output": ""
+    },
+    {
+      "id": "ai_layernorm",
+      "kind": "capa",
+      "pass": false,
+      "generated_chars": 149,
+      "code": "import math\n\ndef layernorm(x, eps=1e-5):\n    mean = x.mean(axis=0)\n    std = (x - mean).pow(2).mean(axis=0).sqrt() + eps\n    return (x - mean) / std\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/eval_ai_layernorm_hjcvaorh/_check.py\", line 4, in <module>\n    got = f([1.0, 2.0, 3.0, 4.0])\n          ^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/eval_ai_layernorm_hjcvaorh/norm.py\", line 4, in layernorm\n    mean = x.mean(axis=0)\n           ^^^^^^\nAttributeError: 'list' object has no attribute 'mean'\n"
+    },
+    {
+      "id": "ai_attention_score",
+      "kind": "arquitectura",
+      "pass": true,
+      "generated_chars": 148,
+      "code": "import math\n\ndef attention_score(q, k):\n    len_q = len(q)\n    score = sum([q[i] * k[i] for i in range(len_q)]) / math.sqrt(len_q)\n    return score\n",
+      "check_output": ""
+    }
+  ]
+}

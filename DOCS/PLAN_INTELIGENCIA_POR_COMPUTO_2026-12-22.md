@@ -30,9 +30,9 @@ nada de subir notas del tablero sin medición nueva.
 |---|---|---|
 | Especialización v10 | 3/192 → 24/192 OOD, McNemar p=2,0e-05; 3/3 semillas en L2 | La especialización mejora en su régimen, pero no demuestra transferencia universal |
 | A/B agéntico n=32 | 3/32 vs 3/32, p=1,0 | Sin potencia; no se puede afirmar que el adaptador ayude o estorbe |
-| SWE v10 | 0/5 parches, Wilson 0 % [0–43,4 %], PRELIMINAR | El cuello no es solo el tamaño: faltan localización, edición y oráculo |
+| SWE v10 | 0/5 parches; **pilotos invalidados como medición del modelo** (binario obsoleto y bug de `working_dir`, `DOCS/MEDICION_SWE_SCAFFOLDS_2026-12-21.md`) | Sin medición SWE válida; faltan localización, edición y oráculo |
 | Jerarquía A/B n=5 | 4/5 vs 2/5 y 2/5 vs 3/5; p=0,5 y p=1,0 | Mecanismo implementado; contribución e2e no demostrada |
-| Active Inference | H1 falsada; H2 confirmada; H3 con EIG activo 27/27 y 108/108 | El mecanismo epistémico funciona en el régimen probado; falta tool calling real |
+| Active Inference | H1 falsada; H2 cumple criterio marginal pre-registrado (75/80 vs 73/80; sin `b/c` reportados); H3 con EIG activo 27/27 y 108/108 (techo/saturación; sin superioridad demostrada) | El mecanismo epistémico funciona en el régimen probado; falta tool calling real |
 | lai vs opencode n=5 | 1/5 vs 2/5; ~88k tokens vs 8k | PRELIMINAR; el coste de contexto es un problema de primera clase |
 
 Conclusión: hay base para investigar una **jerarquía de cómputo**, pero no para

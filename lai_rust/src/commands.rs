@@ -533,6 +533,15 @@ pub async fn cmd_code(
 
     let file_path = Path::new(filename);
     let file_exists = file_path.exists();
+    // El flujo `code` era solo-Python: prompt "valid Python code" y
+    // `ast.parse` sobre cualquier extensión (medido 2026-12-30: `code x.rs`
+    // fallaba 3/3 iteraciones con SyntaxError). Ahora el lenguaje del prompt,
+    // la validación y el render dependen de la extensión del destino.
+    let is_python = matches!(
+        file_path.extension().and_then(|e| e.to_str()),
+        None | Some("py")
+    );
+    let lang = target_language(file_path);
 
     // Read existing content if file exists
     let existing_content = if file_exists {
@@ -543,7 +552,17 @@ pub async fn cmd_code(
 
     // Contrato ejecutable derivado de la ESPECIFICACIÓN (no del modelo).
     // Si la descripción declara casos, el código debe pasarlos para aceptarse.
-    let contract = crate::contract::Contract::from_description(description);
+    // El oráculo del contrato ejecuta Python: para destinos no-Python se
+    // declara explícitamente que solo se valida la sintaxis (Regla 6:
+    // no se afirma más de lo verificado).
+    let mut contract = crate::contract::Contract::from_description(description);
+    if !is_python && !contract.is_empty() {
+        eprintln!(
+            "ℹ CONTRACT solo se ejecuta contra Python hoy; para '{lang}' \
+             ({filename}) se valida únicamente la sintaxis."
+        );
+        contract = crate::contract::Contract::from_description("");
+    }
     let contract_section = contract.as_prompt_section();
     if !contract.is_empty() {
         println!(
@@ -590,7 +609,7 @@ pub async fn cmd_code(
         return;
     }
 
-    let base_prompt = if file_exists {
+    let base_prompt = if file_exists && is_python {
         format!(
             "You are editing an existing Python file. Generate ONLY the new method code to add.\n\n\
              File: {}\n\
@@ -602,9 +621,20 @@ pub async fn cmd_code(
              METHOD_START\n    def raiz_cuadrada(self, x):\n        return math.sqrt(x)\nMETHOD_END",
             filename, existing_content, description, contract_section
         )
+    } else if file_exists {
+        // Archivo existente no-Python: se pide el contenido COMPLETO del
+        // archivo (el flujo METHOD_START/'def ' es específico de Python).
+        format!(
+            "You are editing an existing {lang} file. Generate ONLY the full new content \
+             of the file. No markdown, no explanations.\n\
+             File: {}\n\
+             Current content:\n```\n{}\n```\n\n\
+             Task: {}\n{}\nOutput ONLY the code.",
+            filename, existing_content, description, contract_section
+        )
     } else {
         format!(
-            "Generate ONLY valid Python code. No markdown, no explanations.\n\
+            "Generate ONLY valid {lang} code. No markdown, no explanations.\n\
              Task: {}\n{}\nOutput ONLY the code.",
             description, contract_section
         )
@@ -637,7 +667,7 @@ pub async fn cmd_code(
                     extract_code(&content)
                 };
 
-                let test_code = if file_exists {
+                let test_code = if file_exists && is_python {
                     format!(
                         "class Test:\n{}",
                         new_method
@@ -651,7 +681,9 @@ pub async fn cmd_code(
                 };
 
                 // Paso 1: sintaxis. Es condición necesaria, no suficiente.
-                if let Err(e) = validate_code(&test_code) {
+                // La validación depende de la extensión del destino (py→ast,
+                // rs→rustc, js→node --check); antes todo se pasaba por ast.
+                if let Err(e) = validate_code_for(file_path, &test_code) {
                     eprintln!("Validation error (iteration {}): {}", iteration + 1, e);
                     if iteration < max_iterations - 1 {
                         prompt = format!(
@@ -679,7 +711,8 @@ pub async fn cmd_code(
                     break;
                 }
 
-                let rendered = render_candidate(file_exists, &existing_content, &new_method);
+                let rendered =
+                    render_for_target(file_exists, is_python, &existing_content, &new_method);
                 if let Err(e) = fs::write(file_path, &rendered) {
                     eprintln!("No se pudo escribir el candidato para evaluarlo: {e}");
                     break;
@@ -740,7 +773,7 @@ pub async fn cmd_code(
     }
 
     if success {
-        let rendered = render_candidate(file_exists, &existing_content, &new_method);
+        let rendered = render_for_target(file_exists, is_python, &existing_content, &new_method);
         // Oráculo adicional: si el proyecto donde se genera ya tiene tests,
         // el código aceptado no puede dejarlos en rojo (misma regla que
         // `auto` y SWE-bench: resuelto = tests requeridos en verde).
@@ -781,7 +814,7 @@ pub async fn cmd_code(
         // Comportamiento histórico: `--yolo` guarda un candidato sintácticamente
         // válido aunque no haya contrato. Nunca guarda código que no compila:
         // eso sería un falso positivo y dejaría un archivo roto en el destino.
-        let rendered = render_candidate(file_exists, &existing_content, &new_method);
+        let rendered = render_for_target(file_exists, is_python, &existing_content, &new_method);
         write_candidate(&tools, &tool_ctx, filename, &rendered, max_iterations).await;
     } else {
         // No se deja un archivo incorrecto en el destino.
@@ -956,6 +989,141 @@ fn validate_code(code: &str) -> Result<(), String> {
     } else {
         let err = String::from_utf8_lossy(&output.stderr);
         Err(format!("Syntax error: {}", err))
+    }
+}
+
+/// Lenguaje del destino según la extensión (para el prompt de `code`).
+fn target_language(file_path: &Path) -> &'static str {
+    match file_path.extension().and_then(|e| e.to_str()) {
+        Some("rs") => "Rust",
+        Some("js") | Some("jsx") => "JavaScript",
+        Some("ts") | Some("tsx") => "TypeScript",
+        Some("go") => "Go",
+        _ => "Python",
+    }
+}
+
+/// Render del candidato: los destinos no-Python existentes se reemplazan
+/// completo (el flujo de inserción con sangría es específico de Python).
+fn render_for_target(
+    file_exists: bool,
+    is_python: bool,
+    existing_content: &str,
+    new_method: &str,
+) -> String {
+    if file_exists && !is_python {
+        new_method.to_string()
+    } else {
+        render_candidate(file_exists, existing_content, new_method)
+    }
+}
+
+/// Valida el candidato según la extensión del archivo de destino.
+/// Sin validador fiable para la extensión no se bloquea (mismo criterio
+/// que `validate_syntax`), pero py/rs/js sí exigen un parse real.
+fn validate_code_for(file_path: &Path, code: &str) -> Result<(), String> {
+    if code.trim().is_empty() {
+        return Err("Empty code".to_string());
+    }
+    match file_path.extension().and_then(|e| e.to_str()) {
+        Some("rs") => validate_snippet_rust(code),
+        Some("js") => validate_snippet_node(code),
+        Some("py") | None => validate_code(code),
+        // ts/tsx/jsx/go y demás: sin parser local fiable aquí; no se frena
+        // (igual que validate_syntax, que devuelve Ok para extensiones sin
+        // validador).
+        _ => Ok(()),
+    }
+}
+
+/// Parseo real de un snippet Rust con `rustc --emit=metadata`
+/// (no requiere `fn main`: `--crate-type lib` compila sin entrypoint).
+fn validate_snippet_rust(code: &str) -> Result<(), String> {
+    let dir = std::env::temp_dir();
+    let stem = format!("lai_snippet_{}", uuid::Uuid::new_v4());
+    let src = dir.join(format!("{stem}.rs"));
+    let out = dir.join(format!("{stem}.rmeta"));
+    std::fs::write(&src, code).map_err(|e| format!("temp write error: {e}"))?;
+    let result = std::process::Command::new("rustc")
+        .args([
+            "--edition",
+            "2021",
+            "--crate-type",
+            "lib",
+            "--emit=metadata",
+            "-o",
+        ])
+        .arg(&out)
+        .arg(&src)
+        .output();
+    let _ = std::fs::remove_file(&src);
+    let _ = std::fs::remove_file(&out);
+    match result {
+        Ok(output) if output.status.success() => Ok(()),
+        Ok(output) => Err(format!(
+            "Syntax error: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )),
+        Err(e) => Err(format!("spawn error: rustc no disponible ({e})")),
+    }
+}
+
+/// Parseo real de un snippet JavaScript con `node --check` (CommonJS).
+fn validate_snippet_node(code: &str) -> Result<(), String> {
+    let dir = std::env::temp_dir();
+    let stem = format!("lai_snippet_{}", uuid::Uuid::new_v4());
+    let src = dir.join(format!("{stem}.js"));
+    std::fs::write(&src, code).map_err(|e| format!("temp write error: {e}"))?;
+    let result = std::process::Command::new("node")
+        .arg("--check")
+        .arg(&src)
+        .output();
+    let _ = std::fs::remove_file(&src);
+    match result {
+        Ok(output) if output.status.success() => Ok(()),
+        Ok(output) => Err(format!(
+            "Syntax error: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )),
+        Err(e) => Err(format!("spawn error: node no disponible ({e})")),
+    }
+}
+
+#[cfg(test)]
+mod code_language_tests {
+    use super::*;
+
+    #[test]
+    fn target_language_maps_extensions() {
+        assert_eq!(target_language(Path::new("a/b.rs")), "Rust");
+        assert_eq!(target_language(Path::new("a/b.js")), "JavaScript");
+        assert_eq!(target_language(Path::new("a/b.ts")), "TypeScript");
+        assert_eq!(target_language(Path::new("a/b.go")), "Go");
+        assert_eq!(target_language(Path::new("a/b.py")), "Python");
+        assert_eq!(target_language(Path::new("sin_extension")), "Python");
+    }
+
+    #[test]
+    fn validate_code_for_dispatches_by_extension() {
+        // Extensión sin validador: no se bloquea (criterio de validate_syntax).
+        assert!(validate_code_for(Path::new("x.md"), "cualquier cosa }{").is_ok());
+        // Python vacío falla sin llegar a spawn (mensaje estable).
+        assert!(validate_code_for(Path::new("x.py"), "   ").is_err());
+        // Rust: el snippet válido compila y el roto no (rustc = toolchain
+        // de cargo; el test corre donde hay cargo por definición).
+        assert!(
+            validate_code_for(Path::new("x.rs"), "pub fn doble(x: i32) -> i32 { x * 2 }").is_ok()
+        );
+        assert!(validate_code_for(Path::new("x.rs"), "pub fn roto( {").is_err());
+    }
+
+    #[test]
+    fn render_for_target_replaces_whole_non_python_file() {
+        let rendered = render_for_target(true, false, "viejo", "nuevo");
+        assert_eq!(rendered, "nuevo");
+        let py = render_for_target(true, true, "a = 1", "def f(): pass");
+        assert!(py.contains("a = 1"));
+        assert!(py.contains("def f"));
     }
 }
 
@@ -2502,12 +2670,37 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
         println!("🧠 Memoria episódica: se inyectan recuerdos previos relevantes.");
     }
 
-    // Localización determinista BM25 (Agentless/AutoCodeRover): los modelos
-    // pequeños gastan turnos leyendo archivos equivocados. Solo rutas/líneas,
-    // sin código crudo; opt-out LAI_LOCALIZE=0. Acotado a 3.500 caracteres.
-    let localization_block = crate::localizer::localization_block(&cwd, task, 3_500);
+    // Localización híbrida: BM25 (determinista) + embeddings (semántico) via RRF.
+    // Usa nomic-embed-text via Ollama /api/embeddings si está disponible.
+    // Opt-out: LAI_LOCALIZE=0. Acotado a 3.500 caracteres.
+    let localization_block = {
+        let use_hybrid = std::env::var("LAI_LOCALIZE_HYBRID")
+            .map(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "false" | "off" | "no"))
+            .unwrap_or(false);
+        let embed_base_url = std::env::var("LAI_EMBED_URL")
+            .unwrap_or_else(|_| "http://127.0.0.1:11434".to_string());
+        let embed_model = std::env::var("LAI_EMBED_MODEL")
+            .unwrap_or_else(|_| "nomic-embed-text".to_string());
+
+        if use_hybrid {
+            // Run hybrid localization in a blocking way (tokio runtime)
+            let rt = tokio::runtime::Runtime::new().unwrap();
+            rt.block_on(async {
+                let embed_client = crate::localizer::EmbeddingClient::new(&embed_base_url, &embed_model);
+                let config = crate::localizer::LocalizerConfig::default();
+                let loc = crate::localizer::localize_hybrid(&cwd, task, 5, &config, &embed_client).await;
+                crate::localizer::format_for_prompt(&loc, 3_500)
+            })
+        } else {
+            crate::localizer::localization_block(&cwd, task, 3_500)
+        }
+    };
     if !localization_block.is_empty() {
-        println!("📍 Localizador BM25: se inyectan archivos candidatos para la tarea.");
+        if std::env::var("LAI_LOCALIZE_HYBRID").is_ok() {
+            println!("📍 Localizador híbrido (BM25 + embeddings RRF): se inyectan archivos candidatos.");
+        } else {
+            println!("📍 Localizador BM25: se inyectan archivos candidatos para la tarea.");
+        }
     }
 
     // No se clona el contexto (puede ser grande y el prefijo se envía cada
@@ -3542,7 +3735,7 @@ Do not reply with analysis or questions — act."
             // En el perfil bash las ediciones no pasan por `validate_syntax`.
             // Se toma una foto de mtimes y se validan solo los archivos que el
             // comando cambió (una lectura no dispara nada).
-            let syntax_before = if matches!(name_str, "bash" | "run_command") {
+            let syntax_before = if tool_can_edit_files(name_str) {
                 Some(snapshot_source_mtimes(&cwd))
             } else {
                 None
@@ -3550,7 +3743,7 @@ Do not reply with analysis or questions — act."
             // Foto genérica (todas las extensiones) para el gate de edición:
             // crear `hello.txt` por shell es una edición real aunque no sea
             // código fuente, y antes `auto` se auto-rechazaba con 0 ediciones.
-            let any_files_before = if matches!(name_str, "bash" | "run_command") {
+            let any_files_before = if tool_can_edit_files(name_str) {
                 Some(snapshot_changed_files(&cwd))
             } else {
                 None
@@ -3706,6 +3899,29 @@ Do not reply with analysis or questions — act."
                                 }
                             }
 
+                            if !syntax_errors.is_empty() && name_str == "replace_lines" {
+                                if let Some(updated) = repair_replace_lines_indentation(
+                                    &arguments,
+                                    &file_path,
+                                    &pre_edit_snapshots,
+                                    &cwd,
+                                ) {
+                                    let target = if Path::new(&file_path).is_absolute() {
+                                        PathBuf::from(&file_path)
+                                    } else {
+                                        cwd.join(&file_path)
+                                    };
+                                    if std::fs::write(&target, updated).is_ok()
+                                        && validate_syntax(&cwd, &target).is_ok()
+                                    {
+                                        syntax_errors.clear();
+                                        eprintln!(
+                                            "  ✓ Indentación corregida automáticamente (replace_lines)"
+                                        );
+                                    }
+                                }
+                            }
+
                             if !syntax_errors.is_empty() {
                                 let joined = syntax_errors.join("\n");
                                 eprintln!("  ⚠ Syntax validation failed:\n{joined}");
@@ -3857,11 +4073,18 @@ Do not reply with analysis or questions — act."
             if let Some(before_any) = &any_files_before {
                 if !matches!(&tool_result, crate::tools::ToolResponseType::Error { .. }) {
                     let changed_any = changed_files(&cwd, before_any);
+                    let removed_any = removed_files(before_any);
                     let counted_source = syntax_before
                         .as_ref()
-                        .map(|before| !changed_source_files(&cwd, before).is_empty())
+                        .map(|before| {
+                            !changed_source_files(&cwd, before).is_empty()
+                                || !removed_files(before).is_empty()
+                        })
                         .unwrap_or(false);
-                    if !changed_any.is_empty() && !counted_source && !applied_patch_via_shell {
+                    if (!changed_any.is_empty() || !removed_any.is_empty())
+                        && !counted_source
+                        && !applied_patch_via_shell
+                    {
                         edits_made += 1;
                     }
                 }
@@ -3885,9 +4108,12 @@ Do not reply with analysis or questions — act."
             if let Some(before) = syntax_before {
                 if !matches!(&tool_result, crate::tools::ToolResponseType::Error { .. }) {
                     let changed = changed_source_files(&cwd, &before);
-                    // Registrar los archivos tocados por shell para validar su
-                    // sintaxis al final (el perfil bash no usa edit/write_file).
-                    for path in &changed {
+                    // Un archivo borrado (p. ej. `tests/test_x.py`) no está en
+                    // `changed_source_files` (solo compara mtimes de archivos
+                    // presentes). Se registra igualmente para que la puerta de
+                    // oráculo lo vea y no acepte un suite verde por ausencia.
+                    let removed = removed_files(&before);
+                    for path in changed.iter().chain(removed.iter()) {
                         let rel = path.strip_prefix(&cwd).unwrap_or(path);
                         let rel = rel.to_string_lossy().to_string();
                         if !session_edited.contains(&rel) {
@@ -3899,7 +4125,7 @@ Do not reply with analysis or questions — act."
                     // contaba si había ERROR de sintaxis, así que una edición
                     // válida por shell dejaba `edits_made` en 0 y `auto` se
                     // auto-rechazaba.
-                    if !changed.is_empty() {
+                    if !changed.is_empty() || !removed.is_empty() {
                         edits_made += 1;
                     }
                     let mut shell_syntax_errors: Vec<String> = Vec::new();
@@ -4370,108 +4596,133 @@ Do not reply with analysis or questions — act."
             let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
             let patch_path = cwd.join("auto_patch.diff");
 
-            // Generate patch using git diff
+            // Parche contra el working tree (no solo HEAD): las ediciones de
+            // shell/run_python sin commitear también deben verificarse. Los
+            // archivos untracked no aparecen aquí; si el diff queda vacío con
+            // ediciones, la puerta rechaza en vez de fingir éxito.
             let patch_output = std::process::Command::new("git")
-                .args(["diff", "--binary", base_commit, "HEAD"])
+                .args(["diff", "--binary", base_commit])
                 .current_dir(&cwd)
                 .output();
 
-            match patch_output {
+            let diff_ok = matches!(&patch_output, Ok(output) if output.status.success());
+            let patch_content = match &patch_output {
                 Ok(output) if output.status.success() => {
-                    let patch_content = String::from_utf8_lossy(&output.stdout);
-                    if patch_content.trim().is_empty() {
-                        println!("⚠ No changes to verify (empty diff)");
-                    } else {
-                        // Write patch to file
-                        let patch_str = patch_content.to_string();
-                        std::fs::write(&patch_path, &patch_str).unwrap_or_else(|e| {
-                            eprintln!("Failed to write patch: {e}");
-                        });
+                    Some(String::from_utf8_lossy(&output.stdout).to_string())
+                }
+                _ => None,
+            };
+            let diff_empty = patch_content
+                .as_deref()
+                .is_some_and(|content| content.trim().is_empty());
+            let override_cmd = std::env::var("LAI_VERIFY_COMMAND").ok();
+            let verify_command = verify_command_from(&cwd, override_cmd.as_deref());
+            let framework_detected = verify_command.is_some();
 
-                        // Calculate patch SHA256
-                        use sha2::{Digest, Sha256};
-                        let mut hasher = Sha256::new();
-                        hasher.update(patch_str.as_bytes());
-                        let patch_sha256 = format!("{:x}", hasher.finalize());
-
-                        println!("📝 Patch SHA256: {}", patch_sha256);
-
-                        // Run verify-clean con el comando de tests real del
-                        // proyecto (Python/JS/Go/Rust) o LAI_VERIFY_COMMAND.
-                        let override_cmd = std::env::var("LAI_VERIFY_COMMAND").ok();
-                        match verify_command_from(&cwd, override_cmd.as_deref()) {
-                            Some(verify_command) => {
-                                println!("   verify-clean command: {verify_command}");
-                                let verify_clean_result =
-                                    std::process::Command::new(std::env::current_exe().unwrap())
-                                        .args([
-                                            "verify-clean",
-                                            "--repo",
-                                            cwd.to_str().unwrap(),
-                                            "--base-commit",
-                                            base_commit,
-                                            "--patch",
-                                            patch_path.to_str().unwrap(),
-                                            "--patch-sha256",
-                                            &patch_sha256,
-                                            "--command",
-                                            &verify_command,
-                                            "--timeout",
-                                            "300",
-                                            "--profile",
-                                            "unit",
-                                            "--policy-version",
-                                            "1",
-                                        ])
-                                        .current_dir(&cwd)
-                                        .output();
-
-                                match verify_clean_result {
-                                    Ok(vc_output) => {
-                                        if vc_output.status.success() {
-                                            println!("✅ verify-clean gate passed!");
-                                        } else {
-                                            eprintln!("⛔ verify-clean gate FAILED:");
-                                            eprintln!(
-                                                "{}",
-                                                String::from_utf8_lossy(&vc_output.stderr)
-                                            );
-                                            crate::telemetry::end_task_span(
-                                                &task_id,
-                                                false,
-                                                auto_started.elapsed(),
-                                                "verify-clean failed",
-                                            );
-                                            std::process::exit(1);
-                                        }
-                                    }
-                                    Err(e) => {
-                                        eprintln!("⚠ Could not run verify-clean: {e}");
-                                        eprintln!("  Install with: cargo install lai");
-                                    }
-                                }
-                            }
-                            None => {
-                                eprintln!(
-                                    "⚠ --verify: no se detectó framework de tests; define \
-                                     LAI_VERIFY_COMMAND o instala/crea la suite del proyecto."
-                                );
-                            }
-                        }
+            if let Some(reason) =
+                verify_gate_error(diff_ok, diff_empty, edits_made, framework_detected)
+            {
+                if let Ok(output) = &patch_output {
+                    if !output.status.success() {
+                        eprintln!(
+                            "   git diff stderr: {}",
+                            String::from_utf8_lossy(&output.stderr)
+                        );
                     }
                 }
-                Ok(output) => {
-                    eprintln!(
-                        "⚠ Failed to generate patch: {}",
-                        String::from_utf8_lossy(&output.stderr)
-                    );
-                }
-                Err(e) => {
-                    eprintln!("⚠ Could not run git diff: {e}");
+                eprintln!("⛔ --verify rechazado: {reason}");
+                crate::telemetry::end_task_span(
+                    &task_id,
+                    false,
+                    auto_started.elapsed(),
+                    "verify gate rejected",
+                );
+                std::process::exit(1);
+            }
+
+            if diff_empty {
+                println!("ℹ No changes to verify (empty diff, sin ediciones)");
+            } else if let Some(patch_str) = patch_content {
+                // Write patch to file
+                std::fs::write(&patch_path, &patch_str).unwrap_or_else(|e| {
+                    eprintln!("⛔ No se pudo escribir el parche: {e}");
+                    std::process::exit(1);
+                });
+
+                // Calculate patch SHA256
+                use sha2::{Digest, Sha256};
+                let mut hasher = Sha256::new();
+                hasher.update(patch_str.as_bytes());
+                let patch_sha256 = format!("{:x}", hasher.finalize());
+
+                println!("📝 Patch SHA256: {}", patch_sha256);
+
+                // Run verify-clean con el comando de tests real del proyecto
+                // (Python/JS/Go/Rust) o LAI_VERIFY_COMMAND.
+                let verify_command =
+                    verify_command.expect("verify_gate_error ya comprobó el framework");
+                println!("   verify-clean command: {verify_command}");
+                let verify_clean_result =
+                    std::process::Command::new(std::env::current_exe().unwrap())
+                        .args([
+                            "verify-clean",
+                            "--repo",
+                            cwd.to_str().unwrap(),
+                            "--base-commit",
+                            base_commit,
+                            "--patch",
+                            patch_path.to_str().unwrap(),
+                            "--patch-sha256",
+                            &patch_sha256,
+                            "--command",
+                            &verify_command,
+                            "--timeout",
+                            "300",
+                            "--profile",
+                            "unit",
+                            "--policy-version",
+                            "1",
+                        ])
+                        .current_dir(&cwd)
+                        .output();
+
+                match verify_clean_result {
+                    Ok(vc_output) if vc_output.status.success() => {
+                        println!("✅ verify-clean gate passed!");
+                    }
+                    Ok(vc_output) => {
+                        eprintln!("⛔ verify-clean gate FAILED:");
+                        eprintln!("{}", String::from_utf8_lossy(&vc_output.stderr));
+                        crate::telemetry::end_task_span(
+                            &task_id,
+                            false,
+                            auto_started.elapsed(),
+                            "verify-clean failed",
+                        );
+                        std::process::exit(1);
+                    }
+                    Err(e) => {
+                        eprintln!("⛔ Could not run verify-clean: {e}");
+                        eprintln!("  Install with: cargo install lai");
+                        crate::telemetry::end_task_span(
+                            &task_id,
+                            false,
+                            auto_started.elapsed(),
+                            "verify-clean could not run",
+                        );
+                        std::process::exit(1);
+                    }
                 }
             }
         } else {
-            eprintln!("⚠ --verify requested but no base commit available (not in a git repo?)");
+            eprintln!("⛔ --verify requested but no base commit available (not in a git repo?)");
+            crate::telemetry::end_task_span(
+                &task_id,
+                false,
+                auto_started.elapsed(),
+                "verify requested without base commit",
+            );
+            std::process::exit(1);
         }
     }
 
@@ -5616,6 +5867,125 @@ fn restore_snapshots(snapshots: &HashMap<String, Option<Vec<u8>>>, cwd: &Path) -
     restored
 }
 
+/// Repara el caso medido con modelos pequeños: `replace_lines` recibe un
+/// `new_content` correcto pero dedentado (p. ej. `opts = ...` sin los 16
+/// espacios originales), y la validación sintáctica lo revierte. Si el
+/// contenido trae menos indentación que la línea original, se le añade la
+/// diferencia preservando la indentación relativa. Solo actúa cuando el
+/// reemplazo es inequívoco y la línea original tiene indentación.
+fn repair_replace_lines_indentation(
+    args: &HashMap<String, Value>,
+    rel: &str,
+    snapshots: &HashMap<String, Option<Vec<u8>>>,
+    _cwd: &Path,
+) -> Option<String> {
+    let start = args.get("start_line")?.as_u64()? as usize;
+    let end = args.get("end_line")?.as_u64()? as usize;
+    let new_content = args.get("new_content")?.as_str()?;
+    if start == 0 || new_content.is_empty() {
+        return None;
+    }
+    let original = String::from_utf8_lossy(snapshots.get(rel)?.as_ref()?).to_string();
+    let lines: Vec<&str> = original.lines().collect();
+    let original_line = *lines.get(start - 1)?;
+    let base_indent: String = original_line
+        .chars()
+        .take_while(|c| c.is_whitespace())
+        .collect();
+    if base_indent.is_empty() {
+        return None;
+    }
+    let first = new_content.lines().find(|line| !line.trim().is_empty())?;
+    let current_indent: String = first.chars().take_while(|c| c.is_whitespace()).collect();
+    if current_indent.len() >= base_indent.len() {
+        return None;
+    }
+    let extra = &base_indent[current_indent.len()..];
+    let repaired: Vec<String> = new_content
+        .lines()
+        .map(|line| {
+            if line.trim().is_empty() {
+                line.to_string()
+            } else {
+                format!("{extra}{line}")
+            }
+        })
+        .collect();
+    let is_insertion = end + 1 == start;
+    let from = start - 1;
+    let to = if is_insertion { from } else { end };
+    if to > lines.len() {
+        return None;
+    }
+    let mut rebuilt: Vec<String> = lines.iter().map(|line| line.to_string()).collect();
+    rebuilt.splice(from..to, repaired);
+    let mut updated = rebuilt.join("\n");
+    if original.ends_with('\n') {
+        updated.push('\n');
+    }
+    Some(updated)
+}
+
+#[cfg(test)]
+mod indentation_repair_tests {
+    use super::*;
+
+    fn args(start: u64, end: u64, content: &str) -> HashMap<String, Value> {
+        let mut map = HashMap::new();
+        map.insert("start_line".to_string(), serde_json::json!(start));
+        map.insert("end_line".to_string(), serde_json::json!(end));
+        map.insert("new_content".to_string(), serde_json::json!(content));
+        map
+    }
+
+    #[test]
+    fn reindents_dedented_replacement() {
+        let original = "def f():\n    x = 1\n    return x\n";
+        let mut snapshots = HashMap::new();
+        snapshots.insert("a.py".to_string(), Some(original.as_bytes().to_vec()));
+        let updated = repair_replace_lines_indentation(
+            &args(2, 2, "x = 2"),
+            "a.py",
+            &snapshots,
+            Path::new("."),
+        )
+        .expect("debe reparar");
+        assert!(updated.contains("    x = 2\n"));
+        assert!(updated.contains("    return x\n"));
+    }
+
+    #[test]
+    fn keeps_relative_indentation_when_adding_base() {
+        let original = "class A:\n    def f(self):\n        x = 1\n";
+        let mut snapshots = HashMap::new();
+        snapshots.insert("a.py".to_string(), Some(original.as_bytes().to_vec()));
+        let updated = repair_replace_lines_indentation(
+            &args(3, 3, "x = 2\nif x:\n    return x"),
+            "a.py",
+            &snapshots,
+            Path::new("."),
+        )
+        .expect("debe reparar");
+        assert!(updated.contains("        x = 2\n"));
+        assert!(updated.contains("        if x:\n"));
+        assert!(updated.contains("            return x\n"));
+    }
+
+    #[test]
+    fn does_not_touch_already_indented_content() {
+        let original = "def f():\n    x = 1\n";
+        let mut snapshots = HashMap::new();
+        snapshots.insert("a.py".to_string(), Some(original.as_bytes().to_vec()));
+        assert!(repair_replace_lines_indentation(
+            &args(2, 2, "    x = 2"),
+            "a.py",
+            &snapshots,
+            Path::new(".")
+        )
+        .is_none());
+    }
+}
+
 /// Recorre un árbol de proyecto y valida la sintaxis de cada fuente conocida.
 /// Devuelve un fallo por archivo inválido (ruta + error del validador).
 fn collect_syntax_failures(root: &Path) -> Vec<String> {
@@ -5764,6 +6134,25 @@ const SNAPSHOT_SKIP_DIRS: &[&str] = &[
 /// El perfil bash edita con `sed -i`, redirecciones o `python -c`; esas
 /// ediciones no pasan por `validate_syntax`. Comparar esta foto antes/después
 /// de cada comando permite validar solo lo que cambió, sin ralentizar lecturas.
+/// Herramientas cuyas escrituras laterales deben capturarse con una foto
+/// previa: shell/run_command y también `run_python` (puede reescribir tests o
+/// crear `conftest.py` sin pasar por `write_file`/`edit`).
+fn tool_can_edit_files(name: &str) -> bool {
+    matches!(name, "bash" | "run_command" | "run_python")
+}
+
+/// Rutas de la foto anterior que ya no existen (borradas o renombradas).
+fn removed_files(before: &HashMap<PathBuf, std::time::SystemTime>) -> Vec<PathBuf> {
+    let mut removed: Vec<PathBuf> = before
+        .keys()
+        .filter(|path| !path.exists())
+        .cloned()
+        .collect();
+    removed.sort();
+    removed.truncate(20);
+    removed
+}
+
 fn snapshot_source_mtimes(cwd: &Path) -> HashMap<PathBuf, std::time::SystemTime> {
     let mut map = HashMap::new();
     let mut budget = 2_000usize;
@@ -6185,6 +6574,31 @@ fn detect_test_command(cwd: &Path) -> Option<Vec<String>> {
 /// Prioridad: override explícito `LAI_VERIFY_COMMAND` (verificado por el
 /// operador) y, si no existe, el comando detectado del proyecto. Devuelve
 /// `None` en vez de inventar `cargo test` cuando no hay framework.
+/// Motivo por el que `auto --verify` debe rechazar antes de ejecutar la
+/// verificación fuerte, o `None` si puede continuar. Fail-closed (Regla 24):
+/// no poder verificar no es un aviso, es un rechazo.
+fn verify_gate_error(
+    diff_ok: bool,
+    diff_empty: bool,
+    edits_made: u32,
+    framework_detected: bool,
+) -> Option<&'static str> {
+    if !diff_ok {
+        return Some("no se pudo generar el parche");
+    }
+    if diff_empty {
+        return if edits_made > 0 {
+            Some("el parche está vacío aunque hubo ediciones sin commitear")
+        } else {
+            None
+        };
+    }
+    if !framework_detected {
+        return Some("no se detectó framework de tests (define LAI_VERIFY_COMMAND)");
+    }
+    None
+}
+
 fn verify_command_from(cwd: &Path, override_command: Option<&str>) -> Option<String> {
     if let Some(cmd) = override_command.map(str::trim).filter(|c| !c.is_empty()) {
         return Some(cmd.to_string());
@@ -9378,7 +9792,10 @@ pub async fn cmd_plan(
                     println!("{}", hierarchy.render_tree());
                     println!("{}", hierarchy.cost_summary().render());
                 }
-                Err(e) => eprintln!("Plan generate: {e}"),
+                Err(e) => {
+                    eprintln!("Plan generate: {e}");
+                    std::process::exit(1);
+                }
             }
         }
         PlanCommands::Show { id, .. } => {
@@ -10728,6 +11145,51 @@ mod auto_harness_tests {
     /// Regresión 2026-12-14: crear `hello.txt` por shell es una edición
     /// real aunque no sea fuente; el gate genérico debe detectarlo y el
     /// de fuentes, correctamente, no.
+    #[test]
+    fn verify_gate_is_fail_closed() {
+        // No se pudo generar el parche: rechazo.
+        assert!(verify_gate_error(false, false, 1, true).is_some());
+        // Hubo ediciones pero el diff está vacío (p. ej. solo run_python sin
+        // commit): rechazo, no aviso.
+        assert!(verify_gate_error(true, true, 1, true).is_some());
+        // No hay framework de tests: rechazo si había algo que verificar.
+        assert!(verify_gate_error(true, false, 1, false).is_some());
+        // Camino correcto.
+        assert!(verify_gate_error(true, false, 1, true).is_none());
+        // Sin ediciones y diff vacío: no hay nada que verificar, no es fallo.
+        assert!(verify_gate_error(true, true, 0, false).is_none());
+    }
+
+    #[test]
+    fn run_python_is_a_snapshot_tool() {
+        assert!(tool_can_edit_files("run_python"));
+        assert!(tool_can_edit_files("bash"));
+        assert!(tool_can_edit_files("run_command"));
+        assert!(!tool_can_edit_files("read_file"));
+    }
+
+    #[test]
+    fn removed_files_include_deleted_test_oracle() {
+        let dir = tempfile::tempdir().unwrap();
+        let test_dir = dir.path().join("tests");
+        fs::create_dir_all(&test_dir).unwrap();
+        let test_file = test_dir.join("test_x.py");
+        fs::write(&test_file, "def test_ok():\n    assert True\n").unwrap();
+        let before = snapshot_source_mtimes(dir.path());
+        fs::remove_file(&test_file).unwrap();
+        let removed = removed_files(&before);
+        assert!(removed.contains(&test_file), "removed={removed:?}");
+        let rel = test_file
+            .strip_prefix(dir.path())
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        assert!(
+            crate::test_manifest::is_protected(&rel),
+            "{rel} debe ser oráculo protegido"
+        );
+    }
+
     #[test]
     fn detects_non_source_files_created_by_shell() {
         let dir = tempfile::tempdir().unwrap();
@@ -12496,6 +12958,89 @@ Output format: {}"#,
 }
 
 /// Fix code issues (lint, format, types)
+/// Resultado de un comando bash de la tool (stdout+stderr combinados).
+async fn bash_run(
+    tools: &crate::tools::ToolRegistry,
+    dir: &Path,
+    command: &str,
+) -> Result<String, String> {
+    let tool = tools
+        .tools
+        .get("bash")
+        .ok_or_else(|| "herramienta bash no disponible".to_string())?;
+    let mut args_map = std::collections::HashMap::new();
+    args_map.insert("command".to_string(), serde_json::json!(command));
+    let ctx = crate::tools::ToolContext::new().with_working_dir(dir.to_string_lossy().to_string());
+    match tool(args_map, ctx).await {
+        Ok(crate::tools::ToolResponseType::Text { content, .. }) => Ok(content),
+        Ok(crate::tools::ToolResponseType::Error { content, .. }) => Ok(content),
+        Ok(crate::tools::ToolResponseType::Image { .. }) => Ok(String::new()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// ¿Hay un ruff utilizable? Devuelve el "flavor" con el que invocarlo.
+fn ruff_available() -> Option<&'static str> {
+    let ok = |out: std::process::Output| out.status.success();
+    if std::process::Command::new("ruff")
+        .arg("--version")
+        .output()
+        .map(ok)
+        .unwrap_or(false)
+    {
+        return Some("ruff");
+    }
+    if std::process::Command::new(python_bin())
+        .args(["-m", "ruff", "--version"])
+        .output()
+        .map(ok)
+        .unwrap_or(false)
+    {
+        return Some("python -m ruff");
+    }
+    None
+}
+
+fn ruff_run(flavor: &str, args: &[&str]) -> Result<std::process::Output, String> {
+    let mut cmd = if flavor == "ruff" {
+        let mut c = std::process::Command::new("ruff");
+        c.args(args);
+        c
+    } else {
+        let mut c = std::process::Command::new(python_bin());
+        c.args(["-m", "ruff"]).args(args);
+        c
+    };
+    cmd.output().map_err(|e| e.to_string())
+}
+
+fn join_output(out: &std::process::Output) -> String {
+    let mut s = String::from_utf8_lossy(&out.stdout).into_owned();
+    let err = String::from_utf8_lossy(&out.stderr);
+    if !err.trim().is_empty() {
+        if !s.trim().is_empty() {
+            s.push('\n');
+        }
+        s.push_str(&err);
+    }
+    s
+}
+
+/// ¿El directorio parece contener Python (config ruff/setup o .py sueltos)?
+fn dir_looks_python(dir: &Path) -> bool {
+    ["pyproject.toml", "ruff.toml", ".ruff.toml", "setup.py"]
+        .iter()
+        .any(|f| dir.join(f).exists())
+        || dir
+            .read_dir()
+            .map(|entries| {
+                entries
+                    .filter_map(|e| e.ok())
+                    .any(|e| e.path().extension().map(|ext| ext == "py").unwrap_or(false))
+            })
+            .unwrap_or(false)
+}
+
 pub async fn cmd_fix(
     path: &str,
     auto: bool,
@@ -12522,113 +13067,169 @@ pub async fn cmd_fix(
     let tools = ToolRegistry::new();
 
     // Validate fix_type
-    let _fix_tools = match fix_type {
-        "lint" | "format" | "imports" | "types" | "all" => vec!["bash"],
+    match fix_type {
+        "lint" | "format" | "imports" | "types" | "all" => {}
         _ => {
             eprintln!("Unknown fix type: {fix_type}. Use: lint, format, imports, types, all");
             std::process::exit(1);
         }
+    }
+
+    // Motivos por los que no corrió nada (o qué quedó sin arreglar).
+    // Si esto queda vacío Y algo corrió, hay éxito real; si no, se sale con
+    // error en vez de un "Fix complete" falso (defecto medido 2026-12-30:
+    // `fix fichero.py --auto` imprimía éxito sin tocar el archivo).
+    let mut unresolved: Vec<String> = Vec::new();
+    let mut ran_any = false;
+
+    let is_rustish = target.is_dir() || path.ends_with(".rs");
+    let cargo_toml = target.join("Cargo.toml");
+    let rust_project =
+        cargo_toml.exists() || target.parent().unwrap_or(&cwd).join("Cargo.toml").exists();
+    let rust_cwd = if cargo_toml.exists() {
+        target.clone()
+    } else {
+        target.parent().unwrap_or(&cwd).to_path_buf()
     };
 
-    // Run cargo clippy for Rust projects
-    if target.is_dir() || path.ends_with(".rs") {
-        let cargo_toml = target.join("Cargo.toml");
-        let cargo_toml_parent = target.parent().unwrap_or(&cwd).join("Cargo.toml");
-
-        if cargo_toml.exists() || cargo_toml_parent.exists() {
-            println!("📦 Rust project detected - running cargo checks...");
-
-            let args = serde_json::json!({
-                "command": "cargo clippy -- -D warnings 2>&1 || cargo check 2>&1"
-            });
-
-            let ctx = crate::tools::ToolContext::new()
-                .with_working_dir(target.to_string_lossy().to_string());
-
-            if let Some(tool) = tools.tools.get("bash") {
-                let args_map: std::collections::HashMap<String, serde_json::Value> = args
-                    .as_object()
-                    .unwrap()
-                    .iter()
-                    .map(|(k, v): (&String, &serde_json::Value)| (k.clone(), v.clone()))
-                    .collect();
-                let result = tool(args_map, ctx).await;
-                match result {
-                    Ok(crate::tools::ToolResponseType::Text { content, .. }) => {
-                        if !content.trim().is_empty() {
-                            println!("{}", content);
-                        } else {
-                            println!("✅ No clippy warnings");
-                        }
-                    }
-                    Ok(crate::tools::ToolResponseType::Error { content, .. }) => {
-                        println!("{}", content);
-                    }
-                    Ok(crate::tools::ToolResponseType::Image { .. }) => {
-                        println!("(image output)");
-                    }
-                    Err(e) => eprintln!("Error: {e}"),
+    // --- Rama Rust: clippy/check (como antes, pero sin éxito falso) ---
+    if is_rustish && rust_project {
+        println!("📦 Rust project detected - running cargo checks...");
+        match bash_run(
+            &tools,
+            &rust_cwd,
+            "cargo clippy -- -D warnings 2>&1 || cargo check 2>&1",
+        )
+        .await
+        {
+            Ok(content) => {
+                ran_any = true;
+                if content.trim().is_empty() {
+                    println!("✅ No clippy warnings");
+                } else {
+                    println!("{}", content);
+                    unresolved.push("clippy/check reportó avisos o errores".to_string());
                 }
             }
+            Err(e) => unresolved.push(format!("cargo clippy no corrió: {e}")),
         }
+    } else if is_rustish {
+        unresolved.push("sin Cargo.toml: no hay proyecto Rust donde correr clippy".to_string());
     }
 
-    // Run format check
-    if fix_type == "format" || fix_type == "all" {
-        println!("📐 Checking format...");
-        if target.is_dir() || path.ends_with(".rs") {
-            let ctx = crate::tools::ToolContext::new()
-                .with_working_dir(target.to_string_lossy().to_string());
-
-            let fmt_args = serde_json::json!({
-                "command": "cargo fmt --check 2>&1"
-            });
-
-            if let Some(tool) = tools.tools.get("bash") {
-                let fmt_args_map: std::collections::HashMap<String, serde_json::Value> = fmt_args
-                    .as_object()
-                    .unwrap()
-                    .iter()
-                    .map(|(k, v)| (k.clone(), v.clone()))
-                    .collect();
-                let result = tool(fmt_args_map, ctx.clone()).await;
-                match result {
-                    Ok(crate::tools::ToolResponseType::Text { content, .. }) => {
-                        if !content.trim().is_empty() {
-                            println!("Format issues found:\n{}", content);
-                            if auto {
-                                println!("🔧 Auto-fixing format...");
-                                let fix_args_map: std::collections::HashMap<
-                                    String,
-                                    serde_json::Value,
-                                > = serde_json::json!({
-                                    "command": "cargo fmt 2>&1"
-                                })
-                                .as_object()
-                                .unwrap()
-                                .iter()
-                                .map(|(k, v)| (k.clone(), v.clone()))
-                                .collect();
-                                let _ = tool(fix_args_map, ctx.clone()).await;
-                                println!("✅ Format fixed");
+    // --- Rama Python: ruff (antes no existía: cualquier .py era no-op) ---
+    let is_pythonish =
+        path.ends_with(".py") || (target.is_dir() && !rust_project && dir_looks_python(&target));
+    if is_pythonish {
+        if fix_type == "types" {
+            unresolved.push(
+                "types: no hay auto-fix de tipos local (mypy no reescribe código)".to_string(),
+            );
+        } else if let Some(flavor) = ruff_available() {
+            let target_s = target.to_string_lossy().to_string();
+            match fix_type {
+                "lint" | "imports" | "all" => {
+                    match ruff_run(flavor, &["check", "--fix", &target_s]) {
+                        Ok(out) => {
+                            ran_any = true;
+                            let text = join_output(&out);
+                            if !text.trim().is_empty() {
+                                println!("{}", text);
                             }
-                        } else {
-                            println!("✅ Format OK");
+                            match ruff_run(flavor, &["check", &target_s]) {
+                                Ok(chk) if chk.status.success() => {
+                                    println!("✅ ruff: sin incidencias");
+                                }
+                                Ok(chk) => {
+                                    let t = join_output(&chk);
+                                    if !t.trim().is_empty() {
+                                        println!("{}", t);
+                                    }
+                                    unresolved
+                                        .push("quedan incidencias ruff no auto-arreglables".into());
+                                }
+                                Err(e) => unresolved.push(format!("ruff check falló: {e}")),
+                            }
+                        }
+                        Err(e) => unresolved.push(format!("ruff no corrió: {e}")),
+                    }
+                }
+                "format" => match ruff_run(flavor, &["format", &target_s]) {
+                    Ok(out) => {
+                        ran_any = true;
+                        let text = join_output(&out);
+                        if !text.trim().is_empty() {
+                            println!("{}", text);
+                        }
+                        match ruff_run(flavor, &["format", "--check", &target_s]) {
+                            Ok(chk) if chk.status.success() => println!("✅ ruff format OK"),
+                            Ok(_) => unresolved.push("ruff format sigue pendiente".into()),
+                            Err(e) => unresolved.push(format!("ruff format --check falló: {e}")),
                         }
                     }
-                    Ok(crate::tools::ToolResponseType::Error { content, .. }) => {
-                        println!("Format check error: {}", content);
+                    Err(e) => unresolved.push(format!("ruff format no corrió: {e}")),
+                },
+                _ => {}
+            }
+            // `--fix-type all` incluye formato: además del lint --fix.
+            if fix_type == "all" {
+                match ruff_run(flavor, &["format", &target_s]) {
+                    Ok(out) => {
+                        let text = join_output(&out);
+                        if !text.trim().is_empty() {
+                            println!("{}", text);
+                        }
                     }
-                    Ok(crate::tools::ToolResponseType::Image { .. }) => {
-                        println!("(image output)");
-                    }
-                    Err(e) => eprintln!("Error: {e}"),
+                    Err(e) => unresolved.push(format!("ruff format no corrió: {e}")),
                 }
             }
+        } else {
+            unresolved.push("ruff no disponible para Python (instala ruff)".to_string());
         }
     }
 
-    println!("✅ Fix complete");
+    // --- Formato Rust (solo si hay proyecto Cargo) ---
+    if (fix_type == "format" || fix_type == "all") && is_rustish && rust_project {
+        println!("📐 Checking format...");
+        match bash_run(&tools, &rust_cwd, "cargo fmt --check 2>&1").await {
+            Ok(content) => {
+                ran_any = true;
+                if content.trim().is_empty() {
+                    println!("✅ Format OK");
+                } else {
+                    println!("Format issues found:\n{}", content);
+                    if auto {
+                        println!("🔧 Auto-fixing format...");
+                        let _ = bash_run(&tools, &rust_cwd, "cargo fmt 2>&1").await;
+                        match bash_run(&tools, &rust_cwd, "cargo fmt --check 2>&1").await {
+                            Ok(chk) if chk.trim().is_empty() => println!("✅ Format fixed"),
+                            Ok(_) => unresolved
+                                .push("cargo fmt --check sigue fallando tras auto-fix".into()),
+                            Err(e) => unresolved.push(format!("cargo fmt --check falló: {e}")),
+                        }
+                    } else {
+                        unresolved.push("format pendiente (usa --auto para corregir)".to_string());
+                    }
+                }
+            }
+            Err(e) => unresolved.push(format!("cargo fmt no corrió: {e}")),
+        }
+    }
+
+    if ran_any && unresolved.is_empty() {
+        println!("✅ Fix complete");
+    } else if ran_any {
+        eprintln!("⚠ Fix parcial: {}", unresolved.join(" | "));
+        std::process::exit(1);
+    } else {
+        let why = if unresolved.is_empty() {
+            "sin arreglador conocido para este tipo de archivo".to_string()
+        } else {
+            unresolved.join(" | ")
+        };
+        eprintln!("❌ No se ejecutó ningún arreglador para '{path}': {why}");
+        std::process::exit(1);
+    }
 }
 
 /// Search code/files in project

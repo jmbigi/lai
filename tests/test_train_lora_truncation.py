@@ -5,6 +5,8 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parent.parent / "experiments" / "especializacion" / "train_lora.py"
 
 
@@ -19,6 +21,9 @@ class FakeTokenizer:
 
     def __call__(self, text, **kwargs):  # noqa: ARG002
         return {"input_ids": [ord(char) % 50 for char in text]}
+
+
+pytest.importorskip("datasets", reason="extras de entrenamiento LoRA no instalados (experiments/especializacion/requirements-train.txt); en Windows nativo correr en WSL2/Docker (Regla 30)")
 
 
 def _load():

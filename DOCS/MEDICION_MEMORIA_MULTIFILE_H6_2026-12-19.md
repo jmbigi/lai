@@ -44,3 +44,16 @@ H6a–H6f se cumplen; se sube **#11 75→83 (+8)** con evidencia local reproduci
 ## Fuentes
 
 - Reglas 12/15/18/22/24/26; JSON scratchpad `memory_multifile_2026-12-19.json`; log `memory_multifile_2026-12-19.log`; pre-registro H6; tests `tests/test_memory_multifile_fixture.py` (3 passed).
+
+## Nota de rigor estadístico (2026-12-23)
+
+- Con `on_only=30` y `off_only=0`, el McNemar exacto bilateral es
+  `p = 2 · C(30,30) · 0,5^30 = 2 · 0,5^30 ≈ 1,8626e-9` (reportado como
+  `1,86e-9`). No se modifica el criterio H6 ni la nota 11 (75→83).
+- La asimetría OFF no es leakage oculto: es una manipulación experimental de
+  suelo. Los valores `base/factor` solo se entregan al brazo ON vía memoria
+  inyectada; OFF no puede inferirlos y falla por diseño. El resultado mide
+  dependencia funcional de la inyección de memoria, no memoria abierta ni
+  ventaja general del mecanismo.
+- Fuente metodológica: McNemar (1947), *Psychometrika* 12(2):153–157,
+  DOI:10.1007/BF02295996.

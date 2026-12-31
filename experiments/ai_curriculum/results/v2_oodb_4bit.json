@@ -1,0 +1,457 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": "experiments/ai_curriculum/adapter_v2",
+  "tasks": "/home/kubuntu/lai/experiments/ai_curriculum/ood_b_tasks.json",
+  "load_in_4bit": true,
+  "n": 60,
+  "passed": 60,
+  "pass_rate": 1.0,
+  "by_family": {
+    "linear_forward": {
+      "n": 10,
+      "pass": 10
+    },
+    "relu_backward": {
+      "n": 10,
+      "pass": 10
+    },
+    "sgd_step": {
+      "n": 10,
+      "pass": 10
+    },
+    "mlp_forward": {
+      "n": 10,
+      "pass": 10
+    },
+    "softmax": {
+      "n": 10,
+      "pass": 10
+    },
+    "layernorm_forward": {
+      "n": 10,
+      "pass": 10
+    }
+  },
+  "rows": [
+    {
+      "id": "linear_forward-ood-0",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-ood-1",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-ood-2",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-ood-3",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-ood-4",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-ood-5",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-ood-6",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-ood-7",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-ood-8",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "linear_forward-ood-9",
+      "family": "linear_forward",
+      "pass": true,
+      "code": "def linear_forward(x, w, b):\n    return [\n        float(b[i] + sum(w[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-0",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-1",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-2",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-3",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-4",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-5",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-6",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-7",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-8",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-ood-9",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu_backward(dout, x):\n    return [d if value > 0 else 0.0 for d, value in zip(dout, x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-0",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-1",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-2",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-3",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-4",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-5",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-6",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-7",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-8",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-ood-9",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, lr):\n    return [p - lr * g for p, g in zip(params, grads)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-ood-0",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-ood-1",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-ood-2",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-ood-3",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-ood-4",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-ood-5",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-ood-6",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-ood-7",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-ood-8",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-ood-9",
+      "family": "mlp_forward",
+      "pass": true,
+      "code": "def mlp_forward(x, w1, b1, w2, b2):\n    hidden = [\n        max(0.0, b1[i] + sum(w1[i][j] * x[j] for j in range(len(x))))\n        for i in range(len(w1))\n    ]\n    return [\n        b2[i] + sum(w2[i][j] * hidden[j] for j in range(len(hidden)))\n        for i in range(len(w2))\n    ]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-0",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-1",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-2",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-3",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-4",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-5",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-6",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-7",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-8",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "softmax-transfer-9",
+      "family": "softmax",
+      "pass": true,
+      "code": "import math\n\ndef softmax(x):\n    m = max(x)\n    ex = [math.exp(v - m) for v in x]\n    s = sum(ex)\n    return [v / s for v in ex]\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-transfer-0",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-transfer-1",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-transfer-2",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-transfer-3",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-transfer-4",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-transfer-5",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-transfer-6",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-transfer-7",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-transfer-8",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    },
+    {
+      "id": "layernorm_forward-transfer-9",
+      "family": "layernorm_forward",
+      "pass": true,
+      "code": "import math\n\ndef layernorm_forward(x, gamma, beta, eps=1e-5):\n    n = len(x)\n    mean = sum(x) / n\n    var = sum((v - mean) ** 2 for v in x) / n\n    inv = 1.0 / math.sqrt(var + eps)\n    return [(v - mean) * inv * gamma[i] + beta[i] for i, v in enumerate(x)]\n",
+      "check_output": ""
+    }
+  ]
+}

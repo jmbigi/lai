@@ -1,0 +1,455 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-3B-Instruct",
+  "adapter": "experiments/swe_train_s5/adapter",
+  "n": 60,
+  "passed": 60,
+  "pass_rate": 1.0,
+  "by_family": {
+    "wrong_condition": {
+      "n": 10,
+      "pass": 10
+    },
+    "wrong_operator": {
+      "n": 10,
+      "pass": 10
+    },
+    "wrong_index": {
+      "n": 10,
+      "pass": 10
+    },
+    "off_by_one": {
+      "n": 10,
+      "pass": 10
+    },
+    "wrong_return": {
+      "n": 10,
+      "pass": 10
+    },
+    "missing_guard": {
+      "n": 10,
+      "pass": 10
+    }
+  },
+  "rows": [
+    {
+      "id": "wrong_condition-x01",
+      "family": "wrong_condition",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return sum(xs)\n \n def mayor_de_edad_x01(edad):\n-    return edad > 18\n+    return edad >= 18\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_operator-x03",
+      "family": "wrong_operator",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return sum(xs)\n \n def sumar_x03(a, b):\n-    return a - b\n+    return a + b\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_index-x00",
+      "family": "wrong_index",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return sum(xs)\n \n def segundo_x00(xs):\n-    return xs[0]\n+    return xs[1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_condition-x00",
+      "family": "wrong_condition",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,8 +14,8 @@\n     return [x for x in xs if x % 2 == 0]\n \n def clasificar_x00(n):\n-    if n >= 0:\n+    if n > 0:\n         return 'positivo'\n-    if n <= 0:\n+    if n < 0:\n         return 'negativo'\n     return 'cero'\n",
+      "check_output": ""
+    },
+    {
+      "id": "off_by_one-x02",
+      "family": "off_by_one",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return [x / total for x in xs] if total else []\n \n def ultimos_x02(xs, k):\n-    return xs[-k - 1:]\n+    return xs[-k:]\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_condition-x05",
+      "family": "wrong_condition",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return sum(xs)\n \n def en_rango_x05(x, lo, hi):\n-    return lo < x < hi\n+    return lo <= x <= hi\n",
+      "check_output": ""
+    },
+    {
+      "id": "off_by_one-x08",
+      "family": "off_by_one",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return [x for x in xs if x % 2 == 0]\n \n def ultimos_x08(xs, k):\n-    return xs[-k - 1:]\n+    return xs[-k:]\n",
+      "check_output": ""
+    },
+    {
+      "id": "off_by_one-x03",
+      "family": "off_by_one",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return max(xs) if xs else None\n \n def listar_hasta_x03(n):\n-    return list(range(1, n))\n+    return list(range(1, n + 1))\n",
+      "check_output": ""
+    },
+    {
+      "id": "off_by_one-x04",
+      "family": "off_by_one",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return [x for x in xs if x % 2 == 0]\n \n def sumar_hasta_x04(n):\n-    return sum(range(1, n))\n+    return sum(range(1, n + 1))\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_index-x01",
+      "family": "wrong_index",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return list(reversed(xs))\n \n def ultimo_x01(xs):\n-    return xs[0]\n+    return xs[-1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_condition-x02",
+      "family": "wrong_condition",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return list(reversed(xs))\n \n def en_rango_x02(x, lo, hi):\n-    return lo < x < hi\n+    return lo <= x <= hi\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_operator-x01",
+      "family": "wrong_operator",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return [x for x in xs if x % 2 == 0]\n \n def multiplicar_x01(a, b):\n-    return a + b\n+    return a * b\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_return-x00",
+      "family": "wrong_return",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,5 +13,4 @@\n     return sum(xs)\n \n def doble_x00(n):\n-    resultado = n * 2\n-    return n\n+    return n * 2\n",
+      "check_output": ""
+    },
+    {
+      "id": "off_by_one-x01",
+      "family": "off_by_one",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return [x / total for x in xs] if total else []\n \n def sumar_hasta_x01(n):\n-    return sum(range(1, n))\n+    return sum(range(1, n + 1))\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_return-x03",
+      "family": "wrong_return",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,5 +14,4 @@\n     return sum(xs)\n \n def doble_x03(n):\n-    resultado = n * 2\n-    return n\n+    return n * 2\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_return-x07",
+      "family": "wrong_return",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return list(reversed(xs))\n \n def longitud_x07(xs):\n-    return xs\n+    return len(xs)\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_condition-x03",
+      "family": "wrong_condition",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,8 +14,8 @@\n     return [x / total for x in xs] if total else []\n \n def clasificar_x03(n):\n-    if n >= 0:\n+    if n > 0:\n         return 'positivo'\n-    if n <= 0:\n+    if n < 0:\n         return 'negativo'\n     return 'cero'\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_return-x01",
+      "family": "wrong_return",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return max(xs) if xs else None\n \n def longitud_x01(xs):\n-    return xs\n+    return len(xs)\n",
+      "check_output": ""
+    },
+    {
+      "id": "missing_guard-x05",
+      "family": "missing_guard",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return sum(xs)\n \n def promedio_seguro_x05(xs):\n-    return sum(xs) / len(xs)\n+    return None if not xs else sum(xs) / len(xs)\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_condition-x04",
+      "family": "wrong_condition",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return max(xs) if xs else None\n \n def mayor_de_edad_x04(edad):\n-    return edad > 18\n+    return edad >= 18\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_condition-x08",
+      "family": "wrong_condition",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return xs.count(valor)\n \n def en_rango_x08(x, lo, hi):\n-    return lo < x < hi\n+    return lo <= x <= hi\n",
+      "check_output": ""
+    },
+    {
+      "id": "off_by_one-x09",
+      "family": "off_by_one",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return xs.count(valor)\n \n def listar_hasta_x09(n):\n-    return list(range(1, n))\n+    return list(range(1, n + 1))\n",
+      "check_output": ""
+    },
+    {
+      "id": "missing_guard-x04",
+      "family": "missing_guard",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return sum(xs)\n \n def primero_x04(xs):\n-    return xs[0]\n+    return xs[0] if xs else None\n",
+      "check_output": ""
+    },
+    {
+      "id": "off_by_one-x07",
+      "family": "off_by_one",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return sum(xs)\n \n def sumar_hasta_x07(n):\n-    return sum(range(1, n))\n+    return sum(range(1, n + 1))\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_return-x09",
+      "family": "wrong_return",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,5 +14,4 @@\n     return list(reversed(xs))\n \n def doble_x09(n):\n-    resultado = n * 2\n-    return n\n+    return n * 2\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_condition-x09",
+      "family": "wrong_condition",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,8 +14,8 @@\n     return sum(xs)\n \n def clasificar_x09(n):\n-    if n >= 0:\n+    if n > 0:\n         return 'positivo'\n-    if n <= 0:\n+    if n < 0:\n         return 'negativo'\n     return 'cero'\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_operator-x08",
+      "family": "wrong_operator",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return sum(xs)\n \n def es_par_x08(n):\n-    return n % 2 == 1\n+    return n % 2 == 0\n",
+      "check_output": ""
+    },
+    {
+      "id": "missing_guard-x03",
+      "family": "missing_guard",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,6 @@\n     return max(xs) if xs else None\n \n def dividir_x03(a, b):\n+    if b == 0:\n+        return None\n     return a / b\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_return-x04",
+      "family": "wrong_return",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return max(xs) if xs else None\n \n def longitud_x04(xs):\n-    return xs\n+    return len(xs)\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_operator-x04",
+      "family": "wrong_operator",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return max(xs) if xs else None\n \n def multiplicar_x04(a, b):\n-    return a + b\n+    return a * b\n",
+      "check_output": ""
+    },
+    {
+      "id": "off_by_one-x06",
+      "family": "off_by_one",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return xs.count(valor)\n \n def listar_hasta_x06(n):\n-    return list(range(1, n))\n+    return list(range(1, n + 1))\n",
+      "check_output": ""
+    },
+    {
+      "id": "missing_guard-x01",
+      "family": "missing_guard",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return list(reversed(xs))\n \n def primero_x01(xs):\n-    return xs[0]\n+    return xs[0] if xs else None\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_index-x09",
+      "family": "wrong_index",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return sum(xs)\n \n def segundo_x09(xs):\n-    return xs[0]\n+    return xs[1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_index-x08",
+      "family": "wrong_index",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return xs.count(valor)\n \n def mitad_x08(xs):\n-    return xs[len(xs) // 2 - 1]\n+    return xs[len(xs) // 2]\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_operator-x07",
+      "family": "wrong_operator",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return [x for x in xs if x % 2 == 0]\n \n def multiplicar_x07(a, b):\n-    return a + b\n+    return a * b\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_condition-x06",
+      "family": "wrong_condition",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,8 +13,8 @@\n     return max(xs) if xs else None\n \n def clasificar_x06(n):\n-    if n >= 0:\n+    if n > 0:\n         return 'positivo'\n-    if n <= 0:\n+    if n < 0:\n         return 'negativo'\n     return 'cero'\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_operator-x02",
+      "family": "wrong_operator",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return sum(xs)\n \n def es_par_x02(n):\n-    return n % 2 == 1\n+    return n % 2 == 0\n",
+      "check_output": ""
+    },
+    {
+      "id": "missing_guard-x06",
+      "family": "missing_guard",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,6 @@\n     return max(xs) if xs else None\n \n def dividir_x06(a, b):\n+    if b == 0:\n+        return None\n     return a / b\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_operator-x05",
+      "family": "wrong_operator",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return [x / total for x in xs] if total else []\n \n def es_par_x05(n):\n-    return n % 2 == 1\n+    return n % 2 == 0\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_index-x03",
+      "family": "wrong_index",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return max(xs) if xs else None\n \n def segundo_x03(xs):\n-    return xs[0]\n+    return xs[1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "missing_guard-x02",
+      "family": "missing_guard",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return [x / total for x in xs] if total else []\n \n def promedio_seguro_x02(xs):\n-    return sum(xs) / len(xs)\n+    return None if not xs else sum(xs) / len(xs)\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_return-x08",
+      "family": "wrong_return",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return [x for x in xs if x % 2 == 0]\n \n def invertir_x08(texto):\n-    return texto\n+    return texto[::-1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_return-x06",
+      "family": "wrong_return",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,5 +13,4 @@\n     return max(xs) if xs else None\n \n def doble_x06(n):\n-    resultado = n * 2\n-    return n\n+    return n * 2\n",
+      "check_output": ""
+    },
+    {
+      "id": "off_by_one-x00",
+      "family": "off_by_one",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return [x / total for x in xs] if total else []\n \n def listar_hasta_x00(n):\n-    return list(range(1, n))\n+    return list(range(1, n + 1))\n",
+      "check_output": ""
+    },
+    {
+      "id": "missing_guard-x09",
+      "family": "missing_guard",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,6 @@\n     return xs.count(valor)\n \n def dividir_x09(a, b):\n+    if b == 0:\n+        return None\n     return a / b\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_index-x04",
+      "family": "wrong_index",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return sum(xs)\n \n def ultimo_x04(xs):\n-    return xs[0]\n+    return xs[-1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_condition-x07",
+      "family": "wrong_condition",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return max(xs) if xs else None\n \n def mayor_de_edad_x07(edad):\n-    return edad > 18\n+    return edad >= 18\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_return-x02",
+      "family": "wrong_return",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return [x / total for x in xs] if total else []\n \n def invertir_x02(texto):\n-    return texto\n+    return texto[::-1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_index-x05",
+      "family": "wrong_index",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return [x / total for x in xs] if total else []\n \n def mitad_x05(xs):\n-    return xs[len(xs) // 2 - 1]\n+    return xs[len(xs) // 2]\n",
+      "check_output": ""
+    },
+    {
+      "id": "missing_guard-x00",
+      "family": "missing_guard",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,6 @@\n     return sum(xs)\n \n def dividir_x00(a, b):\n+    if b == 0:\n+        return None\n     return a / b\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_index-x02",
+      "family": "wrong_index",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return max(xs) if xs else None\n \n def mitad_x02(xs):\n-    return xs[len(xs) // 2 - 1]\n+    return xs[len(xs) // 2]\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_operator-x09",
+      "family": "wrong_operator",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return max(xs) if xs else None\n \n def sumar_x09(a, b):\n-    return a - b\n+    return a + b\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_operator-x00",
+      "family": "wrong_operator",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return sum(xs)\n \n def sumar_x00(a, b):\n-    return a - b\n+    return a + b\n",
+      "check_output": ""
+    },
+    {
+      "id": "missing_guard-x08",
+      "family": "missing_guard",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return list(reversed(xs))\n \n def promedio_seguro_x08(xs):\n-    return sum(xs) / len(xs)\n+    return None if not xs else sum(xs) / len(xs)\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_operator-x06",
+      "family": "wrong_operator",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return [x / total for x in xs] if total else []\n \n def sumar_x06(a, b):\n-    return a - b\n+    return a + b\n",
+      "check_output": ""
+    },
+    {
+      "id": "off_by_one-x05",
+      "family": "off_by_one",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return xs.count(valor)\n \n def ultimos_x05(xs, k):\n-    return xs[-k - 1:]\n+    return xs[-k:]\n",
+      "check_output": ""
+    },
+    {
+      "id": "missing_guard-x07",
+      "family": "missing_guard",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return max(xs) if xs else None\n \n def primero_x07(xs):\n-    return xs[0]\n+    return xs[0] if xs else None\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_index-x06",
+      "family": "wrong_index",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -13,4 +13,4 @@\n     return xs.count(valor)\n \n def segundo_x06(xs):\n-    return xs[0]\n+    return xs[1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_return-x05",
+      "family": "wrong_return",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return [x / total for x in xs] if total else []\n \n def invertir_x05(texto):\n-    return texto\n+    return texto[::-1]\n",
+      "check_output": ""
+    },
+    {
+      "id": "wrong_index-x07",
+      "family": "wrong_index",
+      "pass": true,
+      "diff": "--- a/module.py\n+++ b/module.py\n@@ -14,4 +14,4 @@\n     return list(reversed(xs))\n \n def ultimo_x07(xs):\n-    return xs[0]\n+    return xs[-1]\n",
+      "check_output": ""
+    }
+  ]
+}

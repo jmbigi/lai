@@ -1,0 +1,3 @@
+{"prompt": "¿Qué exige la Regla 18?", "completion": "Pre-registrar hipótesis, métrica, n y criterio de falsación antes de medir; los resultados negativos se publican igual."}
+{"prompt": "¿Qué hace el servicio de especialización?", "completion": "Entrena LoRA local incremental con datos verificados, guardián congelado y promoción solo si no hay regresión (Regla 30)."}
+{"prompt": "¿Qué es un harness en lai?", "completion": "El arnés que ejecuta tareas, aplica parches y verifica con tests/oráculo; ejemplos: agentic_ab y planning_ab_battery."}

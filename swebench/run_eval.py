@@ -65,6 +65,17 @@ except (AttributeError, ValueError):  # pragma: no cover - stdout no reconfigura
 
 DIFF_BEGIN = "LAI_DIFF_BEGIN_MARKER"
 DIFF_END = "LAI_DIFF_END_MARKER"
+PATCH_BASE_VAR = "LAI_PATCH_BASE"
+
+
+def base_commit_command() -> str:
+    """Captura el commit base antes de que el agente pueda hacer `git commit`."""
+    return f'{PATCH_BASE_VAR}=$(git rev-parse HEAD) || exit 89'
+
+
+def patch_diff_command() -> str:
+    """Diff contra el commit base: incluye commits internos de `lai auto`."""
+    return f'git diff --cached "${PATCH_BASE_VAR}"'
 AGENT_RC = "LAI_AGENT_EXIT_CODE"
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "host.docker.internal"}
@@ -123,7 +134,32 @@ def slug(model: str) -> str:
     return value.strip("._-") or "model"
 
 
-def build_task(instance: dict, profile: str = "full", edit_hint: bool = False) -> str:
+def artifact_slug(model: str, run_name: str | None) -> str:
+    """Prefijo de artefactos por brazo/corrida; evita que dos brazos se pisen."""
+    if run_name is not None:
+        if not run_name.strip():
+            raise ValueError("run_name no puede estar vacío")
+        return slug(run_name)
+    return slug(model)
+
+
+def file_sha256(path: Path) -> str:
+    import hashlib
+
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def build_task(
+    instance: dict,
+    profile: str = "full",
+    edit_hint: bool = False,
+    line_edit: bool = False,
+    include_test_hint: bool = True,
+) -> str:
     """Enmarca el issue como tarea de ingeniería, igual que hacen los agentes SWE-bench.
 
     Sin este encuadre los modelos pequeños responden con un análisis en prosa en
@@ -155,6 +191,16 @@ def build_task(instance: dict, profile: str = "full", edit_hint: bool = False) -
                 "- For files under ~120 lines, prefer `write_file` with the full "
                 "corrected content after reading them.\n"
             )
+        if line_edit:
+            edit_rules = (
+                "- Prefer `replace_lines` with start_line/end_line (1-based) and "
+                "new_content. Read the exact target lines first and preserve their "
+                "leading indentation in new_content.\n"
+                "- Use `edit` only when you can copy the exact old_string, including "
+                "indentation; if `edit` fails, do not retry it, switch to replace_lines.\n"
+                "- For large repositories, use grep to locate symbols and read_file "
+                "with start_line/end_line.\n"
+            )
     return (
         "You are an expert software engineer working inside the repository at /testbed "
         "(your current working directory).\n\n"
@@ -167,8 +213,8 @@ def build_task(instance: dict, profile: str = "full", edit_hint: bool = False) -
         "- Do not modify test files.\n"
         f"{edit_rules}"
         "- When you are done, reply with a short summary of the change.\n\n"
-        f"{test_hint(instance)}"
-        "ISSUE:\n"
+        + (test_hint(instance) if include_test_hint else "")
+        + "ISSUE:\n"
         f'{instance["problem_statement"]}\n'
     )
 
@@ -219,6 +265,13 @@ def scoped_test_command(instance: dict) -> str | None:
         return None
     quoted = " ".join(shlex.quote(n) for n in nodes)
     return f"python -m pytest -q {quoted}"
+
+
+def oracle_test_command(instance: dict, include_test_hint: bool = True) -> str | None:
+    """Comando de tests del oráculo; None si el protocolo no expone pistas."""
+    if not include_test_hint:
+        return None
+    return scoped_test_command(instance)
 
 
 # ---------------------------------------------------------------------------
@@ -559,20 +612,44 @@ STOPWORDS = {
     "after", "before", "https", "about", "into", "than", "then",
 }
 
+# Ruido típico de stack traces y rutas de entorno. Sin esto, un traceback de
+# Windows/Anaconda domina el ranking y el agente edita un fichero genérico
+# (medido 2026-12-23 en django-15814). No son términos del contrato del issue.
+TRACEBACK_NOISE = {
+    "django", "models", "model", "self", "init", "__init__", "line", "file",
+    "site", "packages", "envs", "anaconda3", "lib", "py", "manage", "project",
+    "users", "management", "commands", "argv", "sys", "study", "django_college",
+    "anothermodel", "test_proxy", "true", "false", "none", "_meta",
+}
+
 
 def extract_keywords(problem_statement: str, limit: int = 14) -> list[str]:
-    """Términos clave deterministas del issue para la pista de localización."""
+    """Términos clave deterministas del issue para la pista de localización.
+
+    Da más peso al título y a identificadores (CamelCase/underscore) y descarta
+    ruido de tracebacks/rutas. El objetivo es que `select_related`, `queryset` o
+    `proxy` ganen a `self`, `django` o `site-packages`.
+    """
     text = problem_statement or ""
-    tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]{3,}", text)
+    title = text.split("Description", 1)[0]
+    title_words = {w.lower() for w in re.findall(r"[A-Za-z_][A-Za-z0-9_]{3,}", title)}
     counts: dict[str, int] = {}
+    # Rutas .py explícitas en el issue: señal de localización más fuerte que
+    # cualquier palabra suelta. Se ignoran rutas absolutas de site-packages.
+    for path in re.findall(r"(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+\.py", text):
+        lowered = path.lower()
+        if "site-packages" in lowered or lowered.startswith("/"):
+            continue
+        counts[lowered] = counts.get(lowered, 0) + 20
+    tokens = re.findall(r"[A-Za-z_][A-Za-z0-9_]{3,}", text)
     for raw in tokens:
         word = raw.lower()
-        if word in STOPWORDS or word.isdigit():
+        if word in STOPWORDS or word in TRACEBACK_NOISE or word.isdigit():
             continue
-        if "_" in raw or any(c.isupper() for c in raw[1:]):
-            counts[word] = counts.get(word, 0) + 3
-        else:
-            counts[word] = counts.get(word, 0) + 1
+        weight = 3 if ("_" in raw or any(c.isupper() for c in raw[1:])) else 1
+        if word in title_words:
+            weight += 5
+        counts[word] = counts.get(word, 0) + weight
     ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     return [word for word, _ in ranked[:limit]]
 
@@ -591,19 +668,26 @@ def run_instance(
     extra_env: list[str] | None = None,
     edit_hint: bool = False,
     locate_hint: bool = False,
+    line_edit: bool = False,
     agentless: bool = False,
     agentless_mode: str = "block",
+    planner: str = "hybrid",
+    run_name: str | None = None,
+    include_test_hint: bool = True,
 ) -> dict:
     iid = instance["instance_id"]
     image = image_name(instance)
-    problem = build_task(instance, profile, edit_hint)
+    problem = build_task(
+        instance, profile, edit_hint, line_edit, include_test_hint=include_test_hint
+    )
+    artifact_prefix = artifact_slug(model, run_name)
 
     # Archivo único por ejecución: evita colisiones entre corridas paralelas.
     problem_dir = LOGS / "problems"
     problem_dir.mkdir(parents=True, exist_ok=True)
-    problem_file = problem_dir / f"{slug(model)}__{slug(iid)}__{uuid.uuid4().hex[:8]}.txt"
+    problem_file = problem_dir / f"{artifact_prefix}__{slug(iid)}__{uuid.uuid4().hex[:8]}.txt"
     problem_file.write_text(problem, encoding="utf-8", newline="\n")
-    keywords_file = problem_dir / f"{slug(model)}__{slug(iid)}__{uuid.uuid4().hex[:8]}.kw.txt"
+    keywords_file = problem_dir / f"{artifact_prefix}__{slug(iid)}__{uuid.uuid4().hex[:8]}.kw.txt"
     if locate_hint or agentless:
         keywords_file.write_text(
             "\n".join(extract_keywords(instance.get("problem_statement", ""))) + "\n",
@@ -612,7 +696,7 @@ def run_instance(
 
     if agentless:
         runner = (
-            "python3 /tmp/lai_agentless.py /testbed /tmp/lai_problem.txt "
+            "$HARNESS_PY /tmp/lai_agentless.py /testbed /tmp/lai_problem.txt "
             f"/tmp/lai_keywords.txt {shlex.quote(model)} "
             f"{shlex.quote(container_base_url(base_url, network))} "
             f"{shlex.quote(agentless_mode)} 2>&1; "
@@ -624,6 +708,7 @@ def run_instance(
             f"--base-url {shlex.quote(container_base_url(base_url, network))} "
             f'auto "$(cat {prompt_path})" --max-iterations {int(max_iter)} '
             f"--profile {shlex.quote(profile)} "
+            f"--planner {shlex.quote(planner)} "
             f"{'--tool-rag' if tool_rag else ''} 2>&1; "
         )
     # `bubblewrap` no viene en las imagenes oficiales de SWE-bench. Sin el, el
@@ -649,9 +734,24 @@ def run_instance(
         + "cp /tmp/lai_bin/lai /usr/local/bin/lai && chmod +x /usr/local/bin/lai || exit 91; "
         "cd /testbed || exit 90; "
         "git checkout -- . 2>/dev/null || true; git clean -fdq 2>/dev/null || true; "
+        + base_commit_command()
+        + "; "
+        # El arnés (agentless_repair/t5_locator) usa f-strings: requieren >=3.6.
+        # En imagenes de proyectos antiguos `python3` del login shell resuelve al
+        # entorno del proyecto (medido 2026-12-30: django-10097 -> Python 3.5.6
+        # conda/testbed) y el import revienta con SyntaxError, dejando la instancia
+        # sin parche. Se elige el primer interprete >=3.6 disponible; si no lo hay,
+        # se deja constancia en el log en vez de fallar en silencio.
+        + (
+            "HARNESS_PY=''; for p in python3 /usr/bin/python3 /usr/local/bin/python3; do "
+            "if command -v \"$p\" >/dev/null 2>&1 && "
+            "\"$p\" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 6) else 1)' 2>/dev/null; then "
+            "HARNESS_PY=$(command -v \"$p\"); break; fi; done; "
+            "if [ -z \"$HARNESS_PY\" ]; then HARNESS_PY=python3; echo HARNESS_PY_FALLBACK_TO_PROJECT_ENV; fi; "
+        )
         + (
             "cp /tmp/lai_problem.txt /tmp/lai_prompt.txt; "
-            "python3 /tmp/locate_hint.py /testbed /tmp/lai_keywords.txt >> /tmp/lai_prompt.txt "
+            "$HARNESS_PY /tmp/locate_hint.py /testbed /tmp/lai_keywords.txt >> /tmp/lai_prompt.txt "
             "2>/dev/null || true; "
             if locate_hint
             else ""
@@ -662,7 +762,7 @@ def run_instance(
         "grep -qxF '.lai/' .git/info/exclude 2>/dev/null || echo '.lai/' >> .git/info/exclude; "
         "echo LAI_GIT_STATUS_BEGIN; git status --short 2>&1 | head -20; echo LAI_GIT_STATUS_END; "
         "git add -A 2>/dev/null || true; "
-        f"echo {DIFF_BEGIN}; git diff --cached; echo {DIFF_END}; "
+        f"echo {DIFF_BEGIN}; {patch_diff_command()}; echo {DIFF_END}; "
         f'echo "{AGENT_RC}=$LAI_RC"; exit 0'
     )
     container = f"lai-run-{slug(model)[:20]}-{slug(iid)[:28]}-{uuid.uuid4().hex[:6]}"
@@ -687,9 +787,11 @@ def run_instance(
     # Variables extra declaradas por el llamador (p. ej. read-before-edit).
     for item in extra_env or []:
         cmd += ["-e", validate_env_item(item)]
-    scoped = scoped_test_command(instance)
+    scoped = oracle_test_command(instance, include_test_hint)
     if scoped:
         # Señal acotada: el agente puede comprobar SOLO los tests del issue.
+        # Solo se inyecta si el protocolo permite la pista; en P3 válido los
+        # nombres FAIL_TO_PASS/PASS_TO_PASS son oráculo oculto y no se exponen.
         cmd += ["-e", f"LAI_TEST_CMD={scoped}"]
     cmd += [
         "--mount",
@@ -708,6 +810,9 @@ def run_instance(
                 "--mount",
                 f"type=bind,source={(Path(__file__).resolve().parent / 'agentless_repair.py').as_posix()},"
                 "target=/tmp/lai_agentless.py,readonly",
+                "--mount",
+                f"type=bind,source={(Path(__file__).resolve().parent / 't5_locator.py').as_posix()},"
+                "target=/tmp/t5_locator.py,readonly",
                 "--mount",
                 f"type=bind,source={keywords_file.resolve().as_posix()},"
                 "target=/tmp/lai_keywords.txt,readonly",
@@ -756,7 +861,7 @@ def run_instance(
     if match:
         agent_rc = int(match.group(1))
 
-    log_dir = LOGS / slug(model)
+    log_dir = LOGS / artifact_prefix
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / f"{slug(iid)}.log"
     log_path.write_text(
@@ -841,6 +946,16 @@ def main() -> int:
         "--instance", action="append", default=None, help="Solo esta instancia (repetible)"
     )
     parser.add_argument("--model", default="qwen3-coder-opt:latest", help="Modelo local (ollama)")
+    parser.add_argument(
+        "--run-name",
+        default=None,
+        help="Nombre aislado de corrida/brazo para predicciones, meta y logs (evita colisiones)",
+    )
+    parser.add_argument(
+        "--no-oracle-hints",
+        action="store_true",
+        help="No exponer nombres FAIL_TO_PASS ni inyectar LAI_TEST_CMD (protocolo SWE válido)",
+    )
     parser.add_argument("--base-url", default="http://127.0.0.1:11434/v1")
     parser.add_argument("--max-iterations", type=int, default=10)
     parser.add_argument("--timeout", type=int, default=1800, help="Timeout por instancia (s)")
@@ -855,9 +970,17 @@ def main() -> int:
                         help="Scaffold v2: guía para recuperarse de edit_not_found (replace_lines/write_file)")
     parser.add_argument("--locate-hint", action="store_true",
                         help="Pista determinista de localización (archivos candidatos por palabras clave del issue)")
+    parser.add_argument("--line-edit", action="store_true",
+                        help="Preferir replace_lines con números de línea (modelos pequeños que fallan edit exacto)")
+    parser.add_argument(
+        "--planner",
+        choices=["deterministic", "hybrid", "llm"],
+        default="hybrid",
+        help="Planner de `lai auto`: deterministic evita la fase de planificación LLM",
+    )
     parser.add_argument("--agentless", action="store_true",
                         help="Modo Agentless: localizar bloque y pedir bloque corregido completo (sin tool calls)")
-    parser.add_argument("--agentless-mode", choices=["block", "diff", "lines"], default="block",
+    parser.add_argument("--agentless-mode", choices=["block", "diff", "lines", "edits", "edits_multi", "bash_agent", "hint_search", "t5_focus"], default="block",
                         help="Agentless: bloque completo o diff unificado")
     parser.add_argument(
         "--context-window",
@@ -907,8 +1030,39 @@ def main() -> int:
     LOGS.mkdir(parents=True, exist_ok=True)
     PREDICTIONS.mkdir(parents=True, exist_ok=True)
     model_slug = slug(args.model)
-    pred_path = PREDICTIONS / f"{model_slug}.jsonl"
-    meta_path = PREDICTIONS / f"{model_slug}.meta.json"
+    artifact_prefix = artifact_slug(args.model, args.run_name)
+    pred_path = PREDICTIONS / f"{artifact_prefix}.jsonl"
+    meta_path = PREDICTIONS / f"{artifact_prefix}.meta.json"
+    config_path = PREDICTIONS / f"{artifact_prefix}.config.json"
+    include_test_hint = not args.no_oracle_hints
+    run_config = {
+        "model": args.model,
+        "run_name": args.run_name or model_slug,
+        "artifact_prefix": artifact_prefix,
+        "binary": str(LAI_BIN.resolve()),
+        "binary_sha256": file_sha256(LAI_BIN),
+        "oracle_hints": include_test_hint,
+        "base_url": args.base_url,
+        "max_iterations": args.max_iterations,
+        "timeout": args.timeout,
+        "profile": args.profile,
+        "planner": args.planner,
+        "agentless": args.agentless,
+        "agentless_mode": args.agentless_mode if args.agentless else None,
+        "edit_hint": args.edit_hint,
+        "locate_hint": args.locate_hint,
+        "line_edit": args.line_edit,
+        "tool_rag": args.tool_rag,
+        "context_window": args.context_window or None,
+        "platform": args.platform,
+        "network": args.network,
+        "scaffolding_version": args.scaffolding_version,
+        "extra_env": list(args.env),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    config_path.write_text(
+        json.dumps(run_config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
 
     done: dict[str, dict] = {}
     if pred_path.exists():
@@ -962,7 +1116,7 @@ def main() -> int:
         archive = DATA_DIR / "archive"
         archive.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        backup = archive / f"{model_slug}-{stamp}.jsonl"
+        backup = archive / f"{artifact_prefix}-{stamp}.jsonl"
         backup.write_bytes(pred_path.read_bytes())
         print(f"   copia previa: {backup.relative_to(ROOT)}")
 
@@ -989,8 +1143,12 @@ def main() -> int:
             args.env,
             edit_hint=args.edit_hint,
             locate_hint=args.locate_hint,
+            line_edit=args.line_edit,
             agentless=args.agentless,
             agentless_mode=args.agentless_mode,
+            planner=args.planner,
+            run_name=args.run_name,
+            include_test_hint=include_test_hint,
         )
         ran += 1
 

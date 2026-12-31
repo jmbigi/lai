@@ -1,0 +1,12 @@
+{"id": "lai_rule0", "prompt": "¿Qué prohíbe la Regla 0?", "keywords": [["local"], ["nube", "cloud"], ["cuentas", "claves", "api"]]}
+{"id": "lai_local_url", "prompt": "¿Para qué sirve is_local_url?", "keywords": [["local"], ["endpoint", "url"]]}
+{"id": "lai_hierarchy", "prompt": "¿Qué produce hierarchy.rs?", "keywords": [["arbol"], ["fases"], ["pasos"]]}
+{"id": "lai_eig", "prompt": "¿Qué significan VFE, EFE y EIG?", "keywords": [["free energy", "energia libre"], ["information gain", "ganancia de informacion"]]}
+{"id": "lai_swe_report", "prompt": "¿Cómo se debe reportar una tasa de SWE-bench?", "keywords": [["wilson"], ["denominador"], ["preliminar"]]}
+{"id": "lai_landlock", "prompt": "¿Qué confina Landlock?", "keywords": [["escritura"], ["kernel"]]}
+{"id": "lai_lora", "prompt": "¿Qué es LoRA y por qué se usa?", "keywords": [["rango", "low-rank"], ["adaptador"], ["parametros"]]}
+{"id": "lai_rule13", "prompt": "¿Qué exige la Regla 13 para una corrida SWE?", "keywords": [["registro"], ["run_id"], ["inmutable"]]}
+{"id": "lai_routing", "prompt": "¿Qué hace routing.rs?", "keywords": [["modelo"], ["clase"], ["registro"]]}
+{"id": "lai_verification", "prompt": "¿Qué niveles incluye la verificación?", "keywords": [["niveles"], ["formal"], ["sintaxis"]]}
+{"id": "lai_memory", "prompt": "¿Qué niveles tiene la memoria?", "keywords": [["sesion"], ["proyecto"], ["global"]]}
+{"id": "lai_tokens", "prompt": "¿Qué hace lai tokens?", "keywords": [["tokens"], ["perfil"], ["ventana"]]}

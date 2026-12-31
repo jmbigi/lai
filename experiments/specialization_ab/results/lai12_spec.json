@@ -1,0 +1,181 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": "experiments/specialization_ab/adapter",
+  "n": 12,
+  "passed": 1,
+  "pass_rate": 0.08333333333333333,
+  "rows": [
+    {
+      "id": "lai_rule0",
+      "pass": false,
+      "missing": [
+        [
+          "local"
+        ],
+        [
+          "nube",
+          "cloud"
+        ],
+        [
+          "cuentas",
+          "claves",
+          "api"
+        ]
+      ],
+      "answer": "La Regla 0 de Turing es que cualquier máquina de Turing puede ser simbolizada por una función lambda (f) y un conjunto finito de estados (Q)."
+    },
+    {
+      "id": "lai_local_url",
+      "pass": true,
+      "missing": [],
+      "answer": "La función `is_local_url` es una herramienta útil para verificar si un URL se refiere a un recurso local (en el mismo directorio o subdirectorio del servidor) o externo. Esta funcionalidad puede ser especialmente valiosa en aplicaciones web que manejan tanto recursos locales como externos.\n\nAquí hay algunos puntos clave sobre cómo funciona y cuándo usar esta"
+    },
+    {
+      "id": "lai_hierarchy",
+      "pass": false,
+      "missing": [
+        [
+          "arbol"
+        ],
+        [
+          "fases"
+        ],
+        [
+          "pasos"
+        ]
+      ],
+      "answer": "Hierarchical data structures in Rust."
+    },
+    {
+      "id": "lai_eig",
+      "pass": false,
+      "missing": [
+        [
+          "free energy",
+          "energia libre"
+        ],
+        [
+          "information gain",
+          "ganancia de informacion"
+        ]
+      ],
+      "answer": "VFE: Variance-based sensitivity analysis (varianza basada)\nEFE: Expected value of partial derivatives (valor esperado de las derivadas parciales)\nEIG: Expected increase in the output due to an input change (aumento esperado en la salida debido a un cambio en el entrada)"
+    },
+    {
+      "id": "lai_swe_report",
+      "pass": false,
+      "missing": [
+        [
+          "wilson"
+        ],
+        [
+          "denominador"
+        ],
+        [
+          "preliminar"
+        ]
+      ],
+      "answer": "La tasa de SWE-Bench es un indicador que mide la eficiencia y el rendimiento de un modelo en términos de tiempo requerido para completar ciertas tareas o operaciones. Para reportar esta tasa, puedes seguir estos pasos:\n\n1. Identifica las tareas o operaciones clave: Determina cuáles son los aspectos más"
+    },
+    {
+      "id": "lai_landlock",
+      "pass": false,
+      "missing": [
+        [
+          "escritura"
+        ],
+        [
+          "kernel"
+        ]
+      ],
+      "answer": "Landlock es un sistema de seguridad que limita el acceso a recursos específicos en una máquina virtual (VM) o en la red. Algunos ejemplos comunes de recursos que pueden ser bloqueados con Landlock incluyen:\n\n1. Acceso al controlador de redes (e.g., ARP, ICMP)\n2. Acceso a puertos específicos\n3. Acceso"
+    },
+    {
+      "id": "lai_lora",
+      "pass": false,
+      "missing": [
+        [
+          "adaptador"
+        ],
+        [
+          "parametros"
+        ]
+      ],
+      "answer": "LoRA (Low-Rank Adaptation) es una técnica de adaptación que permite aumentar la capacidad del modelo sin necesidad de reentrenarlo desde cero. Es especialmente útil para modelos grandes o complejos, ya que reduce su tamaño y mejora significativamente el tiempo de entrenamiento y inferencia."
+    },
+    {
+      "id": "lai_rule13",
+      "pass": false,
+      "missing": [
+        [
+          "registro"
+        ],
+        [
+          "run_id"
+        ],
+        [
+          "inmutable"
+        ]
+      ],
+      "answer": "La regla 13 de la Academia de Software Empresarial (SWE) establece que los estudiantes deben tener un plan de trabajo y un presupuesto antes de comenzar su proyecto."
+    },
+    {
+      "id": "lai_routing",
+      "pass": false,
+      "missing": [
+        [
+          "modelo"
+        ],
+        [
+          "clase"
+        ],
+        [
+          "registro"
+        ]
+      ],
+      "answer": "Routing is the process of mapping URLs to functions in your application. It's used for defining routes and handling requests in web applications."
+    },
+    {
+      "id": "lai_verification",
+      "pass": false,
+      "missing": [
+        [
+          "formal"
+        ],
+        [
+          "sintaxis"
+        ]
+      ],
+      "answer": "La verificación de los datos se realiza en 3 niveles: \n1) Verificación básica (verificación por el usuario)\n2) Verificación avanzada (verificación por un administrador)\n3) Verificación final (verificación por un administrador con acceso al sistema)."
+    },
+    {
+      "id": "lai_memory",
+      "pass": false,
+      "missing": [
+        [
+          "sesion"
+        ],
+        [
+          "proyecto"
+        ],
+        [
+          "global"
+        ]
+      ],
+      "answer": "La memoria de un modelo puede ser dividida en tres niveles:\n\n1. Nivel 0: Es el nivel más básico y se encarga de almacenar los datos iniciales del modelo, como las aritméticas básicas o las operaciones matemáticas.\n\n2. Nivel 1: Este nivel es donde se almacenan las funciones y reglas que permiten"
+    },
+    {
+      "id": "lai_tokens",
+      "pass": false,
+      "missing": [
+        [
+          "perfil"
+        ],
+        [
+          "ventana"
+        ]
+      ],
+      "answer": "Los tokens son un tipo de dato que se utiliza en el lenguaje de programación JavaScript para representar valores numéricos y booleanos. Los tokens pueden ser números enteros o decimales, flotantes, cadenas de texto, booleanos (verdadero o falso), identificadores (nombres de variables) y operadores aritméticos y lóg"
+    }
+  ]
+}

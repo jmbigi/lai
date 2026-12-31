@@ -15,14 +15,13 @@ TOOLS_RS = Path(__file__).resolve().parent.parent / "lai_rust" / "src" / "tools.
 
 def _descriptions() -> dict[str, str]:
     text = TOOLS_RS.read_text(encoding="utf-8")
-    return {
-        name: desc
-        for name, desc in re.findall(
+    return dict(
+        re.findall(
             r'name:\s*"([a-z_]+)"\.into\(\),\s*\n\s*description:\s*"(.*?)"\.into\(\)',
             text,
             re.S,
         )
-    }
+    )
 
 
 def test_git_tool_descriptions_are_not_two_words():

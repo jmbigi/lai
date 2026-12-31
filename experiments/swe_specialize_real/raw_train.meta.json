@@ -1,0 +1,18 @@
+{
+  "source": "princeton-nlp/SWE-bench train",
+  "scanned_rows": 19008,
+  "kept": 757,
+  "per_repo": {
+    "celery/celery": 157,
+    "conan-io/conan": 300,
+    "docker/compose": 300
+  },
+  "eval_ids_excluded": 500,
+  "raw_sha256": "579aceeac3f41d851341477e58ef7ec953b78f735222c9989e20b82842cdb08b",
+  "max_patch_chars": 8000,
+  "repos": [
+    "celery/celery",
+    "conan-io/conan",
+    "docker/compose"
+  ]
+}

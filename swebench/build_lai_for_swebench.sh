@@ -16,7 +16,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$(cd "$ROOT/.." && pwd)"
-OUT="$ROOT/bin"
+OUT="${SWEBENCH_BIN_DIR:-$ROOT/bin}"
 BUILDER_IMAGE="${BUILDER_IMAGE:-ubuntu:22.04}"
 PLATFORM="${PLATFORM:-}"
 

@@ -1,0 +1,307 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-1.5B-Instruct",
+  "adapter": null,
+  "n": 40,
+  "passed": 14,
+  "pass_rate": 0.35,
+  "by_family": {
+    "linear_forward": {
+      "n": 10,
+      "pass": 0
+    },
+    "relu_backward": {
+      "n": 10,
+      "pass": 4
+    },
+    "sgd_step": {
+      "n": 10,
+      "pass": 10
+    },
+    "mlp_forward": {
+      "n": 10,
+      "pass": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "linear_forward-test-0",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(x, weights, biases):\n    \"\"\"\n    Computes the forward pass of the linear layer.\n\n    Args:\n        x (list): Input features.\n        weights (list): Weights matrix.\n        biases (list): Biases vector.\n\n    Returns:\n        list: Output of the linear layer.\n    \"\"\"\n    output = []\n    for i in range(len(x)):\n        sum_product = 0\n        for j in range(len(weights[0])):\n            sum_product += weights[i][j] * x[j]\n        output.append(biases[i] + sum_product)\n    return output\n\n# Example usage\nprint(linear_forward([2, 2, 2], [[2, 1, 0]], [-1]))  # Expected output: [5.0]\n",
+      "check_output": " 1, 0]], [-1]))  # Expected output: [5.0]\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_linear_forward-test-0_f3atav52/linear.py\", line 17, in linear_forward\n    sum_product += weights[i][j] * x[j]\n                   ~~~~~~~^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "linear_forward-test-1",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(x, weights, biases):\n    \"\"\"\n    Computes the forward pass of the linear layer.\n\n    Args:\n        x (list): Input data.\n        weights (list[list]): Weights matrix.\n        biases (list): Biases vector.\n\n    Returns:\n        list: Output of the linear layer.\n    \"\"\"\n    output = []\n    for i in range(len(x)):\n        sum_product = 0\n        for j in range(len(weights[0])):\n            sum_product += weights[i][j] * x[j]\n        output.append(biases[i] + sum_product)\n    return output\n\n# Example usage\nweights = [[-1, 3, 2, -2], [-3, 2, -3, 0], [3, -2, -3, -1]]\nbiases = [-2, 0, -2]\ninput_data = [3, -1, 1, 1]\n\nresult = linear_forward(input_data, weights, biases)\nprint(result)  # Should print: [-8.0,\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-test-1_49n_jv2b/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-test-1_49n_jv2b/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-test-2",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(input_data, weights, biases):\n    \"\"\"\n    Computes the forward pass of the linear layer.\n\n    Args:\n        input_data (list): A list containing the inputs to the linear layer.\n        weights (list): A list of lists where each sublist represents the weights for that column in the output.\n        biases (list): A list of floats representing the bias values for each column.\n\n    Returns:\n        list: The resulting output after applying the linear transformation and adding the biases.\n    \"\"\"\n    # Initialize the result with zeros\n    result = [0] * len(weights[0])\n\n    # Apply the linear transformation and add the biases\n    for i in range(len(result)):\n        total_weighted_sum = sum([weights[j][i] * input_data[j] for j in range(len(input_data))])\n        result[i] += total_weighted_sum + biases[i]\n\n    return result\n\n# Example usage\ninput_data = [3, -3, 3, -2]\nweights = [[-2, -3, -2, 2\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-test-2_5hjj3pli/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-test-2_5hjj3pli/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-test-3",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(x, weights, biases):\n    \"\"\"\n    Computes the forward pass of the linear layer.\n\n    Args:\n        x (list): Input data.\n        weights (list[list]): Weights matrix.\n        biases (list): Biases vector.\n\n    Returns:\n        list: Output of the linear layer.\n    \"\"\"\n    output = []\n    for i in range(len(x)):\n        sum_weights = sum([weights[j][i] * x[j] for j in range(len(weights))])\n        bias_term = biases[i]\n        output.append(bias_term + sum_weights)\n    return output\n\n# Example usage\nprint(linear_forward([-2, -2, 1, -1], [[-1, 1, -3, -2], [-1, 1, 0, 3], [2, -1, 1, 3]], [0, 2, 2]))\n",
+      "check_output": " [0, 2, 2]))\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_linear_forward-test-3_j26erl_5/linear.py\", line 16, in linear_forward\n    bias_term = biases[i]\n                ~~~~~~^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "linear_forward-test-4",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(input_features, weights, biases):\n    \"\"\"\n    Computes the forward pass of the linear layer.\n\n    Args:\n        input_features (list): A list containing the input features.\n        weights (list of lists): A list where each element is a list representing the weight matrix for that feature.\n        biases (list): A list containing the bias values.\n\n    Returns:\n        list: A list containing the output of the linear layer.\n    \"\"\"\n    # Initialize the output array with zeros\n    output = [0] * len(input_features)\n\n    # Compute the sum of the weighted inputs and add the bias\n    for i in range(len(input_features)):\n        total_weighted_input = 0\n        for j in range(len(weights[i])):\n            total_weighted_input += weights[i][j] * input_features[j]\n        output[i] = total_weighted_input + biases[i]\n\n    return output\n\n# Example usage\ninput_features = [2, 2, 1]\nweights = [[3, 0, 3], [-2, 0\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-test-4_isietm5n/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-test-4_isietm5n/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-test-5",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "```python\ndef linear_forward(input_data, weights, biases):\n    \"\"\"\n    Computes the forward pass of the linear layer.\n\n    Args:\n        input_data (list): A list containing the inputs to the linear layer.\n        weights (list): A list of lists where each sublist represents the weights for that column in the output.\n        biases (list): A list containing the biases for each column in the output.\n\n    Returns:\n        list: The resulting output after applying the linear transformation and adding the bias.\n    \"\"\"\n    # Initialize the result with zeros\n    result = [0] * len(weights[0])\n\n    # Apply the linear transformation and add the bias\n    for i in range(len(result)):\n        for j in range(len(result[0])):\n            result[i] += weights[i][j] * input_data[j]\n        result[i] += biases[i]\n\n    return result\n\n# Example usage\ninput_data = [1, 2]\nweights = [[-1, 0], [2, 3]]\nbiases = [1, 0]\n\noutput = linear\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_linear_forward-test-5_6b3bs0h_/_check.py\", line 4, in <module>\n    from linear import linear_forward as f\n  File \"/tmp/user/1000/cur_linear_forward-test-5_6b3bs0h_/linear.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "linear_forward-test-6",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(input_data, weights, biases):\n    # Initialize the output array with zeros\n    output_array = [0 for _ in range(len(weights[0]))]\n\n    # Iterate over each input and calculate the corresponding output\n    for i in range(len(input_data)):\n        total_weight_sum = sum([weights[j][i] * input_data[j] for j in range(len(weights))])\n        output_array[i] = biases[i] + total_weight_sum\n\n    return output_array\n",
+      "check_output": " 1, -3, 0], [[1, -1, 2, -2]], [1])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_linear_forward-test-6_jdy8ghx_/linear.py\", line 8, in linear_forward\n    output_array[i] = biases[i] + total_weight_sum\n                      ~~~~~~^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "linear_forward-test-7",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(x, weights, biases):\n    \"\"\"\n    Computes the forward pass of the linear layer.\n\n    Args:\n        x (list): Input data.\n        weights (list[list]): Weights matrix.\n        biases (list): Biases vector.\n\n    Returns:\n        list: Output of the linear layer.\n    \"\"\"\n    output = []\n    for i in range(len(x)):\n        sum_product = 0\n        for j in range(len(weights[0])):\n            sum_product += weights[i][j] * x[j]\n        output.append(biases[i] + sum_product)\n    return output\n\n# Example usage\nprint(linear_forward([3, 1], [[0, 1], [0, -3]], [1, 0]))  # Should print [2.0, -3.0]\n",
+      "check_output": "], [0, 1, 0, 0]], [-1, 1])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_linear_forward-test-7_81q81389/linear.py\", line 17, in linear_forward\n    sum_product += weights[i][j] * x[j]\n                   ~~~~~~~^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "linear_forward-test-8",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(x, weights, biases):\n    \"\"\"\n    Computes the forward pass of the linear layer.\n\n    Args:\n        x (list): Input data.\n        weights (list[list]): Weights matrix.\n        biases (list): Biases vector.\n\n    Returns:\n        list: Output of the linear layer.\n    \"\"\"\n    output = []\n    for i in range(len(x)):\n        sum_product = 0\n        for j in range(len(weights[0])):\n            sum_product += weights[i][j] * x[j]\n        output.append(biases[i] + sum_product)\n    return output\n\n# Example usage\nprint(linear_forward([-3, -2, 0], [[1, 0, -1], [-3, 3, 1]], [1, 2]))  # Should print [-2.0, 5.0]\n",
+      "check_output": "Should print [-2.0, 5.0]\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_linear_forward-test-8_b1jdub53/linear.py\", line 17, in linear_forward\n    sum_product += weights[i][j] * x[j]\n                   ~~~~~~~^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "linear_forward-test-9",
+      "family": "linear_forward",
+      "pass": false,
+      "code": "def linear_forward(x, weights, biases):\n    \"\"\"\n    Computes the forward pass of the linear layer.\n\n    Args:\n        x (list): Input data.\n        weights (list[list]): Weights matrix.\n        biases (list): Biases vector.\n\n    Returns:\n        list: Output of the linear layer.\n    \"\"\"\n    output = []\n    for i in range(len(x)):\n        sum_product = 0\n        for j in range(len(weights[0])):\n            sum_product += weights[i][j] * x[j]\n        output.append(biases[i] + sum_product)\n    return output\n\n# Example usage\nprint(linear_forward([-2, -3], [[-2, 3], [3, -2]], [0, 1]))  # Should print [-5.0, 1.0]\n",
+      "check_output": " -1], [3, 1, 3, 3]], [1, 1])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_linear_forward-test-9_n0qlkjr8/linear.py\", line 17, in linear_forward\n    sum_product += weights[i][j] * x[j]\n                   ~~~~~~~^^^\nIndexError: list index out of range\n"
+    },
+    {
+      "id": "relu_backward-test-0",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Example usage\ndout = [2, -2, 2]\ndx = relu_backward(dout)\nprint(dx)  # Output should be [2.0, 0.0, 0.0]\n",
+      "check_output": "[2, 0, 2]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_relu_backward-test-0_ro91uvxh/_check.py\", line 5, in <module>\n    got = f([3, 1, -2, -2], [0, -1, 3, 3])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "relu_backward-test-1",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Example usage\ndout = [0, -1, 1]\ndx = relu_backward(dout)\nprint(dx)  # Output should be [0.0, 0.0, 0.0]\n",
+      "check_output": "]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_relu_backward-test-1_hzyhau7m/_check.py\", line 5, in <module>\n    got = f([1, -2, -1, 0, 1], [1, -2, -3, 2, -1])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "relu_backward-test-2",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout, dx):\n    return [dout[i] if dx[i] > 0 else 0.0 for i in range(len(dx))]\n\n# Example usage:\ndx = [-1, -1, 1, -3]\ndout = [-1, 2, 0, 3]\nprint(relu_backward(dout, dx))\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-3",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout, dx):\n    return [dout[i] if dx[i] > 0 else 0 for i in range(len(dx))]\n\n# Example usage:\ndx = [2, 0, 1, -2, 3]\ndout = [3, 0, 3, -3, -1]\nprint(relu_backward(dout, dx))\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-4",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout, dx):\n    dout = [d for d in dout if d > 0]\n    return [max(0, x[0]) * d for x, d in zip(dx, dout)]\n",
+      "check_output": " d for x, d in zip(dx, dout)]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/user/1000/cur_relu_backward-test-4_dt91x95n/relu.py\", line 6, in <listcomp>\n    return [max(0, x[0]) * d for x, d in zip(dx, dout)]\n                   ~^^^\nTypeError: 'int' object is not subscriptable\n"
+    },
+    {
+      "id": "relu_backward-test-5",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout, dx):\n    return [dout[i] if dx[i] > 0 else 0.0 for i in range(len(dx))]\n\n# Example usage:\ndx = [3, 3, -3, 3, -2]\ndout = [-2, 3, 3, 1, 3]\nprint(relu_backward(dout, dx))\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-6",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout, dx):\n    dout = [d for d in dout if d > 0]\n    return [max(0, x[0]) for x in zip(dx, dout)]\n",
+      "check_output": "cur_relu_backward-test-6_69rk1wcc/_check.py\", line 6, in <module>\n    assert isinstance(got, list) and len(got) == len([0.0, -2.0, -3.0, -3.0]), (got, [0.0, -2.0, -3.0, -3.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([], [0.0, -2.0, -3.0, -3.0])\n"
+    },
+    {
+      "id": "relu_backward-test-7",
+      "family": "relu_backward",
+      "pass": true,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout, dx):\n    return [dout[i] if dx[i] > 0 else 0.0 for i in range(len(dx))]\n\n# Example usage:\ndx = [-3, -3, -1, -3]\ndout = [-2, 1, 1, 0]\nprint(relu_backward(dout, dx))\n",
+      "check_output": ""
+    },
+    {
+      "id": "relu_backward-test-8",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return max(0, x)\n\ndef relu_backward(dout, dx):\n    dout = [d for d in dout if d > 0]\n    return [max(0, x[0]) for x in zip(dx, dout)]\n",
+      "check_output": "8_6noxrx52/_check.py\", line 6, in <module>\n    assert isinstance(got, list) and len(got) == len([-1.0, 0.0, -2.0, 1.0, 0.0]), (got, [-1.0, 0.0, -2.0, 1.0, 0.0])\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ([1, 0, 2], [-1.0, 0.0, -2.0, 1.0, 0.0])\n"
+    },
+    {
+      "id": "relu_backward-test-9",
+      "family": "relu_backward",
+      "pass": false,
+      "code": "def relu(x):\n    return [max(0, i) for i in x]\n\ndef relu_backward(dout):\n    dx = []\n    for i in range(len(dout)):\n        if dout[i] > 0:\n            dx.append(dout[i])\n        else:\n            dx.append(0)\n    return dx\n\n# Example usage\ndout = [2, 1, 2]\nx = [2, 1, 2]\ndx = relu_backward(dout)\nprint(dx)  # Output should be [0.0, 0.0, 2.0]\n",
+      "check_output": "[2, 1, 2]\nTraceback (most recent call last):\n  File \"/tmp/user/1000/cur_relu_backward-test-9_x3h7sfxn/_check.py\", line 5, in <module>\n    got = f([-1, 2, -3, 0], [0, 1, -3, -2])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: relu_backward() takes 1 positional argument but 2 were given\n"
+    },
+    {
+      "id": "sgd_step-test-0",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [-3, 3, 0]\ngrads = [3, 2, 2]\nlearning_rate = 0.01\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-1",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [4, -4, -2]\ngrads = [0, 3, 1]\nlearning_rate = 0.01\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-2",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [4, 1, 4, 0]\ngrads = [1, 1, 2, 0]\nlearning_rate = 0.05\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-3",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [-4, -2, -2, -3]\ngrads = [2, 0, 1, 1]\nlearning_rate = 0.1\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-4",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [3, -2, 0]\ngrads = [2, 3, 2]\nlearning_rate = 0.01\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-5",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [-2, 3]\ngrads = [2, 3]\nlearning_rate = 0.05\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-6",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [-1, -4, 4, -1]\ngrads = [0, 0, 1, 1]\nlearning_rate = 0.1\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-7",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [1, -2]\ngrads = [1, 0]\nlearning_rate = 0.1\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-8",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [-3, -2, -2]\ngrads = [3, 0, 2]\nlearning_rate = 0.5\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "sgd_step-test-9",
+      "family": "sgd_step",
+      "pass": true,
+      "code": "def sgd_step(params, grads, learning_rate):\n    for i in range(len(params)):\n        params[i] -= learning_rate * grads[i]\n    return params\n\n# Example usage:\nparams = [2, -3]\ngrads = [3, 0]\nlearning_rate = 0.1\nprint(sgd_step(params, grads, learning_rate))\n",
+      "check_output": ""
+    },
+    {
+      "id": "mlp_forward-test-0",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import numpy as np\n\ndef mlp_forward(input_data, hidden_layer_weights, hidden_layer_bias, hidden_layer_activation, output_layer_weights, output_layer_bias):\n    # Hidden layer activation\n    hidden_layer_input = np.dot(input_data, hidden_layer_weights[0]) + hidden_layer_bias[0]\n    hidden_layer_output = np.maximum(0, hidden_layer_activation(hidden_layer_input))  # ReLU\n    \n    # Output layer\n    output_layer_input = np.dot(hidden_layer_output, output_layer_weights[0]) + output_layer_bias[0]\n    \n    return output_layer_input\n",
+      "check_output": ":\n  File \"/tmp/user/1000/cur_mlp_forward-test-0_8kja_iy3/_check.py\", line 5, in <module>\n    got = f([1, 1], [[3, 3], [0, 2]], [1, 0], [[0, -2]], [-1])\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: mlp_forward() missing 1 required positional argument: 'output_layer_bias'\n"
+    },
+    {
+      "id": "mlp_forward-test-1",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "```python\nimport torch\n\ndef mlp_forward(input, hidden_layer_1, hidden_layer_2, output_layer, bias):\n    # Convertir las entradas y salidas de Python a torch.Tensor\n    input_tensor = torch.tensor(input, dtype=torch.float32)\n    hidden_layer_1_tensor = torch.tensor(hidden_layer_1, dtype=torch.float32)\n    hidden_layer_2_tensor = torch.tensor(hidden_layer_2, dtype=torch.float32)\n    output_layer_tensor = torch.tensor(output_layer, dtype=torch.float32)\n\n    # Calcular la primera capa con ReLU\n    hidden_layer_1_output = torch.relu(torch.matmul(input_tensor, hidden_layer_1_tensor) + bias[0])\n\n    # Calcular la segunda capa con ReLU\n    hidden_layer_2_output = torch.relu(torch.matmul(hidden_layer_1_output, hidden_layer_2_tensor) + bias[1])\n\n    # Calcular la salida lineal\n    output = torch.matmul(hidden_layer_2_output, output_layer_tensor) + bias[2]\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_mlp_forward-test-1_d9j_71zp/_check.py\", line 4, in <module>\n    from mlp import mlp_forward as f\n  File \"/tmp/user/1000/cur_mlp_forward-test-1_d9j_71zp/mlp.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "mlp_forward-test-2",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import torch\n\ndef mlp_forward(input, hidden_layer_weights, hidden_layer_bias, output_layer_weights, output_layer_bias):\n    # Convertir las entradas y salidas de Python a tensor PyTorch\n    input_tensor = torch.tensor(input).float()\n    hidden_layer_weights_tensor = torch.tensor(hidden_layer_weights).float().unsqueeze(0)\n    hidden_layer_bias_tensor = torch.tensor(hidden_layer_bias).float().unsqueeze(0)\n    output_layer_weights_tensor = torch.tensor(output_layer_weights).float().unsqueeze(0)\n    output_layer_bias_tensor = torch.tensor(output_layer_bias).float().unsqueeze(0)\n\n    # Aplicar las operaciones matemáticas para calcular la salida\n    hidden_layer_output = torch.matmul(input_tensor, hidden_layer_weights_tensor) + hidden_layer_bias_tensor\n    hidden_layer_output = torch.relu(hidden_layer_output)\n    output = torch.matmul(hidden_layer_output, output_layer_weights_tensor) + output_layer_bias_tensor\n\n    return output.item()\n",
+      "check_output": " 14, in mlp_forward\n    output = torch.matmul(hidden_layer_output, output_layer_weights_tensor) + output_layer_bias_tensor\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: Expected size for first two dimensions of batch2 tensor to be: [1, 2] but got: [1, 1].\n"
+    },
+    {
+      "id": "mlp_forward-test-3",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "```python\nimport torch\n\nclass MLP:\n    def __init__(self):\n        self.weights = []\n        self.biases = []\n\n    def forward(self, inputs, hidden_layer_weights, hidden_layer_bias, hidden_layer_activation, output_layer_weight, output_layer_bias):\n        # Hidden layer\n        hidden_inputs = torch.mm(inputs, hidden_layer_weights[0]) + hidden_layer_bias[0]\n        hidden_outputs = torch.relu(hidden_inputs)\n        \n        # Output layer\n        outputs = torch.mm(hidden_outputs, output_layer_weight) + output_layer_bias\n        \n        return outputs\n\n# Example usage\nif __name__ == \"__main__\":\n    mlp = MLP()\n    \n    # Define the weights and biases for the model\n    hidden_layer_weights = torch.tensor([[0.5, 0.5], [0.5, 0.5]])\n    hidden_layer_bias = torch.tensor([-1.0, -1.0])\n    output_layer_weight = torch.tensor([[-0.5], [-0.5]])\n    output_layer_bias = torch.tensor([1.0])\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_mlp_forward-test-3_1cvi_cqc/_check.py\", line 4, in <module>\n    from mlp import mlp_forward as f\n  File \"/tmp/user/1000/cur_mlp_forward-test-3_1cvi_cqc/mlp.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "mlp_forward-test-4",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import torch\n\nclass MLP:\n    def __init__(self):\n        self.weights = []\n        self.biases = []\n\n    def forward(self, inputs):\n        # Hidden layer with ReLU activation\n        hidden_layer = torch.relu(torch.matmul(inputs, self.weights[0]) + self.biases[0])\n        \n        # Output layer\n        output = torch.matmul(hidden_layer, self.weights[1]) + self.biases[1]\n        \n        return output\n\n# Example usage\nif __name__ == \"__main__\":\n    mlp = MLP()\n    \n    # Define the weights and biases for the model\n    mlp.weights = [torch.tensor([[0.5, 0.5]]), torch.tensor([[0.5, 0.5]])]\n    mlp.biases = [torch.tensor([-1]), torch.tensor([-2])]\n    \n    # Forward pass example\n    inputs = torch.tensor([3, -3])\n    outputs = mlp.forward(inputs)\n    \n    print(outputs)\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_mlp_forward-test-4_lrfv6xqc/_check.py\", line 4, in <module>\n    from mlp import mlp_forward as f\nImportError: cannot import name 'mlp_forward' from 'mlp' (/tmp/user/1000/cur_mlp_forward-test-4_lrfv6xqc/mlp.py)\n"
+    },
+    {
+      "id": "mlp_forward-test-5",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import torch\n\ndef mlp_forward(input, hidden_layer, output_layer, activation_function, bias):\n    # Convert input and output to PyTorch tensors if not already\n    if not isinstance(input[0], torch.Tensor):\n        input = torch.tensor(input)\n    if not isinstance(output_layer[0], torch.Tensor):\n        output_layer = torch.tensor(output_layer)\n\n    # Forward pass through the network\n    hidden = activation_function(torch.matmul(hidden_layer, input))\n    output = output_layer + bias * hidden\n\n    return output.tolist()\n",
+      "check_output": "\n  File \"/tmp/user/1000/cur_mlp_forward-test-5_i3cpmaa0/mlp.py\", line 11, in mlp_forward\n    hidden = activation_function(torch.matmul(hidden_layer, input))\n                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: matmul(): argument 'input' (position 1) must be Tensor, not list\n"
+    },
+    {
+      "id": "mlp_forward-test-6",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import torch\n\ndef mlp_forward(input, hidden_layer_1, hidden_layer_2, output_layer, activation):\n    # Convertir las entradas y salidas de Python a torch tensors\n    input_tensor = torch.tensor(input, dtype=torch.float)\n    hidden_layer_1_tensor = torch.tensor(hidden_layer_1, dtype=torch.float)\n    hidden_layer_2_tensor = torch.tensor(hidden_layer_2, dtype=torch.float)\n    output_layer_tensor = torch.tensor(output_layer, dtype=torch.float)\n\n    # Calcular los valores de la primera capa oculta\n    hidden_layer_1_output = activation(torch.matmul(input_tensor, hidden_layer_1_tensor))\n\n    # Calcular los valores de la segunda capa oculta\n    hidden_layer_2_output = activation(torch.matmul(hidden_layer_1_output, hidden_layer_2_tensor))\n\n    # Calcular los valores de la salida\n    output = torch.matmul(hidden_layer_2_output, output_layer_tensor)\n\n    return output.item()\n",
+      "check_output": "tmp/user/1000/cur_mlp_forward-test-6_oj7n2ilu/mlp.py\", line 11, in mlp_forward\n    hidden_layer_1_output = activation(torch.matmul(input_tensor, hidden_layer_1_tensor))\n                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: 'list' object is not callable\n"
+    },
+    {
+      "id": "mlp_forward-test-7",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "```python\nimport torch\n\nclass MLP:\n    def __init__(self):\n        self.weights = []\n        self.biases = []\n\n    def forward(self, inputs, hidden_layer_weights, hidden_layer_bias, output_layer_weight, output_layer_bias):\n        # Hidden layer\n        hidden_inputs = torch.mm(inputs, hidden_layer_weights[0]) + hidden_layer_bias[0]\n        hidden_outputs = torch.relu(hidden_inputs)\n        \n        # Output layer\n        outputs = torch.mm(hidden_outputs, output_layer_weight) + output_layer_bias\n        \n        return outputs.tolist()\n\n# Example usage\nif __name__ == \"__main__\":\n    mlp = MLP()\n    \n    # Define the weights and biases for the model\n    hidden_layer_weights = torch.tensor([[1, 1], [-1, -1]])\n    hidden_layer_bias = torch.tensor([-1, -1])\n    output_layer_weight = torch.tensor([[-1, 1]])\n    output_layer_bias = torch.tensor([1])\n    \n    # Forward pass with example input\n    inputs = torch.tensor([1, 1])\n",
+      "check_output": "Traceback (most recent call last):\n  File \"/tmp/user/1000/cur_mlp_forward-test-7_dxhd3ia4/_check.py\", line 4, in <module>\n    from mlp import mlp_forward as f\n  File \"/tmp/user/1000/cur_mlp_forward-test-7_dxhd3ia4/mlp.py\", line 1\n    ```python\n    ^\nSyntaxError: invalid syntax\n"
+    },
+    {
+      "id": "mlp_forward-test-8",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import torch\n\ndef mlp_forward(input, hidden_layer_1, output_layer, hidden_layer_2, output):\n    # Convertir las entradas y salidas de Python a torch.Tensor\n    input_tensor = torch.tensor(input, dtype=torch.float)\n    hidden_layer_1_tensor = torch.tensor(hidden_layer_1, dtype=torch.float)\n    output_layer_tensor = torch.tensor(output_layer, dtype=torch.float)\n    hidden_layer_2_tensor = torch.tensor(hidden_layer_2, dtype=torch.float)\n\n    # Calcular la primera capa con ReLU\n    hidden_layer_1_output = torch.relu(torch.matmul(input_tensor, hidden_layer_1_tensor))\n\n    # Calcular la segunda capa con ReLU\n    output_layer_output = torch.relu(torch.matmul(hidden_layer_1_output, hidden_layer_2_tensor))\n\n    # Calcular la salida final como una línea recta\n    return torch.matmul(output_layer_output, output_tensor).item()\n",
+      "check_output": "l95/mlp.py\", line 14, in mlp_forward\n    output_layer_output = torch.relu(torch.matmul(hidden_layer_1_output, hidden_layer_2_tensor))\n                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: mat1 and mat2 shapes cannot be multiplied (1x2 and 1x2)\n"
+    },
+    {
+      "id": "mlp_forward-test-9",
+      "family": "mlp_forward",
+      "pass": false,
+      "code": "import torch\n\ndef mlp_forward(input_size, hidden_sizes, hidden_weights, output_weights, output_bias):\n    # Define the layers of the MLP\n    layers = []\n    for i in range(len(hidden_sizes)):\n        if i == 0:\n            layers.append(torch.nn.Linear(input_size, hidden_sizes[i]))\n        else:\n            layers.append(torch.nn.Linear(hidden_sizes[i-1], hidden_sizes[i]))\n        layers.append(torch.nn.ReLU())\n    \n    layers.append(torch.nn.Linear(hidden_sizes[-1], len(output_weights)))\n    layers.append(torch.nn.Sigmoid())  # Assuming we want to get probabilities\n    \n    # Create the model and move it to GPU if available\n    model = torch.nn.Sequential(*layers).cuda() if torch.cuda.is_available() else layers[0]\n    \n    # Forward pass\n    with torch.no_grad():\n        input_tensor = torch.tensor(input_size, dtype=torch.float32)\n        output_tensor = model(input_tensor)\n        \n    return output_tensor.cpu().numpy()\n",
+      "check_output": ".device device = None, bool pin_memory = False, bool requires_grad = False)\n * (tuple of ints size, *, torch.memory_format memory_format = None, Tensor out = None, torch.dtype dtype = None, torch.layout layout = None, torch.device device = None, bool pin_memory = False, bool requires_grad = False)\n\n"
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "model": "/home/kubuntu/models/hf/Qwen2.5-3B-Instruct",
+  "adapter": "experiments/swe_train_s6/adapter_multi",
+  "n": 10,
+  "passed": 0,
+  "pass_rate": 0.0,
+  "by_family": {
+    "bestof_metrics": {
+      "n": 5,
+      "pass": 0
+    },
+    "locate_hint": {
+      "n": 5,
+      "pass": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "bestof_metrics-001",
+      "family": "bestof_metrics",
+      "pass": false,
+      "diff": "--- a/bestof_metrics.py\n+++ b/bestof_metrics.py\n@@ -73,7 +73,7 @@\n     \"\"\"\n     if n <= 0 or k <= 0:\n         return 0.0\n-    if c <= 0 or n - c < k:\n+    if c <= 0 or n - c <= k:\n         return 1.0\n     return 1.0 - _comb(n - c, k) / _comb(n, k)\n",
+      "check_output": "patching file bestof_metrics.py\nHunk #1 FAILED at 73.\n1 out of 1 hunk FAILED -- saving rejects to file bestof_metrics.py.rej\n"
+    },
+    {
+      "id": "bestof_metrics-003",
+      "family": "bestof_metrics",
+      "pass": false,
+      "diff": "--- a/bestof_metrics.py\n+++ b/bestof_metrics.py\n@@ -142,7 +142,7 @@\n     if selected_out_of_range == total:\n         return {\n             \"tasks\": total,\n-            \"k\": None,\n+            \"k\": k,\n             \"pass_at_k\": None,\n             \"best_at_k\": None,\n             \"pass_hat_k\": None,\n",
+      "check_output": "patching file bestof_metrics.py\nHunk #1 FAILED at 142.\n1 out of 1 hunk FAILED -- saving rejects to file bestof_metrics.py.rej\n"
+    },
+    {
+      "id": "bestof_metrics-005",
+      "family": "bestof_metrics",
+      "pass": false,
+      "diff": "--- a/bestof_metrics.py\n+++ b/bestof_metrics.py\n@@ -73,7 +73,7 @@\n     \"\"\"\n     if n <= 0 or k <= 0:\n         return 0.0\n-    if c <= 0 or n - c < k:\n+    if c <= 0 or n - c <= k:\n         return 1.0\n     return 1.0 - _comb(n - c, k) / _comb(n, k)\n",
+      "check_output": "patching file bestof_metrics.py\nHunk #1 FAILED at 73.\n1 out of 1 hunk FAILED -- saving rejects to file bestof_metrics.py.rej\n"
+    },
+    {
+      "id": "bestof_metrics-007",
+      "family": "bestof_metrics",
+      "pass": false,
+      "diff": "--- a/bestof_metrics.py\n+++ b/bestof_metrics.py\n@@ -73,7 +73,7 @@\n     \"\"\"\n     if n <= 0 or k <= 0:\n         return 0.0\n-    if c <= 0 or n - c < k:\n+    if c <= 0 or n - c <= k:\n         return 1.0\n     return 1.0 - _comb(n - c, k) / _comb(n, k)\n",
+      "check_output": "patching file bestof_metrics.py\nHunk #1 FAILED at 73.\n1 out of 1 hunk FAILED -- saving rejects to file bestof_metrics.py.rej\n"
+    },
+    {
+      "id": "bestof_metrics-009",
+      "family": "bestof_metrics",
+      "pass": false,
+      "diff": "--- a/bestof_metrics.py\n+++ b/bestof_metrics.py\n@@ -73,7 +73,7 @@\n     \"\"\"\n     if n <= 0 or k <= 0:\n         return 0.0\n-    if c <= 0 or n - c < k:\n+    if c <= 0 or n - c <= k:\n         return 1.0\n     return 1.0 - _comb(n - c, k) / _comb(n, k)\n",
+      "check_output": "patching file bestof_metrics.py\nHunk #1 FAILED at 73.\n1 out of 1 hunk FAILED -- saving rejects to file bestof_metrics.py.rej\n"
+    },
+    {
+      "id": "locate_hint-001",
+      "family": "locate_hint",
+      "pass": false,
+      "diff": "--- a/locate_hint.py\n+++ b/locate_hint.py\n@@ -145,7 +145,7 @@\n     for _score, line_no, line in scored:\n         if line in seen:\n             continue\n-        seen.add(line)\n+        seen.add(line.strip())\n         snippets.append(\"  L{}: {}\".format(line_no, line[:SNIPPET_CHARS]))  # noqa: UP032\n         if len(snippets) >= limit:\n             break\n",
+      "check_output": "     ^^^^^^^^^^^\nE       TypeError: 'NoneType' object is not subscriptable\n\ntest_locate_hint.py:72: TypeError\n=========================== short test summary info ============================\nFAILED test_locate_hint.py::LocateHintTests::test_best_snippets_prefers_definition_and_deduplicates\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 passed in 1.47s\n"
+    },
+    {
+      "id": "locate_hint-003",
+      "family": "locate_hint",
+      "pass": false,
+      "diff": "--- a/locate_hint.py\n+++ b/locate_hint.py\n@@ -149,7 +149,7 @@\n     score = hits * 2\n     if lowered.startswith(DEFINITION_PREFIXES):\n         score += 3\n-    elif lowered.startswith((\"#\", '\"\"\"', \"'''\")):\n+    elif lowered.startswith((' ', '#', '\"\"\"', \"'''\")):\n         score -= 1\n     return score\n",
+      "check_output": "\nE           TypeError: '>' not supported between instances of 'NoneType' and 'int'\n\nlocate_hint.py:108: TypeError\n=========================== short test summary info ============================\nFAILED test_locate_hint.py::LocateHintTests::test_definition_is_shown_before_a_lexical_mention\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 3 passed in 1.47s\n"
+    },
+    {
+      "id": "locate_hint-005",
+      "family": "locate_hint",
+      "pass": false,
+      "diff": "--- a/locate_hint.py\n+++ b/locate_hint.py\n@@ -149,7 +149,7 @@\n     score = hits * 2\n     if lowered.startswith(DEFINITION_PREFIXES):\n         score += 3\n-    elif lowered.startswith((\"#\", '\"\"\"', \"'''\")):\n+    elif lowered.startswith((' ', '#', '\"\"\"', \"'''\")):\n         score -= 1\n     return score\n",
+      "check_output": "air.best_line(\"first\\nsecond\\n\", [\"missing\"]), 1)\nE       AssertionError: 2 != 1\n\ntest_locate_hint.py:92: AssertionError\n=========================== short test summary info ============================\nFAILED test_locate_hint.py::LocateHintTests::test_agentless_best_line_falls_back_to_the_first_line\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed in 1.74s\n"
+    },
+    {
+      "id": "locate_hint-007",
+      "family": "locate_hint",
+      "pass": false,
+      "diff": "--- a/locate_hint.py\n+++ b/locate_hint.py\n@@ -145,7 +145,7 @@\n     for _score, line_no, line in scored:\n         if line in seen:\n             continue\n-        seen.add(line)\n+        seen.add(line.strip())\n         snippets.append(\"  L{}: {}\".format(line_no, line[:SNIPPET_CHARS]))  # noqa: UP032\n         if len(snippets) >= limit:\n             break\n",
+      "check_output": "                  ^^^^^^^^^^^\nE       IndexError: list index out of range\n\ntest_locate_hint.py:72: IndexError\n=========================== short test summary info ============================\nFAILED test_locate_hint.py::LocateHintTests::test_best_snippets_prefers_definition_and_deduplicates\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 passed in 1.60s\n"
+    },
+    {
+      "id": "locate_hint-009",
+      "family": "locate_hint",
+      "pass": false,
+      "diff": "--- a/locate_hint.py\n+++ b/locate_hint.py\n@@ -145,7 +145,7 @@\n     for _score, line_no, line in scored:\n         if line in seen:\n             continue\n-        seen.add(line)\n+        seen.add(line.strip())\n         snippets.append(\"  L{}: {}\".format(line_no, line[:SNIPPET_CHARS]))  # noqa: UP032\n         if len(snippets) >= limit:\n             break\n",
+      "check_output": "\nE           TypeError: '<' not supported between instances of 'str' and 'set'\n\nlocate_hint.py:114: TypeError\n=========================== short test summary info ============================\nFAILED test_locate_hint.py::LocateHintTests::test_best_snippets_prefers_definition_and_deduplicates\n!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!\n1 failed, 2 passed in 1.73s\n"
+    }
+  ]
+}
