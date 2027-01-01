@@ -103,6 +103,7 @@ pub mod training_metrics;
 pub mod training_pipeline;
 pub mod tui;
 pub mod verification;
+pub mod verification_cache;
 pub mod verification_engine;
 pub mod verify_clean;
 pub mod verify_signing;

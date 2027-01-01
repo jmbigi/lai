@@ -9,11 +9,18 @@
 
 use crate::contracts::ExternalVerdict;
 use crate::planner::VerificationLevel;
+use crate::verification_cache::{
+    build_verification_cache_key, normalize_source_for_cache, open_default_verification_cache,
+    sha256_hex, VerificationCache, VerificationCacheKeyParts,
+};
 use crate::verification_engine::VerificationVerdict;
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::time::Instant;
+use std::process::{Command, Output, Stdio};
+use std::thread;
+use std::time::{Duration, Instant, UNIX_EPOCH};
 use thiserror::Error;
 
 /// Errores de verificación externa.
@@ -42,6 +49,10 @@ pub struct ExternalVerificationResult {
     pub stdout: String,
     pub stderr: String,
     pub counterexample: Option<String>,
+    /// `true` si el resultado se reutilizó de la caché local (no ejecutó el
+    /// verificador); por honestidad `duration_ms` es 0 en ese caso.
+    #[serde(default)]
+    pub cached: bool,
 }
 
 /// Trait para verificadores externos.
@@ -52,22 +63,19 @@ pub trait ExternalVerifier: Send + Sync {
     /// Comando base (binario).
     fn binary(&self) -> &'static str;
 
-    /// Verifica si el binario está disponible en el PATH.
+    /// Verifica si el binario está disponible en el PATH (con timeout acotado
+    /// para que un binario colgado no bloquee el sondeo).
     fn is_available(&self) -> bool {
-        Command::new(resolve_binary(self.binary()))
-            .arg("--version")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false)
+        let mut command = Command::new(resolve_binary(self.binary()));
+        command.arg("--version");
+        probe_command_success(command, Duration::from_secs(3))
     }
 
     /// Ejecuta la verificación y devuelve el resultado.
     fn verify(
         &self,
         file: &Path,
-        _timeout_secs: u64,
+        timeout_secs: u64,
     ) -> Result<ExternalVerificationResult, ExternalVerifierError>;
 
     /// Niveles de verificación soportados.
@@ -78,6 +86,497 @@ pub trait ExternalVerifier: Send + Sync {
             VerificationLevel::SecurityScan,
         ]
     }
+
+    /// Si es `false`, sus resultados no se guardan en la caché local porque
+    /// dependen de artefactos externos que no se capturan en la clave (p. ej.
+    /// redes ONNX/configs de los verificadores neuronales).
+    fn cache_enabled(&self) -> bool {
+        true
+    }
+
+    /// Ejecutable cuya identidad se incluye en la clave de caché.
+    fn cache_executable(&self) -> PathBuf {
+        resolve_binary(self.binary())
+    }
+
+    /// Argumentos para sondear la versión del ejecutable.
+    fn cache_version_args(&self) -> &'static [&'static str] {
+        &["--version"]
+    }
+
+    /// Argumentos/herramientas que afectan al veredicto (sin la ruta de entrada).
+    fn cache_arguments(&self, _file: &Path) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Artefactos adicionales de los que depende el veredicto.
+    fn cache_artifacts(&self, _file: &Path) -> Vec<(String, String)> {
+        Vec::new()
+    }
+}
+
+/// Error de ejecución acotada de un subproceso.
+#[derive(Debug)]
+enum BoundedCommandError {
+    Spawn(std::io::Error),
+    Io(std::io::Error),
+    Timeout,
+}
+
+/// Mata el proceso y, en Unix, todo su grupo (hijos incluidos).
+fn kill_command_tree(child: &mut std::process::Child) {
+    #[cfg(unix)]
+    unsafe {
+        // El hijo se lanzó con process_group(0): su PID es el PGID.
+        libc::kill(-(child.id() as i32), libc::SIGKILL);
+    }
+    #[cfg(windows)]
+    {
+        let pid = child.id().to_string();
+        let _ = Command::new("taskkill")
+            .args(["/T", "/F", "/PID", pid.as_str()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        let _ = child.kill();
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        let _ = child.kill();
+    }
+    let _ = child.wait();
+}
+
+fn join_reader(handle: Option<thread::JoinHandle<Vec<u8>>>) -> Vec<u8> {
+    handle
+        .and_then(|reader| reader.join().ok())
+        .unwrap_or_default()
+}
+
+/// Ejecuta un comando con timeout real de pared y mata el árbol de procesos al
+/// expirar. Los pipes se leen en hilos separados para evitar bloqueos.
+fn run_bounded_command(
+    mut command: Command,
+    timeout: Duration,
+) -> Result<Output, BoundedCommandError> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = command.spawn().map_err(BoundedCommandError::Spawn)?;
+
+    let stdout_reader = child.stdout.take().map(|mut pipe| {
+        thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = pipe.read_to_end(&mut buf);
+            buf
+        })
+    });
+    let stderr_reader = child.stderr.take().map(|mut pipe| {
+        thread::spawn(move || {
+            let mut buf = Vec::new();
+            let _ = pipe.read_to_end(&mut buf);
+            buf
+        })
+    });
+
+    let start = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {}
+            Err(err) => {
+                kill_command_tree(&mut child);
+                let _ = join_reader(stdout_reader);
+                let _ = join_reader(stderr_reader);
+                return Err(BoundedCommandError::Io(err));
+            }
+        }
+        if start.elapsed() >= timeout {
+            kill_command_tree(&mut child);
+            let _ = join_reader(stdout_reader);
+            let _ = join_reader(stderr_reader);
+            return Err(BoundedCommandError::Timeout);
+        }
+        thread::sleep(Duration::from_millis(20));
+    };
+
+    Ok(Output {
+        status,
+        stdout: join_reader(stdout_reader),
+        stderr: join_reader(stderr_reader),
+    })
+}
+
+fn probe_command_success(mut command: Command, timeout: Duration) -> bool {
+    command.stdout(Stdio::null()).stderr(Stdio::null());
+    run_bounded_command(command, timeout)
+        .map(|out| out.status.success())
+        .unwrap_or(false)
+}
+
+fn map_bounded_error(
+    err: BoundedCommandError,
+    timeout_secs: u64,
+    missing_binary: impl FnOnce() -> String,
+) -> ExternalVerifierError {
+    match err {
+        BoundedCommandError::Spawn(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            ExternalVerifierError::BinaryNotFound(missing_binary())
+        }
+        BoundedCommandError::Spawn(err) | BoundedCommandError::Io(err) => {
+            ExternalVerifierError::ExecutionFailed(err.to_string())
+        }
+        BoundedCommandError::Timeout => ExternalVerifierError::Timeout(timeout_secs.max(1)),
+    }
+}
+
+fn bounded_timeout(timeout_secs: u64) -> Duration {
+    Duration::from_secs(timeout_secs.max(1))
+}
+
+/// Identidad barata de un archivo: ruta canónica, tamaño y mtime.
+fn file_fingerprint(path: &Path) -> String {
+    let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    match std::fs::metadata(path) {
+        Ok(meta) => {
+            let modified = meta
+                .modified()
+                .ok()
+                .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+                .map(|duration| format!("{}.{}", duration.as_secs(), duration.subsec_nanos()))
+                .unwrap_or_else(|| "unknown".to_string());
+            format!(
+                "path={};len={};mtime={modified}",
+                canonical.display(),
+                meta.len()
+            )
+        }
+        Err(_) => format!("path={};missing", canonical.display()),
+    }
+}
+
+fn probe_version(executable: &Path, args: &[&str]) -> String {
+    let mut command = Command::new(executable);
+    command.args(args);
+    match run_bounded_command(command, Duration::from_secs(3)) {
+        Ok(out) => format!(
+            "exit={:?};stdout={}:{};stderr={}:{}",
+            out.status.code(),
+            out.stdout.len(),
+            sha256_hex(&out.stdout),
+            out.stderr.len(),
+            sha256_hex(&out.stderr)
+        ),
+        Err(BoundedCommandError::Timeout) => "probe-timeout".to_string(),
+        Err(BoundedCommandError::Spawn(err)) | Err(BoundedCommandError::Io(err)) => {
+            format!("probe-error:{:?}", err.kind())
+        }
+    }
+}
+
+fn verifier_identity(verifier: &dyn ExternalVerifier, file: &Path) -> String {
+    let executable = verifier.cache_executable();
+    let mut identity = format!(
+        "executable={};version={}",
+        file_fingerprint(&executable),
+        probe_version(&executable, verifier.cache_version_args())
+    );
+    for (label, fingerprint) in verifier.cache_artifacts(file) {
+        identity.push_str(&format!("|{label}={fingerprint}"));
+    }
+    identity
+}
+
+fn file_digest(path: &Path) -> Result<String, String> {
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    match String::from_utf8(bytes) {
+        Ok(text) => Ok(format!(
+            "utf8:{}",
+            sha256_hex(normalize_source_for_cache(&text).as_bytes())
+        )),
+        Err(err) => Ok(format!("raw:{}", sha256_hex(err.as_bytes()))),
+    }
+}
+
+fn parse_dafny_includes(source: &str) -> Vec<String> {
+    let mut includes = Vec::new();
+    for line in source.lines() {
+        let trimmed = line.trim_start();
+        if let Some(rest) = trimmed.strip_prefix("include") {
+            if !rest.starts_with(char::is_whitespace) {
+                continue;
+            }
+            let rest = rest.trim_start();
+            if let Some(after_quote) = rest.strip_prefix('"') {
+                if let Some(end) = after_quote.find('"') {
+                    let path = after_quote[..end].trim();
+                    if !path.is_empty() {
+                        includes.push(path.to_string());
+                    }
+                }
+            }
+        }
+    }
+    includes
+}
+
+/// Extrae inclusiones `(include "archivo")` de SMT-LIB (extensión de Z3/CVC5).
+/// Es deliberadamente conservador: ante cadenas escapadas (`""`) sigue leyendo
+/// hasta la comilla que cierra la cadena.
+fn parse_smt_includes(source: &str) -> Vec<String> {
+    let bytes = source.as_bytes();
+    let mut includes = Vec::new();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] != b'(' {
+            i += 1;
+            continue;
+        }
+        let mut j = i + 1;
+        while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+            j += 1;
+        }
+        let keyword = b"include";
+        if j + keyword.len() > bytes.len()
+            || !bytes[j..j + keyword.len()].eq_ignore_ascii_case(keyword)
+        {
+            i += 1;
+            continue;
+        }
+        let after_keyword = j + keyword.len();
+        if after_keyword < bytes.len()
+            && !bytes[after_keyword].is_ascii_whitespace()
+            && bytes[after_keyword] != b'"'
+        {
+            i += 1;
+            continue;
+        }
+        j = after_keyword;
+        while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+            j += 1;
+        }
+        if j >= bytes.len() || bytes[j] != b'"' {
+            i += 1;
+            continue;
+        }
+        j += 1;
+        let mut value = Vec::new();
+        let mut closed = false;
+        while j < bytes.len() {
+            if bytes[j] == b'"' {
+                if j + 1 < bytes.len() && bytes[j + 1] == b'"' {
+                    value.push(b'"');
+                    j += 2;
+                    continue;
+                }
+                closed = true;
+                break;
+            }
+            value.push(bytes[j]);
+            j += 1;
+        }
+        if closed {
+            if let Ok(path) = String::from_utf8(value) {
+                let path = path.trim();
+                if !path.is_empty() {
+                    includes.push(path.to_string());
+                }
+            }
+            i = j + 1;
+        } else {
+            i += 1;
+        }
+    }
+    includes
+}
+
+/// Canoniza la ruta; si el archivo aún no existe, canoniza el ancestro más
+/// cercano que sí existe para que las rutas ausentes compartan el mismo prefijo
+/// (en Windows, `canonicalize` añade `\\?\` y rompe `strip_prefix`).
+fn canonicalize_existing_ancestor(path: &Path) -> PathBuf {
+    if let Ok(canonical) = std::fs::canonicalize(path) {
+        return canonical;
+    }
+    let mut suffix: Vec<std::ffi::OsString> = Vec::new();
+    let mut cursor = path.to_path_buf();
+    while let Some(name) = cursor.file_name() {
+        suffix.push(name.to_os_string());
+        if !cursor.pop() {
+            break;
+        }
+        if let Ok(mut base) = std::fs::canonicalize(&cursor) {
+            for part in suffix.iter().rev() {
+                base.push(part);
+            }
+            return base;
+        }
+    }
+    path.to_path_buf()
+}
+
+fn collect_local_includes(
+    current: &Path,
+    source: &str,
+    root_dir: &Path,
+    visited: &mut BTreeSet<PathBuf>,
+    out: &mut BTreeMap<String, String>,
+    depth: u8,
+    parser: fn(&str) -> Vec<String>,
+) {
+    if depth >= 32 {
+        return;
+    }
+    let current_dir = current
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    for include in parser(source) {
+        let resolved = current_dir.join(&include);
+        let canonical = canonicalize_existing_ancestor(&resolved);
+        if !visited.insert(canonical.clone()) {
+            continue;
+        }
+        let label_path = canonical
+            .strip_prefix(root_dir)
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|_| canonical.clone());
+        let label = format!(
+            "include:{}",
+            label_path.to_string_lossy().replace('\\', "/")
+        );
+        let digest = file_digest(&resolved).unwrap_or_else(|_| "missing".to_string());
+        out.insert(label, digest);
+        if let Ok(content) = std::fs::read_to_string(&resolved) {
+            collect_local_includes(
+                &resolved,
+                &content,
+                root_dir,
+                visited,
+                out,
+                depth + 1,
+                parser,
+            );
+        }
+    }
+}
+
+fn collect_local_dependencies(
+    file: &Path,
+    parser: fn(&str) -> Vec<String>,
+) -> Vec<(String, String)> {
+    let mut out = BTreeMap::new();
+    let mut visited = BTreeSet::new();
+    let root_dir = file
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let canonical_root_dir =
+        std::fs::canonicalize(root_dir).unwrap_or_else(|_| root_dir.to_path_buf());
+    let root_canonical = std::fs::canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
+    visited.insert(root_canonical);
+    if let Ok(source) = std::fs::read_to_string(file) {
+        collect_local_includes(
+            file,
+            &source,
+            &canonical_root_dir,
+            &mut visited,
+            &mut out,
+            0,
+            parser,
+        );
+    }
+    out.into_iter().collect()
+}
+
+fn collect_dafny_dependencies(file: &Path) -> Vec<(String, String)> {
+    collect_local_dependencies(file, parse_dafny_includes)
+}
+
+/// Dependencias conservadoras de TLC: el `.cfg` compañero (o su ausencia) y
+/// todos los módulos `.tla` hermanos que TLC puede resolver desde su directorio
+/// de trabajo. Incluir de más solo reduce aciertos; omitir uno sería inseguro.
+fn collect_tlc_dependencies(file: &Path) -> Vec<(String, String)> {
+    let mut out = BTreeMap::new();
+    let dir = file
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let cfg = file.with_extension("cfg");
+    let cfg_name = cfg
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| "config.cfg".to_string());
+    out.insert(
+        format!("cfg:{cfg_name}"),
+        file_digest(&cfg).unwrap_or_else(|_| "missing".to_string()),
+    );
+    let root_canonical = std::fs::canonicalize(file).unwrap_or_else(|_| file.to_path_buf());
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        let mut siblings: Vec<PathBuf> = entries
+            .flatten()
+            .map(|entry| entry.path())
+            .filter(|path| path.is_file())
+            .filter(|path| {
+                path.extension()
+                    .and_then(|ext| ext.to_str())
+                    .map(|ext| ext.eq_ignore_ascii_case("tla"))
+                    .unwrap_or(false)
+            })
+            .filter(|path| {
+                let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+                canonical != root_canonical
+            })
+            .collect();
+        siblings.sort();
+        for path in siblings {
+            let Some(name) = path.file_name() else {
+                continue;
+            };
+            out.insert(
+                format!("tla:{}", name.to_string_lossy()),
+                file_digest(&path).unwrap_or_else(|_| "missing".to_string()),
+            );
+        }
+    }
+    out.into_iter().collect()
+}
+
+fn verifier_dependencies(verifier: &dyn ExternalVerifier, file: &Path) -> Vec<(String, String)> {
+    match verifier.name() {
+        "dafny" => collect_dafny_dependencies(file),
+        "tlc" => collect_tlc_dependencies(file),
+        _ => Vec::new(),
+    }
+}
+
+fn cache_key_for_verifier(
+    verifier: &dyn ExternalVerifier,
+    file: &Path,
+    route: &[String],
+) -> Option<String> {
+    if !verifier.cache_enabled() {
+        return None;
+    }
+    let source = std::fs::read_to_string(file).ok()?;
+    // La directiva `(include "...")` no es estándar en SMT-LIB y su resolución
+    // de rutas depende del solver/versión; para no arriesgar una clave
+    // incompleta, los SMT que la usan simplemente no se cachean.
+    if matches!(verifier.name(), "z3" | "cvc5") && !parse_smt_includes(&source).is_empty() {
+        return None;
+    }
+    let parts = VerificationCacheKeyParts {
+        route: route.to_vec(),
+        verifier: verifier.name().to_string(),
+        verifier_identity: verifier_identity(verifier, file),
+        arguments: verifier.cache_arguments(file),
+        source,
+        dependencies: verifier_dependencies(verifier, file),
+    };
+    Some(build_verification_cache_key(&parts))
 }
 
 /// Directorio de trabajo para ejecutar un verificador externo sobre `file`.
@@ -192,14 +691,9 @@ fn resolve_binary(name: &str) -> PathBuf {
 /// existe (`env_key` apuntando a un archivo, o encontrado en PATH/~/.lai/tools).
 /// Evita que Crown/ERAN se reporten "disponibles" solo porque exista python3.
 fn python_script_available(env_key: &str, script_name: &str) -> bool {
-    let python_ok = Command::new(resolve_binary("python3"))
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
-    if !python_ok {
+    let mut probe = Command::new(resolve_binary("python3"));
+    probe.arg("--version");
+    if !probe_command_success(probe, Duration::from_secs(3)) {
         return false;
     }
     if let Ok(value) = std::env::var(env_key) {
@@ -248,7 +742,7 @@ impl ExternalVerifier for DafnyVerifier {
     fn verify(
         &self,
         file: &Path,
-        _timeout_secs: u64,
+        timeout_secs: u64,
     ) -> Result<ExternalVerificationResult, ExternalVerifierError> {
         if !file.exists() {
             return Err(ExternalVerifierError::FileNotFound(
@@ -257,22 +751,17 @@ impl ExternalVerifier for DafnyVerifier {
         }
 
         let start = Instant::now();
-        let output = Command::new(resolve_binary(self.binary()))
-            .args(["verify", file.to_str().unwrap()])
-            .current_dir(verifier_workdir(file))
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output();
-
-        let output = match output {
-            Ok(out) => out,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err(ExternalVerifierError::BinaryNotFound(
-                    "dafny no encontrado en PATH. Instale Dafny: https://dafny.org/".to_string(),
-                ));
-            }
-            Err(e) => return Err(ExternalVerifierError::ExecutionFailed(e.to_string())),
-        };
+        let mut command = Command::new(resolve_binary(self.binary()));
+        command
+            .arg("verify")
+            .arg(file)
+            .current_dir(verifier_workdir(file));
+        let output =
+            run_bounded_command(command, bounded_timeout(timeout_secs)).map_err(|err| {
+                map_bounded_error(err, timeout_secs, || {
+                    "dafny no encontrado en PATH. Instale Dafny: https://dafny.org/".to_string()
+                })
+            })?;
 
         let duration_ms = start.elapsed().as_millis() as u64;
         let stdout = String::from_utf8_lossy(&output.stdout).to_string();
@@ -291,7 +780,12 @@ impl ExternalVerifier for DafnyVerifier {
             stdout,
             stderr,
             counterexample,
+            cached: false,
         })
+    }
+
+    fn cache_arguments(&self, _file: &Path) -> Vec<String> {
+        vec!["verify".to_string()]
     }
 }
 
@@ -308,20 +802,18 @@ impl ExternalVerifier for TlaPlusVerifier {
     }
 
     fn is_available(&self) -> bool {
-        tla_jar().is_some()
-            && Command::new(resolve_binary("java"))
-                .arg("-version")
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status()
-                .map(|s| s.success())
-                .unwrap_or(false)
+        if tla_jar().is_none() {
+            return false;
+        }
+        let mut probe = Command::new(resolve_binary("java"));
+        probe.arg("-version");
+        probe_command_success(probe, Duration::from_secs(3))
     }
 
     fn verify(
         &self,
         file: &Path,
-        _timeout_secs: u64,
+        timeout_secs: u64,
     ) -> Result<ExternalVerificationResult, ExternalVerifierError> {
         if !file.exists() {
             return Err(ExternalVerifierError::FileNotFound(
@@ -339,32 +831,20 @@ impl ExternalVerifier for TlaPlusVerifier {
             )
         })?;
         let java = resolve_binary("java");
-        let mut args = vec!["-jar".to_string(), jar.display().to_string()];
-
+        let mut command = Command::new(java);
+        command.arg("-jar").arg(&jar);
         if config_file.exists() {
-            args.push("-config".to_string());
-            args.push(config_file.to_str().unwrap().to_string());
+            command.arg("-config").arg(&config_file);
         }
-
-        args.push(file.to_str().unwrap().to_string());
+        command.arg(file).current_dir(verifier_workdir(file));
 
         let start = Instant::now();
-        let output = Command::new(java)
-            .args(&args)
-            .current_dir(verifier_workdir(file))
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output();
-
-        let output = match output {
-            Ok(out) => out,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err(ExternalVerifierError::BinaryNotFound(
-                    "java no encontrado en PATH. Instale un JRE 11+ para ejecutar TLC.".to_string(),
-                ));
-            }
-            Err(e) => return Err(ExternalVerifierError::ExecutionFailed(e.to_string())),
-        };
+        let output =
+            run_bounded_command(command, bounded_timeout(timeout_secs)).map_err(|err| {
+                map_bounded_error(err, timeout_secs, || {
+                    "java no encontrado en PATH. Instale un JRE 11+ para ejecutar TLC.".to_string()
+                })
+            })?;
 
         let duration_ms = start.elapsed().as_millis() as u64;
         let stdout = String::from_utf8_lossy(&output.stdout).to_string();
@@ -382,7 +862,34 @@ impl ExternalVerifier for TlaPlusVerifier {
             stdout,
             stderr,
             counterexample,
+            cached: false,
         })
+    }
+
+    fn cache_executable(&self) -> PathBuf {
+        resolve_binary("java")
+    }
+
+    fn cache_version_args(&self) -> &'static [&'static str] {
+        &["-version"]
+    }
+
+    fn cache_arguments(&self, file: &Path) -> Vec<String> {
+        let mut args = vec!["-jar".to_string()];
+        if let Some(jar) = tla_jar() {
+            args.push(jar.to_string_lossy().to_string());
+        }
+        if file.with_extension("cfg").exists() {
+            args.push("-config".to_string());
+        }
+        args
+    }
+
+    fn cache_artifacts(&self, _file: &Path) -> Vec<(String, String)> {
+        let fingerprint = tla_jar()
+            .map(|jar| file_fingerprint(&jar))
+            .unwrap_or_else(|| "missing".to_string());
+        vec![("tla_jar".to_string(), fingerprint)]
     }
 }
 
@@ -405,7 +912,7 @@ impl ExternalVerifier for CrownVerifier {
     fn verify(
         &self,
         file: &Path,
-        _timeout_secs: u64,
+        timeout_secs: u64,
     ) -> Result<ExternalVerificationResult, ExternalVerifierError> {
         if !file.exists() {
             return Err(ExternalVerifierError::FileNotFound(
@@ -418,21 +925,14 @@ impl ExternalVerifier for CrownVerifier {
             std::env::var("CROWN_PATH").unwrap_or_else(|_| "alpha_beta_crown.py".to_string());
 
         let start = Instant::now();
-        let output = Command::new(self.binary())
-            .args([&crown_script, "--config", file.to_str().unwrap()])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output();
-
-        let output = match output {
-            Ok(out) => out,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err(ExternalVerifierError::BinaryNotFound(
-                    "python3 o alpha-beta-crown no encontrado. Instale: pip install alpha-beta-crown".to_string(),
-                ));
-            }
-            Err(e) => return Err(ExternalVerifierError::ExecutionFailed(e.to_string())),
-        };
+        let mut command = Command::new(resolve_binary(self.binary()));
+        command.arg(&crown_script).arg("--config").arg(file);
+        let output = run_bounded_command(command, bounded_timeout(timeout_secs)).map_err(|err| {
+            map_bounded_error(err, timeout_secs, || {
+                "python3 o alpha-beta-crown no encontrado. Instale: pip install alpha-beta-crown"
+                    .to_string()
+            })
+        })?;
 
         let duration_ms = start.elapsed().as_millis() as u64;
         let stdout = String::from_utf8_lossy(&output.stdout).to_string();
@@ -450,7 +950,13 @@ impl ExternalVerifier for CrownVerifier {
             stdout,
             stderr,
             counterexample,
+            cached: false,
         })
+    }
+
+    /// La red ONNX y la configuración externas no se capturan en la clave.
+    fn cache_enabled(&self) -> bool {
+        false
     }
 }
 
@@ -469,7 +975,7 @@ impl ExternalVerifier for MarabouVerifier {
     fn verify(
         &self,
         file: &Path,
-        _timeout_secs: u64,
+        timeout_secs: u64,
     ) -> Result<ExternalVerificationResult, ExternalVerifierError> {
         if !file.exists() {
             return Err(ExternalVerifierError::FileNotFound(
@@ -478,21 +984,13 @@ impl ExternalVerifier for MarabouVerifier {
         }
 
         let start = Instant::now();
-        let output = Command::new(self.binary())
-            .args([file.to_str().unwrap()])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output();
-
-        let output = match output {
-            Ok(out) => out,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err(ExternalVerifierError::BinaryNotFound(
-                    "marabou no encontrado en PATH. Instale Marabou: https://github.com/NeuralNetworkVerification/Marabou".to_string(),
-                ));
-            }
-            Err(e) => return Err(ExternalVerifierError::ExecutionFailed(e.to_string())),
-        };
+        let mut command = Command::new(resolve_binary(self.binary()));
+        command.arg(file);
+        let output = run_bounded_command(command, bounded_timeout(timeout_secs)).map_err(|err| {
+            map_bounded_error(err, timeout_secs, || {
+                "marabou no encontrado en PATH. Instale Marabou: https://github.com/NeuralNetworkVerification/Marabou".to_string()
+            })
+        })?;
 
         let duration_ms = start.elapsed().as_millis() as u64;
         let stdout = String::from_utf8_lossy(&output.stdout).to_string();
@@ -510,7 +1008,13 @@ impl ExternalVerifier for MarabouVerifier {
             stdout,
             stderr,
             counterexample,
+            cached: false,
         })
+    }
+
+    /// Entradas/redes externas de Marabou no se capturan en la clave.
+    fn cache_enabled(&self) -> bool {
+        false
     }
 }
 
@@ -533,7 +1037,7 @@ impl ExternalVerifier for EranVerifier {
     fn verify(
         &self,
         file: &Path,
-        _timeout_secs: u64,
+        timeout_secs: u64,
     ) -> Result<ExternalVerificationResult, ExternalVerifierError> {
         if !file.exists() {
             return Err(ExternalVerifierError::FileNotFound(
@@ -544,22 +1048,15 @@ impl ExternalVerifier for EranVerifier {
         let eran_script = std::env::var("ERAN_PATH").unwrap_or_else(|_| "eran.py".to_string());
 
         let start = Instant::now();
-        let output = Command::new(self.binary())
-            .args([&eran_script, file.to_str().unwrap()])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output();
-
-        let output = match output {
-            Ok(out) => out,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err(ExternalVerifierError::BinaryNotFound(
+        let mut command = Command::new(resolve_binary(self.binary()));
+        command.arg(&eran_script).arg(file);
+        let output =
+            run_bounded_command(command, bounded_timeout(timeout_secs)).map_err(|err| {
+                map_bounded_error(err, timeout_secs, || {
                     "python3 o ERAN no encontrado. Instale ERAN: https://github.com/eth-sri/eran"
-                        .to_string(),
-                ));
-            }
-            Err(e) => return Err(ExternalVerifierError::ExecutionFailed(e.to_string())),
-        };
+                        .to_string()
+                })
+            })?;
 
         let duration_ms = start.elapsed().as_millis() as u64;
         let stdout = String::from_utf8_lossy(&output.stdout).to_string();
@@ -577,7 +1074,13 @@ impl ExternalVerifier for EranVerifier {
             stdout,
             stderr,
             counterexample,
+            cached: false,
         })
+    }
+
+    /// Entradas/redes externas de ERAN no se capturan en la clave.
+    fn cache_enabled(&self) -> bool {
+        false
     }
 }
 
@@ -620,7 +1123,7 @@ impl ExternalVerifier for SmtVerifier {
     fn verify(
         &self,
         file: &Path,
-        _timeout_secs: u64,
+        timeout_secs: u64,
     ) -> Result<ExternalVerificationResult, ExternalVerifierError> {
         if !file.exists() {
             return Err(ExternalVerifierError::FileNotFound(
@@ -630,26 +1133,21 @@ impl ExternalVerifier for SmtVerifier {
         let start = Instant::now();
         let mut command = Command::new(resolve_binary(self.binary));
         if self.name == "z3" {
-            command.args(["-smt2", file.to_str().unwrap()]);
+            command.arg("-smt2").arg(file);
         } else {
-            command.args(["--lang=smt2", file.to_str().unwrap()]);
+            command.arg("--lang=smt2").arg(file);
         }
-        let output = command
-            .current_dir(verifier_workdir(file))
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output();
-        let output = match output {
-            Ok(out) => out,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err(ExternalVerifierError::BinaryNotFound(format!(
-                    "{} no encontrado. Instálelo en ~/.lai/tools o defina LAI_{}_BIN.",
-                    self.binary,
-                    self.binary.to_ascii_uppercase()
-                )));
-            }
-            Err(e) => return Err(ExternalVerifierError::ExecutionFailed(e.to_string())),
-        };
+        command.current_dir(verifier_workdir(file));
+        let output =
+            run_bounded_command(command, bounded_timeout(timeout_secs)).map_err(|err| {
+                map_bounded_error(err, timeout_secs, || {
+                    format!(
+                        "{} no encontrado. Instálelo en ~/.lai/tools o defina LAI_{}_BIN.",
+                        self.binary,
+                        self.binary.to_ascii_uppercase()
+                    )
+                })
+            })?;
         let duration_ms = start.elapsed().as_millis() as u64;
         let stdout = String::from_utf8_lossy(&output.stdout).to_string();
         let stderr = String::from_utf8_lossy(&output.stderr).to_string();
@@ -664,7 +1162,16 @@ impl ExternalVerifier for SmtVerifier {
             stdout,
             stderr,
             counterexample,
+            cached: false,
         })
+    }
+
+    fn cache_arguments(&self, _file: &Path) -> Vec<String> {
+        if self.name == "z3" {
+            vec!["-smt2".to_string()]
+        } else {
+            vec!["--lang=smt2".to_string()]
+        }
     }
 }
 
@@ -883,27 +1390,187 @@ fn parse_eran_output(output: &str) -> (ExternalVerdict, Option<String>) {
     }
 }
 
-/// Ejecuta un verificador externo y mapea a veredicto acotado.
+/// Cadena de solvers para una petición y archivo.
+///
+/// Los verificadores SMT-LIB (`z3`/`cvc5` sobre `.smt2`/`.smt`) tienen un
+/// segundo solver como respaldo; Dafny/TLC y los neuronales son de un solo
+/// candidato. El pedido explícito define el primer candidato.
+pub fn solver_route(verifier_name: &str, file: &Path) -> Option<Vec<&'static str>> {
+    let is_smt = file
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| ext.eq_ignore_ascii_case("smt2") || ext.eq_ignore_ascii_case("smt"))
+        .unwrap_or(false);
+    match verifier_name.to_ascii_lowercase().as_str() {
+        "dafny" => Some(vec!["dafny"]),
+        "tlc" | "tla" | "tla+" => Some(vec!["tlc"]),
+        "z3" if is_smt => Some(vec!["z3", "cvc5"]),
+        "cvc5" if is_smt => Some(vec!["cvc5", "z3"]),
+        "z3" => Some(vec!["z3"]),
+        "cvc5" => Some(vec!["cvc5"]),
+        "crown" | "alpha-beta-crown" => Some(vec!["crown"]),
+        "marabou" => Some(vec!["marabou"]),
+        "eran" => Some(vec!["eran"]),
+        _ => None,
+    }
+}
+
+/// Timeout escalonado por intento: `base * (intento+1)`, con tope de 600 s.
+pub fn attempt_timeout_secs(base: u64, attempt_index: usize) -> u64 {
+    let base = base.max(1);
+    base.saturating_mul(attempt_index.saturating_add(1) as u64)
+        .min(600)
+}
+
+fn smt_input_error(output: &str) -> bool {
+    let lower = output.to_lowercase();
+    lower.contains("(error")
+        || lower.contains("parse error")
+        || lower.contains("syntax error")
+        || lower.contains("unexpected token")
+        || lower.contains("unsupported")
+}
+
+async fn run_external_verification_with_cache(
+    verifier_name: &str,
+    file: &Path,
+    timeout_secs: u64,
+    cache: Option<&VerificationCache>,
+) -> Result<ExternalVerificationResult, ExternalVerifierError> {
+    let route = solver_route(verifier_name, file).ok_or_else(|| {
+        ExternalVerifierError::ParseError(format!("Verificador desconocido: {}", verifier_name))
+    })?;
+    let route_strings: Vec<String> = route.iter().map(|name| name.to_string()).collect();
+    let mut last_result: Option<ExternalVerificationResult> = None;
+    let mut last_missing: Option<String> = None;
+
+    for (attempt_index, candidate) in route.iter().enumerate() {
+        let verifier = VerifierFactory::create(candidate).ok_or_else(|| {
+            ExternalVerifierError::ParseError(format!("Verificador desconocido: {}", candidate))
+        })?;
+
+        if !verifier.is_available() {
+            let message = format!(
+                "{} no disponible. Verificadores disponibles: {:?}",
+                candidate,
+                VerifierFactory::available_verifiers()
+            );
+            // El verificador pedido explícitamente debe existir: si no está,
+            // se falla cerrado en lugar de contestar con otro solver. El
+            // fallback solo aplica tras ejecutar al candidato principal y
+            // obtener Unknown/Timeout.
+            if attempt_index == 0 {
+                return Err(ExternalVerifierError::BinaryNotFound(message));
+            }
+            last_missing = Some(message);
+            continue;
+        }
+
+        let cache_key =
+            cache.and_then(|_| cache_key_for_verifier(verifier.as_ref(), file, &route_strings));
+        if let (Some(cache), Some(key)) = (cache, cache_key.as_ref()) {
+            if let Some(hit) = cache.lookup(key) {
+                println!(
+                    "[verification-cache] acierto local: {} {}",
+                    hit.verifier, hit.verdict
+                );
+                return Ok(hit);
+            }
+        }
+
+        let timeout = attempt_timeout_secs(timeout_secs, attempt_index);
+        let started = Instant::now();
+        match verifier.verify(file, timeout) {
+            Ok(result) => {
+                if let (Some(cache), Some(key)) = (cache, cache_key.as_ref()) {
+                    if let Err(err) = cache.store(key, &result) {
+                        eprintln!("[verification-cache] aviso: no se pudo guardar: {err}");
+                    }
+                }
+                if matches!(
+                    result.verdict,
+                    ExternalVerdict::Safe | ExternalVerdict::Unsafe
+                ) {
+                    return Ok(result);
+                }
+                let combined = format!("{}\n{}", result.stdout, result.stderr);
+                let input_error =
+                    matches!(verifier.name(), "z3" | "cvc5") && smt_input_error(&combined);
+                if input_error {
+                    println!(
+                        "[verifier-router] {} devolvió {} por entrada inválida; no se escala",
+                        verifier.name(),
+                        result.verdict
+                    );
+                    return Ok(result);
+                }
+                if route.len() > 1 {
+                    println!(
+                        "[verifier-router] {} devolvió {}; probando siguiente candidato",
+                        verifier.name(),
+                        result.verdict
+                    );
+                }
+                last_result = Some(result);
+            }
+            Err(ExternalVerifierError::Timeout(secs)) => {
+                let elapsed_ms = started.elapsed().as_millis() as u64;
+                println!(
+                    "[verifier-router] {} agotó el timeout de {}s (intento {}/{})",
+                    verifier.name(),
+                    secs,
+                    attempt_index + 1,
+                    route.len()
+                );
+                last_result = Some(ExternalVerificationResult {
+                    verifier: verifier.name().to_string(),
+                    verdict: ExternalVerdict::Timeout,
+                    details: format!("Timeout ({secs}s)"),
+                    duration_ms: elapsed_ms,
+                    exit_code: None,
+                    stdout: String::new(),
+                    stderr: String::new(),
+                    counterexample: None,
+                    cached: false,
+                });
+            }
+            Err(ExternalVerifierError::BinaryNotFound(message)) => {
+                if attempt_index == 0 {
+                    return Err(ExternalVerifierError::BinaryNotFound(message));
+                }
+                last_missing = Some(message);
+            }
+            Err(other) => return Err(other),
+        }
+    }
+
+    if let Some(result) = last_result {
+        return Ok(result);
+    }
+    Err(ExternalVerifierError::BinaryNotFound(
+        last_missing.unwrap_or_else(|| {
+            format!(
+                "{} no disponible. Verificadores disponibles: {:?}",
+                verifier_name,
+                VerifierFactory::available_verifiers()
+            )
+        }),
+    ))
+}
+
+/// Ejecuta un verificador externo (con router de solvers, timeout real y caché
+/// local) y mapea el veredicto final respetando si la propiedad es requerida.
 pub async fn run_external_verification(
     verifier_name: &str,
     file: &Path,
-    _timeout_secs: u64,
-    _required: bool,
+    timeout_secs: u64,
+    required: bool,
 ) -> Result<VerificationVerdict, ExternalVerifierError> {
-    let verifier = VerifierFactory::create(verifier_name).ok_or_else(|| {
-        ExternalVerifierError::ParseError(format!("Verificador desconocido: {}", verifier_name))
-    })?;
-
-    if !verifier.is_available() {
-        return Err(ExternalVerifierError::BinaryNotFound(format!(
-            "{} no disponible. Verificadores disponibles: {:?}",
-            verifier_name,
-            VerifierFactory::available_verifiers()
-        )));
-    }
-
-    let result = verifier.verify(file, _timeout_secs)?;
-    let mapped = result.verdict.to_verdict(true);
+    let cache = open_default_verification_cache();
+    let result =
+        run_external_verification_with_cache(verifier_name, file, timeout_secs, cache.as_ref())
+            .await?;
+    let mapped = result.verdict.to_verdict(required);
 
     println!(
         "Verificación externa [{}]: {} → {}",
@@ -923,6 +1590,51 @@ pub async fn run_external_verification(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Serializa las pruebas que mutan variables de entorno del proceso.
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn env_guard() -> std::sync::MutexGuard<'static, ()> {
+        ENV_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    struct EnvRestore {
+        key: &'static str,
+        previous: Option<std::ffi::OsString>,
+    }
+
+    impl EnvRestore {
+        fn set(key: &'static str, value: impl AsRef<std::ffi::OsStr>) -> Self {
+            let previous = std::env::var_os(key);
+            std::env::set_var(key, value);
+            Self { key, previous }
+        }
+    }
+
+    impl Drop for EnvRestore {
+        fn drop(&mut self) {
+            match &self.previous {
+                Some(value) => std::env::set_var(self.key, value),
+                None => std::env::remove_var(self.key),
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    fn write_executable_script(path: &Path, body: &str) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    #[cfg(unix)]
+    fn script_run_count(script: &Path) -> usize {
+        std::fs::read_to_string(format!("{}.runs", script.display()))
+            .map(|content| content.lines().count())
+            .unwrap_or(0)
+    }
 
     /// Regresión: `lai verify-external dafny good.dfy` (ruta relativa sin
     /// directorio) reportaba «dafny no encontrado en PATH» porque
@@ -956,6 +1668,7 @@ mod tests {
     fn dafny_verify_runs_the_resolved_binary() {
         use std::os::unix::fs::PermissionsExt;
 
+        let _env = env_guard();
         let tmp = tempfile::tempdir().unwrap();
         let bin = tmp.path().join("dafny");
         std::fs::write(
@@ -1132,13 +1845,14 @@ mod tests {
 
     #[test]
     fn binary_override_is_honored() {
-        std::env::set_var("LAI_Z3_BIN", "C:\\custom\\z3.exe");
+        let _env = env_guard();
+        let _restore = EnvRestore::set("LAI_Z3_BIN", "C:\\custom\\z3.exe");
         assert_eq!(resolve_binary("z3"), PathBuf::from("C:\\custom\\z3.exe"));
-        std::env::remove_var("LAI_Z3_BIN");
     }
 
     #[test]
     fn crown_and_eran_require_their_script_not_just_python3() {
+        let _env = env_guard();
         let tmp = tempfile::tempdir().unwrap();
         let missing = tmp.path().join("missing_script.py");
         let prev_crown = std::env::var("CROWN_PATH").ok();
@@ -1155,5 +1869,493 @@ mod tests {
             Some(value) => std::env::set_var("ERAN_PATH", value),
             None => std::env::remove_var("ERAN_PATH"),
         }
+    }
+
+    #[cfg(unix)]
+    fn block_on<F: std::future::Future>(future: F) -> F::Output {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(future)
+    }
+
+    #[test]
+    fn solver_route_selects_smt_fallback_and_aliases() {
+        assert_eq!(
+            solver_route("dafny", Path::new("x.dfy")),
+            Some(vec!["dafny"])
+        );
+        assert_eq!(solver_route("TLA+", Path::new("x.tla")), Some(vec!["tlc"]));
+        assert_eq!(
+            solver_route("z3", Path::new("x.smt2")),
+            Some(vec!["z3", "cvc5"])
+        );
+        assert_eq!(
+            solver_route("cvc5", Path::new("x.SMT")),
+            Some(vec!["cvc5", "z3"])
+        );
+        assert_eq!(solver_route("z3", Path::new("x.txt")), Some(vec!["z3"]));
+        assert_eq!(
+            solver_route("alpha-beta-crown", Path::new("x.py")),
+            Some(vec!["crown"])
+        );
+        assert_eq!(solver_route("unknown", Path::new("x.smt2")), None);
+    }
+
+    #[test]
+    fn attempt_timeouts_escalate_and_cap() {
+        assert_eq!(attempt_timeout_secs(0, 0), 1);
+        assert_eq!(attempt_timeout_secs(5, 0), 5);
+        assert_eq!(attempt_timeout_secs(5, 1), 10);
+        assert_eq!(attempt_timeout_secs(5, 2), 15);
+        assert_eq!(attempt_timeout_secs(100, 10), 600);
+    }
+
+    #[test]
+    fn smt_input_errors_are_classified() {
+        for sample in [
+            "(error \"parse error\")",
+            "syntax error unexpected token",
+            "unsupported command",
+        ] {
+            assert!(smt_input_error(sample), "{sample:?}");
+        }
+        for sample in ["unknown", "sat", "unsat", ""] {
+            assert!(!smt_input_error(sample), "{sample:?}");
+        }
+    }
+
+    #[test]
+    fn bounded_command_enforces_wall_timeout() {
+        let command = if cfg!(windows) {
+            let mut command = Command::new("ping");
+            command.args(["-n", "10", "127.0.0.1"]);
+            command
+        } else {
+            let mut command = Command::new("sleep");
+            command.arg("10");
+            command
+        };
+        let start = Instant::now();
+        let err = run_bounded_command(command, Duration::from_millis(250))
+            .expect_err("debe expirar el timeout");
+        assert!(
+            matches!(err, BoundedCommandError::Timeout),
+            "se esperaba Timeout, fue {err:?}"
+        );
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "el timeout real tardó demasiado: {:?}",
+            start.elapsed()
+        );
+    }
+
+    #[test]
+    fn bounded_errors_map_to_timeout_and_missing_binary() {
+        let timeout = map_bounded_error(BoundedCommandError::Timeout, 0, || "missing".into());
+        assert!(
+            matches!(timeout, ExternalVerifierError::Timeout(1)),
+            "{timeout:?}"
+        );
+        let missing = map_bounded_error(
+            BoundedCommandError::Spawn(std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "no existe",
+            )),
+            5,
+            || "mensaje personalizado".into(),
+        );
+        match missing {
+            ExternalVerifierError::BinaryNotFound(message) => {
+                assert_eq!(message, "mensaje personalizado");
+            }
+            other => panic!("se esperaba BinaryNotFound, fue {other:?}"),
+        }
+    }
+
+    #[test]
+    fn include_parsers_extract_quoted_paths_conservatively() {
+        assert_eq!(
+            parse_dafny_includes(
+                "include \"a.dfy\"\n  include \"sub/b c.dfy\"\nincluded \"no.dfy\"\n"
+            ),
+            vec!["a.dfy".to_string(), "sub/b c.dfy".to_string()]
+        );
+        assert!(parse_dafny_includes("include \"unterminated").is_empty());
+        assert_eq!(
+            parse_smt_includes(
+                "(set-logic QF_LIA)\n( include \"a.smt2\" )\n(include \"sub/b.smt2\")\n(include \"bad"
+            ),
+            vec!["a.smt2".to_string(), "sub/b.smt2".to_string()]
+        );
+    }
+
+    #[test]
+    fn dafny_dependencies_track_nested_includes_missing_and_cycles() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("root.dfy");
+        let sub = tmp.path().join("sub");
+        std::fs::create_dir(&sub).unwrap();
+        let inc = sub.join("inc.dfy");
+        let nested = sub.join("nested.dfy");
+        std::fs::write(&root, "include \"sub/inc.dfy\"\n").unwrap();
+        std::fs::write(&inc, "include \"nested.dfy\"\n").unwrap();
+        std::fs::write(&nested, "lemma A() ensures true {}\n").unwrap();
+
+        let deps: BTreeMap<_, _> = collect_dafny_dependencies(&root).into_iter().collect();
+        assert!(deps.contains_key("include:sub/inc.dfy"), "{deps:?}");
+        assert!(deps.contains_key("include:sub/nested.dfy"), "{deps:?}");
+        let before = deps["include:sub/nested.dfy"].clone();
+        assert_ne!(before, "missing");
+
+        std::fs::write(&nested, "lemma A() ensures false {}\n").unwrap();
+        let changed: BTreeMap<_, _> = collect_dafny_dependencies(&root).into_iter().collect();
+        assert_ne!(changed["include:sub/nested.dfy"], before);
+
+        // Un include que apunta al propio archivo raíz no puede recursar.
+        std::fs::write(&inc, "include \"../root.dfy\"\ninclude \"nested.dfy\"\n").unwrap();
+        let cyclic: BTreeMap<_, _> = collect_dafny_dependencies(&root).into_iter().collect();
+        assert!(cyclic.contains_key("include:sub/inc.dfy"));
+        assert!(!cyclic.contains_key("include:root.dfy"), "{cyclic:?}");
+
+        let root_missing = tmp.path().join("root_missing.dfy");
+        std::fs::write(&root_missing, "include \"missing.dfy\"\n").unwrap();
+        let missing: BTreeMap<_, _> = collect_dafny_dependencies(&root_missing)
+            .into_iter()
+            .collect();
+        assert_eq!(
+            missing.get("include:missing.dfy").map(String::as_str),
+            Some("missing")
+        );
+        std::fs::write(
+            tmp.path().join("missing.dfy"),
+            "lemma B() ensures true {}\n",
+        )
+        .unwrap();
+        let now_present: BTreeMap<_, _> = collect_dafny_dependencies(&root_missing)
+            .into_iter()
+            .collect();
+        assert_ne!(now_present["include:missing.dfy"], "missing");
+    }
+
+    #[test]
+    fn smt_sources_with_includes_are_not_cached() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("root.smt2");
+        let plain = tmp.path().join("plain.smt2");
+        std::fs::write(&root, "(include \"sub/dep.smt2\")\n(check-sat)\n").unwrap();
+        std::fs::write(&plain, "(assert false)\n(check-sat)\n").unwrap();
+        let z3 = SmtVerifier::z3();
+        assert!(cache_key_for_verifier(&z3, &root, &["z3".to_string()]).is_none());
+        assert!(cache_key_for_verifier(&z3, &plain, &["z3".to_string()]).is_some());
+    }
+
+    #[test]
+    fn tlc_dependencies_track_cfg_and_sibling_modules() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("root.tla");
+        let cfg = tmp.path().join("root.cfg");
+        let sibling = tmp.path().join("Helper.tla");
+        let nested_dir = tmp.path().join("nested");
+        std::fs::create_dir(&nested_dir).unwrap();
+        std::fs::write(&root, "---- MODULE root ----\n").unwrap();
+        std::fs::write(&cfg, "SPECIFICATION Spec\n").unwrap();
+        std::fs::write(&sibling, "---- MODULE Helper ----\n").unwrap();
+        std::fs::write(nested_dir.join("Other.tla"), "---- MODULE Other ----\n").unwrap();
+
+        let deps: BTreeMap<_, _> = collect_tlc_dependencies(&root).into_iter().collect();
+        assert!(deps.contains_key("cfg:root.cfg"), "{deps:?}");
+        assert!(deps.contains_key("tla:Helper.tla"), "{deps:?}");
+        assert!(!deps.contains_key("tla:Other.tla"), "{deps:?}");
+        let before = deps["tla:Helper.tla"].clone();
+        std::fs::write(&sibling, "---- MODULE Helper ----\nEXTENDS Naturals\n").unwrap();
+        let after: BTreeMap<_, _> = collect_tlc_dependencies(&root).into_iter().collect();
+        assert_ne!(after["tla:Helper.tla"], before);
+
+        std::fs::remove_file(&cfg).unwrap();
+        let no_cfg: BTreeMap<_, _> = collect_tlc_dependencies(&root).into_iter().collect();
+        assert_eq!(
+            no_cfg.get("cfg:root.cfg").map(String::as_str),
+            Some("missing")
+        );
+    }
+
+    #[test]
+    fn cache_policy_disables_neural_verifiers_and_records_arguments() {
+        assert!(DafnyVerifier.cache_enabled());
+        assert!(TlaPlusVerifier.cache_enabled());
+        assert!(SmtVerifier::z3().cache_enabled());
+        assert!(SmtVerifier::cvc5().cache_enabled());
+        assert!(!CrownVerifier.cache_enabled());
+        assert!(!MarabouVerifier.cache_enabled());
+        assert!(!EranVerifier.cache_enabled());
+        assert_eq!(
+            DafnyVerifier.cache_arguments(Path::new("x.dfy")),
+            vec!["verify".to_string()]
+        );
+        assert_eq!(
+            SmtVerifier::z3().cache_arguments(Path::new("x.smt2")),
+            vec!["-smt2".to_string()]
+        );
+        assert_eq!(
+            SmtVerifier::cvc5().cache_arguments(Path::new("x.smt2")),
+            vec!["--lang=smt2".to_string()]
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cache_reuses_conclusive_result_and_invalidates_on_source_change() {
+        let _env = env_guard();
+        let tmp = tempfile::tempdir().unwrap();
+        let z3 = tmp.path().join("z3");
+        write_executable_script(
+            &z3,
+            "if [ \"$1\" = \"--version\" ]; then echo 'Z3 4.0 fake'; exit 0; fi\n\
+             echo run >> \"$0.runs\"\n\
+             echo 'unsat'",
+        );
+        let _z3_env = EnvRestore::set("LAI_Z3_BIN", &z3);
+        let file = tmp.path().join("proof.smt2");
+        std::fs::write(&file, "(assert false)\n(check-sat)\n").unwrap();
+        let cache = VerificationCache::open_in_memory().unwrap();
+
+        let first = block_on(run_external_verification_with_cache(
+            "z3",
+            &file,
+            5,
+            Some(&cache),
+        ))
+        .unwrap();
+        assert!(matches!(first.verdict, ExternalVerdict::Safe));
+        assert!(!first.cached);
+        assert_eq!(script_run_count(&z3), 1);
+        assert_eq!(cache.entry_count().unwrap(), 1);
+
+        let second = block_on(run_external_verification_with_cache(
+            "z3",
+            &file,
+            5,
+            Some(&cache),
+        ))
+        .unwrap();
+        assert!(matches!(second.verdict, ExternalVerdict::Safe));
+        assert!(second.cached);
+        assert_eq!(second.duration_ms, 0);
+        assert_eq!(
+            script_run_count(&z3),
+            1,
+            "un acierto de caché no debe ejecutar el verificador"
+        );
+
+        std::fs::write(&file, "(assert false)\n(check-sat)\n; cambio\n").unwrap();
+        let third = block_on(run_external_verification_with_cache(
+            "z3",
+            &file,
+            5,
+            Some(&cache),
+        ))
+        .unwrap();
+        assert!(!third.cached);
+        assert_eq!(script_run_count(&z3), 2);
+        assert_eq!(cache.entry_count().unwrap(), 2);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn router_falls_back_to_second_smt_solver_on_unknown() {
+        let _env = env_guard();
+        let tmp = tempfile::tempdir().unwrap();
+        let z3 = tmp.path().join("z3");
+        let cvc5 = tmp.path().join("cvc5");
+        write_executable_script(
+            &z3,
+            "if [ \"$1\" = \"--version\" ]; then echo 'Z3 4.0 fake'; exit 0; fi\n\
+             echo run >> \"$0.runs\"\n\
+             echo 'unknown'",
+        );
+        write_executable_script(
+            &cvc5,
+            "if [ \"$1\" = \"--version\" ]; then echo 'cvc5 fake'; exit 0; fi\n\
+             echo run >> \"$0.runs\"\n\
+             echo 'unsat'",
+        );
+        let _z3_env = EnvRestore::set("LAI_Z3_BIN", &z3);
+        let _cvc5_env = EnvRestore::set("LAI_CVC5_BIN", &cvc5);
+        let file = tmp.path().join("proof.smt2");
+        std::fs::write(&file, "(assert false)\n(check-sat)\n").unwrap();
+        let cache = VerificationCache::open_in_memory().unwrap();
+
+        let first = block_on(run_external_verification_with_cache(
+            "z3",
+            &file,
+            5,
+            Some(&cache),
+        ))
+        .unwrap();
+        assert!(matches!(first.verdict, ExternalVerdict::Safe));
+        assert_eq!(first.verifier, "cvc5");
+        assert!(!first.cached);
+        assert_eq!(script_run_count(&z3), 1);
+        assert_eq!(script_run_count(&cvc5), 1);
+        assert_eq!(cache.entry_count().unwrap(), 1);
+
+        let second = block_on(run_external_verification_with_cache(
+            "z3",
+            &file,
+            5,
+            Some(&cache),
+        ))
+        .unwrap();
+        assert!(matches!(second.verdict, ExternalVerdict::Safe));
+        assert_eq!(second.verifier, "cvc5");
+        assert!(second.cached);
+        assert_eq!(
+            script_run_count(&z3),
+            2,
+            "Unknown no se cachea: z3 debe volver a ejecutarse"
+        );
+        assert_eq!(script_run_count(&cvc5), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn router_stops_on_smt_input_error_instead_of_falling_back() {
+        let _env = env_guard();
+        let tmp = tempfile::tempdir().unwrap();
+        let z3 = tmp.path().join("z3");
+        let cvc5 = tmp.path().join("cvc5");
+        write_executable_script(
+            &z3,
+            "if [ \"$1\" = \"--version\" ]; then echo 'Z3 4.0 fake'; exit 0; fi\n\
+             echo run >> \"$0.runs\"\n\
+             echo '(error \"parse error\")'",
+        );
+        write_executable_script(
+            &cvc5,
+            "if [ \"$1\" = \"--version\" ]; then echo 'cvc5 fake'; exit 0; fi\n\
+             echo run >> \"$0.runs\"\n\
+             echo 'unsat'",
+        );
+        let _z3_env = EnvRestore::set("LAI_Z3_BIN", &z3);
+        let _cvc5_env = EnvRestore::set("LAI_CVC5_BIN", &cvc5);
+        let file = tmp.path().join("bad.smt2");
+        std::fs::write(&file, "(assert false)\n").unwrap();
+        let cache = VerificationCache::open_in_memory().unwrap();
+
+        let result = block_on(run_external_verification_with_cache(
+            "z3",
+            &file,
+            5,
+            Some(&cache),
+        ))
+        .unwrap();
+        assert!(matches!(result.verdict, ExternalVerdict::Unknown));
+        assert_eq!(result.verifier, "z3");
+        assert_eq!(script_run_count(&cvc5), 0, "entrada inválida no se escala");
+        assert_eq!(cache.entry_count().unwrap(), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn adapters_enforce_real_timeout_and_do_not_cache_timeout() {
+        let _env = env_guard();
+        let tmp = tempfile::tempdir().unwrap();
+        let z3 = tmp.path().join("z3");
+        write_executable_script(
+            &z3,
+            "if [ \"$1\" = \"--version\" ]; then echo 'Z3 4.0 fake'; exit 0; fi\n\
+             echo run >> \"$0.runs\"\n\
+             sleep 5\n\
+             echo 'unsat'",
+        );
+        let _z3_env = EnvRestore::set("LAI_Z3_BIN", &z3);
+        let _cvc5_env = EnvRestore::set("LAI_CVC5_BIN", tmp.path().join("no-cvc5"));
+        let file = tmp.path().join("slow.smt2");
+        std::fs::write(&file, "(assert false)\n(check-sat)\n").unwrap();
+        let cache = VerificationCache::open_in_memory().unwrap();
+
+        let start = Instant::now();
+        let result = block_on(run_external_verification_with_cache(
+            "z3",
+            &file,
+            1,
+            Some(&cache),
+        ))
+        .unwrap();
+        assert!(
+            start.elapsed() < Duration::from_secs(4),
+            "el adaptador ignoró el timeout: {:?}",
+            start.elapsed()
+        );
+        assert!(matches!(result.verdict, ExternalVerdict::Timeout));
+        assert_eq!(result.verifier, "z3");
+        assert!(result.details.contains("Timeout (1s)"));
+        assert!(!result.cached);
+        assert_eq!(cache.entry_count().unwrap(), 0);
+        assert_eq!(script_run_count(&z3), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn missing_primary_is_fail_closed_without_solver_fallback() {
+        let _env = env_guard();
+        let tmp = tempfile::tempdir().unwrap();
+        let cvc5 = tmp.path().join("cvc5");
+        write_executable_script(
+            &cvc5,
+            "if [ \"$1\" = \"--version\" ]; then echo 'cvc5 fake'; exit 0; fi\n\
+             echo run >> \"$0.runs\"\n\
+             echo 'unsat'",
+        );
+        let _z3_env = EnvRestore::set("LAI_Z3_BIN", tmp.path().join("missing-z3"));
+        let _cvc5_env = EnvRestore::set("LAI_CVC5_BIN", &cvc5);
+        let file = tmp.path().join("proof.smt2");
+        std::fs::write(&file, "(assert false)\n(check-sat)\n").unwrap();
+        let cache = VerificationCache::open_in_memory().unwrap();
+
+        let err = block_on(run_external_verification_with_cache(
+            "z3",
+            &file,
+            5,
+            Some(&cache),
+        ))
+        .expect_err("el verificador pedido ausente debe fallar cerrado");
+        assert!(
+            matches!(err, ExternalVerifierError::BinaryNotFound(_)),
+            "{err:?}"
+        );
+        assert_eq!(script_run_count(&cvc5), 0);
+        assert_eq!(cache.entry_count().unwrap(), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_external_verification_honors_required_flag() {
+        let _env = env_guard();
+        let tmp = tempfile::tempdir().unwrap();
+        let z3 = tmp.path().join("z3");
+        write_executable_script(
+            &z3,
+            "if [ \"$1\" = \"--version\" ]; then echo 'Z3 4.0 fake'; exit 0; fi\n\
+             case \"$2\" in\n\
+               *bad*) echo 'sat' ;;\n\
+               *) echo 'unsat' ;;\n\
+             esac",
+        );
+        let _z3_env = EnvRestore::set("LAI_Z3_BIN", &z3);
+        let _cache_env = EnvRestore::set("LAI_VERIFICATION_CACHE", "off");
+        let ok = tmp.path().join("ok.smt2");
+        let bad = tmp.path().join("bad.smt2");
+        std::fs::write(&ok, "(assert false)\n(check-sat)\n").unwrap();
+        std::fs::write(&bad, "(assert true)\n(check-sat)\n").unwrap();
+
+        let ok_verdict = block_on(run_external_verification("z3", &ok, 5, true)).unwrap();
+        assert!(matches!(ok_verdict, VerificationVerdict::Success));
+        let bad_required = block_on(run_external_verification("z3", &bad, 5, true)).unwrap();
+        assert!(matches!(bad_required, VerificationVerdict::Blocked));
+        let bad_optional = block_on(run_external_verification("z3", &bad, 5, false)).unwrap();
+        assert!(matches!(bad_optional, VerificationVerdict::Failed));
     }
 }

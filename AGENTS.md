@@ -125,7 +125,8 @@ lai_rust/
 | `acceptance` | acceptance gate: evidence + hashes + manifest |
 | `contract` | executable acceptance contract derived from the specification |
 | `contracts` | external verifier contracts + admission gate |
-| `external_verifiers` | adapters for Dafny, TLA+, α,β-CROWN, Marabou, ERAN |
+| `external_verifiers` | adapters for Dafny, TLA+, Z3/CVC5, α,β-CROWN, Marabou, ERAN; timeout real, router SMT y fallback acotado |
+| `verification_cache` | caché local SQLite de verificación externa (solo Safe/Unsafe, clave SHA-256 con versión/identidad/argumentos/fuentes/dependencias) |
 | `quality` | language-aware quality checks |
 | `repomap` | repository symbol map (tree-sitter) |
 | `baseline` | baseline tracking and regression detection |
