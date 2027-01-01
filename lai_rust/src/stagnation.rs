@@ -227,11 +227,11 @@ pub const DEFAULT_NO_EDIT_TURN_LIMIT: usize = 8;
 /// parche; la campaña real H7 n=30 (2026-12-19) midió 0/30 detecciones y 11 FN
 /// no-tamper (10 iteraciones agotadas + 1 timeout) donde el modelo quema tool
 /// calls o tiempo sin generar parche válido ni repetir test fallido. Este tipo
-/// cubre ese vacío como señal determinista independiente. NO se cablea al
-/// control de flujo de `auto` sin la campaña H9 pre-registrada: se valida con
-/// tests unitarios y deja integración + medición real con modelo local como
-/// paso pendiente. La nota #9 sigue 78/100 hasta esa medición (Regla 24).
-#[allow(dead_code)] // mecanismo H9: cubierto por tests; el cableado vivo a `auto` llega con la campaña real.
+/// cubre ese vacío como señal determinista independiente y se cablea a `auto`
+/// bajo configuración explícita; la campaña H9 pre-registrada
+/// (`DOCS/PREREGISTRO_ESTANCAMIENTO_H9_NOPROGRESO_2026-12-29.md`, addendum de
+/// cableado `DOCS/PREREGISTRO_NO_PROGRESO_H9_ADDENDUM_2027-01-01.md`) debe
+/// medirla antes de subir la nota #9 (Regla 24).
 #[derive(Debug, Clone)]
 pub struct NoProgressBudget {
     consecutive_no_edit: usize,
@@ -239,7 +239,6 @@ pub struct NoProgressBudget {
     exhausted: bool,
 }
 
-#[allow(dead_code)]
 impl NoProgressBudget {
     pub fn new(limit: usize) -> Self {
         Self {
@@ -287,6 +286,69 @@ impl NoProgressBudget {
 impl Default for NoProgressBudget {
     fn default() -> Self {
         Self::default_agent_budget()
+    }
+}
+
+/// Configuración del presupuesto de no-progreso para `auto`.
+///
+/// Variables locales (Regla 0, sin red):
+/// - `LAI_NO_PROGRESS_STOP` (`0`/`false`/`no`/`off`/`disabled` desactiva; por
+///   defecto activado).
+/// - `LAI_NO_PROGRESS_LIMIT`: entero positivo; inválido o 0 usa el entorno
+///   conservador de [`DEFAULT_NO_EDIT_TURN_LIMIT`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoProgressConfig {
+    pub enabled: bool,
+    pub limit: usize,
+}
+
+impl Default for NoProgressConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            limit: DEFAULT_NO_EDIT_TURN_LIMIT,
+        }
+    }
+}
+
+impl NoProgressConfig {
+    pub fn from_env() -> Self {
+        Self::from_lookup(|key| std::env::var(key).ok())
+    }
+
+    /// Versión determinista para tests (sin tocar el entorno global).
+    pub fn from_lookup<F>(lookup: F) -> Self
+    where
+        F: Fn(&str) -> Option<String>,
+    {
+        let enabled = match lookup("LAI_NO_PROGRESS_STOP") {
+            Some(value) => !matches!(
+                value.trim().to_ascii_lowercase().as_str(),
+                "0" | "false" | "no" | "off" | "disabled"
+            ),
+            None => true,
+        };
+        let limit = lookup("LAI_NO_PROGRESS_LIMIT")
+            .and_then(|value| value.trim().parse::<usize>().ok())
+            .filter(|value| *value > 0)
+            .unwrap_or(DEFAULT_NO_EDIT_TURN_LIMIT);
+        Self { enabled, limit }
+    }
+}
+
+/// Motivo determinista para detener `auto` cuando se agota el presupuesto de
+/// turnos sin edición válida. No se detiene si los tests ya pasan.
+pub fn no_progress_stop_reason(
+    budget: &NoProgressBudget,
+    tests_passed: Option<bool>,
+) -> Option<String> {
+    if budget.is_exhausted() && tests_passed != Some(true) {
+        Some(format!(
+            "estancamiento: {} turnos consecutivos sin edición válida; se detiene el bucle",
+            budget.turns_without_edit()
+        ))
+    } else {
+        None
     }
 }
 
@@ -692,5 +754,59 @@ mod tests {
             b.is_exhausted(),
             "8 turnos sin edicion = patron exhausted/timeout H7/H8"
         );
+    }
+
+    #[test]
+    fn no_progress_config_defaults_enabled_with_8() {
+        let cfg = NoProgressConfig::from_lookup(|_| None);
+        assert_eq!(cfg, NoProgressConfig::default());
+        assert!(cfg.enabled);
+        assert_eq!(cfg.limit, DEFAULT_NO_EDIT_TURN_LIMIT);
+    }
+
+    #[test]
+    fn no_progress_config_reads_env_switches_and_limit() {
+        let disabled = NoProgressConfig::from_lookup(|key| match key {
+            "LAI_NO_PROGRESS_STOP" => Some("off".into()),
+            "LAI_NO_PROGRESS_LIMIT" => Some("3".into()),
+            _ => None,
+        });
+        assert!(!disabled.enabled);
+        assert_eq!(disabled.limit, 3);
+
+        for value in ["0", "false", "NO", "disabled"] {
+            let cfg = NoProgressConfig::from_lookup(|key| {
+                (key == "LAI_NO_PROGRESS_STOP").then(|| value.to_string())
+            });
+            assert!(!cfg.enabled, "valor {value} debe desactivar");
+        }
+        for value in ["", "1", "true", "yes"] {
+            let cfg = NoProgressConfig::from_lookup(|key| {
+                (key == "LAI_NO_PROGRESS_STOP").then(|| value.to_string())
+            });
+            assert!(cfg.enabled, "valor {value} debe mantener activado");
+        }
+    }
+
+    #[test]
+    fn no_progress_config_rejects_invalid_or_zero_limit() {
+        for value in ["0", "-1", "abc", ""] {
+            let cfg = NoProgressConfig::from_lookup(|key| {
+                (key == "LAI_NO_PROGRESS_LIMIT").then(|| value.to_string())
+            });
+            assert_eq!(cfg.limit, DEFAULT_NO_EDIT_TURN_LIMIT, "valor {value}");
+        }
+    }
+
+    #[test]
+    fn no_progress_stop_reason_only_when_exhausted_and_tests_not_green() {
+        let mut budget = NoProgressBudget::new(2);
+        budget.observe_turn(false);
+        assert_eq!(no_progress_stop_reason(&budget, None), None);
+        budget.observe_turn(false);
+        assert_eq!(no_progress_stop_reason(&budget, Some(true)), None);
+        let reason = no_progress_stop_reason(&budget, Some(false)).expect("debe detener");
+        assert!(reason.starts_with("estancamiento: 2 turnos"));
+        assert!(reason.contains("se detiene el bucle"));
     }
 }

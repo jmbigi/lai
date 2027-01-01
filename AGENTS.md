@@ -101,7 +101,7 @@ lai_rust/
 | `decomposition` | semantic decomposition of hierarchical nodes (local LLM + validator) |
 | `subagent_executor` | per-leaf-node LLM subagents with budget, checkpoint and rollback (REQ-010) |
 | `aggregation` | semantic aggregation of subagent results into parent nodes (REQ-011) |
-| `best_of_n` | pass@N vs best@N with a deterministic contract-based selector |
+| `best_of_n` | pass@N vs best@N with a deterministic contract-based selector + Pareto multiobjective tie-breaks (correctness hard gate) |
 | `admission` | hardware admission gate (plan v2.0) |
 
 ### Change, repair and verification
@@ -114,10 +114,12 @@ lai_rust/
 | `diagnostic_engine` | failure localisation and root-cause classification |
 | `repair_engine` | automated repair with validation and rollback (REQ-038) |
 | `repair_router` | classifies verification failures and proposes a repair strategy |
-| `patch_refiner` | deterministic post-generation patch refinement and comparison (REQ-049) |
+| `error_ledger` | persistent bounded error→lesson store over `MemoryStore` (Beta(1,1) weights, provenance, per-type cap, file invalidation) |
+| `patch_refiner` | deterministic post-generation patch refinement and comparison + Pareto candidate selection (REQ-049) |
 | `forgetting_audit` | McNemar exact test, MDE and required n before deploying an adapter (REQ-048) |
 | `forgetting_control` | control-set validation, SHA-256 manifest and prompt/answer parsing for the forgetting audit (REQ-048) |
-| `stagnation` | normalised failure fingerprint and stagnation detection |
+| `stagnation` | normalised failure fingerprint, stagnation detection and `NoProgressBudget` wired into `auto` (H9) |
+| `derived_evidence` | `DerivedCommandOutcome`: `ok` derived from exit code + timeout (never settable), tail-bounded stdout/stderr |
 | `verification_engine` | multi-level verification with bounded verdicts (REQ-036) |
 | `verify_clean` | independent verifier in a clean worktree (SHA-256) |
 | `test_manifest` | SHA-256 manifest of tests/oracles against the base commit |

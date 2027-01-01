@@ -454,6 +454,8 @@ describe the state on their date and are not rewritten.
 
 | File | Description |
 |------|-------------|
+| [CAMBIOS_2027-01-01_PRIORIDADES_NO_PROGRESO_EVIDENCIA_ERROR_LEDGER_PARETO.md](CAMBIOS_2027-01-01_PRIORIDADES_NO_PROGRESO_EVIDENCIA_ERROR_LEDGER_PARETO.md) | Prioridades: `NoProgressBudget` cableado a `auto` (deshabilitable con `LAI_NO_PROGRESS_STOP=0`), contrato de evidencia derivada `DerivedCommandOutcome` (`ok` privado, colas 64/16 KiB), `ErrorLedger` persistente sobre `MemoryStore` (Beta(1,1), cota 5/tipo, invalidación) y selección Pareto con compuerta dura de corrección en `best_of_n`/`patch_refiner`; 87 tests nuevos/pasados, clippy limpio; #9 sigue 78 |
+| [PREREGISTRO_NO_PROGRESO_H9_ADDENDUM_2027-01-01.md](PREREGISTRO_NO_PROGRESO_H9_ADDENDUM_2027-01-01.md) | Addendum de ejecución de H9 (`PREREGISTRO_ESTANCAMIENTO_H9_NOPROGRESO_2026-12-29.md`): paso 1 (cableado) completado con tests; detalle congelado de la campaña pareada control `LAI_NO_PROGRESS_STOP=0` vs tratamiento `=1`, n=30, criterios de H9 sin cambio; campaña NO ejecutada |
 | [CAMBIOS_2026-12-17_THINK_CONTROL.md](CAMBIOS_2026-12-17_THINK_CONTROL.md) | Control de `think` en el cliente nativo (`LAI_OLLAMA_THINK`) |
 | [CAMBIOS_2026-12-17_REGLAS_23_24.md](CAMBIOS_2026-12-17_REGLAS_23_24.md) | Reglas 23 (contención emocional y autonomía responsable) y 24 (fidelidad al alcance, humildad estructural y verificación en la realidad) |
 | [CAMBIOS_2026-12-17_EVIDENCIA_REAL_RONDA3.md](CAMBIOS_2026-12-17_EVIDENCIA_REAL_RONDA3.md) | Ronda 3 con modelos locales reales: routing n=30/clase (H1/H2 refutadas), piloto memoria bloqueado, jerárquico real sin completar; notas sin cambio |

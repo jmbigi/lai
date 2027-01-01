@@ -214,6 +214,73 @@ pub fn stats(patch: &str) -> PatchStats {
     PatchStats::from_sections(&parse(patch))
 }
 
+/// Candidato de parche con su estado de corrección y métricas deterministas.
+///
+/// La corrección la aporta el verificador (tests/build); este módulo solo
+/// ordena candidatos ya verificados o pendientes, nunca la inventa.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PatchCandidate {
+    pub patch: String,
+    pub correctness_ok: bool,
+    pub stats: PatchStats,
+}
+
+impl PatchCandidate {
+    pub fn new(patch: impl Into<String>, correctness_ok: bool) -> Self {
+        let patch = patch.into();
+        let stats = stats(&patch);
+        Self {
+            patch,
+            correctness_ok,
+            stats,
+        }
+    }
+}
+
+/// Dominancia Pareto con compuerta dura de corrección y objetivos de tamaño
+/// (menos archivos, menos hunks, menos cambios totales es mejor).
+pub fn pareto_dominates(a: &PatchCandidate, b: &PatchCandidate) -> bool {
+    if a.correctness_ok != b.correctness_ok {
+        return a.correctness_ok;
+    }
+    let all_le = a.stats.files <= b.stats.files
+        && a.stats.hunks <= b.stats.hunks
+        && a.stats.total_changes <= b.stats.total_changes;
+    let strict = a.stats.files < b.stats.files
+        || a.stats.hunks < b.stats.hunks
+        || a.stats.total_changes < b.stats.total_changes;
+    all_le && strict
+}
+
+/// Selecciona el mejor candidato: si hay alguno correcto, ignora los
+/// incorrectos; entre el frente Pareto desempata por menos cambios totales,
+/// menos archivos, menos hunks y menor índice.
+pub fn select_pareto_best(candidates: &[PatchCandidate]) -> Option<usize> {
+    if candidates.is_empty() {
+        return None;
+    }
+    let has_correct = candidates.iter().any(|c| c.correctness_ok);
+    let eligible: Vec<usize> = candidates
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| !has_correct || c.correctness_ok)
+        .map(|(i, _)| i)
+        .collect();
+    let front: Vec<usize> = (0..candidates.len())
+        .filter(|&i| {
+            eligible.contains(&i)
+                && !eligible
+                    .iter()
+                    .any(|&j| j != i && pareto_dominates(&candidates[j], &candidates[i]))
+        })
+        .collect();
+    front.into_iter().min_by(|&i, &j| {
+        let a = &candidates[i].stats;
+        let b = &candidates[j].stats;
+        (a.total_changes, a.files, a.hunks, i).cmp(&(b.total_changes, b.files, b.hunks, j))
+    })
+}
+
 /// Refina un parche aplicando la política. Nunca aplica el parche al disco.
 pub fn refine(patch: &str, policy: &RefinePolicy) -> RefineOutcome {
     let mut sections = parse(patch);
@@ -919,5 +986,65 @@ Binary files a/assets/logo.png and b/assets/logo.png differ
         let outcome = refine(&crlf, &RefinePolicy::default());
         assert!(!outcome.refined.contains('\r'));
         assert_eq!(outcome.after.total_changes, 3);
+    }
+
+    fn tiny_patch(added: usize) -> String {
+        // La cabecera debe declarar `added` líneas nuevas además del contexto:
+        // `parse` solo consume dentro de los contadores declarados.
+        let mut patch = format!(
+            "--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -1,1 +1,{} @@\n a\n",
+            added + 1
+        );
+        for i in 0..added {
+            patch.push_str(&format!("+line {i}\n"));
+        }
+        patch
+    }
+
+    #[test]
+    fn pareto_rejects_incorrect_even_if_much_smaller() {
+        let wrong = PatchCandidate::new(tiny_patch(1), false);
+        let right = PatchCandidate::new(tiny_patch(10), true);
+        assert!(pareto_dominates(&right, &wrong));
+        assert!(!pareto_dominates(&wrong, &right));
+        assert_eq!(select_pareto_best(&[wrong.clone(), right]), Some(1));
+    }
+
+    #[test]
+    fn pareto_smaller_valid_dominates_larger_valid() {
+        let small = PatchCandidate::new(tiny_patch(2), true);
+        let large = PatchCandidate::new(tiny_patch(8), true);
+        assert!(pareto_dominates(&small, &large));
+        assert!(!pareto_dominates(&large, &small));
+        assert_eq!(select_pareto_best(&[large, small]), Some(1));
+        assert_eq!(select_pareto_best(&[]), None);
+    }
+
+    #[test]
+    fn pareto_equal_metrics_tie_break_by_index() {
+        let a = PatchCandidate::new(tiny_patch(2), true);
+        let b = PatchCandidate::new(tiny_patch(2), true);
+        assert!(!pareto_dominates(&a, &b));
+        assert_eq!(select_pareto_best(&[a, b]), Some(0));
+    }
+
+    #[test]
+    fn pareto_tradeoff_between_files_and_changes() {
+        // 1 archivo pero 3 cambios vs 2 archivos y 2 cambios: ninguno domina.
+        let one_file_big = PatchCandidate::new(
+            "--- a/src/a.rs\n+++ b/src/a.rs\n@@ -1,1 +1,4 @@\n x\n+a\n+b\n+c\n",
+            true,
+        );
+        let two_files_small = PatchCandidate::new(
+            "--- a/src/a.rs\n+++ b/src/a.rs\n@@ -1,1 +1,2 @@\n x\n+a\n--- a/src/b.rs\n+++ b/src/b.rs\n@@ -1,1 +1,2 @@\n y\n+b\n",
+            true,
+        );
+        assert!(!pareto_dominates(&one_file_big, &two_files_small));
+        assert!(!pareto_dominates(&two_files_small, &one_file_big));
+        // Frente Pareto con empate: gana el de menos cambios totales (2 < 3).
+        assert_eq!(
+            select_pareto_best(&[two_files_small, one_file_big]),
+            Some(0)
+        );
     }
 }

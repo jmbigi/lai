@@ -2895,6 +2895,11 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     // Detección de estancamiento (Fase 5): si el mismo fallo se repite con el
     // mismo parche o sin progreso, se detiene la rama en vez de quemar turnos.
     let mut stagnation = crate::stagnation::StagnationDetector::new();
+    // Presupuesto de turnos consecutivos sin edición válida (H12, pre-registrado).
+    // Cubre el caso H7/H8 en que el modelo quema tool calls sin editar ni
+    // repetir un fallo, que el detector por huella no ve.
+    let no_progress_cfg = crate::stagnation::NoProgressConfig::from_env();
+    let mut no_progress = crate::stagnation::NoProgressBudget::new(no_progress_cfg.limit);
 
     // Caché multi-nivel (Roadmap P1 #9): Level 3 Tool Results + Level 3b Test Results
     let mut tool_cache = crate::cache::MultiLevelCache::new(&cwd);
@@ -2902,6 +2907,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     'agent: for iteration in 1..=max_iterations {
         // Reset modified files tracker for this iteration (for stagnation detection)
         modified_files_this_turn.clear();
+        let mut last_turn_edit_succeeded = false;
 
         // D5: el presupuesto de CPU se alimenta con la medición real
         // (`getrusage`), no con una estimación. Antes `cpu_time_ms()` no se
@@ -4071,6 +4077,7 @@ Do not reply with analysis or questions — act."
                                 edits_made = edits_made.saturating_sub(1);
                             } else {
                                 successful_mutations.insert(signature.clone());
+                                last_turn_edit_succeeded = true;
                                 // Auto-commit only after a syntactically valid edit.
                                 if let Some(add_func) = tools.tools.get("git_add") {
                                     let add_args = serde_json::json!({
@@ -4205,6 +4212,7 @@ Do not reply with analysis or questions — act."
                         && !applied_patch_via_shell
                     {
                         edits_made += 1;
+                        last_turn_edit_succeeded = true;
                     }
                 }
             }
@@ -4263,6 +4271,8 @@ Do not reply with analysis or questions — act."
                              Tip: Use read_file with start_line/end_line to see the exact context,\n\
                              then use replace_lines with the exact 1-based line range."
                         ));
+                    } else if !changed.is_empty() || !removed.is_empty() {
+                        last_turn_edit_succeeded = true;
                     }
                 }
             }
@@ -4383,6 +4393,24 @@ Do not reply with analysis or questions — act."
             iteration,
             edits_made,
         });
+
+        // Registro de progreso del turno: solo una edición sintácticamente
+        // válida (herramienta estructurada o shell con fuentes validadas)
+        // reinicia la racha. Un turno de solo lectura, error de sintaxis o
+        // tool call fallida cuenta como no-progreso.
+        no_progress.observe_turn(last_turn_edit_succeeded);
+        if no_progress_cfg.enabled {
+            if let Some(reason) =
+                crate::stagnation::no_progress_stop_reason(&no_progress, last_tests_passed)
+            {
+                eprintln!("⛔ {reason}");
+                emit(crate::tools::AgentEvent::TaskComplete {
+                    success: false,
+                    summary: reason,
+                });
+                break 'agent;
+            }
+        }
     }
 
     // Final verification if the loop exhausted its iterations before the
@@ -6940,12 +6968,11 @@ fn run_tests(cwd: &Path) -> Result<TestRun, String> {
         crate::tools::run_with_timeout(command, std::time::Duration::from_secs(timeout_secs))
             .map_err(|e| format!("Failed to run tests: {e}"))?;
 
-    Ok(if output.status.success() {
+    let outcome = crate::derived_evidence::DerivedCommandOutcome::from_output(&output);
+    Ok(if outcome.ok() {
         TestRun::Passed
     } else {
-        let mut text = String::from_utf8_lossy(&output.stdout).to_string();
-        text.push_str(&String::from_utf8_lossy(&output.stderr));
-        TestRun::Failed(text)
+        TestRun::Failed(outcome.combined_tail())
     })
 }
 
@@ -6961,12 +6988,11 @@ fn run_test_command(cwd: &Path, command_line: &str) -> Result<TestRun, String> {
     let output =
         crate::tools::run_with_timeout(command, std::time::Duration::from_secs(timeout_secs))
             .map_err(|e| format!("Failed to run scoped tests: {e}"))?;
-    Ok(if output.status.success() {
+    let outcome = crate::derived_evidence::DerivedCommandOutcome::from_output(&output);
+    Ok(if outcome.ok() {
         TestRun::Passed
     } else {
-        let mut text = String::from_utf8_lossy(&output.stdout).to_string();
-        text.push_str(&String::from_utf8_lossy(&output.stderr));
-        TestRun::Failed(text)
+        TestRun::Failed(outcome.combined_tail())
     })
 }
 

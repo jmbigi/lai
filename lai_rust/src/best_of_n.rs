@@ -13,6 +13,7 @@
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::path::Path;
 use std::process::Command;
@@ -74,10 +75,122 @@ pub struct CandidateResult {
     pub build_ok: bool,
     pub tests_passed: bool,
     pub p2p_ok: bool,
+    /// La compuerta de corrección configurada (sintaxis/build/tests/P2P
+    /// exigidos) se cumplió. Nunca se fija a mano: la deriva el verificador.
+    #[serde(default)]
+    pub correctness_ok: bool,
     pub score: f64,
+    /// Tamaño del parche (líneas añadidas + quitadas), para el desempate Pareto.
+    #[serde(default)]
+    pub patch_changes: usize,
     pub error: Option<String>,
     pub generation_time_ms: u64,
     pub verification_time_ms: u64,
+}
+
+/// Objetivos evaluables de un candidato para dominancia Pareto.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CandidateObjectives {
+    pub correctness_ok: bool,
+    pub score: f64,
+    pub patch_changes: usize,
+    pub files_changed: usize,
+}
+
+impl CandidateResult {
+    pub fn objectives(&self) -> CandidateObjectives {
+        CandidateObjectives {
+            correctness_ok: self.correctness_ok,
+            score: self.score,
+            patch_changes: self.patch_changes,
+            files_changed: self.files_changed.len(),
+        }
+    }
+}
+
+fn normalized_score(score: f64) -> f64 {
+    if score.is_nan() {
+        f64::NEG_INFINITY
+    } else {
+        score
+    }
+}
+
+/// `a` domina a `b` en el sentido de Pareto con compuerta dura de corrección:
+/// - un candidato incorrecto nunca domina a uno correcto; uno correcto domina
+///   a cualquier incorrecto;
+/// - entre el mismo estado de corrección, `a` debe ser al menos tan bueno en
+///   score (mayor), cambios (menor) y archivos (menor), y estrictamente mejor
+///   en al menos uno.
+pub fn pareto_dominates(a: &CandidateObjectives, b: &CandidateObjectives) -> bool {
+    if a.correctness_ok != b.correctness_ok {
+        return a.correctness_ok;
+    }
+    let sa = normalized_score(a.score);
+    let sb = normalized_score(b.score);
+    let score_ge = sa.total_cmp(&sb) != Ordering::Less;
+    let all_ge =
+        score_ge && a.patch_changes <= b.patch_changes && a.files_changed <= b.files_changed;
+    let strict = (sa.total_cmp(&sb) == Ordering::Greater)
+        || (a.patch_changes < b.patch_changes)
+        || (a.files_changed < b.files_changed);
+    all_ge && strict
+}
+
+/// Índices no dominados por ningún otro candidato, en orden ascendente.
+pub fn pareto_front_indices(candidates: &[CandidateResult]) -> Vec<usize> {
+    let objectives: Vec<CandidateObjectives> = candidates.iter().map(|c| c.objectives()).collect();
+    (0..candidates.len())
+        .filter(|&i| {
+            !objectives
+                .iter()
+                .enumerate()
+                .any(|(j, other)| j != i && pareto_dominates(other, &objectives[i]))
+        })
+        .collect()
+}
+
+/// Selecciona el mejor candidato: primero exige corrección si hay alguno
+/// correcto; dentro del frente Pareto desempata por score, menos cambios,
+/// menos archivos y menor índice.
+pub fn select_best_candidate(candidates: &[CandidateResult]) -> Option<usize> {
+    if candidates.is_empty() {
+        return None;
+    }
+    let has_correct = candidates.iter().any(|c| c.correctness_ok);
+    let eligible: Vec<usize> = candidates
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| !has_correct || c.correctness_ok)
+        .map(|(i, _)| i)
+        .collect();
+    let eligible_set: std::collections::HashSet<usize> = eligible.iter().copied().collect();
+    let front: Vec<usize> = pareto_front_indices(candidates)
+        .into_iter()
+        .filter(|i| eligible_set.contains(i))
+        .collect();
+    let mut best: Option<usize> = None;
+    for i in front {
+        let Some(current) = best else {
+            best = Some(i);
+            continue;
+        };
+        let a = candidates[i].objectives();
+        let b = candidates[current].objectives();
+        let a_score = normalized_score(a.score);
+        let b_score = normalized_score(b.score);
+        let better = match a_score.total_cmp(&b_score) {
+            Ordering::Greater => true,
+            Ordering::Less => false,
+            Ordering::Equal => {
+                (a.patch_changes, a.files_changed, i) < (b.patch_changes, b.files_changed, current)
+            }
+        };
+        if better {
+            best = Some(i);
+        }
+    }
+    best
 }
 
 /// Resultado final de Best@N
@@ -109,6 +222,7 @@ impl PatchVerifier {
     /// Verifica un patch aplicándolo y comprobando sintaxis/build/tests
     pub async fn verify_patch(&self, patch: &str, files: &[String]) -> CandidateResult {
         let start = Instant::now();
+        let patch_changes = crate::patch_refiner::stats(patch).total_changes;
         let mut result = CandidateResult {
             index: 0,
             patch: patch.to_string(),
@@ -117,7 +231,9 @@ impl PatchVerifier {
             build_ok: false,
             tests_passed: false,
             p2p_ok: false,
+            correctness_ok: false,
             score: 0.0,
+            patch_changes,
             error: None,
             generation_time_ms: 0,
             verification_time_ms: 0,
@@ -181,8 +297,9 @@ impl PatchVerifier {
             }
         }
 
-        // Calculate score
+        // Calculate score and derive the correctness gate from measured checks.
         result.score = self.calculate_score(&result);
+        result.correctness_ok = self.correctness_gate_passed(&result);
         result.verification_time_ms = start.elapsed().as_millis() as u64;
 
         // Restore backups
@@ -310,6 +427,17 @@ impl PatchVerifier {
         }
     }
 
+    /// Compuerta dura: solo exige las verificaciones que el config activó y
+    /// que realmente pueden ejecutarse (mismo criterio que `verify_patch`).
+    fn correctness_gate_passed(&self, result: &CandidateResult) -> bool {
+        let syntax = !self.config.verify_syntax || result.syntax_ok;
+        let build = self.config.build_cmd.is_none() || result.build_ok;
+        let tests =
+            !(self.config.run_tests && self.config.test_cmd.is_some()) || result.tests_passed;
+        let p2p = !(self.config.p2p_filter && self.config.test_cmd.is_some()) || result.p2p_ok;
+        syntax && build && tests && p2p
+    }
+
     fn calculate_score(&self, result: &CandidateResult) -> f64 {
         let mut score = 0.0;
         if result.syntax_ok {
@@ -364,8 +492,6 @@ impl BestOfNPipeline {
     pub async fn run(&mut self, task: &str, context: &str) -> Result<BestOfNResult> {
         let start = Instant::now();
         let mut all_candidates = Vec::new();
-        let mut best: Option<CandidateResult> = None;
-        let mut best_score = f64::NEG_INFINITY;
         let mut n_generated = 0;
         let mut n_verified = 0;
 
@@ -401,10 +527,6 @@ impl BestOfNPipeline {
                         n_verified += 1;
                     }
 
-                    if result.score > best_score {
-                        best_score = result.score;
-                        best = Some(result.clone());
-                    }
                     all_candidates.push(result);
                 }
             }
@@ -416,6 +538,7 @@ impl BestOfNPipeline {
         }
 
         let total_time = start.elapsed().as_millis() as u64;
+        let best = select_best_candidate(&all_candidates).map(|idx| all_candidates[idx].clone());
         let best_score_final = best.as_ref().map(|c| c.score).unwrap_or(0.0);
 
         Ok(BestOfNResult {
@@ -559,5 +682,103 @@ mod tests {
         let result = verifier.apply_patch(patch).await;
         // This will fail in test env but shouldn't panic
         assert!(result.is_err() || result.is_ok());
+    }
+
+    fn candidate(
+        index: usize,
+        score: f64,
+        patch_changes: usize,
+        files_changed: usize,
+        correctness_ok: bool,
+    ) -> CandidateResult {
+        CandidateResult {
+            index,
+            patch: format!("patch-{index}"),
+            files_changed: (0..files_changed).map(|i| format!("f{i}.rs")).collect(),
+            syntax_ok: correctness_ok,
+            build_ok: correctness_ok,
+            tests_passed: correctness_ok,
+            p2p_ok: correctness_ok,
+            correctness_ok,
+            score,
+            patch_changes,
+            error: None,
+            generation_time_ms: 0,
+            verification_time_ms: 0,
+        }
+    }
+
+    #[test]
+    fn pareto_dominance_requires_at_least_one_strict_improvement() {
+        let a = candidate(0, 7.0, 10, 1, true).objectives();
+        let b = candidate(1, 7.0, 10, 1, true).objectives();
+        assert!(!pareto_dominates(&a, &b));
+
+        let fewer_changes = candidate(2, 7.0, 8, 1, true).objectives();
+        assert!(pareto_dominates(&fewer_changes, &a));
+        assert!(!pareto_dominates(&a, &fewer_changes));
+
+        let higher_score = candidate(3, 8.0, 10, 1, true).objectives();
+        assert!(pareto_dominates(&higher_score, &a));
+        assert!(!pareto_dominates(&a, &higher_score));
+    }
+
+    #[test]
+    fn pareto_tradeoff_candidates_are_both_on_the_front() {
+        let big_score = candidate(0, 9.0, 40, 2, true);
+        let small_score = candidate(1, 7.0, 5, 1, true);
+        let front = pareto_front_indices(&[big_score, small_score]);
+        assert_eq!(front, vec![0, 1], "tradeoff score/tamaño no se domina");
+    }
+
+    #[test]
+    fn correctness_is_a_hard_gate_over_higher_scores() {
+        let wrong = candidate(0, 100.0, 1, 1, false);
+        let right = candidate(1, 1.0, 100, 3, true);
+        assert!(pareto_dominates(&right.objectives(), &wrong.objectives()));
+        assert!(!pareto_dominates(&wrong.objectives(), &right.objectives()));
+        assert_eq!(
+            select_best_candidate(&[wrong.clone(), right]),
+            Some(1),
+            "un candidato que no cumple la compuerta nunca gana"
+        );
+        assert_eq!(
+            pareto_front_indices(&[wrong, candidate(2, 1.0, 100, 3, true)]),
+            vec![1]
+        );
+    }
+
+    #[test]
+    fn equal_score_tie_breaks_by_fewer_changes_then_files_then_index() {
+        let a = candidate(0, 7.0, 20, 2, true);
+        let b = candidate(1, 7.0, 10, 3, true);
+        assert_eq!(
+            select_best_candidate(&[a, b]),
+            Some(1),
+            "menos cambios gana"
+        );
+
+        let c = candidate(0, 7.0, 10, 2, true);
+        let d = candidate(1, 7.0, 10, 2, true);
+        assert_eq!(
+            select_best_candidate(&[c, d]),
+            Some(0),
+            "empate total prefiere el índice menor"
+        );
+    }
+
+    #[test]
+    fn select_best_candidate_handles_empty_and_nan_scores() {
+        assert_eq!(select_best_candidate(&[]), None);
+        let nan = candidate(0, f64::NAN, 5, 1, true);
+        let finite = candidate(1, 0.5, 50, 1, true);
+        assert_eq!(select_best_candidate(&[nan, finite]), Some(1));
+    }
+
+    #[test]
+    fn select_best_prefers_higher_score_over_smaller_patch() {
+        let high = candidate(0, 8.0, 30, 2, true);
+        let small = candidate(1, 7.0, 5, 1, true);
+        assert_eq!(select_best_candidate(&[high, small]), Some(0));
     }
 }
