@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 P0_COUNT = 20
 P1_COUNT = 38
-CHECKLIST_ITEMS = 16
+CHECKLIST_ITEMS = 17
 MIN_LESSONS = 3
 
 # Regla 35: ancla de referencia para calibrar umbrales de exigencia.
@@ -639,16 +639,16 @@ def check_adr(path: Path) -> None:
 
 def check_text_artifacts() -> None:
     checks_map = [
-        ("AGENTS.md", ("REGLAS_METAPROYECTOS", "P0", "P1", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA", "Regla Primera", "Regla 23", "Regla 24", "Regla 25", "Regla 29", "Regla 34", "Regla 35", "Regla 36", "Regla 37", "Regla 38")),
-        ("DOCUMENTACION_REGLAS.md", ("REGLAS_METAPROYECTOS", "metarules", "Regla Primera", "Regla 21", "Regla 23", "Regla 24", "Regla 25", "Regla 29", "Regla 34", "Regla 35", "Regla 36", "Regla 37", "Regla 38")),
-        (".docs/knowledge/reglas.md", ("Regla Primera", "agentes", "arneses", "Regla 34", "Regla 35", "Regla 36", "Regla 37", "Regla 38")),
+        ("AGENTS.md", ("REGLAS_METAPROYECTOS", "P0", "P1", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA", "Regla Primera", "Regla 23", "Regla 24", "Regla 25", "Regla 29", "Regla 34", "Regla 35", "Regla 36", "Regla 37", "Regla 38", "Regla 39")),
+        ("DOCUMENTACION_REGLAS.md", ("REGLAS_METAPROYECTOS", "metarules", "Regla Primera", "Regla 21", "Regla 23", "Regla 24", "Regla 25", "Regla 29", "Regla 34", "Regla 35", "Regla 36", "Regla 37", "Regla 38", "Regla 39")),
+        (".docs/knowledge/reglas.md", ("Regla Primera", "agentes", "arneses", "Regla 34", "Regla 35", "Regla 36", "Regla 37", "Regla 38", "Regla 39")),
         ("CHECKLIST.md", ("CHECKLIST_ENTREGA.md",)),
-        ("CHECKLIST_ENTREGA.md", ("Regla 21", "Regla 23", "Regla 24", "Regla 25", "Regla 34", "Regla 35", "Regla 36", "Regla 37", "Regla 38", "check_autonomy_scores.py")),
-        ("README.md", ("REGLAS_METAPROYECTOS", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA", "Regla 23", "Regla 24", "Regla 25", "Regla 34", "Regla 35", "Regla 36", "Regla 37", "Regla 38")),
+        ("CHECKLIST_ENTREGA.md", ("Regla 21", "Regla 23", "Regla 24", "Regla 25", "Regla 34", "Regla 35", "Regla 36", "Regla 37", "Regla 38", "Regla 39", "check_autonomy_scores.py")),
+        ("README.md", ("REGLAS_METAPROYECTOS", "CHECKLIST_ENTREGA", "PUNTAJES_PROGRAMACION_AUTONOMA", "Regla 23", "Regla 24", "Regla 25", "Regla 34", "Regla 35", "Regla 36", "Regla 37", "Regla 38", "Regla 39")),
         ("DOCS/FUENTES_GLOBALES_2026-12-17.md", ("Asia", "India", "Japón", "Oriente Medio", "África", "Latinoamérica", "Europa", "EE. UU.")),
         ("DOCS/README.md", ("REGLAS_METAPROYECTOS", "CAMBIOS_2026-12-03_METARREGLAS", "ADR-0002", "PUNTAJES_PROGRAMACION_AUTONOMA", "AVANCES")),
         ("DOCS/AVANCES.md", ("Fecha", "Roadmap", "Investigación", "Evidencia")),
-        ("CHANGELOG.md", ("metarreglas", "Regla 21", "Regla 34", "Regla 35", "Regla 36", "Regla 37", "Regla 38")),
+        ("CHANGELOG.md", ("metarreglas", "Regla 21", "Regla 34", "Regla 35", "Regla 36", "Regla 37", "Regla 38", "Regla 39")),
         (".gitignore", (".docs/.storage/",)),
     ]
     for rel, needles in checks_map:

@@ -231,6 +231,22 @@ better-project).
 - [ ] Los checks nuevos son veraces y baratos (Reglas 14/15) y no relajan
       las Reglas 0/4/16/22/34.
 
+## 17. Capacidad mínima de creación/edición de archivos (Regla 39)
+
+- [ ] Todo modelo o entrenamiento presentado como capaz de generar/editar
+      código supera la prueba mínima local: crear `hola.py` con
+      `print("hola")` en un repositorio vacío, ejecutarlo y verificar la
+      salida, y editar el archivo para cambiar la salida, con resultado
+      registrado (Reglas 10/12).
+- [ ] La verificación es de extremo a extremo: el archivo existe en disco
+      y ejecuta; ni texto generado, ni tool call sin efecto, ni bucle
+      agotado cuentan como creación/edición (Reglas 22/24).
+- [ ] Un resultado negativo se declara y diagnostica por eslabón (modelo,
+      adaptador, prompt, parser, arnés) antes de volver a declarar
+      capacidad; no se maquilla la corrida (Reglas 12/16/22).
+- [ ] No relaja las Reglas 0/4/14/15/29/35/38 ni la gradualidad opcional
+      (Regla 34).
+
 ## Comandos de verificación de lai
 
 ```bash

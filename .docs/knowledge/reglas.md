@@ -140,3 +140,16 @@ Si el conflicto persiste, se pregunta al operador.
   en `TOP10_IMPROVEMENTS.md`/roadmap (Regla 32). Checks baratos y veraces
   (Reglas 14/15); no deroga Reglas 0/4/16/22/34.
 - Ver `DOCUMENTACION_REGLAS.md` (Regla 38).
+
+## Regla 39 (2027-01-01)
+
+- **Capacidad mínima verificable de creación y edición de archivos de
+  código.** Todo modelo local o entrenado empleado por LAI debe permitir,
+  de manera directa o indirecta (con la ayuda del arnés), crear y editar
+  archivos de código con éxito, al menos para los programas más básicos
+  (`hola.py` con `print("hola")`): el archivo existe en disco, ejecuta y
+  produce la salida pedida, y una edición posterior cambia esa salida. La
+  capacidad directa o asistida se verifica de extremo a extremo y se
+  registra (Reglas 10/12); sin superar ese suelo no se declara capacidad
+  de generación/edición (Reglas 22/24). No deroga Reglas 0/4/14/15/29/35/38.
+- Ver `DOCUMENTACION_REGLAS.md` (Regla 39).

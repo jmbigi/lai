@@ -955,7 +955,7 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–38 y evitar duplicados.
+4. Mantener la numeración 1–39 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
    `scripts/check_docs_stats.py`, `scripts/check_docs_index.py`,
@@ -1324,3 +1324,97 @@ Torquato, Miranda & Bertolino (2026), arXiv:2611.40445, SBES 2026
 (Latinoamérica); Wang & Yu (2017), NSF PAR 10089488 (EE. UU.). Sin fuente
 primaria africana localizable para este tema: se declara la limitación
 (Reglas 17/24/25). Detalle y URLs en el documento de cambio.
+
+---
+
+## Regla 39: Capacidad mínima verificable de creación y edición de archivos de código (2027-01-01)
+
+**Principio.** Todo modelo local o entrenado empleado por LAI debe permitir,
+de manera **directa o indirecta (con la ayuda del arnés)** —herramientas,
+prompts, validación y reparación—, la **creación y edición exitosa de
+archivos de código**, al menos para los programas más básicos: un archivo
+nuevo pedido por la tarea (p. ej. `hola.py` con `print("hola")`) que existe
+en disco, ejecuta y produce la salida esperada, y una edición posterior
+sobre ese archivo que cambia la salida de la forma pedida. Sin esa
+capacidad mínima verificada en local, el modelo no se declara apto para
+flujos de generación/edición de código con LAI (Reglas 12/22/24).
+
+**Problema que resuelve.** Un modelo puede ser fluido o puntuarse bien en
+benchmarks aislados y aun así **no dejar nunca un archivo en disco**: insiste
+en `edit` sobre archivos inexistentes, emite texto no parseable en vez de una
+tool call, repite la misma llamada hasta agotar el presupuesto o describe el
+código correcto sin ejecutar la edición. La literatura externa muestra que
+el fallo típico de los modelos pequeños está en **producir la edición
+ejecutable**, no en localizar el código, y que el arnés —no solo el
+modelo— decide si la corrida deja artefactos en disco; por ello la
+capacidad mínima se mide de extremo a extremo (archivo real que ejecuta),
+no por apariencia del texto generado.
+
+### Qué obliga
+
+1. **Prueba mínima de creación y edición.** Para cada modelo o entrenamiento
+   que se use o promueva en flujos de código existe una verificación local
+   reproducible que exige: (a) **creación** — partir de un repositorio
+   vacío, pedir un archivo mínimo (`hola.py` con `print("hola")`) y
+   comprobar que el archivo existe, compila/ejecuta y imprime exactamente
+   `hola`; (b) **edición** — pedir un cambio sobre ese archivo (p. ej.
+   imprimir otro saludo) y comprobar que la edición se aplicó y la salida
+   cambió accordingly. La prueba registra modelo, adaptador, arnés, fecha,
+   intentos y resultado (Reglas 12/33).
+2. **Capacidad directa o asistida, pero real.** Se admite que la capacidad
+   la aporte el arnés (perfil de herramientas, `write_file`, validación
+   previa de lectura, reintentos con señal de error, parseo tolerante,
+   planificación), pero el resultado final debe ser **un archivo en disco
+   que ejecuta**: ni el texto del modelo, ni una tool call emitida sin
+   efecto, ni un bucle que agota el presupuesto cuentan como creación o
+   edición exitosas (Regla 24: verificación en la realidad).
+3. **Umbral de idoneidad, no de investigación.** Superar la prueba es
+   requisito para presentar el modelo como capaz de generar/editar código y
+   para usarlo en tareas reales del proyecto (Reglas 30/37); es un suelo
+   verificable, no una nota de capacidad compleja (Reglas 12/35). El
+   incumplimiento se diagnostica por eslabón —modelo, adaptador, prompt,
+   parser de tool calls, arnés— y se corrige antes de volver a declarar
+   capacidad (Reglas 16/22/38), sin silenciar la falla.
+4. **Evidencia y trazabilidad.** El resultado de la prueba queda registrado
+   con denominador, contexto y fallos visibles (Reglas 10/12/22); un
+   resultado negativo se publica igual que uno positivo (Regla 24). Si el
+   modelo no supera el suelo, se declara la limitación en lugar de
+   maquillar la corrida.
+5. **Límites.** No deroga las Reglas 0/4 (local y loopback), 14/15
+   (verificación barata y veraz), 16/22 (cambio con propósito medible),
+   29 (sin profesor cloud como dependencia), 35 (umbral anclado al ancla
+   frontera-adyacente) ni 38 (verificación permanente de las
+   correcciones); la gradualidad sigue opcional (Regla 34).
+
+**Criterio de cumplimiento:** existe una prueba local reproducible (script
+o test de `make check`/documentado en el registro del modelo) que, con el
+modelo y el arnés reales, crea `hola.py` con `print("hola")` en un repositorio
+vacío, verifica la salida, edita el archivo y verifica el cambio, dejando
+resultado registrado; `python3 scripts/check_metarules.py` exige la Regla 39
+en `DOCUMENTACION_REGLAS.md`, `AGENTS.md`, `README.md`, `CHECKLIST_ENTREGA.md`,
+`.docs/knowledge/reglas.md` y `CHANGELOG.md`.
+
+**Fuentes (Reglas 17/25; catálogo `DOCS/FUENTES_GLOBALES_2026-12-17.md`):**
+EURECOM/ACM (2026), *Who Should Own the Loop?*, DOI 10.1145/3843282.3844442
+(Europa: arnés determinista hace viables a modelos <4B; el modelo 0.8B
+free-form nunca ejecuta la edición que ya describía correctamente);
+*Harness Leverage Across Model Size*, arXiv:2611.21407 (EE. UU.: el arnés
+decide si la corrida deja artefacto en disco; 127/357 celdas sin artefacto);
+*Small Coding Agents Fail at the Edit, Not the Search*, arXiv:2612.30224
+(EE. UU.: escribir el fix es la pérdida dominante); *Beyond Fluent
+Generation*, arXiv:2609.07370 (EE. UU.: solo 5/1000 respuestas de
+Qwen2.5-0.5B parseables en JSON estricto); *Resilient Write*,
+arXiv:2604.10842 (África, Ghana/KNUST: superficie de escritura durable
+ante fallos de escritura de agentes); *Jais 3*, arXiv:2611.10224 (Oriente
+Medio, MBZUAI/EAU: entrenamiento agéntico con tool calls reales de
+lectura/escritura/edición); *Kozuchi Agent*, ASE 2026,
+DOI 10.1145/3832783.3834531 (Asia, Fujitsu/Japón: herramientas
+deterministas y edición guardada; fallo de capa de edición 0,20 %);
+*Software Generation for Embedded Systems with Low-Cost LLMs*, JSS 2026,
+DOI 10.1007/s11265-026-02000-0 (Latinoamérica, Brasil/UFRGS: pipeline
+multi-agente con LLMs locales pequeños y validador); tesis Javeriana
+hdl 10554/75060 (Latinoamérica, Colombia: prompting rígido sube la
+completitud de tarea de 19,4 % a 55,6 % con Qwen-2.5-7B local);
+AutoSE arXiv:2612.41927 (Asia, India: 252 corridas, 13 resoluciones con
+modelos locales pequeños). Detalle y URLs en el documento de cambio y en
+el catálogo.
