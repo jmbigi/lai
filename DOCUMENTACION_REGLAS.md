@@ -955,7 +955,7 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–36 y evitar duplicados.
+4. Mantener la numeración 1–37 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
    `scripts/check_docs_stats.py`, `scripts/check_docs_index.py`,
@@ -1207,3 +1207,65 @@ limitación.
 `DOCUMENTACION_REGLAS.md`, `AGENTS.md`, `README.md`, `CHECKLIST_ENTREGA.md`,
 `.docs/knowledge/reglas.md` y `CHANGELOG.md`. Los documentos de cambio deben
 mostrar las enmiendas E1–E8 aplicadas y la declaración de fuentes.
+
+---
+
+## Regla 37: Modelos locales y entrenados de LAI para mejorar el desarrollo de LAI (2026-12-31)
+
+**Principio.** Los modelos locales y entrenados de LAI —los servidos en
+loopback (Reglas 0/4) y los especializados por el propio proyecto (Reglas
+19/26/30): LoRA/QLoRA y GGUF cuantizados, clasificador de herramientas
+DeBERTa, embeddings/repomap, RAG y perfiles de enrutado medidos— **deben
+utilizarse para mejorar el desarrollo de LAI**. Emplearlos en la ingeniería
+diaria del proyecto (generación, revisión, planificación, reparación,
+evaluación y trazabilidad del código propio) es la vía por defecto, no una
+opción decorativa. Y **deben existir procesos que garanticen esta
+funcionalidad**: procesos verificables que exijan, midan y demuestren dicho
+uso, de modo que no dependa del buen ánimo de una sesión.
+
+**Problema que resuelve.** Sin esta regla, el proyecto puede entrenar y
+publicar modelos locales que luego nunca se emplean en su propio desarrollo
+(el entrenamiento queda como artefacto sin consumidor), o puede caer en el
+uso rutinario de modelos grandes de nube para desarrollar LAI, violando la
+Regla 0 salvo la excepción acotada de la Regla 29.
+
+### Qué obliga
+
+1. **Uso por defecto en el desarrollo propio.** Las tareas de ingeniería de
+   LAI (revisión, reparación, planificación, generación de código, tests,
+   documentación y clasificación/selección de herramientas) se ejecutan de
+   forma predeterminada con modelos locales y, cuando exista, con modelos
+   entrenados/especializados del proyecto. La nube solo entra por la
+   excepción acotada de la Regla 29, nunca como dependencia ni como flujo
+   principal (Reglas 0/4).
+2. **Procesos que garantizan la funcionalidad.** Deben existir y mantenerse
+   procesos verificables que la garanticen: (a) el servicio de
+   especialización por entrenamiento (Regla 30) deja KPIs y promueve
+   modelos sin regresión; (b) todo modelo entrenado se evalúa en tareas
+   reales del proyecto antes de adoptarse (Reglas 19/26, medición pareada
+   con oráculo y umbral acotado por la Regla 35); (c) los modelos medidos
+   se registran en el enrutado local (routing/registry) y el agente los
+   selecciona por capacidad medida; (d) las herramientas neuronales propias
+   (clasificador DeBERTa, embeddings/repomap, RAG, inferencia activa)
+   permanecen integradas y activas en el flujo de desarrollo; (e) la
+   revisión de progreso (Regla 32) comprueba periódicamente que estos
+   procesos existen, se usan y siguen vigentes.
+3. **Evidencia y trazabilidad.** El uso real se demuestra con evidencia
+   local antes/después (Reglas 10/16/22), trazabilidad de campañas y
+   commits (Regla 33) y resultados publicados con denominador y contexto
+   (Regla 12). Sin medición no se afirma que un modelo entrenado mejora el
+   desarrollo (Reglas 21/24); los resultados negativos también se
+   documentan.
+4. **Límites.** Esto no relaja la Regla 0 (sin cloud obligatorio ni API
+   keys), la Regla 4 (salida con modelo local), la Regla 29 (profesor cloud
+   solo como conocimiento acotado), la Regla 34 (gradualidad opcional) ni
+   la Regla 35 (umbrales calibrados al ancla); un modelo entrenado
+   localmente no se declara útil ni se promueve sin medición válida.
+
+**Criterio de cumplimiento:** para cada proceso del numeral 2 se identifica
+el artefacto que lo materializa (servicio/KPIs, evaluación del modelo,
+registro de enrutado, integración de herramientas, informe de revisión) y
+evidencia reciente de que se usó en una tarea real de desarrollo de LAI;
+`python3 scripts/check_metarules.py` exige la Regla 37 en
+`DOCUMENTACION_REGLAS.md`, `AGENTS.md`, `README.md`, `CHECKLIST_ENTREGA.md`,
+`.docs/knowledge/reglas.md` y `CHANGELOG.md`.

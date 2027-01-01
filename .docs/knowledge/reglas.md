@@ -111,3 +111,19 @@ Si el conflicto persiste, se pregunta al operador.
   oráculo (Regla 29); P0 y jerarquía §3 prevalecen (proporcionalidad solo
   P1/P2); **última palabra del operador, explícita y consciente**.
 - Ver `DOCUMENTACION_REGLAS.md` (Regla 36).
+
+## Regla 37 (2026-12-31)
+
+- **Modelos locales y entrenados de LAI para mejorar el desarrollo de LAI.**
+  Los modelos locales (loopback, Reglas 0/4) y los entrenados/especializados
+  por el proyecto (LoRA/QLoRA, GGUF, clasificador DeBERTa, embeddings/RAG,
+  routing medido — Reglas 19/26/30) **deben usarse por defecto** para mejorar
+  el desarrollo propio de LAI (revisión, reparación, planificación,
+  generación, tests, herramientas). **Deben existir procesos que garanticen
+  esta funcionalidad**: servicio de especialización con KPIs (Regla 30),
+  evaluación en tareas reales antes de adopción, registro en routing
+  medido, herramientas neuronales integradas en el flujo y revisión
+  periódica (Regla 32). Uso demostrado con evidencia local antes/después y
+  trazabilidad (Reglas 10/12/21/22/33); sin medición no se afirma mejora;
+  nube solo por la excepción acotada de la Regla 29 (Reglas 0/4 intactas).
+- Ver `DOCUMENTACION_REGLAS.md` (Regla 37).

@@ -200,6 +200,22 @@ better-project).
       P0 y la jerarquía §3 prevalecieron; la última palabra fue del operador,
       explícita y consciente.
 
+## 15. Modelos locales y entrenados en el desarrollo de LAI (Regla 37)
+
+- [ ] Usé modelos locales y, cuando existen, modelos entrenados por el
+      proyecto para las tareas de ingeniería de LAI (revisión, reparación,
+      planificación, generación, tests, herramientas); la nube solo por la
+      excepción acotada de la Regla 29.
+- [ ] Los procesos que garantizan este uso existen y son verificables:
+      servicio de especialización con KPIs (Regla 30), evaluación del modelo
+      en tareas reales antes de adopción, registro en routing medido,
+      herramientas neuronales integradas y revisión de progreso (Regla 32).
+- [ ] Demostré el uso con evidencia local antes/después y trazabilidad
+      (Reglas 10/21/22/33); sin medición no afirmé mejora y documenté los
+      resultados negativos.
+- [ ] No relajé las Reglas 0/4/29 ni declaré un modelo entrenado como útil
+      sin medición válida (Reglas 24/35).
+
 ## Comandos de verificación de lai
 
 ```bash
