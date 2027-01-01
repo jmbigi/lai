@@ -256,6 +256,70 @@ pub fn information_gain(
     }
 }
 
+/// EIG de un paso con matriz de verosimilitud **específica de la acción**:
+/// `I(S;O|a) = H(q(o|a)) − Σ_s q(s)·H(p(o|s,a))`, con `q(o|a) = A[a]·B[a]·q(s)`.
+///
+/// Diagnóstico activo (REQ-058): cada sonda emite por su propia matriz
+/// `A[a]` — un test de sintaxis y un test de suites observan distinto la
+/// misma causa —, algo que [`information_gain`] no puede expresar con una
+/// única `A` compartida. Con `A[a]` idéntica para todas las acciones el
+/// resultado coincide **exactamente** con [`information_gain`] (verificado
+/// en test unitario). Dimensiones inválidas o EIG no finito ⇒ `0.0`
+/// declarado, nunca NaN.
+///
+/// Referencias: Zheng & Rish (2011) arXiv:1207.1418 (selección de tests por
+/// ganancia de información en diagnóstico activo); Feldman et al. (2010)
+/// JAIR 39 (active testing); Rodler & Schmid (2018) arXiv:1807.03083 (EIG
+/// como query selection measure).
+pub fn information_gain_with_action_likelihood(
+    a_action: &[Vec<f64>],
+    b_action: &[Vec<f64>],
+    beliefs: &[f64],
+) -> f64 {
+    let n = beliefs.len();
+    if n == 0 || a_action.is_empty() || b_action.len() != n {
+        return 0.0;
+    }
+    if a_action.iter().any(|row| row.len() != n) || b_action.iter().any(|row| row.len() != n) {
+        return 0.0;
+    }
+    // q(s') = B[a] · q(s) (convención del crate: [destino][origen]).
+    let mut q_next = vec![0.0; n];
+    for (from, &belief) in beliefs.iter().enumerate() {
+        if belief <= 0.0 {
+            continue;
+        }
+        for to in 0..n {
+            q_next[to] += belief * b_action[to][from];
+        }
+    }
+    // q(o|a) = A[a] · q(s').
+    let mut q_obs = vec![0.0; a_action.len()];
+    for (state, &p_state) in q_next.iter().enumerate() {
+        if p_state <= 0.0 {
+            continue;
+        }
+        for (obs, row) in a_action.iter().enumerate() {
+            q_obs[obs] += p_state * row[state];
+        }
+    }
+    let h_obs = entropy(&q_obs);
+    let mut expected_cond = 0.0;
+    for (state, &p_state) in q_next.iter().enumerate() {
+        if p_state <= 0.0 {
+            continue;
+        }
+        let cond: Vec<f64> = a_action.iter().map(|row| row[state]).collect();
+        expected_cond += p_state * entropy(&cond);
+    }
+    let eig = h_obs - expected_cond;
+    if eig.is_finite() && eig > 0.0 {
+        eig
+    } else {
+        0.0
+    }
+}
+
 /// EFE de un paso: `−E_{q(o|a)}[C(o)] − EIG(a)` (menor es mejor).
 ///
 /// Sin la constante de normalización de `p̃(o)` el valor es comparable
@@ -826,6 +890,37 @@ mod tests {
         );
         // Acción inexistente ⇒ 0.0, no NaN.
         assert_eq!(information_gain(&a, &b, &beliefs, 7), 0.0);
+    }
+
+    /// REQ-058: con `A` compartida, la EIG por acción debe coincidir
+    /// exactamente con `information_gain` (la nueva función solo añade la
+    /// capacidad de tener `A[a]` distinta por sonda; no cambia el funcional).
+    /// Dimensiones inválidas ⇒ 0.0 declarado, nunca NaN.
+    #[test]
+    fn action_likelihood_eig_reduces_to_shared_a_eig() {
+        let a = vec![vec![0.9, 0.1], vec![0.1, 0.9]];
+        let b = vec![
+            vec![vec![0.8, 0.2], vec![0.3, 0.7]],
+            vec![vec![1.0, 0.0], vec![0.0, 1.0]],
+        ];
+        let beliefs = vec![0.6, 0.4];
+        for i in 0..b.len() {
+            let shared = information_gain(&a, &b, &beliefs, i);
+            let per_action = information_gain_with_action_likelihood(&a, &b[i], &beliefs);
+            assert!(
+                (shared - per_action).abs() < 1e-12,
+                "acción {i}: shared={shared} per_action={per_action} deben coincidir"
+            );
+        }
+        assert_eq!(
+            information_gain_with_action_likelihood(&[vec![1.0]], &[vec![1.0]], &[0.5, 0.5]),
+            0.0,
+            "dimensiones inválidas ⇒ 0.0 declarado"
+        );
+        assert_eq!(
+            information_gain_with_action_likelihood(&[vec![1.0, 0.0]], &[], &[0.5, 0.5]),
+            0.0
+        );
     }
 
     #[test]

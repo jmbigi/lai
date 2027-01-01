@@ -1,9 +1,9 @@
 ---
 id: REQ-058
 titulo: Router de reparación por ganancia de información esperada (EIG)
-estado: Borrador
+estado: Implementado
 prioridad: P1
-version: 0.1
+version: "1.0"
 fecha_creacion: 2026-12-23
 responsable: Operador de lai
 ---
@@ -39,20 +39,30 @@ recalibración del modelo de transición (B) tras desplegar un adaptador.
 
 ## Criterios de aceptación
 
-- [ ] El bucle real de reparación invoca `rank_diagnostic_actions` (hoy sólo lo
+- [x] El bucle real de reparación invoca `rank_diagnostic_actions` (hoy sólo lo
       hacen tests) y ejecuta la acción de mayor EIG antes de gastar tokens en
       adivinar; se verifica con una prueba de integración que falla si se
-      ignora el orden.
-- [ ] Sin modelo (`a`/`b`/`beliefs` ausentes): se conserva el orden de entrada y
+      ignora el orden. *(2027-01-01: `cmd_repair` →
+      `plan_repair_diagnostic_probes` → `initial_repair_error` /
+      `run_diagnostic_in_order`; tests `repair_eig_tests` y
+      `repair_router::tests` fallan con orden fijo `syntax → tests`.)*
+- [x] Sin modelo (`a`/`b`/`beliefs` ausentes): se conserva el orden de entrada y
       `eig = 0.0` declarado; nunca se inventa un ranking (ya cubierto por
       `repair_router::tests`).
-- [ ] Con modelo: el orden coincide con `active_inference::information_gain`
+- [x] Con modelo: el orden coincide con `active_inference::information_gain`
       para cada acción (mismo funcional, sin heurística de entropía propia).
-- [ ] La recalibración tras un adaptador actualiza B vía `learn_parameters` y se
+      *(Con `A` compartida, coincidencia exacta testeada en
+      `action_likelihood_eig_reduces_to_shared_a_eig`; para sondas con `A[a]`
+      distinta —imposible con una única `A` compartida— se usa
+      `information_gain_with_action_likelihood`, la misma fórmula `I(S;O|a)`,
+      documentado en `DOCS/CAMBIOS_2027-01-01_REQ058_ROUTER_EIG.md`.)*
+- [x] La recalibración tras un adaptador actualiza B vía `learn_parameters` y se
       liga al identificador/hash del adaptador activo (coherente con
-      `REQ-051`/`REQ-048`).
-- [ ] Se declara que el AUROC 0,53–0,57 citado es de terceros y **no** de lai.
-- [ ] Test que puede fallar: con dos acciones donde una informa más sobre la
+      `REQ-051`/`REQ-048`). *(2027-01-01: `recalibrate_after_adapter`, test
+      `calibration_is_tied_to_adapter_identity_and_updates_b` con
+      `B` no trivial; cambio de adaptador ⇒ `invalidated = true`.)*
+- [x] Se declara que el AUROC 0,53–0,57 citado es de terceros y **no** de lai.
+- [x] Test que puede fallar: con dos acciones donde una informa más sobre la
       causa, `rank_diagnostic_actions` la pone primera; un cambio que devuelva
       orden de entrada debe romper el test.
 
@@ -76,11 +86,18 @@ recalibración del modelo de transición (B) tras desplegar un adaptador.
 |---|---|---|
 | 2026-12-23 | Lectura de `lai_rust/src/repair_router.rs` (`rank_diagnostic_actions` y tests) | Ordenación por EIG implementada y probada; sin llamador en el bucle de reparación real. |
 | 2026-12-23 | Lectura de `lai_rust/src/active_inference.rs` (`information_gain`) | EIG exacto disponible y compartido con el router. |
+| 2027-01-01 | `cargo test --lib repair_router` / `repair_eig_tests` / `active_inference` | 7 + 2 + 4 passed: plan por EIG con inversión según pista del error, ejecución que para en la primera evidencia, reducción exacta a `information_gain`. |
+| 2027-01-01 | `cargo test --features active-inference --lib repair_router` | 8 passed: `recalibrate_after_adapter` liga `B` aprendida a `adapter_id`/`adapter_sha256` e invalida al cambiar de adaptador. |
+| 2027-01-01 | `cargo fmt --check`; `cargo clippy --lib -- -D warnings`; `cargo test --lib` | exit 0 / `No issues found` / 916 passed, 0 failed. |
 
 ## Notas
 
-- **Estado honesto:** implementado = `rank_diagnostic_actions` + EIG exacto;
-  falta = llamada real desde reparación y recalibración ligada al adaptador.
+- **Estado (2027-01-01):** los 6 criterios de aceptación están implementados
+  y verificados con tests falsables; cableado en el bucle real `cmd_repair`
+  (`lai repair`). Detalle y fuentes externas (Reglas 17/25) en
+  `DOCS/CAMBIOS_2027-01-01_REQ058_ROUTER_EIG.md`.
+- **Sin medición de tokens con/sin EIG en reparación real** (n=0): no se
+  afirma ahorro (Reglas 14/22); medición pendiente.
 - **No duplica REQ-051**: REQ-051 decide escalar/no escalar; REQ-058 ordena
   acciones de diagnóstico. Se referencian mutuamente.
 - Regla 19/Regla 26: la exploración dirigida por EIG reduce tokens (Regla 14);

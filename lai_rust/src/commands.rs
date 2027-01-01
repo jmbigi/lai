@@ -9552,6 +9552,99 @@ fn build_repair_prompt(
     )
 }
 
+/// Error inicial del bucle de reparación dirigido por EIG (REQ-058).
+///
+/// Ejecuta las sondas de `ranked` —ordenadas por ganancia de información—
+/// hasta obtener evidencia de fallo. Si el usuario dio `--error`, ese texto
+/// es la base y la evidencia de la sonda se adjunta solo si aporta algo
+/// distinto. Devuelve `None` cuando no hay error dado ni evidencia de las
+/// sondas (nada que reparar).
+fn initial_repair_error(
+    ranked: &[crate::repair_router::RankedAction],
+    given_error: Option<&str>,
+    mut probe: impl FnMut(&str) -> Option<String>,
+) -> Option<String> {
+    let evidence = crate::repair_router::run_diagnostic_in_order(ranked, &mut probe);
+    match (given_error, evidence) {
+        (Some(given), Some((probe_name, probe_err))) => {
+            if probe_err.trim() == given.trim() {
+                Some(given.to_string())
+            } else {
+                Some(format!("{given}\n\n[Sonda EIG {probe_name}]\n{probe_err}"))
+            }
+        }
+        (Some(given), None) => Some(given.to_string()),
+        (None, Some((_, e))) => Some(e),
+        (None, None) => None,
+    }
+}
+
+/// REQ-058: la detección del error inicial del bucle `lai repair` debe
+/// ejecutar las sondas en el orden EIG y respetar `--error`. Falsable: si
+/// el llamador ignora `ranked` y fuerza `syntax → tests`, el primer caso
+/// (pista de lógica) falla por el orden de llamadas.
+#[cfg(test)]
+mod repair_eig_tests {
+    use super::*;
+
+    #[test]
+    fn initial_error_follows_eig_order_and_stops_on_first_evidence() {
+        let ranked =
+            crate::repair_router::plan_repair_diagnostic_probes(Some("test_x failed: assert"));
+        assert_eq!(ranked[0].action, crate::repair_router::PROBE_TESTS);
+
+        let mut calls: Vec<String> = Vec::new();
+        let found = initial_repair_error(&ranked, None, |probe| {
+            calls.push(probe.to_string());
+            if probe == crate::repair_router::PROBE_TESTS {
+                Some("assert 1 == 2".to_string())
+            } else {
+                None
+            }
+        });
+        assert_eq!(found, Some("assert 1 == 2".to_string()));
+        assert_eq!(
+            calls,
+            vec![crate::repair_router::PROBE_TESTS.to_string()],
+            "la sonda de mayor EIG debe ir primera y parar en la primera evidencia"
+        );
+    }
+
+    #[test]
+    fn initial_error_merges_given_error_with_probe_evidence() {
+        let ranked = crate::repair_router::plan_repair_diagnostic_probes(Some("SyntaxError"));
+        // Evidencia distinta del error dado ⇒ se adjunta con trazabilidad.
+        let merged = initial_repair_error(&ranked, Some("custom error"), |probe| {
+            if probe == crate::repair_router::PROBE_SYNTAX {
+                Some("SyntaxError: invalid syntax".to_string())
+            } else {
+                None
+            }
+        })
+        .expect("con --error siempre hay error inicial");
+        assert!(merged.starts_with("custom error"));
+        assert!(merged.contains("[Sonda EIG syntax]"));
+
+        // Evidencia idéntica al error dado ⇒ sin duplicar.
+        let same = initial_repair_error(&ranked, Some("SyntaxError: invalid syntax"), |probe| {
+            if probe == crate::repair_router::PROBE_SYNTAX {
+                Some("SyntaxError: invalid syntax".to_string())
+            } else {
+                None
+            }
+        })
+        .unwrap();
+        assert_eq!(same, "SyntaxError: invalid syntax");
+
+        // --error sin evidencia de sondas ⇒ se usa tal cual.
+        let given_only = initial_repair_error(&ranked, Some("custom error"), |_| None).unwrap();
+        assert_eq!(given_only, "custom error");
+
+        // Sin --error y sin evidencia ⇒ None (nada que reparar).
+        assert!(initial_repair_error(&ranked, None, |_| None).is_none());
+    }
+}
+
 /// REQ-038: Reparación automática con modelo local, verificación y rollback.
 ///
 /// Aplica de verdad el cambio propuesto por el modelo local: valida sintaxis,
@@ -9586,22 +9679,31 @@ pub async fn cmd_repair(
         }
     };
 
-    let mut current_error = match error.map(str::trim).filter(|e| !e.is_empty()) {
-        Some(e) => e.to_string(),
+    // REQ-058: el orden de las sondas lo decide el EIG (rank_diagnostic_actions),
+    // no un orden fijo; se ejecuta la sonda de mayor EIG antes de gastar tokens.
+    let given_error = error.map(str::trim).filter(|e| !e.is_empty());
+    let ranked = crate::repair_router::plan_repair_diagnostic_probes(given_error);
+    println!(
+        "   Diagnóstico EIG (REQ-058): {} → primero: {}",
+        ranked
+            .iter()
+            .map(|r| format!("{}={:.3} nats", r.action, r.eig))
+            .collect::<Vec<_>>()
+            .join(", "),
+        ranked.first().map(|r| r.action.as_str()).unwrap_or("-")
+    );
+    let mut current_error = match initial_repair_error(&ranked, given_error, |probe| match probe {
+        crate::repair_router::PROBE_SYNTAX => validate_syntax(&cwd, &abs_path).err(),
+        crate::repair_router::PROBE_TESTS => match run_tests(&cwd) {
+            Ok(TestRun::Failed(e)) => Some(e),
+            _ => None,
+        },
+        _ => None,
+    }) {
+        Some(e) => e,
         None => {
-            if let Err(e) = validate_syntax(&cwd, &abs_path) {
-                e
-            } else {
-                match run_tests(&cwd) {
-                    Ok(TestRun::Failed(e)) => e,
-                    _ => {
-                        println!(
-                            "   Sin --error y sin fallo de sintaxis/tests detectado: nada que reparar."
-                        );
-                        return;
-                    }
-                }
-            }
+            println!("   Sin --error y sin fallo de sintaxis/tests detectado: nada que reparar.");
+            return;
         }
     };
     println!("   Modelo: {model} en {base_url}");

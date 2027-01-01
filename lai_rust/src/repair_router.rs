@@ -364,24 +364,55 @@ pub struct RankedAction {
 /// sobre las causas candidatas va primero, que es lo que un bucle de
 /// reparación debería ejecutar antes de gastar tokens en adivinar.
 ///
-/// - Con modelo (`a`, `b`, `beliefs`): EIG exacto vía
-///   [`crate::active_inference::information_gain`], el mismo funcional
-///   del engine; `action_indices[i]` es la acción POMDP de `actions[i]`.
-/// - Sin modelo (algún slice `None` o longitudes distintas): se conserva
-///   el orden de entrada y `eig = 0.0` en todas, declarado en el resultado
-///   — nunca se inventa un ranking.
+/// Dos formas de modelo, ambas con la **misma** matriz `B` por acción:
+/// - `a_by_action = Some(...)`: verosimilitud `A[a]` propia de cada acción
+///   (diagnóstico activo: cada sonda observa distinto), EIG vía
+///   [`crate::active_inference::information_gain_with_action_likelihood`].
+/// - `a = Some(...)` y `a_by_action = None`: `A` compartida, EIG vía
+///   [`crate::active_inference::information_gain`] (el funcional del engine).
+/// - `action_indices[i]` es la acción POMDP de `actions[i]`.
+/// - Sin modelo (algún slice requerido `None`, longitudes distintas o
+///   `beliefs` vacío): se conserva el orden de entrada y `eig = 0.0` en
+///   todas, declarado en el resultado — nunca se inventa un ranking.
 pub fn rank_diagnostic_actions(
     actions: &[String],
     action_indices: Option<&[usize]>,
     a: Option<&[Vec<f64>]>,
+    a_by_action: Option<&[Vec<Vec<f64>>]>,
     b: Option<&[Vec<Vec<f64>>]>,
     beliefs: Option<&[f64]>,
 ) -> Vec<RankedAction> {
-    let model = match (action_indices, a, b, beliefs) {
-        (Some(idx), Some(a), Some(b), Some(beliefs))
+    enum Model<'a> {
+        Shared {
+            idx: &'a [usize],
+            a: &'a [Vec<f64>],
+            b: &'a [Vec<Vec<f64>>],
+            beliefs: &'a [f64],
+        },
+        PerAction {
+            idx: &'a [usize],
+            a_by_action: &'a [Vec<Vec<f64>>],
+            b: &'a [Vec<Vec<f64>>],
+            beliefs: &'a [f64],
+        },
+    }
+    let model = match (action_indices, a, a_by_action, b, beliefs) {
+        (Some(idx), _, Some(a_act), Some(b), Some(beliefs))
+            if idx.len() == actions.len()
+                && a_act.len() == actions.len()
+                && !beliefs.is_empty() =>
+        {
+            Some(Model::PerAction {
+                idx,
+                a_by_action: a_act,
+                b,
+                beliefs,
+            })
+        }
+        (Some(idx), Some(a), None, Some(b), Some(beliefs))
             if idx.len() == actions.len() && !beliefs.is_empty() =>
         {
-            Some((idx, a, b, beliefs))
+            Some(Model::Shared { idx, a, b, beliefs })
         }
         _ => None,
     };
@@ -391,10 +422,20 @@ pub fn rank_diagnostic_actions(
         .enumerate()
         .map(|(i, name)| RankedAction {
             action: name.clone(),
-            eig: match model {
-                Some((idx, a, b, beliefs)) => {
+            eig: match &model {
+                Some(Model::Shared { idx, a, b, beliefs }) => {
                     crate::active_inference::information_gain(a, b, beliefs, idx[i])
                 }
+                Some(Model::PerAction {
+                    idx,
+                    a_by_action,
+                    b,
+                    beliefs,
+                }) => crate::active_inference::information_gain_with_action_likelihood(
+                    &a_by_action[idx[i]],
+                    &b[idx[i]],
+                    beliefs,
+                ),
                 None => 0.0,
             },
         })
@@ -409,6 +450,222 @@ pub fn rank_diagnostic_actions(
         });
     }
     ranked
+}
+
+/// Sonda de sintaxis del bucle real de reparación (`lai repair`).
+pub const PROBE_SYNTAX: &str = "syntax";
+/// Sonda de tests del bucle real de reparación (`lai repair`).
+pub const PROBE_TESTS: &str = "tests";
+
+/// Matrices del modelo diagnóstico de reparación: `(a_by_action, b, beliefs)`.
+pub type RepairDiagnosticModel = (Vec<Vec<Vec<f64>>>, Vec<Vec<Vec<f64>>>, Vec<f64>);
+
+/// Modelo generativo del diagnóstico de reparación (REQ-058).
+///
+/// Devuelve `(a_by_action, b, beliefs)`:
+/// - Estados (causas): 0 = `SyntaxError`, 1 = `LogicError`.
+/// - Observaciones: 0 = pass, 1 = syntax_error, 2 = test_failure.
+/// - Acciones: 0 = [`PROBE_SYNTAX`], 1 = [`PROBE_TESTS`].
+/// - `B` identidad por acción: una sonda **observa** la causa, no la cambia.
+/// - `A[a]` declara la fiabilidad de cada sonda: la de sintaxis detecta
+///   casi siempre `SyntaxError` y casi nunca `test_failure`; la de tests
+///   reporta `syntax_error` cuando el fallo de sintaxis impide la ejecución
+///   y `test_failure` para causas de lógica.
+///
+/// Las creencias previas salen del texto del error (heurística
+/// determinista, ver [`prior_beliefs_from_hint`]): pista de sintaxis ⇒
+/// `[0.85, 0.15]`; pista de fallo de tests/lógica ⇒ `[0.15, 0.85]`; sin
+/// pista o empate ⇒ `[0.5, 0.5]`.
+pub fn repair_diagnostic_model(error_hint: Option<&str>) -> RepairDiagnosticModel {
+    let a_by_action = vec![
+        // acción 0: sonda de sintaxis [obs][estado]
+        vec![
+            vec![0.04, 0.98], // pass
+            vec![0.95, 0.02], // syntax_error
+            vec![0.01, 0.00], // test_failure
+        ],
+        // acción 1: sonda de tests [obs][estado]
+        vec![
+            vec![0.00, 0.05], // pass
+            vec![0.90, 0.00], // syntax_error
+            vec![0.10, 0.95], // test_failure
+        ],
+    ];
+    let identity = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
+    let b = vec![identity.clone(), identity];
+    let beliefs = prior_beliefs_from_hint(error_hint);
+    (a_by_action, b, beliefs)
+}
+
+/// Creencias previas `[SyntaxError, LogicError]` a partir del texto del
+/// error (heurística determinista de palabras clave, case-insensitive).
+///
+/// Cuenta coincidencias de cada conjunto de pistas; gana el conjunto con
+/// más coincidencias, y a empate (incluido 0–0) se queda la creencia
+/// neutra `[0.5, 0.5]` — sin sesgo inventado.
+pub fn prior_beliefs_from_hint(error_hint: Option<&str>) -> Vec<f64> {
+    const SYNTAX_HINTS: &[&str] = &[
+        "syntax",
+        "parse",
+        "unexpected token",
+        "indentation",
+        "invalid syntax",
+        "unterminated",
+        "eof while parsing",
+    ];
+    const LOGIC_HINTS: &[&str] = &[
+        "assert",
+        "test failed",
+        "failed test",
+        "panic",
+        "traceback",
+        "nameerror",
+        "typeerror",
+        "valueerror",
+        "keyerror",
+        "indexerror",
+        "attributeerror",
+        "mismatch",
+        "expected",
+    ];
+    let text = error_hint.unwrap_or("").to_lowercase();
+    if text.trim().is_empty() {
+        return vec![0.5, 0.5];
+    }
+    let syntax_score = SYNTAX_HINTS.iter().filter(|k| text.contains(*k)).count();
+    let logic_score = LOGIC_HINTS.iter().filter(|k| text.contains(*k)).count();
+    if syntax_score > logic_score {
+        vec![0.85, 0.15]
+    } else if logic_score > syntax_score {
+        vec![0.15, 0.85]
+    } else {
+        vec![0.5, 0.5]
+    }
+}
+
+/// Plan de sondas del bucle de reparación por EIG (REQ-058).
+///
+/// Construye el modelo de [`repair_diagnostic_model`] con el `error_hint`
+/// disponible y ordena `["syntax", "tests"]` con
+/// [`rank_diagnostic_actions`] (verosimilitud por acción). Determinista:
+/// misma entrada ⇒ mismo orden y mismos EIG.
+pub fn plan_repair_diagnostic_probes(error_hint: Option<&str>) -> Vec<RankedAction> {
+    let (a_by_action, b, beliefs) = repair_diagnostic_model(error_hint);
+    let actions = vec![PROBE_SYNTAX.to_string(), PROBE_TESTS.to_string()];
+    rank_diagnostic_actions(
+        &actions,
+        Some(&[0usize, 1usize]),
+        None,
+        Some(&a_by_action),
+        Some(&b),
+        Some(&beliefs),
+    )
+}
+
+/// Ejecuta las sondas en el orden EIG dado hasta obtener evidencia de fallo.
+///
+/// `probe` recibe el nombre de la sonda y devuelve `Some(error)` si esa
+/// sonda encontró evidencia, `None` si no aporta nada. Devuelve
+/// `(sonda, error)` de la **primera** sonda con evidencia — la de mayor
+/// EIG, que es la que el bucle debe ejecutar antes de gastar tokens.
+pub fn run_diagnostic_in_order<F>(ranked: &[RankedAction], mut probe: F) -> Option<(String, String)>
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    for action in ranked {
+        if let Some(err) = probe(&action.action) {
+            return Some((action.action.clone(), err));
+        }
+    }
+    None
+}
+
+/// Calibración de `B` del router de reparación ligada al adaptador activo
+/// (REQ-058; identidad/hash como en REQ-051/REQ-048).
+///
+/// `invalidated = true` significa que se descartó una calibración previa
+/// porque el adaptador activo cambió (otro `adapter_id` o `adapter_sha256`):
+/// la evidencia no se hereda entre adaptadores.
+#[cfg(feature = "active-inference")]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct AdapterCalibration {
+    pub adapter_id: String,
+    pub adapter_sha256: String,
+    pub invalidated: bool,
+    pub b: Vec<Vec<Vec<f64>>>,
+    pub observations: Vec<usize>,
+    pub actions: Vec<usize>,
+}
+
+/// Recalibra `B` tras desplegar un adaptador, vía
+/// `ActiveInferenceEngine::learn_parameters` (REQ-058).
+///
+/// - Si en `path` hay una calibración del **mismo** adaptador
+///   (`adapter_id` + `adapter_sha256`), su `B` y su evidencia se reutilizan
+///   como punto de partida y la nueva evidencia se acumula encima.
+/// - Si el adaptador cambió, la calibración previa se descarta
+///   (`invalidated = true`): la evidencia de un adaptador no se hereda a
+///   otro (coherente con REQ-048/REQ-051).
+/// - El resultado (incluida la `B` aprendida) se persiste en `path` en
+///   JSON con la identidad del adaptador.
+///
+/// Nota honesta: `learn` solo puede actualizar `B` a partir del segundo
+/// paso (usa el estado/acción previos), y `B` identidad permanece
+/// identidad tras la normalización; el mecanismo se verifica con `B` no
+/// trivial en el test unitario.
+#[cfg(feature = "active-inference")]
+pub fn recalibrate_after_adapter(
+    adapter_id: &str,
+    adapter_sha256: &str,
+    base_a: &[Vec<f64>],
+    base_b: &[Vec<Vec<f64>>],
+    base_c: &[f64],
+    base_d: &[f64],
+    observations: &[usize],
+    actions: &[usize],
+    path: &std::path::Path,
+) -> Result<AdapterCalibration, String> {
+    let stored: Option<AdapterCalibration> = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok());
+    let same_adapter = stored
+        .as_ref()
+        .map(|s| s.adapter_id == adapter_id && s.adapter_sha256 == adapter_sha256)
+        .unwrap_or(false);
+    let (prev_b, mut all_obs, mut all_act, invalidated) = match stored {
+        Some(s) if same_adapter => (Some(s.b), s.observations, s.actions, false),
+        Some(_) => (None, Vec::new(), Vec::new(), true),
+        None => (None, Vec::new(), Vec::new(), false),
+    };
+
+    let mut engine = crate::active_inference::ActiveInferenceEngine::new(
+        base_a.to_vec(),
+        prev_b.unwrap_or_else(|| base_b.to_vec()),
+        base_c.to_vec(),
+        base_d.to_vec(),
+    )?;
+    all_obs.extend_from_slice(observations);
+    all_act.extend_from_slice(actions);
+    engine.learn_parameters(&all_obs, &all_act);
+    // `learn_parameters` muta el modelo del agente (copia interna): leer
+    // `agent.model.b`, no `engine.model.b` (snapshot sin aprender).
+    let learned_b = engine.agent.model.b.clone();
+
+    let calibration = AdapterCalibration {
+        adapter_id: adapter_id.to_string(),
+        adapter_sha256: adapter_sha256.to_string(),
+        invalidated,
+        b: learned_b,
+        observations: all_obs,
+        actions: all_act,
+    };
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("no se pudo crear {}: {e}", parent.display()))?;
+    }
+    let json = serde_json::to_string_pretty(&calibration).map_err(|e| e.to_string())?;
+    std::fs::write(path, json).map_err(|e| format!("no se pudo persistir calibración: {e}"))?;
+    Ok(calibration)
 }
 
 #[cfg(test)]
@@ -512,6 +769,7 @@ mod tests {
             &["ciega".to_string(), "observar".to_string()],
             Some(&[1usize, 0usize]),
             Some(&a),
+            None,
             Some(&b),
             Some(&beliefs),
         );
@@ -534,9 +792,190 @@ mod tests {
             None,
             None,
             None,
+            None,
         );
         let names: Vec<&str> = ranked.iter().map(|r| r.action.as_str()).collect();
         assert_eq!(names, vec!["a", "b", "c"]);
         assert!(ranked.iter().all(|r| r.eig == 0.0));
+    }
+
+    /// REQ-058: el plan de sondas se ordena por EIG y **cambia con la pista
+    /// del error** — la sonda de mayor EIG primero. Falsable: un orden fijo
+    /// `syntax → tests` (el código anterior) incumple el caso de pista de
+    /// lógica, donde `tests` debe rankear primera; un ranking por orden de
+    /// entrada incumple el caso neutro si el caller pasa `tests` primero.
+    #[test]
+    fn probe_plan_ranks_by_eig_and_flips_with_error_hint() {
+        // Sin pista (creencia neutra): sintaxis es la sonda más informativa
+        // y conserva el comportamiento por defecto del bucle actual.
+        let balanced = plan_repair_diagnostic_probes(None);
+        assert_eq!(balanced.len(), 2);
+        assert_eq!(balanced[0].action, PROBE_SYNTAX);
+        assert!(
+            balanced[0].eig > balanced[1].eig && balanced[1].eig > 0.0,
+            "ambas sondas deben tener EIG > 0 y syntax primero: {balanced:?}"
+        );
+
+        // Pista de sintaxis ⇒ syntax sigue primera con más margen.
+        let syntax_hint = plan_repair_diagnostic_probes(Some(
+            "File \"a.py\", line 3\nSyntaxError: invalid syntax",
+        ));
+        assert_eq!(syntax_hint[0].action, PROBE_SYNTAX);
+        assert!(syntax_hint[0].eig > syntax_hint[1].eig);
+
+        // Pista de fallo de tests/lógica ⇒ tests es la sonda de mayor EIG:
+        // aquí un orden fijo syntax-first ejecutaría la sonda equivocada.
+        let logic_hint = plan_repair_diagnostic_probes(Some(
+            "test_math failed: AssertionError: assert 1 + 1 == 3",
+        ));
+        assert_eq!(
+            logic_hint[0].action, PROBE_TESTS,
+            "con pista de lógica, tests debe ser la primera sonda: {logic_hint:?}"
+        );
+        assert!(logic_hint[0].eig > logic_hint[1].eig);
+
+        // Determinismo (Regla 15): misma entrada ⇒ mismo orden y EIG.
+        assert_eq!(
+            plan_repair_diagnostic_probes(Some("test_math failed: AssertionError")),
+            logic_hint
+        );
+        // Creencias declaradas, no inventadas: pista ⇒ sesgo, sin pista ⇒ neutra.
+        assert_eq!(prior_beliefs_from_hint(None), vec![0.5, 0.5]);
+        assert_eq!(
+            prior_beliefs_from_hint(Some("SyntaxError: invalid syntax")),
+            vec![0.85, 0.15]
+        );
+        assert_eq!(
+            prior_beliefs_from_hint(Some("panic: assertion failed")),
+            vec![0.15, 0.85]
+        );
+        assert_eq!(
+            prior_beliefs_from_hint(Some("syntax ok, assert failed")),
+            vec![0.5, 0.5],
+            "empate de pistas ⇒ creencia neutra"
+        );
+    }
+
+    /// REQ-058: ejecución en orden EIG — la sonda de mayor EIG corre
+    /// primero y el bucle **para en la primera evidencia**. Falsable:
+    /// si se ignora el orden (hardcodear `syntax → tests`), el primer caso
+    /// falla porque `syntax` se ejecutaría antes que `tests`.
+    #[test]
+    fn diagnostic_execution_follows_eig_order_and_stops_on_evidence() {
+        let ranked =
+            plan_repair_diagnostic_probes(Some("test_math failed: AssertionError: assert 1 == 2"));
+        assert_eq!(ranked[0].action, PROBE_TESTS);
+
+        // La primera sonda (tests) aporta evidencia ⇒ no se ejecuta la segunda.
+        let mut calls: Vec<String> = Vec::new();
+        let found = run_diagnostic_in_order(&ranked, |probe| {
+            calls.push(probe.to_string());
+            if probe == PROBE_TESTS {
+                Some("assert 1 == 2".to_string())
+            } else {
+                None
+            }
+        });
+        assert_eq!(
+            found,
+            Some((PROBE_TESTS.to_string(), "assert 1 == 2".to_string()))
+        );
+        assert_eq!(
+            calls,
+            vec![PROBE_TESTS.to_string()],
+            "debe parar en la primera evidencia y respetar el orden EIG"
+        );
+
+        // Si la primera no aporta nada, sigue con la siguiente en orden.
+        let mut calls2: Vec<String> = Vec::new();
+        let found2 = run_diagnostic_in_order(&ranked, |probe| {
+            calls2.push(probe.to_string());
+            if probe == PROBE_SYNTAX {
+                Some("SyntaxError: invalid".to_string())
+            } else {
+                None
+            }
+        });
+        assert_eq!(
+            calls2,
+            vec![PROBE_TESTS.to_string(), PROBE_SYNTAX.to_string()]
+        );
+        assert_eq!(
+            found2,
+            Some((PROBE_SYNTAX.to_string(), "SyntaxError: invalid".to_string()))
+        );
+
+        // Sin evidencia en ninguna sonda ⇒ None (nada que reparar).
+        let none_found = run_diagnostic_in_order(&ranked, |_| None);
+        assert!(none_found.is_none());
+    }
+
+    /// REQ-058: la recalibración de `B` queda ligada al identificador y
+    /// hash del adaptador activo; un adaptador distinto invalida la
+    /// evidencia previa, y el mismo la acumula. `learn_parameters` actualiza
+    /// `B` (con `B` no trivial) vía el `learn()` del crate.
+    #[test]
+    #[cfg(feature = "active-inference")]
+    fn calibration_is_tied_to_adapter_identity_and_updates_b() {
+        let dir = std::env::temp_dir()
+            .join("opencode")
+            .join(format!("lai_calib_{}", uuid::Uuid::new_v4()));
+        let path = dir.join("repair_calibration.json");
+
+        let a = vec![vec![0.6, 0.4], vec![0.4, 0.6]];
+        let b_base = vec![
+            vec![vec![0.7, 0.3], vec![0.2, 0.8]],
+            vec![vec![0.9, 0.1], vec![0.4, 0.6]],
+        ];
+        let c = vec![0.0, 0.0];
+        let d = vec![0.5, 0.5];
+        let obs = vec![0usize, 1, 0, 1];
+        let acts = vec![0usize, 1, 0, 1];
+
+        let first =
+            recalibrate_after_adapter("v13", "sha-a", &a, &b_base, &c, &d, &obs, &acts, &path)
+                .expect("calibración inicial debe funcionar");
+        assert!(!first.invalidated, "primera calibración no invalida nada");
+        assert_eq!(first.adapter_id, "v13");
+        assert_eq!(first.adapter_sha256, "sha-a");
+        let b_changed = first
+            .b
+            .iter()
+            .zip(b_base.iter())
+            .any(|(learned, base)| learned != base);
+        assert!(
+            b_changed,
+            "learn_parameters debe actualizar B con B no trivial: {:?} vs {b_base:?}",
+            first.b
+        );
+
+        // Mismo adaptador: la evidencia previa se conserva y acumula.
+        let second =
+            recalibrate_after_adapter("v13", "sha-a", &a, &b_base, &c, &d, &[0], &[1], &path)
+                .expect("recalibración del mismo adaptador");
+        assert!(!second.invalidated);
+        assert!(
+            second.observations.len() > first.observations.len(),
+            "la evidencia del mismo adaptador debe acumularse"
+        );
+
+        // Adaptador distinto: invalida y arranca solo con la evidencia nueva.
+        let third =
+            recalibrate_after_adapter("v14", "sha-b", &a, &b_base, &c, &d, &[1], &[0], &path)
+                .expect("recalibración de adaptador nuevo");
+        assert!(
+            third.invalidated,
+            "cambiar adaptador debe invalidar la calibración previa"
+        );
+        assert_eq!(third.observations, vec![1usize]);
+        assert_eq!(third.actions, vec![0usize]);
+
+        // El archivo persistido conserva la identidad del último adaptador.
+        let raw = std::fs::read_to_string(&path).expect("archivo de calibración");
+        let parsed: serde_json::Value = serde_json::from_str(&raw).expect("JSON válido");
+        assert_eq!(parsed["adapter_id"], "v14");
+        assert_eq!(parsed["adapter_sha256"], "sha-b");
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
