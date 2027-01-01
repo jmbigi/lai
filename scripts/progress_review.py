@@ -280,6 +280,57 @@ def coverage_report() -> dict:
     return {"covered": covered, "missing": missing, "violations": violations}
 
 
+def service_kpis(service_dir: Path) -> tuple[dict, list[str]]:
+    """KPIs del servicio Regla 30 desde registry.jsonl/kpis.json (Reglas 24/32).
+
+    Devuelve `(kpis, avisos)`. Sin registry.jsonl no se inventan KPIs: se
+    devuelve `{}` y un aviso que declara la ausencia (el estado vive en la
+    máquina Linux). Con registry se recalcula para no fiar de un kpis.json
+    potencialmente obsoleto.
+    """
+    kpis: dict = {}
+    warnings: list[str] = []
+    kpi_path = service_dir / "kpis.json"
+    registry_path = service_dir / "registry.jsonl"
+    if registry_path.exists() or kpi_path.exists():
+        if registry_path.exists():
+            try:
+                spec = importlib.util.spec_from_file_location(
+                    "unblocker_for_review", ROOT / "scripts" / "unblocker.py"
+                )
+                module = importlib.util.module_from_spec(spec)
+                assert spec.loader is not None
+                sys.modules[spec.name] = module
+                spec.loader.exec_module(module)
+                kpis = module.kpi_snapshot(service_dir)
+            except (ImportError, OSError, AssertionError):
+                kpis = (
+                    json.loads(kpi_path.read_text(encoding="utf-8"))
+                    if kpi_path.exists()
+                    else {}
+                )
+        else:
+            warnings.append(
+                "servicio: hay kpis.json pero no registry.jsonl en este host; "
+                "KPIs no verificables (Regla 24)"
+            )
+        if kpis:
+            if kpis.get("pending_hypotheses") == 0 and (kpis.get("cycles") or 0) > 0:
+                warnings.append("el servicio agotó sus hipótesis; requiere revisión humana")
+            if (kpis.get("cycles") or 0) > 0 and (kpis.get("accepted") or 0) == 0:
+                warnings.append("el servicio no ha aceptado ningún candidato todavía")
+            if (kpis.get("errors_24h") or 0) > 0:
+                warnings.append(
+                    f"el servicio registró {kpis['errors_24h']} error(es) en las últimas 24 h"
+                )
+    elif service_dir.exists():
+        warnings.append(
+            "servicio sin registry.jsonl ni kpis.json en este host "
+            "(estado en la máquina Linux, Regla 30)"
+        )
+    return kpis, warnings
+
+
 def review(today: dt.date, state: dict) -> dict:
     violations: list[str] = []
     warnings: list[str] = []
@@ -331,30 +382,10 @@ def review(today: dt.date, state: dict) -> dict:
         if rule not in agents_text:
             violations.append(f"falta {rule} en AGENTS.md")
 
-    kpis = {}
-    service_dir = ROOT / "experiments" / "especializacion" / "service"
-    kpi_path = service_dir / "kpis.json"
-    if kpi_path.exists():
-        # Recomputar: el fichero puede estar obsoleto respecto al registry.
-        try:
-            spec = importlib.util.spec_from_file_location(
-                "unblocker_for_review", ROOT / "scripts" / "unblocker.py"
-            )
-            module = importlib.util.module_from_spec(spec)
-            assert spec.loader is not None
-            sys.modules[spec.name] = module
-            spec.loader.exec_module(module)
-            kpis = module.kpi_snapshot(service_dir)
-        except (ImportError, OSError, AssertionError):
-            kpis = json.loads(kpi_path.read_text(encoding="utf-8"))
-        if kpis.get("pending_hypotheses") == 0 and (kpis.get("cycles") or 0) > 0:
-            warnings.append("el servicio agotó sus hipótesis; requiere revisión humana")
-        if (kpis.get("cycles") or 0) > 0 and (kpis.get("accepted") or 0) == 0:
-            warnings.append("el servicio no ha aceptado ningún candidato todavía")
-        if (kpis.get("errors_24h") or 0) > 0:
-            warnings.append(
-                f"el servicio registró {kpis['errors_24h']} error(es) en las últimas 24 h"
-            )
+    kpis, kpi_warnings = service_kpis(
+        ROOT / "experiments" / "especializacion" / "service"
+    )
+    warnings.extend(kpi_warnings)
 
     return {
         "date": today.isoformat(),

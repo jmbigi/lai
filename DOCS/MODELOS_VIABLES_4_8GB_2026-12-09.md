@@ -49,7 +49,7 @@ El texto del operador establece cuatro condiciones mínimas para que un modelo d
 
 | REQ | Título | Prioridad | Estado | Relación con el texto del operador |
 |---|---|---|---|---|
-| REQ-048 | Auditoría de olvido obligatoria antes de desplegar adaptadores | P0 | Implementado (falta el conjunto de control real ≥3.136 ítems) | Condición 3 (verificación determinista externa) |
+| REQ-048 | Auditoría de olvido obligatoria antes de desplegar adaptadores | P0 | Implementado (control a escala 5.224 ítems reales, MDE 1,94 pp desde 2026-12-11; falta suite agéntica) | Condición 3 (verificación determinista externa) |
 | REQ-049 | Refinador determinista de parches post-generación | P0 | Implementado (`patch_refiner.rs`, `lai patch refine\|compare`) | Fase 1; condición 4 (tool-calling real) parcialmente |
 | REQ-050 | Métricas y validación de entrenamiento | P1 | Implementado (`training_metrics.rs`) | Fase 4 |
 | REQ-053 | Protocolo QLoRA de 4 bits para equipos de 4–8 GB | P1 | Borrador (bloqueado: `llama-finetune` no hace LoRA real, ADR-0011) | Fase 4a/4b; modelos 1.5B–3B |

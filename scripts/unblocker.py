@@ -314,7 +314,12 @@ def kpi_snapshot(service_dir: Path) -> dict:
         "errors_24h": errors_24h,
         "dataset_rows": rows_dataset,
         "last_accepted_cycle": max(
-            (row["cycle"] for row in cycles if row.get("accepted") is True), default=None
+            (
+                row["cycle"]
+                for row in cycles
+                if row.get("accepted") is True and isinstance(row.get("cycle"), int)
+            ),
+            default=None,
         ),
         "preregistries": prereg_count,
         "pending_hypotheses": pending,

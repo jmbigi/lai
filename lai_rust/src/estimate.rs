@@ -429,6 +429,162 @@ pub fn sample_size_for_margin(p: f64, margin: f64) -> usize {
     ((z * z * p * (1.0 - p)) / (margin * margin)).ceil() as usize
 }
 
+/// Muestra de una corrida para el agregador con/sin bucle FEP (REQ-059).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FepRunSample {
+    /// `true` si la corrida usó el bucle de inferencia activa (FEP).
+    pub with_fep: bool,
+    /// `true` si la instancia quedó resuelta.
+    pub resolved: bool,
+    /// Tokens totales consumidos en la tarea (prompt+completion).
+    pub tokens: u64,
+}
+
+/// Agregado de una muestra con/sin FEP: tokens/tarea y resueltas/intentadas
+/// con denominador e IC Wilson 95 % (REQ-059, Regla 12).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FreeEnergyAggregate {
+    pub n: usize,
+    pub resolved: usize,
+    pub attempted: usize,
+    /// Media de tokens por tarea (`None` si la muestra está vacía).
+    pub tokens_per_task: Option<f64>,
+    /// Tasa resueltas/intentadas.
+    pub resolved_rate: f64,
+    /// IC Wilson 95 % sobre la tasa de resolución.
+    pub ci95: (f64, f64),
+    /// `true` si `n < 30` (PRELIMINAR, Regla 12).
+    pub preliminary: bool,
+    /// `true` si la muestra corresponde a corridas con bucle FEP.
+    pub with_fep: bool,
+}
+
+impl FreeEnergyAggregate {
+    /// Agrega una muestra filtrada por `with_fep`.
+    pub fn from_samples(samples: &[FepRunSample], with_fep: bool) -> Self {
+        let selected: Vec<&FepRunSample> =
+            samples.iter().filter(|s| s.with_fep == with_fep).collect();
+        let n = selected.len();
+        let resolved = selected.iter().filter(|s| s.resolved).count();
+        let tokens_per_task = if n == 0 {
+            None
+        } else {
+            Some(selected.iter().map(|s| s.tokens as f64).sum::<f64>() / n as f64)
+        };
+        let ci95 = wilson_interval(resolved, n);
+        Self {
+            n,
+            resolved,
+            attempted: n,
+            tokens_per_task,
+            resolved_rate: if n == 0 {
+                0.0
+            } else {
+                resolved as f64 / n as f64
+            },
+            ci95,
+            preliminary: n < MIN_N_FOR_CLAIM,
+            with_fep,
+        }
+    }
+
+    /// Render legible para informe/commit (n, Wilson, PRELIMINAR si n<30).
+    pub fn render_text(&self) -> String {
+        let label = if self.with_fep { "con FEP" } else { "sin FEP" };
+        let tokens = match self.tokens_per_task {
+            Some(t) => format!("{t:.1}"),
+            None => "n/d".to_string(),
+        };
+        let mut out = format!(
+            "  {label}: n={} · resueltas={}/{} ({}) · IC Wilson 95% [{}, {}] · tokens/tarea={tokens}",
+            self.n,
+            self.resolved,
+            self.attempted,
+            pct(self.resolved_rate),
+            pct(self.ci95.0),
+            pct(self.ci95.1),
+        );
+        if self.preliminary {
+            out.push_str(&format!(
+                " · ⚠ PRELIMINAR (n < {MIN_N_FOR_CLAIM}, Regla 12)"
+            ));
+        }
+        out
+    }
+}
+
+/// Comparación pareada con/sin FEP sobre la misma muestra (REQ-059).
+///
+/// La agregación SWE con/sin FEP **no** está completa hasta tener
+/// `n ≥ 30` por brazo (Regla 12): con menos, ambos lados se marcan
+/// PRELIMINAR y no se declara mejora.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FepComparison {
+    pub with_fep: FreeEnergyAggregate,
+    pub without_fep: FreeEnergyAggregate,
+}
+
+impl FepComparison {
+    pub fn from_samples(samples: &[FepRunSample]) -> Self {
+        Self {
+            with_fep: FreeEnergyAggregate::from_samples(samples, true),
+            without_fep: FreeEnergyAggregate::from_samples(samples, false),
+        }
+    }
+
+    /// `true` solo si ambos brazos tienen `n ≥ 30` (comparación completa).
+    pub fn complete(&self) -> bool {
+        !self.with_fep.preliminary && !self.without_fep.preliminary
+    }
+
+    pub fn render_text(&self) -> String {
+        let mut out = String::from("Comparación con/sin bucle FEP (misma muestra):\n");
+        out.push_str(&self.with_fep.render_text());
+        out.push('\n');
+        out.push_str(&self.without_fep.render_text());
+        out.push('\n');
+        if self.complete() {
+            out.push_str("  ✔ ambos brazos n ≥ 30: comparación completa.\n");
+        } else {
+            out.push_str(&format!(
+                "  ⚠ PRELIMINAR: se requiere n ≥ {MIN_N_FOR_CLAIM} por brazo para afirmar o refutar que la inferencia activa aporta (Regla 12).\n"
+            ));
+        }
+        out
+    }
+}
+
+/// Agrega `free_energy_trace.jsonl` (REQ-059): nº de pasos y VFE media.
+/// Devuelve `(n_pasos, vfe_media)`; `None` si el archivo no existe.
+pub fn aggregate_free_energy_trace(path: &std::path::Path) -> Option<(usize, Option<f64>)> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let mut n = 0usize;
+    let mut sum = 0.0f64;
+    let mut count_vfe = 0usize;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(line) {
+            n += 1;
+            if let Some(fe) = v.get("free_energy").and_then(|x| x.as_f64()) {
+                sum += fe;
+                count_vfe += 1;
+            }
+        }
+    }
+    if n == 0 {
+        return Some((0, None));
+    }
+    let mean = if count_vfe > 0 {
+        Some(sum / count_vfe as f64)
+    } else {
+        None
+    };
+    Some((n, mean))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -497,6 +653,62 @@ mod tests {
         let est = SweEstimate::from_report("run-1", &report(0, 10, 10));
         assert_eq!(est.end_to_end_rate, 0.0);
         assert_eq!(est.upper_bound_95, Some(0.3));
+    }
+
+    /// REQ-059: agregador con/sin FEP, Wilson y PRELIMINAR si n<30.
+    #[test]
+    fn fep_aggregate_uses_wilson_and_marks_preliminary() {
+        let samples: Vec<FepRunSample> = (0..10)
+            .map(|i| FepRunSample {
+                with_fep: i % 2 == 0,
+                resolved: i < 4,
+                tokens: 1000 + i * 10,
+            })
+            .collect();
+        let cmp = FepComparison::from_samples(&samples);
+        assert_eq!(cmp.with_fep.n, 5);
+        assert_eq!(cmp.without_fep.n, 5);
+        assert!(cmp.with_fep.preliminary, "n=5 < 30 debe ser PRELIMINAR");
+        assert!(cmp.without_fep.preliminary);
+        assert!(!cmp.complete());
+        let (lo, hi) = cmp.with_fep.ci95;
+        assert!(lo <= cmp.with_fep.resolved_rate && cmp.with_fep.resolved_rate <= hi);
+        assert!(cmp.with_fep.tokens_per_task.unwrap() > 0.0);
+        assert!(cmp.render_text().contains("PRELIMINAR"));
+    }
+
+    /// REQ-059: con n≥30 por brazo la comparación deja de ser PRELIMINAR.
+    #[test]
+    fn fep_comparison_complete_at_n30() {
+        let samples: Vec<FepRunSample> = (0..60)
+            .map(|i| FepRunSample {
+                with_fep: i < 30,
+                resolved: i % 3 == 0,
+                tokens: 2000,
+            })
+            .collect();
+        let cmp = FepComparison::from_samples(&samples);
+        assert!(cmp.complete(), "ambos brazos n=30 deben estar completos");
+        assert!(!cmp.with_fep.preliminary);
+        assert!(!cmp.without_fep.preliminary);
+    }
+
+    /// REQ-059: agregador de free_energy_trace.jsonl cuenta pasos y VFE media.
+    #[test]
+    fn aggregate_free_energy_trace_counts_steps() {
+        let dir = std::env::temp_dir().join(format!("lai_fep_trace_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("free_energy_trace.jsonl");
+        std::fs::write(
+            &path,
+            "{\"step\":1,\"free_energy\":1.5,\"expected_free_energy\":[0.1],\"eig\":[0.2],\"action\":0,\"timestamp\":\"t\"}\n{\"step\":2,\"free_energy\":2.5,\"expected_free_energy\":[0.1],\"eig\":[0.2],\"action\":1,\"timestamp\":\"t\"}\n",
+        )
+        .unwrap();
+        let (n, mean) = aggregate_free_energy_trace(&path).unwrap();
+        assert_eq!(n, 2);
+        assert!((mean.unwrap() - 2.0).abs() < 1e-9);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(aggregate_free_energy_trace(&dir.join("missing.jsonl")).is_none());
     }
 
     #[test]

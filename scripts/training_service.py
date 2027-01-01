@@ -28,6 +28,7 @@ import signal
 import subprocess
 import sys
 import time
+import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -411,15 +412,24 @@ def evaluate_pair(best_model: str, cand_model: str, guard: Path, tag: str) -> di
     summary = json.loads(merged.read_text(encoding="utf-8"))["summary"]
     problem = check_timeout_rate(summary)
     if problem:
-        raise RuntimeError(f"evaluación {tag} contaminada por timeouts: {problem}")
+        raise RuntimeError(f"evaluación {tag} rechazada: {problem}")
     return summary
 
 
 def check_timeout_rate(summary: dict, max_rate: float = 0.2) -> str | None:
-    """No se acepta una evaluación si un brazo tiene demasiados timeouts."""
+    """No se acepta una evaluación si un brazo tiene demasiados timeouts.
+
+    Fail-closed: un resumen ausente o malformado (None, brazo null) se rechaza
+    como evaluación inválida en vez de fallar con AttributeError (ciclo 30).
+    """
+    if not isinstance(summary, dict):
+        return f"resumen ausente o no-dict ({type(summary).__name__})"
     for arm in ("base", "adapted"):
-        n = summary.get(arm, {}).get("n") or 0
-        timeouts = summary.get(arm, {}).get("timeouts") or 0
+        arm_stats = summary.get(arm)
+        if not isinstance(arm_stats, dict):
+            return f"{arm}: resumen del brazo ausente o no-dict"
+        n = arm_stats.get("n") or 0
+        timeouts = arm_stats.get("timeouts") or 0
         if n and timeouts / n > max_rate:
             return f"{arm}: {timeouts}/{n} timeouts ({timeouts / n:.0%} > {max_rate:.0%})"
     return None
@@ -700,6 +710,8 @@ def baseline_trainable_params(state: dict) -> int | None:
         path = CANDIDATES / f"cycle_{cycle:04d}" / "metrics.json"
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):  # metrics.json null/corrupto
+                return None
             value = data.get("trainable_params")
             return int(value) if value else None
         except (OSError, ValueError, TypeError):
@@ -912,7 +924,8 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
     metrics_path = out_dir / "metrics.json"
     if metrics_path.exists():
         try:
-            train_metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+            loaded = json.loads(metrics_path.read_text(encoding="utf-8"))
+            train_metrics = loaded if isinstance(loaded, dict) else {}
         except ValueError:
             train_metrics = {}
     if code != 0:
@@ -947,7 +960,8 @@ def run_cycle(state: dict, args: argparse.Namespace) -> None:
 
     if metrics_path.exists():
         try:
-            train_metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+            loaded = json.loads(metrics_path.read_text(encoding="utf-8"))
+            train_metrics = loaded if isinstance(loaded, dict) else {}
         except ValueError:
             train_metrics = {}
     gguf = work / "adapter.gguf"
@@ -1228,9 +1242,13 @@ def main(argv: list[str] | None = None) -> int:
                 run_cycle(state, args)
             except Exception as exc:  # noqa: BLE001 - el servicio no debe morir por un ciclo
                 state["phase"] = "error"
-                state["last_error"] = str(exc)
+                # Regla 24: el mensaje basta para el estado, pero el traceback
+                # completo va al log para poder diagnosticar sin reproducir.
+                tb = traceback.format_exc()
+                state["last_error"] = f"{type(exc).__name__}: {exc}"
                 save_state(state)
-                log(f"ciclo falló: {exc}")
+                log(f"ciclo falló: {type(exc).__name__}: {exc}")
+                log(tb.rstrip())
                 payload = {
                     "type": "error",
                     "cycle": state.get("cycle"),

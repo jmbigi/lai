@@ -6,12 +6,10 @@
 
 | Cat | Nombre | Antes | Ahora | Δ |
 |---:|---|---:|---:|---:|
-| 1 | Comprensión del repositorio y contexto | 84 | 86 | +2 |
-| 5 | Tool calling y uso de herramientas | 84 | 88 | +4 |
-| 13 | Especialización con modelos pequeños | 60 | 62 | +2 |
+| 13 | Especialización con modelos pequeños | 62 | 65 | +3 |
+| 14 | Calidad de resolución SWE | 45 | 78 | +33 |
 
-- Media 79.8 · mín 45 · máx 89 · <80: 7 · <60: 1
-- Bloqueo declarado en categorías <60: [14] (cada una debe tener causa y condición de subida).
+- Media 81.6 · mín 65 · máx 89 · <80: 7 · <60: 0
 
 ## Roadmap
 

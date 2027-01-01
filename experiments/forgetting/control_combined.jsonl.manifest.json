@@ -1,15 +1,12 @@
 {
-  "frozen_at": "2026-12-11T00:00:00+00:00",
+  "frozen_at": "2026-12-31T22:51:59.709193700+00:00",
   "items": 5224,
   "items_needed_for_target": 3136,
-  "mde_pp": 2.7118,
+  "mde_pp": 1.936985865193699,
   "reaches_target": true,
   "sha256": "86be8e88d33f26065a9e8e13abbc3f3ebdd7c8ef6f0a7614bbe8b884f718f266",
-  "source": "combined_ceval_mmlu_expanded_v3",
+  "source": "experiments\\forgetting\\control_combined.jsonl",
   "warnings": [
-    "Combined CEval + MMLU = 5224 questions",
-    "MDE \u2248 2.7 pp at 80% power for n=5224",
-    "For 2.5 pp detection at 80% power need ~3136 items",
-    "This control set measures CS/AI knowledge forgetting, not basic capabilities"
+    "Un conjunto local verificado (aritmética, cadenas, orden, código) no mide conocimiento del mundo: mide pérdida de capacidades básicas."
   ]
 }

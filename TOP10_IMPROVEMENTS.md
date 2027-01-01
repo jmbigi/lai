@@ -23,9 +23,13 @@
 
 ---
 
-## 2. Ampliar Control Olvido a ≈3.136 Ítems — **Da Potencia Real a REQ-048**
+## 2. Ampliar Control Olvido a ≈3.136 Ítems — **Hecho (2026-12-11) para MMLU/C-Eval; queda lo agéntico**
 
-**Problema**: 400 ítems hoy → MDE ≈4 pp (80% potencia). Zhang et al. (2026) necesitaron 1.359 para detectar −2.4 pp. Para detectar 2.5 pp (umbral roadmap >1 pp) hacen falta **≈3.136 ítems** (cálculo conservador `forgetting_audit::items_needed_for_pp`). Juez LLM 144 ítems = 61:61, **no fiable** (rechaza modelo Pareto-superior).
+**Estado**: **RESUELTO parcialmente** — `experiments/forgetting/control_combined.jsonl` = **5.224 ítems de conocimiento real** (MMLU+C-Eval, commit `a9e1395`), SHA-256 `86be8e88…`, **MDE 1,94 pp ≤ 2,5** (≥ ≈3.136), verificado con `lai forgetting-baseline --write-manifest` (2026-12-31) y usado en 2 auditorías Deployable (`peft-toolcall` +5,34 pp, `peft-agentic-v2` +4,54 pp; `DOCS/MEDICION_OLVIDO_PEFT_TOOLCALL_2026-12-14.md`).
+
+**Pendiente**: dominios aún no curados (GPQA, HumanEval, MBPP, BigCodeBench, LiveCodeBench, SWE-bench subset, código propio lai) y la **suite agéntica de olvido**; `cmmlu_control.jsonl` vacío; paso 2.2 (`lai forgetting-curate`) sin implementar.
+
+**Problema original (contexto)**: 400 ítems → MDE ≈4 pp (80% potencia). Zhang et al. (2026) necesitaron 1.359 para detectar −2.4 pp. Juez LLM 144 ítems = 61:61, **no fiable** (rechaza modelo Pareto-superior).
 
 **Plan**:
 | Paso | Acción | Entregable | Tiempo |

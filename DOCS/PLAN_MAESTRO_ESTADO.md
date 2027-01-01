@@ -47,8 +47,8 @@ histórico de abajo:
 | Falta | Por qué | Herramienta ya lista |
 |---|---|---|
 | ~~Experimento especializado 0.5B vs 8B generalista~~ **Desbloqueado (2026-12-20)** | El backend ya es LoRA/QLoRA real (PEFT), no `llama-finetune`; v10 se midió en OOD (3/192 → 24/192, p=2,0e-05). Queda la comparación de tamaños con n suficiente | `experiments/especializacion/` · `DOCS/CAMBIOS_2026-12-20_*` |
-| **Auditoría de olvido a escala** | El control actual (400 ítems) tiene MDE≈4 pp; para detectar 2,5 pp hacen falta ≈3.136 ítems (REQ-048). Sin eso no se puede afirmar «sin olvido» con potencia | `forgetting_audit.rs` · `forgetting_control.rs` · `DOCS/PREREGISTRO_AUDITORIA_OLVIDO_PEFT_2026-12-14.md` |
-| **SWE n≥30 por configuración** | Los pilotos 0/5 (v10/3B/7B) quedaron invalidados como medición del modelo (binario obsoleto y bug de `working_dir`; `DOCS/MEDICION_SWE_SCAFFOLDS_2026-12-21.md`); sin medición válida. Regla 13 prohíbe registrar parciales; hace falta cómputo | `swebench/registry.jsonl` · `lai swe-estimate` |
+| ~~**Auditoría de olvido a escala**~~ **Resuelto (2026-12-11)** | `control_combined.jsonl` = 5.224 ítems de conocimiento real (MMLU+C-Eval), SHA-256 `86be8e88…`, MDE 1,94 pp ≤ 2,5 (commit `a9e1395`); 2 auditorías Deployable. Queda la suite agéntica de olvido (REQ-048) | `forgetting_audit.rs` · `forgetting_control.rs` · `DOCS/PREREGISTRO_AUDITORIA_OLVIDO_PEFT_2026-12-14.md` |
+| **SWE n≥30 por configuración** | Pilotos 0/5 invalidados (binario obsoleto y `working_dir`; `DOCS/MEDICION_SWE_SCAFFOLDS_2026-12-21.md`), pero **ya hay 1 medición válida (2026-12-30)**: `t5-focus-n30-confirm` 6/30 = 20,0 % [9,5–37,3]. Regla 13 prohíbe parciales; falta cómputo para más configuraciones | `swebench/registry.jsonl` · `lai swe-estimate` |
 | ~~**Medir la varianza del arnés**~~ **HECHO (2026-12-08)** | Dos A/B idénticos dieron 4/5 vs 2/5 y 2/5 vs 3/5. Medida: sd entre repeticiones de **11,5 pp** (clásico) y **23,1 pp** (jerárquico) | `experiments/varianza/` · `DOCS/VARIANZA_ARNES_2026-12-08.md` |
 | A/B con **n = 11 por brazo** (no 30 genérico) | Derivado de la sd medida: n = ((z_α+z_β)·sd/mde)² con sd = 23,1 pp y mde = 20 pp (α=0.05, potencia 0.8) → 11. Medición del jerárquico en curso (2026-12-08) con binario congelado; el A/B completo queda pendiente | `experiments/varianza/measure_variance.py` + `analyze_ab.py` |
 | Registrar el resultado del A/B en el ledger | Regla 13: cada corrida con su contexto | `swebench/registry.jsonl` |
@@ -168,8 +168,8 @@ Lo que falta: ejecutarla con tiempo de CPU suficiente (5 tareas × 2 variantes �
 | RAPL real | **Resuelto** el 2026-12-07: `chmod 0444` + regla udev `99-rapl-readable.rules`; el test `real_rapl_energy` mide energía real. El bug que lo hacía fallar era del propio test (bucle plegado a constante, 25 µs) |
 | Autoridad separada | requiere root/namespace (P0.5 prohíbe `sudo`) |
 | Verificación formal | **Resuelto parcialmente:** Dafny 4.11 ejecuta y discrimina (`good.dfy` SAFE, `bad.dfy` BLOCKED). TLA+/CROWN/Marabou no instalados |
-| Auditoría de olvido a escala | control de 400 ítems → MDE≈4 pp; para 2,5 pp hacen falta ≈3.136 ítems. Sin eso no se afirma «sin olvido» (REQ-048) |
-| SWE n≥30 | horas de cómputo; no se registran corridas parciales (Regla 13). Pilotos 0/5 invalidados como medición del modelo (sin medición válida) |
+| Auditoría de olvido a escala | **Resuelto (2026-12-11):** 5.224 ítems reales → MDE 1,94 pp; «sin olvido» se afirma con potencia en adaptadores auditados (REQ-048). Queda suite agéntica |
+| SWE n≥30 | horas de cómputo; no se registran corridas parciales (Regla 13). Pilotos 0/5 invalidados, pero **1 medición válida n=30** (2026-12-30, 6/30) |
 | Jerarquía e2e | A/B n=5 inconcluso; falta n≥30 o n derivado de la varianza medida |
 
 ---

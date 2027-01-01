@@ -51,9 +51,17 @@ con comparación emparejada base vs adaptado y prueba de McNemar exacta.
       entre dos corridas del mismo modelo con temperature=0.
 - [x] Umbral corregido: `--null-control` eleva el umbral efectivo al ruido
       medido, para no rechazar por ruido. Ver `DOCS/MEDICION_OLVIDO_2026-12-09.md`.
-- [ ] El conjunto de 400 ítems solo detecta olvido severo (MDE 7,0 pp). Para
-      2,5 pp hacen falta ≈3.136 ítems de conocimiento real: decisión del
-      operador (ampliar sintético o incorporar C-Eval/CMMLU).
+- [x] Potencia a escala: `experiments/forgetting/control_combined.jsonl` con
+      **5.224 ítems de conocimiento real** (MMLU+C-Eval, commit `a9e1395`,
+      2026-12-11), SHA-256 `86be8e88…`, MDE **1,94 pp** ≤ 2,5 (≈3.136
+      necesarios alcanzados). Verificado con `lai forgetting-baseline
+      --write-manifest` (2026-12-31) y usado en dos auditorías Deployable
+      (`peft-toolcall` +5,34 pp, `peft-agentic-v2` +4,54 pp). Ver
+      `DOCS/MEDICION_OLVIDO_PEFT_TOOLCALL_2026-12-14.md`.
+- [ ] Suite agéntica de olvido: el control actual es general (MMLU/C-Eval);
+      falta un conjunto de tareas agénticas propias (tool calling/agentes lai)
+      para auditar olvido en el dominio de despliegue. `cmmlu_control.jsonl`
+      sigue vacío (negativo registrado).
 
 ## Trazabilidad
 

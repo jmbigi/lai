@@ -34,30 +34,34 @@ bucle FEP en la misma muestra.
 
 ## Criterios de aceptación
 
-- [ ] El bucle real de agente (`auto` o `plan execute`) llama a
+- [x] El bucle real de agente (`auto` o `plan execute`) llama a
       `record_free_energy_step` y `append_free_energy_trace` en cada paso de
       inferencia activa (hoy sólo lo hacen tests).
-- [ ] `free_energy_trace.jsonl` se crea/anexa (nunca se trunca) cuando hay
+- [x] `free_energy_trace.jsonl` se crea/anexa (nunca se trunca) cuando hay
       `log_dir`; sin `log_dir` devuelve `false` visible, no un éxito falso.
-- [ ] Cada línea contiene `step`, `free_energy`, `expected_free_energy`, `eig`,
+- [x] Cada línea contiene `step`, `free_energy`, `expected_free_energy`, `eig`,
       `action` y `timestamp` (esquema ya emitido por la función).
-- [ ] Existe un agregador que calcula tokens/tarea y resueltas/intentadas con
+- [x] Existe un agregador que calcula tokens/tarea y resueltas/intentadas con
       denominador e IC Wilson 95 % (reutilizando `lai_rust/src/estimate.rs`),
       marcando `PRELIMINAR` si $n<30$ (Regla 12).
 - [ ] Comparación con/sin bucle FEP sobre la misma muestra, registrada sin
       presentar cifras externas como propias (Regla 11/Regla 12).
-- [ ] Test que puede fallar: sin `log_dir`, `append_free_energy_trace` devuelve
+      **Pendiente:** requiere corridas reales con/sin FEP; el agregador
+      `FepComparison` está listo pero `n < 30` por brazo ⇒ PRELIMINAR.
+- [x] Test que puede fallar: sin `log_dir`, `append_free_energy_trace` devuelve
       `false`; con `log_dir`, la línea existe y es JSON válido con los campos.
-- [ ] Se documenta que la agregación SWE con/sin FEP **no** está completa hasta
+- [x] Se documenta que la agregación SWE con/sin FEP **no** está completa hasta
       tener $n\ge30$ (no inflar estado).
 
 ## Trazabilidad
 
 - `lai_rust/src/telemetry.rs` — `record_free_energy_step`,
-  `append_free_energy_trace` (implementados y con tests), y su punto de llamada
-  pendiente en el bucle de agente (`REQ-059`).
+  `append_free_energy_trace` (implementados y con tests), **`current_log_dir`**
+  (helper para el llamador); llamador real en `commands.rs::cmd_auto`
+  (tras `select_tools` con Active Inference + por iteración del bucle).
 - `lai_rust/src/estimate.rs` — IC Wilson / cota de regla de tres para el
-  agregador SWE.
+  agregador SWE; **`FepRunSample`, `FreeEnergyAggregate`, `FepComparison`,
+  `aggregate_free_energy_trace`** (REQ-059, 2026-12-31).
 - `lai_rust/src/active_inference.rs` — `vfe_step`, `efe_plan`,
   `information_gain`, `one_step_efe` (productores de VFE/EFE/EIG por paso).
 - `swebench/registry.py` / `swebench/data/registry.jsonl` — registro de corridas
@@ -70,11 +74,14 @@ bucle FEP en la misma muestra.
 | Fecha | Comando | Resultado |
 |---|---|---|
 | 2026-12-23 | Lectura de `lai_rust/src/telemetry.rs` (`record_free_energy_step`, `append_free_energy_trace` y tests) | Funciones implementadas y probadas; sin llamador en el bucle de agente real. |
+| 2026-12-31 | `cargo test --lib fep_aggregate` / `fep_comparison` / `aggregate_free_energy_trace` / `free_energy_trace` | 6 tests OK: Wilson+PRELIMINAR n<30, completo n≥30, traza JSONL, no-op sin log_dir. Llamador real añadido en `cmd_auto`. |
 
 ## Notas
 
-- **Estado honesto:** implementado = emisión/append de traza + tests; falta =
-  llamada real desde `auto`/`plan` y agregación SWE con/sin FEP ($n\ge30$).
+- **Estado honesto (2026-12-31):** implementado = emisión/append de traza +
+  tests + **llamador real en `auto`** (Tool RAG con Active Inference) +
+  **agregador `FepComparison`** con Wilson/PRELIMINAR; falta = corridas reales
+  con/sin FEP hasta $n\ge30$ por brazo para afirmar o refutar mejora.
 - Regla 12: cualquier cifra de mejora debe ser estimación con denominador, IC
   Wilson 95 % y contexto; $n<30$ es PRELIMINAR.
 - Regla 14: la traza permite medir reducción de tokens; no se declara mejora sin

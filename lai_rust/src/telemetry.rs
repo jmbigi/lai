@@ -662,6 +662,16 @@ pub fn append_free_energy_trace(
     file.write_all(text.as_bytes()).is_ok()
 }
 
+/// `log_dir` configurado en la telemetría global (REQ-059).
+///
+/// Devuelve `None` si no hay telemetría inicializada o si `log_dir` no
+/// está puesto (`LAI_LOG_DIR`/`TelemetryConfig`): el llamador debe
+/// tratar `None` como «no escribir», igual que `append_free_energy_trace`.
+pub fn current_log_dir() -> Option<std::path::PathBuf> {
+    let guard = TELEMETRY.lock().ok()?;
+    guard.as_ref().and_then(|t| t.config.log_dir.clone())
+}
+
 pub fn end_task_span(task_id: &str, success: bool, duration: Duration, summary: &str) {
     with_telemetry(|t| {
         let event = TelemetryEvent {

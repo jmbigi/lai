@@ -276,6 +276,109 @@ pub fn one_step_efe(
     -expected_pref - information_gain(a, b, beliefs, action)
 }
 
+/// Resultado de la reducción bayesiana de hipótesis (REQ-057).
+///
+/// Ordena las hipótesis por evidencia (VFE acumulada sobre la secuencia de
+/// observaciones) y descarta de forma explícita las que no se justifican
+/// frente a la mejor. Determinista: misma entrada ⇒ mismo orden.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HypothesisReduction {
+    /// Índices de hipótesis supervivientes, mejor evidencia primero.
+    pub ordered: Vec<usize>,
+    /// Hipótesis descartadas con su VFE acumulada `(índice, vfe)`.
+    pub discarded: Vec<(usize, f64)>,
+    /// VFE acumulada por hipótesis (mismo orden que la entrada).
+    pub vfe_scores: Vec<f64>,
+    /// Número de observaciones usadas como evidencia.
+    pub n_observations: usize,
+    /// Índice de la hipótesis superviviente con mejor evidencia.
+    pub survivor: usize,
+}
+
+/// Reduce hipótesis por evidencia VFE acumulada (REQ-057).
+///
+/// Para cada `GenerativeMatrices` crea un motor, aplica `vfe_step` sobre
+/// `observations` y acumula la energía libre variacional. Ordena por VFE
+/// ascendente (menor = mejor ajuste) con empate por índice (determinista).
+///
+/// **Criterio de descarte pre-registrado (Regla 18):** una hipótesis se
+/// descarta si su VFE supera a la mejor en más del 10 % relativo (o 1.0
+/// absoluto si la mejor está cerca de cero). Hipótesis con evidencia
+/// equivalente **no** se descartan: sin evidencia de diferencia no hay
+/// poda arbitraria.
+///
+/// **No está integrada** en el bucle real de `auto`/`plan` (falta el
+/// llamador de REQ-056); es una función determinista con tests.
+#[cfg(feature = "active-inference")]
+pub fn reduce_hypotheses(
+    hypotheses: &[GenerativeMatrices],
+    observations: &[usize],
+) -> Result<HypothesisReduction, String> {
+    if hypotheses.len() < 2 {
+        return Err(format!(
+            "Se requieren >= 2 hipótesis para reducción bayesiana, hay {}",
+            hypotheses.len()
+        ));
+    }
+    if observations.is_empty() {
+        return Err("Se requiere al menos 1 observación como evidencia".to_string());
+    }
+
+    let mut vfe_scores = Vec::with_capacity(hypotheses.len());
+    for (i, matrices) in hypotheses.iter().enumerate() {
+        let mut engine = ActiveInferenceEngine::new(
+            matrices.a.clone(),
+            matrices.b.clone(),
+            matrices.c.clone(),
+            matrices.d.clone(),
+        )
+        .map_err(|e| format!("Hipótesis {i} inválida: {e}"))?;
+        for &obs in observations {
+            engine
+                .vfe_step(obs)
+                .map_err(|e| format!("Hipótesis {i}, observación {obs}: {e}"))?;
+        }
+        vfe_scores.push(engine.cumulative_free_energy());
+    }
+
+    // Orden determinista: VFE ascendente, empate por índice original.
+    let mut order: Vec<usize> = (0..hypotheses.len()).collect();
+    order.sort_by(|&a, &b| {
+        vfe_scores[a]
+            .partial_cmp(&vfe_scores[b])
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.cmp(&b))
+    });
+
+    let best = vfe_scores[order[0]];
+    // Umbral pre-registrado: 10 % peor que la mejor, o +1.0 absoluto
+    // cuando la mejor VFE está cerca de cero (evita umbral trivial).
+    let threshold = if best.abs() > 1.0 {
+        best * 1.10
+    } else {
+        best + 1.0
+    };
+
+    let mut ordered = Vec::new();
+    let mut discarded = Vec::new();
+    for &idx in &order {
+        if vfe_scores[idx] > threshold && !ordered.is_empty() {
+            discarded.push((idx, vfe_scores[idx]));
+        } else {
+            ordered.push(idx);
+        }
+    }
+
+    let survivor = ordered[0];
+    Ok(HypothesisReduction {
+        ordered,
+        discarded,
+        vfe_scores,
+        n_observations: observations.len(),
+        survivor,
+    })
+}
+
 /// Test T-maze causalidad epistémica (REQ-055).
 ///
 /// Entorno: 2 contextos (izq/der), 4 posiciones por contexto (start, cue, reward_izq, reward_der).
@@ -612,6 +715,100 @@ mod tests {
             engine.efe_plan(2).is_err(),
             "horizonte >1 debe declararse no implementado"
         );
+    }
+
+    /// REQ-057: una hipótesis que predice peor debe ser descartada;
+    /// falla si la reducción se sustituye por «quedarse con la primera».
+    #[test]
+    #[cfg(feature = "active-inference")]
+    fn reduction_discards_worse_hypothesis_not_first() {
+        // 2 estados, 2 obs, 1 acción. Observaciones siempre «0».
+        // H0 (primera): A predice mal obs 0 (p=0.1) → VFE alta.
+        // H1 (segunda): A predice bien obs 0 (p=0.9) → VFE baja.
+        let h_bad = GenerativeMatrices {
+            a: vec![vec![0.1, 0.1], vec![0.9, 0.9]],
+            b: vec![vec![vec![1.0, 0.0], vec![0.0, 1.0]]],
+            c: vec![0.0, 0.0],
+            d: vec![0.5, 0.5],
+        };
+        let h_good = GenerativeMatrices {
+            a: vec![vec![0.9, 0.9], vec![0.1, 0.1]],
+            b: vec![vec![vec![1.0, 0.0], vec![0.0, 1.0]]],
+            c: vec![0.0, 0.0],
+            d: vec![0.5, 0.5],
+        };
+        let observations = vec![0usize, 0, 0, 0, 0, 0, 0, 0];
+        let reduction = reduce_hypotheses(&[h_bad, h_good], &observations)
+            .expect("reducción debe funcionar con 2 hipótesis");
+        // Si se quedara con la primera, survivor sería 0 y este assert falla.
+        assert_eq!(
+            reduction.survivor, 1,
+            "la hipótesis que predice peor (índice 0) no debe sobrevivir"
+        );
+        assert!(
+            reduction.discarded.iter().any(|(i, _)| *i == 0),
+            "la hipótesis 0 debe aparecer en discarded"
+        );
+        assert!(reduction.vfe_scores[0] > reduction.vfe_scores[1]);
+        assert_eq!(reduction.n_observations, observations.len());
+    }
+
+    /// REQ-057: misma entrada ⇒ misma salida (determinismo).
+    #[test]
+    #[cfg(feature = "active-inference")]
+    fn reduction_is_deterministic() {
+        let h0 = GenerativeMatrices {
+            a: vec![vec![0.6, 0.4], vec![0.4, 0.6]],
+            b: vec![vec![vec![1.0, 0.0], vec![0.0, 1.0]]],
+            c: vec![0.0, 0.0],
+            d: vec![0.5, 0.5],
+        };
+        let h1 = GenerativeMatrices {
+            a: vec![vec![0.8, 0.2], vec![0.2, 0.8]],
+            b: vec![vec![vec![1.0, 0.0], vec![0.0, 1.0]]],
+            c: vec![0.0, 0.0],
+            d: vec![0.5, 0.5],
+        };
+        let observations = vec![0usize, 1, 0, 1];
+        let first = reduce_hypotheses(&[h0.clone(), h1.clone()], &observations).unwrap();
+        let second = reduce_hypotheses(&[h0, h1], &observations).unwrap();
+        assert_eq!(first, second, "misma entrada debe dar idéntico resultado");
+        assert_eq!(first.ordered.len() + first.discarded.len(), 2);
+    }
+
+    /// REQ-057: hipótesis con evidencia equivalente no se descartan
+    /// (sin descarte arbitrario).
+    #[test]
+    #[cfg(feature = "active-inference")]
+    fn reduction_keeps_equivalent_hypotheses() {
+        let h = GenerativeMatrices {
+            a: vec![vec![0.5, 0.5], vec![0.5, 0.5]],
+            b: vec![vec![vec![1.0, 0.0], vec![0.0, 1.0]]],
+            c: vec![0.0, 0.0],
+            d: vec![0.5, 0.5],
+        };
+        let observations = vec![0usize, 1, 0];
+        let reduction = reduce_hypotheses(&[h.clone(), h], &observations).unwrap();
+        assert_eq!(
+            reduction.ordered.len(),
+            2,
+            "hipótesis equivalentes no deben descartarse"
+        );
+        assert!(reduction.discarded.is_empty());
+    }
+
+    /// REQ-057: entradas inválidas se declaran, no se inventan resultados.
+    #[test]
+    #[cfg(feature = "active-inference")]
+    fn reduction_rejects_invalid_input() {
+        let h = GenerativeMatrices {
+            a: vec![vec![0.5, 0.5], vec![0.5, 0.5]],
+            b: vec![vec![vec![1.0, 0.0], vec![0.0, 1.0]]],
+            c: vec![0.0, 0.0],
+            d: vec![0.5, 0.5],
+        };
+        assert!(reduce_hypotheses(&[h.clone()], &[0]).is_err());
+        assert!(reduce_hypotheses(&[h.clone(), h.clone()], &[]).is_err());
     }
 
     /// EIG puro sin feature: información perfecta ⇒ EIG = H(estado).

@@ -115,3 +115,47 @@ def test_score_stats_are_computed():
     stats = result["score_stats"]
     assert 0 <= stats["min"] <= stats["mean"] <= stats["max"] <= 100
     assert stats["below_80"] == [n for n in range(1, 21) if result["scores"][str(n)] < 80]
+
+
+def test_service_without_registry_reports_missing_kpis(tmp_path):
+    """Regla 32: sin registry.jsonl/kpis.json se declara, no se inventan KPIs."""
+    pr = _load()
+    service = tmp_path / "service"
+    service.mkdir()
+    kpis, warnings = pr.service_kpis(service)
+    assert kpis == {}
+    assert any("registry.jsonl" in warning for warning in warnings)
+    # kpis.json sin registry: tampoco se confía en él (Regla 24).
+    (service / "kpis.json").write_text('{"cycles": 9}', encoding="utf-8")
+    kpis, warnings = pr.service_kpis(service)
+    assert kpis == {}
+    assert any("no registry.jsonl" in warning for warning in warnings)
+
+
+def test_kpis_are_recomputed_from_registry(tmp_path):
+    """Regla 32: con registry.jsonl los KPIs se recalculan aunque falte kpis.json."""
+    pr = _load()
+    import json as _json
+
+    service = tmp_path / "service"
+    service.mkdir()
+    from datetime import datetime, timezone
+
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+    rows = [
+        {"type": "cycle", "cycle": 31, "accepted": True, "at": stamp},
+        # fila sin "cycle": el snapshot no debe reventar (Regla 15)
+        {"type": "cycle", "accepted": True, "at": stamp},
+        {"type": "cycle", "cycle": 32, "accepted": False, "at": stamp},
+        {"type": "error", "at": stamp},
+    ]
+    (service / "registry.jsonl").write_text(
+        "\n".join(_json.dumps(row) for row in rows) + "\n", encoding="utf-8"
+    )
+    kpis, _warnings = pr.service_kpis(service)
+    assert kpis["cycles"] == 3
+    assert kpis["accepted"] == 2
+    assert kpis["rejected"] == 1
+    assert kpis["errors"] == 1
+    assert kpis["errors_24h"] == 1
+    assert kpis["last_accepted_cycle"] == 31

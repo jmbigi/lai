@@ -2406,6 +2406,9 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
 
     // Tool RAG + Active Inference integration (REQ-051, REQ-054, REQ-055)
     // Filters tools based on the task query using DeBERTa classifier + Active Inference
+    // REQ-059: guarda las métricas VFE/EFE/EIG de la selección para emitirlas
+    // como traza de energía libre en cada paso del bucle de agente.
+    let mut fep_selection: Option<crate::tool_rag::ToolSelection> = None;
     if tool_rag {
         println!("🧠 Tool RAG + Active Inference enabled: selecting tools for task...");
         let mut tool_rag_service =
@@ -2428,6 +2431,9 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
                     .map(|s| s.as_str())
                     .collect();
                 tool_schemas.retain(|t| selected_set.contains(t.name.as_str()));
+                if selection.used_active_inference {
+                    fep_selection = Some(selection);
+                }
             }
             Err(e) => {
                 eprintln!("⚠ Tool RAG selection failed: {e}. Using all tools.");
@@ -2675,20 +2681,27 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     // Opt-out: LAI_LOCALIZE=0. Acotado a 3.500 caracteres.
     let localization_block = {
         let use_hybrid = std::env::var("LAI_LOCALIZE_HYBRID")
-            .map(|v| !matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "false" | "off" | "no"))
+            .map(|v| {
+                !matches!(
+                    v.trim().to_ascii_lowercase().as_str(),
+                    "0" | "false" | "off" | "no"
+                )
+            })
             .unwrap_or(false);
-        let embed_base_url = std::env::var("LAI_EMBED_URL")
-            .unwrap_or_else(|_| "http://127.0.0.1:11434".to_string());
-        let embed_model = std::env::var("LAI_EMBED_MODEL")
-            .unwrap_or_else(|_| "nomic-embed-text".to_string());
+        let embed_base_url =
+            std::env::var("LAI_EMBED_URL").unwrap_or_else(|_| "http://127.0.0.1:11434".to_string());
+        let embed_model =
+            std::env::var("LAI_EMBED_MODEL").unwrap_or_else(|_| "nomic-embed-text".to_string());
 
         if use_hybrid {
             // Run hybrid localization in a blocking way (tokio runtime)
             let rt = tokio::runtime::Runtime::new().unwrap();
             rt.block_on(async {
-                let embed_client = crate::localizer::EmbeddingClient::new(&embed_base_url, &embed_model);
+                let embed_client =
+                    crate::localizer::EmbeddingClient::new(&embed_base_url, &embed_model);
                 let config = crate::localizer::LocalizerConfig::default();
-                let loc = crate::localizer::localize_hybrid(&cwd, task, 5, &config, &embed_client).await;
+                let loc =
+                    crate::localizer::localize_hybrid(&cwd, task, 5, &config, &embed_client).await;
                 crate::localizer::format_for_prompt(&loc, 3_500)
             })
         } else {
@@ -2697,7 +2710,9 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     };
     if !localization_block.is_empty() {
         if std::env::var("LAI_LOCALIZE_HYBRID").is_ok() {
-            println!("📍 Localizador híbrido (BM25 + embeddings RRF): se inyectan archivos candidatos.");
+            println!(
+                "📍 Localizador híbrido (BM25 + embeddings RRF): se inyectan archivos candidatos."
+            );
         } else {
             println!("📍 Localizador BM25: se inyectan archivos candidatos para la tarea.");
         }
@@ -2866,6 +2881,58 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
             iteration,
             total: max_iterations,
         });
+
+        // REQ-059: traza de energía libre por paso del bucle real (`auto`).
+        // Emite `record_free_energy_step` (evento) + `append_free_energy_trace`
+        // (`free_energy_trace.jsonl`) con los datos de la selección Active
+        // Inference. Sin selección FEP no hay paso de inferencia activa que
+        // registrar (no-op honesto). `action` = índice de la herramienta con
+        // mayor EIG entre las seleccionadas (0 si vacío).
+        if let Some(sel) = fep_selection.as_ref() {
+            let eig: Vec<f64> = sel
+                .selected_tools
+                .iter()
+                .map(|t| sel.eig_values.get(t).map(|&v| v as f64).unwrap_or(0.0))
+                .collect();
+            let efe: Vec<f64> = if sel.efe_values.len() == sel.selected_tools.len() {
+                sel.efe_values.clone()
+            } else {
+                vec![0.0; sel.selected_tools.len()]
+            };
+            // VFE del paso: EFE media de las herramientas seleccionadas
+            // (determinista; sin inventar valores cuando no hay datos).
+            let free_energy = if efe.is_empty() {
+                0.0
+            } else {
+                efe.iter().sum::<f64>() / efe.len() as f64
+            };
+            let action = eig
+                .iter()
+                .enumerate()
+                .max_by(|a, b| a.1.partial_cmp(b.1).unwrap_or(std::cmp::Ordering::Equal))
+                .map(|(i, _)| i)
+                .unwrap_or(0);
+            crate::telemetry::record_free_energy_step(
+                &task_id,
+                iteration as u64,
+                free_energy,
+                efe.clone(),
+                eig.clone(),
+                action,
+            );
+            let log_dir = crate::telemetry::current_log_dir();
+            let written = crate::telemetry::append_free_energy_trace(
+                log_dir.as_deref(),
+                iteration as u64,
+                free_energy,
+                &efe,
+                &eig,
+                action,
+            );
+            if log_dir.is_some() && !written {
+                eprintln!("⚠ free_energy_trace.jsonl: no se pudo anexar el paso {iteration}");
+            }
+        }
 
         // Iteration 1: Conditional bug specification refinement (only for bug tasks)
         // Before editing, ask the model to refine/clarify the bug specification
@@ -6752,10 +6819,7 @@ fn has_python_tests(cwd: &Path) -> bool {
                 if walk(&entry.path(), depth + 1) {
                     return true;
                 }
-            } else if file_type.is_file()
-                && name.starts_with("test_")
-                && name.ends_with(".py")
-            {
+            } else if file_type.is_file() && name.starts_with("test_") && name.ends_with(".py") {
                 return true;
             }
         }
@@ -13333,7 +13397,11 @@ fn find_matching_array_end(content: &str, start: usize) -> Option<usize> {
                 }
                 depth -= 1;
                 if depth == 0 {
-                    return if ch == ']' { Some(start + offset) } else { None };
+                    return if ch == ']' {
+                        Some(start + offset)
+                    } else {
+                        None
+                    };
                 }
             }
             _ => {}
@@ -13379,7 +13447,8 @@ fn extract_json_array(content: &str) -> Result<Vec<Value>, String> {
             return Ok(files);
         }
     }
-    let mut last_err = String::from("no se encontró un array JSON no vacío en la salida del modelo");
+    let mut last_err =
+        String::from("no se encontró un array JSON no vacío en la salida del modelo");
     for (start, ch) in content.char_indices() {
         if ch != '[' {
             continue;
@@ -13429,9 +13498,34 @@ fn strip_markdown_code_fence(relative: &Path, content: &str) -> String {
     let is_source = matches!(
         ext.as_deref(),
         Some(
-            "py" | "js" | "mjs" | "cjs" | "ts" | "tsx" | "jsx" | "rs" | "go" | "html"
-                | "htm" | "css" | "scss" | "sh" | "bash" | "json" | "toml" | "yaml" | "yml"
-                | "ini" | "cfg" | "c" | "h" | "cpp" | "hpp" | "java" | "rb" | "php" | "sql"
+            "py" | "js"
+                | "mjs"
+                | "cjs"
+                | "ts"
+                | "tsx"
+                | "jsx"
+                | "rs"
+                | "go"
+                | "html"
+                | "htm"
+                | "css"
+                | "scss"
+                | "sh"
+                | "bash"
+                | "json"
+                | "toml"
+                | "yaml"
+                | "yml"
+                | "ini"
+                | "cfg"
+                | "c"
+                | "h"
+                | "cpp"
+                | "hpp"
+                | "java"
+                | "rb"
+                | "php"
+                | "sql"
         )
     );
     if !is_source {
@@ -13505,12 +13599,8 @@ fn write_project_files(target: &Path, files: &[Value]) -> Result<Vec<String>, St
     for item in planned {
         let full_path = target.join(&item.relative);
         if let Some(parent) = full_path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| {
-                format!(
-                    "no se pudo crear el directorio {}: {e}",
-                    parent.display()
-                )
-            })?;
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("no se pudo crear el directorio {}: {e}", parent.display()))?;
         }
         let normalized = strip_markdown_code_fence(&item.relative, item.content);
         std::fs::write(&full_path, normalized)
@@ -13659,7 +13749,9 @@ Rules:
                     std::process::exit(1);
                 }
                 Err(err) => {
-                    eprintln!("❌ Project generation failed: could not parse project structure: {err}");
+                    eprintln!(
+                        "❌ Project generation failed: could not parse project structure: {err}"
+                    );
                     eprintln!("Raw output:\n{content}");
                     std::process::exit(1);
                 }
@@ -14155,9 +14247,7 @@ mod project_verification_tests {
                 serde_json::json!({"path": "a.py", "content": "x"}),
                 serde_json::json!({"path": "./a.py", "content": "y"}),
             ],
-            vec![
-                serde_json::json!({"path": "../escape_proyecto_test.py", "content": "x"}),
-            ],
+            vec![serde_json::json!({"path": "../escape_proyecto_test.py", "content": "x"})],
             vec![serde_json::json!({"path": "a.py"})],
             vec![serde_json::json!("no es objeto")],
         ];
@@ -14166,7 +14256,10 @@ mod project_verification_tests {
                 .expect_err(&format!("debió rechazar: {files:?}"));
             assert!(!err.is_empty());
         }
-        assert!(!dir.path().join("ok.py").exists(), "validación antes de escribir");
+        assert!(
+            !dir.path().join("ok.py").exists(),
+            "validación antes de escribir"
+        );
         assert!(!dir.path().join("bad.py").exists());
         assert!(!outside.exists(), "no debe escribir fuera del proyecto");
 
@@ -14175,7 +14268,10 @@ mod project_verification_tests {
             serde_json::json!({"path": "README.md", "content": "# Demo\n"}),
         ];
         let created = write_project_files(dir.path(), &files).unwrap();
-        assert_eq!(created, vec!["src/main.py".to_string(), "README.md".to_string()]);
+        assert_eq!(
+            created,
+            vec!["src/main.py".to_string(), "README.md".to_string()]
+        );
         assert_eq!(
             std::fs::read_to_string(dir.path().join("src/main.py")).unwrap(),
             "print('ok')\n"

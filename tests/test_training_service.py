@@ -216,6 +216,30 @@ def test_timeout_rate_guard_rejects_contaminated_eval():
     assert "base" in ts.check_timeout_rate(dirty)
 
 
+def test_timeout_rate_guard_rejects_malformed_summary():
+    """Regla 15: resumen null o brazo null → rechazo fail-closed, no AttributeError.
+
+    Reproduce el fallo del ciclo 30 ('NoneType' object has no attribute 'get').
+    """
+    ts = _load()
+    assert "no-dict" in (ts.check_timeout_rate(None) or "")
+    assert "no-dict" in (ts.check_timeout_rate("ok") or "")
+    assert "base" in (
+        ts.check_timeout_rate({"base": None, "adapted": {"n": 32, "timeouts": 0}}) or ""
+    )
+    assert "adapted" in (ts.check_timeout_rate({"base": {"n": 32, "timeouts": 0}}) or "")
+
+
+def test_baseline_trainable_params_tolerates_null_metrics(tmp_path, monkeypatch):
+    """Regla 15: metrics.json con `null` no revienta el ciclo."""
+    ts = _load()
+    monkeypatch.setattr(ts, "CANDIDATES", tmp_path)
+    cycle_dir = tmp_path / "cycle_0007"
+    cycle_dir.mkdir()
+    (cycle_dir / "metrics.json").write_text("null", encoding="utf-8")
+    assert ts.baseline_trainable_params({"best": {"cycle": 7}}) is None
+
+
 def test_calibration_appends_jsonl(tmp_path):
     ts = _load()
     import json

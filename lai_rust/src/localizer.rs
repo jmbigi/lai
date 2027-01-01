@@ -73,7 +73,10 @@ impl EmbeddingClient {
     /// Check if embeddings endpoint is available.
     pub async fn is_available(&self) -> bool {
         let url = format!("{}/api/tags", self.base_url);
-        self.client.get(&url).send().await
+        self.client
+            .get(&url)
+            .send()
+            .await
             .map(|r| r.status().is_success())
             .unwrap_or(false)
     }
@@ -113,7 +116,8 @@ fn rrf_fuse(
     // BM25 scores
     for (rank, hit) in bm25_ranked.iter().enumerate() {
         let score = 1.0 / (k + rank + 1) as f64;
-        scores.entry(hit.path.clone())
+        scores
+            .entry(hit.path.clone())
             .and_modify(|s| *s += score)
             .or_insert(score);
         path_to_hit.entry(hit.path.clone()).or_insert(hit.clone());
@@ -122,7 +126,8 @@ fn rrf_fuse(
     // Semantic scores
     for (rank, hit) in semantic_ranked.iter().enumerate() {
         let score = 1.0 / (k + rank + 1) as f64;
-        scores.entry(hit.path.clone())
+        scores
+            .entry(hit.path.clone())
             .and_modify(|s| *s += score)
             .or_insert(score);
         path_to_hit.entry(hit.path.clone()).or_insert(hit.clone());
@@ -132,7 +137,8 @@ fn rrf_fuse(
     let mut combined: Vec<(String, f64)> = scores.into_iter().collect();
     combined.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
 
-    combined.into_iter()
+    combined
+        .into_iter()
         .take(limit)
         .filter_map(|(path, _)| path_to_hit.remove(&path))
         .collect()
@@ -608,7 +614,11 @@ pub async fn localize_hybrid(
         }
     }
 
-    semantic_hits.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+    semantic_hits.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
 
     // Fuse with RRF (k=60 standard)
     let fused = rrf_fuse(&bm25_loc.files, &semantic_hits, 60, limit);

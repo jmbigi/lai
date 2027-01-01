@@ -873,7 +873,9 @@ impl SubAgentExecutor {
         };
         let edit_guidance = if matches!(
             node.task_class,
-            crate::routing::TaskClass::CodeEdit | crate::routing::TaskClass::General | crate::routing::TaskClass::ToolCalling
+            crate::routing::TaskClass::CodeEdit
+                | crate::routing::TaskClass::General
+                | crate::routing::TaskClass::ToolCalling
         ) {
             format!(
                 r#"

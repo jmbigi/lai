@@ -91,6 +91,10 @@ pub struct ToolSelection {
     pub eig_values: HashMap<String, f32>,
     /// Si se usó Active Inference para la selección
     pub used_active_inference: bool,
+    /// EFE por tool seleccionado (mismo orden que `selected_tools`); vacío
+    /// si no hubo inferencia activa. REQ-059: alimenta la telemetría VFE/EIG.
+    #[serde(default)]
+    pub efe_values: Vec<f64>,
 }
 
 /// Plan generado por Active Inference
@@ -202,14 +206,14 @@ impl ToolRAGService {
             // U = relevancia + 0.25 * EIG exacto en lugar de un umbral fijo.
             // El umbral descartaba casi todas las herramientas (0,47 de media
             // en el A/B n=80 de desarrollo). Se fija λ=0.25 antes del holdout.
-            let mut ranked: Vec<(String, f64, f64)> = crate::tool_rag::TOOL_LABELS
+            let mut ranked: Vec<(String, f64, f64, f64)> = crate::tool_rag::TOOL_LABELS
                 .iter()
                 .map(|tool| {
-                    let (eig, relevance, _efe) = Self::tool_eig_and_efe(query, tool);
-                    (tool.to_string(), relevance, eig)
+                    let (eig, relevance, efe) = Self::tool_eig_and_efe(query, tool);
+                    (tool.to_string(), relevance, eig, efe)
                 })
                 .collect();
-            for (tool, relevance, eig) in &ranked {
+            for (tool, relevance, eig, _) in &ranked {
                 eig_values.insert(tool.clone(), *eig as f32);
                 probabilities.insert(tool.clone(), *relevance as f32);
             }
@@ -222,7 +226,7 @@ impl ToolRAGService {
                     .then_with(|| a.0.cmp(&b.0))
             });
             let ai_k = self.config.max_tools.min(5);
-            for (tool, _, _) in ranked.into_iter().take(ai_k) {
+            for (tool, _, _, _) in ranked.into_iter().take(ai_k) {
                 if !selected.contains(&tool) {
                     selected.push(tool);
                 }
@@ -257,12 +261,23 @@ impl ToolRAGService {
             }
         }
 
+        // EFE por tool seleccionado (REQ-059): en el mismo orden que
+        // `selected_tools` para que la traza VFE/EIG sea alineable.
+        let mut efe_values = Vec::new();
+        if used_ai {
+            for tool in &final_selected {
+                let (_, _, efe) = Self::tool_eig_and_efe(query, tool);
+                efe_values.push(efe);
+            }
+        }
+
         Ok(ToolSelection {
             selected_tools: final_selected,
             filtered_tools: filtered,
             probabilities,
             eig_values,
             used_active_inference: used_ai,
+            efe_values,
         })
     }
 
