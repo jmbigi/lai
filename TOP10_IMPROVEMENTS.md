@@ -128,7 +128,7 @@
 
 **Problema**: `memory_store.rs` implementado (episódica, semántica, procedural, trabajo) pero **no integrado** en loop principal. Sin invalidación automática tras ediciones. Sin métricas hit-rate.
 
-**Estado (2027-01-01, parcial — `DOCS/CAMBIOS_2027-01-01_MEMORIA_TEMA15.md`)**: 8.1 loop `auto` ya integrado (pre-existente: `search_episodic_merged` + `record_episodic_memory`); 8.2 hecho sin `notify` (invalidación determinista `MemoryStore::invalidate_by_file_change` al editar archivos de la sesión, tag `file:<ruta>` / metadata `file`/`files`); 8.3 hecho (`MemoryLookup` en `telemetry.rs`, `aggregate_memory_hit_rate`, hit-rate por tier en `auto` y `lai metrics`). **Falta**: 8.1 `plan execute`, 8.4 evaluación 20 tasks con/sin memoria.
+**Estado (2027-01-01, parcial — `DOCS/CAMBIOS_2027-01-01_MEMORIA_TEMA15.md`)**: 8.1 loop `auto` ya integrado (pre-existente: `search_episodic_merged` + `record_episodic_memory`); 8.2 hecho sin `notify` (invalidación determinista `MemoryStore::invalidate_by_file_change` al editar archivos de la sesión, tag `file:<ruta>` / metadata `file`/`files`); 8.3 hecho (`MemoryLookup` en `telemetry.rs`, `aggregate_memory_hit_rate`, hit-rate por tier en `auto` y `lai metrics`). 8.1 completado también en `plan execute`/subagentes (2027-01-01, `DOCS/CAMBIOS_2027-01-01_MEMORIA_PLAN_EXECUTE.md`: consulta+inyección `query_episodic_memory_for_prompt` en hojas y replanificación, entrada episódica del plan, invalidación por ediciones de hojas). **Falta**: 8.4 evaluación 20 tasks con/sin memoria.
 
 **Plan**:
 | Paso | Acción | Entregable | Tiempo |

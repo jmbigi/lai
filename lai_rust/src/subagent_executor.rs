@@ -150,8 +150,19 @@ impl SubAgentExecutor {
         // acotado (nunca recorre ni borra el resto del workspace).
         let mut checkpoints: Vec<String> = Vec::new();
 
-        // Construir prompt para el subagente
-        let prompt = self.build_agent_prompt(node);
+        // Construir prompt para el subagente. Memoria episódica (REQ-040,
+        // Tema 15): recuerdos de sesiones previas del proyecto relevantes a
+        // esta hoja, inyectados como bloque marcado como dato no confiable.
+        // Opt-out: LAI_MEMORY_INJECT=0.
+        let mut prompt = self.build_agent_prompt(node);
+        if let Some(block) = subagent_memory_block(node, &task_id) {
+            prompt.push_str("\n\n");
+            prompt.push_str(&block);
+            println!(
+                "🧠 Memoria episódica (hoja {}): se inyectan recuerdos previos relevantes.",
+                node.id
+            );
+        }
         let available_tools = self.get_available_tools(node);
 
         let mut total_cost = ModelCost::default();
@@ -996,6 +1007,68 @@ fn tree_tool_budget(max_iterations: u32, leaf_count: usize) -> u32 {
         .saturating_mul(u32::try_from(leaf_count.max(1)).unwrap_or(u32::MAX))
 }
 
+/// Consulta la memoria episódica del proyecto para una hoja (`node.name` +
+/// `node.description`) y devuelve el bloque `<memoria_previa>` listo para
+/// añadir al prompt, o `None` sin store/hits/opt-out. Comparte la misma vía
+/// que `auto` y `plan execute` (`commands::query_episodic_memory_for_prompt`),
+/// de modo que la consulta también cuenta en la métrica hit-rate (REQ-040) y
+/// el contenido recuperado se marca como dato no confiable (P0.13).
+fn subagent_memory_block(node: &HierarchyNode, task_id: &str) -> Option<String> {
+    let inject = std::env::var("LAI_MEMORY_INJECT")
+        .map(|v| v.trim() != "0")
+        .unwrap_or(true);
+    if !inject {
+        return None;
+    }
+    let cwd = std::env::current_dir().ok()?;
+    let store = crate::memory_store::MemoryStore::new(&cwd).ok()?;
+    let query = format!("{} {}", node.name, node.description);
+    crate::commands::query_episodic_memory_for_prompt(&store, &query, task_id, 3).1
+}
+
+/// Rutas que una hoja tocó, extraídas de sus tool calls exitosos de escritura.
+/// Misma extracción que `commands::plan_step_snapshot_paths` (claves `path`,
+/// `file_path`, `target_file` y array `files`, normalizadas `\`→`/` y sin
+/// prefijo `./`), pero a partir del JSON de argumentos de los ToolCallRecord.
+/// Solo tools de escritura (`write_file|edit|replace_lines|apply_patch`) y
+/// solo llamadas con `success = true`; devuelve rutas únicas en orden.
+fn extract_edited_paths_from_tool_calls(tool_calls: &[ToolCallRecord]) -> Vec<String> {
+    const EDIT_TOOLS: [&str; 4] = ["write_file", "edit", "replace_lines", "apply_patch"];
+    let mut paths: Vec<String> = Vec::new();
+    for call in tool_calls {
+        if !call.success || !EDIT_TOOLS.contains(&call.tool.as_str()) {
+            continue;
+        }
+        let mut candidates: Vec<String> = Vec::new();
+        for key in ["path", "file_path", "target_file"] {
+            if let Some(s) = call.arguments.get(key).and_then(|v| v.as_str()) {
+                candidates.push(s.to_string());
+            }
+        }
+        if let Some(files) = call.arguments.get("files").and_then(|v| v.as_array()) {
+            for f in files {
+                if let Some(s) = f.as_str() {
+                    candidates.push(s.to_string());
+                }
+            }
+        }
+        for candidate in candidates {
+            let normalized = candidate.trim().replace('\\', "/");
+            let normalized = normalized
+                .strip_prefix("./")
+                .unwrap_or(&normalized)
+                .to_string();
+            if normalized.is_empty() {
+                continue;
+            }
+            if !paths.contains(&normalized) {
+                paths.push(normalized);
+            }
+        }
+    }
+    paths
+}
+
 pub async fn execute_tree(
     hierarchy: &mut crate::hierarchy::Hierarchy,
     registry: &crate::routing::ModelRegistry,
@@ -1035,6 +1108,9 @@ pub async fn execute_tree(
     let mut failed_node = None;
     let mut total_tool_calls = 0;
     let mut budget_error: Option<String> = None;
+    // Tema 15: archivos tocados por las hojas (tool calls de escritura
+    // exitosos), para invalidar memorias obsoletas al terminar el árbol.
+    let mut edited_files: Vec<String> = Vec::new();
     // `max_iterations` es el presupuesto POR HOJA; el total del árbol es la
     // suma de presupuestos de sus hojas. Antes se usaba como total global y dos
     // hojas de análisis (3 lecturas cada una) agotaban las 6 iteraciones antes
@@ -1109,6 +1185,12 @@ pub async fn execute_tree(
             let result = executor.execute_leaf(node).await?;
 
             total_tool_calls += result.tool_calls.len() as u32;
+
+            for path in extract_edited_paths_from_tool_calls(&result.tool_calls) {
+                if !edited_files.contains(&path) {
+                    edited_files.push(path);
+                }
+            }
 
             if let Some(decision_id) = adaptive_decision_id {
                 if let Some(adaptive_registry) = adaptive.as_mut() {
@@ -1195,6 +1277,30 @@ pub async fn execute_tree(
             hierarchy.root.aggregated_summary = Some(agg_result.summary);
             hierarchy.root.key_findings = Some(agg_result.key_findings);
             hierarchy.root.aggregation_confidence = Some(agg_result.confidence);
+        }
+    }
+
+    // Memoria episódica (REQ-040, Tema 15): las ediciones de las hojas vuelven
+    // obsoletos los recuerdos que referencian esos archivos. Se invalida una
+    // sola vez por ruta (idempotente) al final del árbol; cubre también el
+    // auto con plan estructurado, donde `session_edited` no ve ediciones de
+    // subagentes. Opt-out: LAI_MEMORY_INJECT=0.
+    if !edited_files.is_empty() {
+        let inject = std::env::var("LAI_MEMORY_INJECT")
+            .map(|v| v.trim() != "0")
+            .unwrap_or(true);
+        if inject {
+            if let Ok(cwd) = std::env::current_dir() {
+                if let Ok(store) = crate::memory_store::MemoryStore::new(&cwd) {
+                    let invalidated =
+                        crate::commands::invalidate_memories_for_edited(&store, &edited_files);
+                    if invalidated > 0 {
+                        println!(
+                            "🧠 Memoria: {invalidated} recuerdo(s) invalidado(s) por archivos editados."
+                        );
+                    }
+                }
+            }
         }
     }
 
@@ -1587,5 +1693,61 @@ mod leaf_guard_tests {
         let calls = tool_calls_from_message(&native);
         assert_eq!(calls.len(), 1);
         assert_eq!(calls[0].id, "native-1");
+    }
+}
+
+#[cfg(test)]
+mod memory_edit_tests {
+    use super::{extract_edited_paths_from_tool_calls, ToolCallRecord};
+
+    fn call(tool: &str, arguments: serde_json::Value, success: bool) -> ToolCallRecord {
+        ToolCallRecord {
+            tool: tool.to_string(),
+            arguments,
+            result: serde_json::Value::Null,
+            duration_ms: 1,
+            success,
+        }
+    }
+
+    #[test]
+    fn edited_paths_extracted_from_successful_write_tools_only() {
+        let calls = vec![
+            call("write_file", serde_json::json!({"path": "src\\a.rs"}), true),
+            call("edit", serde_json::json!({"file_path": "./b/c.rs"}), true),
+            call(
+                "replace_lines",
+                serde_json::json!({"target_file": "d.rs"}),
+                true,
+            ),
+            call(
+                "apply_patch",
+                serde_json::json!({"files": ["e.rs", "f.rs", "e.rs"]}),
+                true,
+            ),
+            call(
+                "run_command",
+                serde_json::json!({"path": "ignored.rs"}),
+                true,
+            ),
+            call(
+                "write_file",
+                serde_json::json!({"path": "failed.rs"}),
+                false,
+            ),
+            call("read_file", serde_json::json!({"path": "leido.rs"}), true),
+        ];
+        let paths = extract_edited_paths_from_tool_calls(&calls);
+        assert_eq!(
+            paths,
+            vec![
+                "src/a.rs".to_string(),
+                "b/c.rs".to_string(),
+                "d.rs".to_string(),
+                "e.rs".to_string(),
+                "f.rs".to_string()
+            ]
+        );
+        assert!(extract_edited_paths_from_tool_calls(&[]).is_empty());
     }
 }
