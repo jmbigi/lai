@@ -103,3 +103,25 @@ Consecuencias para lai (Reglas 17, 24, 25):
 primaria africana específica sobre técnicas de prueba de regresión para
 este tema; se declara en lugar de inventar la cita. Las cifras externas
 son contexto metodológico, nunca resultados de LAI.
+
+## Adición 2027-01-01 — Regla 39 (capacidad mínima de creación/edición de archivos)
+
+| Región | Organización / autores | Fuente (título, año, tipo) | Enlace | Uso en LAI |
+|---|---|---|---|---|
+| Europa (Francia) | EURECOM | *Who Should Own the Loop? Harness Decomposition for Small-Model Repository Repair* (2026, workshop ACM) | DOI 10.1145/3843282.3844442 | Arnés determinista hace viables a modelos 0.8B–31B; el 0.8B free-form nunca ejecuta la edición ya descrita → la Regla 39 exige edición real de extremo a extremo. |
+| EE. UU. | (preprint arXiv) | *Harness Leverage Across Model Size* (2026) | <https://arxiv.org/abs/2611.21407> | El arnés decide si la corrida deja artefacto en disco (127/357 celdas sin artefacto) → justifica medir el archivo en disco, no el texto. |
+| EE. UU. | (preprint arXiv) | *Small Coding Agents Fail at the Edit, Not the Search* (2026) | <https://arxiv.org/abs/2612.30224> | Escribir el fix es la pérdida dominante (57 % single-site vs 18 % multi-site) → el suelo de la regla es la edición, no la localización. |
+| EE. UU. | (preprint arXiv) | *Beyond Fluent Generation: CPU Reliability Benchmark for MCP-Style Tool Calling in Sub-2B SLMs* (2026) | <https://arxiv.org/abs/2609.07370> | Solo 5/1000 respuestas de Qwen2.5-0.5B parseables en JSON estricto → la fluidez no prueba la tool call ejecutable. |
+| África (Ghana) | KNUST / Sperixlabs | *Resilient Write: A Six-Layer Durable Write Surface for LLM Coding Agents* (2026, preprint) | <https://arxiv.org/abs/2604.10842> | Fallos de escritura de agentes en sesiones reales → la escritura de archivos necesita verificación y señal estructurada. |
+| Oriente Medio (EAU) | MBZUAI | *Jais 3: Introducing Arabic-centric Agentic AI* (2026, preprint técnico) | <https://arxiv.org/abs/2611.10224> | Entrenamiento agéntico con tool calls reales de lectura/escritura/edición → evidencia de que la capacidad de editar se entrena y se mide. |
+| Asia (Japón) | Fujitsu Research | *Kozuchi Agent: A Language-Agnostic Open-Weight Agent for Software Repair* (ASE 2026, revisado por pares) | DOI 10.1145/3832783.3834531 | Herramientas deterministas y edición guardada; fallo de capa de edición 0,20 % → un arnés con edición verificable es alcanzable en local. |
+| Latinoamérica (Brasil) | UFRGS (Reckers, Guimarães, Carro) | *Software Generation for Embedded Systems with Low-Cost LLMs: An Energy Evaluation Discussion* (J. Signal Process. Syst., 2026, revisado por pares) | DOI 10.1007/s11265-026-02000-0 | Pipeline multi-agente con LLMs locales pequeños y validador que ejecuta → la creación con modelos pequeños es viable con validación. |
+| Latinoamérica (Colombia) | Pontificia Universidad Javeriana (García Rodríguez) | *Implementation and benchmarking of local LLM agents* (2026, tesis) | <https://hdl.handle.net/10554/75060> | Prompting rígido sube completitud de tarea de 19,4 % a 55,6 % con Qwen-2.5-7B local → el arnés/prompt condiciona el éxito de la acción. |
+| Asia (India) | IIIT Hyderabad | *AutoSE* (2026, preprint) | <https://arxiv.org/abs/2612.41927> | 252 corridas, 642 tool calls, solo 13 resoluciones con modelos locales pequeños → la ejecución exitosa de acciones es el cuello de botella. |
+
+**Limitación declarada (Reglas 17/24/25):** las cifras externas son
+contexto, nunca resultados de LAI; la medición local (10 proyectos, 0
+archivos creados con el LoRA v13) es la evidencia propia que motiva la
+Regla 39. No se localizó fuente primaria africana adicional específica
+sobre creación de archivos con modelos pequeños fuera de la citada
+(Ghana): se declara en lugar de inventar la cita.
