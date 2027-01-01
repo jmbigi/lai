@@ -48,7 +48,7 @@ arreglos de código: `experiments/ai_challenges/` y `experiments/ai_knowledge/`
 <!-- GENERATED:STATS:START -->
 | Métrica | Valor |
 |---|---|
-| Subcomandos Rust | 42 |
+| Subcomandos Rust | 43 |
 | Herramientas del agente | 27 |
 <!-- GENERATED:STATS:END -->
 

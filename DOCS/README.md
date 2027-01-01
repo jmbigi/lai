@@ -234,6 +234,7 @@ describe what was true on their date.
 | [CAMBIOS_2026-12-31_SERVICIO_REGLA30_KPIS.md](CAMBIOS_2026-12-31_SERVICIO_REGLA30_KPIS.md) | Guards fail-closed del servicio Regla 30 + `service_kpis()` en progress_review; 33 tests, progress_review CUMPLE |
 | [CAMBIOS_2026-12-31_GENERACION_PROYECTOS_ROBUSTA.md](CAMBIOS_2026-12-31_GENERACION_PROYECTOS_ROBUSTA.md) | Cambio de generación robusta de proyectos (antes/después, evidencia local) |
 | [CAMBIOS_2026-12-31_REQ057_059_ACTIVE_INFERENCE.md](CAMBIOS_2026-12-31_REQ057_059_ACTIVE_INFERENCE.md) | REQ-057/059 inferencia activa: `reduce_hypotheses` (VFE, 5 tests) + telemetría VFE/EIG en `cmd_auto` (Wilson 95% CI, PRELIMINAR si n<30) |
+| [CAMBIOS_2027-01-01_CONFIG_CLI.md](CAMBIOS_2027-01-01_CONFIG_CLI.md) | Paridad CLI (Tema 1): `lai config` portado a Rust (get/set/list/edit, `./.lai/config.json` o `--global`), 6 tests, texto obsoleto del roadmap corregido con evidencia de `lai --help` |
 | [CAMBIOS_2026-12-31_REGLA38_MEJORA_ACUMULATIVA.md](CAMBIOS_2026-12-31_REGLA38_MEJORA_ACUMULATIVA.md) | Regla 38 — mejora acumulativa con verificación permanente (anti-regresión): toda corrección deja un check que falla antes/pasa después; numeración 1–38, 6 docs + checker actualizados |
 | [PREREGISTRO_V12_LOCAL_2026-12-31.md](PREREGISTRO_V12_LOCAL_2026-12-31.md) | Pre-registro de la corrida local v12 (tool-call, misma vara) |
 | [PREREGISTRO_LORA_V13_2026-12-31.md](PREREGISTRO_LORA_V13_2026-12-31.md) | Pre-registro LoRA v13 (flywheel_v10, 174 filas, lr 1e-4, early stopping): criterio A1–A4 de no-regresión antes de entrenar (Reglas 17/18/34) |
@@ -243,6 +244,7 @@ describe what was true on their date.
 | [PREREGISTRO_JERARQUICA_H9_2026-12-30.md](PREREGISTRO_JERARQUICA_H9_2026-12-30.md) | Pre-registro H9: planificación jerárquica (Reglas 15/18) |
 | [PREREGISTRO_EDICION_H10_2026-12-30.md](PREREGISTRO_EDICION_H10_2026-12-30.md) | Pre-registro H10: edición de código con modelo local (Reglas 15/18) |
 | [REVISION_PROGRESO_2026-12-31.md](REVISION_PROGRESO_2026-12-31.md) | Revisión de progreso 2026-12-31 (Regla 32): 26 temas, KPIs servicio, CUMPLE |
+| [REVISION_PROGRESO_2027-01-01.md](REVISION_PROGRESO_2027-01-01.md) | Revisión de progreso 2027-01-01 (Regla 32): 26 temas, KPIs servicio, CUMPLE |
 | [MEDICION_T1E_2026-12-25.md](MEDICION_T1E_2026-12-25.md) | T1e: consolidar 3 self-tests; Dev6 **0/6 resueltas**, 5/6 parches; ningún candidato pasa ningún self-test; Gate C falla, no n=29 |
 | [CAMBIOS_2026-12-25_T1E.md](CAMBIOS_2026-12-25_T1E.md) | Cambio del arnés T1e (consolidación de self-tests) y su medición; sin cambios de producto |
 | [CAMBIOS_2026-12-23_DESAFIOS_IA.md](CAMBIOS_2026-12-23_DESAFIOS_IA.md) | Banco ejecutable de desafíos de IA, dataset y evaluación base vs adaptador (piloto) |

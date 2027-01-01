@@ -421,6 +421,17 @@ enum Commands {
         )]
         need_mb: Option<u64>,
     },
+    /// Manage configuration (./.lai/config.json, ~/.lai/config.json with --global)
+    Config {
+        /// Action: get, set, list, edit
+        action: String,
+        /// Config key (required for get/set)
+        key: Option<String>,
+        /// Value to store (set); parsed as JSON when it starts with '{'
+        value: Option<String>,
+        #[arg(long, help = "Use the global config (~/.lai/config.json)")]
+        global: bool,
+    },
     /// Launch Terminal UI (diff viewer, file tree, chat, tool log)
     Tui,
     /// Start MCP server for tool exposure to Cursor/Cline/Claude Code
@@ -1184,6 +1195,15 @@ async fn main() -> anyhow::Result<()> {
             need_mb,
         }) => {
             cmd_doctor(json, need_mb, strict, &cli.model, &cli.base_url).await?;
+        }
+        // Paridad CLI con el legado Python (Tema 1 del roadmap)
+        Some(Commands::Config {
+            action,
+            key,
+            value,
+            global,
+        }) => {
+            commands::cmd_config(&action, key.as_deref(), value.as_deref(), global)?;
         }
         // REQ-046: Interfaz de usuario terminal (TUI)
         Some(Commands::Tui) => {

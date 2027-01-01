@@ -15130,3 +15130,185 @@ mod repair_and_verify_tests {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Paridad CLI con el legado Python: `lai config` (Tema 1 del roadmap).
+// Operación determinista de solo datos; no genera con modelo (Regla 4 no
+// aplica). Especificación primaria: `lai.py::config_cmd` (líneas 2416-2433).
+// ---------------------------------------------------------------------------
+
+/// Ruta del archivo de configuración: `./.lai/config.json` (proyecto) o
+/// `~/.lai/config.json` con `--global`, igual que el CLI Python legado.
+pub fn config_path(global: bool) -> std::path::PathBuf {
+    if global {
+        dirs::home_dir()
+            .unwrap_or_else(std::env::temp_dir)
+            .join(".lai")
+            .join("config.json")
+    } else {
+        std::path::Path::new(".lai").join("config.json")
+    }
+}
+
+/// Carga el mapa de configuración; objeto vacío si el archivo no existe o
+/// está en blanco.
+fn load_config_map(
+    path: &std::path::Path,
+) -> anyhow::Result<serde_json::Map<String, serde_json::Value>> {
+    if !path.exists() {
+        return Ok(serde_json::Map::new());
+    }
+    let text = std::fs::read_to_string(path)?;
+    if text.trim().is_empty() {
+        return Ok(serde_json::Map::new());
+    }
+    match serde_json::from_str::<serde_json::Value>(&text) {
+        Ok(serde_json::Value::Object(map)) => Ok(map),
+        Ok(_) => anyhow::bail!("{} debe contener un objeto JSON", path.display()),
+        Err(e) => anyhow::bail!("config inválido en {}: {e}", path.display()),
+    }
+}
+
+/// Núcleo testeable de `lai config`: aplica la acción sobre `path` y devuelve
+/// la salida estándar. Acciones: `get`, `set`, `list`, `edit`.
+pub fn config_action(
+    path: &std::path::Path,
+    action: &str,
+    key: Option<&str>,
+    value: Option<&str>,
+) -> anyhow::Result<String> {
+    let mut config = load_config_map(path)?;
+    match action {
+        "get" => {
+            let key = key.ok_or_else(|| anyhow::anyhow!("get requiere <key>"))?;
+            // Paridad con el legado: clave ausente ⇒ objeto vacío.
+            let out = config
+                .get(key)
+                .cloned()
+                .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
+            Ok(serde_json::to_string_pretty(&out)?)
+        }
+        "set" => {
+            let key = key.ok_or_else(|| anyhow::anyhow!("set requiere <key>"))?;
+            let raw = value.ok_or_else(|| anyhow::anyhow!("set requiere <value>"))?;
+            // Paridad: JSON si empieza por '{', cadena literal en caso contrario.
+            let parsed = if raw.starts_with('{') {
+                serde_json::from_str::<serde_json::Value>(raw)
+                    .map_err(|e| anyhow::anyhow!("value no es JSON válido: {e}"))?
+            } else {
+                serde_json::Value::String(raw.to_string())
+            };
+            config.insert(key.to_string(), parsed);
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            let text = serde_json::to_string_pretty(&serde_json::Value::Object(config))?;
+            std::fs::write(path, text)?;
+            Ok(format!("set {key} guardado en {}", path.display()))
+        }
+        "list" => Ok(serde_json::to_string_pretty(&serde_json::Value::Object(
+            config,
+        ))?),
+        "edit" => {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            if !path.exists() {
+                std::fs::write(path, "{}")?;
+            }
+            let editor = std::env::var("EDITOR").unwrap_or_else(|_| {
+                if cfg!(windows) {
+                    "notepad".to_string()
+                } else {
+                    "vi".to_string()
+                }
+            });
+            let status = std::process::Command::new(&editor).arg(path).status()?;
+            if !status.success() {
+                anyhow::bail!("editor '{editor}' terminó con {status}");
+            }
+            Ok(format!("editado {}", path.display()))
+        }
+        other => anyhow::bail!("acción desconocida '{other}' (esperado: get, set, list, edit)"),
+    }
+}
+
+/// `lai config <get|set|list|edit> [key] [value] [--global]`.
+pub fn cmd_config(
+    action: &str,
+    key: Option<&str>,
+    value: Option<&str>,
+    global: bool,
+) -> anyhow::Result<()> {
+    let path = config_path(global);
+    let output = config_action(&path, action, key, value)?;
+    println!("{output}");
+    Ok(())
+}
+
+#[cfg(test)]
+mod config_cmd_tests {
+    use super::{config_action, config_path};
+
+    #[test]
+    fn set_then_get_roundtrip() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        config_action(&path, "set", Some("model"), Some("qwen3-8b")).unwrap();
+        let out = config_action(&path, "get", Some("model"), None).unwrap();
+        assert_eq!(out, "\"qwen3-8b\"");
+    }
+
+    #[test]
+    fn set_parses_json_object_values() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        config_action(&path, "set", Some("routing"), Some("{\"tier\": 2}")).unwrap();
+        let out = config_action(&path, "get", Some("routing"), None).unwrap();
+        assert!(out.contains("\"tier\": 2"));
+    }
+
+    #[test]
+    fn list_shows_all_keys_and_missing_get_is_empty_object() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        config_action(&path, "set", Some("a"), Some("1")).unwrap();
+        config_action(&path, "set", Some("b"), Some("2")).unwrap();
+        let out = config_action(&path, "list", None, None).unwrap();
+        assert!(out.contains("\"a\": \"1\""));
+        assert!(out.contains("\"b\": \"2\""));
+        let missing = config_action(&path, "get", Some("nope"), None).unwrap();
+        assert_eq!(missing, "{}");
+    }
+
+    #[test]
+    fn errors_on_missing_key_value_and_unknown_action() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        assert!(config_action(&path, "get", None, None).is_err());
+        assert!(config_action(&path, "set", Some("k"), None).is_err());
+        assert!(config_action(&path, "set", None, Some("v")).is_err());
+        assert!(config_action(&path, "delete", Some("k"), None).is_err());
+        // `set` con JSON malformado (empieza por '{' pero no cierra).
+        assert!(config_action(&path, "set", Some("k"), Some("{\"roto\"")).is_err());
+    }
+
+    #[test]
+    fn invalid_config_file_is_reported_but_blank_is_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        std::fs::write(&path, "no-json").unwrap();
+        assert!(config_action(&path, "list", None, None).is_err());
+        std::fs::write(&path, "").unwrap();
+        let out = config_action(&path, "list", None, None).unwrap();
+        assert_eq!(out, "{}");
+    }
+
+    #[test]
+    fn global_path_uses_home_dot_lai_and_local_uses_project() {
+        let global = config_path(true);
+        assert!(global.to_string_lossy().contains(".lai"));
+        let local = config_path(false);
+        assert!(local.ends_with(std::path::Path::new(".lai").join("config.json")));
+    }
+}
