@@ -9,6 +9,9 @@ pesos del adaptador **no** se versionan (35 MB); se regeneran con
 | `training-lora-r16.json` | Métricas de entrenamiento: configuración, pérdida, runtime, RSS, hashes |
 | `lora-base.json` | Evaluación del modelo base: 12 tareas heldout + control de olvido |
 | `lora-r16.json` | Evaluación del adaptador y comparación McNemar contra la base |
+| `training-lora-v13-flywheel.json` | v13 (2027-01-01): métricas de entrenamiento sobre `flywheel_v10_train.jsonl` (174 filas, lr 1e-4, 3 épocas) |
+| `lora-base-20261231.json` | v13: evaluación base del mismo día (11/12 heldout, control 27/100) |
+| `lora-v13-flywheel.json` | v13: evaluación del adaptador y comparación McNemar vs base (11/12 = 11/12, gained 1/lost 1, p=1,0) |
 
 Procedencia:
 
