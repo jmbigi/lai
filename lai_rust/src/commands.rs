@@ -9529,6 +9529,64 @@ fn extract_fenced_code(response: &str) -> Option<String> {
 
 /// Construye el prompt de reparación con el archivo completo, el error real y
 /// la retroalimentación del intento anterior (Reflexion / Aider lint-test).
+/// REQ-056: bucle real de proposición y refutación de modelos del mundo
+/// con un LLM local (subcomando `lai hypothesize`).
+///
+/// Endpoint local verificado antes de llamar (Regla 4). Imprime EFE,
+/// veredicto y evidencia acumulada.
+#[cfg(feature = "active-inference")]
+pub async fn cmd_hypothesize(
+    tarea: &str,
+    observe: Option<usize>,
+    max_rounds: u32,
+    model: &str,
+    base_url: &str,
+    allow_remote: bool,
+) {
+    use crate::world_model::{LocalProposer, Verdict};
+
+    let mut llm =
+        LlmClient::new(base_url.to_string(), model.to_string()).with_allow_remote(allow_remote);
+    if let Err(error) = llm.check_endpoint() {
+        eprintln!("No se pudo verificar el endpoint local (Regla 4): {error}");
+        return;
+    }
+    let mut proposer = LocalProposer { llm: &mut llm };
+    let result =
+        match crate::world_model::run_world_model_loop(&mut proposer, tarea, observe, max_rounds)
+            .await
+        {
+            Ok(result) => result,
+            Err(error) => {
+                eprintln!("Bucle REQ-056 falló: {error}");
+                return;
+            }
+        };
+
+    println!("Rondas ejecutadas: {}", result.rounds);
+    println!("EFE por acción (horizonte 1): {:?}", result.efe);
+    match &result.verdict {
+        Verdict::Aceptado { vfe } => {
+            println!("✅ Modelo ACEPTADO (VFE acumulada {vfe:.4})");
+        }
+        Verdict::Refutado { .. } => {
+            println!("❌ Modelo REFUTADO: {}", result.verdict.describe());
+        }
+        Verdict::Rechazado { error } => {
+            println!("🛑 Modelo RECHAZADO (nunca aceptado): {error}");
+        }
+        Verdict::SinEvidencia => {
+            println!("ℹ️  Modelo válido sin observación: sin veredicto de refutación");
+        }
+    }
+    if !result.evidencia.is_empty() {
+        println!("Evidencia acumulada:");
+        for item in &result.evidencia {
+            println!("  - {item}");
+        }
+    }
+}
+
 fn build_repair_prompt(
     file: &str,
     original: &str,

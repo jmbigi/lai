@@ -6,7 +6,7 @@
 //! - Friston et al. (2015) "Active Inference, epistemic value, and vicarious trial and error"
 //! - Da Costa et al. (2020) "Active inference on discrete state-spaces", J. Math. Psych. 99. DOI: 10.1016/j.jmp.2020.102447
 //! - Champion et al. (2025) "A concise mathematical description of active inference in discrete time"
-//! - Wen (2025) "World Model Proposal and Iterative Falsification with LLMs and Active Inference", arXiv:2512.21129
+//! - Friston, Da Costa, Tschantz, Heins, Buckley, Verbelen & Parr (2025) "Active inference and artificial reasoning", arXiv:2512.21129 (antes atribuido a "Wen (2025)" por error; corregido 2027-01-01)
 
 #[cfg(feature = "active-inference")]
 use elara_active_inference::{Agent, GenerativeModel, InferenceResult};
@@ -177,6 +177,92 @@ pub struct GenerativeMatrices {
     pub b: Vec<Vec<Vec<f64>>>,
     pub c: Vec<f64>,
     pub d: Vec<f64>,
+}
+
+impl GenerativeMatrices {
+    /// Construye y valida las matrices (REQ-056: una propuesta con
+    /// dimensiones inválidas se rechaza aquí con error explícito antes de
+    /// tocar el motor).
+    pub fn new(
+        a: Vec<Vec<f64>>,
+        b: Vec<Vec<Vec<f64>>>,
+        c: Vec<f64>,
+        d: Vec<f64>,
+    ) -> Result<Self, String> {
+        let matrices = Self { a, b, c, d };
+        matrices.validate()?;
+        Ok(matrices)
+    }
+
+    /// Valida dimensiones, dominio numérico y normalizabilidad.
+    pub fn validate(&self) -> Result<(), String> {
+        let num_obs = self.c.len();
+        let num_states = self.d.len();
+        if num_obs == 0 || num_states == 0 {
+            return Err("GenerativeMatrices: c y d no pueden estar vacíos".into());
+        }
+        if self.a.len() != num_obs {
+            return Err(format!(
+                "GenerativeMatrices: a tiene {} filas y c {num_obs} observaciones",
+                self.a.len()
+            ));
+        }
+        for (i, row) in self.a.iter().enumerate() {
+            if row.len() != num_states {
+                return Err(format!(
+                    "GenerativeMatrices: fila {i} de a tiene {} estados y d {num_states}",
+                    row.len()
+                ));
+            }
+            for &p in row {
+                if !p.is_finite() || p < 0.0 {
+                    return Err(format!(
+                        "GenerativeMatrices: valor no finito/negativo en a[{i}]: {p}"
+                    ));
+                }
+            }
+        }
+        for (i, matrix) in self.b.iter().enumerate() {
+            if matrix.len() != num_states {
+                return Err(format!(
+                    "GenerativeMatrices: B[{i}] tiene {} filas y d {num_states}",
+                    matrix.len()
+                ));
+            }
+            for row in matrix {
+                if row.len() != num_states {
+                    return Err(format!(
+                        "GenerativeMatrices: B[{i}] tiene columnas de {} y d {num_states}",
+                        row.len()
+                    ));
+                }
+                for &p in row {
+                    if !p.is_finite() || p < 0.0 {
+                        return Err(format!(
+                            "GenerativeMatrices: valor no finito/negativo en B[{i}]: {p}"
+                        ));
+                    }
+                }
+            }
+        }
+        for &p in self.c.iter().chain(self.d.iter()) {
+            if !p.is_finite() {
+                return Err(format!("GenerativeMatrices: valor no finito en c/d: {p}"));
+            }
+        }
+        for state in 0..num_states {
+            let sum: f64 = self.a.iter().map(|row| row[state]).sum();
+            if sum <= 0.0 {
+                return Err(format!(
+                    "GenerativeMatrices: columna {state} de a suma {sum} (sin masa observable)"
+                ));
+            }
+        }
+        if self.d.iter().sum::<f64>() <= 0.0 {
+            return Err("GenerativeMatrices: d suma 0".into());
+        }
+        Ok(())
+    }
 }
 
 /// Entropía de Shannon (nats) de una distribución; ignora ceros.

@@ -40,7 +40,7 @@
 | REQ-053 | Protocolo QLoRA de 4 bits para equipos de 4–8 GB | Borrador | P1 |
 | REQ-054 | Tablero de 20 categorías para programación autónoma avanzada | Implementado | P1 |
 | REQ-055 | Localización determinista evaluable offline con prior de ruta | Implementado | P1 |
-| REQ-056 | LLM como proponente de modelos del mundo con refutación | Borrador | P1 |
+| REQ-056 | LLM como proponente de modelos del mundo con refutación | Implementado | P1 |
 | REQ-057 | Reducción de modelos bayesiana sobre hipótesis del LLM | Borrador | P1 |
 | REQ-058 | Router de reparación por ganancia de información esperada (EIG) | Borrador | P1 |
 | REQ-059 | Métricas de VFE/EIG en telemetría y registro SWE | Borrador | P1 |

@@ -367,6 +367,19 @@ enum Commands {
         #[arg(long, default_value = "3", help = "Max repair attempts")]
         max_attempts: u32,
     },
+    /// Propose a world model with a local LLM and refute it against observed evidence (REQ-056)
+    #[cfg(feature = "active-inference")]
+    Hypothesize {
+        #[arg(help = "Task described in natural language")]
+        tarea: String,
+        #[arg(
+            long,
+            help = "Observed evidence index (0..num_obs-1) to refute/refine against"
+        )]
+        observe: Option<usize>,
+        #[arg(long, default_value = "3", help = "Max proposal/refutation rounds")]
+        max_rounds: u32,
+    },
     /// Checkpoint management
     Checkpoint {
         #[command(subcommand)]
@@ -1156,6 +1169,22 @@ async fn main() -> anyhow::Result<()> {
                 &file,
                 error.as_deref(),
                 max_attempts,
+                &cli.model,
+                &cli.base_url,
+                cli.allow_remote,
+            )
+            .await;
+        }
+        #[cfg(feature = "active-inference")]
+        Some(Commands::Hypothesize {
+            tarea,
+            observe,
+            max_rounds,
+        }) => {
+            commands::cmd_hypothesize(
+                &tarea,
+                observe,
+                max_rounds,
                 &cli.model,
                 &cli.base_url,
                 cli.allow_remote,

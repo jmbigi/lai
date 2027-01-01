@@ -109,4 +109,8 @@ pub mod verification_cache;
 pub mod verification_engine;
 pub mod verify_clean;
 pub mod verify_signing;
+/// REQ-056: bucle LLM proponente de modelos del mundo (requiere el motor
+/// de inferencia activa `active-inference`, que es el que lo hace real).
+#[cfg(feature = "active-inference")]
+pub mod world_model;
 pub mod write_scope;

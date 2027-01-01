@@ -180,6 +180,7 @@ rust-check:
 # (semilla fija), n=200. Tarda ~16 s; se ejecuta como parte de `check`.
 active-inference-check:
 	cd lai_rust && cargo test --features active-inference active_inference
+	cd lai_rust && cargo test --features active-inference world_model
 
 # Gateway Go (opcional: no lo necesita el agente para funcionar).
 gateway-check:

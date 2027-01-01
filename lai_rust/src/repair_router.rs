@@ -614,6 +614,7 @@ pub struct AdapterCalibration {
 /// identidad tras la normalización; el mecanismo se verifica con `B` no
 /// trivial en el test unitario.
 #[cfg(feature = "active-inference")]
+#[allow(clippy::too_many_arguments)]
 pub fn recalibrate_after_adapter(
     adapter_id: &str,
     adapter_sha256: &str,
