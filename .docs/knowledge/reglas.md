@@ -127,3 +127,16 @@ Si el conflicto persiste, se pregunta al operador.
   trazabilidad (Reglas 10/12/21/22/33); sin medición no se afirma mejora;
   nube solo por la excepción acotada de la Regla 29 (Reglas 0/4 intactas).
 - Ver `DOCUMENTACION_REGLAS.md` (Regla 37).
+
+## Regla 38 (2026-12-31)
+
+- **Mejora acumulativa con verificación permanente (anti-regresión).**
+  Toda corrección de un fallo reproducido (test roto, regresión medida,
+  bug reportado) deja una verificación permanente —test/checker/gate en
+  `make check` o pre-commit— que detecte su reintroducción, con evidencia
+  de que **falla antes de la corrección y pasa después**; sin esa
+  demostración el trabajo es mantenimiento, no mejora cerrada. El defecto,
+  su causa y su check se registran en el documento de cambios (Regla 10) y
+  en `TOP10_IMPROVEMENTS.md`/roadmap (Regla 32). Checks baratos y veraces
+  (Reglas 14/15); no deroga Reglas 0/4/16/22/34.
+- Ver `DOCUMENTACION_REGLAS.md` (Regla 38).

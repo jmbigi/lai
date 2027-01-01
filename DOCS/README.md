@@ -234,7 +234,9 @@ describe what was true on their date.
 | [CAMBIOS_2026-12-31_SERVICIO_REGLA30_KPIS.md](CAMBIOS_2026-12-31_SERVICIO_REGLA30_KPIS.md) | Guards fail-closed del servicio Regla 30 + `service_kpis()` en progress_review; 33 tests, progress_review CUMPLE |
 | [CAMBIOS_2026-12-31_GENERACION_PROYECTOS_ROBUSTA.md](CAMBIOS_2026-12-31_GENERACION_PROYECTOS_ROBUSTA.md) | Cambio de generación robusta de proyectos (antes/después, evidencia local) |
 | [CAMBIOS_2026-12-31_REQ057_059_ACTIVE_INFERENCE.md](CAMBIOS_2026-12-31_REQ057_059_ACTIVE_INFERENCE.md) | REQ-057/059 inferencia activa: `reduce_hypotheses` (VFE, 5 tests) + telemetría VFE/EIG en `cmd_auto` (Wilson 95% CI, PRELIMINAR si n<30) |
+| [CAMBIOS_2026-12-31_REGLA38_MEJORA_ACUMULATIVA.md](CAMBIOS_2026-12-31_REGLA38_MEJORA_ACUMULATIVA.md) | Regla 38 — mejora acumulativa con verificación permanente (anti-regresión): toda corrección deja un check que falla antes/pasa después; numeración 1–38, 6 docs + checker actualizados |
 | [PREREGISTRO_V12_LOCAL_2026-12-31.md](PREREGISTRO_V12_LOCAL_2026-12-31.md) | Pre-registro de la corrida local v12 (tool-call, misma vara) |
+| [PREREGISTRO_LORA_V13_2026-12-31.md](PREREGISTRO_LORA_V13_2026-12-31.md) | Pre-registro LoRA v13 (flywheel_v10, 174 filas, lr 1e-4, early stopping): criterio A1–A4 de no-regresión antes de entrenar (Reglas 17/18/34) |
 | [MEDICION_V12_LOCAL_2026-12-31.md](MEDICION_V12_LOCAL_2026-12-31.md) | v12 local: tool-call 58/62 = 93,55 % (McNemar p=6,9e-18 vs v11) |
 | [HALLAZGOS_ENTRENAMIENTO_2026-12-31.md](HALLAZGOS_ENTRENAMIENTO_2026-12-31.md) | Hallazgos de entrenamiento locales (LoRA/QLoRA, datasets, validación) |
 | [PREREGISTRO_ESTANCAMIENTO_H8_2026-12-30.md](PREREGISTRO_ESTANCAMIENTO_H8_2026-12-30.md) | Pre-registro H8: detección de estancamiento (Reglas 15/18) |

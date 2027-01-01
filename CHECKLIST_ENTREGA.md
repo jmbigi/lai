@@ -216,6 +216,21 @@ better-project).
 - [ ] No relajé las Reglas 0/4/29 ni declaré un modelo entrenado como útil
       sin medición válida (Reglas 24/35).
 
+## 16. Mejora acumulativa con verificación permanente (Regla 38)
+
+- [ ] Toda corrección de un fallo reproducido en esta entrega añadió o
+      reforzó una verificación permanente (test Rust/pytest, checker de
+      `make check`/pre-commit, gate de aceptación) en la suite que se
+      ejecuta por defecto.
+- [ ] Demostré la evidencia **falla-antes / pasa-después**: la verificación
+      nueva falló contra la versión defectuosa y pasó contra la corregida;
+      sin eso registré el trabajo como mantenimiento, no como mejora.
+- [ ] Anoté el defecto, su causa y su check en el documento de cambios
+      (Regla 10) y en `TOP10_IMPROVEMENTS.md`/roadmap para la revisión de
+      progreso (Regla 32).
+- [ ] Los checks nuevos son veraces y baratos (Reglas 14/15) y no relajan
+      las Reglas 0/4/16/22/34.
+
 ## Comandos de verificación de lai
 
 ```bash

@@ -955,7 +955,7 @@ Cualquier cambio en estas reglas debe:
 1. Actualizar este archivo (`DOCUMENTACION_REGLAS.md`).
 2. Actualizar el resumen de `README.md` y `AGENTS.md`.
 3. Añadir una entrada en `CHANGELOG.md`.
-4. Mantener la numeración 1–37 y evitar duplicados.
+4. Mantener la numeración 1–38 y evitar duplicados.
 5. Verificarse con `make metarules` (valida el ruleset, los guardarraíles, la
    trazabilidad y las lecciones) y con `make check` (incluye
    `scripts/check_docs_stats.py`, `scripts/check_docs_index.py`,
@@ -1269,3 +1269,58 @@ evidencia reciente de que se usó en una tarea real de desarrollo de LAI;
 `python3 scripts/check_metarules.py` exige la Regla 37 en
 `DOCUMENTACION_REGLAS.md`, `AGENTS.md`, `README.md`, `CHECKLIST_ENTREGA.md`,
 `.docs/knowledge/reglas.md` y `CHANGELOG.md`.
+
+---
+
+## Regla 38: Mejora acumulativa con verificación permanente (anti-regresión) (2026-12-31)
+
+**Principio.** Un proyecto solo mejora si cada fallo reproducido que se
+corrige deja detrás una **verificación permanente** que impide que el mismo
+fallo vuelva. La mejora se declara cerrada solo cuando esa verificación
+existe, **falla contra la versión defectuosa y pasa contra la corregida**;
+sin esa demostración, el trabajo es mantenimiento, no mejora acumulativa.
+
+**Problema que resuelve.** Sin esta regla, las correcciones son efímeras:
+el defecto corregido puede reintroducirse silenciosamente, el backlog de
+mejora no crece con lo aprendido y cada iteración empieza de cero (el
+esfuerzo no se acumula). Las Reglas 16/22 exigen que el cambio sea mejora;
+ésta exige que la mejora **perdure**.
+
+### Qué obliga
+
+1. **Verificación permanente por corrección.** Toda corrección de un fallo
+   reproducido (test roto, regresión medida, bug reportado, verificación que
+   falló) añade o refuerza una verificación permanente —test Rust/pytest,
+   checker de `make check`/pre-commit, gate de aceptación— que detecte la
+   reintroducción. Debe estar en la suite que se ejecuta por defecto, no en
+   un script olvidado.
+2. **Evidencia falla-antes / pasa-después.** El documento de cambios
+   (Regla 10) muestra la verificación nueva ejecutándose contra la versión
+   defectuosa (falla) y contra la corregida (pasa). Si no puede
+   demostrarse, se registra como mantenimiento, no como mejora cerrada.
+3. **Retroalimentación al backlog.** El defecto, su causa y su check quedan
+   registrados en el documento de cambios y en el backlog de mejora
+   (`TOP10_IMPROVEMENTS.md`/roadmap), que la revisión de progreso (Regla 32)
+   comprueba periódicamente.
+4. **Verificaciones baratas y veraces.** Los checks nuevos siguen la
+   Regla 15 (un test que nunca falla no es un test) y la Regla 14 (no
+   inflan el coste fijo: se ejecutan en la ruta normal de `make check` o
+   del pre-commit).
+5. **Límites.** No deroga las Reglas 10/14/15/16/22; la gradualidad sigue
+   opcional (Regla 34); todo es local y determinista (Reglas 0/4); sin
+   nube ni API keys (Regla 0).
+
+**Criterio de cumplimiento:** para cada corrección del periodo, el
+documento de cambios identifica la verificación permanente añadida o
+reforzada y su evidencia falla-antes/pasa-después;
+`python3 scripts/check_metarules.py` exige la Regla 38 en
+`DOCUMENTACION_REGLAS.md`, `AGENTS.md`, `README.md`, `CHECKLIST_ENTREGA.md`,
+`.docs/knowledge/reglas.md` y `CHANGELOG.md`.
+
+**Fuentes (Reglas 17/25; catálogo `DOCS/FUENTES_GLOBALES_2026-12-17.md`):**
+Yoo & Harman (2012), STVR 22(2):67–120, DOI 10.1002/stvr.430 (Europa);
+Lou, Benton, Hao, Zhang & Zhang (2021), arXiv:2105.07311 (EE. UU./China);
+Torquato, Miranda & Bertolino (2026), arXiv:2611.40445, SBES 2026
+(Latinoamérica); Wang & Yu (2017), NSF PAR 10089488 (EE. UU.). Sin fuente
+primaria africana localizable para este tema: se declara la limitación
+(Reglas 17/24/25). Detalle y URLs en el documento de cambio.

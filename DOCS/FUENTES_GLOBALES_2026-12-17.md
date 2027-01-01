@@ -89,3 +89,17 @@ Consecuencias para lai (Reglas 17, 24, 25):
   (2506.12286); lai no la usa para justificar ninguna nota.
 - Las tres referencias no localizadas **no se citan** en decisiones ni
   mediciones: citarlas sería inventar procedencia (Regla 24).
+
+## Adición 2026-12-31 — Regla 38 (prueba de regresión y mejora acumulativa)
+
+| Región | Organización / autores | Fuente (título, año, tipo) | Enlace | Uso en LAI |
+|---|---|---|---|---|
+| Europa (Reino Unido) | Yoo, S.; Harman, M. (King's College London) | *Regression testing minimization, selection and prioritization: a survey*, 2012 (revisado por pares, STVR 22(2):67–120) | DOI 10.1002/stvr.430 | Define el propósito de la regresión: confianza de que los cambios no dañan el comportamiento existente → base de la Regla 38 (verificación permanente). Verificado: metadados y resumen vía DOI/Crossref. |
+| EE. UU. / China (UIUC; Fudan; Peking Univ.) | Lou, Y.; Benton, S.; Hao, D.; Zhang, L.; Zhang, L. | *How Does Regression Test Selection Affect Program Repair? An Extensive Study on 2 Million Patches*, 2021 (preprint arXiv:2105.07311) | <https://arxiv.org/abs/2105.07311> | Muestra que la selección de regresión es esencial para validar cambios a escala (2M parches) → la Regla 38 exige que el check permanente viva en la suite normal. Verificado: página arXiv. |
+| Latinoamérica (Brasil) | Torquato, D.; Miranda, B.; Bertolino, A. (UFPR / ISTI-CNR) | *Exploring the Combination of Test Generation and Test Amplification for Regression Testing*, 2026 (preprint/congreso SBES 2026, arXiv:2611.40445) | <https://arxiv.org/abs/2611.40445> | La amplificación/generación de pruebas complementa la regresión con evidencia empírica preliminar → coherente con exigir checks que fallen de verdad (Regla 15). Verificado: página arXiv. |
+| EE. UU. (Univ. Kentucky) | Wang, T.; Yu, T. | *A Study of Regression Test Selection in Continuous Integration Environments*, 2017 (informe técnico NSF PAR 10089488) | <https://par.nsf.gov/servlets/purl/10089488> | 7.018.512 commits / 918 proyectos: en CI la regresión debe ejecutarse en la ruta automática → la Regla 38 ubica los checks en `make check`/pre-commit. Verificado: PDF del repositorio NSF-PAR. |
+
+**Limitación declarada (Reglas 17/24/25):** no se localizó una fuente
+primaria africana específica sobre técnicas de prueba de regresión para
+este tema; se declara en lugar de inventar la cita. Las cifras externas
+son contexto metodológico, nunca resultados de LAI.
