@@ -234,6 +234,14 @@ pub enum TelemetryEventKind {
         eig: Vec<f64>,
         action: usize,
     },
+    /// Consulta a la memoria (REQ-040, Tema 15): hit-rate por tier.
+    MemoryLookup {
+        hits: u32,
+        hit: bool,
+        /// Hits devueltos por tier (`episodic`, `semantic`, ...); solo se
+        /// incluyen tiers con al menos un hit.
+        hits_by_tier: HashMap<String, u32>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -324,6 +332,83 @@ pub fn get_cache_hit_rate_stats() -> CacheHitRateStats {
             cache_hit_rate: None,
         }
     }
+}
+
+/// Métricas de hit-rate de memoria (REQ-040, Tema 15): global y por tier.
+#[derive(Debug, Clone, Serialize)]
+pub struct MemoryHitRateStats {
+    pub lookups: u64,
+    pub lookups_with_hits: u64,
+    pub hit_rate: Option<f64>,
+    pub total_hits: u64,
+    pub hits_by_tier: HashMap<String, u64>,
+}
+
+/// Agrega hit-rate de memoria a partir de eventos (pura: testeable sin el
+/// estado global de telemetría).
+pub fn aggregate_memory_hit_rate(events: &[TelemetryEvent]) -> MemoryHitRateStats {
+    let mut lookups = 0u64;
+    let mut lookups_with_hits = 0u64;
+    let mut total_hits = 0u64;
+    let mut hits_by_tier: HashMap<String, u64> = HashMap::new();
+    for event in events {
+        if let TelemetryEventKind::MemoryLookup {
+            hits,
+            hit,
+            hits_by_tier: tiers,
+        } = &event.kind
+        {
+            lookups += 1;
+            if *hit {
+                lookups_with_hits += 1;
+            }
+            total_hits += u64::from(*hits);
+            for (tier, n) in tiers {
+                *hits_by_tier.entry(tier.clone()).or_insert(0) += u64::from(*n);
+            }
+        }
+    }
+    MemoryHitRateStats {
+        lookups,
+        lookups_with_hits,
+        hit_rate: if lookups > 0 {
+            Some(lookups_with_hits as f64 / lookups as f64)
+        } else {
+            None
+        },
+        total_hits,
+        hits_by_tier,
+    }
+}
+
+/// Hit-rate de memoria de la sesión actual (sin eventos ⇒ `hit_rate: None`).
+pub fn get_memory_hit_rate_stats() -> MemoryHitRateStats {
+    let guard = TELEMETRY.lock().unwrap();
+    match guard.as_ref() {
+        Some(t) => aggregate_memory_hit_rate(&t.events),
+        None => aggregate_memory_hit_rate(&[]),
+    }
+}
+
+/// Registra una consulta a memoria con sus hits por tier (REQ-040, Tema 15).
+/// `hit` se deriva de los hits: una consulta sin resultados es un miss real,
+/// no un dato ausente.
+pub fn record_memory_lookup(task_id: &str, hits_by_tier: &HashMap<String, u32>) {
+    let hits: u32 = hits_by_tier.values().sum();
+    with_telemetry(|t| {
+        let event = TelemetryEvent {
+            timestamp: now(),
+            session_id: t.session_id.clone(),
+            task_id: Some(task_id.to_string()),
+            kind: TelemetryEventKind::MemoryLookup {
+                hits,
+                hit: hits > 0,
+                hits_by_tier: hits_by_tier.clone(),
+            },
+            data: serde_json::json!({}),
+        };
+        t.record_event(event);
+    });
 }
 
 pub fn record_policy_decision(
@@ -832,5 +917,36 @@ mod tests {
         let second: serde_json::Value = serde_json::from_str(lines[1]).unwrap();
         assert_eq!(second["step"], 1);
         assert_eq!(second["action"], 1);
+    }
+
+    #[test]
+    fn memory_hit_rate_aggregates_overall_and_by_tier() {
+        let mk = |hits: u32, tiers: &[(&str, u32)]| TelemetryEvent {
+            timestamp: now(),
+            session_id: "s".to_string(),
+            task_id: Some("t".to_string()),
+            kind: TelemetryEventKind::MemoryLookup {
+                hits,
+                hit: hits > 0,
+                hits_by_tier: tiers.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
+            },
+            data: serde_json::json!({}),
+        };
+        let events = vec![
+            mk(2, &[("episodic", 2)]),
+            mk(0, &[]),
+            mk(1, &[("semantic", 1)]),
+        ];
+        let stats = aggregate_memory_hit_rate(&events);
+        assert_eq!(stats.lookups, 3);
+        assert_eq!(stats.lookups_with_hits, 2);
+        assert_eq!(stats.total_hits, 3);
+        assert!((stats.hit_rate.unwrap() - 2.0 / 3.0).abs() < 1e-9);
+        assert_eq!(stats.hits_by_tier.get("episodic"), Some(&2));
+        assert_eq!(stats.hits_by_tier.get("semantic"), Some(&1));
+        // Sin eventos no se inventa un 0 %: hit_rate es None.
+        let empty = aggregate_memory_hit_rate(&[]);
+        assert_eq!(empty.lookups, 0);
+        assert!(empty.hit_rate.is_none());
     }
 }

@@ -787,6 +787,57 @@ impl MemoryStore {
         Ok(rows as u64)
     }
 
+    /// Invalida memorias que referencian un archivo modificado (REQ-040:
+    /// invalidación por obsolescencia al cambiar un archivo referenciado).
+    ///
+    /// Una memoria referencia un archivo si tiene el tag `file:<ruta>`
+    /// (p. ej. `lai memory store --tags file:src/x.rs ...`), o si
+    /// `metadata["file"]` es la ruta, o si `metadata["files"]` (array de
+    /// strings) la contiene. La comparación normaliza `\` → `/` y un prefijo
+    /// `./`. Devuelve cuántas memorias quedaron invalidadas.
+    pub fn invalidate_by_file_change(&self, changed_path: &str) -> Result<u64, String> {
+        let target = normalize_memory_path(changed_path);
+        let victims: Vec<String> = {
+            let conn = self.conn.lock().unwrap();
+            let mut stmt = conn
+                .prepare("SELECT id, tags, metadata FROM memories WHERE invalidated_by IS NULL")
+                .map_err(|e| e.to_string())?;
+            let rows = stmt
+                .query_map([], |row| {
+                    let id: String = row.get(0)?;
+                    let tags_json: String = row.get(1)?;
+                    let metadata_json: String = row.get(2)?;
+                    Ok((id, tags_json, metadata_json))
+                })
+                .map_err(|e| e.to_string())?;
+            let mut victims = Vec::new();
+            for row in rows {
+                let (id, tags_json, metadata_json) = row.map_err(|e| e.to_string())?;
+                let tags: Vec<String> = serde_json::from_str(&tags_json).unwrap_or_default();
+                let metadata: HashMap<String, serde_json::Value> =
+                    serde_json::from_str(&metadata_json).unwrap_or_default();
+                if references_file(&tags, &metadata, &target) {
+                    victims.push(id);
+                }
+            }
+            victims
+        };
+        if victims.is_empty() {
+            return Ok(0);
+        }
+        let now = chrono::Utc::now().to_rfc3339();
+        let marker = format!("file-changed:{target}");
+        let conn = self.conn.lock().unwrap();
+        for id in &victims {
+            conn.execute(
+                "UPDATE memories SET invalidated_by = ?, invalidated_at = ? WHERE id = ?",
+                [&marker, &now, id],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        Ok(victims.len() as u64)
+    }
+
     pub fn register_tool_definition(&self, tool_def: ToolDefinition) -> Result<(), String> {
         let conn = self.conn.lock().unwrap();
 
@@ -989,6 +1040,44 @@ impl ToolDefinition {
     }
 }
 
+/// Normaliza una ruta para comparar referencias de memoria: separadores `/`,
+/// sin prefijo `./` ni espacios extremos.
+fn normalize_memory_path(path: &str) -> String {
+    let trimmed = path.trim().replace('\\', "/");
+    trimmed.strip_prefix("./").unwrap_or(&trimmed).to_string()
+}
+
+/// ¿La memoria (tags + metadata) referencia `normalized_path`?
+/// Ver `MemoryStore::invalidate_by_file_change`.
+fn references_file(
+    tags: &[String],
+    metadata: &HashMap<String, serde_json::Value>,
+    normalized_path: &str,
+) -> bool {
+    let tag_hit = tags.iter().any(|t| {
+        t.strip_prefix("file:")
+            .is_some_and(|p| normalize_memory_path(p) == normalized_path)
+    });
+    if tag_hit {
+        return true;
+    }
+    if metadata
+        .get("file")
+        .and_then(|v| v.as_str())
+        .is_some_and(|p| normalize_memory_path(p) == normalized_path)
+    {
+        return true;
+    }
+    metadata
+        .get("files")
+        .and_then(|v| v.as_array())
+        .is_some_and(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str())
+                .any(|p| normalize_memory_path(p) == normalized_path)
+        })
+}
+
 #[cfg(test)]
 mod retrieval_tests {
     use super::*;
@@ -1103,5 +1192,105 @@ mod retrieval_tests {
         assert_eq!(results.len(), 2);
         assert!(results[0].entry.content.contains("aceptada"));
         assert!(results[0].score > results[1].score);
+    }
+}
+
+#[cfg(test)]
+mod file_invalidation_tests {
+    use super::*;
+
+    fn entry_with(
+        content: &str,
+        tags: Vec<&str>,
+        metadata: Vec<(&str, serde_json::Value)>,
+    ) -> MemoryEntry {
+        let mut entry = MemoryEntry::new(
+            MemoryType::Semantic,
+            content.to_string(),
+            "test".to_string(),
+            None,
+            None,
+            tags.into_iter().map(str::to_string).collect(),
+            0.9,
+            None,
+        );
+        for (k, v) in metadata {
+            entry.metadata.insert(k.to_string(), v);
+        }
+        entry
+    }
+
+    #[test]
+    fn invalidate_by_file_change_matches_tag_metadata_and_normalizes() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = MemoryStore::new(dir.path()).unwrap();
+        let by_tag = entry_with(
+            "el parser csv vive en parser.py",
+            vec!["file:src/parser.rs"],
+            vec![],
+        );
+        let by_meta_file = entry_with(
+            "nota sobre config",
+            vec![],
+            vec![("file", serde_json::json!("config.yaml"))],
+        );
+        let by_meta_files = entry_with(
+            "varios archivos",
+            vec![],
+            vec![("files", serde_json::json!(["src/a.rs", "src/b.rs"]))],
+        );
+        let unrelated = entry_with("sin relación", vec!["otra"], vec![]);
+        for e in [by_tag, by_meta_file, by_meta_files, unrelated] {
+            store.store(e).unwrap();
+        }
+
+        // Ruta con separador Windows y prefijo `./` normaliza igual.
+        assert_eq!(
+            store
+                .invalidate_by_file_change(".\\src\\parser.rs")
+                .unwrap(),
+            1
+        );
+        assert_eq!(store.invalidate_by_file_change("config.yaml").unwrap(), 1);
+        assert_eq!(store.invalidate_by_file_change("src/b.rs").unwrap(), 1);
+        // Segunda pasada: ya invalidada, no cuenta de nuevo.
+        assert_eq!(store.invalidate_by_file_change("src/parser.rs").unwrap(), 0);
+        // Archivo no referenciado no invalida nada.
+        assert_eq!(store.invalidate_by_file_change("README.md").unwrap(), 0);
+
+        // Las invalidadas salen de búsquedas normales pero siguen visibles
+        // con include_invalidated (trazabilidad de la invalidación).
+        let found = store.search("parser", None, 5, false).unwrap();
+        assert!(found.is_empty());
+        let all = store.search("parser", None, 5, true).unwrap();
+        assert_eq!(all.len(), 1);
+        assert_eq!(
+            all[0].entry.invalidated_by.as_deref(),
+            Some("file-changed:src/parser.rs")
+        );
+        let active = store.list_memories(None, 10).unwrap();
+        assert_eq!(active.len(), 1);
+        assert!(active[0].content.contains("sin relación"));
+    }
+
+    #[test]
+    fn references_file_handles_slashes_and_dot_slash() {
+        let tags = vec!["file:./src/x.rs".to_string()];
+        let meta = HashMap::new();
+        assert!(references_file(
+            &tags,
+            &meta,
+            &normalize_memory_path("src/x.rs")
+        ));
+        assert!(references_file(
+            &tags,
+            &meta,
+            &normalize_memory_path(".\\src\\x.rs")
+        ));
+        assert!(!references_file(
+            &tags,
+            &meta,
+            &normalize_memory_path("src/y.rs")
+        ));
     }
 }

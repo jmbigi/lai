@@ -2649,7 +2649,14 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
     // coincide con recuerdos previos; con las entidades (rutas, símbolos,
     // errores) sí. Si la tarea no aporta entidades, se usa la consulta tal cual.
     let memory_results = match &memory_store {
-        Some(store) => search_episodic_merged(store, task, 3),
+        Some(store) => {
+            let results = search_episodic_merged(store, task, 3);
+            // Tema 15: métrica hit-rate por tier (REQ-040). Se registra toda
+            // consulta, aunque no devuelva hits (un miss real no es un hueco).
+            let hits_by_tier = memory_hits_by_tier(&results);
+            crate::telemetry::record_memory_lookup(&task_id, &hits_by_tier);
+            results
+        }
         None => Vec::new(),
     };
     let memory_block = Some(memory_results)
@@ -4402,6 +4409,20 @@ Do not reply with analysis or questions — act."
         let Some(store) = &memory_store else {
             return;
         };
+        // REQ-040 / Tema 15: invalidación automática por obsolescencia. Si la
+        // sesión editó un archivo, las memorias que lo referencian
+        // (`file:<ruta>`, `metadata.file` o `metadata.files`) dejan de ser
+        // válidas y salen de búsquedas futuras (traza `file-changed:<ruta>`).
+        let mut invalidated = 0u64;
+        for edited in &session_edited {
+            match store.invalidate_by_file_change(edited) {
+                Ok(n) => invalidated += n,
+                Err(e) => eprintln!("Warning: no se pudo invalidar memorias de '{edited}': {e}"),
+            }
+        }
+        if invalidated > 0 {
+            println!("🧠 Memoria: {invalidated} recuerdo(s) invalidado(s) por archivos editados.");
+        }
         let summary = format!(
             "tarea: {} | resultado: {} | archivos: {} | motivos: {}",
             task.trim(),
@@ -4816,6 +4837,23 @@ Do not reply with analysis or questions — act."
         match cache_stats.cache_hit_rate {
             Some(rate) => println!("   Cache hit rate:            {:.1}%", rate * 100.0),
             None => println!("   Cache hit rate:            N/A (no prompt tokens recorded)"),
+        }
+    }
+
+    // Tema 15: hit-rate de memoria por tier (telemetría de esta sesión)
+    let memory_stats = crate::telemetry::get_memory_hit_rate_stats();
+    if memory_stats.lookups > 0 {
+        println!("\n📊 Memoria (REQ-040) - Hit Rate:");
+        println!("   Consultas:        {}", memory_stats.lookups);
+        println!("   Con hits:         {}", memory_stats.lookups_with_hits);
+        match memory_stats.hit_rate {
+            Some(rate) => println!("   Hit rate:         {:.1}%", rate * 100.0),
+            None => println!("   Hit rate:         N/A"),
+        }
+        let mut tiers: Vec<_> = memory_stats.hits_by_tier.iter().collect();
+        tiers.sort_by(|a, b| a.0.cmp(b.0));
+        for (tier, count) in tiers {
+            println!("   hits[{tier}]:        {count}");
         }
     }
 
@@ -5455,6 +5493,20 @@ fn search_episodic_merged(
     }
     merged.truncate(limit);
     merged
+}
+
+/// Cuenta hits de una consulta a memoria por tier (`episodic`, `semantic`, ...).
+/// Insumo de la métrica hit-rate por tier (REQ-040, Tema 15).
+fn memory_hits_by_tier(
+    results: &[crate::memory_store::SearchResult],
+) -> std::collections::HashMap<String, u32> {
+    let mut hits_by_tier: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+    for result in results {
+        *hits_by_tier
+            .entry(result.entry.memory_type.as_str().to_string())
+            .or_insert(0) += 1;
+    }
+    hits_by_tier
 }
 
 /// Umbral de aviso de calidad medida (default 0,60, configurable).
@@ -10149,6 +10201,11 @@ pub async fn cmd_metrics() {
 
     // La telemetría en proceso solo tiene datos si algo la inicializó; se
     // muestra tal cual en vez de inventar cifras.
+    //
+    // Se calcula ANTES de bloquear TELEMETRY: `get_memory_hit_rate_stats`
+    // también toma el mutex y un segundo lock en el mismo hilo cuelga
+    // (ver `with_telemetry` en telemetry.rs).
+    let memory_stats = crate::telemetry::get_memory_hit_rate_stats();
     let telemetry = crate::telemetry::Telemetry::instance().lock().unwrap();
     match telemetry.as_ref() {
         Some(telemetry)
@@ -10166,6 +10223,19 @@ pub async fn cmd_metrics() {
             "  Telemetría: sin actividad en este proceso (los contadores son por sesión; \
              `lai auto` y `lai chat` los alimentan)."
         ),
+    }
+    if memory_stats.lookups > 0 {
+        println!("  Memoria (REQ-040):");
+        println!("    consultas    {}", memory_stats.lookups);
+        println!("    con hits     {}", memory_stats.lookups_with_hits);
+        if let Some(rate) = memory_stats.hit_rate {
+            println!("    hit rate     {:.1}%", rate * 100.0);
+        }
+        let mut tiers: Vec<_> = memory_stats.hits_by_tier.iter().collect();
+        tiers.sort_by(|a, b| a.0.cmp(b.0));
+        for (tier, count) in tiers {
+            println!("    hits[{tier}]  {count}");
+        }
     }
 }
 
@@ -15310,5 +15380,42 @@ mod config_cmd_tests {
         assert!(global.to_string_lossy().contains(".lai"));
         let local = config_path(false);
         assert!(local.ends_with(std::path::Path::new(".lai").join("config.json")));
+    }
+}
+
+#[cfg(test)]
+mod memory_tier_tests {
+    use super::memory_hits_by_tier;
+    use crate::memory_store::{MatchType, MemoryEntry, MemoryType, SearchResult};
+
+    fn result(memory_type: MemoryType) -> SearchResult {
+        SearchResult {
+            entry: MemoryEntry::new(
+                memory_type,
+                "contenido".to_string(),
+                "test".to_string(),
+                None,
+                None,
+                vec![],
+                0.5,
+                None,
+            ),
+            score: 1.0,
+            match_type: MatchType::Keyword,
+        }
+    }
+
+    #[test]
+    fn memory_hits_are_counted_per_tier() {
+        let results = vec![
+            result(MemoryType::Episodic),
+            result(MemoryType::Episodic),
+            result(MemoryType::Semantic),
+        ];
+        let hits = memory_hits_by_tier(&results);
+        assert_eq!(hits.get("episodic"), Some(&2));
+        assert_eq!(hits.get("semantic"), Some(&1));
+        assert_eq!(hits.len(), 2);
+        assert!(memory_hits_by_tier(&[]).is_empty());
     }
 }
