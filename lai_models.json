@@ -115,6 +115,34 @@
       "measured_success_rate": 0.75,
       "measured_sample_size": 20,
       "measured_timestamp": null
+    },
+    {
+      "id": "regla37-qwen25coder-1p5b-harness-v1",
+      "endpoint": "http://127.0.0.1:11434/v1",
+      "model": "qwen2.5-coder:1.5b",
+      "parameter_count_b": 1.5,
+      "quantization": "Q4_K_M (Ollama)",
+      "context_window": 32768,
+      "max_output_tokens": 4096,
+      "task_classes": [
+        "code_edit",
+        "code_review",
+        "verification",
+        "general",
+        "tool_calling"
+      ],
+      "measured": true,
+      "evidence": "Regla 37 H2_20270102: harness_policy_v1 vs base en suite real_dev_v1 n=30 (estricto 4/30 -> 25/30, McNemar p=9.5e-07; ver experiments/regla37/routing_profile.json). measured_success_rate = exito estricto SOLO bajo harness_policy_v1 (sha 04fa087e...) con esta suite; alcance limitado a qwen2.5-coder:1.5b, uso advisory con revision humana (F4 n=3); no extrapolable a otros modelos ni al auto completo (Regla 24/35)",
+      "input_cost_usd_per_million": 0.0,
+      "output_cost_usd_per_million": 0.0,
+      "energy_wh_per_1k_tokens": null,
+      "measured_latency_ms": null,
+      "measured_prompt_tokens_avg": null,
+      "measured_completion_tokens_avg": null,
+      "measured_energy_wh": null,
+      "measured_success_rate": 0.833333,
+      "measured_sample_size": 30,
+      "measured_timestamp": "2027-01-02T19:18:26.343120+00:00"
     }
   ]
 }

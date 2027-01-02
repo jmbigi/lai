@@ -160,6 +160,57 @@ def _use_field(event: dict[str, Any], key: str) -> int:
     return int(summary.get(key, event.get(key)) or 0)
 
 
+def _integrated_profile(root: Path, accepted: dict[str, Any]) -> tuple[bool, str]:
+    """Valida la integracion estructural del perfil medido en `lai_models.json`.
+
+    Antes bastaba la subcadena "regla37" (cualquier id incompleto pasaba);
+    hoy exige coherencia real con `routing_profile.json` (Regla 24/38):
+    modelo igual, `measured: true`, rate y n identicos a la evidencia,
+    endpoint loopback (Regla 4), `task_classes` no vacias y alcance
+    declarado del harness aceptado.
+    """
+    path = root / "lai_models.json"
+    if not path.is_file():
+        return False, "falta lai_models.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+    except json.JSONDecodeError as exc:
+        return False, f"lai_models.json invalido: {exc}"
+    profiles = data.get("profiles") if isinstance(data, dict) else data
+    if not isinstance(profiles, list):
+        return False, "lai_models.json sin lista profiles"
+    model = str(accepted.get("model") or "")
+    harness = str(accepted.get("harness") or "harness_policy_v1")
+    want_rate = (accepted.get("strict_candidate") or {}).get("rate")
+    want_n = accepted.get("n")
+    for p in profiles:
+        if not isinstance(p, dict) or str(p.get("model", "")) != model:
+            continue
+        ident = str(p.get("id", "?"))
+        if p.get("measured") is not True:
+            return False, f"perfil {ident}: measured no es true"
+        rate = p.get("measured_success_rate")
+        if isinstance(rate, bool) or not isinstance(rate, (int, float)):
+            return False, f"perfil {ident}: measured_success_rate no numerico"
+        if isinstance(want_rate, (int, float)) and abs(float(rate) - float(want_rate)) > 1e-2:
+            return False, f"perfil {ident}: rate {rate} no coherente con la evidencia {want_rate}"
+        n = p.get("measured_sample_size")
+        if isinstance(n, bool) or not isinstance(n, int):
+            return False, f"perfil {ident}: measured_sample_size no entero"
+        if isinstance(want_n, int) and n != want_n:
+            return False, f"perfil {ident}: n={n} no coherente con la evidencia n={want_n}"
+        endpoint = str(p.get("endpoint", ""))
+        if "127.0.0.1" not in endpoint and "localhost" not in endpoint:
+            return False, f"perfil {ident}: endpoint no loopback (Regla 4)"
+        tasks = p.get("task_classes")
+        if not isinstance(tasks, list) or not tasks:
+            return False, f"perfil {ident}: task_classes vacias"
+        if harness not in str(p.get("evidence", "")):
+            return False, f"perfil {ident}: evidence sin alcance {harness}"
+        return True, f"perfil integrado {ident}: rate={rate} n={n} coherente con routing_profile"
+    return False, f"sin perfil medido de {model} en lai_models.json"
+
+
 def _process_c(root: Path, exp: Path, max_age_days: int, now: dt.datetime | None) -> dict[str, Any]:
     profile = exp / "routing_profile.json"
     f4 = exp / "runs" / "F4_real_use.json"
@@ -189,13 +240,20 @@ def _process_c(root: Path, exp: Path, max_age_days: int, now: dt.datetime | None
         return _p("PARCIAL", artifacts, ["experiments/regla37/runs/F4_real_use.json"], ["sin perfil aceptado o sin uso real registrado"])
     n_use = sum(_use_field(e, "n") for e in real_use)
     strict_ok = all(_use_field(e, "strict_successes") >= 1 for e in real_use)
-    notes.append(f"perfil aceptado solo para qwen2.5-coder:1.5b + harness_policy_v1; uso real n={n_use} (PRELIMINAR)")
+    accepted_obj = prof.get("accepted") if isinstance(prof.get("accepted"), dict) else {}
+    model = str(accepted_obj.get("model") or "modelo aceptado")
+    harness = str(accepted_obj.get("harness") or "harness_policy_v1")
+    notes.append(f"perfil aceptado solo para {model} + {harness}; uso real n={n_use} (PRELIMINAR)")
     notes.append(f"rollback probado: {bool(rollback)}")
-    # El perfil experimental no esta integrado aun en el router Rust/lai_models.json.
-    integrated = "regla37" in (root / "lai_models.json").read_text(encoding="utf-8", errors="replace").lower() if (root / "lai_models.json").is_file() else False
+    # Integracion estructural: antes bastaba la subcadena "regla37" (cualquier
+    # id incompleto pasaba); hoy exige coherencia con routing_profile.json
+    # (Regla 24/38): modelo igual, measured true, rate y n identicos a la
+    # evidencia, endpoint loopback (Regla 4), task_classes y alcance harness.
+    integrated, detail = _integrated_profile(root, accepted_obj)
+    notes.append(detail)
     if integrated and strict_ok:
         return _p("CUMPLE", artifacts, ["experiments/regla37/runs/F4_real_use.json", "experiments/regla37/ledger.jsonl"], notes)
-    notes.append("PARCIAL: perfil medido y uso advisory/experimental; integracion al router Rust/lai_models.json pendiente")
+    notes.append("PARCIAL: uso advisory/experimental; integracion estructural del perfil en lai_models.json no verificada")
     return _p("PARCIAL", artifacts, ["experiments/regla37/runs/F4_real_use.json", "experiments/regla37/ledger.jsonl"], notes)
 
 
