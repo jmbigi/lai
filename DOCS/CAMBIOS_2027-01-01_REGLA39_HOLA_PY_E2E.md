@@ -158,6 +158,25 @@
 - **Límites**: n=2 (canónico + 1 variante), PRELIMINAR (Reglas 12/24); el
   script sigue on-demand (no en `make check`, coste CPU).
 
+### 2.8 Suite held-out de generalización (NO_CUMPLE — 3/4 pares, 7/8 pasos)
+
+- Preregistro: `DOCS/PREREGISTRO_REGLA39_GENERALIZACION_2027-01-02.md`
+  (4 pares/8 pasos; nombres y mensajes ausentes del texto crudo de v11 y v15).
+- Suite: `experiments/especializacion/regla39_suite_generalizacion.json`
+  (`suma`, `despedida`, `mi_saludo`, `balance`); ejecutable
+  `scripts/check_regla39_suite.py`; comando:
+  `venv\Scripts\python.exe scripts/check_regla39_suite.py --adapter experiments/especializacion/adapter-v15-stop --max-iterations 4 --result-out experiments/especializacion/results/regla39-generalizacion-v15.json`.
+- Resultado `20270102T185231Z` (exit 1): **NO_CUMPLE** — pares **3/4**
+  (Wilson 95 % [0.3006, 0.9544]), pasos **7/8** ([0.5291, 0.9776]), `n<30`
+  PRELIMINAR. Pasan `suma` create, los dos pasos de `despedida`, `mi_saludo`
+  y `balance`; falla `suma` edit: `edit` recortó ` = 6` y dejó
+  `print('3 + 3')` frente a la salida esperada `3 + 3 = 6`; el texto final
+  afirmó la salida correcta y el gate determinista lo rechazó.
+- Diagnóstico: fallo de generación del `new_string` al editar literales con
+  `=`/espacios, no de creación ni de terminación. Resultado versionado:
+  `experiments/especializacion/results/regla39-generalizacion-v15.json`;
+  logs/workspaces en `regla39_tmp_20270102T185231Z/` (gitignored).
+
 ## 3. Fuentes (Reglas 17/25)
 
 | Fuente | Región | Tipo | Uso |

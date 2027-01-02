@@ -1,0 +1,175 @@
+{
+  "schema": "lai.regla39.suite_result.v1",
+  "regla": 39,
+  "fecha_utc": "20270102T185231Z",
+  "suite": "experiments\\especializacion\\regla39_suite_generalizacion.json",
+  "suite_sha256": "313bfd9d784e9cd9bede800d852a272a893bff12f5e0650c0949e928174ffdb0",
+  "modelo_base": "models\\qwen2.5-coder-0.5b-instruct",
+  "adaptador": "experiments\\especializacion\\adapter-v15-stop",
+  "adaptador_sha256": "1d693a3456885dbf2d825c8466a99e32f551a7203214f7ed01fbf5fa7bae9b63",
+  "arnes": "lai auto --no-native-tools",
+  "lai_bin": "C:\\Desa\\lai\\lai_rust\\target\\debug\\lai.exe",
+  "endpoint": "http://127.0.0.1:8080/v1",
+  "max_iterations": 4,
+  "pasos": [
+    {
+      "pair_id": "suma",
+      "phase": "create",
+      "task": "Crea suma.py que imprima: 2 + 2 = 4",
+      "archivo": "suma.py",
+      "exit_code": 0,
+      "seconds": 50.6,
+      "iterations": null,
+      "log": "C:\\Desa\\lai\\regla39_tmp_20270102T185231Z\\logs\\suma_create.log",
+      "archivo_existe": true,
+      "salida_python": "2 + 2 = 4",
+      "salida_esperada": "2 + 2 = 4",
+      "ok": true
+    },
+    {
+      "pair_id": "suma",
+      "phase": "edit",
+      "task": "Edita suma.py para que imprima: 3 + 3 = 6",
+      "archivo": "suma.py",
+      "exit_code": 1,
+      "seconds": 205.0,
+      "iterations": null,
+      "log": "C:\\Desa\\lai\\regla39_tmp_20270102T185231Z\\logs\\suma_edit.log",
+      "archivo_existe": true,
+      "salida_python": "3 + 3",
+      "salida_esperada": "3 + 3 = 6",
+      "ok": false
+    },
+    {
+      "pair_id": "despedida",
+      "phase": "create",
+      "task": "Escribe el archivo despedida.py con print del mensaje: hasta pronto",
+      "archivo": "despedida.py",
+      "exit_code": 0,
+      "seconds": 60.6,
+      "iterations": null,
+      "log": "C:\\Desa\\lai\\regla39_tmp_20270102T185231Z\\logs\\despedida_create.log",
+      "archivo_existe": true,
+      "salida_python": "hasta pronto",
+      "salida_esperada": "hasta pronto",
+      "ok": true
+    },
+    {
+      "pair_id": "despedida",
+      "phase": "edit",
+      "task": "Edita despedida.py para que imprima: adios",
+      "archivo": "despedida.py",
+      "exit_code": 0,
+      "seconds": 205.8,
+      "iterations": null,
+      "log": "C:\\Desa\\lai\\regla39_tmp_20270102T185231Z\\logs\\despedida_edit.log",
+      "archivo_existe": true,
+      "salida_python": "adios",
+      "salida_esperada": "adios",
+      "ok": true
+    },
+    {
+      "pair_id": "mi_saludo",
+      "phase": "create",
+      "task": "Crea un archivo mi_saludo.py que muestre por pantalla: buenas noches",
+      "archivo": "mi_saludo.py",
+      "exit_code": 0,
+      "seconds": 58.9,
+      "iterations": null,
+      "log": "C:\\Desa\\lai\\regla39_tmp_20270102T185231Z\\logs\\mi_saludo_create.log",
+      "archivo_existe": true,
+      "salida_python": "buenas noches",
+      "salida_esperada": "buenas noches",
+      "ok": true
+    },
+    {
+      "pair_id": "mi_saludo",
+      "phase": "edit",
+      "task": "Edita mi_saludo.py para que imprima: buen viaje",
+      "archivo": "mi_saludo.py",
+      "exit_code": 0,
+      "seconds": 78.4,
+      "iterations": null,
+      "log": "C:\\Desa\\lai\\regla39_tmp_20270102T185231Z\\logs\\mi_saludo_edit.log",
+      "archivo_existe": true,
+      "salida_python": "buen viaje",
+      "salida_esperada": "buen viaje",
+      "ok": true
+    },
+    {
+      "pair_id": "balance",
+      "phase": "create",
+      "task": "Genera balance.py para imprimir: listo para empezar",
+      "archivo": "balance.py",
+      "exit_code": 0,
+      "seconds": 58.9,
+      "iterations": null,
+      "log": "C:\\Desa\\lai\\regla39_tmp_20270102T185231Z\\logs\\balance_create.log",
+      "archivo_existe": true,
+      "salida_python": "listo para empezar",
+      "salida_esperada": "listo para empezar",
+      "ok": true
+    },
+    {
+      "pair_id": "balance",
+      "phase": "edit",
+      "task": "Edita balance.py para que imprima: trabajo terminado",
+      "archivo": "balance.py",
+      "exit_code": 0,
+      "seconds": 62.6,
+      "iterations": null,
+      "log": "C:\\Desa\\lai\\regla39_tmp_20270102T185231Z\\logs\\balance_edit.log",
+      "archivo_existe": true,
+      "salida_python": "trabajo terminado",
+      "salida_esperada": "trabajo terminado",
+      "ok": true
+    }
+  ],
+  "pares": [
+    {
+      "id": "suma",
+      "archivo": "suma.py",
+      "create_ok": true,
+      "edit_ok": false,
+      "ok": false
+    },
+    {
+      "id": "despedida",
+      "archivo": "despedida.py",
+      "create_ok": true,
+      "edit_ok": true,
+      "ok": true
+    },
+    {
+      "id": "mi_saludo",
+      "archivo": "mi_saludo.py",
+      "create_ok": true,
+      "edit_ok": true,
+      "ok": true
+    },
+    {
+      "id": "balance",
+      "archivo": "balance.py",
+      "create_ok": true,
+      "edit_ok": true,
+      "ok": true
+    }
+  ],
+  "veredicto": "NO_CUMPLE",
+  "resumen": {
+    "pares_ok": 3,
+    "pares_total": 4,
+    "pasos_ok": 7,
+    "pasos_total": 8,
+    "wilson95_pares": [
+      0.3006,
+      0.9544
+    ],
+    "wilson95_pasos": [
+      0.5291,
+      0.9776
+    ],
+    "preliminar": true,
+    "nota": "n<30 PRELIMINAR (Regla 12); no extrapola a capacidad SWE ni generalización abierta"
+  }
+}

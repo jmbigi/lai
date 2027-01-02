@@ -124,3 +124,23 @@ CPU con shim Python fp32 (~6 tok/s), directorios `regla39_tmp_*` gitignored; el
 check es on-demand (minutos CPU) y no va en `make check` (Reglas 14/15). No
 sube notas del tablero por sí solo (Regla 21). El detalle del antes/después y
 las fuentes está en `DOCS/CAMBIOS_2027-01-01_REGLA39_HOLA_PY_E2E.md`.
+
+### Suite held-out de generalización (2027-01-02)
+
+Preregistro `DOCS/PREREGISTRO_REGLA39_GENERALIZACION_2027-01-02.md`: 4 pares /
+8 pasos con nombres (`suma.py`, `despedida.py`, `mi_saludo.py`, `balance.py`)
+y mensajes ausentes del texto crudo de v11 y v15. Suite en
+`experiments/especializacion/regla39_suite_generalizacion.json`; ejecutable
+`scripts/check_regla39_suite.py`:
+
+```bash
+venv\Scripts\python.exe scripts/check_regla39_suite.py --adapter experiments/especializacion/adapter-v15-stop --max-iterations 4
+# o: make regla39-suite-check
+```
+
+Resultado `20270102T185231Z`: **NO_CUMPLE** — **3/4 pares** (Wilson 95 %
+[0.3006, 0.9544]) y **7/8 pasos** ([0.5291, 0.9776]), PRELIMINAR (n<30).
+Fallo en `suma` edit: el `edit` emitió `print('3 + 3')` y perdió ` = 6`
+(esperado `3 + 3 = 6`); creación y terminación funcionaron. Evidencia
+versionada: `experiments/especializacion/results/regla39-generalizacion-v15.json`;
+no se oculta el negativo.

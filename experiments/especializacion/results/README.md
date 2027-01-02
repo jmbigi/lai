@@ -46,3 +46,17 @@ hf.exe download Qwen/Qwen2.5-Coder-0.5B-Instruct `
 
 Los resultados son **PRELIMINARES** (`n=12`); no se extrapolan a capacidad
 general ni a SWE-bench.
+
+## Regla 39 — suite held-out de generalización (2027-01-02)
+
+`regla39-generalizacion-v15.json` versiona la ejecución preregistrada
+(`DOCS/PREREGISTRO_REGLA39_GENERALIZACION_2027-01-02.md`) de la suite de 4
+pares/8 pasos (`experiments/especializacion/regla39_suite_generalizacion.json`)
+con `adapter-v15-stop` (sha256 `1d693a34…`) sobre base
+`qwen2.5-coder-0.5b-instruct`, arnés `lai auto --no-native-tools`, loopback y
+CPU. Resultado honesto: **NO_CUMPLE** — 3/4 pares (Wilson 95 % [0.3006,
+0.9544]) y 7/8 pasos ([0.5291, 0.9776]), PRELIMINAR n<30; fallo en `suma` edit
+(el `edit` dejó `print('3 + 3')` en vez de `3 + 3 = 6`). Script:
+`scripts/check_regla39_suite.py`; los logs/workspaces viven en
+`regla39_tmp_20270102T185231Z/` (gitignored). Los `iterations` quedaron `null`
+por limitación del parser de logs, sin efecto en el veredicto.

@@ -11,7 +11,7 @@ ifeq ($(strip $(RUFF)),)
 RUFF := ruff
 endif
 
-.PHONY: help check metarules autonomy-scores docs-check docs-fix lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check active-inference-check gateway-check sandbox-check swe-estimate swe-register swe-registry vuln-check osv-audit tests-planning-ab tests-ai-challenges research-status research-report research-check regla39-check
+.PHONY: help check metarules autonomy-scores docs-check docs-fix lint test format type ci ci-quick install dev-install build gateway-build clean smoke rust-check active-inference-check gateway-check sandbox-check swe-estimate swe-register swe-registry vuln-check osv-audit tests-planning-ab tests-ai-challenges research-status research-report research-check regla39-check regla39-suite-check
 
 # Default target
 help:
@@ -23,6 +23,7 @@ help:
 	@echo "  research-report Generate DOCS/INVESTIGACION_AUTOMEJORA_<fecha>.md"
 	@echo "  research-check Validate the append-only research registry"
 	@echo "  regla39-check E2E Regla 39: crear/editar hola.py con el adaptador local (on-demand)"
+	@echo "  regla39-suite-check Suite held-out Regla 39 (4 pares/8 pasos, on-demand)"
 	@echo "  docs-check   Verify README/AGENTS stats against lai --help and tools.rs"
 	@echo "  tests-check  Verify no vacuous tests or silent skips (Regla 15)"
 	@echo "  tests-privileged  Run lib tests that need Landlock/bubblewrap (--ignored)"
@@ -71,6 +72,10 @@ progress-check:
 # con el adaptador local entrenado y verifica la salida impresa de extremo a extremo.
 regla39-check:
 	$(PY) scripts/check_regla39_hola.py --adapter experiments/especializacion/adapter-v15-stop --max-iterations 4
+
+# Regla 39: suite held-out preregistrada (4 pares/8 pasos), resultado honesto.
+regla39-suite-check:
+	$(PY) scripts/check_regla39_suite.py --adapter experiments/especializacion/adapter-v15-stop --max-iterations 4
 
 # Metarules: ruleset, guardrails, traceability, lessons and secrets.
 metarules:
