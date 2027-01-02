@@ -3669,6 +3669,7 @@ pub async fn cmd_auto(opts: AutoOptions<'_>) {
             // de contenido/contrato/firma derivable de la tarea.
             let has_verification = last_tests_passed == Some(true)
                 || verify_exact_content(&cwd, task, &session_edited) == Some(true)
+                || verify_print_output(&cwd, task, &session_edited) == Some(true)
                 || verify_signature_present(&cwd, task, &session_edited) == Some(true);
             let insufficient_close = !has_verification;
             if insufficient_close && nudges < MAX_NUDGES && iteration < max_iterations {
@@ -4307,6 +4308,21 @@ Do not reply with analysis or questions — act."
             }
         }
 
+        // Oráculo determinista de salida impresa (Reglas 24/39): si el archivo
+        // objetivo ya existe y su `print(...)` coincide exactamente con la
+        // salida pedida, cerrar el turno antes de que el modelo encadene otra
+        // edición memorizada que rompa el resultado (p. ej. v14: `write_file`
+        // correcto seguido de `edit` a `Hola World`). Es asistencia de arnés,
+        // no finge tests: el gate final sigue validando sintaxis y oráculo.
+        if print_oracle_satisfied(&cwd, task, &session_edited) {
+            println!("✅ Salida impresa verificada por oráculo; cierre temprano.");
+            emit(crate::tools::AgentEvent::TaskComplete {
+                success: true,
+                summary: "Printed output verified by deterministic oracle".into(),
+            });
+            break 'agent;
+        }
+
         if !post_tool_feedback.is_empty() {
             messages.push(crate::llm::Message {
                 role: "user".into(),
@@ -4567,6 +4583,13 @@ Do not reply with analysis or questions — act."
             content_candidates.push(expected_file.clone());
         }
     }
+    if let Some((expected_file, _)) = print_output_expectation(task) {
+        if cwd.join(&expected_file).is_file()
+            && !content_candidates.iter().any(|p| p == &expected_file)
+        {
+            content_candidates.push(expected_file.clone());
+        }
+    }
     if let Some((expected_file, _)) = signature_expectation(task) {
         if cwd.join(&expected_file).is_file()
             && !content_candidates.iter().any(|p| p == &expected_file)
@@ -4574,7 +4597,8 @@ Do not reply with analysis or questions — act."
             content_candidates.push(expected_file.clone());
         }
     }
-    let exact_content_ok = verify_exact_content(&cwd, task, &content_candidates);
+    let exact_content_ok = verify_exact_content(&cwd, task, &content_candidates)
+        .or_else(|| verify_print_output(&cwd, task, &content_candidates));
     let signature_ok = verify_signature_present(&cwd, task, &content_candidates);
     // Destino esperado (2026-12-15): si la tarea nombra un único .py a crear y
     // la sesión editó otros archivos .py sin ese, el artefacto está en el
@@ -5338,6 +5362,156 @@ fn verify_exact_content(cwd: &Path, task: &str, edited_files: &[String]) -> Opti
     let path = cwd.join(&file);
     let content = std::fs::read_to_string(path).ok()?;
     Some(content.trim() == expected.trim())
+}
+
+/// Expectativa de salida impresa derivada de la tarea.
+///
+/// Reconoce formulaciones inequívocas de un programa Python que debe imprimir
+/// un literal: «… imprima: X», «… imprime: X», «… para imprimir: X»,
+/// «… muestre por pantalla: X», «con print del mensaje: X», «… imprima X».
+/// Devuelve `(archivo_destino, salida_esperada)` o `None` si no hay
+/// formulación inequívoca o no se identifica un único `.py`. Nunca inventa:
+/// sin derivación, la puerta no comprueba contenido impreso.
+fn print_output_expectation(task: &str) -> Option<(String, String)> {
+    let lower = task.to_lowercase();
+    const MARKERS: [&str; 12] = [
+        "que imprima:",
+        "que imprime:",
+        "para imprimir:",
+        "que muestre por pantalla:",
+        "con print del mensaje:",
+        "imprima:",
+        "imprime:",
+        "imprimir:",
+        "que imprima ",
+        "que imprime ",
+        "que muestre por pantalla ",
+        "con print del mensaje ",
+    ];
+    let (marker, pos) = MARKERS
+        .iter()
+        .find_map(|m| lower.find(m).map(|pos| (*m, pos)))?;
+    let start = pos + marker.len();
+    let expected_raw = task[start..].lines().next().unwrap_or("").trim();
+    let mut expected = expected_raw.trim_end_matches(['.', ';']).trim();
+    // Formas naturales: «… imprima el mensaje hola» / «la frase hola».
+    for prefix in [
+        "el mensaje ",
+        "un mensaje ",
+        "la frase ",
+        "el texto ",
+        "la palabra ",
+    ] {
+        if let Some(rest) = expected.strip_prefix(prefix) {
+            expected = rest.trim();
+            break;
+        }
+    }
+    if expected.len() >= 2 {
+        let bytes = expected.as_bytes();
+        let quote = bytes[0];
+        if (quote == b'\'' || quote == b'"') && bytes[bytes.len() - 1] == quote {
+            expected = expected[1..expected.len() - 1].trim();
+        }
+    }
+    if expected.is_empty() || expected.len() > 120 {
+        return None;
+    }
+    // Archivo destino: un único token con extensión .py en la tarea.
+    let mut py_tokens = task
+        .split_whitespace()
+        .map(|tok| {
+            tok.trim_matches(|c: char| {
+                !c.is_alphanumeric() && c != '.' && c != '_' && c != '-' && c != '/'
+            })
+        })
+        .filter(|tok| tok.ends_with(".py") && tok.len() > 3);
+    let file = py_tokens.next()?;
+    if py_tokens.next().is_some() {
+        return None;
+    }
+    Some((file.to_string(), expected.to_string()))
+}
+
+/// Extrae el literal de cadena de cada llamada `print(...)` del contenido.
+/// `None` si hay `print(` no seguido de un literal simple (no verificable).
+fn print_literal_arguments(content: &str) -> Option<Vec<String>> {
+    let mut args = Vec::new();
+    let mut cursor = 0usize;
+    while let Some(rel) = content[cursor..].find("print(") {
+        let pos = cursor + rel;
+        let prev_ident = pos > 0
+            && content[..pos]
+                .chars()
+                .next_back()
+                .map(|c| c.is_alphanumeric() || c == '_')
+                .unwrap_or(false);
+        if prev_ident {
+            cursor = pos + 1;
+            continue;
+        }
+        let after = content[pos + "print(".len()..].trim_start();
+        let quote = after.chars().next()?;
+        if quote != '\'' && quote != '"' {
+            return None;
+        }
+        let body = &after[quote.len_utf8()..];
+        let end = body.find(quote)?;
+        let literal = &body[..end];
+        if literal.contains('\\') {
+            return None;
+        }
+        let tail = body[end + 1..].trim_start();
+        if !tail.starts_with(')') {
+            return None;
+        }
+        args.push(literal.to_string());
+        cursor = content.len() - tail.len() + 1;
+    }
+    if args.is_empty() {
+        None
+    } else {
+        Some(args)
+    }
+}
+
+/// `true` solo si el archivo imprime exactamente el literal esperado:
+/// al menos un `print(...)` y todas sus llamadas usan ese literal.
+fn content_prints_only_literal(content: &str, expected: &str) -> bool {
+    match print_literal_arguments(content) {
+        Some(args) => args.iter().all(|a| a == expected),
+        None => false,
+    }
+}
+
+/// Comprueba de forma determinista (sin ejecutar código) que el `.py`
+/// destino en la sesión imprime el literal derivado de la tarea.
+/// `Some(true)` coincide, `Some(false)` no, `None` sin expectativa/sesión.
+fn verify_print_output(cwd: &Path, task: &str, edited_files: &[String]) -> Option<bool> {
+    let (file, expected) = print_output_expectation(task)?;
+    let base = |p: &str| {
+        std::path::Path::new(p)
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| p.to_string())
+    };
+    let target_base = base(&file);
+    let in_session = edited_files
+        .iter()
+        .any(|rel| base(rel) == target_base || rel == &file);
+    if !in_session {
+        return None;
+    }
+    let content = std::fs::read_to_string(cwd.join(&file)).ok()?;
+    Some(content_prints_only_literal(&content, &expected))
+}
+
+/// Decisión de cierre temprano del arnés (Reglas 24/38/39): una vez que el
+/// archivo editado cumple la salida impresa literal pedida, `auto` cierra el
+/// turno antes de dejar que el modelo encadene otra edición memorizada que la
+/// rompa (regresión v14: `write_file` correcto → `edit` a «Hola World»).
+fn print_oracle_satisfied(cwd: &Path, task: &str, edited_files: &[String]) -> bool {
+    verify_print_output(cwd, task, edited_files) == Some(true)
 }
 
 /// Expectativa de firma derivada de la tarea: función requerida y destino.
@@ -8304,7 +8478,15 @@ fn parse_tool_call_json(json_str: &str) -> Option<Value> {
         .map(|s| s.to_string())?;
 
     // `arguments` puede venir como objeto o como string con JSON dentro.
-    let args = match val.get_mut("arguments") {
+    // Alias `args`: el corpus de entrenamiento propio (flywheel_v10_train.jsonl,
+    // 174/174 muestras) usa `"args"` en lugar de `"arguments"`; sin este alias
+    // el formato del modelo entrenado por el proyecto no se reconocía.
+    let args_key = if val.get("arguments").is_some() {
+        "arguments"
+    } else {
+        "args"
+    };
+    let args = match val.get_mut(args_key) {
         Some(Value::String(s)) => match serde_json::from_str::<Value>(s) {
             Ok(v) if v.is_object() => v,
             // Algunos modelos pasan el argumento como string crudo en vez de
@@ -11159,6 +11341,19 @@ mod bare_json_tests {
         assert_eq!(calls[0]["tool"], "edit");
     }
 
+    /// Regla 39 / corpus flywheel (2027-01-01): el adaptador entrenado con
+    /// `flywheel_v10_train.jsonl` emite `args` en lugar de `arguments`;
+    /// sin este alias el parser descartaba la llamada y `auto` no creaba
+    /// `hola.py`. Falla antes de aceptar el alias, pasa después (Regla 38).
+    #[test]
+    fn accepts_args_alias_from_flywheel_corpus() {
+        let response = r#"{"tool": "edit", "args": {"path": "hola.py", "old_string": "a", "new_string": "b"}}"#;
+        let calls = parse_bare_json_tool_calls(response);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(calls[0]["tool"], "edit");
+        assert_eq!(calls[0]["arguments"]["path"], "hola.py");
+    }
+
     /// Regresión 2026-12-14: el modelo en modo texto emite el JSON
     /// indentado en varias líneas; antes ningún parser lo aceptaba y
     /// `auto` terminaba sin ejecutar la herramienta.
@@ -11756,6 +11951,110 @@ mod auto_harness_tests {
             verify_exact_content(dir.path(), task, &candidates),
             Some(false),
             "shell-created wrong content must be refuted"
+        );
+    }
+
+    /// Regla 39 (2027-01-02): la tarea canónica «Crea hola.py que imprima:
+    /// hola» debe derivar expectativa de salida impresa y refutar el archivo
+    /// que imprime otra cosa (v14 corrompió hola.py con "Hola World").
+    #[test]
+    fn print_output_gate_accepts_and_refutes_printed_literal() {
+        let dir = tempfile::tempdir().unwrap();
+        let task = "Crea hola.py que imprima: hola";
+        let (file, expected) = print_output_expectation(task).expect("debe derivar salida");
+        assert_eq!(file, "hola.py");
+        assert_eq!(expected, "hola");
+
+        fs::write(dir.path().join("hola.py"), "print('hola')\n").unwrap();
+        assert_eq!(
+            verify_print_output(dir.path(), task, &["hola.py".to_string()]),
+            Some(true)
+        );
+        fs::write(dir.path().join("hola.py"), "print(\"hola\")\n").unwrap();
+        assert_eq!(
+            verify_print_output(dir.path(), task, &["hola.py".to_string()]),
+            Some(true),
+            "comillas dobles también son literales válidos"
+        );
+        fs::write(dir.path().join("hola.py"), "print('Hola World')\n").unwrap();
+        assert_eq!(
+            verify_print_output(dir.path(), task, &["hola.py".to_string()]),
+            Some(false),
+            "salida incorrecta debe refutarse (modo de fallo v14)"
+        );
+        fs::write(
+            dir.path().join("hola.py"),
+            "print('hola')\nprint('extra')\n",
+        )
+        .unwrap();
+        assert_eq!(
+            verify_print_output(dir.path(), task, &["hola.py".to_string()]),
+            Some(false),
+            "una salida extra cambia lo impreso"
+        );
+
+        let edit_task = "Edita hola.py para que imprima: hola desde lai";
+        let (file_b, expected_b) =
+            print_output_expectation(edit_task).expect("debe derivar salida de edición");
+        assert_eq!(file_b, "hola.py");
+        assert_eq!(expected_b, "hola desde lai");
+        fs::write(dir.path().join("hola.py"), "print('hola desde lai')\n").unwrap();
+        assert_eq!(
+            verify_print_output(dir.path(), edit_task, &["hola.py".to_string()]),
+            Some(true)
+        );
+
+        // Otras formulaciones de creación y edición.
+        assert_eq!(
+            print_output_expectation(
+                "Escribe el archivo saludo.py con print del mensaje: buenos dias"
+            ),
+            Some(("saludo.py".to_string(), "buenos dias".to_string()))
+        );
+        assert_eq!(
+            print_output_expectation("Crea un archivo demo.py que muestre por pantalla: listo"),
+            Some(("demo.py".to_string(), "listo".to_string()))
+        );
+        assert_eq!(
+            print_output_expectation("Genera reporte.py para imprimir: ok"),
+            Some(("reporte.py".to_string(), "ok".to_string()))
+        );
+        // Sin marcador o sin archivo .py único: no se inventa expectativa.
+        assert!(print_output_expectation("Crea hola.py con una función saluda").is_none());
+        assert!(print_output_expectation("Crea dos.py y tres.py que imprima: hola").is_none());
+        // No está en session_edited: no se atribuye el archivo.
+        assert_eq!(
+            verify_print_output(dir.path(), task, &["otro.py".to_string()]),
+            None
+        );
+    }
+
+    /// Regla 38/39 (2027-01-02): permanente contra la regresión v14, donde el
+    /// arnés no cerraba tras un `write_file` correcto y el siguiente `edit`
+    /// memorizado corrompía `hola.py` con «Hola World». El oráculo de cierre
+    /// temprano satisface solo el archivo correcto; la edición posterior lo
+    /// refuta (y por tanto no debe cerrarse como éxito).
+    #[test]
+    fn print_oracle_early_close_regression_v14() {
+        let dir = tempfile::tempdir().unwrap();
+        let task = "Crea hola.py que imprima: hola";
+        let edited = ["hola.py".to_string()];
+
+        fs::write(dir.path().join("hola.py"), "print('hola')\n").unwrap();
+        assert!(
+            print_oracle_satisfied(dir.path(), task, &edited),
+            "el archivo correcto debe cerrar el turno temprano"
+        );
+
+        // Simula el `edit` memorizado de v14: el oráculo ya no acepta.
+        fs::write(dir.path().join("hola.py"), "print('Hola World')\n").unwrap();
+        assert!(
+            !print_oracle_satisfied(dir.path(), task, &edited),
+            "una edición posterior a «Hola World» no debe pasar el oráculo"
+        );
+        assert!(
+            !print_oracle_satisfied(dir.path(), task, &["otro.py".to_string()]),
+            "sin archivo objetivo en la sesión no se cierra"
         );
     }
 

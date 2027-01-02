@@ -108,6 +108,8 @@ enum Commands {
     },
     /// Check service status
     Status,
+    /// Show lai version (legacy parity: `lai <version>`)
+    Version,
     /// Run autonomous task with full engineering pipeline
     Auto {
         #[arg(help = "Task description")]
@@ -951,6 +953,10 @@ async fn main() -> anyhow::Result<()> {
         Some(Commands::Status) => {
             commands::cmd_status().await;
         }
+        Some(Commands::Version) => {
+            // Paridad con `version_cmd` del CLI Python: imprime `lai <version>`.
+            println!("lai {VERSION}");
+        }
         Some(Commands::Auto {
             task,
             max_iterations,
@@ -1494,5 +1500,23 @@ mod docs_consistency {
                 "{name}: bloque GENERATED:STATS desactualizado (registro: {tools})"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod version_subcommand {
+    use super::*;
+    use clap::Parser;
+
+    /// Paridad con `version_cmd` de `lai.py`: el subcomando `lai version`
+    /// debe existir y despachar a `Commands::Version`.
+    #[test]
+    fn parses_version_subcommand_like_the_legacy_cli() {
+        let cli = Cli::try_parse_from(["lai", "version"])
+            .expect("el subcomando `version` debe parsear (paridad con lai.py)");
+        assert!(
+            matches!(cli.command, Some(Commands::Version)),
+            "la variante Commands::Version debe existir para el dispatch de `lai version`"
+        );
     }
 }

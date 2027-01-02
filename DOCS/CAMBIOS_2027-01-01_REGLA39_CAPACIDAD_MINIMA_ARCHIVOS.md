@@ -85,7 +85,10 @@ cambio es documental y reversible.
 
 ## 7. Límites
 
-No declara que ningún modelo actual supere la prueba; solo fija el criterio.
-La prueba de extremo a extremo (`hola.py`) queda como trabajo futuro
-registrado para el servicio de especialización (Regla 30) y la evaluación
-de modelos (Reglas 35/37).
+No declara que ningún modelo sea capaz de tareas complejas; fija el suelo mínimo.
+El adaptador local `adapter-v15-stop` superó la prueba E2E el 2027-01-02:
+creación de `hola.py` con salida `hola` y edición a `hola desde lai`, más una
+variante `saludo.py` (`buenos dias` → `buenas tardes`), ambas con veredicto
+CUMPLE (`regla39_tmp_20270102T161820Z` y `...162046Z`). La evidencia es n=2
+PRELIMINAR (Reglas 12/24) y cada modelo/adaptador futuro debe superar la
+prueba antes de declararse apto (Reglas 30/37/39).

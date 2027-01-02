@@ -171,3 +171,6 @@ lai_rust/.lai_temp.patch
 
 # Artefactos de build/medición sueltos en la raíz (binario ELF sin uso)
 /calculator_test
+
+# Evidencia prueba E2E Regla 39 (hola.py): logs + regla39_result.json
+/regla39_tmp_*/

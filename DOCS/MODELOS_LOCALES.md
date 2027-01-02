@@ -100,3 +100,27 @@ python3 swebench/registry.py --doc > DOCS/REGISTRO_SWE.md
 
 Mientras eso no ocurra, la tabla de modelos tiene **una sola fila medida** y así
 debe presentarse (Regla 6 y Regla 12).
+
+## Adaptadores LoRA locales y prueba mínima Regla 39 (2027-01-02)
+
+Base: `models/qwen2.5-coder-0.5b-instruct` + adaptadores PEFT locales (Rank 16,
+alpha 32, CPU, sin nube). La prueba mínima de creación/edición de archivos
+(Regla 39) se ejecuta con `scripts/check_regla39_hola.py` sobre
+`scripts/serve_local_adapter.py` (loopback 127.0.0.1, Regla 4):
+
+```bash
+venv\Scripts\python.exe scripts/check_regla39_hola.py --adapter experiments/especializacion/adapter-v15-stop --max-iterations 4
+# o: make regla39-check
+```
+
+| Adaptador | Prueba E2E Regla 39 | Evidencia |
+|---|---|---|
+| `adapter-v13-flywheel` | NO_CUMPLE | emitía `edit` sobre `hello.py` inexistente; `regla39_tmp_20270101T183412Z` y `...20270102T023033Z` |
+| `adapter-v14-create` | NO_CUMPLE | `write_file` correcto seguido de `edit` memorizado a `Hola World`; `regla39_tmp_20270102T130321Z` |
+| `adapter-v15-stop` | **CUMPLE** (canónico + variante) | `regla39_tmp_20270102T161820Z` (`hola.py`: `hola` → `hola desde lai`) y `regla39_tmp_20270102T162046Z` (`saludo.py`: `buenos dias` → `buenas tardes`); sha256 `1d693a34…` |
+
+Límites honestos: evidencia local **n=2 PRELIMINAR** (Reglas 12/24), un host
+CPU con shim Python fp32 (~6 tok/s), directorios `regla39_tmp_*` gitignored; el
+check es on-demand (minutos CPU) y no va en `make check` (Reglas 14/15). No
+sube notas del tablero por sí solo (Regla 21). El detalle del antes/después y
+las fuentes está en `DOCS/CAMBIOS_2027-01-01_REGLA39_HOLA_PY_E2E.md`.

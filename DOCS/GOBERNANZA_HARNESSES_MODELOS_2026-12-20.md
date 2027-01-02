@@ -53,3 +53,17 @@
 Pase de solo lectura sobre `git log --since='24 hours ago'`: **77 commits**; `git diff --check` sin errores; pickaxe de patrones de secreto sin coincidencias en historial ni diffs trackeados. Áreas principales: parser/auto greenfield H10 y harness offline; H9 negativo de edición multiarchivo; servicio de especialización, ciclos y guardianes CANARY3–CANARY5; pilotos SWE 3B/7B negativos y andamiaje v2; gobernanza Reglas 30–33, revisión de progreso y lecciones; memoria H6 con `#11 75→83`. El autor git está compartido como `YourName`; la trazabilidad fina depende de mensajes, docs, harnesses y artefactos, no del nombre de autor.
 
 WIP no commiteado al revisar: `lai_rust/src/routing.rs` (+83), `experiments/especializacion/data/recovery_v11_stats.json`, `.commandcode/taste/taste.md`, `plan.md` y `scripts/infra_check.sh`. Los dos últimos son untracked y no entran en `git diff` ni en el pickaxe de secreto; `routing.rs` y el runtime son trabajo de otra sesión y no se integraron en este pase. Los crudos/artefactos del productor commiteados en `738a684`, `d2028d4` y `0fcffb4` no fueron auditados línea por línea aquí: esta revisión es de historial y estado, no sustituye una auditoría de contenido de esos datos. No se ejecutó GPU ni se modificó código ajeno en esta revisión.
+
+---
+
+## 6. Campaña E2E Regla 39 (2027-01-02)
+
+| Campo | Valor |
+|---|---|
+| Harness | `scripts/check_regla39_hola.py` + `lai auto --no-native-tools` (arnés Rust) |
+| Modelo alumno | base `qwen2.5-coder-0.5b-instruct` + LoRA `adapter-v13-flywheel`, `adapter-v14-create`, `adapter-v15-stop` |
+| Backend | loopback `scripts/serve_local_adapter.py` (127.0.0.1, sin nube; Reglas 0/4) |
+| Tareas / n | E2E canónico `hola.py` (`hola`→`hola desde lai`) + variante `saludo.py` (`buenos dias`→`buenas tardes`); n=2 en v15 (PRELIMINAR) |
+| Resultados | v13/v14 **NO_CUMPLE** (edit sobre archivo inexistente; v14 corrompió la salida con `Hola World`); v15-stop **CUMPLE 2/2** (46,5 s / 48,8 s; variante ok) |
+| Artefactos | `regla39_tmp_20270102T161820Z/regla39_result.json`, `regla39_tmp_20270102T162046Z/regla39_result.json`, `DOCS/CAMBIOS_2027-01-01_REGLA39_HOLA_PY_E2E.md` |
+| Validez y decisión | Evidencia local **PRELIMINAR** (n=2, CPU fp32, shim Python ~6 tok/s); satisface el suelo mínimo de la Regla 39, no mide capacidad SWE; sin cambio de nota del tablero (Regla 21) |
