@@ -214,6 +214,23 @@
   conserva. Siguiente palanca: dataset v16 de edición de literales exactos y
   recuperación tras error de `edit`, sin contaminar la suite held-out.
 
+### 2.10 Plan v16: dataset de literales exactos (preregistrado, sin entrenar)
+
+- Generador determinista `experiments/especializacion/data/gen_flywheel_v16_literals.py`:
+  96 muestras `literal_edit_read` con `read_file → edit` de línea completa
+  `print('expr')` (12 nombres × 8 pares aritméticos); salidas
+  `flywheel_v16_literals_train.jsonl` (96, sha256 `DB4FF14B…`) y
+  `flywheel_v16_train.jsonl` (647 = 551 base v15 + 96, sha256 `8F343077…`).
+- Auditoría mecánica contra `regla39_suite_generalizacion.json` (sha256
+  `313bfd9d…`): nuevas sin nombres/archivos `.py`/mensajes held-out; base y
+  combinado sin archivos `.py` ni mensajes held-out (matiz: la base v15 contiene
+  la palabra genérica «suma» en prompts legacy, no `suma.py`).
+- Preregistro `DOCS/PREREGISTRO_REGLA39_V16_LITERALES_2027-01-02.md`
+  (predicción 4/4 pares y 8/8 pasos; falsación cualquier fallo; evaluación
+  fijada en la suite v15 + E2E sin olvido; una sola variable de datos, lr 1e-4,
+  1 época, resume de `adapter-v15-stop`). Aún sin entrenamiento ni evaluación
+  v16 al escribir esta nota.
+
 ## 3. Fuentes (Reglas 17/25)
 
 | Fuente | Región | Tipo | Uso |
