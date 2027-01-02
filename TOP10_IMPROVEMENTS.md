@@ -2,6 +2,8 @@
 
 > **Criterio de priorización**: Impacto × Factibilidad × Alineación Reglas (Regla 0, 4, 12, 16, 17, 18)
 > Basado en evidencia medida en lai (no cifras de terceros) y bloqueos identificados en tabla roadmap.
+>
+> **Nota de estado (2027-01-02):** plan histórico priorizado. El backend LoRA CPU ya se ejecutó en `experiments/especializacion/` (`adapter-v15-stop`, E2E Regla 39 CUMPLE canónico+variante, n=2 PRELIMINAR); ver `DOCS/AVANCES.md`, `DOCS/MODELOS_LOCALES.md` y `DOCS/CAMBIOS_2027-01-01_REGLA39_HOLA_PY_E2E.md`.
 
 ---
 

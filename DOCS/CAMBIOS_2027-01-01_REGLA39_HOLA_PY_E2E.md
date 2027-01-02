@@ -61,7 +61,7 @@
   memorizado domina la generación. 2 intentos + guidance explícita = régimen
   donde el mecanismo aplica → reentrenamiento con datos de creación (v14).
 
-### 2.4 Entrenamiento y verificación v14 (RESULTADOS PENDIENTES)
+### 2.4 Entrenamiento y verificación v14 (NO_CUMPLE — creación OK, fallo de terminación)
 
 - Comando: `venv\Scripts\python.exe experiments/especializacion/train_lora.py --model models/qwen2.5-coder-0.5b-instruct --train experiments/especializacion/data/flywheel_v11_train.jsonl --val experiments/especializacion/data/flywheel_v10_val.jsonl --out experiments/especializacion/adapter-v14-create --resume-adapter experiments/especializacion/adapter-v13-flywheel --epochs 1 --lr 1e-4 --warmup-steps 10`
 - [x] metrics.json: **58/58 steps, 1 época, train_loss 0.11053** (v13: 0.1645),

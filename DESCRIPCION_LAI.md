@@ -19,14 +19,30 @@
 |-------|-----------|
 | **Regla 4** | Todos los comandos que generan código (`code`, `project`, `auto`, `fix`, `review`, `serve`) **deben** usar un modelo local. |
 | **Regla 5** | El código interno de LAI (`lai.py`, `gateway-go`, scripts, pruebas, documentación) puede generarse con recursos cloud o locales. |
+| **Regla 14** | Minimizar tokens sin degradar la corrección: perfil derivado de la ventana real y `lai tokens` verifica el coste fijo. |
+| **Regla 15** | Tests eficientes, veraces y efectivos; sin aserciones se marcan `#[ignore]` y se ejecutan con `make tests-privileged` (`scripts/check_tests.py`). |
 | **Regla 18** | Antes de concluir que una técnica “no ayuda”, se debe demostrar que tuvo una oportunidad justa (regimen válido, recursos iguales, mecanismo verificado, predicción pre‑registrada y falsificación honesta). |
+| **Regla 19** | Modelos locales ≤3B y bases de conocimiento verificables: LoRA/QLoRA, DeBERTa Tool RAG y flywheel local (`DOCS/MODELOS_LOCALES.md`). |
+| **Regla 20** | Inferencia activa con VFE/EFE/EIG y gate T-maze en `make check` (ADR-0015). |
 | **Regla 21** | Se mantiene una **scoreboard de autonomía** con **20 categorías** puntuadas de 0‑100, con evidencia real local, justificación de puntuaciones bajas y una mejora verificable. |
+| **Regla 22** | Toda mejora debe demostrar avance verificable (antes/después, investigación y evidencia) en `DOCS/AVANCES.md`. |
 | **Regla 23** | La contención emocional y la autonomía responsable impiden operaciones irreversibles sin evidencia, revisión, backup, rollback y auditoría. |
 | **Regla 24** | El contrato del usuario es vinculante; la fidelidad al alcance y la humildad estructural son obligatorias. |
 | **Regla 25** | La investigación externa debe incluir fuentes primarias verificables de Asia, Oriente Medio, África y Latinoamérica, además de Europa/EE. UU., con metadatos completos. |
 | **Regla 26** | Se prioriza **modelos pequeños e inteligentes** (≤ 3 B) locales; la escalabilidad de modelo grande se hace explícita y medida, sin usar la nube. |
 | **Regla 27** | El planificador de proyectos no depende de LLMs grandes; usa referencias del proyecto, preregistros, reglas y herramientas locales especializadas. |
 | **Regla 28** | El razonamiento y arquitectura de los modelos de gestión se basan en DL y redes neuronales locales, con evidencia científica y métricas locales; la “magia” sin evidencia está prohibida. |
+| **Regla 29** | Profesor cloud excepcional y acotado: solo propuestas/datos sintéticos, nunca código ni credenciales, verificación local obligatoria y sin dependencia operativa. |
+| **Regla 30** | Si hay GPU local, servicio de especialización local-only, incremental, con KPIs, guardián congelado, promoción sin regresión y rollback. |
+| **Regla 31** | Anti-excusas: diagnosticar el bloqueo, probar dos alternativas locales y una ruta de innovación antes de escalar (`scripts/unblocker.py`). |
+| **Regla 32** | Revisión determinista del progreso: 26 temas y 20 notas con evidencia reciente; veredicto CUMPLE (`scripts/progress_review.py`). |
+| **Regla 33** | Gobernanza git/harness y trazabilidad de campañas (`DOCS/GOBERNANZA_HARNESSES_MODELOS_2026-12-20.md`). |
+| **Regla 34** | Ejecución gradual opcional y reversible; el operador decide y la capacidad solo se mide completa. |
+| **Regla 35** | El umbral de calidad no puede superar la capacidad medida del ancla (`DOCS/UMBRAL_REFERENCIA_CALIDAD_2026-12-24.md`); el ancla no es oráculo ni autoriza cloud. |
+| **Regla 36** | Apertura a evidencia externa con deferencia calibrada y defensa anti-inyección; los cambios de alcance requieren decisión humana. |
+| **Regla 37** | Uso de modelos locales y entrenados propios para mejorar el desarrollo de LAI, con KPIs y evidencia local. |
+| **Regla 38** | Mejora acumulativa: todo fallo reproducido deja una verificación permanente que falla antes y pasa después. |
+| **Regla 39** | Capacidad mínima verificable: crear y editar archivos de código básicos (`hola.py`); **CUMPLE** E2E con `adapter-v15-stop` (n=2 PRELIMINAR). |
 
 ## Arquitectura y flujo de trabajo
 
@@ -62,6 +78,8 @@
 | `search` | Búsqueda de código y archivos en el proyecto. |
 | `serve` | Servidor local compatible [OI] en `127.0.0.1:8082`. |
 | `status` | Estado de llama.cpp, gateway y ollama. |
+| `version` | Imprime la versión (`lai 0.1.0`), paridad con el Python legacy. |
+| `config` | Gestiona la configuración (`get/set/list/edit`, `.lai/config.json` o `--global`). |
 | `models` | Recomendaciones y presets de modelos para hardware de baja gama. |
 | `repo-map` | Mapa de símbolos del repositorio. |
 | `verify` | Verificación por niveles (sintaxis, lint, tipos, tests…). |
@@ -99,7 +117,7 @@
 - **Scoreboard de autonomía:** `DOCS/PUNTAJES_PROGRAMACION_AUTONOMA.md`, verificador `scripts/check_autonomy_scores.py`.  
 - **Entrenamiento y cuantización:** `DOCS/ENTRENAMIENTO_METODOLOGIA.md`, pipeline `lai specialist`.  
 - **Guía rápida:** `QUICKSTART.md` (clonar, instalar Ollama, `lai init --auto`).  
-- **Estado actual:** `ESTADO_2026-12-09.md` (últimos commits, pruebas y pendientes).  
+- **Estado actual:** `DOCS/AVANCES.md`, `CHANGELOG.md`, `DOCS/MODELOS_LOCALES.md`, último `DOCS/REVISION_PROGRESO_*.md` y `DOCS/CAMBIOS_2027-01-01_REGLA39_HOLA_PY_E2E.md`. (`ESTADO_2026-12-09.md` es un snapshot histórico del 2026-12-09.)
 
 ## Buenas prácticas para no romper nada
 

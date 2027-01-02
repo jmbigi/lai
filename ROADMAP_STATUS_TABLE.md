@@ -1,8 +1,8 @@
-# Roadmap Status — Tabla por Tema (actualizada 2026-12-31)
+# Roadmap Status — Tabla por Tema (actualizada 2027-01-02)
 
 | Tema | Objetivo / Meta del Roadmap Grande | Calificación | Motivo de no cumplido aún (o evidencia de cumplido) |
 |------|-----------------------------------|--------------|-----------------------------------------------------|
-| **1. Implementación Rust primaria (lai_rust)** | CLI completo con 42 subcomandos, 27 herramientas, sandbox fail-closed, budget duradero, TUI, MCP/ACP servers, planificación jerárquica, routing local, verificación multi-nivel | ✅ **Completado (core)** | `cargo build --release` OK; 42 subcomandos en `main.rs`; 27 tools en `tools.rs`; `lai plan generate/show/execute`, `lai auto`, `lai serve`, `lai specialist`, `lai measure`, `lai routing` funcionan. Pendiente: paridad total con Python legacy (algunos comandos Python no portados). |
+| **1. Implementación Rust primaria (lai_rust)** | CLI completo con 44 subcomandos, 27 herramientas, sandbox fail-closed, budget duradero, TUI, MCP/ACP servers, planificación jerárquica, routing local, verificación multi-nivel | ✅ **Completado (core)** | `cargo build --release` OK; 44 subcomandos en `main.rs` (incluye `version` y `config`); 27 tools en `tools.rs`; `lai plan generate/show/execute`, `lai auto`, `lai serve`, `lai specialist`, `lai measure`, `lai routing`, `lai version` funcionan. Pendiente: paridad total con Python legacy (algunos comandos Python no portados). |
 | **2. Planificación jerárquica SLM + Routing determinista** (REQ-007, REQ-008) | Registro de modelos por capacidad, routing local-only por defecto, árbol raíz→fases→pasos determinista, coste/energía solo si hay datos reales, `PLAN_TREE.json` | ✅ **Fases 0–2 implementadas; e2e n=30 verificado; real/multiarchivo pendiente** | `routing.rs`, `hierarchy.rs`, `planner.rs`, `decomposition.rs`, `subagent_executor.rs` y `commands.rs` implementados y testeados. `lai plan` genera SPEC/PLAN/TREE y ejecuta subagentes por nodo con presupuesto/rollback. **E2E n=30 hecho y replicado (2026-12-23)**: 30/30 en ambos brazos, 240 vs 60 peticiones, 0 fallbacks (`DOCS/MEDICION_PLANIFICACION_AB_2026-12-17.md`, réplica `DOCS/MEDICION_PLANIFICACION_AB_N30_2026-12-23.md`); sin ventaja de calidad en tareas de un archivo. **Falta**: campaña con modelo real y tareas multiarchivo (explosión combinatoria/coste oculto). |
 | **3. Routing adaptativo basado en evidencia** (REQ-014) | Ajustar pesos de routing con fallos/verificaciones observadas, UCB para exploración, trazabilidad completa, fallback explícito | ✅ **Completada (Fase 5)** | `adaptive_routing.rs`, `adaptation.rs` implementados; `lai routing adapt/weights/save-history/load-history` funcionan; subagent executor integra pesos aprendidos. 18 tests pasan. |
 | **4. Medición y calibración real por modelo/clase** (REQ-012) | Medir tiempo/tokens/energía real en hardware del operador, calibrar `split_utilization`, registro append-only (Regla 13), `DOCS/MODELOS_LOCALES.md` generado | ✅ **Completada (Fase 3)** | `measurement.rs` con `MeasurementEngine`, `CalibrationConfig`; CLI `lai measure/calibrate/modelos-locales`; 19 tests; registro en `swebench/data/registry.jsonl`. **Energía real (RAPL)**: integrada en `measurement.rs`, pero el test `real_rapl_energy` está `#[ignore]` y exige `energy_uj` legible (root/grupo `powercap`, `make tests-rapl`); en este host es legible, en CI sin permisos no está garantizada. |
@@ -43,7 +43,9 @@
 > iniciado» pese a que el núcleo y sus mediciones existen; se reclasifica como
 > parcial. No es una subida de nota del tablero de 20 categorías (Regla 21):
 > es una corrección de estado del Roadmap con la evidencia ya publicada. El
-> Tema 1 pasa a 42 subcomandos, alineado con `check_docs_stats.py` y AGENTS.md.
+> Tema 1 pasó a 42 subcomandos el 2026-12-22; al 2027-01-02 son 44 subcomandos
+> (`config`/`version` portados), alineado con `check_docs_stats.py`
+> (44 subcomandos/27 herramientas) y AGENTS.md.
 >
 > **Nota de lectura (2026-12-23):** esta tabla clasifica **estado de
 > implementación** (12 completados / 10 parciales / 4 no iniciados). No es la

@@ -1,7 +1,7 @@
 # Roadmap LAI — Tabla Detallada con Calificación 0-100 y Probabilidad de Éxito
 
 ## Resumen del Proyecto
-**LAI (Local AI Code Assistant)**: CLI que usa LLMs locales (llama.cpp/Ollama) para revisar, reparar y mejorar código. Regla 0: **solo modelos locales**; nada de cloud obligatorio. Implementación primaria en Rust (`lai_rust/`), 42 subcomandos, 27 herramientas, sandbox fail-closed, budget duradero, planificación jerárquica, routing determinista, verificación multi-nivel.
+**LAI (Local AI Code Assistant)**: CLI que usa LLMs locales (llama.cpp/Ollama) para revisar, reparar y mejorar código. Regla 0: **solo modelos locales**; nada de cloud obligatorio. Implementación primaria en Rust (`lai_rust/`), 44 subcomandos, 27 herramientas, sandbox fail-closed, budget duradero, planificación jerárquica, routing determinista, verificación multi-nivel.
 
 ## Reglas Clave que Condicionan el Roadmap
 | Regla | Efecto en Roadmap |
@@ -73,7 +73,7 @@
 
 > **Recálculo 2026-12-22:** el Tema 9 pasa de 10 a 55 y de «no iniciado» a
 > parcial porque el núcleo y sus mediciones ya existen; es corrección de estado,
-> no una mejora de capacidad. El Tema 1 se alinea con 42 subcomandos. Con eso
+> no una mejora de capacidad. El Tema 1 se alineó con 42 subcomandos el 2026-12-22; al 2027-01-02 son 44 (con `version` portado). Con eso
 > los recuentos son 6 completados / 16 parciales / 4 no iniciados.
 >
 > **Recálculo 2026-12-20:** recuento y medias corregidos tras actualizar los

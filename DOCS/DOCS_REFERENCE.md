@@ -4,8 +4,9 @@
 > principal es el CLI **Rust** (`lai_rust/`); su interfaz es la que manda y se
 > documenta en [`README.md`](../README.md) y en `lai --help`. Este texto
 > describe `lai.py`, que sigue en mantenimiento: **no asumas paridad en ningún
-> sentido**. Verificado el 2026-12-17: el CLI Rust ya expone 42 subcomandos,
-> incluidos `serve`, `review`, `fix`, `search` y `project`.
+> sentido**. Verificado el 2027-01-02: el CLI Rust expone 44 subcomandos,
+> incluidos `serve`, `review`, `fix`, `search`, `project`, `version`, `config`,
+> `acp` y `hypothesize`.
 
 **lai** es una CLI de asistencia para código que usa LLMs locales (llama.cpp, Ollama) para revisar, reparar y mejorar proyectos de software. Sigue una regla estricta: toda generación de código usa modelos locales; las APIs de la nube solo se permiten para configurar lai misma.
 
