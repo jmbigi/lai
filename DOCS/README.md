@@ -51,6 +51,7 @@ describe what was true on their date.
 | [PLAN_MEJORAS_2026-12-11_EXTERNAS.md](PLAN_MEJORAS_2026-12-11_EXTERNAS.md) | Improvement plan from verified external evidence (2026-12-11) |
 | [PLAN_MEJORAS_2026-12-16_AGENTES_LOCALES.md](PLAN_MEJORAS_2026-12-16_AGENTES_LOCALES.md) | Priorized plan for local agents/small models (PA-Tool, QLoRA, memory, OTel, drafting) |
 | [PLAN_MEJORA_REGLA37_2027-01-02.md](PLAN_MEJORA_REGLA37_2027-01-02.md) | Plan de mejora de la Regla 37: 5/5 procesos con artefacto y evidencia real, tareas de desarrollo de LAI, evaluación pareada con oráculos, ledger, compuerta de promoción y checker |
+| [AVANCES_REGLA37_2027-01-02.md](AVANCES_REGLA37_2027-01-02.md) | Tabla de avances de la Regla 37: fases F0–F6 con estado y límites, estado de los 5 procesos (checker PARCIAL 2/5), evaluación pareada H1/H2 y siguientes pasos graduales |
 | [PLAN_SUPERAR_OPENCODE_2026-12-04.md](PLAN_SUPERAR_OPENCODE_2026-12-04.md) | Plan for lai to surpass opencode |
 | [AGENDA_INVESTIGACION_2026-12-08.md](AGENDA_INVESTIGACION_2026-12-08.md) | Research agenda: six lines grounded in measured gaps, each with a falsifiable prediction |
 | [PREREGISTRO_THINKING_CALIDAD_2026-12-09.md](PREREGISTRO_THINKING_CALIDAD_2026-12-09.md) | Pre-registered hypothesis on thinking truncation vs output quality (Regla 18) |
