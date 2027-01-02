@@ -140,6 +140,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", type=Path, default=DEFAULT_SUITE)
     parser.add_argument("--adapter", type=Path, default=DEFAULT_ADAPTER)
+    parser.add_argument("--lai", type=Path, default=None)
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--max-iterations", type=int, default=4)
     parser.add_argument("--server-timeout", type=float, default=300.0)
@@ -169,7 +170,10 @@ def main() -> int:
             )
         return 0
 
-    lai = DEFAULT_LAI if DEFAULT_LAI.exists() else Path("lai_rust/target/debug/lai.exe")
+    if args.lai is not None:
+        lai = args.lai if args.lai.is_absolute() else (REPO / args.lai)
+    else:
+        lai = DEFAULT_LAI if DEFAULT_LAI.exists() else Path("lai_rust/target/debug/lai.exe")
     adapter = args.adapter if args.adapter.is_absolute() else (REPO / args.adapter)
     if not adapter.exists() or not (adapter / "adapter_model.safetensors").exists():
         print(f"[regla39-suite] ERROR: adaptador inválido o sin adapter_model.safetensors: {adapter}")

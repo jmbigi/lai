@@ -537,6 +537,12 @@ fn closest_region_hint(content: &str, old: &str) -> String {
     )
 }
 
+/// Umbral estricto del fallback difuso de `edit` (Reglas 24/38/39).
+/// El caso `suma` (v15, 2027-01-02): `print('2 + 2')` vs `print('2 + 2 = 4')`
+/// da JW≈0.9556 y sustituía la línea completa perdiendo ` = 4`; el near-miss
+/// legítimo de espacio (`valor  + 1` vs `valor + 1`) da JW≈0.986 y se conserva.
+const FUZZY_EDIT_THRESHOLD: f64 = 0.97;
+
 /// Busca una ventana de líneas parecida a `old` (Jaro-Winkler ≥ `threshold`).
 ///
 /// Devuelve el texto real del archivo solo si la mejor coincidencia es única y
@@ -1785,7 +1791,9 @@ fn edit_file_tool_in(args: &HashMap<String, Value>, working_dir: Option<&str>) -
     // un modelo pequeño que copia mal la indentación no queda bloqueado.
     let mut effective_old: String = old.to_string();
     let occurrences = if content.matches(old).count() == 0 {
-        match indentation_agnostic_span(&content, old).or_else(|| fuzzy_span(&content, old, 0.92)) {
+        match indentation_agnostic_span(&content, old)
+            .or_else(|| fuzzy_span(&content, old, FUZZY_EDIT_THRESHOLD))
+        {
             Some(span) => {
                 effective_old = span;
                 content.matches(effective_old.as_str()).count()
@@ -4773,6 +4781,41 @@ async def go():\n\
         .unwrap();
         assert!(out.contains("Edited"), "{out}");
         assert!(fs::read_to_string(&path).unwrap().contains("valor + 2"));
+    }
+
+    /// Regla 38/39 (2027-01-02): regresión del fallo `suma` edit de la suite
+    /// held-out v15. `print('2 + 2')` no es subcadena exacta de
+    /// `print('2 + 2 = 4')`; con el umbral fuzzy 0.92 (JW≈0.9556) se sustituía
+    /// la línea completa y se perdía ` = 4`. El umbral estricto debe rechazar
+    /// el fragmento sin escribir y devolver la pista de la región más parecida.
+    #[test]
+    fn edit_rejects_truncated_literal_fuzzy_match_regression_suma() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("suma.py");
+        fs::write(&path, "print('2 + 2 = 4')\n").unwrap();
+
+        let err = edit_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "old_string": "print('2 + 2')",
+            "new_string": "print('3 + 3')"
+        })))
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("más parecido"), "{err}");
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "print('2 + 2 = 4')\n",
+            "un old_string truncado no debe modificar el archivo"
+        );
+
+        fs::write(&path, "print('3 + 3 = 6')\n").unwrap();
+        assert!(edit_file_tool(&args(json!({
+            "path": path.to_string_lossy(),
+            "old_string": "print('3 + 3')",
+            "new_string": "print('listo')"
+        })))
+        .is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "print('3 + 3 = 6')\n");
     }
 
     #[test]

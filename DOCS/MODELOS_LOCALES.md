@@ -144,3 +144,16 @@ Fallo en `suma` edit: el `edit` emitió `print('3 + 3')` y perdió ` = 6`
 (esperado `3 + 3 = 6`); creación y terminación funcionaron. Evidencia
 versionada: `experiments/especializacion/results/regla39-generalizacion-v15.json`;
 no se oculta el negativo.
+
+**Fix de arnés (2027-01-02, Regla 38)**: en `suma` edit el fallback difuso de
+`edit` aceptó `print('2 + 2')` sobre `print('2 + 2 = 4')` (JW 0.9556) y perdió
+` = 4`/` = 6`. `FUZZY_EDIT_THRESHOLD` pasó de 0.92 a 0.97 en
+`lai_rust/src/tools.rs` (near-miss legítimo JW≈0.986 se conserva), con test
+`edit_rejects_truncated_literal_fuzzy_match_regression_suma` demostrado
+falla-antes (0.92→FAILED) / pasa-después (0.97→passed). Reevaluación de la
+suite v15 con el arnés corregido (`20270102T195241Z`): **NO_CUMPLE** — 3/4
+pares y 7/8 pasos (mismos Wilson 95 %, PRELIMINAR); `suma` edit ya no corrompe
+el archivo, pero el modelo repite 4 veces el mismo `edit` inválido y no se
+recupera de la pista. Evidencia:
+`experiments/especializacion/results/regla39-generalizacion-v15-postfix.json`;
+el negativo original se conserva.

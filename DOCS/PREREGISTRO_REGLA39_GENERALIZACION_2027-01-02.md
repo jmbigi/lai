@@ -98,3 +98,39 @@ hardcodeo de nombres ni mensajes.
   versionada `experiments/especializacion/results/regla39-generalizacion-v15.json`.
   Limitación conocida: `iterations` quedó `null` en el JSON porque
   `parse_iterations` no casó con el formato del log; no afecta el veredicto.
+
+## 6. Addendum post-ejecución: defecto de arnés y corrección (2027-01-02)
+
+El diagnóstico inicial (§5) atribuyó el fallo al `new_string` generado. La
+investigación posterior mostró además un defecto de arnés: `edit` aceptó un
+`old_string` no exacto mediante `fuzzy_span` con umbral 0.92 (Jaro-Winkler
+0.9556 para `print('2 + 2')` vs `print('2 + 2 = 4')`) y sustituyó la línea
+completa, perdiendo ` = 4`/` = 6`. Se corrigió el umbral a 0.97 (constante
+`FUZZY_EDIT_THRESHOLD` en `lai_rust/src/tools.rs`) con test de regresión
+falla-antes/pasa-después (`edit_rejects_truncated_literal_fuzzy_match_regression_suma`).
+La suite v15 se reevalúa con el binario corregido para separar el efecto del
+arnés del de generación; el resultado original (§5) no se modifica.
+
+## 7. Reevaluación post-fix del arnés (2027-01-02)
+
+- **Fecha/UTC:** `20270102T195241Z`; mismo suite (`sha256 313bfd9d…`),
+  adaptador `adapter-v15-stop` (`sha256 1d693a34…`), `--max-iterations 4`,
+  binario temporal compilado con `FUZZY_EDIT_THRESHOLD = 0.97`; comando:
+  `venv\Scripts\python.exe scripts/check_regla39_suite.py --adapter experiments/especializacion/adapter-v15-stop --max-iterations 4 --lai <lai_target_fix/debug/lai.exe> --result-out experiments/especializacion/results/regla39-generalizacion-v15-postfix.json`;
+  exit 1.
+- **Veredicto:** **NO_CUMPLE** — pares **3/4** (Wilson 95 % [0.3006, 0.9544]);
+  pasos **7/8** ([0.5291, 0.9776]); PRELIMINAR n<30. El score no mejora.
+- **Cambio de modo de fallo:** `suma` edit ya no corrompe el archivo; los 4
+  intentos `edit` con `old_string: print('2 + 2')` / `new_string:
+  print('3 + 3')` son rechazados con similitud 96 % y la pista exacta
+  `print('2 + 2 = 4')`; el archivo permanece intacto (`2 + 2 = 4`), salida
+  correcta antes de la edición, y `auto` termina exit 1 («no se realizó ninguna
+  edición»). Antes el arnés aceptaba el recorte y dejaba `print('3 + 3')`.
+- **Falsación de recuperación:** el modelo no copia el fragmento sugerido, no
+  usa `write_file` ni cambia de estrategia; repite el mismo `edit` inválido las
+  4 iteraciones. Evidencia versionada:
+  `experiments/especializacion/results/regla39-generalizacion-v15-postfix.json`;
+  log en `regla39_tmp_20270102T195241Z/logs/suma_edit.log`. Conclusión: el fix
+  elimina la corrupción silenciosa, pero la edición de literales exactos y la
+  recuperación tras error requieren datos de entrenamiento v16 (sin reutilizar
+  nombres/mensajes de esta suite held-out).

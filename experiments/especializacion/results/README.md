@@ -60,3 +60,17 @@ CPU. Resultado honesto: **NO_CUMPLE** — 3/4 pares (Wilson 95 % [0.3006,
 `scripts/check_regla39_suite.py`; los logs/workspaces viven en
 `regla39_tmp_20270102T185231Z/` (gitignored). Los `iterations` quedaron `null`
 por limitación del parser de logs, sin efecto en el veredicto.
+
+**Fix de arnés (2027-01-02, Regla 38)**: el fallo `suma` también expuso que
+`edit` aceptaba un `old_string` recortado (`print('2 + 2')` vs
+`print('2 + 2 = 4')`) por fuzzy fallback con umbral 0.92 (JW 0.9556). Se subió
+`FUZZY_EDIT_THRESHOLD` a 0.97 en `lai_rust/src/tools.rs`, con test
+`edit_rejects_truncated_literal_fuzzy_match_regression_suma` demostrado
+falla-antes/pasa-después. La reevaluación de la suite v15 con el binario
+corregido (`20270102T195241Z`) se versiona como
+`regla39-generalizacion-v15-postfix.json`: **NO_CUMPLE** — 3/4 pares
+(Wilson 95 % [0.3006, 0.9544]) y 7/8 pasos ([0.5291, 0.9776]), PRELIMINAR.
+El score no cambia, pero `suma` edit ya no corrompe el archivo: el `edit`
+recortado es rechazado 4 veces con pista exacta (similitud 96 %), el archivo
+queda con `print('2 + 2 = 4')` y `auto` sale exit 1; el modelo no se recupera
+del error. El resultado negativo original se conserva.

@@ -177,6 +177,43 @@
   `experiments/especializacion/results/regla39-generalizacion-v15.json`;
   logs/workspaces en `regla39_tmp_20270102T185231Z/` (gitignored).
 
+### 2.9 Defecto de arnés en el fallback difuso de `edit` (corregido, Regla 38)
+
+- **Síntoma**: en `suma` edit (§2.8) el modelo emitió
+  `old_string: print('2 + 2')` contra `print('2 + 2 = 4')`;
+  `edit_file_tool_in` no encontró coincidencia literal ni por indentación y
+  cayó a `fuzzy_span(..., 0.92)`, que aceptó la línea completa con Jaro-Winkler
+  **0.9556** y sustituyó toda la línea por `print('3 + 3')`, perdiendo
+  ` = 4` y ` = 6`, con respuesta `✓ Done`.
+- **Fix**: `lai_rust/src/tools.rs` define `FUZZY_EDIT_THRESHOLD = 0.97` y lo usa
+  en `edit_file_tool_in`; el near-miss legítimo de espacio (`valor  + 1` vs
+  `valor + 1`, JW ≈ 0.986) sigue aceptándose; el recorte de literal (0.9556)
+  se rechaza con error y pista `más parecido`/`líneas`, sin escribir.
+- **Test anti-regresión (Regla 38)**:
+  `edit_rejects_truncated_literal_fuzzy_match_regression_suma` (en
+  `tools.rs`): archivo `print('2 + 2 = 4')`, old `print('2 + 2')` → error y
+  archivo intacto; archivo `print('3 + 3 = 6')`, old `print('3 + 3')` → error
+  e intacto. Demostración falla-antes/pasa-después ejecutada: con umbral
+  temporal 0.92 el test **FAILED** (`unwrap_err() on Ok("Edited ...")`);
+  restaurado 0.97 → **1 passed**. Tests relacionados
+  (`edit_uses_fuzzy_fallback_for_a_near_miss`, `fuzzy_span_rejects_low_similarity`,
+  `edit_failure_includes_the_closest_region`, `jaro_winkler_matches_known_values`)
+  verdes; `cargo fmt --check` y `cargo clippy --lib -- -D warnings` verdes.
+- **Reevaluación de la suite v15 con el arnés corregido** (`20270102T195241Z`,
+  mismo suite sha256 `313bfd9d…`, adaptador `1d693a34…`, binario compilado con
+  umbral 0.97 y `--lai` temporal): **NO_CUMPLE** — **3/4 pares** (Wilson 95 %
+  [0.3006, 0.9544]) y **7/8 pasos** ([0.5291, 0.9776]), PRELIMINAR. El score no
+  sube, pero cambia el modo de fallo: `suma` edit ya no corrompe el archivo
+  (`print('3 + 3')`); el `edit` inválido (`old_string: print('2 + 2')`,
+  `new_string: print('3 + 3')`) se rechaza 4 veces con pista de similitud 96 %
+  y línea exacta, el archivo queda intacto con `'2 + 2 = 4'`, y `auto` sale con
+  exit 1 («no se realizó ninguna edición»). El modelo repite el mismo `edit` y
+  no se recupera del error; evidencia
+  `experiments/especializacion/results/regla39-generalizacion-v15-postfix.json`
+  y `regla39_tmp_20270102T195241Z/logs/suma_edit.log`. El negativo original se
+  conserva. Siguiente palanca: dataset v16 de edición de literales exactos y
+  recuperación tras error de `edit`, sin contaminar la suite held-out.
+
 ## 3. Fuentes (Reglas 17/25)
 
 | Fuente | Región | Tipo | Uso |
