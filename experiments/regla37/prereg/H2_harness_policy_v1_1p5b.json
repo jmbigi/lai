@@ -1,0 +1,22 @@
+{
+  "schema": "regla37_prereg_v1",
+  "id": "H2_harness_policy_v1_1p5b",
+  "fecha": "2027-01-02",
+  "reglas": ["10", "12", "14", "16", "18", "22", "24", "35", "37"],
+  "estado": "EXPLORATORIO_REPLICACION",
+  "hipotesis": "Con qwen2.5-coder:1.5b local (loopback), el arnes harness_policy_v1 (tarjeta de memoria verificada + contrato de salida exacta) aumenta la tasa de acierto estricto frente al chat base en las mismas 30 tareas.",
+  "variable_unica": "modelo base Ollama qwen2.5-coder:1.5b con el mismo arnes y tareas que H1; sin cambios de tareas, arnes ni ajustes",
+  "disclosure": "H1 con qwen2.5-coder:0.5b ya ejecuto el mismo dataset y arnes: base 3/30 vs candidato 6/30, McNemar p=0.25 (negativo). Esta replica cambia solo el modelo (1.5b) y se declara exposicion previa al dataset.",
+  "metrica_primaria": "strict_success (respuesta normalizada exactamente igual a expected)",
+  "metrica_secundaria": "semantic_success y por categoria",
+  "n": 30,
+  "analisis": "McNemar exacto bilateral alpha=0.05; delta pareado; Wilson 95%; MDE; por categoria PRELIMINAR (n<30)",
+  "criterio_promocion": "mejora estricta con McNemar p<0.05 y sin regresiones en tareas donde base acierta; si no, resultado negativo documentado",
+  "modelo": "qwen2.5-coder:1.5b",
+  "settings": {"temperature": 0, "seed": 0, "max_tokens": 40, "num_ctx": 2048, "timeout_s": 180},
+  "hashes": {
+    "tasks": "2b6f211484e84cb871aaca7a0331e278f26c435b351bef9caba93aac5167b5c0",
+    "harness": "04fa087e8a067f047357d685d35483962b7e5e1ea0d4d4143321a741477ab451",
+    "eval_old": "093b7356e35d76e89c4d3d89f1320766b39bf5cc862c982671b7dac177d4b9ef"
+  }
+}

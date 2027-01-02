@@ -1,0 +1,155 @@
+{
+  "schema": "regla37_routing_profile_v1",
+  "created_utc": "2027-01-02T19:47:49.190705+00:00",
+  "status": "accepted_for_model_only",
+  "accepted": {
+    "model": "qwen2.5-coder:1.5b",
+    "harness": "harness_policy_v1",
+    "harness_sha256": "04fa087e8a067f047357d685d35483962b7e5e1ea0d4d4143321a741477ab451",
+    "tasks_sha256": "2b6f211484e84cb871aaca7a0331e278f26c435b351bef9caba93aac5167b5c0",
+    "run_id": "H2_20270102",
+    "n": 30,
+    "strict_base": {
+      "successes": 4,
+      "n": 30,
+      "rate": 0.133333,
+      "wilson95": [
+        0.053097,
+        0.296813
+      ]
+    },
+    "strict_candidate": {
+      "successes": 25,
+      "n": 30,
+      "rate": 0.833333,
+      "wilson95": [
+        0.664356,
+        0.926635
+      ]
+    },
+    "paired": {
+      "n": 30,
+      "base_successes": 4,
+      "candidate_successes": 25,
+      "delta": 0.7,
+      "delta_pp": 70.0,
+      "discordant_candidate_only": 21,
+      "discordant_base_only": 0,
+      "both_success": 4,
+      "neither_success": 5,
+      "mcnemar_exact_p_two_sided": 9.5e-07,
+      "mde": {
+        "alpha": 0.05,
+        "power": 0.8,
+        "mde_conservative_pp": 36.17,
+        "mde_at_baseline_pp": 24.59,
+        "note": "aprox. dos proporciones independientes; conservadora para diseno pareado"
+      }
+    },
+    "semantic_secondary": {
+      "n": 30,
+      "base_successes": 5,
+      "candidate_successes": 28,
+      "delta": 0.766667,
+      "delta_pp": 76.67,
+      "discordant_candidate_only": 23,
+      "discordant_base_only": 0,
+      "both_success": 5,
+      "neither_success": 2,
+      "mcnemar_exact_p_two_sided": 2.4e-07,
+      "mde": {
+        "alpha": 0.05,
+        "power": 0.8,
+        "mde_conservative_pp": 36.17,
+        "mde_at_baseline_pp": 26.96,
+        "note": "aprox. dos proporciones independientes; conservadora para diseno pareado"
+      }
+    },
+    "by_category": {
+      "code_review": {
+        "n": 6,
+        "base_successes": 4,
+        "candidate_successes": 5,
+        "delta": 1,
+        "mcnemar_exact_p_two_sided": 1.0,
+        "nota": "n<30 por categoria: PRELIMINAR (Regla 12)"
+      },
+      "doc_fact": {
+        "n": 8,
+        "base_successes": 0,
+        "candidate_successes": 4,
+        "delta": 4,
+        "mcnemar_exact_p_two_sided": 0.125,
+        "nota": "n<30 por categoria: PRELIMINAR (Regla 12)"
+      },
+      "localization": {
+        "n": 8,
+        "base_successes": 0,
+        "candidate_successes": 8,
+        "delta": 8,
+        "mcnemar_exact_p_two_sided": 0.0078125,
+        "nota": "n<30 por categoria: PRELIMINAR (Regla 12)"
+      },
+      "tool_routing": {
+        "n": 8,
+        "base_successes": 0,
+        "candidate_successes": 8,
+        "delta": 8,
+        "mcnemar_exact_p_two_sided": 0.0078125,
+        "nota": "n<30 por categoria: PRELIMINAR (Regla 12)"
+      }
+    },
+    "evidence": "experiments/regla37/runs/H2_harness_policy_v1_1p5b.json"
+  },
+  "rejected_or_not_generalized": [
+    {
+      "model": "qwen2.5-coder:0.5b",
+      "run_id": "H1_20270102",
+      "reason": "NO significativo; H1 se conserva como resultado negativo",
+      "strict_base": {
+        "successes": 3,
+        "n": 30,
+        "rate": 0.1,
+        "wilson95": [
+          0.0346,
+          0.256211
+        ]
+      },
+      "strict_candidate": {
+        "successes": 6,
+        "n": 30,
+        "rate": 0.2,
+        "wilson95": [
+          0.095051,
+          0.373057
+        ]
+      },
+      "paired": {
+        "n": 30,
+        "base_successes": 3,
+        "candidate_successes": 6,
+        "delta": 0.1,
+        "delta_pp": 10.0,
+        "discordant_candidate_only": 3,
+        "discordant_base_only": 0,
+        "both_success": 3,
+        "neither_success": 24,
+        "mcnemar_exact_p_two_sided": 0.25,
+        "mde": {
+          "alpha": 0.05,
+          "power": 0.8,
+          "mde_conservative_pp": 36.17,
+          "mde_at_baseline_pp": 21.7,
+          "note": "aprox. dos proporciones independientes; conservadora para diseno pareado"
+        }
+      },
+      "evidence": "experiments/regla37/runs/H1_harness_policy_v1.json"
+    }
+  ],
+  "usage_policy": {
+    "scope": "tool routing / respuesta exacta local con qwen2.5-coder:1.5b + harness_policy_v1",
+    "no_cloud": true,
+    "human_review_required": true,
+    "note": "No se extrapola a 0.5B ni a modelos no medidos; Regla 24/35."
+  }
+}

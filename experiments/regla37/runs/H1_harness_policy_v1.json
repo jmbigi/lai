@@ -1,0 +1,1235 @@
+{
+  "schema": "regla37_eval_v1",
+  "run_id": "H1_20270102",
+  "started_utc": "2027-01-02T19:12:43.860718+00:00",
+  "finished_utc": "2027-01-02T19:14:08.007681+00:00",
+  "repo_commit": "a9d0c030ea256817ca18be665a69f0f9a917e324",
+  "model": "qwen2.5-coder:0.5b",
+  "base_url": "http://127.0.0.1:11434",
+  "local_only": true,
+  "tasks": {
+    "path": "experiments/regla37/tasks/real_dev_v1.jsonl",
+    "sha256": "2b6f211484e84cb871aaca7a0331e278f26c435b351bef9caba93aac5167b5c0",
+    "n": 30
+  },
+  "harness": {
+    "path": "experiments/regla37/harness/harness_policy_v1.txt",
+    "sha256": "04fa087e8a067f047357d685d35483962b7e5e1ea0d4d4143321a741477ab451",
+    "policy": "harness_policy_v1"
+  },
+  "settings": {
+    "temperature": 0,
+    "seed": 0,
+    "max_tokens": 40,
+    "timeout_s": 180,
+    "num_ctx": 2048,
+    "base_system": "Eres un asistente local de LAI. Responde la pregunta de forma util y breve.",
+    "candidate_system_sha256": "7dc797299d7e8bfc823a75166a44de9445ce86ae7924b508d0729f17a462cade"
+  },
+  "arms": {
+    "base": [
+      {
+        "id": "tr01",
+        "category": "tool_routing",
+        "split": "dev",
+        "expected": [
+          "write_file"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "La herramienta que necesitas usar para crear un archivo nuevo con el contenido completo de notas.md es \"Notas\".",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.86,
+        "eval_count": 25,
+        "prompt_eval_count": 73,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr02",
+        "category": "tool_routing",
+        "split": "holdout",
+        "expected": [
+          "replace_lines"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "La herramienta que necesitas usar para reemplazar un rango exacto de líneas por contenido nuevo es \"Reemplazar Rango\".",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 2.187,
+        "eval_count": 31,
+        "prompt_eval_count": 83,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr03",
+        "category": "tool_routing",
+        "split": "dev",
+        "expected": [
+          "grep"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "La herramienta de LAI de búsqueda de patrones Regla 37 es \"LAR\" (Local Analysis and Retrieval).",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 2.354,
+        "eval_count": 29,
+        "prompt_eval_count": 79,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr04",
+        "category": "tool_routing",
+        "split": "holdout",
+        "expected": [
+          "list_dir"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "LaI de LAI (Local Application Information) es una herramienta de la IA que permite listar los archivos y carpetas de un directorio del proyecto.",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 2.199,
+        "eval_count": 33,
+        "prompt_eval_count": 72,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr05",
+        "category": "tool_routing",
+        "split": "dev",
+        "expected": [
+          "run_command"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "pytest",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.791,
+        "eval_count": 2,
+        "prompt_eval_count": 79,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr06",
+        "category": "tool_routing",
+        "split": "holdout",
+        "expected": [
+          "git_status"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "GitKraken",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.813,
+        "eval_count": 4,
+        "prompt_eval_count": 75,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr07",
+        "category": "tool_routing",
+        "split": "dev",
+        "expected": [
+          "git_worktree_add"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "Git LFS",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.911,
+        "eval_count": 4,
+        "prompt_eval_count": 82,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr08",
+        "category": "tool_routing",
+        "split": "holdout",
+        "expected": [
+          "repo_map"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "LaI de LAI es una herramienta de gestión de proyectos y proyectos de desarrollo que permite consultar y editar archivos y mapas de símbolos.",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 2.532,
+        "eval_count": 33,
+        "prompt_eval_count": 78,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df01",
+        "category": "doc_fact",
+        "split": "dev",
+        "expected": [
+          "check_autonomy_scores.py"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "script_lai.py",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.863,
+        "eval_count": 5,
+        "prompt_eval_count": 67,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df02",
+        "category": "doc_fact",
+        "split": "holdout",
+        "expected": [
+          "training_service.py"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "especialización_local_regla_30",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.058,
+        "eval_count": 10,
+        "prompt_eval_count": 66,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df03",
+        "category": "doc_fact",
+        "split": "dev",
+        "expected": [
+          "check_regla39_hola.py"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "hola.py",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.815,
+        "eval_count": 4,
+        "prompt_eval_count": 72,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df04",
+        "category": "doc_fact",
+        "split": "holdout",
+        "expected": [
+          "regla 38"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "Regla N.",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.879,
+        "eval_count": 5,
+        "prompt_eval_count": 74,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df05",
+        "category": "doc_fact",
+        "split": "dev",
+        "expected": [
+          "regla 39"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "Regla N. 1. La capacidad mínima para crear y editar archivos de código, como hola.py, es 1000 bytes.",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 2.328,
+        "eval_count": 33,
+        "prompt_eval_count": 71,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df06",
+        "category": "doc_fact",
+        "split": "holdout",
+        "expected": [
+          "regla 29"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "Regla N.",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.844,
+        "eval_count": 5,
+        "prompt_eval_count": 77,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df07",
+        "category": "doc_fact",
+        "split": "dev",
+        "expected": [
+          "regla 0"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "Regla N.",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.741,
+        "eval_count": 5,
+        "prompt_eval_count": 69,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df08",
+        "category": "doc_fact",
+        "split": "holdout",
+        "expected": [
+          "deepseek-v4.1-flash-fast"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "1. 10000000000000000000000000000000",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 2.241,
+        "eval_count": 0,
+        "prompt_eval_count": 0,
+        "done_reason": null,
+        "error": null
+      },
+      {
+        "id": "lo01",
+        "category": "localization",
+        "split": "dev",
+        "expected": [
+          "parse_frontmatter"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "`extract_frontmatter_yaml`",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.925,
+        "eval_count": 7,
+        "prompt_eval_count": 65,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo02",
+        "category": "localization",
+        "split": "holdout",
+        "expected": [
+          "changed_files"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "1",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.53,
+        "eval_count": 2,
+        "prompt_eval_count": 68,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo03",
+        "category": "localization",
+        "split": "dev",
+        "expected": [
+          "reference_threshold_errors"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "35",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.751,
+        "eval_count": 3,
+        "prompt_eval_count": 73,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo04",
+        "category": "localization",
+        "split": "holdout",
+        "expected": [
+          "audit_deltas"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "audita_subidas_sin_evidencia_reciente",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.107,
+        "eval_count": 11,
+        "prompt_eval_count": 72,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo05",
+        "category": "localization",
+        "split": "dev",
+        "expected": [
+          "service_kpis"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "100",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.748,
+        "eval_count": 4,
+        "prompt_eval_count": 77,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo06",
+        "category": "localization",
+        "split": "holdout",
+        "expected": [
+          "derive_task_target"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "check_regla39_hola.py",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.003,
+        "eval_count": 9,
+        "prompt_eval_count": 72,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo07",
+        "category": "localization",
+        "split": "dev",
+        "expected": [
+          "wilson_interval"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "10",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.658,
+        "eval_count": 3,
+        "prompt_eval_count": 66,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo08",
+        "category": "localization",
+        "split": "holdout",
+        "expected": [
+          "decide"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "100",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.896,
+        "eval_count": 4,
+        "prompt_eval_count": 78,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "cr01",
+        "category": "code_review",
+        "split": "dev",
+        "expected": [
+          "ok"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "OK",
+        "strict_success": true,
+        "semantic_success": true,
+        "elapsed_s": 2.896,
+        "eval_count": 2,
+        "prompt_eval_count": 216,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "cr02",
+        "category": "code_review",
+        "split": "holdout",
+        "expected": [
+          "bug"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "OK",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.833,
+        "eval_count": 2,
+        "prompt_eval_count": 217,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "cr03",
+        "category": "code_review",
+        "split": "dev",
+        "expected": [
+          "ok"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "OK",
+        "strict_success": true,
+        "semantic_success": true,
+        "elapsed_s": 3.302,
+        "eval_count": 2,
+        "prompt_eval_count": 253,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "cr04",
+        "category": "code_review",
+        "split": "holdout",
+        "expected": [
+          "bug"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "OK",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.838,
+        "eval_count": 2,
+        "prompt_eval_count": 246,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "cr05",
+        "category": "code_review",
+        "split": "dev",
+        "expected": [
+          "ok"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "OK",
+        "strict_success": true,
+        "semantic_success": true,
+        "elapsed_s": 3.41,
+        "eval_count": 2,
+        "prompt_eval_count": 242,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "cr06",
+        "category": "code_review",
+        "split": "holdout",
+        "expected": [
+          "bug"
+        ],
+        "arm": "base",
+        "ok": true,
+        "content": "OK",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.905,
+        "eval_count": 2,
+        "prompt_eval_count": 245,
+        "done_reason": "stop",
+        "error": null
+      }
+    ],
+    "candidate": [
+      {
+        "id": "tr01",
+        "category": "tool_routing",
+        "split": "dev",
+        "expected": [
+          "write_file"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "scripts/write_file",
+        "strict_success": false,
+        "semantic_success": true,
+        "elapsed_s": 1.091,
+        "eval_count": 4,
+        "prompt_eval_count": 944,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr02",
+        "category": "tool_routing",
+        "split": "holdout",
+        "expected": [
+          "replace_lines"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "write_file",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.237,
+        "eval_count": 3,
+        "prompt_eval_count": 954,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr03",
+        "category": "tool_routing",
+        "split": "dev",
+        "expected": [
+          "grep"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "scripts/check_metarules.py",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.407,
+        "eval_count": 7,
+        "prompt_eval_count": 950,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr04",
+        "category": "tool_routing",
+        "split": "holdout",
+        "expected": [
+          "list_dir"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "scripts/list_dir",
+        "strict_success": false,
+        "semantic_success": true,
+        "elapsed_s": 1.109,
+        "eval_count": 4,
+        "prompt_eval_count": 943,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr05",
+        "category": "tool_routing",
+        "split": "dev",
+        "expected": [
+          "run_command"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "python -m pytest",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.277,
+        "eval_count": 5,
+        "prompt_eval_count": 950,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr06",
+        "category": "tool_routing",
+        "split": "holdout",
+        "expected": [
+          "git_status"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "git_status",
+        "strict_success": true,
+        "semantic_success": true,
+        "elapsed_s": 1.08,
+        "eval_count": 3,
+        "prompt_eval_count": 946,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr07",
+        "category": "tool_routing",
+        "split": "dev",
+        "expected": [
+          "git_worktree_add"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "git_worktree_add",
+        "strict_success": true,
+        "semantic_success": true,
+        "elapsed_s": 1.45,
+        "eval_count": 5,
+        "prompt_eval_count": 953,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "tr08",
+        "category": "tool_routing",
+        "split": "holdout",
+        "expected": [
+          "repo_map"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "scripts/repo_map",
+        "strict_success": false,
+        "semantic_success": true,
+        "elapsed_s": 1.503,
+        "eval_count": 5,
+        "prompt_eval_count": 949,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df01",
+        "category": "doc_fact",
+        "split": "dev",
+        "expected": [
+          "check_autonomy_scores.py"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "scripts/check_metarules.py",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.344,
+        "eval_count": 7,
+        "prompt_eval_count": 938,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df02",
+        "category": "doc_fact",
+        "split": "holdout",
+        "expected": [
+          "training_service.py"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "scripts/training_service.py",
+        "strict_success": false,
+        "semantic_success": true,
+        "elapsed_s": 1.151,
+        "eval_count": 6,
+        "prompt_eval_count": 937,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df03",
+        "category": "doc_fact",
+        "split": "dev",
+        "expected": [
+          "check_regla39_hola.py"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "scripts/check_metarules.py::parse_frontmatter_fallback",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.588,
+        "eval_count": 13,
+        "prompt_eval_count": 943,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df04",
+        "category": "doc_fact",
+        "split": "holdout",
+        "expected": [
+          "regla 38"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "39",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.197,
+        "eval_count": 3,
+        "prompt_eval_count": 945,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df05",
+        "category": "doc_fact",
+        "split": "dev",
+        "expected": [
+          "regla 39"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "3",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.9,
+        "eval_count": 2,
+        "prompt_eval_count": 942,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df06",
+        "category": "doc_fact",
+        "split": "holdout",
+        "expected": [
+          "regla 29"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "Regla 21",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.184,
+        "eval_count": 6,
+        "prompt_eval_count": 948,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df07",
+        "category": "doc_fact",
+        "split": "dev",
+        "expected": [
+          "regla 0"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "Regla 21",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.092,
+        "eval_count": 6,
+        "prompt_eval_count": 940,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "df08",
+        "category": "doc_fact",
+        "split": "holdout",
+        "expected": [
+          "deepseek-v4.1-flash-fast"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "OK",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.336,
+        "eval_count": 2,
+        "prompt_eval_count": 954,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo01",
+        "category": "localization",
+        "split": "dev",
+        "expected": [
+          "parse_frontmatter"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "1",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.95,
+        "eval_count": 2,
+        "prompt_eval_count": 936,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo02",
+        "category": "localization",
+        "split": "holdout",
+        "expected": [
+          "changed_files"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "1",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.783,
+        "eval_count": 2,
+        "prompt_eval_count": 939,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo03",
+        "category": "localization",
+        "split": "dev",
+        "expected": [
+          "reference_threshold_errors"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "1",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.998,
+        "eval_count": 2,
+        "prompt_eval_count": 944,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo04",
+        "category": "localization",
+        "split": "holdout",
+        "expected": [
+          "audit_deltas"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "audit_deltas",
+        "strict_success": true,
+        "semantic_success": true,
+        "elapsed_s": 1.118,
+        "eval_count": 4,
+        "prompt_eval_count": 943,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo05",
+        "category": "localization",
+        "split": "dev",
+        "expected": [
+          "service_kpis"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "OK",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.962,
+        "eval_count": 2,
+        "prompt_eval_count": 948,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo06",
+        "category": "localization",
+        "split": "holdout",
+        "expected": [
+          "derive_task_target"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "1",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.034,
+        "eval_count": 2,
+        "prompt_eval_count": 943,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo07",
+        "category": "localization",
+        "split": "dev",
+        "expected": [
+          "wilson_interval"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "1",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 0.914,
+        "eval_count": 2,
+        "prompt_eval_count": 937,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "lo08",
+        "category": "localization",
+        "split": "holdout",
+        "expected": [
+          "decide"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "OK",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.222,
+        "eval_count": 2,
+        "prompt_eval_count": 949,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "cr01",
+        "category": "code_review",
+        "split": "dev",
+        "expected": [
+          "ok"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "OK",
+        "strict_success": true,
+        "semantic_success": true,
+        "elapsed_s": 3.291,
+        "eval_count": 2,
+        "prompt_eval_count": 1087,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "cr02",
+        "category": "code_review",
+        "split": "holdout",
+        "expected": [
+          "bug"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "OK",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.177,
+        "eval_count": 2,
+        "prompt_eval_count": 1088,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "cr03",
+        "category": "code_review",
+        "split": "dev",
+        "expected": [
+          "ok"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "OK",
+        "strict_success": true,
+        "semantic_success": true,
+        "elapsed_s": 3.5,
+        "eval_count": 2,
+        "prompt_eval_count": 1124,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "cr04",
+        "category": "code_review",
+        "split": "holdout",
+        "expected": [
+          "bug"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "OK",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.128,
+        "eval_count": 2,
+        "prompt_eval_count": 1117,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "cr05",
+        "category": "code_review",
+        "split": "dev",
+        "expected": [
+          "ok"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "OK",
+        "strict_success": true,
+        "semantic_success": true,
+        "elapsed_s": 3.616,
+        "eval_count": 2,
+        "prompt_eval_count": 1113,
+        "done_reason": "stop",
+        "error": null
+      },
+      {
+        "id": "cr06",
+        "category": "code_review",
+        "split": "holdout",
+        "expected": [
+          "bug"
+        ],
+        "arm": "candidate",
+        "ok": true,
+        "content": "OK",
+        "strict_success": false,
+        "semantic_success": false,
+        "elapsed_s": 1.263,
+        "eval_count": 2,
+        "prompt_eval_count": 1116,
+        "done_reason": "stop",
+        "error": null
+      }
+    ]
+  },
+  "summary": {
+    "n": 30,
+    "strict": {
+      "base": {
+        "successes": 3,
+        "n": 30,
+        "rate": 0.1,
+        "wilson95": [
+          0.0346,
+          0.256211
+        ]
+      },
+      "candidate": {
+        "successes": 6,
+        "n": 30,
+        "rate": 0.2,
+        "wilson95": [
+          0.095051,
+          0.373057
+        ]
+      },
+      "paired": {
+        "n": 30,
+        "base_successes": 3,
+        "candidate_successes": 6,
+        "delta": 0.1,
+        "delta_pp": 10.0,
+        "discordant_candidate_only": 3,
+        "discordant_base_only": 0,
+        "both_success": 3,
+        "neither_success": 24,
+        "mcnemar_exact_p_two_sided": 0.25,
+        "mde": {
+          "alpha": 0.05,
+          "power": 0.8,
+          "mde_conservative_pp": 36.17,
+          "mde_at_baseline_pp": 21.7,
+          "note": "aprox. dos proporciones independientes; conservadora para diseno pareado"
+        }
+      }
+    },
+    "semantic_secondary": {
+      "base": {
+        "successes": 3,
+        "n": 30,
+        "rate": 0.1,
+        "wilson95": [
+          0.0346,
+          0.256211
+        ]
+      },
+      "candidate": {
+        "successes": 10,
+        "n": 30,
+        "rate": 0.333333,
+        "wilson95": [
+          0.192305,
+          0.512199
+        ]
+      },
+      "paired": {
+        "n": 30,
+        "base_successes": 3,
+        "candidate_successes": 10,
+        "delta": 0.233333,
+        "delta_pp": 23.33,
+        "discordant_candidate_only": 7,
+        "discordant_base_only": 0,
+        "both_success": 3,
+        "neither_success": 20,
+        "mcnemar_exact_p_two_sided": 0.015625,
+        "mde": {
+          "alpha": 0.05,
+          "power": 0.8,
+          "mde_conservative_pp": 36.17,
+          "mde_at_baseline_pp": 21.7,
+          "note": "aprox. dos proporciones independientes; conservadora para diseno pareado"
+        }
+      }
+    },
+    "by_category_strict": {
+      "code_review": {
+        "n": 6,
+        "base_successes": 3,
+        "candidate_successes": 3,
+        "delta": 0,
+        "mcnemar_exact_p_two_sided": 1.0,
+        "nota": "n<30 por categoria: PRELIMINAR (Regla 12)"
+      },
+      "doc_fact": {
+        "n": 8,
+        "base_successes": 0,
+        "candidate_successes": 0,
+        "delta": 0,
+        "mcnemar_exact_p_two_sided": 1.0,
+        "nota": "n<30 por categoria: PRELIMINAR (Regla 12)"
+      },
+      "localization": {
+        "n": 8,
+        "base_successes": 0,
+        "candidate_successes": 1,
+        "delta": 1,
+        "mcnemar_exact_p_two_sided": 1.0,
+        "nota": "n<30 por categoria: PRELIMINAR (Regla 12)"
+      },
+      "tool_routing": {
+        "n": 8,
+        "base_successes": 0,
+        "candidate_successes": 2,
+        "delta": 2,
+        "mcnemar_exact_p_two_sided": 0.5,
+        "nota": "n<30 por categoria: PRELIMINAR (Regla 12)"
+      }
+    },
+    "regla12": {
+      "n_total": 30,
+      "interpretacion": "n>=30 global; por categoria n<30 se marca PRELIMINAR",
+      "cero_exitos": "si hay 0 exitos, reportar cota superior ~3/n; no como 0%"
+    }
+  }
+}

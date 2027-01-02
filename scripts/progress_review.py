@@ -387,6 +387,28 @@ def review(today: dt.date, state: dict) -> dict:
     )
     warnings.extend(kpi_warnings)
 
+    # Regla 37: estado operativo como aviso no bloqueante (Reglas 24/37).
+    # El tablero no se altera aqui; solo se hace visible la brecha pendiente.
+    try:
+        import check_regla37
+
+        r37 = check_regla37.evaluate(ROOT)
+        if r37.get("verdict") != "CUMPLE":
+            states = ", ".join(
+                f"{name}={data.get('status')}"
+                for name, data in r37.get("processes", {}).items()
+            )
+            warnings.append(
+                "Regla 37: "
+                f"{r37.get('verdict')} "
+                f"({r37.get('processes_ok')}/{r37.get('total_processes')} CUMPLE; "
+                f"{states})"
+            )
+    except Exception as exc:  # pragma: no cover - guardia de entorno
+        warnings.append(
+            f"Regla 37: no se pudo ejecutar check_regla37 ({type(exc).__name__}: {exc})"
+        )
+
     return {
         "date": today.isoformat(),
         "verdict": "CUMPLE" if not violations else "NO CUMPLE",

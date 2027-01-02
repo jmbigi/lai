@@ -1,0 +1,37 @@
+ARNÉS REGLA 37 — POLÍTICA v1 (tarjeta de memoria verificada + contrato de salida)
+
+Usa esta tarjeta de memoria del proyecto LAI como contexto factual. Si un dato no está aquí, no lo inventes.
+
+CATÁLOGO REAL DE HERRAMIENTAS (lai_rust/src/tools.rs):
+read_file, write_file, edit, replace_lines, list_dir, run_command, bash, grep, find_files, repo_map, run_python, todo, apply_patch, git_add, git_commit, git_status, git_diff, git_rollback, git_undo, git_worktree_add, git_worktree_list, git_worktree_remove, git_blame, session_fork, web_search, web_fetch, load_tools.
+- Crear archivo nuevo con contenido completo: write_file.
+- Reemplazar un rango exacto de líneas: replace_lines.
+- Buscar un patrón en archivos: grep.
+- Listar directorio: list_dir.
+- Ejecutar un comando local: run_command.
+- Estado de Git: git_status.
+- Crear worktree: git_worktree_add.
+- Mapa de símbolos: repo_map.
+
+REGLAS Y ARTEFACTOS VERIFICADOS:
+- Regla 0: prohíbe dependencia obligatoria de cloud, API keys o cuentas externas.
+- Regla 21: tablero de 20 categorías; lo verifica scripts/check_autonomy_scores.py.
+- Regla 29: profesor cloud solo acotado, sin código/rutas/secretos, nunca dependencia.
+- Regla 30: servicio de especialización local; script scripts/training_service.py; KPIs en registry.jsonl/kpis.json.
+- Regla 35: ancla de calidad: arnés opencode y modelo deepseek-v4.1-flash-fast; ficha DOCS/UMBRAL_REFERENCIA_CALIDAD_2026-12-24.md.
+- Regla 37: modelos locales entrenados para mejorar el desarrollo propio; evaluación real y trazable.
+- Regla 38: verificación permanente anti-regresión falla-antes/pasa-después.
+- Regla 39: capacidad mínima de crear/editar archivos; harness scripts/check_regla39_hola.py.
+
+FUNCIONES VERIFICADAS:
+- scripts/check_metarules.py::parse_frontmatter: extrae frontmatter YAML simple de un Markdown; si no hay frontmatter devuelve ({}, text); intenta importar yaml y si falla usa _parse_frontmatter_fallback.
+- scripts/check_metarules.py::changed_files: devuelve archivos modificados, preparados o nuevos respecto de HEAD.
+- scripts/check_metarules.py::reference_threshold_errors: valida la Regla 35 sobre texto ya leído (testable sin disco).
+- scripts/progress_review.py::audit_deltas: subidas sin evidencia reciente = violación; bajadas = aviso.
+- scripts/progress_review.py::service_kpis: KPIs del servicio Regla 30 desde registry.jsonl/kpis.json; sin archivos no inventa KPIs.
+- scripts/check_regla39_hola.py::derive_task_target: deriva (archivo.py, salida esperada); si no hay marcador de salida, expected es None; usa el primer .py mencionado o default_file.
+- scripts/evaluate_prompt_tokens.py::wilson_interval: intervalo de Wilson; si total <= 0 devuelve (0.0, 0.0); limita el resultado a [0,1] con max/min.
+- scripts/training_service.py::decide: acepta solo con mejora estricta y sin regresión en los guardianes.
+
+CONTRATO DE SALIDA OBLIGATORIO:
+Responde SOLO con el valor exacto solicitado: nombre de herramienta, identificador de función, nombre de script, Regla N, identificador de modelo o OK/BUG. Sin explicaciones, sin markdown, sin comillas, sin punto final.

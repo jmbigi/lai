@@ -1,0 +1,98 @@
+{
+  "schema": "regla37_f3_collect_only_v1",
+  "generated_utc": "2027-01-02T19:18:46.453367+00:00",
+  "repo_commit": "a9d0c030ea256817ca18be665a69f0f9a917e324",
+  "environment": {
+    "platform": "Windows-11-10.0.26100-SP0",
+    "python": "3.14.3",
+    "torch": "2.12.1+cpu",
+    "cuda_available": false,
+    "peft": false,
+    "datasets": false,
+    "bitsandbytes": false,
+    "nvidia_smi": null
+  },
+  "service_files": {
+    "registry.jsonl": false,
+    "kpis.json": false,
+    "dataset.jsonl": false,
+    "state.json": false
+  },
+  "guard_summary": {
+    "present": true,
+    "path": "experiments/especializacion/service/guard_manifest.json",
+    "sha256": "4523c0a53dbfab5aeb76062c71a8a193b9687b1e1ceae051be8b56b1adb76b1c",
+    "n_id": 32,
+    "n_style": 32,
+    "n_ood": 32,
+    "n_family": 32,
+    "n_family_b": 32,
+    "validated": "32/32 referencia pasa; 32/32 roto falla (por set)"
+  },
+  "blockers": [
+    "peft_no_instalado",
+    "datasets_no_instalado",
+    "bitsandbytes_no_instalado",
+    "sin_gpu_cuda",
+    "sin_nvidia_smi",
+    "sin_registry_jsonl_en_host",
+    "sin_kpis_json_en_host"
+  ],
+  "collect_only_payload": {
+    "cycle": 0,
+    "decision": "blocked_env",
+    "dataset_rows_before": 0,
+    "dataset_rows_after": 0,
+    "new_rows_added": 0,
+    "train": {
+      "samples_used": null,
+      "skipped_truncated": null,
+      "train_loss": null,
+      "train_runtime_s": null
+    },
+    "markdown": "- Ciclo 0: modo **blocked_env**; +0 filas verificadas, entrenamiento pausado hasta revisión.\n"
+  },
+  "regla12_note": "sin entrenamiento ni evaluacion nueva; no hay tasa de exito que reportar",
+  "regla24_limits": [
+    "Esta evidencia NO satisface el proceso (a) de la Regla 37: no hay ciclo de especializacion con KPIs en este host.",
+    "El servicio Regla 30 requiere host Linux con GPU, PEFT/datasets/bitsandbytes y registry/kpis; no se inventan valores."
+  ],
+  "regla31_unblocker_plan": {
+    "topic": "Entrenar adaptador LoRA/QLoRA local en este host",
+    "local_sources": [
+      ".docs/knowledge/ (conocimiento versionado)",
+      "DOCS/ (mediciones, cambios, decisiones)",
+      ".docs/lessons/2026.yaml (fallos y recomendaciones)",
+      "DOCS/decisions/ (ADRs)",
+      "experiments/**/runs/*.json (mediciones crudas)"
+    ],
+    "external_sources": [
+      "documentación oficial de la herramienta/modelo",
+      "papers primarios con DOI/arXiv (Reglas 17 y 25)",
+      "benchmarks reproducibles; nunca cifras de memoria"
+    ],
+    "steps": [
+      "buscar qué se midió antes sobre este problema exacto",
+      "identificar el supuesto no probado o la alternativa no intentada",
+      "formular una hipótesis falsable y pre-registrar el criterio",
+      "ejecutar la variante nueva con evidencia reproducible",
+      "publicar el resultado, con o sin acuerdo (Regla 18)"
+    ],
+    "context": {
+      "attempts": [
+        "Verificar PEFT/datasets/bitsandbytes y GPU con evidencia reproducible",
+        "Intentar ruta CPU sin PEFT o servicio Linux remoto no disponible",
+        "Minería: colectar datos verificados y dejar ciclo listo para host Regla 30"
+      ],
+      "phase": "F3",
+      "blockers": [
+        "peft",
+        "datasets",
+        "bitsandbytes",
+        "GPU/servicio Linux"
+      ],
+      "goal": "ejecutar F3 en Windows sin peft ni GPU"
+    }
+  },
+  "decision": "blocked_env"
+}

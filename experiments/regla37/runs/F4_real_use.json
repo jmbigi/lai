@@ -1,0 +1,86 @@
+{
+  "schema": "regla37_f4_v1",
+  "created_utc": "2027-01-02T19:48:17.788244+00:00",
+  "local_only": true,
+  "profile": "experiments/regla37/routing_profile.json",
+  "profile_sha256": "3ca97f1cb0d1f2a198806cb84b0eedcb97ef203320d931f8f81d81a8de36c514",
+  "real_use_rows": [
+    {
+      "id": "real_use_01",
+      "task": "Para reemplazar un rango exacto de lineas de un archivo ya leido, que herramienta debo usar?",
+      "expected": [
+        "replace_lines"
+      ],
+      "content": "replace_lines",
+      "strict_success": true,
+      "semantic_success": true,
+      "elapsed_s": 25.779,
+      "eval_count": 3,
+      "source": "ejecucion local F4 con qwen2.5-coder:1.5b + harness_policy_v1",
+      "context": "Se uso durante la ejecucion F4 para elegir la herramienta de edicion determinista del repo.",
+      "human_reviewed": true,
+      "human_review_note": "Coincidencia exacta revisada contra catalogo de herramientas en lai_rust/src/tools.rs; uso advisory."
+    },
+    {
+      "id": "real_use_02",
+      "task": "Para buscar el patron def main en los scripts del proyecto, que herramienta debo usar?",
+      "expected": [
+        "grep"
+      ],
+      "content": "grep",
+      "strict_success": true,
+      "semantic_success": true,
+      "elapsed_s": 1.409,
+      "eval_count": 2,
+      "source": "ejecucion local F4 con qwen2.5-coder:1.5b + harness_policy_v1",
+      "context": "Se uso para verificar busquedas sobre scripts del repo.",
+      "human_reviewed": true,
+      "human_review_note": "Coincidencia exacta revisada contra catalogo de herramientas en lai_rust/src/tools.rs; uso advisory."
+    },
+    {
+      "id": "real_use_03",
+      "task": "Para listar archivos y carpetas de experiments/regla37, que herramienta debo usar?",
+      "expected": [
+        "list_dir"
+      ],
+      "content": "list_dir",
+      "strict_success": true,
+      "semantic_success": true,
+      "elapsed_s": 1.333,
+      "eval_count": 3,
+      "source": "ejecucion local F4 con qwen2.5-coder:1.5b + harness_policy_v1",
+      "context": "Se uso para inspeccionar artefactos de la fase F5.",
+      "human_reviewed": true,
+      "human_review_note": "Coincidencia exacta revisada contra catalogo de herramientas en lai_rust/src/tools.rs; uso advisory."
+    }
+  ],
+  "real_use_summary": {
+    "n": 3,
+    "strict_successes": 3,
+    "semantic_successes": 3,
+    "human_reviewed": true,
+    "nota": "n=3 PRELIMINAR (Regla 12); uso advisory de routing, no edicion autonoma."
+  },
+  "rollback": {
+    "tested": true,
+    "procedure": "backup -> corromper nueva linea -> restore desde backup -> verificar SHA-256",
+    "sha256_before": "3ca97f1cb0d1f2a198806cb84b0eedcb97ef203320d931f8f81d81a8de36c514",
+    "sha256_after": "3ca97f1cb0d1f2a198806cb84b0eedcb97ef203320d931f8f81d81a8de36c514",
+    "restored_equals_original": true,
+    "corruption_detected": true,
+    "backup_path": "experiments/regla37/runs/F4_routing_profile.backup.json"
+  },
+  "training_blocked": {
+    "decision": "blocked_env",
+    "blockers": [
+      "peft_no_instalado",
+      "datasets_no_instalado",
+      "bitsandbytes_no_instalado",
+      "sin_gpu_cuda",
+      "sin_nvidia_smi",
+      "sin_registry_jsonl_en_host",
+      "sin_kpis_json_en_host"
+    ],
+    "evidence": "experiments/regla37/runs/F3_collect_only.json"
+  }
+}

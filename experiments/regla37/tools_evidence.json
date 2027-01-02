@@ -1,0 +1,25 @@
+{
+  "schema": "regla37.tools_evidence.v1",
+  "created": "2027-01-02",
+  "regla37_proceso": "d) herramientas neuronales/locales integradas",
+  "local_only": true,
+  "tools": [
+    {
+      "name": "lai locate (BM25 determinista; no neuronal)",
+      "command": "lai locate --query-file <tmp>/query37.txt --root . --limit 5 --json",
+      "query": "Regla 37 modelos locales desarrollo LAI",
+      "raw_output": "experiments/regla37/runs/L1_localizer.json",
+      "raw_sha256": "c26c2d046a24f24065a96648aa008b5a3da8a32ebe6f5c27744f8f13f2e2e2f5",
+      "complete": true,
+      "top": {},
+      "limitacion": "Localizador BM25 determinista, no un modelo neuronal; se registra como herramienta local efectiva, no como evidencia de modelo entrenado."
+    }
+  ],
+  "negative_results": [
+    {
+      "name": "lai repo-map --file",
+      "observed": "RepoMap: no se encontró <archivo> (494 archivos indexados) para archivos nuevos/no indexados probados (lai_rust/src/llm.rs, scripts/regla37_eval.py).",
+      "decision": "No se usa como evidencia de esta fase; se mantiene la limitacion."
+    }
+  ]
+}

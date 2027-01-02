@@ -1,0 +1,41 @@
+{
+  "id": "H1_harness_policy_v1",
+  "registered_at_utc": "2027-01-02T00:00:00Z",
+  "rule": "Regla 18: pre-registro antes de la comparacion confirmatoria; Regla 37 F2",
+  "hypothesis": "Un arnes local con tarjeta de memoria verificada del proyecto y contrato de salida exacta (harness_policy_v1) aumenta el exito estricto por tarea frente al chat base, con el mismo modelo local y presupuesto, en tareas reales de desarrollo de LAI.",
+  "primary_metric": "strict_success (coincidencia exacta normalizada; error/timeout cuenta como fallo)",
+  "secondary_metrics": [
+    "semantic_success (cobertura esperada; no decide promocion)",
+    "exito por categoria (n<30: PRELIMINAR, Regla 12)",
+    "latencia por tarea",
+    "eval_count y prompt_eval_count"
+  ],
+  "design": {
+    "paired": true,
+    "arms": ["base", "candidate"],
+    "n_tasks": 30,
+    "split": "15 dev / 15 holdout; el analisis primario usa las 30 tareas; se reporta holdout por separado",
+    "model": "qwen2.5-coder:0.5b",
+    "backend": "Ollama local http://127.0.0.1:11434/api/chat (loopback)",
+    "settings": {
+      "temperature": 0,
+      "seed": 0,
+      "max_tokens": 40,
+      "num_ctx": 2048,
+      "timeout_s": 180
+    },
+    "statistical_test": "McNemar exacto bilateral sobre pares discordantes; alpha=0.05",
+    "decision_rule": "Promover harness_policy_v1 solo si delta_pp > 0, McNemar p < 0.05 y no hay regresion en una categoria con evidencia concluyente; si no, publicar resultado negativo y no promover.",
+    "no_tampering": "No se modifican tareas, oraculo, arnes ni settings tras este pre-registro."
+  },
+  "hashes_sha256": {
+    "tasks_real_dev_v1": "2b6f211484e84cb871aaca7a0331e278f26c435b351bef9caba93aac5167b5c0",
+    "harness_policy_v1": "04fa087e8a067f047357d685d35483962b7e5e1ea0d4d4143321a741477ab451",
+    "evaluator_regla37_eval": "093b7356e35d76e89c4d3d89f1320766b39bf5cc862c982671b7dac177d4b9ef"
+  },
+  "prior_exposure_disclosed": {
+    "what": "Smoke tecnico con --limit 2 (tr01, tr02) para validar el evaluador antes de este pre-registro.",
+    "observed": "base 0/2 strict; candidate 0/2 strict; candidate respondio 'scripts/write_file' en tr01 (semantico) y 'write_file' en tr02 (esperado replace_lines; fallo).",
+    "consequence": "Las dos primeras tareas dev ya fueron vistas; el analisis primario de 30 tareas se reporta completo y sin exclusiones. Se documenta la exposicion."
+  }
+}

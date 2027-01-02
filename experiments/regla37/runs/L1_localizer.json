@@ -1,0 +1,130 @@
+{
+  "complete": true,
+  "files": [
+    {
+      "lines": [
+        {
+          "line": 98,
+          "preview": "\"note\": \"No se extrapola a 0.5B ni a modelos no medidos; Regla 24/35.\","
+        },
+        {
+          "line": 1,
+          "preview": "\"\"\"F4 Regla 37: perfil de routing medido, uso real local y rollback probado."
+        },
+        {
+          "line": 4,
+          "preview": "seleccion de herramientas/herramientas de desarrollo, con oraculo determinista."
+        },
+        {
+          "line": 169,
+          "preview": "\"nota\": \"n=3 PRELIMINAR (Regla 12); uso advisory de routing, no edicion autonoma.\","
+        }
+      ],
+      "matched_terms": 5,
+      "path": "experiments/regla37/f4_real_use_and_rollback.py",
+      "score": 14.201
+    },
+    {
+      "lines": [
+        {
+          "line": 107,
+          "preview": "\"prompt\": \"Necesito buscar el patr├│n Regla 37 en todos los archivos del repositorio. ┬┐Qu├® herramienta de LAI debo usar? Responde con el nombre exacto de la herr"
+        },
+        {
+          "line": 145,
+          "preview": "\"prompt\": \"┬┐Qu├® regla de LAI exige una verificaci├│n permanente anti-regresi├│n que falle antes de la correcci├│n y pase despu├®s? Responde en la forma Regla N.\","
+        },
+        {
+          "line": 149,
+          "preview": "\"prompt\": \"┬┐Qu├® regla de LAI exige capacidad m├¡nima verificable para crear y editar archivos de c├│digo, como hola.py? Responde en la forma Regla N.\","
+        },
+        {
+          "line": 153,
+          "preview": "\"prompt\": \"┬┐Qu├® regla de LAI permite usar un profesor cloud solo de forma acotada, sin c├│digo ni rutas del proyecto, y nunca como dependencia? Responde en la fo"
+        }
+      ],
+      "matched_terms": 4,
+      "path": "experiments/regla37/tasks/build_real_dev_v1.py",
+      "score": 11.929
+    },
+    {
+      "lines": [
+        {
+          "line": 1,
+          "preview": "\"\"\"Descubrimiento de inteligencias (modelos de IA) locales y remotas."
+        },
+        {
+          "line": 54,
+          "preview": "\"\"\"Motor de descubrimiento de modelos de IA locales y remotas.\"\"\""
+        },
+        {
+          "line": 239,
+          "preview": "print(\"\\n--- Modelos locales ---\")"
+        },
+        {
+          "line": 6,
+          "preview": "Dise├▒ado bajo la Regla 0 de lai:"
+        }
+      ],
+      "matched_terms": 4,
+      "path": "scripts/deguro.py",
+      "score": 11.73
+    },
+    {
+      "lines": [
+        {
+          "line": 268,
+          "preview": "\"Regla 9 (Supervivencia): No hay modelos locales disponibles (llama.cpp, gateway, Ollama).\\n\\"
+        },
+        {
+          "line": 289,
+          "preview": "\"Regla 9 (Supervivencia): No hay modelos locales disponibles (llama.cpp, gateway, Ollama).\\n\\"
+        },
+        {
+          "line": 273,
+          "preview": "O usa --allow-remote para endpoints no locales (requiere consentimiento expl├¡cito).\""
+        },
+        {
+          "line": 294,
+          "preview": "O usa --allow-remote para endpoints no locales (requiere consentimiento expl├¡cito).\""
+        }
+      ],
+      "matched_terms": 4,
+      "path": "lai_rust/src/services.rs",
+      "score": 10.444
+    },
+    {
+      "lines": [
+        {
+          "line": 448,
+          "preview": "/// Genera DOCS/MODELOS_LOCALES.md desde el registro y mediciones."
+        },
+        {
+          "line": 449,
+          "preview": "pub fn generate_modelos_locales_md(&self) -> Result<(), String> {"
+        },
+        {
+          "line": 451,
+          "preview": "content.push_str(\"# Modelos Locales Registrados\\n\\n\");"
+        },
+        {
+          "line": 517,
+          "preview": "let output_path = std::path::Path::new(\"DOCS/MODELOS_LOCALES.md\");"
+        }
+      ],
+      "matched_terms": 4,
+      "path": "lai_rust/src/measurement.rs",
+      "score": 10.18
+    }
+  ],
+  "indexed_files": 542,
+  "query_terms": [
+    "37",
+    "desarrollo",
+    "lai",
+    "locales",
+    "modelos",
+    "regla"
+  ],
+  "root": "."
+}
