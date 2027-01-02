@@ -125,3 +125,44 @@ archivos creados con el LoRA v13) es la evidencia propia que motiva la
 Regla 39. No se localizó fuente primaria africana adicional específica
 sobre creación de archivos con modelos pequeños fuera de la citada
 (Ghana): se declara en lugar de inventar la cita.
+
+## Adición 2027-01-02 — Regla 37 (auto-mejora local y desarrollo propio)
+
+Fuentes consultadas en línea (arXiv, ACL Anthology, Springer Nature, Nature,
+OpenAlex) para el plan `DOCS/PLAN_MEJORA_REGLA37_2027-01-02.md`. Las cifras de
+los estudios externos son contexto metodológico, no resultados de LAI; deben
+medirse localmente antes de adoptar cualquier técnica (Reglas 17/22/24/35).
+
+| Región | Organización / autores | Fuente (título, año, tipo) | Enlace | Uso en LAI |
+|---|---|---|---|---|
+| Asia (China/Hong Kong) + EE. UU./Reino Unido/Australia | Gao et al. (Tsinghua, Princeton, UCSB, CMU, SJTU, Michigan, Sydney, Penn State, Edinburgh, CUHK, Fudan, HKUST-GZ) | *A Survey of Self-Evolving Agents*, 2026 (TMLR 01/2026, revisado por pares) | <https://arxiv.org/abs/2507.21046> | Marco what/when/how; memoria, herramientas, arquitectura, seguridad y co-evolución |
+| Asia (Japón) + Canadá | Zhang, Hu, Lu, Lange, Clune (UBC, Vector, Sakana AI) | *Darwin Gödel Machine: Open-Ended Evolution of Self-Improving Agents*, 2026 (preprint v3) | <https://arxiv.org/abs/2505.22954> | Evolución abierta de agentes que se auto-editan; sandbox y supervisión humana. Cifras con modelos frontera, no transferibles a ≤3B |
+| EE. UU./Reino Unido | Huang et al. (UIUC; Google DeepMind) | *Large Language Models Cannot Self-Correct Reasoning Yet*, ICLR 2024 (revisado por pares) | <https://arxiv.org/abs/2310.01798> | La autocorrección sin oráculo externo es insuficiente; obliga a tests/checkers |
+| EE. UU. | Yuan et al. (NYU) | *Self-Rewarding Language Models*, ICML 2024 (revisado por pares) | <https://arxiv.org/abs/2401.10020> | Auto-recompensa en 70B; no extrapolar a modelos locales pequeños |
+| EE. UU. | Panickssery, Bowman, Feng (NYU; Anthropic; GWU) | *LLM Evaluators Recognize and Favor Their Own Generations*, 2024 (preprint) | <https://arxiv.org/abs/2404.13076> | Sesgo de autopreferencia; jueces ciegos/distintos y oráculo determinista |
+| Europa (Reino Unido) | Robeyns, Szummer, Aitchison (University of Bristol) | *A Self-Improving Coding Agent* (SICA), 2025 (preprint, enviado a NeurIPS 2025) | <https://arxiv.org/abs/2504.15228> | Auto-edición de arnés/política sin gradientes; modelo frontera, no resultado local |
+| EE. UU. | Zweiger et al. (MIT) | *Self-Adapting Language Models* (SEAL), 2025 (preprint) | <https://arxiv.org/abs/2506.10943> | Self-edits con recompensa de rendimiento posterior; verificación local obligatoria |
+| Asia (China) + EE. UU./Reino Unido | Zhao et al. (Tsinghua, Penn State, Google DeepMind, Alibaba, BIGAI) | *Absolute Zero: Reinforced Self-play Reasoning with Zero Data*, 2025 (preprint) | <https://arxiv.org/abs/2505.03335> | Auto-propuesta de tareas con ejecutor de código como recompensa verificable |
+| Asia (China) + EE. UU. | Yin et al. (UCSB, Peking Univ., Univ. of Arizona) | *Gödel Agent*, ACL 2025 Main (revisado por pares) | <https://arxiv.org/abs/2410.04444> | Auto-referencia como concepto; no autoriza auto-modificación sin control |
+| Europa (Reino Unido)/Canadá | Shumailov et al. (Oxford, Cambridge, Imperial, Toronto, Vector, Edinburgh) | *AI models collapse when trained on recursively generated data*, Nature 631:755-759, 2024 (revisado por pares) | DOI 10.1038/s41586-024-07566-y | Dato real verificado y filtros; evitar auto-consumo recursivo. Corrección 2025: DOI 10.1038/s41586-025-08905-3 |
+| Asia (India) | Kakade, Srivastava, Karande (TCS Research) | *Polaris: A Gödel Agent Framework for Small Language Models through Experience-Abstracted Policy Repair*, ACL 2026 Findings (revisado por pares) | <https://arxiv.org/abs/2603.23129> | Policy repair de 7B con parches pequeños/auditables; mecanismo transferible, modelo >3B |
+| EE. UU. | Ling et al. (Amazon) | *PACE: Two-Timescale Self-Evolution for Small Language Model Agents*, 2026 (preprint) | <https://arxiv.org/abs/2605.23019> | Primero prompt/arnés con validación holdout; SLM 4B–14B, sin actualizar pesos |
+| Asia (Tailandia) | Kongsilp (Kasetsart University) | *Learning through Discernment: when a small language model learns from user feedback on the job, and when it decays*, 2026 (preprint) | <https://arxiv.org/abs/2611.23716> | El auto-juicio decae; el resultado real y la exclusión de fallos son necesarios |
+| Asia (Tailandia) | Kongsilp (Kasetsart University) | *How Much Can Small Language Models Learn on the Job?*, 2026 (preprint) | <https://arxiv.org/abs/2612.28037> | Medir por categoría en held-out; LoRA ayuda pero la transferencia a herramientas es limitada |
+| Oriente Medio (EAU)/Reino Unido | Tan et al. (MBZUAI; University of Liverpool) | *Evolve Where It Matters: Coverage-Guided Self-Evolution of Agent Skills*, 2026 (preprint) | <https://arxiv.org/abs/2611.25429> | Evolución de skills por cobertura/causa raíz; evidencia con modelos frontera |
+| Asia (Corea del Sur) + EE. UU. | Kim et al. (KAIST; NYU; DeepAuto.ai) | *Memory Transfer Learning: How Memories are Transferred Across Domains in Coding Agents*, EMNLP 2026 Main (revisado por pares) | <https://aclanthology.org/2026.emnlp-main.2666/> | Memoria entre dominios: insights abstractos transfieren, trazas crudas causan transferencia negativa |
+| EE. UU. | Lin et al. (Penn State, UCSC, Amazon, Emory, UIUC, Northeastern) | *Harness Updating Is Not Harness Benefit*, EMNLP 2026 Main (revisado por pares) | <https://arxiv.org/abs/2605.30621> | Medir actualización y beneficio del arnés por separado; modelos débiles pueden no activar el artefacto |
+| EE. UU. | Jiang et al. (Duke University) | *Self-Evolving Coding Rules for AI Coding Agents* (RuleEvolve), NeurIPS 2026 (revisado por pares) | <https://arxiv.org/abs/2610.00650> | Reglas evolutivas con juez LLM; añadir tests deterministas como oráculo |
+| EE. UU. | Yu et al. (UIUC) | *Do Self-Evolving Agents Forget? Capability Degradation and Preservation in Lifelong LLM Agent Adaptation*, 2026 (preprint) | <https://arxiv.org/abs/2605.09315> | Erosión de capacidades; suite de preservación y no regresión |
+| EE. UU. | Acikgoz et al. (UIUC) | *Self-Improving LLM Agents at Test-Time*, 2025 (preprint) | <https://arxiv.org/abs/2510.07841> | Ajuste en test-time con pocos ejemplos; requiere holdout |
+| EE. UU. | Belcak et al. (NVIDIA; Georgia Tech) | *Small Language Models are the Future of Agentic AI*, 2026 (position paper, preprint v3) | <https://arxiv.org/abs/2506.02153> | SLMs locales económicos para tareas especializadas repetidas |
+| Europa (Reino Unido)/EE. UU. | Novikov et al. (Google DeepMind) | *AlphaEvolve: A coding agent for scientific and algorithmic discovery*, 2025 (white paper) | <https://arxiv.org/abs/2506.13131> | Evaluadores automáticos en evolución de código; usa LLM grande, no es local |
+| Latinoamérica (Brasil) | Mohamed, Villas, dos Reis (UNICAMP) | *Leveraging LLM Reflection to Improve Small Language Model Agents' Capabilities*, IJCCI 2025 / Springer CCIS 2827, pp. 432-453, 2026 (revisado por pares) | DOI 10.1007/978-3-032-15632-7_24 | Memoria de reflexión externalizada; caveat: crítico LLM no local, modelos 8B/2.7B |
+| África (Uganda)/EE. UU. | Rajesh et al. (UCLA; Makerere University; Nsambya Hospital) | *Teaching LLMs to Recommend and Defer in Underrepresented Epilepsy Care* (MANANA), NeurIPS 2026 (revisado por pares) | <https://arxiv.org/abs/2606.31036> | Memoria de prompt auditable en bajos recursos; no es auto-modificación de pesos |
+
+**Limitación declarada (Reglas 17/24/25):** la búsqueda fue dirigida, no una
+revisión sistemática; muchos trabajos de 2026 son preprints y la mayoría usa
+modelos frontera/cerrados o mayores que 3B. No se localizó un estudio primario
+de auto-mejora de agentes de código con institución africana; se cita el caso
+adyacente ugandés y se declara la brecha. El ancla R de la Regla 35 no está
+medida para este protocolo, por lo que no se fija un umbral T > R.
